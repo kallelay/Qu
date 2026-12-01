@@ -346,6 +346,11 @@ function md_to_page(url)
             stem = tos[i]
         end if
     end for
+    # A course lesson links its neighbours by source name; the rendered
+    # lesson pages carry a `dsp-` prefix.
+    if regex_count(stem, "^[0-9][0-9]-") > 0
+        stem = "dsp-" + stem
+    end if
     return stem + ".html" + frag
 end function
 

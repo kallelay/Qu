@@ -513,11 +513,11 @@ relative error, near-null channel, high noise = 14.9086
 </code></pre>
 <p><code>min |H2|</code> of 0.001 means <code>1/H2</code> is roughly 1000 at one frequency — the equalizer amplifies whatever noise lives there a thousandfold. At the milder noise level the correction is already a third of the signal's own size; at ten times the noise, the "equalized" output is nearly fifteen times larger than the thing it was meant to reconstruct. Zero-forcing inverts the channel exactly, which is precisely the problem: it inverts the parts that were nearly zero along with the parts that mattered. Better equalizers trade a little residual distortion for far less noise amplification, but none of them make the trade disappear — some frequencies of some channels are close enough to unrecoverable that no linear filter fixes them.</p>
 <p>Even with the channel known exactly and the best inverse filter applied, a bit will occasionally come out wrong on the other end — not because the mathematics is incomplete, but because information was genuinely destroyed in transit. The next move is not to fight the channel harder. It is to add structure to the data itself, so a wrong bit can be caught and fixed after the fact without asking the transmitter to resend it.</p>
-<p><strong>Next: <a href="15-coding-compression.html">Lesson 15 — Coding and compression</a>.</strong></p>
+<p><strong>Next: <a href="dsp-15-coding-compression.html">Lesson 15 — Coding and compression</a>.</strong></p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

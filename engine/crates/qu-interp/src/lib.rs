@@ -7079,22 +7079,49 @@ impl Interp {
                 return Some(std::mem::replace(slot, Value::Bool(false)));
             }
         }
+        // A placeholder may only be left where `var_set` will write the real
+        // value back. Inside a function, a module-level name that was not
+        // declared `global` is rebound LOCALLY by `var_set`, so its global
+        // slot must stay intact: hand out a second reference instead, and
+        // the `Arc::make_mut` in the caller copies before writing. Taking it
+        // here used to leave the caller's variable holding `false`.
+        if !self.writes_to_global(name) {
+            return self.env.get(name).cloned();
+        }
         self.env
             .get_mut(name)
             .map(|slot| std::mem::replace(slot, Value::Bool(false)))
     }
 
-    /// Like `HashMap::entry(..).or_insert_with(..)`, but frame-aware: if
-    /// `name` already exists in the active frame or in globals, returns
-    /// that slot; otherwise inserts `default()` into the active frame (or
-    /// globals at top level) and returns the new slot.
+    /// Whether a write to `name`, which is not a local of the active frame,
+    /// lands in module scope: at top level, or under a `global` declaration.
+    /// Must agree with the scope rule in `var_set`.
+    fn writes_to_global(&self, name: &str) -> bool {
+        self.frames.is_empty()
+            || self
+                .frame_globals
+                .last()
+                .is_some_and(|g| g.contains(name))
+    }
+
+    /// Like `HashMap::entry(..).or_insert_with(..)`, but scope-aware: the
+    /// slot returned is the one a write to `name` belongs in. A local of the
+    /// active frame wins; a module-level name is returned directly only at
+    /// top level or under `global`. Otherwise it is first copied into the
+    /// frame, so writing through the slot cannot change the caller's value.
+    /// A name that exists nowhere is created in the current scope.
     fn var_entry_or_insert(&mut self, name: &str, default: impl FnOnce() -> Value) -> &mut Value {
         let in_frame = self.frames.last().is_some_and(|f| f.contains_key(name));
         if in_frame {
             return self.frames.last_mut().unwrap().get_mut(name).unwrap();
         }
         if self.env.contains_key(name) {
-            return self.env.get_mut(name).unwrap();
+            if self.writes_to_global(name) {
+                return self.env.get_mut(name).unwrap();
+            }
+            let copy = self.env.get(name).unwrap().clone();
+            let frame = self.frames.last_mut().unwrap();
+            return frame.entry(name.to_string()).or_insert(copy);
         }
         if let Some(frame) = self.frames.last_mut() {
             return frame.entry(name.to_string()).or_insert_with(default);

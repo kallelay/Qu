@@ -215,3 +215,9 @@
 .typetabs input:nth-of-type(12):checked ~ .panels .panel:nth-of-type(12) {
   display: block;
 }
+
+/* A grid item centred with auto margins is sized to its content, so a wide
+   table pushed the whole page past the edge of a phone. */
+.docmain { box-sizing: border-box; width: 100%; min-width: 0; }
+@media (max-width: 980px) { .doclayout { grid-template-columns: minmax(0, 1fr); } }
+.docmain p code, .docmain li code { overflow-wrap: anywhere; }

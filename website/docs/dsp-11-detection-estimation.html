@@ -436,11 +436,11 @@ n=10000: rms error over 200 trials = 0.0196   predicted std-error = 0.0200
 </code></pre>
 <p>Across four orders of magnitude in sample count, the measured markers sit almost exactly on the predicted line — ten times the data buys roughly three times the precision, every time, because \(\sqrt{10} \approx 3.16\) and the simulation has nowhere to hide from that arithmetic.</p>
 <p>Both results assumed something the café analogy quietly supplied for free: that the noise was flat across frequency (Lesson 10's white noise), so a matched filter weighting every frequency equally was already the right thing to do. Facing colored noise instead, the optimal move is to *whiten* it first — filter both the data and the template by the inverse of the noise's own spectral shape — before correlating; the correlation step does not change, only what is handed to it does. Neither tool here does anything with a measurement that arrives one sample at a time from a quantity that is itself drifting, where yesterday's estimate should inform today's rather than being thrown out and recomputed from scratch. That recursive kind of estimator is where the next lesson goes.</p>
-<p><strong>Next: <a href="12-wiener-kalman-filters.html">Lesson 12 — Wiener &amp; Kalman Filters</a>.</strong></p>
+<p><strong>Next: <a href="dsp-12-wiener-kalman-filters.html">Lesson 12 — Wiener &amp; Kalman Filters</a>.</strong></p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

@@ -32,6 +32,321 @@
 <p class="sub">Notable changes to Qu. Dates are when the work landed, not when it was released.</p>
 <p class="sub">The format follows <a href="https://keepachangelog.com/">Keep a Changelog</a>, and versions follow <a href="https://semver.org/">semantic versioning</a> once 1.0 is reached; before that, minor versions may break things, and breaking changes are called out.</p>
 <h2 style="margin-top:44px">[Unreleased]</h2>
+<ul>
+  <li>Fixed: a function that changed a top-level variable without declaring it <code>global</code> (an element write such as <code>w[0] = 9</code>, <code>w += 1</code>, <code>w = append(w, 4)</code>, <code>@w.sort()</code> and similar) left the caller's variable holding <code>false</code>. The function now works on its own copy and the caller's value is unchanged; with <code>global</code> the write goes through as before. 0.4.14 and at least 0.4.10 are affected.</li>
+  <li>Website: it showed version 0.3.0 and a changelog ending at 0.4.8; the version is now stamped from the build. The phone layout is fixed and <code>llms.txt</code> is on the site.</li>
+</ul>
+<ul>
+  <li>New clustering and model-selection builtins: <code>silhouette(X, labels)</code> (per-sample silhouette values in [-1, 1], Euclidean; a singleton cluster scores 0 as in scikit-learn), <code>silhouette_score(X, labels)</code> (their mean) and <code>learning_curve(fit, X, y, [extra...], [sizes=], [folds=5], [seed=], [metric=])</code>, which takes <code>cross_val</code>'s arguments and returns the training and validation score (mean and std over the folds) at each training-set size, so a learning curve is two <code>plot</code> calls.</li>
+  <li>New data-preparation builtins: <code>one_hot(labels)</code> (a <code>{matrix, classes}</code> record, numbers or strings), <code>label_encode(labels)</code> (<code>{codes, classes}</code>) and <code>label_decode(codes, classes)</code>, <code>fillna(x, value)</code> and <code>impute(x, "mean" | "median" | "most_frequent" | "zero")</code> for vectors and matrices (column-wise, <code>NaN</code> is the missing marker; an all-<code>NaN</code> column is an error, not a silent <code>NaN</code>), and <code>sortperm(x, [desc])</code>, the indices that sort <code>x</code>, stable in both directions (unlike <code>argsort(x, true)</code>, which reverses ties).</li>
+  <li>Security: the engine no longer links <code>zip</code> 8.6.0 (zip-cloaking advisory GHSA-m665 and the <code>extract</code> symlink advisories). <code>candle-core</code> moves to 0.11.1, which uses <code>zip</code> 9, and <code>umya-spreadsheet</code> (xlsx reading and writing) is vendored with only its <code>zip</code> requirement and one name lookup changed so it uses <code>zip</code> 9 as well; every <code>zip</code> in the engine is now 9.5.1. Building the engine now needs a recent Rust (tested with 1.100.0; <code>candle-core</code> 0.11.1 does not compile on 1.93).</li>
+</ul>
+<h2 style="margin-top:44px">[0.4.14] - 2026-11-16</h2>
+<ul>
+  <li>Assigning a matrix into a block of another matrix (<code>M[0:1, 0:1] = A</code>, also <code>+=</code> and into complex matrices) wrote the block transposed, silently: the target cells were visited row by row but the source was read column by column. A square or rectangular block now lands exactly as written; single-row, single-column and element assignment were never affected.</li>
+</ul>
+<ul>
+  <li>Qu Studio's Loop tab gains <strong>environments</strong> and <strong>plugins</strong>. Nine ready environments (DC motor speed and position, mass-spring-damper, inverted pendulum on a cart, cruise control, two tanks, room heating with a delay, 1-D quadcopter altitude, magnetic levitation) each load a plant, a controller, a setpoint, a sample time and a stated tolerance in one pick, and say what to try; the unstable ones are stabilised by observer-based state feedback written in plain Qu. Plugins are small named Qu snippets hooked into the loop at the reference, sensor, monitor, actuator or disturbance point (seeded noise, delay, ADC quantisation, saturation, rate limit, dead zone, step/pulse/sine load, reference filters, a metrics recorder, a watchdog that stops the run, or your own, checked by running it). Each appears in the generated script as a commented block with its own <code>lpN_</code> names. See the new Loop tab chapter in the book.</li>
+</ul>
+<ul>
+  <li>New matrix-property builtins: <code>eps()</code> / <code>eps(x)</code> (machine epsilon and float spacing, a function because <code>eps</code> is a common variable name), <code>hilb(n)</code> and the exact integer <code>invhilb(n)</code> (n up to 12), the predicates <code>issymmetric(A, [tol])</code>, <code>isposdef(A)</code>, <code>isdiag</code>, <code>istril</code>, <code>istriu</code>, <code>isbanded(A, lower, upper)</code> and <code>bandwidth(A)</code> (a <code>{lower, upper}</code> record), <code>rcond(A)</code> (1-norm reciprocal condition number, exact up to 300 rows and the Hager / Higham estimator above) and <code>svdvals(A)</code>; <code>norm(x, p)</code> now takes <code>p</code> = 1, 2, <code>inf</code>, <code>"fro"</code> for matrices and 1, 2, <code>inf</code>, <code>-inf</code>, 0, any <code>p &gt;= 1</code> for vectors, and <code>cond(A, p)</code> takes 1, 2, <code>inf</code>, <code>"fro"</code>. The one-argument <code>norm</code> and <code>cond</code> are unchanged.</li>
+</ul>
+<ul>
+  <li><code>accuracy(y, p)</code> and <code>cross_val(..., metric="accuracy")</code> gave wrong scores for classes numbered 2 and up: any prediction other than exactly 0 or 1 was thresholded at 0.5 as if it were a score, so every correct "2" counted as a miss (five of six right scored 0.5, and a perfect 3-class kNN scored 0.667 under <code>cross_val</code>). With 0/1 labels the behaviour is unchanged (scores are cut at <code>threshold</code>, default 0.5); with any other labels predictions are compared as class labels, and <code>threshold=</code> is refused there.</li>
+</ul>
+<ul>
+  <li>The beamformer example in the signal-processing chapter now runs (it used syntax Qu does not have).</li>
+</ul>
+<ul>
+  <li>Qu Studio: new <strong>Fit</strong> tab, a front end that writes ordinary Qu. *Fit* mode fits <code>y(x)</code>, surfaces <code>z(x, y)</code> and several signals against time (separately, jointly with shared parameters, or as an ODE integrated with <code>ode45</code>) with 17 built-in models or a typed custom expression, through <code>least_squares</code>: standard errors, 95 % intervals, R2, AIC/BIC, residual diagnostics, weights, Huber/bisquare robust fitting, bounds, fixed parameters, multi-start, a confidence band, and a ranked comparison of several models on the same data. *Solve equations* mode finds roots (<code>roots</code> for polynomials, a sign-change scan with <code>fzero</code> otherwise), solutions of <code>f(x) = g(x)</code>, extrema and inflections, and systems of up to four equations (<code>solve</code> when linear, <code>fsolve</code> with optional multistart otherwise). Typed expressions go through one allow-listed parser and are re-written from the parse, never pasted into the script.</li>
+</ul>
+<ul>
+  <li>Qu Studio: new <strong>Linear Algebra</strong> tab. Enter matrices (a spreadsheet-style grid, seeded and classic builders such as Hilbert, Vandermonde and 1-D Poisson, pasted text, a CSV file or a session variable) and it solves <code>A x = b</code> with an advisor that picks the method from the measured structure (Cholesky, LU, QR, SVD, <code>lstsq</code>, <code>sparse.cg</code>, <code>sparse.gmres</code>) and says why, warns when the matrix is ill-conditioned and offers Tikhonov or truncated SVD; it also does decompositions, properties, least squares by normal equations vs QR vs SVD, matrix functions and equations, and eigenproblems. Every result is checked, and every number comes from one generated Qu script you can copy, edit and re-run.</li>
+</ul>
+<ul>
+  <li>Qu Studio: the ML tab is now a Machine Learning lab (data from a built-in example, CSV, session variable or pasted text; column types, one-hot or label encoding, missing-value and scaling choices; classification, regression, clustering, PCA / t-SNE and isolation-forest anomaly detection; hold-out or k-fold evaluation with confusion matrix, ROC / PR, permutation importance, residuals and learning curve; Tune with <code>grid_search</code>; "Compare models" through the same <code>cross_val</code> folds; a dense-layer network builder with a live training curve and early stopping; save a model and generate a predict-on-new-CSV script). Every click is one readable Qu script the panel runs and draws; the old ML templates stay under an Examples menu.</li>
+</ul>
+<ul>
+  <li>Boundary value problems: new <code>bvp(f, bc, x, y0)</code> (two-point problems <code>y' = f(x, y)</code> by fourth-order collocation, the scheme of SciPy's <code>solve_bvp</code> and MATLAB's <code>bvp4c</code>: damped Newton, residual-driven mesh refinement; the record carries <code>status</code> of <code>"converged"</code>, <code>"max_nodes"</code>, <code>"singular"</code> or <code>"no_convergence"</code> rather than failing) and <code>bvp_eval(sol, xq)</code> to evaluate the solution anywhere with the cubic Hermite interpolant.</li>
+</ul>
+<ul>
+  <li>Method of lines: new <code>sparse.diffmat(n, [h], [order], [bc])</code> (central first/second derivative as a sparse matrix; one-sided second-order ends, periodic or Dirichlet), <code>sparse.laplacian(shape, [h], [bc])</code> (1-D and 2-D discrete negative Laplacian, Dirichlet, Neumann or periodic; 2-D node <code>(i, j)</code> is unknown <code>i + nx*j</code>) and <code>chebdiff(n)</code> (Chebyshev differentiation matrix and nodes, returns <code>{D, x}</code>), so a PDE is a one-line right-hand side for <code>ode_stiff</code> or a system for <code>sparse.solve</code>.</li>
+</ul>
+<ul>
+  <li>Integration and optimisation: new <code>integral2(f, xa, xb, ya, yb)</code> (adaptive double integral, nested <code>quad</code>; <code>ya</code>/<code>yb</code> may be functions of <code>x</code> for non-rectangular regions, limits may be infinite, <code>max_evals</code> bounds the work) and <code>fminbnd(f, a, b)</code> (Brent's bounded scalar minimisation, returns <code>{params, value, converged, iterations}</code>).</li>
+</ul>
+<ul>
+  <li>Matrix functions: new <code>schur(A)</code> (real Schur form, returns <code>{T, U}</code> with <code>A = U*T*U'</code>), <code>sqrtm(A)</code> and <code>logm(A)</code> (principal root and logarithm through the complex Schur form; real unless <code>A</code> has a negative real eigenvalue, in which case the complex principal value is returned; a nilpotent <code>sqrtm</code> or singular <code>logm</code> is an error), and <code>sylvester(A, B, C)</code> / <code>lyap(A, Q)</code> (Bartels-Stewart; an equation with no unique solution is an error).</li>
+</ul>
+<ul>
+  <li>Special functions: new <code>erfinv</code>, <code>erfcinv</code>, <code>gammainc(x, a, ["lower"|"upper"])</code>, <code>betainc(x, a, b)</code>, <code>beta(a, b)</code>, <code>besselj</code>/<code>bessely</code>/<code>besseli</code>/<code>besselk(nu, x)</code> (real order, real argument, about 1e-12 or better against mpmath and scipy), <code>expint(x)</code> (E1), <code>ellipke(m)</code> (returns <code>{K, E}</code>), <code>legendre(n, x)</code> (associated Legendre <code>P_n^m</code> for <code>m = 0..n</code>, MATLAB's convention) and <code>zeta(s)</code> (real <code>s</code>; <code>zeta(1)</code> is an error). They work elementwise like <code>gamma</code> and <code>erf</code>; out-of-domain elements give <code>NaN</code>.</li>
+</ul>
+<ul>
+  <li>Solvers: new <code>fsolve(f, x0)</code> (nonlinear systems by damped Newton with a Levenberg-Marquardt fallback; non-square systems are least squares; failure is <code>converged=false</code>, not an error), <code>linprog(c, A, b, ...)</code> (two-phase simplex with Bland's rule against cycling; <code>status</code> is <code>"optimal"</code>, <code>"infeasible"</code> or <code>"unbounded"</code>; bounds default to <code>-Inf..Inf</code>, so pass <code>lb=0</code> for the standard form) and <code>quadprog(H, f, ...)</code> (convex QP: exact infeasible/unbounded classification, interior point, then an exact active-set polish; an indefinite or asymmetric <code>H</code> is an error). <code>minimize</code> gains <code>method="nelder_mead"</code> (derivative-free simplex); <code>method="bfgs"</code> is the unchanged default.</li>
+</ul>
+<ul>
+  <li>Sparse: new <code>sparse.cg</code>, <code>sparse.gmres</code> and <code>sparse.bicgstab</code> iterative solvers with a starting guess <code>x0</code>, <code>tol</code>, <code>max_iter</code>, <code>precond="jacobi"</code> and a result record (<code>x</code>, <code>iterations</code>, <code>residual</code>, <code>converged</code>, <code>status</code>).</li>
+</ul>
+<ul>
+  <li><code>eig</code> no longer fails on permutation-like matrices such as the companion matrix of <code>x^4 + 1</code> ("Schur (QR iteration did not converge)"). When the plain double-shift iteration stalls, it now falls back to the windowed solver, which has exceptional shifts. Checked on the companion matrices of <code>x^n + c</code> for n = 3 to 12.</li>
+</ul>
+<ul>
+  <li>Polynomials: new <code>roots(p)</code> (companion-matrix eigenvalues, each answer verified against the polynomial and recomputed by an Aberth iteration if the eigenvalue solver fails or is inaccurate), <code>poly(r)</code> (coefficients from roots, real when the roots come in conjugate pairs), <code>deconv(b, a)</code> (long division, returns <code>{q, r}</code>), <code>polyder(p)</code> and <code>polyint(p, [k])</code>. Highest power first, like <code>polyfit</code>, <code>polyval</code> and <code>conv</code>.</li>
+</ul>
+<ul>
+  <li>Number theory: new <code>gcd</code>, <code>lcm</code>, <code>primes(n)</code>, <code>isprime</code>, <code>factor(n)</code>, <code>nchoosek(n, k)</code> and <code>factorial</code>. They take integers only and say so for anything else; results that <code>f64</code> cannot hold exactly (above 2^53) are errors rather than rounded values. <code>gcd</code>/<code>lcm</code>/<code>isprime</code>/<code>factorial</code> also work elementwise on vectors.</li>
+</ul>
+<ul>
+  <li>Matrix builders and subspaces: new <code>toeplitz(c, [r])</code>, <code>hankel(c, [r])</code>, <code>vander(v, [n])</code>, <code>null(A)</code> and <code>orth(A)</code> (orthonormal bases from the SVD, MATLAB's rank tolerance), and <code>gradient(v, [h])</code> (central differences inside, one-sided at the ends, uniform spacing or a coordinate vector).</li>
+</ul>
+<ul>
+  <li>Qu Studio has a Loop tab for software-in-the-loop and hardware-in-the-loop work: pick a plant and a controller (an example, a <code>.qu</code> file, the file in the editor, or for the controller a compiled C library), run it in SIL (as fast as possible, on the virtual clock) or HIL (paced against real time), and watch a live scope with an on-time / running-late readout (steps, overruns, worst and mean lateness). It generates one ordinary Qu script you can copy or open in the editor. A run can be recorded, replayed, and compared against a reference trace with per-signal tolerances and pass/fail; an optional I/O section binds the loop to a serial port or a TCP address (tested against a loopback stand-in, not real hardware).</li>
+</ul>
+<ul>
+  <li><code>run_for</code> no longer drops the last tick. Each tick is now computed as <code>k * interval</code> instead of adding the interval repeatedly, which let rounding error push the final tick just past the end: <code>every 50 ms</code> with <code>run_for(1)</code> fired 19 times instead of 20, and 5 s at 1 ms gave 4999 steps instead of 5000. A run that ends strictly before a tick still does not fire it.</li>
+</ul>
+<ul>
+  <li>Judging a model: <code>cross_val(fit, X, y, ...)</code> runs k-fold cross-validation of anything that fits a model (a function you wrote, or a builder such as <code>knn_model</code> passed by name with its extra arguments after <code>y</code>) and returns the per-fold scores with their mean and spread; <code>grid_search(fit, X, y, grid)</code> does it over every combination of a record of lists on the same folds and reports the best; <code>roc_curve</code> and <code>pr_curve</code> return the full curves with <code>auc</code> and average precision (checked against the textbook values 0.75 and 0.8333).</li>
+</ul>
+<ul>
+  <li>ODE events now match SciPy's <code>solve_ivp</code>. <code>ode45</code>, <code>ode23</code> and <code>ode_stiff</code> take a list of event functions (<code>events=("hit", "apex")</code>), a <code>direction=</code> filter (<code>-1</code> falling, <code>1</code> rising, <code>0</code> both) and a <code>terminal=</code> that is true/false or a count (<code>terminal=3</code> stops at the third occurrence), each as one value for all events or one per event; an entry can also be a record, <code>{f = "hit", direction = -1, terminal = true}</code>. With a list, <code>t_events</code> and <code>y_events</code> hold one entry per event function, and <code>event_order</code> and <code>terminal_event</code> say what happened in which order and which event stopped the run. A lambda now works as an event function. A step that starts exactly on an event is not an event, so a bouncing ball can be simulated by restarting from each impact; an event value of NaN is now an error instead of a silently missed crossing. One bare function with no new keywords behaves and returns exactly as before.</li>
+</ul>
+<ul>
+  <li>New <code>trace_diff(a, b, [rtol=1e-9], [atol=1e-12])</code> for back-to-back comparison of two runs: it returns <code>{ok, max_abs, max_rel, worst_index, first_bad_index, n, n_bad}</code> instead of raising, for two vectors, two matrices (one signal per column) or two records/tables of named signals (then it also names the worst and the first failing signal). A length mismatch is an error that states both lengths.</li>
+</ul>
+<ul>
+  <li>New <code>trace_save(path, trace)</code> and <code>trace_load(path)</code> record and replay a set of named signals (a record of vectors or a table) as <code>.csv</code> or <code>.npz</code>. They reuse the existing CSV and NumPy writers; new is that one call takes a record or a table, the output is the same bytes for the same signals, anything that is not a trace is refused, and either format gives back the same record of vectors. Values come back bit for bit (a NaN keeps its payload only in <code>.npz</code>).</li>
+</ul>
+<ul>
+  <li><code>run_for(duration, pace=1)</code> runs the <code>every</code>/<code>after</code>/<code>at</code> timers against the wall clock instead of only on the virtual timeline: <code>pace</code> is the real-time factor, each firing waits for its deadline, and the new <code>run_for_stats()</code> then reports <code>{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms}</code>, with <code>tolerance=</code> (default 1 ms) deciding what counts as an overrun. This is soft real time: it reports lateness, it does not guarantee deadlines. Without <code>pace=</code>, <code>run_for</code> is unchanged.</li>
+</ul>
+<ul>
+  <li>Dependencies: <code>lopdf</code> 0.45 to 0.47 (PDF), <code>calamine</code> 0.36 to 0.38 and <code>rust_xlsxwriter</code> 0.99 to 0.102 (Excel), <code>zeromq</code> 0.6 to 0.7 (Jupyter kernel) and the optional <code>tch</code> 0.26 to 0.27. Only these crates and the few they newly need were updated in the lockfile; the rest stay where they were, because a newer <code>candle-core</code> does not compile on the Rust 1.93 toolchain.</li>
+</ul>
+<h2 style="margin-top:44px">[0.4.13] - 2026-11-14</h2>
+<ul>
+  <li>Qu Studio: the "Drop to open" overlay no longer gets stuck on screen. A drag that left the window quickly or was cancelled sent no "leave" event, so the overlay stayed up. It now clears on Esc, on any click, when the pointer moves again, or after 15 seconds, it has a ✕ button, and the drag counter behind it is reset each time.</li>
+</ul>
+<ul>
+  <li><code>spectrogram</code> is about 3x faster: on a million samples with a 512-point window it takes about 25 ms instead of 60-100 ms (the STFT itself is 13 ms). The dB values are computed straight from the transform's data instead of one checked lookup, one <code>hypot</code> and one copy per element; the result is the same to floating-point rounding.</li>
+</ul>
+<ul>
+  <li>New linear time-invariant system objects, with an <code>lti_</code> prefix because <code>tf</code>, <code>zpk</code>, <code>step</code> and <code>simulate</code> already mean other things. <code>lti_ss(A, B, C, D, [dt])</code>, <code>lti_tf(num, den, [dt])</code> and <code>lti_zpk(z, p, k, [dt])</code> build a system (continuous when <code>dt</code> is 0 or omitted, discrete otherwise); it keeps both a state-space realization and the description it was built from. <code>lti_to_ss</code>, <code>lti_to_tf</code> and <code>lti_to_zpk</code> convert; <code>lti_poles</code>, <code>lti_zeros</code>, <code>lti_dcgain</code>, <code>lti_is_stable</code> and <code>lti_freqresp(sys, w)</code> analyse. Dimension mismatches and improper transfer functions are reported with the offending shape or degree.</li>
+</ul>
+<ul>
+  <li>New <code>lti_step(sys, t)</code>, <code>lti_impulse(sys, t)</code> and <code>lti_lsim(sys, u, t, [x0])</code>, each returning <code>{t, y, x}</code>. A continuous system is simulated exactly at the sample times for an input that is constant or linear between samples (matrix exponential of an augmented matrix, no ODE solver and no tolerance); a discrete system by its difference equation. A first-order lag's step response matches <code>1 - exp(-t/tau)</code> to 2e-15.</li>
+</ul>
+<ul>
+  <li>New <code>lti_series(a, b)</code>, <code>lti_parallel(a, b)</code> and <code>lti_feedback(plant, [controller], [sign=-1])</code> connect systems, and <code>lti_c2d(sys, dt, [method])</code> (<code>"zoh"</code>, <code>"tustin"</code>, <code>"euler"</code>, <code>"backward"</code>) and <code>lti_d2c(sys, [method])</code> (<code>"zoh"</code>, <code>"tustin"</code>) convert between continuous and discrete time.</li>
+</ul>
+<ul>
+  <li>New <code>lti_bode(sys, [w])</code>, returning <code>{w, mag_db, phase_deg}</code> with the phase unwrapped, and <code>lti_margin(sys)</code>, returning the gain and phase margins of a loop and the frequencies they are measured at. For <code>1/(s(s+1)(s+2))</code> the gain margin is 6 (15.56 dB) at <code>sqrt(2)</code> rad/s. A filter model from <code>butter</code>, <code>fir1</code> and the other designers can be passed to any <code>lti_</code> function as a discrete system.</li>
+</ul>
+<ul>
+  <li><code>filtfilt</code> now raises an error when the signal is no longer than the padding the filter needs at each end (<code>3*(2*sections+1)</code> for an IIR design, <code>3*taps</code> for an FIR), as SciPy does. It used to return finite but meaningless numbers for such a signal. The message gives both numbers.</li>
+</ul>
+<ul>
+  <li>The VS Code plugin restarts <code>qu lsp</code> if it exits unexpectedly (after 1, 2 and 4 seconds, at most three times a minute), instead of leaving hover and completion off until the window is reloaded.</li>
+</ul>
+<ul>
+  <li>New <code>window(name, n, [sym=true])</code>: the window vector for <code>"hann"</code>, <code>"hamming"</code>, <code>"blackman"</code>, <code>"kaiser"</code> (<code>beta=</code>), <code>"rect"</code>, <code>"bartlett"</code>, <code>"tukey"</code> (<code>alpha=</code>), <code>"gaussian"</code> (<code>std=</code>), <code>"blackmanharris"</code>, <code>"nuttall"</code> and <code>"flattop"</code>; <code>sym=false</code> gives the periodic form. <code>fir1</code> and the spectral estimators (<code>welch</code>, <code>periodogram</code>, <code>psd</code>, <code>csd</code>, <code>spectrum</code>, <code>spectral_coherence</code>) accept the same names in <code>window=</code>. Existing window names give the same values as before.</li>
+</ul>
+<ul>
+  <li>New <code>remez(order, bands, desired, [weights], [fs])</code> (also <code>firpm</code>): Parks-McClellan equiripple linear-phase FIR design by the Remez exchange algorithm, for even orders (Type I) and odd orders (Type II). The result is a filter model like <code>fir1</code>'s and works with <code>freqz</code>, <code>filtfilt</code>, <code>fvtool</code> and <code>filter_info</code>. Taps agree with SciPy's <code>remez</code> to 1e-6. Antisymmetric designs (Hilbert, differentiator) are reported as not supported.</li>
+</ul>
+<ul>
+  <li>New <code>kaiserord(freqs, amps, dev, [fs])</code>: Kaiser's estimate of the FIR order and window <code>beta</code> for a ripple specification. It returns <code>{order, beta, wn, kind}</code> for <code>fir1(r.order, r.wn, kind=r.kind, window="kaiser", beta=r.beta, fs=fs)</code>.</li>
+</ul>
+<ul>
+  <li>New <code>buttord</code>, <code>cheb1ord</code>, <code>cheb2ord</code> and <code>ellipord</code>: <code>buttord(wp, ws, rp, rs, fs)</code> returns <code>{order, wn, kind}</code>, the lowest filter order that loses at most <code>rp</code> dB over the passband and at least <code>rs</code> dB over the stopband, with the frequency and band shape to pass to <code>butter</code>/<code>cheby1</code>/<code>cheby2</code>/<code>ellip</code>. One edge each is a lowpass or highpass, two each a bandpass or bandstop. Orders and frequencies agree with SciPy; a design at the returned order is checked against its specification with <code>freqz</code> for all four families and band shapes.</li>
+</ul>
+<ul>
+  <li>Qu Studio: a syntax error caused by an unclosed <code>(</code>, <code>[</code> or <code>{</code> is now marked on the bracket that was never closed. The parser reports it where it finally notices (often the end of the file or a later line), which put the squiggle far from the mistake.</li>
+</ul>
+<ul>
+  <li>Qu Studio's Window Functions example skipped the DC bin (<code>W[1:512]</code>; Qu slices include both ends), labelled bin numbers as "Normalized Frequency", and a comment in the PSD example said slices were half-open. The example now plots 512 points against a real normalized-frequency axis.</li>
+</ul>
+<ul>
+  <li>A check that every built-in Studio template runs and that the plotting ones draw a figure now runs with the engine tests (<code>qu-cli/tests/studio_templates.rs</code>), so a broken template fails the build.</li>
+</ul>
+<ul>
+  <li><code>fvtool</code> now starts a fresh figure, like <code>figure()</code>: whatever was drawn before is kept as its own figure instead of having the 2x2 filter panel merged into it.</li>
+</ul>
+<ul>
+  <li>Office files: the <code>zip</code> dependency of the OOXML reader is now version 9 (a file entry whose name is not valid UTF-8 is reported as a damaged package entry instead of being used with a lossy name).</li>
+</ul>
+<h2 style="margin-top:44px">[0.4.12] - 2026-11-12</h2>
+<ul>
+  <li>New <code>qu lsp</code>: a Language Server Protocol server on stdin/stdout, so any editor with an LSP client gets the same Qu intelligence. It serves syntax-error diagnostics on every change, hover (a builtin's signature and summary, or a user function's header), completion (builtins, the file's functions and variables, keywords, module members after <code>xlsx.</code>), signature help with the active parameter, the outline (functions, <code>#%%</code> cells, <code># ---</code> sections) and go-to-definition within a file. The VS Code extension starts it automatically; <code>editors/README.md</code> has the configuration for Neovim, Helix, Sublime LSP, Kate and JetBrains (LSP4IJ), and says which of them were tested (the server and the VS Code extension were, the latter in a VSCodium extension host; the other editors' configurations were not run).</li>
+</ul>
+<ul>
+  <li>Qu Studio has a code outline: a sidebar list of the file's functions, <code>#%%</code> cells and <code># ---</code> sections (click to jump), and Ctrl+Shift+O / breadcrumbs in the editor. Syntax errors now show as squiggles as you type, and a run that fails puts a marker on the line it failed at.</li>
+</ul>
+<ul>
+  <li>Qu Studio: Ctrl+Enter and Alt+Enter did nothing in the editor (they were bound to a key code that does not exist in the bundled Monaco), and Ctrl+Enter ran the buffer as it was when the editor opened. Ctrl+Enter now runs the current buffer, Alt+Enter runs the selection or the current line, and Shift+Enter in a file without <code>#%%</code> runs the whole file.</li>
+</ul>
+<ul>
+  <li>Qu Studio's built-in templates K-Means, Neural Network and Spectrogram ran with an error or drew no figure, and FFT Analysis skipped the DC bin; all four are fixed and each template now runs cleanly.</li>
+</ul>
+<ul>
+  <li><code>filtfilt</code> now pads each end by odd reflection (<code>3*(order+1)</code> samples) and starts each pass from its steady state, as SciPy and MATLAB do. A constant input comes back constant; before, <code>butter(4, "low", 50, 1000)</code> on all-ones returned 0.551 at the first sample and 0.0004 at the last. Results near the edges of every <code>filtfilt</code> call change.</li>
+</ul>
+<ul>
+  <li><code>sosfilt</code>, <code>filtfilt</code> and <code>filter_init(filt, x)</code> now refuse a <code>Signal</code> whose <code>Fs</code> differs from the rate the filter was designed for, naming both rates. Filters with no <code>fs</code> or the normalized <code>fs = 2</code> are exempt.</li>
+</ul>
+<ul>
+  <li>New filter builtins: <code>bessel(order, kind, cutoff, fs)</code>, <code>notch(f0, q, fs)</code>, <code>peak(f0, q, fs)</code>, <code>allpass(f0, q, fs)</code>; <code>filter_from_sos</code>, <code>filter_from_tf</code>, <code>filter_from_zpk</code> to bring coefficients designed elsewhere into a filter model; <code>tf(filt)</code> and <code>zpk(filt)</code> to read them back; <code>bode(filt, [n])</code> accepts a filter model.</li>
+</ul>
+<ul>
+  <li><code>group_delay</code> (and <code>fvtool</code>'s delay panel, and the delay in <code>filter_info</code>) is now exact: it is computed in closed form instead of unwrapping a sampled phase, which aliased whenever the delay was long relative to the number of points (<code>group_delay(fir1(2000, 0.3))</code> returned -22 at the default 512 points, the right answer is 1000; <code>fir1(20, 0.3)</code> at 9 or 11 points returned values between -6 and 5, the right answer is 10).</li>
+</ul>
+<ul>
+  <li>Qu Studio: Run Cell runs only that cell in the session's kernel. It used to re-send every earlier cell, so their prints and plots fired again and <code>x = x + 1</code> was applied twice. Terminal lines no longer show a doubled glyph.</li>
+</ul>
+<ul>
+  <li>New filter-measurement builtins: <code>impz(filt, [n])</code> and <code>stepz(filt, [n])</code> (impulse and step response), <code>step_info(y, [fs])</code> (rise 10-90 %, settling 2 %, overshoot, peak, tau at 63.2 %, delay), and <code>filter_info(filt)</code>, one record with the numbers a filter designer shows beside its plots: passband delay and its spread, impulse length, tau (from the step response and from the slowest pole), -3 dB edges and bandwidth, DC gain, stability margin. The step numbers are measured against the filter's DC gain, so a slow filter is not misread from a truncated response; high-pass and band-pass filters, which have no DC gain, report them as <code>nan</code>.</li>
+</ul>
+<ul>
+  <li>Filter design now rejects what used to produce a broken filter: <code>cheby1</code>/<code>cheby2</code> skipped the Nyquist check (<code>cheby1(4, 1, "low", 600, 1000)</code> returned an unstable filter), every design accepted a zero, negative, NaN or reversed band edge, and <code>fir1</code> with an odd order and <code>"high"</code>/<code>"stop"</code> returned taps around 1e16. Each is now an error that names the problem.</li>
+</ul>
+<ul>
+  <li>Qu Studio's DSP tab has a new Filter Designer: pick the family (Butterworth, Chebyshev I/II, elliptic, FIR), type, order, edges, ripple and attenuation; drag the cutoff on the magnitude plot; see impulse/step, poles and zeros, Nyquist, phase and group delay, and a test signal before and after; a numbers card gives delay, impulse length, tau, rise/settling/overshoot, cutoff and stability margin; the design is shown as Qu code you can copy. A slower older run can no longer overwrite a newer one, and an invalid edit keeps the last good plot instead of blanking it.</li>
+</ul>
+<ul>
+  <li>Qu Studio no longer slows down after a run that leaves a large array in the session. The kernel used to send every numeric variable in full after EVERY run (after <code>big = randn(5000000)</code> each later run, even <code>print(1)</code>, answered with 98 MB of JSON: 1.6 s in the kernel, about 5 s in Studio). A variable with more than 10,000 values now arrives as a preview: its first 2,000 values exactly, min/mean/max over ALL of it, and a bounded profile of ALL of it for the sparkline. In the Variables panel the summary and sparkline cover the whole array, a note says "showing the first 2,000 of N", and <strong>Load all values</strong> fetches the rest on request (up to 2,000,000 per request; CSV export needs the full data). Measured in the built app: the 5M-element run 519 ms, the next trivial run 105 ms (were about 5 s and 5.8 s); the reply is 52 KB. <code>qu kernel</code> gains a <code>{"op":"var","name":...,"start":...,"count":...}</code> request (a record's field is <code>name.field</code>); small variables are sent whole, as before. The one-shot <code>qu run --emit-data</code> used by the DSP and Interactive tabs still writes everything.</li>
+</ul>
+<ul>
+  <li>Sublime Text: <code>qu editors install</code> no longer leaves restored views failing with a modal "Error loading syntax file Packages/Qu/Qu.sublime-syntax: Unable to stat". Older plugin versions (and the installers' file-copy fallback) put the syntax in <code>Packages/Qu/</code> or <code>Packages/User/</code>; the plugin lives in <code>Packages/User/Qu/</code>, and a saved session still names the old path. The install now scans Sublime's saved sessions and writes a hidden alias syntax at each old path that no longer exists, forwarding to the current one (a file already there is never touched; uninstall removes the aliases). The installers' fallback now writes to <code>Packages/User/Qu</code> like the CLI does.</li>
+</ul>
+<ul>
+  <li>Security (Qu Studio): the window now has a Content-Security-Policy (it had none). Scripts may only load from the app itself; inline and external scripts, outside network connections and outside images are blocked, so a malicious SVG/report or an injection bug cannot run code or phone home with the app's file-system access. Checked in the built app: editor, running scripts, figures, SVG and PDF viewers all work with zero violations. Script-produced report HTML is sanitised (DOMPurify) before it is printed.</li>
+</ul>
+<ul>
+  <li>Security (CI): every GitHub Action is pinned to a commit hash (the tag stays in a comment) except <code>dtolnay/rust-toolchain@stable</code>, whose toolchain is chosen by the ref name; <code>ci.yml</code> runs with a read-only token.</li>
+</ul>
+<ul>
+  <li>Security: <code>pdf.extract_text</code>, <code>find_text</code>, <code>text_diff</code>, <code>to_html</code> and <code>replace_text</code> refuse a page whose content inflates to more than 256 MB (a decompression bomb: a 4 MB PDF made them allocate over 3 GB). They now fail in about 100 ms with a clear error; <code>QU_PDF_MAX_CONTENT_MB</code> raises the limit for a genuinely enormous page. Structure-only functions (<code>page_count</code>, <code>info</code>, <code>crop_page</code>, ...) were never affected.</li>
+</ul>
+<ul>
+  <li>Security: dependency updates for open advisories: <code>dompurify</code> 3.4.17 (critical/high/low, Studio and the UI packages), <code>vite</code> 8.3.5, <code>fast-uri</code> 3.1.9, <code>vitest</code> 5.0.5 (pulls <code>@vitest/mocker</code> 5.0.5), <code>rustls</code> 0.23.46. <code>npm audit</code> reports 0 vulnerabilities for all three packages. Still open: <code>protobuf</code> 2.x (only through the optional TensorFlow feature, not in default builds), <code>glib</code> and <code>rand</code> 0.7 (Tauri 1's Linux GTK stack and a build-time helper; fixed by Tauri 2).</li>
+</ul>
+<ul>
+  <li><code>pdf.add_annotation(..., type="FreeText", color=[r, g, b])</code>: <code>color</code> is now the TEXT colour (black by default) on a light-yellow callout box. It used to become the annotation's background colour, so <code>color=[0,0,0]</code> drew a solid black rectangle over the text.</li>
+</ul>
+<ul>
+  <li>VS Code: <strong>Qu: Run File</strong> is now Ctrl+Alt+R (Cmd+Alt+R on macOS), not Ctrl+Alt+Q. On a German keyboard layout AltGr+Q is Ctrl+Alt+Q and types <code>@</code>, so typing <code>@</code> in a <code>.qu</code> file ran the script. (Reload the window after updating the extension; remap in Keyboard Shortcuts if you prefer another key.)</li>
+</ul>
+<ul>
+  <li><code>pdf.replace_text(src, old, new, page=, count=, case_sensitive=)</code> changes text in an existing PDF (simple fonts only; composite/CID fonts, Form XObject text and glyphs missing from a subset font are refused with a named error), and <code>pdf.add_text(src, page, x, y, text, size=, color=, font=)</code> stamps a line of standard-font text on a page. <code>pdf.add_annotation</code> now writes the keys <code>FreeText</code> (<code>/DA</code>), <code>Stamp</code>/<code>Text</code> (<code>/Name</code>), <code>Line</code> (<code>/L</code>) and <code>Ink</code> (<code>/InkList</code>) need to be well-formed.</li>
+</ul>
+<ul>
+  <li>New elementwise builtins <code>atan2(y, x)</code>, <code>hypot(x, y)</code>, <code>fix(x)</code> (round toward zero), <code>rem(a, b)</code> (remainder with the sign of the dividend, unlike the <code>mod</code> operator) and <code>maximum(a, b)</code>/<code>minimum(a, b)</code> (the names for the elementwise two-argument <code>max</code>/<code>min</code>). The spec listed <code>atan2</code> as guaranteed and it did not exist.</li>
+</ul>
+<ul>
+  <li>New <code>isnan(x)</code>, <code>isinf(x)</code>, <code>isfinite(x)</code>: a <code>bool</code> for a scalar, a <code>mask</code> for a vector so <code>x[isfinite(x)]</code> works, a flat column-major <code>mask</code> for a matrix.</li>
+</ul>
+<ul>
+  <li>New <code>cumprod(x)</code>, <code>nnz(x)</code>, <code>repmat(A, m, n)</code>, <code>tril(A, k)</code>/<code>triu(A, k)</code>, <code>kron(A, B)</code>, <code>outer(u, v)</code> and <code>cross(a, b)</code> (3-vectors only; any other length is an error).</li>
+</ul>
+<ul>
+  <li>New <code>lstsq(A, b)</code> (minimum-norm least squares through the SVD, vector or matrix right-hand sides, real or complex) and <code>expm(A)</code> (matrix exponential of a real square matrix, scaling-and-squaring with a degree-13 Pade approximant, checked against <code>scipy.linalg.expm</code>). <code>expm1(x)</code> is unchanged.</li>
+</ul>
+<ul>
+  <li><code>write_csv</code> (and <code>csvify</code>, <code>json2csv</code>-style converters that share it) wrote numbers with six decimals, so <code>table(a=[1/3, 123456789.123456789])</code> was saved as <code>0.333333</code> and <code>123456789.123457</code> with no warning. Floats are now written with the shortest text that reads back bit-identical (<code>0.5</code> and <code>3</code> print as before; very small/large values use <code>e</code> notation; <code>-0</code> keeps its sign). Printing in the terminal is unchanged.</li>
+</ul>
+<ul>
+  <li><code>randi()</code> with <code>lo</code> or <code>hi</code> missing is an error ("randi: requires lo and hi") instead of silently defaulting: <code>randi(10)</code> used to become <code>lo=10, hi=1</code> and return the constant 10 forever.</li>
+</ul>
+<ul>
+  <li><code>replace(s, old, new, skip=N)</code> leaves the first <code>N</code> occurrences alone, so "replace only the third one" is sayable: <code>replace("a a a a a", "a", "X", skip=2, count=1)</code> is <code>"a a X a a"</code>; <code>count=</code> is also accepted as a keyword (giving it both ways is an error). <code>skip=</code> counts the occurrences that would be replaced, after <code>keep=</code> and zero-width matches are filtered. Also fixes the regex path, where an empty match consumed one of the <code>count</code> slots.</li>
+</ul>
+<h2 style="margin-top:44px">[0.4.11] - 2026-10-27</h2>
+<p class="sub">Qu Studio shows a script's output while it runs and has a Stop button; scripts run from their own folder; dropping a file onto the Windows window opens it again; PDF <code>Highlight</code>/<code>Underline</code>/<code>StrikeOut</code>/<code>Squiggly</code> annotations draw; the quickstart explains <code>pdf.render</code>'s PDFium setup.</p>
+<ul>
+  <li>Qu Studio runs a script with its own folder as the working directory, so <code>list_dir("projects")</code>, <code>read_csv("data.csv")</code> or a relative import written next to the script resolve (they used to resolve against whichever folder Studio was started from, which is how a script that works from the command line failed with "could not read <code>projects</code>" in Studio). <code>qu kernel</code> takes <code>"cwd"</code> on a <code>run</code> request; Studio sends the folder of the active file, and its path as <code>"file"</code> so a trace names the real file.</li>
+</ul>
+<ul>
+  <li>Qu Studio on Windows: dropping a file onto the window now goes through the web view's own drop handling (<code>fileDropEnabled: false</code> in <code>tauri.windows.conf.json</code>). The native handler Tauri 1 installs accepted the drop (the copy cursor showed) and then delivered nothing on current WebView2, so nothing opened. Dropped files open as before (<code>.qu</code>, <code>.svg</code>, <code>.pdf</code>, text); the one difference is that a dropped file has no path on disk, so the first Save asks where to save. Opening a file with the Open button, the file tree or <code>Qu Studio.exe "path"</code> is unchanged and keeps the path.</li>
+</ul>
+<ul>
+  <li>CI: the Studio smoke-render job is pinned to <code>ubuntu-24.04</code> (<code>ubuntu-latest</code> is 26.04, where Playwright 1.56 cannot install Chromium).</li>
+</ul>
+<ul>
+  <li>Qu Studio shows a script's output while it runs, and has a <strong>Stop</strong> button. The Run button used to hold everything a script printed until the script ended, so a long-running one (a monitor loop, a serial reader) showed only <code>&gt; Executing...</code>, and a script that never ended could not be stopped at all (Restart was disabled mid-run and could not reach a running kernel). <code>qu kernel</code> now takes <code>"stream": true</code> on a <code>run</code> request and sends each chunk of output as <code>{"op":"out","text":...}</code> as it is produced; Studio forwards them to the terminal (batched, so a script printing thousands of lines a second does not freeze the window; the terminal keeps the newest 5000 lines). Stop ends the interpreter at once (about 60 ms); session variables from earlier runs are cleared, as with Restart. Note <code>sleep</code> takes milliseconds.</li>
+</ul>
+<ul>
+  <li><code>pdf.add_annotation</code> now draws <code>Highlight</code>, <code>Underline</code>, <code>StrikeOut</code> and <code>Squiggly</code>: it writes <code>/QuadPoints</code> from <code>rect=</code> and a default colour (a <code>Highlight</code> used to exist in the file but render as nothing); new optional <code>color=[r, g, b]</code> for any type; annotations are flagged printable. Docs: pages are counted from 1 (the signatures said <code>page_index</code>), and the quickstart explains that <code>pdf.render</code> needs PDFium (<code>pdfium.dll</code> / <code>libpdfium.so</code> / <code>libpdfium.dylib</code> next to <code>qu</code>, or <code>QU_PDFIUM</code>).</li>
+</ul>
+<h2 style="margin-top:44px">[0.4.10] - 2026-10-16</h2>
+<p class="sub">Dense <code>qr</code>, <code>svd</code> and <code>eig</code> are 3.7-5x faster at 1000x1000 (within 1.1-1.35x of single-thread NumPy); the interpreter is faster at calls, record reads and in-place variable writes; <code>dict</code> is O(n) instead of O(n^2); errors in imported files name the right file; <code>qu test --timeout</code>; unterminated strings are parse errors; the Windows installers find editors the way <code>qu editors</code> does and show where each was found; editor grammars 0.2.1.</p>
+<ul>
+  <li>Both Windows installers (CLI and Studio) detect VS Code, VSCodium, Cursor, Windsurf, Sublime Text and Notepad++ the way <code>qu editors detect</code> does -- App Paths under both exe spellings, the Uninstall keys of both registry views, then Program Files/Programs folders -- and show where each was found on the Components page. The old probe read one App Paths spelling, so editors that register only through Uninstall keys (VSCodium, Cursor and Sublime here) showed no location.</li>
+</ul>
+<ul>
+  <li>Docs: book rows and function pages for <code>pack</code>, <code>unpack</code>, <code>swap_endian</code> and <code>crc32</code> (they had none); regenerated builtin table and index.</li>
+</ul>
+<ul>
+  <li>Tests: the <code>--max-time</code> and <code>qu test --timeout</code> hang scripts do real work per iteration; a bare <code>x = x + 1</code> loop now reaches the 10M-iteration safety stop in under a second.</li>
+</ul>
+<ul>
+  <li>Dense <code>qr</code>, <code>svd</code>, <code>eig</code> are blocked/faster on large matrices (cutoffs: QR from 144, SVD and symmetric eig from 128, general eig from 32; smaller sizes use the old kernels). The general (non-symmetric) eigenvalue path now stops after a bounded number of Schur iterations instead of looping, and eigenvalue ORDER can differ from earlier versions for some matrices -- sort before comparing. Paired against the old kernels and single-thread NumPy in <code>docs/perf-0.4.9.md</code> (1000x1000: qr 4.9x, svd 4.8x, symmetric eig 4.3x, general eig 3.7x faster, within 1.1-1.35x of NumPy; at 100x100 the symmetric/QR/SVD paths are unchanged within noise).</li>
+</ul>
+<ul>
+  <li>Errors inside an imported file now name that file: a trace used to print the main script's name with the imported file's line number (<code>main.qu:5 in wrap()</code> for line 5 of <code>helpers.qu</code>). <code>Stmt::SourceLine</code> markers carry a file tag, so every frame of <code>error_trace</code>, <code>e.file</code>, <code>e.line</code> and <code>e.trace</code> shows <code>helpers.qu:5</code> (the path relative to the main script, or the bundled name in a <code>qu build</code> binary).</li>
+</ul>
+<ul>
+  <li><code>qu test --timeout &lt;secs&gt;</code> (default 60, 0 = none): every test runs in its own child <code>qu</code> process, so a hung test is killed alone and reported <code>FAILED (timeout)</code> while the run continues; each test also starts from a fresh interpreter. With <code>--timeout 0</code> the in-process interpreter is replaced after an interpreter panic so a panic cannot corrupt the next test.</li>
+</ul>
+<ul>
+  <li>Lexer: an unterminated <code>r"""...</code>, <code>r"..."</code> or ordinary string is now a parse error at the position where it opened (<code>unterminated raw string starting at line L:C</code>) instead of silently swallowing the rest of the file. A <code>r"""</code> string may now end in <code>"</code> (longest match: <code>r"""say "hi""""</code>).</li>
+</ul>
+<ul>
+  <li><code>qu fmt</code> and <code>qu test</code> directory walks skip symlinks and Windows junctions/reparse points and stop at depth 40 (a link cycle looped forever). <code>qu fmt</code> now spaces <code>&lt;</code> and <code>&gt;</code> as comparison operators between two operands (<code>a&gt;3</code> becomes <code>a &gt; 3</code>), but not in <code>model&lt;"filter"&gt;</code> / <code>record&lt;Circle&gt;</code> type refinements.</li>
+</ul>
+<ul>
+  <li>Editor grammars 0.2.1: builtin function names (<code>read</code>, <code>set</code>, <code>fit</code>, <code>input</code>, <code>error</code>, <code>warn</code>, <code>swap</code>, <code>spawn</code>, <code>simulate</code>, <code>animate</code>, <code>circuit</code>, <code>compile</code>, <code>spectrum</code>, <code>param</code>, <code>signal</code>, <code>table</code>) are no longer coloured as keywords; the genuine contextual keywords (<code>after</code>, <code>parallel</code>, <code>select</code>, <code>type</code>, <code>where</code>) are coloured only in position in the VS Code, Sublime and Vim grammars (the Notepad++ UDL cannot anchor a word, so it leaves them plain). <code>qu editors check</code> has no warnings.</li>
+</ul>
+<ul>
+  <li>Docs: Qu has no closures and a nested function leaks into the global namespace; <code>docx.add_heading</code> <code>level</code>, <code>stft</code> <code>hop</code> and <code>pdf.to_html</code> <code>pages</code> are positional (signature rows corrected); a bool vector comes back from <code>.npy</code> as a numeric vector.</li>
+</ul>
+<ul>
+  <li>Interpreter overhead (measured in <code>docs/perf-0.4.9.md</code>, addendum): user-function calls, record field reads, <code>length</code>/<code>str</code>/<code>get</code>, list append/index, string building, <code>v[i] = x</code>, <code>M[i, j] = x</code> and dict loops are 1.5-3.5x faster, and calls of straight-line arithmetic helpers up to 10x (1e6 calls of a one-line function 0.97 s to 0.33 s, <code>rec.x</code> loop 0.69 s to 0.19 s). Variable writes no longer allocate, builtins late in the dispatch <code>match</code> no longer pay for the arms above them, <code>"k{i}"</code> interpolations are parsed once. No behaviour change: errors, traces, <code>e.stack</code>, aliasing and shadowing are pinned by <code>tests/interp_overhead.rs</code>. Not done: slot-resolved frames (bounded at ~15%).</li>
+</ul>
+<ul>
+  <li><code>dict</code> is fast at any size: <code>get</code> uses a hash index (built once a dict has more than 16 entries) and <code>d = set(d, k, v)</code> updates a dict nobody else holds in place instead of copying every key and value, so n inserts are O(n), not O(n^2): 100,000 inserts took over two minutes and did not finish, now 0.18 s, and 100,000 lookups take 0.21 s. <code>dict(keys, values)</code> is linear too. Behaviour is unchanged: key order, number-key normalisation, "first position, last value" for repeated keys, and an alias of the dict never sees the update (<code>e = d; d = set(d, ...)</code> leaves <code>e</code> alone); a script that defines its own <code>set</code> is not bypassed.</li>
+</ul>
+<ul>
+  <li><code>qu.exe</code> and <code>qu-jupyter.exe</code> now carry Windows version information (product, company, description, file version), an icon and a manifest (they had none, which makes antivirus engines more suspicious of an unsigned program); Qu Studio's copyright field is filled in. Releases also get GitHub build-provenance attestations, a Sigstore-signed <code>SHA256SUMS</code>, and <code>SHA256SUMS-studio-&lt;platform&gt;</code> for the Studio installers (each step is optional: a failure never blocks a release). New docs/code-signing.md: how to verify a download, the code-signing policy, and what is needed from the project owner to obtain a signing certificate.</li>
+</ul>
+<h2 style="margin-top:44px">[0.4.9] - 2026-10-07</h2>
+<p class="sub">Qu Studio opens <code>.qu</code>, <code>.svg</code> and <code>.pdf</code> files by double-click, by path and by drag and drop; <code>.qu</code> is a registered file type on Windows, Linux and macOS; <code>qu editors</code> detects and installs the plugins for VS Code, VSCodium, Cursor, Windsurf, Notepad++, Sublime Text, Vim/Neovim and the Jupyter kernel; <code>sci</code>, <code>sprintf</code>, <code>printf</code>, <code>diff_lines</code>; much faster <code>inv</code>/<code>solve</code>/<code>lu</code>, <code>sort</code> and function calls; and plots of very small values no longer collapse.</p>
+<ul>
+  <li><code>.qu</code> files open the standard way: the Windows installers register a "Qu script" file type per user (Studio: double-click opens in Qu Studio, *Edit with Qu Studio*, listed under *Open with*; CLI: double-click opens in an editor, a separate *Run with Qu* right-click verb runs it, never on double-click). An existing <code>.qu</code> owner is never taken over and uninstall removes only what was written; <code>/NOASSOC</code> skips it. The <code>.deb</code>/<code>.rpm</code> ship a shared-mime-info definition (<code>application/x-qu-script</code>) and a desktop entry with <code>MimeType=</code> and <code>%F</code>; macOS gets <code>CFBundleDocumentTypes</code>/UTI <code>com.qu.script</code>. The Windows installers also offer VSCodium, Cursor and Windsurf plugins and install editor plugins through <code>qu editors install</code> when available. New "Opening .qu files" section in the quickstart.</li>
+</ul>
+<ul>
+  <li>Qu Studio: opens files by path and by drag and drop. <code>Qu Studio.exe "&lt;path&gt;"</code> (a <code>.qu</code>, <code>.svg</code> or <code>.pdf</code>, spaces and unicode fine, <code>\\?\</code> prefixes stripped) opens that file at startup (<code>get_startup_file</code> command plus a <code>qu-open-file</code> event fallback; one window per launch, no single-instance hand-off; macOS <code>RunEvent::Opened</code> does not exist in Tauri 1.8). Dropping files shows a "Drop to open" target; unsupported types are refused with a message naming the file. New SVG viewer (DOMPurify-sanitised, wheel/drag pan-zoom, Fit, 100%, View source) and PDF viewer (native web-view PDF, else an "Open in system viewer" fallback); 200 MB cap. Ctrl+O now uses the native dialog so opened files keep their path. Also: the status bar's <code>Ln, Col</code> now follows the caret (it was stuck at 1, 1), long tab names truncate with a tooltip, the top bar and panels fit at the 800 px minimum width (the Run button used to fall off the edge), and animations honour <code>prefers-reduced-motion</code>.</li>
+</ul>
+<ul>
+  <li>New <code>qu editors detect|status|install|uninstall|check</code>: makes "the editor plugins are installed and running" checkable and fixable from the <code>qu</code> binary (all plugin files are embedded). Covers VS Code, VSCodium, Cursor, Windsurf, Notepad++, Sublime Text 3/4, Vim, Neovim and the Jupyter kernel. <code>detect</code> finds editors through the Windows registry (<code>App Paths</code>, <code>Uninstall</code>), <code>PATH</code>, known folders, macOS <code>.app</code> bundles, Linux paths and Flatpak, records which method found each, honours portable layouts (<code>data/</code>, <code>doLocalConf.xml</code>, <code>Data/</code>), and <code>qu editors detect &lt;editor&gt;</code> exits 0/1. <code>install</code> (default <code>--editor auto</code>) never overwrites an edited file without a <code>.bak</code>, updates VS Code's <code>extensions.json</code>, replaces a hand-copied <code>qu-language-0.1.0</code>, supports <code>--dry-run</code> and <code>--root</code>; <code>uninstall</code> removes only what install wrote; <code>check</code> validates every embedded file, compares the grammars' keyword and unit lists with the lexer, and runs a sample through the real engine. The Jupyter kernelspec is health-checked (argv[0] exists and is executable, <code>{connection_file}</code> present, the kernel fails fast on a missing connection file).</li>
+</ul>
+<ul>
+  <li>Editor plugins 0.2.0: raw strings <code>r"..."</code>/<code>r"""..."""</code>, <code>#%%</code> cell markers, <code>5mV</code> unit literals, <code>A'</code> no longer starts a string; Notepad++ was missing the <code>none</code> constant; the VS Code indent rule said <code>elif</code> (the keyword is <code>elseif</code>); <code>qu.executablePath</code> (default <code>qu</code>) with a one-time actionable message instead of an error per keystroke; runtime-error traces (<code>at file.qu:LINE in f()</code>) appear in the Problems panel; new Vim/Neovim plugin (<code>editors/vim-qu</code>).</li>
+</ul>
+<ul>
+  <li>Scientific notation and printf: <code>sci(x, [digits=3], [style=])</code> writes <code>1.23 × 10⁻⁴⁵</code> (or <code>style="tex"</code>: <code>1.23 \times 10^{-45}</code>), <code>"{x:.2sci}"</code> / <code>"{x:.2tex}"</code> do the same inside strings, <code>{x:.3e}</code> is now C-style (<code>1.235e+05</code>, was <code>1.235e5</code>) with <code>E</code> added, and <code>sprintf</code> / <code>printf</code> are new (<code>%d %i %u %f %e %E %g %G %s %c %x %X %o %%</code>, flags, width, precision, <code>*</code>, C length modifiers, MATLAB-style recycling over vector arguments).</li>
+</ul>
+<ul>
+  <li>Plots: a figure whose data all lives below 1e-15 (a rate of 1e-45, a capacitance of 1e-20 F) is no longer treated as flat data: it used to collapse to a line on an axis padded to -1..1. The flat-data test is now relative to the data's size; heatmap and bubble-size scaling got the same fix.</li>
+</ul>
+<ul>
+  <li>New <code>diff_lines(a, b, [changed_only=])</code>: a line diff of two lists of strings (or two strings), returning records <code>{op, old, new, text}</code> with 1-based line numbers (it was missing: <code>diff</code> is numeric only and <code>pdf.text_diff</code> is PDF only).</li>
+</ul>
+<ul>
+  <li><code>exec</code>: the documentation now lists <code>env=</code> and <code>timeout=</code> (both already worked); a timed-out <code>exec</code> no longer lets <code>taskkill</code>/<code>kill</code> print their own output onto the console.</li>
+</ul>
+<ul>
+  <li>Performance (measured in <code>docs/perf-0.4.9.md</code>, benchmarks in <code>benchmarks/perf-0.4.9/</code>): <code>inv</code> is now a blocked LU inverse when the matrix is clearly nonsingular (1000x1000: 1.25 s to 0.09 s; singular and borderline matrices still go through the SVD route and report exactly as before); <code>lu</code>, <code>det</code> and <code>solve</code> use a blocked LU on the SIMD matmul kernel (1000x1000: 2-2.4x faster); calling a user function no longer deep-copies the function's AST on every call (1.4x for a one-line function, 2x for a ~15-statement one, <code>quad</code> callbacks 4x); <code>sort</code>/<code>unique</code> of 65536+ values sort in parallel (1e7: 3-5x, results bit-identical); <code>filter_ba</code> with long coefficient vectors is about 2x faster (bit-identical); <code>M[i, j] = x</code> is about 1.4x faster; <code>read_npy</code> of float64 files is about 2.4x faster. Paired before/after numbers in <code>docs/perf-0.4.9.md</code>. Not fixed: <code>dict</code> is an association list (lookups and <code>set</code> are O(n)), sparse LU is ~6x slower than SuperLU, user-function calls are still ~0.5 us.</li>
+</ul>
 <h2 style="margin-top:44px">[0.4.8] - 2026-10-06</h2>
 <p class="sub">From Ahmed's feedback file and two internal audits: list element assignment, <code>extend</code>, <code>for</code> over a table, <code>r"""..."""</code> raw strings, error locations in Qu Studio and the kernel (<code>e.file</code>, <code>e.trace</code>), <code>qu run --dry-run</code> and <code>--watch</code>, a <strong>security fix making <code>--sandbox</code> deny file writes</strong>, and hardening of the file-format readers.</p>
 <ul>
@@ -39,9 +354,17 @@
 </ul>
 <ul>
   <li>Qu Studio's terminal and the Jupyter kernel now show where a runtime error happened: the <code>qu kernel</code> run reply carries <code>at file:LINE in f()</code> / <code>called from ...</code> lines under the message (an optional <code>file</code> field in the request names the script), and Studio prints each on its own terminal line.</li>
+</ul>
+<ul>
   <li><strong>Security fix: <code>qu run --sandbox</code> now really denies file-writing calls.</strong> It denied network, processes and a few file calls but let <code>write_text</code>, <code>append_text</code>, <code>write_all</code>, <code>save*</code>, <code>savefig</code>, <code>write_report</code>, <code>make_file</code>, <code>mkdir</code>, <code>write_array</code>, <code>bytes_write</code> and the rest through (found by an internal audit). One shared list (<code>is_file_writer</code>) now backs both <code>--sandbox</code> and <code>--dry-run</code>; <code>--dry-run</code> also refuses <code>fopen</code> in a write mode, since a file handle cannot be faked.</li>
+</ul>
+<ul>
   <li><code>qu run --watch</code> is only a flag before a bare <code>--</code>, ignores the moment an editor's atomic save removes the file, and both <code>--watch</code> and <code>--dry-run</code> are listed in <code>qu --help</code>.</li>
+</ul>
+<ul>
   <li>Dependency security updates from Dependabot (dompurify 3.4.16, rustls 0.23.45, vitest 5 with vite 6.4, source-map-js 1.2.2, tokenizers 0.23, uuid 1.27, ...). <code>qu-ui-components/react</code> moved to vite ^6.4.3 so vitest 5 installs. The tailwindcss 3 -&gt; 4 and vite 8 bumps are deliberately not applied.</li>
+</ul>
+<ul>
   <li>Hardening of the NumPy/HDF5/zip/PDF readers against memory and CPU amplification from malformed files (caps on decoded strings, B-tree and continuation walks, total decompressed size).</li>
 </ul>
 <ul>
@@ -51,21 +374,35 @@
 <p class="sub">New: numerical integration and ODE solvers (<code>trapz</code>, <code>cumtrapz</code>, <code>simpson</code>, <code>quad</code>, <code>ode45</code>, <code>ode23</code>, <code>ode_stiff</code>, <code>rk4</code>), <code>import sparse</code>, NumPy and HDF5 readers, <code>qu test</code> and <code>qu fmt</code>, runtime errors with file:line and call chain, <code>pdf.images</code>/<code>extract_image</code>/<code>to_html</code>, and the second Office wave (xlsx sheet operations, pptx charts and shapes, docx editing).</p>
 <ul>
   <li>New <code>qu test [paths] [--filter s] [--fail-fast] [--json]</code>: runs every top-level zero-argument <code>test_*</code> function (a fresh interpreter per file; a file with none runs as a script), prints PASS/FAIL with file:line, error location and time, exits 1 on failure and 2 if nothing was found. New <code>qu fmt [paths] [--check] [--stdin]</code>: a conservative lexer-driven formatter (block indentation, trailing whitespace, final newline, spacing after commas and around <code>== != &lt;= &gt;=</code> and the compound-assignment operators (<code>&lt;</code> and <code>&gt;</code> are left alone)); comments and string contents are untouched and the result is idempotent and token-for-token identical.</li>
+</ul>
+<ul>
   <li><code>import sparse</code>: compressed-sparse-row matrices as immutable values (zero-based indices). <code>from_triplets</code> (duplicates summed), <code>from_dense</code>, <code>eye</code>, <code>diag</code>, <code>random(m, n, density, seed=)</code>, <code>size</code>/<code>nnz</code>/<code>density</code>/<code>get</code>/<code>triplets</code>/<code>to_dense</code>/<code>transpose</code>, <code>add</code>/<code>sub</code>/<code>scale</code>/<code>hadamard</code>/<code>mul</code> (sparse, vector or dense right-hand side) and <code>solve</code> with sparse LU (Gilbert-Peierls, partial pivoting, reverse Cuthill-McKee ordering -- not COLAMD), conjugate gradient (optional Jacobi) and BiCGSTAB, the iterative ones returning <code>x</code>, <code>iterations</code>, <code>residual</code>, <code>converged</code>, <code>status</code>. Sizes are capped (10M rows/cols, 20M entries). <code>eigs</code> is not included. *Added in v0.4.7.*</li>
+</ul>
+<ul>
   <li>Scientific binary-format interop. New <code>read_npy</code>/<code>write_npy</code>/<code>read_npz</code>/<code>write_npz</code> (NumPy format versions 1-3, either byte order, C or Fortran order, float16/32/64, all int/uint widths, bool, complex64/128; 0-d to 2-d arrays, N-d is an error naming the shape; pickled object arrays are refused and never unpickled; <code>write_npy</code> is bit-exact for NaN/inf/-0.0) and a pure-Rust read-only HDF5 reader behind <code>h5read(path, dataset)</code> and <code>h5info(path)</code> (superblock v0-v3, old-style and link-message groups, contiguous/compact/chunked storage with deflate, shuffle and fletcher32, fixed-point/float/enum/string types). No C library is needed. Anything unsupported -- compound types, other filters, dense link storage, external links -- fails with an error that names it, and every offset, length and allocation read from these untrusted files is bounds-checked and capped. <code>read_mat</code> now also reads MATLAB v7.3 files (numeric/logical arrays, char rows, scalar structs) through the HDF5 reader instead of refusing them. Verified against hand-built fixtures written from the format specifications, not yet against files produced by NumPy/h5py/libhdf5.</li>
+</ul>
+<ul>
   <li>Numerical integration and ODEs, new flat builtins (documented in *Signal Processing &amp; Filters*, "Numerical Integration &amp; ODEs"): <code>trapz</code>, <code>cumtrapz</code>, <code>simpson</code> on sampled data (matrix columns integrate along dimension 1); <code>quad</code> / <code>quad_info</code> (adaptive Gauss-Kronrod G7K15, infinite limits, endpoint singularities; <code>quad</code> errors rather than return an unconverged value, <code>quad_info</code> returns <code>{value, error, nfev, intervals, status}</code>); <code>ode45</code> (Dormand-Prince with dense output for <code>t_eval=</code>), <code>ode23</code> (Bogacki-Shampine), <code>ode_stiff</code> (Rosenbrock 2(3) with a numerical Jacobian) and <code>rk4</code>, each returning a record <code>{t, y, steps, nfev, status}</code> with <code>y</code> one row per time point; <code>events=</code>/<code>terminal=</code> zero-crossing detection on the adaptive solvers. Limits: <code>ode_stiff</code> has no <code>jac=</code>, events detect one crossing per step and have no <code>direction=</code>, <code>rk4</code> has no events.</li>
 </ul>
 <ul>
   <li>Runtime errors now say where: <code>qu run</code> prints <code>at file.qu:LINE in function()</code> and each <code>called from</code> line up to the top level under the error message (the <code>try</code>/<code>catch</code> exception record is unchanged). Line numbers inside an imported module are that module's, shown with the main script's name.</li>
+</ul>
+<ul>
   <li>Hardening from an independent review: <code>pdf.extract_image</code> caps an Indexed palette at 255 entries, validates <code>/BitsPerComponent</code> and no longer reserves memory from an unchecked <code>/Width x /Height</code>; <code>pdf.to_html</code> escapes <code>"</code> in image names; <code>docx.split_cell(cols=)</code> on a table with fewer grid columns than its rows use is an error instead of a panic.</li>
 </ul>
 <ul>
   <li>Friendlier errors and <code>get</code> default (from Ahmed's feedback file): using <code>pdf.x(..)</code> without <code>import pdf</code> says to import it; a reserved word used as a name says it is reserved and lists the keywords; appending a string to a number vector (<code>o = []</code>) points at <code>lines("")</code>; <code>get(d, key, default)</code> now returns <code>default</code> for an absent key instead of ignoring the argument.</li>
+</ul>
+<ul>
   <li><code>import pdf</code> reads more of a PDF. <code>pdf.extract_text</code> gains <code>normalize=true</code> (ligatures expanded, whitespace collapsed, line-end hyphenation re-joined) and <code>lines=true</code> (a <code>List</code> of lines rebuilt from glyph positions instead of one <code>Str</code>; errors rather than guessing when a page's lines cannot be recovered). New <code>pdf.images</code> (lists embedded images), <code>pdf.extract_image</code> (JPEG and raw/Flate images to an <code>Image</code>; JBIG2, CCITT and JPX are refused by name) and <code>pdf.to_html</code> (page sections with paragraphs, optional inline images). Layout and fonts are not reproduced, and defaults of the existing call are unchanged. <code>pdf.render</code> already gives a page as an <code>Image</code>.</li>
 </ul>
 <ul>
   <li><code>import xlsx</code> gains <code>copy_sheet</code>, <code>hide_sheet</code>, <code>clear</code>, <code>move_range</code>, <code>sort_range</code>, <code>autofilter</code>, <code>create_table</code>, <code>add_comment</code> and <code>add_image</code> (PNG/JPEG/GIF). Charts saved earlier survive every operation. Formulas pointing into moved cells are not rewritten; <code>autofilter</code> only switches filtering on.</li>
+</ul>
+<ul>
   <li><code>import pptx</code> gains <code>add_chart</code> (scatter/line/bar/barh), <code>add_nyquist_chart</code> (equal axes, square grid), <code>add_shape</code>, <code>rotate_shape</code> and <code>align_shapes</code>. Chart data is cached literals, not an embedded workbook; use <code>xlsx.add_chart</code> for an editable chart. <code>delete_shape</code> now removes a chart part when its frame was the last reference, and <code>duplicate_slide</code> gives the copy its own chart part.</li>
+</ul>
+<ul>
   <li><code>import docx</code> edits what a document already says: tables (<code>add_row</code>, <code>add_column</code>, <code>merge_cells</code>, <code>split_cell</code>), character formatting of a matched span of text (<code>format_text</code> -- runs are cut at the span's edges, inside links and tracked insertions too), <code>line_spacing</code>, <code>move_paragraph</code>, footnote creation (<code>add_footnote</code>, which builds the footnotes part and note styles when the document has none) and tracked changes (<code>track_insert</code>, <code>track_delete</code>, written as <code>w:ins</code>/<code>w:del</code> with author and date; <code>accept_changes</code> now also removes a paragraph whose mark was tracked-deleted). Fixed on the way: cutting a run in two (<code>add_link</code>/<code>add_comment</code> on part of a run) gave its right half a second <code>w:rPr</code>, which Word rejects.</li>
 </ul>
 <h2 style="margin-top:44px">[0.4.6] - 2026-10-01</h2>
@@ -129,6 +466,8 @@
 <h3 style="font-family:var(--serif);font-size:19px;margin:34px 0 10px">Added</h3>
 <ul>
   <li><code>global a, b</code> — declares that a function writes to module scope.</li>
+</ul>
+<ul>
   <li><strong>Complex matrix linear algebra</strong>: <code>det</code>, <code>norm</code>, <code>cond</code>, <code>rank</code>, <code>svd</code>, <code>lu</code>, <code>qr</code>, <code>chol</code>, <code>eig</code>, <code>pinv</code>, <code>solve</code> on complex matrices, plus complex index-assignment and complex <code>hstack</code>/<code>vstack</code>. <code>eig</code> is Hermitian-only and says so.</li>
   <li><strong>Complex elementary functions</strong>: <code>exp</code>, <code>log</code> and <code>sqrt</code> gained complex branches. <code>exp(1i * pi)</code> previously did not evaluate at all.</li>
   <li><strong>Compressed sensing</strong>, in full: <code>cs_recover(A, y, method=)</code> with six reconstruction methods — OMP, CoSaMP, subspace pursuit and NIHT (greedy), FISTA/ISTA and basis pursuit by ADMM (convex) — plus <code>coherence</code>, <code>cs_guarantee</code> and <code>tv_denoise</code>. <code>debias=true</code> re-fits the found support by least squares, which removes the shrinkage the l1 penalty leaves behind. A chapter covering the theory and a catalogue program running all six on the same data.</li>
@@ -146,15 +485,25 @@
   <li><strong>Regular expressions</strong>: <code>regex_match</code>, <code>regex_find</code>, <code>regex_find_all</code>, <code>regex_groups</code>, <code>regex_replace</code>, <code>regex_split</code>, <code>regex_count</code>, and <code>like</code> for BASIC wildcards.</li>
   <li><strong>The rest of the string surface</strong>: <code>after</code>/<code>before</code> (and <code>_last</code>), <code>head</code>/<code>tail</code> beyond tables, <code>grep</code>, <code>parse_as</code>/<code>scan</code>, <code>format</code>, <code>as_text</code>, <code>flip</code>, <code>insert</code>, <code>remove</code>, <code>count</code>, <code>last_index_of</code>, <code>pad_left</code>/<code>pad_right</code>, <code>capitalize</code>, <code>proper</code>, <code>lines</code>, <code>chars</code>, <code>compare</code>, <code>write_text</code>/<code>append_text</code>, <code>"ab" * 3</code>, and the <code>ucase</code>/<code>lcase</code>/<code>toupper</code>/<code>tolower</code> aliases.</li>
   <li><strong><code>md2html</code> / <code>html2md</code></strong>, both directions.</li>
+</ul>
+<ul>
   <li><code>round(x, digits)</code>, <code>log(x, base)</code>, <code>replace(s, old, new, count)</code>, <code>split(s, d, limit)</code>, <code>trim(s, chars)</code>, <code>sort</code> on a list of strings.</li>
   <li><code>nnls(A, b)</code> — non-negative least squares (Lawson–Hanson).</li>
+</ul>
+<ul>
   <li><code>least_squares(f, x0, lower=, upper=)</code> — nonlinear least squares on a residual function, with box bounds enforced at evaluation time.</li>
   <li><code>solve</code>, <code>cond</code>, <code>trace</code>, <code>diag</code>, <code>complex(re, im)</code>.</li>
+</ul>
+<ul>
   <li><strong>Binary readers</strong>: <code>read_array</code>, <code>read_values</code>, <code>read_struct</code>, <code>read_structs</code>, <code>file_size</code> — enough to read instrument captures directly.</li>
   <li><code>dash=</code> / <code>dot=</code> on any series-drawing call, matching <code>vline</code>/<code>hline</code>.</li>
+</ul>
+<ul>
   <li><code>alpha=</code> and <code>label=</code> on <code>fill_between</code>; <code>alpha=</code> on <code>xspan</code>/<code>yspan</code>; <code>alpha=</code> on <code>hist</code>; <code>marker=</code> and <code>label=</code> on <code>errorbar</code>; <code>dash=</code> and <code>width=</code> on <code>contour</code>.</li>
   <li>Twin axes gained independent limits and scales: <code>ylim</code>/<code>yscale</code> after <code>yyaxis right</code> now apply to the right side.</li>
   <li>Argument lists may span multiple lines.</li>
+</ul>
+<ul>
   <li><code>llms.txt</code> and an agent guide for coding assistants.</li>
 </ul>
 <h3 style="font-family:var(--serif);font-size:19px;margin:34px 0 10px">Changed</h3>
@@ -198,7 +547,7 @@
 </div></section>
 
 <footer><div class="wrap">
-  <div>Qu 0.4.7 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="index.html">Home</a> &nbsp; <a href="learn.html">Learn</a> &nbsp; <a href="docs.html">Docs</a></div>
 </div></footer>
 <script src="assets/site.js"></script>

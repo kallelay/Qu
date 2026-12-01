@@ -590,11 +590,11 @@ err = <span class="f">rms</span>(xr - x) / <span class="f">rms</span>(x)
 </code></pre>
 <p>9.14% relative error for an 87.5% cut in data is a genuine trade, not a free lunch — and the error does not vanish with more coefficients kept, because 0.02 of it is the injected noise itself, which the DCT correctly refuses to compact. Noise has no structure to concentrate.</p>
 <p>A Hamming code spends bits to buy resilience; a DCT truncation spends accuracy to buy economy. Neither one asks what kind of signal it is protecting or compressing — Hamming(7,4) corrects a flipped bit whether it came from a voice call or a sensor log, and the DCT compacts energy whether the samples came from a microphone or a photograph. Every signal in this course so far has unfolded along one axis: time. An image is not that — it carries two axes at once, and reasoning about it means asking what convolution, sampling, and frequency mean when there is a "sideways" as well as a "forward."</p>
-<p><strong>Next: <a href="16-image-video-processing.html">Lesson 16 — Image and video processing</a>.</strong></p>
+<p><strong>Next: <a href="dsp-16-image-video-processing.html">Lesson 16 — Image and video processing</a>.</strong></p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

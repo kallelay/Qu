@@ -83,18 +83,18 @@ z  = <span class="fn">filtfilt</span>(lp, y)
 </div></section>
 
 <section><div class="wrap">
-  <h2>Three things it will not do</h2>
-  <p class="sub">Stated so you can hold the language to them.</p>
+  <h2>It has your back</h2>
+  <p class="sub">Three things you can try in your first five minutes.</p>
   <div class="cards">
-    <div><p class="eyebrow">Never</p><h3>Ignore what you wrote</h3>
-      <p>A keyword argument the function does not read is an error, not something quietly
-      dropped. Checked from the code itself, so it cannot drift.</p></div>
-    <div><p class="eyebrow">Never</p><h3>Change your variables</h3>
-      <p>A function cannot write to its caller's names. Assignment binds locally; say
-      <code>global</code> when you mean otherwise.</p></div>
-    <div><p class="eyebrow">Never</p><h3>Guess</h3>
-      <p>Where Qu could assume or say so, it says so. A wrong answer that looks right is
-      the failure this language is organised against.</p></div>
+    <div><p class="eyebrow">Typos</p><h3>Nothing is quietly ignored</h3>
+      <p>Pass a keyword a function does not use, such as <code>sum(x, bogus = 1)</code>,
+      and Qu stops and tells you.</p></div>
+    <div><p class="eyebrow">Functions</p><h3>Your variables stay yours</h3>
+      <p>A function that changes an outer name works on its own copy. Write
+      <code>global</code> when you do want to change the original.</p></div>
+    <div><p class="eyebrow">Names</p><h3>Helpful when you miss</h3>
+      <p>Misspell a function and the error suggests the closest names, so you can fix it
+      and carry on.</p></div>
   </div>
 </div></section>
 
@@ -115,14 +115,16 @@ z  = <span class="fn">filtfilt</span>(lp, y)
           <td>matches; <em>L&middot;U</em> and <em>Q&middot;R</em> reproduce to 1e&minus;12</td></tr>
     </tbody>
   </table></div>
-  <div class="note"><p><strong>Version 0.3.0, and honest about it.</strong> One
-  implementation, few users, and a specification that runs ahead of the engine in places
-  &mdash; the <a href="docs.html">builtin index</a> is the authority on what exists. It is
-  used for real work; it has not yet been used for yours.</p></div>
+  <p class="sub">Measured in September 2026, while these analyses were being ported; not
+  re-measured since. The <a href="changelog.html">changelog</a> has the details.</p>
+  <div class="note"><p><strong>Version 0.4.14, young and growing.</strong> The examples in
+  the <a href="docs.html">documentation</a> are run against Qu as a check, apart from the few
+  marked as needing hardware or outside files. If something does not work for you,
+  <a href="https://github.com/kallelay/Qu/issues">please tell us</a>.</p></div>
 </div></section>
 
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div>
     <a href="index.html">Home</a> &nbsp; <a href="learn.html">Learn</a> &nbsp;
     <a href="docs.html">Docs</a> &nbsp; <a href="agents.html">Agents</a> &nbsp;

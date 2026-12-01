@@ -144,7 +144,7 @@ peak = <span class="f">argmax</span>(mag)
 </code></pre>
 <p>Three ingredients went in. <code>rfft</code> found them, sorted by strength, without being told they were there, without being told anything about music. Plot <code>mag</code> against <code>f</code> and the three spikes stand alone at 440, 880 and 1320 Hz with nothing in between — the recipe recovered from the cake.</p>
 <p>That is a one-second demonstration of the idea that took humanity until 1822 to state and until 1965 to make fast. Lesson 4 explains why it works. Lesson 1 starts three steps before it, with a question worth more than it first appears: what kind of signal is this, actually?</p>
-<p><strong>Next: <a href="01-signal-classification.html">Lesson 1 — Signal classification</a>.</strong> Open a terminal first. This course is not a spectator sport.</p>
+<p><strong>Next: <a href="dsp-01-signal-classification.html">Lesson 1 — Signal classification</a>.</strong> Open a terminal first. This course is not a spectator sport.</p>
 <h2 id="s211">Exercises</h2>
 <p>1. Change the three-tone mixture's amplitudes to <code>1, 1, 1</code> (equal strength) instead of <code>1, 0.5, 0.25</code>, keep the frequencies, and re-run <code>argmax(mag)</code>. Does the strongest component change? <strong>Check:</strong> <code>argmax</code> breaks ties by returning the first match, so it should still report 440 Hz — the frequencies didn't move, only the heights did, and 440 is still first in the bin order.</p>
 <p>2. Add a fourth tone at 2000 Hz to the mixture. Before running anything, predict whether <code>rfft</code> will find it as cleanly as the first three. <strong>Check:</strong> it should — nothing about the method depends on the tones being harmonics of 440 Hz. Confirm by checking that <code>mag</code> has a fifth clean spike near bin <code>2000/fs*len(y)</code>, same as the other three.</p>
@@ -152,7 +152,7 @@ peak = <span class="f">argmax</span>(mag)
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

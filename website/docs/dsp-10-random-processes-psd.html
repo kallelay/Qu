@@ -455,11 +455,11 @@ white   power ratio (below/above): 0.99
 </code></pre>
 <p>White noise's power below 100 Hz and above it are within a percent of each other — flat, as promised, up to the estimate's own wobble. The colored version, the same underlying random draw only lowpass-filtered, has 190 times more power below 100 Hz than above it. Nothing about the noise's unpredictability changed; everything about where its energy sits did, and the plotted curves make the 190:1 gap visible at a glance where the printed ratio only states it.</p>
 <p>Look again at that white-noise ratio: 0.99, not 1.00. The true PSD of white noise is exactly flat with no wiggle room in the theory, and yet the measured curve is not quite. That is not a flaw in <code>welch</code> — running more segments would shrink the gap further but never erase it, because every finite estimate of a random process's statistics carries its own uncertainty. You have just been handed a PSD and asked, implicitly, to trust it. The next lesson asks the harder question directly: given a measurement corrupted by exactly this kind of noise, how do you tell whether something you care about is really there, and how much does an estimate's reliability actually depend on how much data you were willing to collect?</p>
-<p><strong>Next: <a href="11-detection-estimation.html">Lesson 11 — Detection &amp; Estimation</a>.</strong></p>
+<p><strong>Next: <a href="dsp-11-detection-estimation.html">Lesson 11 — Detection &amp; Estimation</a>.</strong></p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

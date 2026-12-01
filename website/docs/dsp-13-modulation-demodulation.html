@@ -718,11 +718,11 @@ errs = <span class="f">sum</span>(<span class="f">abs</span>(dec_i-bits_i)) + <s
 </code></pre>
 <p>Eleven of 400 bits flip once the four clean corners smear into overlapping clouds — the receiver still decides correctly most of the time by asking each axis's sign, but the clouds now reach across the decision boundary at zero often enough to matter. Qu has no <code>qam_modulate</code> or <code>bpsk_demod</code>: there is no dedicated digital-modulation function in the standard library, only the general-purpose complex arithmetic, <code>randn</code>, and <code>sign</code> used above, plus <code>pwm</code> (natural-sampling pulse-width modulation) for the one specialized scheme it does ship. That is an honest description of where the library draws its line, not a gap in this lesson — every digital modulation scheme, at its core, is exactly the four lines above: map bits to a point in the plane, add the channel, decide which point was probably sent.</p>
 <p>Both examples above skipped straight from "symbol sent" to "symbol plus noise received," as though the medium did nothing but add a little static. Real channels do far worse: a signal arrives by several paths at once, at different delays and strengths, and comes out reshaped before any noise is added. That reshaping is a convolution, and undoing it is next.</p>
-<p><strong>Next: <a href="14-channels-equalization.html">Lesson 14 — Channels and equalization</a>.</strong></p>
+<p><strong>Next: <a href="dsp-14-channels-equalization.html">Lesson 14 — Channels and equalization</a>.</strong></p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.3.0 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

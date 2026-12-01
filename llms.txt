@@ -30,9 +30,9 @@ would otherwise assume.
 
 ## Language
 
-- [Specification](docs/qu-language-spec.md): normative, and ahead of the
-  engine in places — treat the builtin index as the authority on what
-  exists.
+- [Specification](docs/qu-language-spec.md): the design document. It also
+  describes things the engine does not do yet, so check the builtin index
+  for what exists.
 - [From Zero](book/src/getting-started/from-zero.md): a complete first
   session that runs as written, no external data.
 - [Fundamentals](book/src/getting-started/book1-fundamentals.md): types,

@@ -314,3 +314,16 @@ footer a:hover { color: var(--ink); }
   * { animation: none !important; transition: none !important; }
   .reveal { opacity: 1 !important; transform: none !important; }
 }
+
+/* ── phones ───────────────────────────────────────────────────────── */
+/* A grid child's automatic minimum is its widest content, so one long
+   code line used to set the width of the whole page. */
+.herogrid > * { min-width: 0; }
+@media (max-width: 860px) {
+  /* The links get their own row and scroll sideways. Wrapping them inside
+     a fixed 60px bar laid them over the page's headline. */
+  .topbar .wrap { flex-wrap: wrap; height: auto; column-gap: 12px; row-gap: 0; padding-top: 10px; }
+  .brand { margin-right: auto; }
+  .topnav { order: 3; flex: 0 0 100%; flex-wrap: nowrap; overflow-x: auto; gap: 18px; padding: 6px 0 8px; }
+  .topnav a { white-space: nowrap; }
+}
