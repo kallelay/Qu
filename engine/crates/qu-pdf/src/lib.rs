@@ -13,14 +13,12 @@
 //! tests at the bottom can build a PDF, merge it with itself and count the
 //! pages of the result with nothing else in the process.
 //!
-//! # Scope, and what is deliberately absent
+//! # Scope, and what is absent
 //!
-//! `docs/design/toolkit-pdf.md` sketches a much larger surface: rendering,
-//! OCR, forms, redaction, signatures, PDF/A. All of those need a native
-//! library (PDFium, MuPDF) or a rendered bitmap. This crate is the
-//! structural half only -- the part `lopdf` does natively, with no linked
-//! library -- because that is the part that can ship without changing what
-//! it costs to build the engine at all.
+//! Everything here works on the PDF object graph through `lopdf`, with no
+//! linked library, except `render` (and the `Render` method of
+//! `content_box`), which loads PDFium at run time. There is no OCR,
+//! redaction, table extraction, signing or PDF/A validation.
 //!
 //! # A warning about `extract_text`
 //!
@@ -43,6 +41,14 @@ mod extras;
 pub use extras::*;
 mod edit_text;
 pub use edit_text::*;
+mod content;
+pub use content::*;
+mod create;
+pub use create::*;
+mod forms;
+pub use forms::*;
+mod crypt;
+pub use crypt::*;
 
 /// What a PDF says about itself, without extracting anything from it.
 ///
@@ -75,7 +81,18 @@ pub struct PdfInfo {
     pub encrypted: bool,
 }
 
+/// The document, refusing one that is still locked: `lopdf` loads a
+/// password-protected file without its objects, which every function here
+/// would read as an empty document (zero pages, no text).
 fn load(bytes: &[u8]) -> Result<Document, String> {
+    let doc = load_any(bytes)?;
+    if doc.is_encrypted() {
+        return Err("this PDF is encrypted and needs a password -- unlock it first with pdf.decrypt(src, password)".to_string());
+    }
+    Ok(doc)
+}
+
+fn load_any(bytes: &[u8]) -> Result<Document, String> {
     Document::load_mem(bytes).map_err(|err| format!("not a readable PDF: {err}"))
 }
 
@@ -110,7 +127,8 @@ pub(crate) fn content_error(who: &str, err: &lopdf::Error) -> String {
 
 /// Page count, metadata and version in one pass.
 pub fn info(bytes: &[u8]) -> Result<PdfInfo, String> {
-    let doc = load(bytes)?;
+    // Answers for a locked file too: that it is locked is the useful fact.
+    let doc = load_any(bytes)?;
     // `get_pages` walks the page tree, resolving `/Kids` recursively, so
     // this is the real leaf count and not the root `/Count` field -- which
     // a malformed or incrementally-updated file can disagree with.
@@ -151,7 +169,9 @@ pub fn info(bytes: &[u8]) -> Result<PdfInfo, String> {
         keywords: field(b"Keywords"),
         creator: field(b"Creator"),
         producer: field(b"Producer"),
-        encrypted: doc.trailer.get(b"Encrypt").is_ok(),
+        // A file with an empty user password is unlocked while loading and
+        // loses the trailer entry; it is encrypted all the same.
+        encrypted: doc.trailer.get(b"Encrypt").is_ok() || doc.was_encrypted(),
     })
 }
 
@@ -813,19 +833,45 @@ pub fn crop_box(bytes: &[u8], page: u32) -> Result<PageBox, String> {
 /// anything else means nothing to a reader. The result is normalized into
 /// `0..360`.
 pub fn rotate_page(bytes: &[u8], page: u32, degrees: i64) -> Result<Vec<u8>, String> {
+    rotate_pages(bytes, &[page], degrees)
+}
+
+/// `rotate_page` for several pages at once, each turned once.
+pub fn rotate_pages(bytes: &[u8], pages: &[u32], degrees: i64) -> Result<Vec<u8>, String> {
     if degrees % 90 != 0 {
         return Err(format!(
             "rotate_page: {degrees} is not a multiple of 90 -- /Rotate only turns a page in \
              quarter turns"
         ));
     }
+    distinct_pages(pages, "rotate_page")?;
     let mut doc = load(bytes)?;
-    let id = find_page(&doc, page, "rotate_page")?;
-    let current = resolve_rotate(&doc, id)?;
-    let new_rotation = (current + degrees).rem_euclid(360);
-    let dict = doc.get_dictionary_mut(id).map_err(|err| err.to_string())?;
-    dict.set("Rotate", new_rotation);
+    // Every page is looked up and its current rotation read before the first
+    // change, so a page inheriting another's value cannot be turned twice.
+    let mut turns = Vec::with_capacity(pages.len());
+    for &page in pages {
+        let id = find_page(&doc, page, "rotate_page")?;
+        turns.push((id, (resolve_rotate(&doc, id)? + degrees).rem_euclid(360)));
+    }
+    for (id, rotation) in turns {
+        let dict = doc.get_dictionary_mut(id).map_err(|err| err.to_string())?;
+        dict.set("Rotate", rotation);
+    }
     save(&mut doc)
+}
+
+/// A page list for an operation that acts once on each page: not empty, and
+/// no page twice (acting on it "twice" has no obvious meaning).
+fn distinct_pages(pages: &[u32], who: &str) -> Result<(), String> {
+    if pages.is_empty() {
+        return Err(format!("{who}: no pages asked for"));
+    }
+    for (i, p) in pages.iter().enumerate() {
+        if pages[..i].contains(p) {
+            return Err(format!("{who}: page {p} is listed twice"));
+        }
+    }
+    Ok(())
 }
 
 /// Sets a page's `/CropBox` to `(x0, y0)`-`(x1, y1)`, validated against
@@ -1014,6 +1060,29 @@ pub fn delete_page(bytes: &[u8], page: u32) -> Result<Vec<u8>, String> {
     }
     order.remove(idx);
     rebuild_flat_page_tree(&mut doc, &order)?;
+    doc.renumber_objects();
+    save(&mut doc)
+}
+
+/// `delete_page` for several pages at once. The numbers all refer to the
+/// document as given, not as it is being shortened.
+pub fn delete_pages(bytes: &[u8], pages: &[u32]) -> Result<Vec<u8>, String> {
+    distinct_pages(pages, "delete_page")?;
+    let mut doc = load(bytes)?;
+    let order: Vec<ObjectId> = doc.get_pages().into_values().collect();
+    for &p in pages {
+        validate_page(&order, p, "delete_page")?;
+    }
+    let keep: Vec<ObjectId> = order
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !pages.contains(&(*i as u32 + 1)))
+        .map(|(_, &id)| id)
+        .collect();
+    if keep.is_empty() {
+        return Err("delete_page: that is every page -- deleting them all would leave a document with none".to_string());
+    }
+    rebuild_flat_page_tree(&mut doc, &keep)?;
     doc.renumber_objects();
     save(&mut doc)
 }
@@ -3596,7 +3665,13 @@ pub fn render(bytes: &[u8], page: u32, dpi: f64) -> Result<Rendered, String> {
         return Err(format!("pdf.render: dpi={dpi} -- use a value between 1 and 2400"));
     }
     let pdfium = pdfium()?;
-    let doc = pdfium.load_pdf_from_byte_slice(bytes, None).map_err(|e| format!("pdf.render: cannot open the PDF: {e}"))?;
+    let doc = pdfium.load_pdf_from_byte_slice(bytes, None).map_err(|e| {
+        // Say "decrypt it" for a locked file, as every other function does.
+        match load(bytes) {
+            Err(why) => format!("pdf.render: {why}"),
+            Ok(_) => format!("pdf.render: cannot open the PDF: {e}"),
+        }
+    })?;
     let n = doc.pages().len() as u32;
     if page == 0 || page > n {
         return Err(format!("pdf.render: page {page} does not exist -- the document has {n} (pages count from 1)"));
@@ -3628,3 +3703,15 @@ mod extras_tests;
 
 #[cfg(test)]
 mod edit_text_tests;
+
+#[cfg(test)]
+mod content_tests;
+
+#[cfg(test)]
+mod create_tests;
+
+#[cfg(test)]
+mod forms_tests;
+
+#[cfg(test)]
+mod crypt_tests;

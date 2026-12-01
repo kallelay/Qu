@@ -30,20 +30,21 @@
 <h1>pdf.crop_page</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>pdf.crop_page(src, page, x0, y0, x1, y1)</code></pre>
-<p class="fnnote">Input: src, page, x0, y0, x1, y1 &middot; Output: result</p>
+<pre class="fnsig">result = <code>pdf.crop_page(src, page, x0, y0, x1, y1, [out=])</code></pre>
+<p class="fnnote">Input: src, page, x0, y0, x1, y1, out &middot; Output: result</p>
 <h2>What it is</h2>
 <p>Sets a page's <code>/CropBox</code> to the given rectangle (PDF points). Validated against the page's <code>/MediaBox</code>: an inverted/zero-area rectangle, or one reaching outside the media box, is refused by name rather than silently accepted.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = pdf.crop_page(src, page, x0, y0, x1, y1)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = pdf.crop_page(src, page, x0, y0, x1, y1, [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>page</code> <span class="iotype">&mdash;</span><span class="iodesc">Sets a page's <code>/CropBox</code> to the given rectangle (PDF points).</span></div>
 <div class="ioitem"><code>x0</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>y0</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>x1</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>y1</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
 </td><td>Returns a <code>Vec</code> of bytes, the new PDF.</td></tr>
 </table></div>
@@ -52,7 +53,7 @@
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

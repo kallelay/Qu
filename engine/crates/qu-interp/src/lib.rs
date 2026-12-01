@@ -189,9 +189,14 @@ pub mod lti_ops;
 mod basics_ops;
 mod linalg_ops;
 mod matfun_ops;
+mod ml_extra;
 mod ml_prep;
+mod name_hints;
 mod num_ops;
 mod numerics4_ops;
+mod sig_ops;
+#[cfg(feature = "pdf")]
+mod pdf_ops;
 mod solver_ops;
 mod special_ops;
 #[cfg(any(feature = "docx", feature = "pptx", feature = "xlsx"))]
@@ -4012,7 +4017,7 @@ pub const MODULE_EXPORTS: &[(&str, &[&str])] = &[
     ("xlsx", &["add_chart", "add_comment", "add_image", "add_nyquist_chart", "add_sheet", "add_validation", "autofilter", "clear", "color_scale", "column_width", "conditional_format", "copy_sheet", "create_table", "define_name", "delete_columns", "delete_rows", "delete_sheet", "discard", "fill_formula", "format_cells", "formula", "freeze_panes", "get_cell", "get_range", "hide_sheet", "insert_columns", "insert_rows", "merge", "move_range", "new", "open", "read", "rename_sheet", "row_height", "save_as", "set_cell", "set_formula", "set_range", "sheets", "sort_range", "to_pdf", "used_range", "write"]),
     ("pptx", &["new", "open", "save_as", "discard", "info", "set_info", "slide_count", "slides", "slide_text", "slide_title", "notes", "find_text", "replace_text", "layouts", "add_slide", "delete_slide", "move_slide", "duplicate_slide", "hide_slide", "unhide_slide", "add_text", "add_image", "add_table", "to_markdown", "to_pdf", "set_notes", "shapes", "set_shape_text", "delete_shape", "move_shape", "resize_shape", "set_slide_title", "bring_to_front", "send_to_back", "set_link", "links", "theme_colors", "theme_fonts", "set_theme_colors", "set_theme_fonts", "add_chart", "add_nyquist_chart", "add_shape", "align_shapes", "rotate_shape"]),
     ("docx", &["new", "open", "save_as", "discard", "full_text", "paragraphs", "headings", "find_text", "replace_text", "set_paragraph", "insert_paragraph", "remove_paragraph", "add_heading", "add_paragraph", "add_page_break", "add_table", "add_image", "tables", "set_cell", "comments", "footnotes", "endnotes", "info", "set_info", "accept_changes", "reject_changes", "to_markdown", "to_latex", "to_pdf", "links", "add_link", "add_comment", "bookmarks", "add_bookmark", "add_cross_ref", "fields", "add_field", "add_toc", "sections", "page_setup", "add_section_break", "header_text", "footer_text", "set_header", "set_footer", "add_list_item", "set_list", "add_column", "add_footnote", "add_row", "format_text", "line_spacing", "merge_cells", "move_paragraph", "split_cell", "track_delete", "track_insert"]),
-    ("pdf", &["add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "annotations", "attachments", "crop_box", "crop_page", "delete_page", "duplicate_page", "extract_attachment", "extract_image", "extract_pages", "extract_text", "find_text", "images", "info", "media_box", "merge", "move_page", "outlines", "page_count", "remove_annotation", "render", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "split_at", "split_every", "strip_metadata", "structural_diff", "text_diff", "to_html", "write_merge", "write_pages"]),
+    ("pdf", &["add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "annotations", "attachments", "compress", "content_box", "crop_box", "crop_page", "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_attachment", "extract_image", "extract_pages", "extract_text", "fill_form", "find_text", "fonts", "form_fields", "from_images", "images", "info", "media_box", "merge", "move_page", "objects", "outlines", "page_count", "page_size", "remove_annotation", "render", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "split_at", "split_every", "strip_metadata", "structural_diff", "text_diff", "to_html", "watermark", "write_merge", "write_pages"]),
     ("image", &["load", "luma", "regions", "blur", "canny", "bilateral", "distance_transform", "skeleton", "fill_holes", "contours", "autocrop", "sobel", "scharr", "laplacian", "gradient_magnitude", "rgb2hsv", "hsv2rgb", "rgb2lab", "lab2rgb", "watershed"]),
     ("svg", &["rect", "circle", "line", "path", "text"]),
     ("sparse", &["from_triplets", "from_dense", "eye", "diag", "random", "size", "nnz", "density", "to_dense", "get", "triplets", "transpose", "add", "sub", "scale", "mul", "hadamard", "solve", "cg", "gmres", "bicgstab", "diffmat", "laplacian"]),
@@ -14842,7 +14847,16 @@ impl Interp {
                     None => Value::Nothing,
                 };
                 Ok(Value::Record(Arc::new(vec![
-                    ("pages".into(), Value::Num(info.page_count as f64)),
+                    // A file locked by a password does not show its pages:
+                    // unknown, not zero.
+                    (
+                        "pages".into(),
+                        if info.encrypted && info.page_count == 0 {
+                            Value::Nothing
+                        } else {
+                            Value::Num(info.page_count as f64)
+                        },
+                    ),
                     ("version".into(), Value::Str(info.version)),
                     ("title".into(), text(info.title)),
                     ("author".into(), text(info.author)),
@@ -15469,9 +15483,10 @@ impl Interp {
                         "{short}: which page? Pass a page number (numbered from 1)"
                     ));
                 };
-                let page = pdf_one_page(page_v, short)?;
+                // One page, or (v0.4.15) several, each turned once.
+                let pages = pdf_page_list(page_v, short)?;
                 let degrees = int_arg(args, 2)?;
-                let out = qu_pdf::rotate_page(&bytes, page, degrees).map_err(|msg| EvalError { msg })?;
+                let out = qu_pdf::rotate_pages(&bytes, &pages, degrees).map_err(|msg| EvalError { msg })?;
                 self.pdf_deliver(out, None, short)
             }
             "pdf::crop_page" => {
@@ -15516,11 +15531,13 @@ impl Interp {
                         "{short}: which page? Pass a page number (numbered from 1)"
                     ));
                 };
-                let page = pdf_one_page(page_v, short)?;
-                let out = if f == "pdf::delete_page" {
-                    qu_pdf::delete_page(&bytes, page)
+                // `delete_page` also takes (v0.4.15) several pages at once.
+                let out = if f != "pdf::delete_page" {
+                    qu_pdf::duplicate_page(&bytes, pdf_one_page(page_v, short)?)
+                } else if matches!(page_v, Value::Vec(_) | Value::List(_)) {
+                    qu_pdf::delete_pages(&bytes, &pdf_page_list(page_v, short)?)
                 } else {
-                    qu_pdf::duplicate_page(&bytes, page)
+                    qu_pdf::delete_page(&bytes, pdf_one_page(page_v, short)?)
                 }
                 .map_err(|msg| EvalError { msg })?;
                 self.pdf_deliver(out, None, short)
@@ -16135,6 +16152,13 @@ impl Interp {
                 "import {n}: this build does not include the `{n}` module -- rebuild with `--features {n}`"
             )),
             None => {
+                if name_hints::BUILT_IN_NOT_A_MODULE.contains(&name) {
+                    return Err(format!(
+                        "import {name}: no such module, and none is needed -- Qu's signal-processing, \
+                         statistics and machine-learning functions are built in. Call them directly; \
+                         `apropos(\"filter\")` or `apropos(\"model\")` searches the names"
+                    ));
+                }
                 let known: Vec<&str> = KNOWN.iter().map(|(n, _)| *n).collect();
                 Err(format!(
                     "import {name}: no such module. This build knows: {}. \
@@ -17402,6 +17426,19 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 }
                 self.call_builtin_unwrapping_units(f, args, seed, style)
             }
+            // `fftshift(M, axis=0)` picks one axis. Answered here, where
+            // `axis` is still in hand, with the arity and keyword checks the
+            // ordinary path would have applied.
+            "fftshift" | "ifftshift" if axis.is_some() => {
+                let keys: Vec<String> = style.iter().map(|(k, _)| k.clone()).collect();
+                if !keys.is_empty() {
+                    reject_unread_kwargs(f, &keys, &["axis".to_string()])?;
+                }
+                if args.len() > 1 {
+                    return e(format!("{f}: {} arguments given, but {f} reads 1 argument", args.len()));
+                }
+                sig_ops::fftshift(f, &args, axis)
+            }
             // THE GUARD. `axis=`/`dim=` is lifted out of the keyword
             // arguments before a builtin ever sees them (see the `Arg::Named`
             // arm that fills `axis`), so the kwarg validator -- which exists
@@ -17685,7 +17722,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "process_kill",
             "process_pid",
         ];
-        if DENY_ALWAYS.contains(&f) || (self.sandboxed && is_file_writer(f)) {
+        // `pdf.merge(..., out=)` is checked under the name `pdf::merge(out=)`:
+        // the call writes a file exactly as `pdf::write_merge` does.
+        if DENY_ALWAYS.contains(&f) || f.ends_with("(out=)") || (self.sandboxed && is_file_writer(f)) {
             return e(format!("sandbox: '{f}' is disabled in sandboxed execution"));
         }
         if f == "fopen" || f == "StreamFile" {
@@ -18061,6 +18100,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         }
         if self.sandboxed {
             self.check_sandbox(f, &args)?;
+            if pdf_out_value(f, &style).is_some() {
+                self.check_sandbox(&format!("{f}(out=)"), &args)?;
+            }
         }
         // § file history: keep the current version of a file this call is
         // about to overwrite. A version that cannot be kept stops the
@@ -21255,6 +21297,9 @@ self.eval_grad(loss, wrt)
                         self.out,
                         "  worked examples: https://github.com/kallelay/Qu/tree/main/catalog -- search it for `{name}(`."
                     );
+                } else if let Some(h) = name_hints::hint_for(&name) {
+                    let _ = writeln!(self.out, "  no builtin named `{}` -- in Qu: {}", h.name, h.text);
+                    let _ = writeln!(self.out, "  see: help(\"{}\")", h.targets.join("\"), help(\""));
                 } else if verb.is_none() {
                     let hints = similar_builtins(&name);
                     if hints.is_empty() {
@@ -22555,7 +22600,20 @@ self.eval_grad(loss, wrt)
             | "pdf::move_page"
             | "pdf::reverse_pages"
             | "pdf::split_every"
-            | "pdf::split_at" => self.pdf_call(f, &args, &style),
+            | "pdf::split_at"
+            // v0.4.15, see `pdf_ops.rs`.
+            | "pdf::objects"
+            | "pdf::content_box"
+            | "pdf::crop_to_content"
+            | "pdf::page_size"
+            | "pdf::fonts"
+            | "pdf::compress"
+            | "pdf::from_images"
+            | "pdf::watermark"
+            | "pdf::form_fields"
+            | "pdf::fill_form"
+            | "pdf::encrypt"
+            | "pdf::decrypt" => self.pdf_dispatch(f, &args, &style),
             // Same shape again for `image`; `import image` opens the bare
             // names the same way `xlsx`/`codec` do above.
             #[cfg(feature = "image")]
@@ -35555,6 +35613,12 @@ self.eval_grad(loss, wrt)
             // builtins (silhouette, one_hot, fillna, impute, sortperm, ...) are
             // pure functions -- see `ml_prep.rs`.
             f if ml_prep::NAMES.contains(&f) => ml_prep::call(f, &args),
+            // `istft`, `fftshift`/`ifftshift`, `envelope`, `phase_delay` --
+            // see `sig_ops.rs`.
+            f if sig_ops::NAMES.contains(&f) => sig_ops::call(f, &args, &style),
+            // Lasso / elastic net, agglomerative and mean-shift clustering,
+            // polynomial features and more classification metrics.
+            f if ml_extra::NAMES.contains(&f) => ml_extra::call(f, &args, &style, &mut self.out),
             f if linalg_ops::NAMES.contains(&f) => linalg_ops::call(f, &args),
             f if numerics4_ops::NAMES.contains(&f) => self.numerics4_call(f, &args, &style),
             f if solver_ops::NAMES.contains(&f) => self.solver_call(f, &args, &style),
@@ -43256,6 +43320,12 @@ self.eval_grad(loss, wrt)
             }
 
             other => {
+                // A SciPy / scikit-learn name gets the Qu equivalent and its
+                // call form, which beats any near-spelling guess (see
+                // `name_hints.rs`).
+                if let Some(h) = name_hints::hint_for(other) {
+                    return e(format!("unknown function `{}` -- in Qu: {}", h.name, h.text));
+                }
                 // The old message listed CATEGORIES ("math, sum/mean/…"),
                 // which never contains the answer and cannot be searched.
                 // A near-name can be: the reported case was reaching for
@@ -43633,6 +43703,26 @@ fn table_rows_value(t: &Table, rows: &[usize]) -> Value {
 /// here, or a "rehearsal" or a "sandboxed" run will quietly still write.
 /// `fopen`/`StreamFile` in a write mode are handled separately: a handle
 /// cannot be faked.
+/// The `pdf.*` functions that build one PDF and (v0.4.15) also take
+/// `out="file.pdf"` to write it. They still return the bytes.
+pub(crate) const PDF_OUT_FUNCTIONS: &[&str] = &[
+    "add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "compress", "crop_page",
+    "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_pages", "fill_form",
+    "from_images", "merge", "move_page",
+    "remove_annotation", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "strip_metadata", "watermark",
+];
+
+/// The `out=` destination of a call to one of `PDF_OUT_FUNCTIONS`, for the
+/// sandbox and file-history checks. Only these functions are looked at, and
+/// `pdf_dispatch` reads `out=` for every one of them.
+pub(crate) fn pdf_out_value<'a>(f: &str, style: &'a [(String, Value)]) -> Option<&'a Value> {
+    let short = f.strip_prefix("pdf::")?;
+    if !PDF_OUT_FUNCTIONS.contains(&short) {
+        return None;
+    }
+    style_entry(style, "out").map(|(_, v)| v)
+}
+
 fn is_file_writer(f: &str) -> bool {
     file_history::WRITERS.iter().any(|(n, _)| *n == f)
         || matches!(
@@ -47409,12 +47499,12 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "acf", "acos", "acosh", "adadelta", "adagrad", "adam", "adamax", "adamw", "adaptive_threshold",
     "adc", "add", "add_edge", "add_marker", "add_node", "add_noise", "add_region",
     "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
-    "after_last", "algorigram", "all", "allpass", "and", "angle", "animate", "annotate", "any",
+    "after_last", "agglomerative", "algorigram", "all", "allpass", "and", "angle", "animate", "annotate", "any",
     "append", "append_all", "append_text", "apply", "apply_calibration", "apply_calibration_curve",
     "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "area", "arg",
     "argmax", "argmean", "argmedian", "argmin", "argquantile", "argsort", "argv", "arima", "arrow",
     "arrowtext", "as_text", "asc", "asin", "asinh", "astar_mrmr", "at", "atan", "atan2", "atanh",
-    "available", "avgpool2d", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
+    "available", "avgpool2d", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
     "basin_hopping", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
     "berninv", "bernpdf", "bernrnd", "bernstat", "bessel", "besseli", "besselj", "besselk",
     "bessely", "beta", "betacdf", "betafit", "betainc", "betainv",
@@ -47427,7 +47517,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
     "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
-    "circuit_impedance", "clahe", "clamp", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
+    "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
     "coherence", "colorbar", "colormap", "cols", "compare", "compile", "complex", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
     "conv2d", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
@@ -47437,21 +47527,21 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
     "daily_profile", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
     "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "deconv", "dedent", "delay",
-    "delta_e", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
+    "delta_e", "denoise", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
     "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
     "dot", "double_buffer", "downsample", "draw_arrow", "draw_circle", "draw_line", "draw_rect",
     "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "duty_cycle",
-    "dwt", "ecdf", "echo", "eda", "edge_detect", "edges", "eig", "elapsed", "elediv", "elemul",
+    "dwt", "ecdf", "echo", "eda", "edge_detect", "edges", "eig", "elapsed", "elastic_net_model", "elediv", "elemul",
     "elepow", "ellip", "ellipke", "ellipord", "ellipse", "emd", "emf", "end_time", "ends_with",
     "energy",
-    "enob", "enob_estimate", "entropy", "enum_values", "eof", "eps", "erf", "erfc", "erfcinv", "erfinv",
+    "enob", "enob_estimate", "entropy", "enum_values", "envelope", "eof", "eps", "erf", "erfc", "erfcinv", "erfinv",
     "error", "errorbar",
-    "estimate", "estimate_complexity", "estimate_frequency", "exec", "exit", "exp", "exp2",
+    "estimate", "estimate_complexity", "estimate_frequency", "evaluate", "exec", "exit", "exp", "exp2",
     "expcdf", "expfit", "expint", "expinv", "explain", "explore", "expm", "expm1", "exponential",
     "exppdf",
     "exprnd", "expstat", "extend", "eye", "f1", "factor", "factorial", "fall_time", "falling_edges",
-    "fcdf", "fft", "fftc", "fftr", "fifo", "figure", "figure_background", "figure_size",
+    "fcdf", "fft", "fftc", "fftr", "fftshift", "fifo", "figure", "figure_background", "figure_size",
     "file_exists", "file_history", "file_info", "file_size", "file_versioning", "fill_between",
     "fill_missing", "fillna", "filter", "filter_ba", "filter_from_sos", "filter_from_tf", "filter_from_zpk",
     "filter_info", "filter_init", "filter_next", "filtfilt", "find", "find_clipping", "find_edges",
@@ -47473,7 +47563,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "histogram", "hit_miss", "hline", "hmm", "hourly_profile", "hsl", "hstack", "hsv", "html2md",
     "http_get", "huffman_decode", "huffman_encode", "hum", "hurst_exponent", "hygecdf", "hygeinv",
     "hygepdf", "hygernd", "hygestat", "hypot", "ica", "ica_model", "idct", "identity", "idft",
-    "idwt", "ifft", "im", "imadjust", "imag", "image", "image_from_matrix", "image_new",
+    "idwt", "ifft", "ifftshift", "im", "imadjust", "imag", "image", "image_from_matrix", "image_new",
     "image_regions", "imagesc", "imbothat", "imclose", "imdilate", "imequalize", "imerode",
     "imfilter", "imhist", "imnoise", "imopen", "impedance", "impedance_from_reflection", "impulse",
     "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "indent",
@@ -47481,18 +47571,18 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "interp1", "interp2", "interpolate_at", "interpolate_nan", "inv", "inverse_transform", "invert",
     "invhilb", "iqr", "irfft", "is_clipped", "is_empty", "is_full", "is_readonly", "is_stable", "isbanded",
     "isdiag", "isfinite", "isinf", "isnan", "isolation_forest", "isposdef", "isprime", "issymmetric",
-    "istril", "istriu", "items", "jacobian", "join", "js_exec",
+    "istft", "istril", "istriu", "items", "jacobian", "join", "js_exec",
     "json2csv", "json2xml", "json_delete", "json_get", "json_set", "jsonify", "k_fold", "kaiser",
     "kaiserord", "kalman_init", "kapur_threshold", "keys", "kfold", "kill", "kmeans",
     "kmeans_centers", "kmeans_model", "kmedians_model", "kmedoids_model", "knn_model", "kron",
-    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "last", "last_index_of", "layer_norm", "lcase", "lcm",
+    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lasso_model", "last", "last_index_of", "layer_norm", "lcase", "lcm",
     "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levenshtein",
     "lfilter",
     "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
     "line_range", "line_set", "lines", "linked_list", "linprog",
     "linspace", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_image", "load_library",
-    "load_model", "load_svg", "log", "log10", "log1p", "log2", "logistic_model", "loglog", "logm",
+    "load_model", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
     "low_time", "lower", "lr_adaptive", "lr_plateau", "lse", "lstm_cell", "lstm_forward",
     "lstm_init", "lstsq", "lti_bode", "lti_c2d", "lti_d2c", "lti_dcgain", "lti_feedback",
@@ -47501,7 +47591,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "lti_to_zpk", "lti_zeros", "lti_zpk", "ltrim", "lu", "lyap", "mae", "mag2db", "magnitude",
     "make_file",
     "map", "markers", "markov_chain", "matlab_exec", "matmul", "max", "maximum", "maxpool2d",
-    "md2html", "mean", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
+    "md2html", "mean", "mean_shift", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
     "mel_spectrogram", "mem_usage", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
     "minutely_profile", "mirror", "mismatch_loss", "mkdir", "mlp_classifier", "mm", "mmap_len",
     "mmap_open", "mmap_read", "mod", "mode", "modified_at", "monte_carlo", "monthly_profile",
@@ -47519,9 +47609,9 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "path_normalize", "path_parent", "path_relative_to", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
-    "permutation_importance", "phase", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
+    "permutation_importance", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
-    "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polyval",
+    "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
     "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "pow", "pow2db", "pr_curve",
     "preciseTimer", "precision", "predict", "primes", "print", "printf", "printtex", "process",
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
@@ -47556,7 +47646,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "semilogx", "semilogy", "sequential", "sequential_split", "serial_open", "serial_ports",
     "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256",
     "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
-    "signal_slice_time", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
+    "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
     "simulate", "sin", "sinad", "sinad_estimate", "sine", "sinh", "size", "sizeof", "skewness",
     "sleep", "slice_at", "smc_init", "smith", "smooth", "smoothmax", "snr", "sns_bar", "sns_box",
     "sns_scatter", "softmax", "softmax_rows", "solve", "sort", "sort_by", "sortperm", "sosfilt", "spawn",
@@ -60114,7 +60204,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
         // how those coefficients were fit (subgradient descent, not
         // least-squares), but prediction itself is the same `X @ coef +
         // intercept` either way.
-        "ols" | "ridge" | "svr" => {
+        "ols" | "ridge" | "lasso" | "elastic_net" | "svr" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
             let coef = to_vec(m.field("coef").expect("ols/ridge/svr model always has coef"))?;
             let intercept = m
@@ -60699,7 +60789,7 @@ fn model_score(interp: &mut Interp, m: &ModelHandle, x_val: &Value, y_arg: Optio
         // scoring by log-likelihood: `.score(X, y)` should answer the same
         // question for every regressor, and the GP's own likelihood is
         // already reported at fit time as `.log_marginal_likelihood`.
-        "ols" | "ridge" | "svr" | "gaussian_process" => {
+        "ols" | "ridge" | "lasso" | "elastic_net" | "svr" | "gaussian_process" => {
             let y = to_vec(y_arg.ok_or_else(|| EvalError {
                 msg: format!("score: a `{}` model needs y as a third argument", m.kind),
             })?)?;

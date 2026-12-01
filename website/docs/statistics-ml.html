@@ -93,7 +93,7 @@
 
 <main class="docmain">
 <h1>Statistics & ML</h1>
-<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Ready-made architectures</a><a href="#s636">Reinforcement learning: gridworld</a><a href="#s689">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s755">Markov chains and hidden Markov models</a><a href="#s813">Computational geometry</a><a href="#s855">Feature scaling</a><a href="#s890">Splitting and evaluation</a><a href="#s934">Random distributions</a><a href="#s974">Distribution families</a><a href="#s1015">Choosing k, reading learning curves, and preparing data</a><a href="#s1091">Putting it together</a><a href="#s1131">More functions</a></nav>
+<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Ready-made architectures</a><a href="#s636">Reinforcement learning: gridworld</a><a href="#s689">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s755">Markov chains and hidden Markov models</a><a href="#s813">Computational geometry</a><a href="#s855">Feature scaling</a><a href="#s890">Splitting and evaluation</a><a href="#s934">Random distributions</a><a href="#s974">Distribution families</a><a href="#s1015">Choosing k, reading learning curves, and preparing data</a><a href="#s1091">Sparse regression, more clustering and classification reports</a><a href="#s1173">Putting it together</a><a href="#s1213">More functions</a></nav>
 <p>Every statistics, machine-learning and estimation builtin that runs today. The list is read off the interpreter's own dispatch table, so nothing here is aspirational. Plain descriptive statistics — <code>mean</code>, <code>std</code>, <code>var</code>, <code>median</code> — are in <a href="core-math.html">Core Maths</a>; this chapter starts at correlation and goes up.</p>
 <h2 id="s0">Example data</h2>
 <p>A regression problem and a held-out set. Every example below runs against these.</p>
@@ -4132,7 +4132,76 @@ train accuracy: 0.667
 [1, 1, 1, 2, 3, 3]
 [2, 1, 0]
 </code></pre>
-<h2 id="s1091">Putting it together</h2>
+<h2 id="s1091">Sparse regression, more clustering and classification reports</h2>
+<p>Added in v0.4.15.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>lasso_model</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>lasso_model(X, y, alpha, [max_iter=10000], [tol=1e-8])</code></td><td>Linear regression with an L1 penalty, which sets weak coefficients to exactly zero: minimises <code>1/(2N)*‖y - b - X w‖² + alpha*‖w‖₁</code> (scikit-learn's <code>Lasso</code>) by coordinate descent. The intercept <code>b</code> is not penalised and the columns are NOT rescaled, so scale them first if their units differ. Returns a model with <code>.predict</code>, <code>.score</code> (R²) and <code>save</code>/<code>load</code> support like <code>ridge_model</code>, and fields <code>coef</code>, <code>intercept</code>, <code>fitted</code>, <code>residuals</code>, <code>r2</code>, <code>alpha</code>, <code>l1_ratio</code>, <code>n_iter</code>, <code>converged</code>. It stops when the optimality violation is at most <code>tol</code> relative to the largest gradient at zero; running out of sweeps leaves <code>converged = false</code> and prints a note. Errors: negative <code>alpha</code>, <code>NaN</code>/<code>Inf</code>, a row-count mismatch.</td></tr>
+<tr><td><code>elastic_net_model</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>elastic_net_model(X, y, alpha, [l1_ratio=0.5], [max_iter=10000], [tol=1e-8])</code></td><td>Lasso and ridge combined: minimises <code>1/(2N)*‖y - b - X w‖² + alpha*l1_ratio*‖w‖₁ + alpha*(1 - l1_ratio)/2*‖w‖²</code> (scikit-learn's <code>ElasticNet</code>). <code>l1_ratio = 1</code> is the lasso; <code>l1_ratio = 0</code> is <code>ridge_model(X, y, alpha*N)</code>. Same intercept, scaling, result fields and errors as <code>lasso_model</code>; <code>l1_ratio</code> must lie in <code>[0, 1]</code>.</td></tr>
+<tr><td><code>polynomial_features</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>polynomial_features(X, [degree=2], [bias=false])</code></td><td>Expands the columns of <code>X</code> (a vector is one column) into every product of total degree 1 to <code>degree</code>, degree by degree and by column index within a degree: for columns <code>a, b</code> at degree 2, <code>a, b, a², ab, b²</code>. Returns an <code>N</code>-row matrix. <code>bias=true</code> puts a column of ones first (scikit-learn adds it by default; Qu does not, because <code>ols_model</code> and the other models fit their own intercept). Errors: an output above 20 million elements, <code>NaN</code>/<code>Inf</code>.</td></tr>
+<tr><td><code>agglomerative</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>agglomerative(X, k, [linkage="ward"])</code></td><td>Bottom-up hierarchical clustering of the rows of <code>X</code>, cut at <code>k</code> clusters. <code>linkage</code> (third argument or <code>linkage=</code>) says how far apart two clusters are: <code>"single"</code> (closest pair), <code>"complete"</code> (farthest pair), <code>"average"</code> (mean pair distance) or <code>"ward"</code> (growth in within-cluster sum of squares), all with Euclidean distance. Returns a length-<code>N</code> vector of labels <code>0 .. k-1</code>, numbered in order of first appearance. <code>O(N²)</code> time and memory, limited to 10000 rows.</td></tr>
+<tr><td><code>mean_shift</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>mean_shift(X, bandwidth, [max_iter=300])</code></td><td>Clustering that finds the number of clusters itself: from every row, repeatedly moves to the mean of the rows within <code>bandwidth</code> (flat kernel, Euclidean) until it stops, then merges end points closer than one <code>bandwidth</code>, keeping the one with the most rows around it. Returns a record <code>{labels, centers}</code>; centers are ordered by how many rows they have within the bandwidth, and each row is labelled by its nearest center. The bandwidth is required and is in <code>X</code>'s own units. A start still moving after <code>max_iter</code> steps is used where it stopped, and a note says how many. Cost grows with <code>N²</code> per iteration.</td></tr>
+<tr><td><code>log_loss</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>log_loss(y_true, p, [eps=1e-15])</code></td><td>Cross-entropy of predicted probabilities, the mean of <code>-ln(probability given to the true class)</code>; smaller is better. <code>p</code> is either a length-<code>N</code> vector of probabilities of class 1 (labels 0 and 1) or an <code>(N, K)</code> matrix whose rows sum to 1 (labels <code>0 .. K-1</code>). Probabilities are clipped to <code>[eps, 1 - eps]</code> so a confident miss is large but finite.</td></tr>
+<tr><td><code>balanced_accuracy</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>balanced_accuracy(y_true, y_pred)</code></td><td>The mean recall over the classes that occur in <code>y_true</code>, so a rare class counts as much as a common one: predicting the majority class everywhere scores <code>1/K</code>. Labels are whole numbers or strings; scores and probabilities are refused.</td></tr>
+<tr><td><code>classification_report</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>classification_report(y_true, y_pred)</code></td><td>A table with one row per class (every class in either vector, sorted) and columns <code>class</code>, <code>precision</code>, <code>recall</code>, <code>f1</code>, <code>support</code> (rows of <code>y_true</code> in that class). A ratio with nothing to divide by is 0. The unweighted means of the <code>precision</code>, <code>recall</code> and <code>f1</code> columns are the builtins of those names. Labels are whole numbers or strings.</td></tr>
+<tr><td><code>evaluate</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>evaluate(y_true, y_pred, [kind=])</code></td><td>The whole metric record for a set of predictions, as a classification or a regression. <code>kind="classification"</code> or <code>"regression"</code> decides; without it, strings are classes, and numbers are classes only when <code>y_true</code> passes the test <code>knn_model</code> and the tree models use (at least 4 values, whole numbers running consecutively from 0 or 1, 2 to 10 distinct, with repeats), otherwise it is a regression. The inferred kind is printed and returned as <code>kind</code>; class labels with fractional predictions are an error asking for <code>kind=</code>. Classification fields: <code>kind</code>, <code>n</code>, <code>accuracy</code>, <code>balanced_accuracy</code>, <code>precision</code>, <code>recall</code>, <code>f1</code> (the three macro-averaged), <code>classes</code>, <code>confusion</code> (a matrix, rows true and columns predicted, in <code>classes</code> order; nothing is plotted) and <code>report</code> (<code>classification_report</code>). Regression fields: <code>kind</code>, <code>n</code>, <code>r2</code> (<code>NaN</code> for a constant <code>y_true</code>), <code>mse</code>, <code>rmse</code>, <code>mae</code>, <code>max_error</code> and <code>mean_error</code> (mean of predicted minus true).</td></tr>
+</table></div>
+<p><strong>Lasso picks the features that matter.</strong> Only the first two columns drive <code>y</code>; the penalty removes the third:</p>
+<div class="example hasout"><pre class="hl"><code>sp_a = <span class="f">randn</span>(<span class="n">200</span>, <span class="a">seed</span> = <span class="n">1</span>)
+sp_b = <span class="f">randn</span>(<span class="n">200</span>, <span class="a">seed</span> = <span class="n">2</span>)
+sp_c = <span class="f">randn</span>(<span class="n">200</span>, <span class="a">seed</span> = <span class="n">3</span>)
+sp_X = <span class="f">vstack</span>(sp_a, sp_b, sp_c)'
+sp_y = <span class="n">4</span> + <span class="n">2</span>*sp_a - sp_b + <span class="n">0.1</span>*<span class="f">randn</span>(<span class="n">200</span>, <span class="a">seed</span> = <span class="n">4</span>)
+
+sp_m = <span class="f">lasso_model</span>(sp_X, sp_y, <span class="n">0.1</span>)
+<span class="f">print</span>(<span class="s">"coefficients: {round(sp_m.coef, 2)}, intercept {round(sp_m.intercept, 2)}"</span>)
+<span class="f">print</span>(<span class="s">"R2: {round(sp_m.score(sp_X, sp_y), 3)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>coefficients: [1.91, -0.91, 0], intercept 3.99
+R2: 0.994</pre></div></div>
+<pre><code>coefficients: [1.91, -0.91, 0], intercept 3.99
+R2: 0.994
+</code></pre>
+<p><strong>Clustering and a per-class report:</strong></p>
+<div class="example hasout"><pre class="hl"><code>blobs = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">30</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">31</span>) * <span class="n">0.5</span> + <span class="n">4</span>, <span class="f">randn</span>(<span class="n">30</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">32</span>) * <span class="n">0.5</span> - <span class="n">4</span>)
+blob_truth = <span class="f">vstack</span>(<span class="f">zeros</span>(<span class="n">30</span>, <span class="n">1</span>), <span class="f">ones</span>(<span class="n">30</span>, <span class="n">1</span>))
+blob_labels = <span class="f">agglomerative</span>(blobs, <span class="n">2</span>)
+blob_shift = <span class="f">mean_shift</span>(blobs, <span class="n">2.0</span>)
+<span class="f">print</span>(<span class="s">"agglomerative balanced accuracy: {balanced_accuracy(blob_truth, blob_labels)}"</span>)
+<span class="f">print</span>(<span class="s">"mean shift found {shape(blob_shift.centers)[0]} clusters"</span>)
+<span class="f">print</span>(<span class="f">classification_report</span>(blob_truth, blob_labels))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>agglomerative balanced accuracy: 1
+mean shift found 2 clusters
+class  precision  recall  f1  support
+-----  ---------  ------  --  -------
+    0          1       1   1       30
+    1          1       1   1       30</pre></div></div>
+<pre><code>agglomerative balanced accuracy: 1
+mean shift found 2 clusters
+class  precision  recall  f1  support
+-----  ---------  ------  --  -------
+    0          1       1   1       30
+    1          1       1   1       30
+</code></pre>
+<p><strong>Everything about a set of predictions in one call.</strong> <code>evaluate</code> returns a record, and says which kind of problem it took the data to be:</p>
+<div class="example hasout"><pre class="hl"><code>ev = <span class="f">evaluate</span>([<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>], [<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>])
+<span class="f">print</span>(<span class="s">"{ev.kind}: accuracy {round(ev.accuracy, 3)}, f1 {round(ev.f1, 3)}"</span>)
+<span class="f">print</span>(ev.confusion)
+
+ev = <span class="f">evaluate</span>([<span class="n">1.5</span>, <span class="n">2.0</span>, <span class="n">3.5</span>, <span class="n">5.0</span>], [<span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">4.0</span>, <span class="n">5.25</span>], <span class="a">kind</span> = <span class="s">"regression"</span>)
+<span class="f">print</span>(<span class="s">"{ev.kind}: rmse {round(ev.rmse, 3)}, R2 {round(ev.r2, 3)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>  note: evaluate inferred kind="classification" from y_true -- pass kind="regression" if that is wrong
+classification: accuracy 0.667, f1 0.667
+[2, 1; 1, 2]
+regression: rmse 0.375, R2 0.925</pre></div></div>
+<pre><code>  note: evaluate inferred kind="classification" from y_true -- pass kind="regression" if that is wrong
+classification: accuracy 0.667, f1 0.667
+[2, 1; 1, 2]
+regression: rmse 0.375, R2 0.925
+</code></pre>
+<h2 id="s1173">Putting it together</h2>
 <p>Everything above shows one call at a time. Two things only make sense as a sequence: reusing a scaler that was fitted somewhere else, and composing a transform with an estimator.</p>
 <p><strong>Fit the scaling on the training set, apply it unchanged to the test set.</strong> This is the whole reason <code>fit_scaler</code> exists as a separate step — scaling the test set on its own statistics leaks it into the model.</p>
 <div class="example hasout"><pre class="hl"><code>split = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
@@ -4158,7 +4227,7 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>held-out R2: 0.991</pre></div></div>
 <p><code>.predict</code> and <code>.score</code> on the fitted pipeline replay <code>standardize_cols</code> before delegating, so the test set goes through exactly the transform the training set did.</p>
-<h2 id="s1131">More functions</h2>
+<h2 id="s1213">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>corrcoef</code></td><td><code>corrcoef(M)</code></td><td>Called on an <code>N</code>-row, <code>D</code>-column matrix or table <code>M</code>, returns the full <code>(D, D)</code> matrix of pairwise Pearson correlations between its columns. For two length-<code>N</code> vectors <code>x</code>/<code>y</code>, use <code>corr(x, y)</code> instead, which returns their correlation as a single number. <code>corr_heatmap</code> draws the same <code>corrcoef</code> numbers as a plot. Returns a <code>(D, D)</code> <code>Mat</code>, symmetric with ones down the diagonal.</td></tr>
@@ -4282,7 +4351,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

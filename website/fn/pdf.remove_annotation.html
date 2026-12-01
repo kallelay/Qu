@@ -30,17 +30,18 @@
 <h1>pdf.remove_annotation</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>pdf.remove_annotation(src, page, index)</code></pre>
-<p class="fnnote">Input: src, page, index &middot; Output: result</p>
+<pre class="fnsig">result = <code>pdf.remove_annotation(src, page, index, [out=])</code></pre>
+<p class="fnnote">Input: src, page, index, out &middot; Output: result</p>
 <h2>What it is</h2>
 <p>Removes the <code>index</code>-th entry of a page's <code>/Annots</code> array (the <code>index</code> <code>pdf.annotations</code> reports), deleting the underlying object too. An out-of-range <code>index</code> is a named error.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = pdf.remove_annotation(src, page, index)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = pdf.remove_annotation(src, page, index, [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>page</code> <span class="iotype">&mdash;</span><span class="iodesc">Removes the <code>index</code>-th entry of a page's <code>/Annots</code> array (the <code>index</code> <code>pdf.annotations</code> reports), deleting the underlying object too.</span></div>
 <div class="ioitem"><code>index</code> <span class="iotype">&mdash;</span><span class="iodesc">Removes the <code>index</code>-th entry of a page's <code>/Annots</code> array (the <code>index</code> <code>pdf.annotations</code> reports), deleting the underlying object too.</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iodesc">An out-of-range <code>index</code> is a named error.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
 </td><td>Returns a <code>Vec</code> of bytes.</td></tr>
 </table></div>
@@ -49,7 +50,7 @@
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

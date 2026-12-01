@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdf.fill_form — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>pdf.fill_form</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
+<pre class="fnsig">result = <code>pdf.fill_form(src, values, [out=])</code></pre>
+<p class="fnnote">Input: src, values, out &middot; Output: result</p>
+<h2>What it is</h2>
+<p>Fills form fields (*Added in v0.4.15*). <code>values</code> is a record, <code>{name = "Ada", agree = true}</code>, or a dict for names a record cannot spell, <code>dict(("address.city", "name"), ("Sfax", "Ada"))</code>. A text field takes text or a number; a check box <code>true</code>/<code>false</code>; a radio group one of its options (<code>false</code> clears it); a choice one of its options, or a <code>List</code> of them where it allows several. An unknown field name, a value the field cannot hold, or text over the field's length limit is an error, and then nothing is changed. Text and choice fields get a new appearance drawn in Helvetica (a list box's shows the selected entries; characters outside WinAnsi and rotated fields get none), and <code>/NeedAppearances</code> is set, which asks a viewer to redraw them itself. An XFA packet, if the form has one, is removed. An encrypted file is refused (<code>pdf.decrypt</code> it first). Fields stay fillable (they are not flattened).</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>result = pdf.fill_form(src, values, [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>values</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>values</code> is a record, <code>{name = "Ada", agree = true}</code>, or a dict for names a record cannot spell, <code>dict(("address.city", "name"), ("Sfax", "Ada"))</code>.</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
+</td><td>Returns a <code>Vec</code> of bytes.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

@@ -30,16 +30,17 @@
 <h1>pdf.extract_pages</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>pdf.extract_pages(src, pages)</code></pre>
-<p class="fnnote">Input: src, pages &middot; Output: result</p>
+<pre class="fnsig">result = <code>pdf.extract_pages(src, pages, [out=])</code></pre>
+<p class="fnnote">Input: src, pages, out &middot; Output: result</p>
 <h2>What it is</h2>
 <p>A new PDF holding just the pages asked for. <code>src</code> (string path, or <code>Vec</code> of bytes) is the document; <code>pages</code> is a page number, or a <code>Vec</code>/<code>List</code> of them (<code>1 to 3</code> works — it is already a <code>Vec</code>), numbered from 1. Pages come out in the <strong>document's</strong> order, not the order asked for, and a page the document does not have is a named error rather than a silently shorter file. Implemented by removing the other pages, so the ones that stay keep their own fonts, resources and annotations.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = pdf.extract_pages(src, pages)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">string or Vec</span><span class="iodesc"><code>src</code> (string path, or <code>Vec</code> of bytes) is the document.</span></div>
+<tr><td class="iocode"><code>result = pdf.extract_pages(src, pages, [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">string or Vec</span><span class="iodesc"><code>src</code> (string path, or <code>Vec</code> of bytes) is the document.</span></div>
 <div class="ioitem"><code>pages</code> <span class="iotype">number, Vec, or List</span><span class="iodesc"><code>pages</code> is a page number, or a <code>Vec</code>/<code>List</code> of them (<code>1 to 3</code> works — it is already a <code>Vec</code>), numbered from 1.</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iodesc">Pages come out in the <strong>document's</strong> order, not the order asked for, and a page the document does not have is a named error rather than a silently shorter file.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
 </td><td>Returns a <code>Vec</code> of bytes.</td></tr>
 </table></div>
@@ -48,7 +49,7 @@
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

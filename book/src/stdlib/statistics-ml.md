@@ -1633,6 +1633,82 @@ print(sortperm(("pear", "fig", "apple")))
 [2, 1, 0]
 ```
 
+## Sparse regression, more clustering and classification reports
+
+Added in v0.4.15.
+
+| Function | Signature | Description |
+|---|---|---|
+| `lasso_model` <br> *Added in v0.4.15* | `lasso_model(X, y, alpha, [max_iter=10000], [tol=1e-8])` | Linear regression with an L1 penalty, which sets weak coefficients to exactly zero: minimises `1/(2N)*‖y - b - X w‖² + alpha*‖w‖₁` (scikit-learn's `Lasso`) by coordinate descent. The intercept `b` is not penalised and the columns are NOT rescaled, so scale them first if their units differ. Returns a model with `.predict`, `.score` (R²) and `save`/`load` support like `ridge_model`, and fields `coef`, `intercept`, `fitted`, `residuals`, `r2`, `alpha`, `l1_ratio`, `n_iter`, `converged`. It stops when the optimality violation is at most `tol` relative to the largest gradient at zero; running out of sweeps leaves `converged = false` and prints a note. Errors: negative `alpha`, `NaN`/`Inf`, a row-count mismatch. |
+| `elastic_net_model` <br> *Added in v0.4.15* | `elastic_net_model(X, y, alpha, [l1_ratio=0.5], [max_iter=10000], [tol=1e-8])` | Lasso and ridge combined: minimises `1/(2N)*‖y - b - X w‖² + alpha*l1_ratio*‖w‖₁ + alpha*(1 - l1_ratio)/2*‖w‖²` (scikit-learn's `ElasticNet`). `l1_ratio = 1` is the lasso; `l1_ratio = 0` is `ridge_model(X, y, alpha*N)`. Same intercept, scaling, result fields and errors as `lasso_model`; `l1_ratio` must lie in `[0, 1]`. |
+| `polynomial_features` <br> *Added in v0.4.15* | `polynomial_features(X, [degree=2], [bias=false])` | Expands the columns of `X` (a vector is one column) into every product of total degree 1 to `degree`, degree by degree and by column index within a degree: for columns `a, b` at degree 2, `a, b, a², ab, b²`. Returns an `N`-row matrix. `bias=true` puts a column of ones first (scikit-learn adds it by default; Qu does not, because `ols_model` and the other models fit their own intercept). Errors: an output above 20 million elements, `NaN`/`Inf`. |
+| `agglomerative` <br> *Added in v0.4.15* | `agglomerative(X, k, [linkage="ward"])` | Bottom-up hierarchical clustering of the rows of `X`, cut at `k` clusters. `linkage` (third argument or `linkage=`) says how far apart two clusters are: `"single"` (closest pair), `"complete"` (farthest pair), `"average"` (mean pair distance) or `"ward"` (growth in within-cluster sum of squares), all with Euclidean distance. Returns a length-`N` vector of labels `0 .. k-1`, numbered in order of first appearance. `O(N²)` time and memory, limited to 10000 rows. |
+| `mean_shift` <br> *Added in v0.4.15* | `mean_shift(X, bandwidth, [max_iter=300])` | Clustering that finds the number of clusters itself: from every row, repeatedly moves to the mean of the rows within `bandwidth` (flat kernel, Euclidean) until it stops, then merges end points closer than one `bandwidth`, keeping the one with the most rows around it. Returns a record `{labels, centers}`; centers are ordered by how many rows they have within the bandwidth, and each row is labelled by its nearest center. The bandwidth is required and is in `X`'s own units. A start still moving after `max_iter` steps is used where it stopped, and a note says how many. Cost grows with `N²` per iteration. |
+| `log_loss` <br> *Added in v0.4.15* | `log_loss(y_true, p, [eps=1e-15])` | Cross-entropy of predicted probabilities, the mean of `-ln(probability given to the true class)`; smaller is better. `p` is either a length-`N` vector of probabilities of class 1 (labels 0 and 1) or an `(N, K)` matrix whose rows sum to 1 (labels `0 .. K-1`). Probabilities are clipped to `[eps, 1 - eps]` so a confident miss is large but finite. |
+| `balanced_accuracy` <br> *Added in v0.4.15* | `balanced_accuracy(y_true, y_pred)` | The mean recall over the classes that occur in `y_true`, so a rare class counts as much as a common one: predicting the majority class everywhere scores `1/K`. Labels are whole numbers or strings; scores and probabilities are refused. |
+| `classification_report` <br> *Added in v0.4.15* | `classification_report(y_true, y_pred)` | A table with one row per class (every class in either vector, sorted) and columns `class`, `precision`, `recall`, `f1`, `support` (rows of `y_true` in that class). A ratio with nothing to divide by is 0. The unweighted means of the `precision`, `recall` and `f1` columns are the builtins of those names. Labels are whole numbers or strings. |
+| `evaluate` <br> *Added in v0.4.15* | `evaluate(y_true, y_pred, [kind=])` | The whole metric record for a set of predictions, as a classification or a regression. `kind="classification"` or `"regression"` decides; without it, strings are classes, and numbers are classes only when `y_true` passes the test `knn_model` and the tree models use (at least 4 values, whole numbers running consecutively from 0 or 1, 2 to 10 distinct, with repeats), otherwise it is a regression. The inferred kind is printed and returned as `kind`; class labels with fractional predictions are an error asking for `kind=`. Classification fields: `kind`, `n`, `accuracy`, `balanced_accuracy`, `precision`, `recall`, `f1` (the three macro-averaged), `classes`, `confusion` (a matrix, rows true and columns predicted, in `classes` order; nothing is plotted) and `report` (`classification_report`). Regression fields: `kind`, `n`, `r2` (`NaN` for a constant `y_true`), `mse`, `rmse`, `mae`, `max_error` and `mean_error` (mean of predicted minus true). |
+
+**Lasso picks the features that matter.** Only the first two columns drive
+`y`; the penalty removes the third:
+
+```qu
+sp_a = randn(200, seed = 1)
+sp_b = randn(200, seed = 2)
+sp_c = randn(200, seed = 3)
+sp_X = vstack(sp_a, sp_b, sp_c)'
+sp_y = 4 + 2*sp_a - sp_b + 0.1*randn(200, seed = 4)
+
+sp_m = lasso_model(sp_X, sp_y, 0.1)
+print("coefficients: {round(sp_m.coef, 2)}, intercept {round(sp_m.intercept, 2)}")
+print("R2: {round(sp_m.score(sp_X, sp_y), 3)}")
+```
+
+```text
+coefficients: [1.91, -0.91, 0], intercept 3.99
+R2: 0.994
+```
+
+**Clustering and a per-class report:**
+
+```qu
+blobs = vstack(randn(30, 2, seed = 31) * 0.5 + 4, randn(30, 2, seed = 32) * 0.5 - 4)
+blob_truth = vstack(zeros(30, 1), ones(30, 1))
+blob_labels = agglomerative(blobs, 2)
+blob_shift = mean_shift(blobs, 2.0)
+print("agglomerative balanced accuracy: {balanced_accuracy(blob_truth, blob_labels)}")
+print("mean shift found {shape(blob_shift.centers)[0]} clusters")
+print(classification_report(blob_truth, blob_labels))
+```
+
+```text
+agglomerative balanced accuracy: 1
+mean shift found 2 clusters
+class  precision  recall  f1  support
+-----  ---------  ------  --  -------
+    0          1       1   1       30
+    1          1       1   1       30
+```
+
+**Everything about a set of predictions in one call.** `evaluate` returns a
+record, and says which kind of problem it took the data to be:
+
+```qu
+ev = evaluate([0, 0, 1, 1, 1, 0], [0, 1, 1, 1, 0, 0])
+print("{ev.kind}: accuracy {round(ev.accuracy, 3)}, f1 {round(ev.f1, 3)}")
+print(ev.confusion)
+
+ev = evaluate([1.5, 2.0, 3.5, 5.0], [1.0, 2.0, 4.0, 5.25], kind = "regression")
+print("{ev.kind}: rmse {round(ev.rmse, 3)}, R2 {round(ev.r2, 3)}")
+```
+
+```text
+  note: evaluate inferred kind="classification" from y_true -- pass kind="regression" if that is wrong
+classification: accuracy 0.667, f1 0.667
+[2, 1; 1, 2]
+regression: rmse 0.375, R2 0.925
+```
+
 ## Putting it together
 
 Everything above shows one call at a time. Two things only make sense as a

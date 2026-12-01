@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdf.page_size — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>pdf.page_size</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
+<pre class="fnsig"><code>pdf.page_size(src, page)</code></pre>
+<p class="fnnote">Input: src, page &middot; Output: no output</p>
+<h2>What it is</h2>
+<p>The size of a page as displayed (*Added in v0.4.15*): a <code>Record</code> <code>{width, height}</code> in points of its crop box (within the media box), swapped when <code>/Rotate</code> is 90 or 270. <code>/UserUnit</code> is not applied.</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>pdf.page_size(src, page)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>page</code> <span class="iotype">Record</span><span class="iodesc">The size of a page as displayed (*Added in v0.4.15*): a <code>Record</code> <code>{width, height}</code> in points of its crop box (within the media box), swapped when <code>/Rotate</code> is 90 or 270.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td><code>/UserUnit</code> is not applied.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code><span class="k">import</span> pdf
+
+<span class="c"># A figure saved as a PDF to work on.</span>
+t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">100</span>)
+<span class="f">figure</span>()
+<span class="f">plot</span>(t, <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t))
+<span class="f">title</span>(<span class="s">"Demo signal"</span>)
+<span class="f">savefig</span>(<span class="s">"demo_figure.pdf"</span>)
+
+<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
+pdf.<span class="f">crop_to_content</span>(<span class="s">"demo_figure.pdf"</span>, <span class="a">padding</span> = <span class="n">5</span>, <span class="a">out</span> = <span class="s">"demo_tight.pdf"</span>)
+before = pdf.<span class="f">page_size</span>(<span class="s">"demo_figure.pdf"</span>, <span class="n">1</span>)
+after = pdf.<span class="f">page_size</span>(<span class="s">"demo_tight.pdf"</span>, <span class="n">1</span>)
+<span class="f">print</span>(<span class="s">"{before.width} x {before.height} pt -&gt; {after.width} x {after.height} pt"</span>)
+
+<span class="c"># Join, count, and read the text back.</span>
+both = pdf.<span class="f">merge</span>([<span class="s">"demo_figure.pdf"</span>, <span class="s">"demo_tight.pdf"</span>])
+<span class="f">print</span>(pdf.<span class="f">page_count</span>(both))
+<span class="f">print</span>(<span class="f">contains</span>(pdf.<span class="f">extract_text</span>(both, <span class="n">2</span>), <span class="s">"Demo signal"</span>))
+
+<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
+marked = pdf.<span class="f">watermark</span>(both, <span class="s">"DRAFT"</span>, <span class="a">opacity</span> = <span class="n">0.2</span>)
+parts = pdf.<span class="f">split_every</span>(marked, <span class="n">1</span>)
+small = pdf.<span class="f">compress</span>(parts[<span class="n">0</span>])
+<span class="f">bytes_write</span>(<span class="s">"demo_page1.pdf"</span>, small)
+
+<span class="c"># Protect it, and open it again.</span>
+locked = pdf.<span class="f">encrypt</span>(small, <span class="s">"a long passphrase"</span>, <span class="a">out</span> = <span class="s">"demo_locked.pdf"</span>)
+<span class="f">print</span>(pdf.<span class="f">info</span>(locked).encrypted)
+<span class="f">print</span>(pdf.<span class="f">page_count</span>(pdf.<span class="f">decrypt</span>(locked, <span class="s">"a long passphrase"</span>)))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (100 points)
+· savefig demo_figure.pdf
+  note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)
+255.119995 x 170.080002 pt -&gt; 238.586175 x 161.754507 pt
+2
+true
+true
+1</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="507.24" x2="866.00" y2="507.24" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="507.24" x2="104.06" y2="507.24" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="512.91" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1.0</text>
+<line x1="104.06" y1="463.47" x2="866.00" y2="463.47" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="463.47" x2="104.06" y2="463.47" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="469.14" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.8</text>
+<line x1="104.06" y1="419.71" x2="866.00" y2="419.71" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="419.71" x2="104.06" y2="419.71" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="425.38" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.6</text>
+<line x1="104.06" y1="375.95" x2="866.00" y2="375.95" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="375.95" x2="104.06" y2="375.95" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="381.62" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.4</text>
+<line x1="104.06" y1="332.18" x2="866.00" y2="332.18" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="332.18" x2="104.06" y2="332.18" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="337.85" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.2</text>
+<line x1="104.06" y1="288.42" x2="866.00" y2="288.42" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="288.42" x2="104.06" y2="288.42" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="294.09" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="244.66" x2="866.00" y2="244.66" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="244.66" x2="104.06" y2="244.66" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="250.33" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="104.06" y1="200.90" x2="866.00" y2="200.90" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="200.90" x2="104.06" y2="200.90" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="206.57" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="104.06" y1="157.13" x2="866.00" y2="157.13" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="157.13" x2="104.06" y2="157.13" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="162.80" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="104.06" y1="113.37" x2="866.00" y2="113.37" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="113.37" x2="104.06" y2="113.37" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="119.04" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="104.06" y1="69.61" x2="866.00" y2="69.61" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="69.61" x2="104.06" y2="69.61" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="75.28" font-size="16.2" text-anchor="end" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="176.63" y1="48.00" x2="176.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="176.63" y1="528.84" x2="176.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="176.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="249.19" y1="48.00" x2="249.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="249.19" y1="528.84" x2="249.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="249.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="321.76" y1="48.00" x2="321.76" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="321.76" y1="528.84" x2="321.76" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="321.76" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="394.32" y1="48.00" x2="394.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="394.32" y1="528.84" x2="394.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="394.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="466.89" y1="48.00" x2="466.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="466.89" y1="528.84" x2="466.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="466.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="539.46" y1="48.00" x2="539.46" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="539.46" y1="528.84" x2="539.46" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="539.46" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="612.02" y1="48.00" x2="612.02" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="612.02" y1="528.84" x2="612.02" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="612.02" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="684.59" y1="48.00" x2="684.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="684.59" y1="528.84" x2="684.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="684.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="757.15" y1="48.00" x2="757.15" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="757.15" y1="528.84" x2="757.15" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="757.15" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="104.06,288.42 111.39,247.01 118.72,207.10 126.05,170.12 133.38,137.42 140.71,110.18 148.04,89.38 155.37,75.78 162.70,69.86 170.03,71.84 177.36,81.64 184.69,98.92 192.02,123.05 199.35,153.16 206.68,188.16 214.01,226.78 221.34,267.62 228.67,309.22 236.00,350.07 243.33,388.69 250.66,423.68 257.99,453.79 265.32,477.92 272.65,495.20 279.98,505.01 287.31,506.99 294.64,501.07 301.97,487.46 309.30,466.66 316.63,439.42 323.96,406.72 331.29,369.75 338.62,329.83 345.95,288.42 353.28,247.01 360.61,207.10 367.94,170.12 375.27,137.42 382.60,110.18 389.93,89.38 397.26,75.78 404.59,69.86 411.92,71.84 419.25,81.64 426.58,98.92 433.91,123.05 441.24,153.16 448.57,188.16 455.90,226.78 463.22,267.62 470.55,309.22 477.88,350.07 485.21,388.69 492.54,423.68 499.87,453.79 507.20,477.92 514.53,495.20 521.86,505.01 529.19,506.99 536.52,501.07 543.85,487.46 551.18,466.66 558.51,439.42 565.84,406.72 573.17,369.75 580.50,329.83 587.83,288.42 595.16,247.01 602.49,207.10 609.82,170.12 617.15,137.42 624.48,110.18 631.81,89.38 639.14,75.78 646.47,69.86 653.80,71.84 661.13,81.64 668.46,98.92 675.79,123.05 683.12,153.16 690.45,188.16 697.78,226.78 705.11,267.62 712.44,309.22 719.77,350.07 727.10,388.69 734.43,423.68 741.76,453.79 749.09,477.92 756.42,495.20 763.75,505.01 771.08,506.99 778.41,501.07 785.74,487.46 793.07,466.66 800.40,439.42 807.73,406.72 815.06,369.75 822.39,329.83 829.72,288.42" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Demo signal</text>
+</svg></figure></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

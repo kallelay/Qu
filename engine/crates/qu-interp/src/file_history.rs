@@ -84,6 +84,13 @@ pub fn target_of(f: &str, args: &[Value], style: &[(String, Value)]) -> Option<S
         let mode = args.get(1).map(crate::display_value).unwrap_or_default();
         return if mode.starts_with('w') || mode.starts_with('a') { path_arg(args, 0) } else { None };
     }
+    // `pdf.*(..., out="file.pdf")` writes the file too.
+    if let Some(v) = crate::pdf_out_value(f, style) {
+        return match v {
+            Value::Str(s) => Some(s.clone()),
+            _ => None,
+        };
+    }
     // A move/rename/copy onto an existing name only replaces it with
     // `on_exists="overwrite"`; otherwise it errors or skips, and a
     // snapshot would be a version of nothing that happened.

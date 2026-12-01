@@ -50,13 +50,29 @@
   spectrogram = <span class="f">abs</span>(S)
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
+<div class="example hasout"><pre class="hl"><code>rt_n = <span class="n">0</span>:<span class="n">1023</span>
+rt_x = (<span class="n">1</span> + <span class="n">0.5</span>*<span class="f">cos</span>(<span class="n">2</span>*pi*<span class="n">2</span>*rt_n/<span class="n">1024</span>)) .* <span class="f">cos</span>(<span class="n">2</span>*pi*<span class="n">128</span>*rt_n/<span class="n">1024</span>)
+
+rt_y = <span class="f">istft</span>(<span class="f">stft</span>(rt_x, <span class="n">128</span>, <span class="n">32</span>), <span class="n">32</span>)
+<span class="f">print</span>(<span class="s">"round trip error: {round(max(abs(rt_y[1:1023] - rt_x[1:1023])), 9)}"</span>)
+
+rt_env = <span class="f">envelope</span>(rt_x)
+<span class="f">print</span>(<span class="s">"envelope range: {round(min(rt_env), 3)} to {round(max(rt_env), 3)}"</span>)
+
+rt_X = <span class="f">fftshift</span>(<span class="f">fft</span>(rt_x))
+rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
+<span class="f">print</span>(<span class="s">"strongest negative frequency: {rt_f[argmax(abs(rt_X[0:511]))]} Hz"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>round trip error: 0
+envelope range: 0.5 to 1.5
+strongest negative frequency: -125 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>
 <p>Short-time Fourier transform: <code>stft(x, nfft[, hop])</code> -- a periodic-Hann-windowed FFT per frame, columns are frames. The default hop is 50% overlap (<code>nfft/2</code>). <code>abs(stft(x, ...))</code> is a spectrogram.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

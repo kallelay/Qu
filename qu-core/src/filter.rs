@@ -1033,6 +1033,194 @@ fn poly_group_delay(c: &[f64], omega: f64) -> f64 {
     dp.div(p).re
 }
 
+// ---- phase delay ----
+//
+// Phase delay is `-theta(w)/w`, so unlike group delay (a derivative, local
+// to each frequency) it needs the phase `theta` followed continuously from
+// DC: a 2*pi slip anywhere shifts every later value. The convention, shared
+// by the IIR and FIR paths:
+//
+// - `theta` is continuous in `w`. A zero ON the unit circle flips the sign
+//   of the response, a jump of pi in `arg H`; that jump is NOT counted (it
+//   belongs to the amplitude), so a symmetric FIR keeps the constant delay
+//   `order/2` through its stopband nulls, matching `group_delay`.
+// - `theta(0)` is 0 when `H(0) > 0`, and the phase delay at DC is then the
+//   limit, the group delay at DC. When `H(0) <= 0` the delay diverges or is
+//   undefined at DC and is returned as NaN there; `theta(0+)` is then taken
+//   in `(-pi, pi]`.
+
+/// Continuous phase of `1 - r e^{-jw}` for the root `r`. `on_circle` is how
+/// close to magnitude 1 a root must be to count as lying on the circle.
+fn root_phase(r: crate::Complex64, omega: f64, on_circle: f64) -> f64 {
+    let m = r.magnitude();
+    let rot = crate::Complex64::from_polar(1.0, -omega);
+    if (m - 1.0).abs() < on_circle {
+        // 1 - e^{j(a - w)} = e^{-j(w - a)/2} * 2j sin((w - a)/2): linear
+        // phase, with the branch fixed by the sign of the sine just past DC.
+        let a = if r.arg().abs() < 1e-7 { 0.0 } else { r.arg() };
+        let sign = if a > 0.0 { -1.0 } else { 1.0 };
+        -(omega - a) / 2.0 + sign * PI / 2.0
+    } else if m < 1.0 {
+        // The real part stays positive, so the principal value is continuous.
+        let t = r.mul(rot);
+        crate::Complex64::new(1.0 - t.re, -t.im).arg()
+    } else {
+        // 1 - r e^{-jw} = (-r e^{-jw}) (1 - e^{jw} / r)
+        let inv = crate::Complex64::real(1.0).div(r);
+        let t = inv.mul(crate::Complex64::from_polar(1.0, omega));
+        crate::Complex64::new(-r.re, -r.im).arg() - omega + crate::Complex64::new(1.0 - t.re, -t.im).arg()
+    }
+}
+
+/// Continuous phase of `c0 + c1 z^-1 + c2 z^-2` at `z = e^{jw}`.
+fn quadratic_phase(c: [f64; 3], omega: f64, on_circle: f64) -> f64 {
+    let Some(lead) = c.iter().position(|&v| v != 0.0) else {
+        return f64::NAN;
+    };
+    let end = c.iter().rposition(|&v| v != 0.0).unwrap_or(lead);
+    // `lead` samples of pure delay, then the sign of the first coefficient.
+    let mut phase = -(lead as f64) * omega + if c[lead] < 0.0 { PI } else { 0.0 };
+    match end - lead {
+        0 => {}
+        1 => phase += root_phase(crate::Complex64::real(-c[end] / c[lead]), omega, on_circle),
+        _ => {
+            let (a, b, cc) = (c[0], c[1], c[2]);
+            let disc = b * b - 4.0 * a * cc;
+            let (r1, r2) = if disc >= 0.0 {
+                // The root of larger magnitude first, the other from the
+                // product, so neither suffers cancellation.
+                let q = -0.5 * (b + disc.sqrt().copysign(b));
+                (crate::Complex64::real(q / a), crate::Complex64::real(cc / q))
+            } else {
+                let re = -b / (2.0 * a);
+                let im = (-disc).sqrt() / (2.0 * a);
+                (crate::Complex64::new(re, im), crate::Complex64::new(re, -im))
+            };
+            phase += root_phase(r1, omega, on_circle) + root_phase(r2, omega, on_circle);
+        }
+    }
+    phase
+}
+
+/// Phase delay (in samples) of an SOS cascade at the same `n` points as
+/// [`freqz`] and [`group_delay`]. Computed from each section's roots, so it
+/// cannot alias.
+pub fn phase_delay(sos: &Sos, n: usize) -> Vec<f64> {
+    // A numerator zero within rounding of the circle (a Butterworth's double
+    // zero at z = -1 comes out of the quadratic formula to about 1e-8) is on
+    // it; a pole that close is a real, very sharp resonance and is not.
+    let theta = |omega: f64| -> f64 {
+        sos.sections
+            .iter()
+            .map(|bq| {
+                quadratic_phase([bq.b0, bq.b1, bq.b2], omega, 1e-7)
+                    - quadratic_phase([1.0, bq.a1, bq.a2], omega, 1e-12)
+            })
+            .sum()
+    };
+    let theta0 = theta(0.0);
+    // Whole turns that bring theta(0) into (-pi, pi].
+    let turns = 2.0 * PI * ((theta0 - PI - 1e-9) / (2.0 * PI)).ceil();
+    let dc_positive = sos.sections.iter().all(|bq| {
+        let num = bq.b0 + bq.b1 + bq.b2;
+        num.abs() > 1e-12 * (bq.b0.abs() + bq.b1.abs() + bq.b2.abs())
+    }) && (theta0 - turns).abs() < 1e-6;
+    let denom = (n.max(2) - 1) as f64;
+    (0..n.max(1))
+        .map(|k| {
+            let omega = PI * k as f64 / denom;
+            if k == 0 {
+                if dc_positive {
+                    group_delay(sos, 1)[0]
+                } else {
+                    f64::NAN
+                }
+            } else {
+                -(theta(omega) - turns) / omega
+            }
+        })
+        .collect()
+}
+
+/// Brings an angle into `(-pi, pi]`.
+fn wrap_angle(a: f64) -> f64 {
+    a - 2.0 * PI * ((a - PI) / (2.0 * PI)).ceil()
+}
+
+/// Follows the phase of the FIR `b` from `(w0, theta0)` to `w1`, halving the
+/// step until it is unambiguous. A change that stays large however short the
+/// step is a sign flip at a zero on the circle, and is removed.
+fn fir_phase_advance(b: &[f64], tiny: f64, w0: f64, theta0: f64, w1: f64, depth: u32) -> f64 {
+    let response = |w: f64| -> crate::Complex64 {
+        b.iter().enumerate().fold(crate::Complex64::real(0.0), |acc, (m, &bm)| {
+            acc.add(crate::Complex64::from_polar(bm, -w * m as f64))
+        })
+    };
+    let mut h = response(w1);
+    if h.magnitude() <= tiny {
+        // Exactly on a null: the angle there is rounding noise, so read it
+        // just before.
+        h = response(w1 - 1e-9);
+    }
+    let step = wrap_angle(h.arg() - theta0);
+    if step.abs() <= PI / 4.0 {
+        return theta0 + step;
+    }
+    if w1 - w0 < 1e-7 || depth >= 40 {
+        return theta0 + step - PI * (step / PI).round();
+    }
+    let mid = 0.5 * (w0 + w1);
+    let theta_mid = fir_phase_advance(b, tiny, w0, theta0, mid, depth + 1);
+    fir_phase_advance(b, tiny, mid, theta_mid, w1, depth + 1)
+}
+
+/// Phase delay (in samples) of an FIR filter at the same `n` points as
+/// [`fir_freqz`] and [`fir_group_delay`], by unwrapping the response from DC
+/// with adaptive steps.
+pub fn fir_phase_delay(b: &[f64], n: usize) -> Vec<f64> {
+    let count = n.max(1);
+    let scale: f64 = b.iter().map(|v| v.abs()).sum();
+    if scale == 0.0 {
+        return vec![f64::NAN; count];
+    }
+    let tiny = 1e-12 * scale;
+    let dc: f64 = b.iter().sum();
+    let denom = (n.max(2) - 1) as f64;
+    // Short enough that the linear part of the phase turns by at most pi/32.
+    let max_step = PI / (32.0 * b.len() as f64);
+    let mut w = 0.0;
+    let mut theta = if dc > 1e-9 * scale {
+        0.0
+    } else if dc < -1e-9 * scale {
+        PI
+    } else {
+        // Start just past DC, no later than the first requested frequency.
+        w = max_step.min(PI / denom);
+        b.iter()
+            .enumerate()
+            .fold(crate::Complex64::real(0.0), |acc, (m, &bm)| {
+                acc.add(crate::Complex64::from_polar(bm, -w * m as f64))
+            })
+            .arg()
+    };
+    let mut out = Vec::with_capacity(count);
+    out.push(if dc > 1e-9 * scale { poly_group_delay(b, 0.0) } else { f64::NAN });
+    for k in 1..count {
+        let target = PI * k as f64 / denom;
+        if target > w {
+            let steps = ((target - w) / max_step).ceil().max(1.0) as usize;
+            let (from, h) = (w, (target - w) / steps as f64);
+            for i in 1..=steps {
+                let next = if i == steps { target } else { from + h * i as f64 };
+                theta = fir_phase_advance(b, tiny, w, theta, next, 0);
+                w = next;
+            }
+        }
+        out.push(-theta / target);
+    }
+    out
+}
+
 // ---- FIR design (windowed-sinc) and analysis ----
 //
 // A cascade of biquad sections *multiplies* small transfer functions

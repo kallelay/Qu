@@ -472,7 +472,7 @@ const WIN_ANSI_HIGH: [(char, u8); 27] = [
     ('\u{017E}', 0x9E), ('\u{0178}', 0x9F),
 ];
 
-fn win_ansi(c: char) -> Option<u8> {
+pub(crate) fn win_ansi(c: char) -> Option<u8> {
     let u = c as u32;
     if (0x20..0x7F).contains(&u) || (0xA0..=0xFF).contains(&u) {
         return Some(u as u8);
@@ -591,7 +591,7 @@ pub fn add_text(
     save(&mut doc)
 }
 
-fn fmt_num(v: f64) -> String {
+pub(crate) fn fmt_num(v: f64) -> String {
     let s = format!("{v:.4}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s.is_empty() || s == "-" { "0".into() } else { s.to_string() }

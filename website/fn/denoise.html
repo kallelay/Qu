@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>denoise — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>denoise</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/signal-processing.html">Signal processing</a></p>
+<pre class="fnsig"><code>denoise(x, [method="savgol"], [window=], [order=], [cutoff=], [fs=])</code></pre>
+<p class="fnnote">Input: x, method, window, order, cutoff, fs &middot; Output: no output</p>
+<h2>What it is</h2>
+<p>One of four named filters, with the output the building block gives (a <code>Signal</code> stays a <code>Signal</code>): <code>"savgol"</code> (the default) is <code>savgol(x, window, order)</code> with <code>window=11</code>, <code>order=3</code>; <code>"median"</code> is <code>medfilt(x, window)</code> with <code>window=5</code>; <code>"moving_average"</code> is <code>rolling_mean(x, window)</code> with <code>window=5</code>; <code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>. The default is a fixed choice, not a judgement about your data: it keeps peak height better than a moving average, and it does nothing sensible for isolated spikes (use <code>"median"</code>). Errors: an unknown method, or a keyword that belongs to another method.</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>denoise(x, [method="savgol"], [window=], [order=], [cutoff=], [fs=])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>"median"</code> is <code>medfilt(x, window)</code> with <code>window=5</code>.</span></div>
+<div class="ioitem"><code>method</code> <span class="iotype">optional (default <code>"savgol"</code>)</span><span class="iodesc">Errors: an unknown method, or a keyword that belongs to another method.</span></div>
+<div class="ioitem"><code>window</code> <span class="iotype">optional</span><span class="iodesc"><code>"median"</code> is <code>medfilt(x, window)</code> with <code>window=5</code>.</span></div>
+<div class="ioitem"><code>order</code> <span class="iotype">optional</span><span class="iodesc"><code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>.</span></div>
+<div class="ioitem"><code>cutoff</code> <span class="iotype">optional</span><span class="iodesc"><code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>.</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">optional</span><span class="iodesc"><code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>The default is a fixed choice, not a judgement about your data: it keeps peak height better than a moving average, and it does nothing sensible for isolated spikes (use <code>"median"</code>).</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>sum_t = (<span class="n">0</span>:<span class="n">1999</span>) / <span class="n">1000</span>                       <span class="c"># fs = 1000 Hz</span>
+sum_clean = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">50</span>*sum_t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">120</span>*sum_t)
+sum_x = sum_clean + <span class="n">0.2</span>*<span class="f">randn</span>(<span class="n">2000</span>, <span class="a">seed</span> = <span class="n">8</span>)
+
+s = <span class="f">signal_summary</span>(sum_x, <span class="n">1000</span>)
+<span class="f">print</span>(<span class="s">"duration {s.duration} s, rms {round(s.rms, 3)}"</span>)
+<span class="f">print</span>(<span class="s">"dominant: {s.dominant_freqs} Hz, amplitudes {round(s.dominant_amplitudes, 2)}"</span>)
+<span class="f">print</span>(<span class="s">"noise rms {round(s.noise_rms, 2)}, SNR {round(s.snr_db, 1)} dB"</span>)
+
+sum_y = <span class="f">denoise</span>(sum_x, <span class="a">method</span>=<span class="s">"lowpass"</span>, <span class="a">cutoff</span>=<span class="n">150</span>, <span class="a">fs</span>=<span class="n">1000</span>)
+<span class="f">print</span>(<span class="s">"error before {round(rms(sum_x - sum_clean), 3)}, after {round(rms(sum_y - sum_clean), 3)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>duration 2 s, rms 0.813
+dominant: [50, 120] Hz, amplitudes [0.99, 0.49]
+noise rms 0.2, SNR 12 dB
+error before 0.199, after 0.113</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

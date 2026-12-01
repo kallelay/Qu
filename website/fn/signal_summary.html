@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>signal_summary — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>signal_summary</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/signal-processing.html">Signal processing</a></p>
+<pre class="fnsig"><code>signal_summary(x, [fs], [n_peaks=3], [min_rel=0.05])</code></pre>
+<p class="fnnote">Input: x, fs, n_peaks, min_rel &middot; Output: no output</p>
+<h2>What it is</h2>
+<p>A record describing one real signal (<code>fs</code> may come from a <code>Signal</code>; at least 8 finite samples): <code>n</code>, <code>fs</code>, <code>duration</code> (<code>n/fs</code>, seconds), <code>mean</code>, <code>std</code> (as <code>std</code>), <code>rms</code>, <code>min</code>, <code>max</code>, <code>peak_to_peak</code>, <code>dominant_freqs</code> and <code>dominant_amplitudes</code>, <code>resolution</code> (<code>fs/n</code>, Hz), <code>noise_rms</code> and <code>snr_db</code>. Spectrum: the mean is removed, a periodic Hann window applied and a real FFT taken. <strong>Noise assumption:</strong> the noise is white and the signal occupies few bins, so the median bin power (DC and Nyquist excluded) divided by <code>ln 2</code> and by the summed squared window is the noise variance; <code>noise_rms</code> is its square root and <code>snr_db = 10*log10((variance of x - noise variance) / noise variance)</code>, <code>-Inf</code> when nothing exceeds the noise and <code>NaN</code> for a constant. Coloured noise, drift or a broadband signal break the assumption and the two numbers with it. A dominant frequency is a local maximum at least 25 times (14 dB) above that noise level per bin and at least <code>min_rel</code> of the strongest one's amplitude; the largest <code>n_peaks</code> are listed strongest first, at bin centres (accurate to <code>resolution</code>). Amplitudes are one-sided peak amplitudes, up to 1.4 dB low for a tone between bins. Pure noise gives an empty list.</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>signal_summary(x, [fs], [n_peaks=3], [min_rel=0.05])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>noise_rms</code> is its square root and <code>snr_db = 10*log10((variance of x - noise variance) / noise variance)</code>, <code>-Inf</code> when nothing exceeds the noise and <code>NaN</code> for a constant.</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">Signal, optional</span><span class="iodesc">A record describing one real signal (<code>fs</code> may come from a <code>Signal</code>.</span></div>
+<div class="ioitem"><code>n_peaks</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">the largest <code>n_peaks</code> are listed strongest first, at bin centres (accurate to <code>resolution</code>).</span></div>
+<div class="ioitem"><code>min_rel</code> <span class="iotype">optional (default <code>0.05</code>)</span><span class="iodesc">A dominant frequency is a local maximum at least 25 times (14 dB) above that noise level per bin and at least <code>min_rel</code> of the strongest one's amplitude.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>Spectrum: the mean is removed, a periodic Hann window applied and a real FFT taken. Coloured noise, drift or a broadband signal break the assumption and the two numbers with it. Amplitudes are one-sided peak amplitudes, up to 1.4 dB low for a tone between bins. Pure noise gives an empty list.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>sum_t = (<span class="n">0</span>:<span class="n">1999</span>) / <span class="n">1000</span>                       <span class="c"># fs = 1000 Hz</span>
+sum_clean = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">50</span>*sum_t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">120</span>*sum_t)
+sum_x = sum_clean + <span class="n">0.2</span>*<span class="f">randn</span>(<span class="n">2000</span>, <span class="a">seed</span> = <span class="n">8</span>)
+
+s = <span class="f">signal_summary</span>(sum_x, <span class="n">1000</span>)
+<span class="f">print</span>(<span class="s">"duration {s.duration} s, rms {round(s.rms, 3)}"</span>)
+<span class="f">print</span>(<span class="s">"dominant: {s.dominant_freqs} Hz, amplitudes {round(s.dominant_amplitudes, 2)}"</span>)
+<span class="f">print</span>(<span class="s">"noise rms {round(s.noise_rms, 2)}, SNR {round(s.snr_db, 1)} dB"</span>)
+
+sum_y = <span class="f">denoise</span>(sum_x, <span class="a">method</span>=<span class="s">"lowpass"</span>, <span class="a">cutoff</span>=<span class="n">150</span>, <span class="a">fs</span>=<span class="n">1000</span>)
+<span class="f">print</span>(<span class="s">"error before {round(rms(sum_x - sum_clean), 3)}, after {round(rms(sum_y - sum_clean), 3)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>duration 2 s, rms 0.813
+dominant: [50, 120] Hz, amplitudes [0.99, 0.49]
+noise rms 0.2, SNR 12 dB
+error before 0.199, after 0.113</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

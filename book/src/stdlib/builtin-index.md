@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1360 builtins, 1275 described.** The rest are
+**1376 builtins, 1291 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -46,6 +46,7 @@ program, and a misspelled call suggests the nearest match.
 | [`affine_translate`](../fn/affine_translate.html) | Returns a new 3x3 homogeneous-coordinate `Mat` encoding that translation | [Images](images.md) |
 | [`after`](../fn/after.html) | `after` returns the piece of `s` past the first `mark`; `before` returns the piece up to it | [Collections & strings](collections-strings.md) |
 | [`after_last`](../fn/after_last.html) | Returns a `Str`: like `after`/`before` but searching from the end — the pair to reach for on a path or a dotted name | [Collections & strings](collections-strings.md) |
+| [`agglomerative`](../fn/agglomerative.html) | Bottom-up hierarchical clustering of the rows of `X`, cut at `k` clusters | [Statistics & ML](statistics-ml.md) |
 | [`algorigram`](../fn/algorigram.html) | Renders a flowchart of the named function's control flow: `if`/`else` as a decision diamond with `yes`/`no` branches that rejoin, `while`/`for`/`do...loop` as a decision with a routed.. | [Plotting](plotting.md) |
 | [`all`](../fn/all.html) | With ONE argument, `any(mask)` / `all(mask)` take a boolean mask or numeric `Vec`/`Mat` and return whether any / every element is true (non-zero) — `any(x > 3)`; an empty mask is `false`.. | [Collections & strings](collections-strings.md) |
 | [`allpass`](../fn/allpass.html) | Returns a `Model` (kind `"filter"`, field `sos`, one section) | [Signal processing](signal-processing.md) |
@@ -93,6 +94,7 @@ program, and a misspelled call suggests the nearest match.
 
 | | | |
 |---|---|---|
+| [`balanced_accuracy`](../fn/balanced_accuracy.html) | The mean recall over the classes that occur in `y_true`, so a rare class counts as much as a common one: predicting the majority class everywhere scores `1/K` | [Statistics & ML](statistics-ml.md) |
 | [`band_power`](../fn/band_power.html) | Returns the power in that frequency band by Parseval, normalised by `N^2` so a tone of amplitude `A` reads `A^2/2` | [Signal processing](signal-processing.md) |
 | [`band_zero`](../fn/band_zero.html) | Returns a new `spectrum` at the same `Fs`, `N` and scaling with that band cleared — an ideal brick-wall notch | [Signal processing](signal-processing.md) |
 | [`bandwidth`](../fn/bandwidth.html) | The bandwidth of `A` as a record `{lower, upper}`: how far from the main diagonal the farthest nonzero lies below and above it (`{lower: 1, upper: 1}` for a tridiagonal matrix, `{lower: 2,.. | [Core maths](core-math.md) |
@@ -193,6 +195,7 @@ program, and a misspelled call suggests the nearest match.
 | [`circuit_fit`](../fn/circuit_fit.html) | Nonlinear least-squares fit of a circuit's parameters to measured impedance | [Signal processing](signal-processing.md) |
 | [`clahe`](../fn/clahe.html) | Contrast-Limited Adaptive Histogram Equalization: `imequalize`'s tile-based local counterpart, with a clipped per-tile histogram (clip threshold `clip_limit * tile_pixel_count / 256`) and —.. | [Images](images.md) |
 | [`clamp`](../fn/clamp.html) | Elementwise clamp of `x` (a scalar, `Vec`, or `Mat`/`Signal`) into `[lo, hi]` | [Core maths](core-math.md) |
+| [`classification_report`](../fn/classification_report.html) | A table with one row per class (every class in either vector, sorted) and columns `class`, `precision`, `recall`, `f1`, `support` (rows of `y_true` in that class) | [Statistics & ML](statistics-ml.md) |
 | [`clip`](../fn/clip.html) | Elementwise clamp of `x` (a scalar, `Vec`, or `Mat`/`Signal`) into `[lo, hi]` | [Core maths](core-math.md) |
 | [`close`](../fn/close.html) | Flushes and releases a file handle | [File I/O](file-io.md) |
 | [`cm`](../fn/cm.html) | Length units as functions, converting a scalar `v` (millimetres/centimetres/inches/points as named) to the figure's own coordinate space — a tenth of a millimetre, so `mm(1)` is `10`,.. | [Core maths](core-math.md) |
@@ -273,6 +276,7 @@ program, and a misspelled call suggests the nearest match.
 | [`deconv`](../fn/deconv.html) | Polynomial long division of the real coefficient `Vec` `b` by `a` (highest power first, the inverse of `conv`): returns the record `{q, r}` with `conv(a, q) + r == b` | [Statistics & ML](statistics-ml.md) |
 | [`delay`](../fn/delay.html) | Returns the SAME length as `x`, shifted later by `n` with the vacated head zero-filled and whatever runs off the end dropped | [Signal processing](signal-processing.md) |
 | [`delta_e`](../fn/delta_e.html) | Compares colours `a` and `b` (each any accepted colour string) in CIE76 Lab space and returns a single number: the perceptual distance | [Plotting](plotting.md) |
+| [`denoise`](../fn/denoise.html) | One of four named filters, with the output the building block gives (a `Signal` stays a `Signal`): `"savgol"` (the default) is `savgol(x, window, order)` with `window=11`, `order=3`;.. | [Signal processing](signal-processing.md) |
 | [`dense`](../fn/dense.html) | One fully-connected layer on an `N`-row, `D`-column input matrix `x`, a `(D, H)` weight matrix `w`, and a length-`H` bias vector `b`: computes `x * w + b`, broadcasting `b` over every row | [Statistics & ML](statistics-ml.md) |
 | [`dense_layer`](../fn/dense_layer.html) | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string, `"relu"` or `"none"` (default `"none"`, a bare.. | [Statistics & ML](statistics-ml.md) |
 | [`describe`](../fn/describe.html) | Pandas-style `describe()`: returns a `Table` with one row per summary statistic (`count`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`) and one column per NUMERIC column of `df` (text.. | [Collections & strings](collections-strings.md) |
@@ -321,6 +325,7 @@ program, and a misspelled call suggests the nearest match.
 | [`edges`](../fn/edges.html) | Same `hysteresis` as `find_edges`, same return shape (a `Model`, kind `"edges"`, with `indices`/`directions`/`positions`/`rising`/`falling`/`count`) — `d.edges()` is `find_edges(x,.. | [Signal processing](signal-processing.md) |
 | [`eig`](../fn/eig.html) | Eigenvalues (and, for symmetric `A`, real eigenvectors) of a square `n×n` `Mat` `A` | [Core maths](core-math.md) |
 | [`elapsed`](../fn/elapsed.html) | Returns a number: elapsed seconds so far | [REPL & diagnostics](repl-diagnostics.md) |
+| [`elastic_net_model`](../fn/elastic_net_model.html) | Lasso and ridge combined: minimises `1/(2N)*‖y - b - X w‖² + alpha*l1_ratio*‖w‖₁ + alpha*(1 - l1_ratio)/2*‖w‖²` (scikit-learn's `ElasticNet`) | [Statistics & ML](statistics-ml.md) |
 | [`elediv`](../fn/elediv.html) | The `.*`, `./` and `.^` family: always elementwise, whatever the shapes | [Core maths](core-math.md) |
 | [`elemul`](../fn/elemul.html) | The `.*`, `./` and `.^` family: always elementwise, whatever the shapes | [Core maths](core-math.md) |
 | [`elepow`](../fn/elepow.html) | The `.*`, `./` and `.^` family: always elementwise, whatever the shapes | [Core maths](core-math.md) |
@@ -336,6 +341,7 @@ program, and a misspelled call suggests the nearest match.
 | [`enob`](../fn/enob.html) | Returns a single number, bits — effective number of bits, inverting `6.02·bits + 1.76` on the measured SINAD | [Signal processing](signal-processing.md) |
 | [`enob_estimate`](../fn/enob_estimate.html) | Returns a single number, bits — effective number of bits, inverting `6.02·bits + 1.76` on the measured SINAD | [Signal processing](signal-processing.md) |
 | [`enum_values`](../fn/enum_values.html) | Returns a `List` of `EnumVal`s: every variant of the declared type, in declaration order — makes the type a real enumeration rather than just a handful of named constants, and lets code.. | [Collections & strings](collections-strings.md) |
+| [`envelope`](../fn/envelope.html) | The amplitude envelope of a real signal: exactly `abs(hilbert(x))`, the magnitude of the analytic signal | [Signal processing](signal-processing.md) |
 | [`eof`](../fn/eof.html) | Checks whether `f` (file handle, opened readable) has any bytes left to read from the current position | [File I/O](file-io.md) |
 | [`eps`](../fn/eps.html) | Machine epsilon: `eps()` is `2.220446049250313e-16`, the gap between `1` and the next double, and `eps(x)` is the spacing of doubles at `abs(x)` (as MATLAB): `eps(1) = 2^-52`, `eps(1e10) =.. | [Core maths](core-math.md) |
 | [`erf`](../fn/erf.html) | The error function and its complement (`erfc(x) = 1 - erf(x)`, computed directly rather than by subtraction so it stays accurate for large `x`, where `erf(x)` itself has already saturated.. | [Core maths](core-math.md) |
@@ -347,6 +353,7 @@ program, and a misspelled call suggests the nearest match.
 | [`estimate`](../fn/estimate.html) | Estimation-family only: reads a point estimate off a filter state Record `state` with no arguments | [Statistics & ML](statistics-ml.md) |
 | [`estimate_complexity`](../fn/estimate_complexity.html) | Takes two same-length numeric vectors/lists: `sizes` (the problem sizes swept over) and `times` (the matching elapsed times in seconds, e.g. from `toc()` at each size) — at least 3 matching.. | [REPL & diagnostics](repl-diagnostics.md) |
 | [`estimate_frequency`](../fn/estimate_frequency.html) | Returns a single number: the frequency of the largest non-DC bin in `x`'s one-sided spectrum, accurate to the bin's own resolution `fs/N` | [Signal processing](signal-processing.md) |
+| [`evaluate`](../fn/evaluate.html) | The whole metric record for a set of predictions, as a classification or a regression | [Statistics & ML](statistics-ml.md) |
 | [`exec`](../fn/exec.html) | Runs `program` (a `Str`) and waits, capturing what it printed | [File I/O](file-io.md) |
 | [`exp`](../fn/exp.html) | Returns exactly the same type and shape as `x` | [Core maths](core-math.md) |
 | [`exp2`](../fn/exp2.html) | Returns exactly the same type and shape as `x` | [Core maths](core-math.md) |
@@ -378,6 +385,7 @@ program, and a misspelled call suggests the nearest match.
 | [`fft`](../fn/fft.html) | On the FULL (two-sided) spectrum this returns, a real tone occupies TWO conjugate-symmetric bins, and scaling makes each of them independently read the tone's full peak amplitude (or RMS).. | [Signal processing](signal-processing.md) |
 | [`fftc`](../fn/fftc.html) | `rfft` returns a length-`floor(N/2)+1` complex vector, the one-sided half-spectrum; `fftc` returns a length-N complex vector, the full spectrum | [Signal processing](signal-processing.md) |
 | [`fftr`](../fn/fftr.html) | Deprecated — use `irfft`. The same function under a name that reads as `rfft`'s forward partner; it is actually `rfft`'s inverse, so the pair reads backwards | [Signal processing](signal-processing.md) |
+| [`fftshift`](../fn/fftshift.html) | Moves the zero-frequency bin to the middle: element 0 of a length-`n` axis goes to index `floor(n/2)` (circular shift) | [Signal processing](signal-processing.md) |
 | [`fifo`](../fn/fifo.html) | Returns a `fifo` handle: a new, empty ring buffer | [Collections & strings](collections-strings.md) |
 | [`figure`](../fn/figure.html) | Clears/resets the whole figure (all panels), starting a fresh one | [Plotting](plotting.md) |
 | [`figure_background`](../fn/figure_background.html) | Sets the current figure's SVG background fill to `color` (string: `"#rrggbb"` hex or a CSS named colour; default `"#ffffff"`), passed straight through, unparsed | [Plotting](plotting.md) |
@@ -543,6 +551,7 @@ program, and a misspelled call suggests the nearest match.
 | [`idft`](../fn/idft.html) | Returns a length-N `CVec`. Inverse of `dft`, same O(n²) direct implementation | [Signal processing](signal-processing.md) |
 | [`idwt`](../fn/idwt.html) | Returns a length-`2N` real vector, reconstructing the original signal | [Signal processing](signal-processing.md) |
 | [`ifft`](../fn/ifft.html) | Inverse DFT, same underlying kernel as `fft` run in reverse | [Signal processing](signal-processing.md) |
+| [`ifftshift`](../fn/ifftshift.html) | Undoes `fftshift` for odd and even lengths alike: element 0 goes to index `ceil(n/2)` | [Signal processing](signal-processing.md) |
 | [`im`](../fn/im.html) | Imaginary component of a `Complex`/`CVec`/`CMat` (`0` elementwise when `x` is real) | [Core maths](core-math.md) |
 | [`imadjust`](../fn/imadjust.html) | MATLAB-style contrast stretch, applied identically and independently to each of R/G/B | [Images](images.md) |
 | [`imag`](../fn/imag.html) | Imaginary component of a `Complex`/`CVec`/`CMat` (`0` elementwise when `x` is real) | [Core maths](core-math.md) |
@@ -601,6 +610,7 @@ program, and a misspelled call suggests the nearest match.
 | [`isposdef`](../fn/isposdef.html) | `true` when `A` is symmetric and positive definite, that is when the Cholesky factorisation succeeds | [Core maths](core-math.md) |
 | [`isprime`](../fn/isprime.html) | Whether the integer `n` is prime: a `Bool` for a number, a `Mask` for a `Vec` of integers | [Core maths](core-math.md) |
 | [`issymmetric`](../fn/issymmetric.html) | `true` when `A` equals its transpose | [Core maths](core-math.md) |
+| [`istft`](../fn/istft.html) | The inverse of `stft`: rebuilds the real signal from the complex `nfft`×`frames` matrix `S`, given the same `hop` (positional, default `nfft/2`) | [Signal processing](signal-processing.md) |
 | [`istril`](../fn/istril.html) | `true` when `A` is lower triangular: every entry above the main diagonal is exactly `0` (any shape; diagonal matrices qualify) | [Core maths](core-math.md) |
 | [`istriu`](../fn/istriu.html) | `true` when `A` is upper triangular: every entry below the main diagonal is exactly `0` (any shape; diagonal matrices qualify) | [Core maths](core-math.md) |
 | [`items`](../fn/items.html) | Returns a `List`: its keys (`keys`), its values (`values`), or `(key, value)` tuples (`items`) — insertion order, not sorted | [Collections & strings](collections-strings.md) |
@@ -643,6 +653,7 @@ program, and a misspelled call suggests the nearest match.
 | [`label_blobs`](../fn/label_blobs.html) | Connected-component labelling: every separate region gets its own integer (identical operation to `bwlabel` above) | [Images](images.md) |
 | [`label_decode`](../fn/label_decode.html) | The inverse of `label_encode`: the `classes` entry at each 0-based code, a `Vec` when `classes` is numeric and a list when it holds strings | [Statistics & ML](statistics-ml.md) |
 | [`label_encode`](../fn/label_encode.html) | Replaces each label by the 0-based index of its class in sorted class order | [Statistics & ML](statistics-ml.md) |
+| [`lasso_model`](../fn/lasso_model.html) | Linear regression with an L1 penalty, which sets weak coefficients to exactly zero: minimises `1/(2N)*‖y - b - X w‖² + alpha*‖w‖₁` (scikit-learn's `Lasso`) by coordinate descent | [Statistics & ML](statistics-ml.md) |
 | [`last`](../fn/last.html) | Returns the first (`first`) or last (`last`) element (same element type as `xs` holds), or `none` when `xs` is empty | [Collections & strings](collections-strings.md) |
 | [`last_index_of`](../fn/last_index_of.html) | Returns a `number` (0-based character position of the last occurrence, searching from the end) or `none` if absent — so a miss cannot be mistaken for a position | [Collections & strings](collections-strings.md) |
 | [`layer_norm`](../fn/layer_norm.html) | Normalizes each row of an `N`-row, `D`-column matrix `x` independently to zero mean and unit variance, then applies a learned length-`D` per-feature scale `gamma` and shift `beta`, with.. | [Statistics & ML](statistics-ml.md) |
@@ -680,6 +691,7 @@ program, and a misspelled call suggests the nearest match.
 | [`log10`](../fn/log10.html) | Base-10 / base-2 logarithm, elementwise, same domain behavior as `ln` on a non-positive element | [Core maths](core-math.md) |
 | [`log1p`](../fn/log1p.html) | `ln(1 + x)`, computed so it stays accurate for `x` near zero (`log1p(1e-15)` does not underflow to exactly `0`, unlike naively computing `1.0 + x` first) | [Core maths](core-math.md) |
 | [`log2`](../fn/log2.html) | Base-10 / base-2 logarithm, elementwise, same domain behavior as `ln` on a non-positive element | [Core maths](core-math.md) |
+| [`log_loss`](../fn/log_loss.html) | Cross-entropy of predicted probabilities, the mean of `-ln(probability given to the true class)`; smaller is better | [Statistics & ML](statistics-ml.md) |
 | [`logistic_model`](../fn/logistic_model.html) | Binary logistic regression on an `N`-row, `D`-column `X` and a length-`N` 0/1 target `y` | [Statistics & ML](statistics-ml.md) |
 | [`loglog`](../fn/loglog.html) | Plots equal-length numeric Vecs `x`, `y` like `plot` and additionally sets both axes to log scale | [Plotting](plotting.md) |
 | [`logm`](../fn/logm.html) | Principal matrix logarithm of a dense real square matrix, the inverse of `expm`: `expm(logm(A)) = A` | [Core maths](core-math.md) |
@@ -743,6 +755,7 @@ program, and a misspelled call suggests the nearest match.
 | [`maxpool2d`](../fn/maxpool2d.html) | Downsamples an `(H, W)` matrix `x` by taking the largest value in each `size` x `size` window (integer `size`), moving `stride` positions at a time (integer, defaults to `size` —.. | [Statistics & ML](statistics-ml.md) |
 | [`md2html`](../fn/md2html.html) | Converts headings, paragraphs, lists, fenced code with its language, blockquotes, pipe tables, rules, and inline code/bold/italic/links/images | [Collections & strings](collections-strings.md) |
 | [`mean`](../fn/mean.html) | Arithmetic mean of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal` | [Core maths](core-math.md) |
+| [`mean_shift`](../fn/mean_shift.html) | Clustering that finds the number of clusters itself: from every row, repeatedly moves to the mean of the rows within `bandwidth` (flat kernel, Euclidean) until it stops, then merges end.. | [Statistics & ML](statistics-ml.md) |
 | [`measure_snr`](../fn/measure_snr.html) | Computes the achieved signal-to-noise ratio by treating `noisy - clean` as the noise | [Noise](noise.md) |
 | [`medfilt`](../fn/medfilt.html) | Replaces each sample by the median of `window` samples centred on it | [Noise](noise.md) |
 | [`medfilt2`](../fn/medfilt2.html) | Synonyms for `medfilt` at the Qu level: `x` is a length-N number vector or an `Image`, `window` an optional positional/named odd integer, default `3` | [Noise](noise.md) |
@@ -877,6 +890,7 @@ program, and a misspelled call suggests the nearest match.
 | [`periodogram`](../fn/periodogram.html) | Returns a `spectrum` of `N/2 + 1` one-sided bins stamped `norm = "density"`, same scaling as `welch` (changed in v0.2.4 from a bare vector, back-compatibly — see `welch`) | [Signal processing](signal-processing.md) |
 | [`permutation_importance`](../fn/permutation_importance.html) | Shuffles one column of an `N`-row, `D`-column `X` at a time and re-scores an already-fitted model Record `model` against the matching length-`N` target `y`, over `n_repeats` shuffles per.. | [Statistics & ML](statistics-ml.md) |
 | [`phase`](../fn/phase.html) | Complex argument — the angle from the positive real axis, in radians (`atan2(im, re)`) — on a `Complex`/`CVec`/`CMat`; on a signed real scalar or real `Vec`/`Mat` it degrades to `0` for a.. | [Core maths](core-math.md) |
+| [`phase_delay`](../fn/phase_delay.html) | The phase delay `-θ(ω)/ω` in samples, with `group_delay`'s arguments and frequency axis: how far a steady sinusoid at each frequency is shifted | [Signal processing](signal-processing.md) |
 | [`pid_init`](../fn/pid_init.html) | A discrete PID controller's initial state | [Signal processing](signal-processing.md) |
 | [`pie`](../fn/pie.html) | Ordinary pie chart — same call shape as `donut` (`values` a Vec of numbers, trailing strings optional slice labels) with `donut=false` | [Plotting](plotting.md) |
 | [`pinv`](../fn/pinv.html) | Moore-Penrose pseudo-inverse (SVD-based) of `A`, an `r×c` `Mat` or `CMat` | [Core maths](core-math.md) |
@@ -899,6 +913,7 @@ program, and a misspelled call suggests the nearest match.
 | [`polyfit`](../fn/polyfit.html) | Fits a least-squares polynomial of the given integer `degree` to a length-`N` vector `x` and a length-`N` vector `y` | [Statistics & ML](statistics-ml.md) |
 | [`polygon`](../fn/polygon.html) | Draws a closed shape connecting the points `(xs[i], ys[i])` in order and back to the first | [Plotting](plotting.md) |
 | [`polyint`](../fn/polyint.html) | Antiderivative of the polynomial with real coefficient `Vec` `p`: a `Vec` one longer than `p`, whose last entry is the constant of integration `k` (a number, default `0`) | [Statistics & ML](statistics-ml.md) |
+| [`polynomial_features`](../fn/polynomial_features.html) | Expands the columns of `X` (a vector is one column) into every product of total degree 1 to `degree`, degree by degree and by column index within a degree: for columns `a, b` at degree 2,.. | [Statistics & ML](statistics-ml.md) |
 | [`polyval`](../fn/polyval.html) | Evaluates a coefficient vector `coeffs` (as returned by `polyfit`, highest-degree first) at `x`, either a single number or a length-`N` vector, by Horner's method | [Statistics & ML](statistics-ml.md) |
 | [`pool`](../fn/pool.html) | Returns a `Pool` handle, unregistered and scoped to wherever it's used | [Concurrency](concurrency.md) |
 | [`pop`](../fn/pop.html) | On a `fifo` handle `q`: `push(q, x)` adds `x` at the back (returns `Nothing`); `pop(q)` removes and returns the front element; `peek(q)` looks at it without removing | [Collections & strings](collections-strings.md) |
@@ -1127,6 +1142,7 @@ program, and a misspelled call suggests the nearest match.
 | [`sign`](../fn/sign.html) | The sign of each element, using Rust's `f64::signum` semantics: `-1` for a negative value (including `-0.0`), `+1` for a non-negative value (including `+0.0` — so `sign(0)` returns `1`,.. | [Core maths](core-math.md) |
 | [`signal`](../fn/signal.html) | Tags Vec `x` (numbers) with sample rate `fs` (number, Hz), so later calls (like `rfft`) do not have to be told it again | [Plotting](plotting.md) |
 | [`signal_slice_time`](../fn/signal_slice_time.html) | Returns a new `Signal` at the same `Fs` | [Signal processing](signal-processing.md) |
+| [`signal_summary`](../fn/signal_summary.html) | A record describing one real signal (`fs` may come from a `Signal`; at least 8 finite samples): `n`, `fs`, `duration` (`n/fs`, seconds), `mean`, `std` (as `std`), `rms`, `min`, `max`,.. | [Signal processing](signal-processing.md) |
 | [`signal_unit`](../fn/signal_unit.html) | Added in v0.2.4. With one argument, reads the sample unit (`Nothing` if unset) | [Signal processing](signal-processing.md) |
 | [`silhouette`](../fn/silhouette.html) | Per-sample silhouette values of a clustering, as a `Vec` with one value in `[-1, 1]` per row of `X`: `(b - a) / max(a, b)`, where `a` is the point's mean Euclidean distance to the other.. | [Statistics & ML](statistics-ml.md) |
 | [`silhouette_score`](../fn/silhouette_score.html) | The mean of `silhouette(X, labels)`, a number in `[-1, 1]`; the usual single figure for choosing the number of clusters `k` (largest wins) | [Statistics & ML](statistics-ml.md) |
@@ -1587,22 +1603,33 @@ leaves the qualified one available too.
 | [`pdf.add_text`](../fn/pdf.add_text.html) | Stamps one line of text on a page with its baseline starting at `(x, y)` in PDF points from the bottom-left of the unrotated page (`/Rotate` and `/CropBox` are not compensated) | [File I/O](file-io.md) |
 | [`pdf.annotations`](../fn/pdf.annotations.html) | A page's annotations as a `List` of `Record`s: `index` (`Num`, the handle `pdf.remove_annotation` takes), `type` (`Str`, the annotation's `/Subtype` verbatim — `"Text"`, `"Square"`,.. | [File I/O](file-io.md) |
 | [`pdf.attachments`](../fn/pdf.attachments.html) | The document's embedded files, listed via the catalog's `/Names`/`EmbeddedFiles` name tree, as a `List` of `Record`s: `filename` (`Str`) and `size` (`Num`, the decompressed byte length) | [File I/O](file-io.md) |
+| [`pdf.compress`](../fn/pdf.compress.html) | The same document stored smaller (*Added in v0.4.15*): objects nothing refers to are dropped, streams are deflated (again) at the highest level and objects are packed into object streams | [File I/O](file-io.md) |
+| [`pdf.content_box`](../fn/pdf.content_box.html) | The tight box of what a page visibly shows (*Added in v0.4.15*), as a `Record` `{x0, y0, x1, y1}` in the space of `pdf.crop_box`, or `none` for a page that shows nothing | [File I/O](file-io.md) |
 | [`pdf.crop_box`](../fn/pdf.crop_box.html) | The page's `/CropBox` -- the region a viewer actually shows, which can be smaller than `/MediaBox` | [File I/O](file-io.md) |
 | [`pdf.crop_page`](../fn/pdf.crop_page.html) | Sets a page's `/CropBox` to the given rectangle (PDF points) | [File I/O](file-io.md) |
-| [`pdf.delete_page`](../fn/pdf.delete_page.html) | Removes `page`. Every other page's own resources, fonts and content are untouched | [File I/O](file-io.md) |
+| [`pdf.crop_to_content`](../fn/pdf.crop_to_content.html) | Auto-crops (*Added in v0.4.15*): sets each page's `/CropBox` to its `pdf.content_box` grown by `padding` points and kept inside the media box; every page when `pages` is omitted | [File I/O](file-io.md) |
+| [`pdf.decrypt`](../fn/pdf.decrypt.html) | The document with its encryption removed (*Added in v0.4.15*), given the user or owner password; reads RC4, AES-128 and AES-256 files | [File I/O](file-io.md) |
+| [`pdf.delete_page`](../fn/pdf.delete_page.html) | Removes `page` -- one page number, or (from v0.4.15) a `Vec`/`List` of them, all numbered as in the document given (a page listed twice is an error) | [File I/O](file-io.md) |
 | [`pdf.duplicate_page`](../fn/pdf.duplicate_page.html) | Inserts a copy of `page` immediately after it | [File I/O](file-io.md) |
+| [`pdf.encrypt`](../fn/pdf.encrypt.html) | A password-protected copy (*Added in v0.4.15*): AES-256, security handler revision 6, the strongest scheme PDF has (files it writes were opened with qpdf, MuPDF, pypdf and PDFium) | [File I/O](file-io.md) |
 | [`pdf.extract_attachment`](../fn/pdf.extract_attachment.html) | The raw bytes of the first embedded file named `filename`; a name that is not there is a named error | [File I/O](file-io.md) |
 | [`pdf.extract_image`](../fn/pdf.extract_image.html) | Decodes image number `index` (from `pdf.images`) of page `page` to an `Image` | [File I/O](file-io.md) |
 | [`pdf.extract_pages`](../fn/pdf.extract_pages.html) | A new PDF holding just the pages asked for | [File I/O](file-io.md) |
 | [`pdf.extract_text`](../fn/pdf.extract_text.html) | Text reconstructed from a PDF's content streams | [File I/O](file-io.md) |
+| [`pdf.fill_form`](../fn/pdf.fill_form.html) | Fills form fields (*Added in v0.4.15*) | [File I/O](file-io.md) |
 | [`pdf.find_text`](../fn/pdf.find_text.html) | Searches every page's `pdf.extract_text` output for `query` (built on that function, not a separate reconstruction — the same warning below applies: a page `extract_text` cannot read is a.. | [File I/O](file-io.md) |
+| [`pdf.fonts`](../fn/pdf.fonts.html) | The fonts the pages use (*Added in v0.4.15*), including those inside Form XObjects: a `List` of `Record`s `name` (`/BaseFont`, with any `ABCDEF+` subset prefix; `""` for a Type3 font.. | [File I/O](file-io.md) |
+| [`pdf.form_fields`](../fn/pdf.form_fields.html) | The fields of a fillable form (*Added in v0.4.15*), as a `List` of `Record`s in the document's order: `name` (fully qualified, such as `address.city`), `type` (`"text"`, `"checkbox"`,.. | [File I/O](file-io.md) |
+| [`pdf.from_images`](../fn/pdf.from_images.html) | A new PDF with one page per picture (*Added in v0.4.15*), in list order | [File I/O](file-io.md) |
 | [`pdf.images`](../fn/pdf.images.html) | Lists the embedded images (image XObjects) of the pages asked for, default every page, as a `List` of `Record`s: `page` (`Num`), `index` (`Num`, from 1 within the page -- the number.. | [File I/O](file-io.md) |
 | [`pdf.info`](../fn/pdf.info.html) | Reads what a PDF says about itself, without extracting any content | [File I/O](file-io.md) |
 | [`pdf.media_box`](../fn/pdf.media_box.html) | The page's `/MediaBox` -- the boundary a PDF prints on, in PDF points (1/72 inch) | [File I/O](file-io.md) |
 | [`pdf.merge`](../fn/pdf.merge.html) | Joins several PDFs into one, in list order, keeping every page | [File I/O](file-io.md) |
 | [`pdf.move_page`](../fn/pdf.move_page.html) | Relocates page `from` so it becomes page `to`, keeping every other page's relative order | [File I/O](file-io.md) |
+| [`pdf.objects`](../fn/pdf.objects.html) | What is on one page and where (*Added in v0.4.15*) | [File I/O](file-io.md) |
 | [`pdf.outlines`](../fn/pdf.outlines.html) | The document's bookmark/outline tree, flattened into a `Table` — one row per entry, depth-first | [File I/O](file-io.md) |
 | [`pdf.page_count`](../fn/pdf.page_count.html) | Counts a PDF's pages. `src` (string path, or `Vec` of bytes) is the document | [File I/O](file-io.md) |
+| [`pdf.page_size`](../fn/pdf.page_size.html) | The size of a page as displayed (*Added in v0.4.15*): a `Record` `{width, height}` in points of its crop box (within the media box), swapped when `/Rotate` is 90 or 270 | [File I/O](file-io.md) |
 | [`pdf.remove_annotation`](../fn/pdf.remove_annotation.html) | Removes the `index`-th entry of a page's `/Annots` array (the `index` `pdf.annotations` reports), deleting the underlying object too | [File I/O](file-io.md) |
 | [`pdf.render`](../fn/pdf.render.html) | Renders one page (numbered from 1) to an `Image` -- text, vector graphics, images and annotations, composited onto white -- at `dpi` dots per inch (a page is `width_in_points * dpi / 72`.. | [File I/O](file-io.md) |
 | [`pdf.replace_text`](../fn/pdf.replace_text.html) | Changes text in an existing PDF and returns the edited file as a `Vec` of bytes (save with `bytes_write`) | [File I/O](file-io.md) |
@@ -1615,6 +1642,7 @@ leaves the qualified one available too.
 | [`pdf.structural_diff`](../fn/pdf.structural_diff.html) | A coarse, non-content comparison: page count, per-page `/MediaBox` size, whether each document has an outline (`/Outlines`) and each document's total annotation count | [File I/O](file-io.md) |
 | [`pdf.text_diff`](../fn/pdf.text_diff.html) | Page-by-page text diff of two documents, built entirely on `pdf.extract_text`/`pdf.page_count` | [File I/O](file-io.md) |
 | [`pdf.to_html`](../fn/pdf.to_html.html) | A simple HTML fragment for the pages asked for (default all; `pages` is positional, not a keyword): one `<section class="page" data-page="N">` per page holding one `<p>` per paragraph, text.. | [File I/O](file-io.md) |
+| [`pdf.watermark`](../fn/pdf.watermark.html) | Stamps `text` across the middle of each page (*Added in v0.4.15*), or of the pages in `pages=`, over the content, with real transparency | [File I/O](file-io.md) |
 | [`pdf.write_merge`](../fn/pdf.write_merge.html) | Exactly `pdf.merge`, written to a file instead of returned | [File I/O](file-io.md) |
 | [`pdf.write_pages`](../fn/pdf.write_pages.html) | Exactly `pdf.extract_pages`, written to a file instead of returned | [File I/O](file-io.md) |
 | [`image.load`](../fn/image.load.html) | not described in a chapter yet | |

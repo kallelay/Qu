@@ -34,12 +34,12 @@ pub struct TextLine {
 }
 
 #[derive(Clone, Copy)]
-struct M([f64; 6]);
+pub(crate) struct M(pub(crate) [f64; 6]);
 
-const IDENT: M = M([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+pub(crate) const IDENT: M = M([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
 /// `a` applied first, then `b` (PDF's row-vector convention).
-fn mul(a: &M, b: &M) -> M {
+pub(crate) fn mul(a: &M, b: &M) -> M {
     let (a, b) = (&a.0, &b.0);
     M([
         a[0] * b[0] + a[1] * b[2],
@@ -51,11 +51,11 @@ fn mul(a: &M, b: &M) -> M {
     ])
 }
 
-fn translate(tx: f64, ty: f64) -> M {
+pub(crate) fn translate(tx: f64, ty: f64) -> M {
     M([1.0, 0.0, 0.0, 1.0, tx, ty])
 }
 
-fn num_of(o: &Object) -> Option<f64> {
+pub(crate) fn num_of(o: &Object) -> Option<f64> {
     match o {
         Object::Integer(i) => Some(*i as f64),
         Object::Real(r) => Some(*r as f64),
@@ -384,14 +384,14 @@ pub struct ImageInfo {
     pub bytes: usize,
 }
 
-fn deref<'a>(doc: &'a Document, o: &'a Object) -> &'a Object {
+pub(crate) fn deref<'a>(doc: &'a Document, o: &'a Object) -> &'a Object {
     match o {
         Object::Reference(id) => doc.get_object(*id).unwrap_or(o),
         other => other,
     }
 }
 
-fn dict_of<'a>(doc: &'a Document, o: &'a Object) -> Option<&'a Dictionary> {
+pub(crate) fn dict_of<'a>(doc: &'a Document, o: &'a Object) -> Option<&'a Dictionary> {
     match deref(doc, o) {
         Object::Dictionary(d) => Some(d),
         Object::Stream(s) => Some(&s.dict),
@@ -423,7 +423,7 @@ fn collect_images(doc: &Document, res: &Dictionary, prefix: &str, depth: usize, 
     }
 }
 
-fn page_image_ids(doc: &Document, page_id: ObjectId) -> Vec<(String, ObjectId)> {
+pub(crate) fn page_image_ids(doc: &Document, page_id: ObjectId) -> Vec<(String, ObjectId)> {
     let mut out = Vec::new();
     let Ok((own, inherited)) = doc.get_page_resources(page_id) else {
         return out;
@@ -439,7 +439,7 @@ fn page_image_ids(doc: &Document, page_id: ObjectId) -> Vec<(String, ObjectId)> 
     out
 }
 
-fn name_string(doc: &Document, o: &Object) -> String {
+pub(crate) fn name_string(doc: &Document, o: &Object) -> String {
     match deref(doc, o) {
         Object::Name(n) => String::from_utf8_lossy(n).into_owned(),
         Object::Array(a) => a.first().map(|f| name_string(doc, f)).unwrap_or_else(|| "none".into()),
@@ -451,7 +451,7 @@ fn filter_names(s: &Stream) -> Vec<String> {
     s.filters().map(|v| v.into_iter().map(|n| String::from_utf8_lossy(n).into_owned()).collect()).unwrap_or_default()
 }
 
-fn int_key(doc: &Document, d: &Dictionary, key: &[u8]) -> Option<i64> {
+pub(crate) fn int_key(doc: &Document, d: &Dictionary, key: &[u8]) -> Option<i64> {
     d.get(key).ok().and_then(|o| deref(doc, o).as_i64().ok())
 }
 
@@ -495,13 +495,13 @@ pub enum ExtractedImage {
     Rgb { width: usize, height: usize, rgb: Vec<u8> },
 }
 
-enum Cs {
+pub(crate) enum Cs {
     Gray,
     Rgb,
     Indexed { palette: Vec<[u8; 3]> },
 }
 
-fn resolve_cs(doc: &Document, o: &Object, depth: usize) -> Result<Cs, String> {
+pub(crate) fn resolve_cs(doc: &Document, o: &Object, depth: usize) -> Result<Cs, String> {
     if depth > 4 {
         return Err("colour space nests too deeply".into());
     }

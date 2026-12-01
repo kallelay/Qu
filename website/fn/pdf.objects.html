@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdf.objects — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>pdf.objects</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
+<pre class="fnsig">result = <code>pdf.objects(src, page)</code></pre>
+<p class="fnnote">Input: src, page &middot; Output: result</p>
+<h2>What it is</h2>
+<p>What is on one page and where (*Added in v0.4.15*).</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>result = pdf.objects(src, page)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>page</code> <span class="iotype">&mdash;</span><span class="iodesc">What is on one page and where (*Added in v0.4.15*).</span></div>
+</td><td><div class="ioitem"><code>font</code> <span class="iotype">&mdash;</span><span class="iodesc">the <code>/BaseFont</code> name</span></div>
+<div class="ioitem"><code>size</code> <span class="iotype">&mdash;</span><span class="iodesc">points, after all matrices</span></div>
+<div class="ioitem"><code>height</code> <span class="iotype">&mdash;</span><span class="iodesc">pixels</span></div>
+<div class="ioitem"><code>index</code> <span class="iotype">number</span><span class="iodesc">the number <code>pdf.extract_image</code> takes; <code>none</code> for an inline image or one nested more than one Form XObject deep</span></div>
+<div class="ioitem"><code>fill</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>Bool</code></span></div>
+<div class="ioitem"><code>fill_color</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>[r, g, b]</code> from 0 to 1, <code>none</code> when not painted that way or for patterns, shadings and non-zero spot inks</span></div>
+</td><td>Returns a <code>Record</code> of three <code>List</code>s, each in drawing order. <code>text</code>: one record per text-showing operator with <code>text</code>, <code>bbox</code>, <code>font</code> (the <code>/BaseFont</code> name), <code>size</code> (points, after all matrices) and <code>visible</code>. <code>images</code>: <code>bbox</code>, <code>width</code>, <code>height</code> (pixels), <code>index</code> (the number <code>pdf.extract_image</code> takes; <code>none</code> for an inline image or one nested more than one Form XObject deep) and <code>visible</code>. <code>paths</code>: painted vector paths and shadings with <code>bbox</code>, <code>stroke</code>, <code>fill</code> (<code>Bool</code>), <code>stroke_color</code>, <code>fill_color</code> (<code>[r, g, b]</code> from 0 to 1, <code>none</code> when not painted that way or for patterns, shadings and non-zero spot inks) and <code>visible</code>; a clipping path that paints nothing (<code>W n</code>) is not listed. Every <code>bbox</code> is <code>[x0, y0, x1, y1]</code> in PDF points, origin bottom-left, <code>/Rotate</code> not applied -- the space of <code>pdf.media_box</code> and <code>pdf.crop_page</code>. <code>visible</code> is <code>false</code> for what leaves no mark on white paper: invisible text (render mode 3), white or fully transparent paint, blank text, and anything clipped away or outside the crop box. Approximations: a curve is bounded by its control points; a stroke adds half its width (miter spikes are not modelled); text height is the font's ascent and descent; clipping is tracked as a box; optional-content layers, soft masks and blend modes are ignored. A content stream that cannot be parsed to its end is an error, not a partial list.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evaluate — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>evaluate</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
+<pre class="fnsig"><code>evaluate(y_true, y_pred, [kind=])</code></pre>
+<p class="fnnote">Input: y_true, y_pred, kind &middot; Output: no output</p>
+<h2>What it is</h2>
+<p>The whole metric record for a set of predictions, as a classification or a regression. <code>kind="classification"</code> or <code>"regression"</code> decides; without it, strings are classes, and numbers are classes only when <code>y_true</code> passes the test <code>knn_model</code> and the tree models use (at least 4 values, whole numbers running consecutively from 0 or 1, 2 to 10 distinct, with repeats), otherwise it is a regression. The inferred kind is printed and returned as <code>kind</code>; class labels with fractional predictions are an error asking for <code>kind=</code>. Classification fields: <code>kind</code>, <code>n</code>, <code>accuracy</code>, <code>balanced_accuracy</code>, <code>precision</code>, <code>recall</code>, <code>f1</code> (the three macro-averaged), <code>classes</code>, <code>confusion</code> (a matrix, rows true and columns predicted, in <code>classes</code> order; nothing is plotted) and <code>report</code> (<code>classification_report</code>). Regression fields: <code>kind</code>, <code>n</code>, <code>r2</code> (<code>NaN</code> for a constant <code>y_true</code>), <code>mse</code>, <code>rmse</code>, <code>mae</code>, <code>max_error</code> and <code>mean_error</code> (mean of predicted minus true).</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>evaluate(y_true, y_pred, [kind=])</code></td><td><div class="ioitem"><code>y_true</code> <span class="iotype">string or number</span><span class="iodesc">without it, strings are classes, and numbers are classes only when <code>y_true</code> passes the test <code>knn_model</code> and the tree models use (at least 4 values, whole numbers running consecutively from 0 or 1, 2 to 10 distinct, with repeats), otherwise it is a regression.</span></div>
+<div class="ioitem"><code>y_pred</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">optional</span><span class="iodesc"><code>kind="classification"</code> or <code>"regression"</code> decides.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>The whole metric record for a set of predictions, as a classification or a regression.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>ev = <span class="f">evaluate</span>([<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>], [<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>])
+<span class="f">print</span>(<span class="s">"{ev.kind}: accuracy {round(ev.accuracy, 3)}, f1 {round(ev.f1, 3)}"</span>)
+<span class="f">print</span>(ev.confusion)
+
+ev = <span class="f">evaluate</span>([<span class="n">1.5</span>, <span class="n">2.0</span>, <span class="n">3.5</span>, <span class="n">5.0</span>], [<span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">4.0</span>, <span class="n">5.25</span>], <span class="a">kind</span> = <span class="s">"regression"</span>)
+<span class="f">print</span>(<span class="s">"{ev.kind}: rmse {round(ev.rmse, 3)}, R2 {round(ev.r2, 3)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>  note: evaluate inferred kind="classification" from y_true -- pass kind="regression" if that is wrong
+classification: accuracy 0.667, f1 0.667
+[2, 1; 1, 2]
+regression: rmse 0.375, R2 0.925</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

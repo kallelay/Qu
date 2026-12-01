@@ -156,6 +156,65 @@ pub fn stft(input: &[f64], nfft: usize, hop: usize) -> Result<CMatrix, NumericEr
     Ok(CMatrix::from_col_major(nfft, n_frames, data))
 }
 
+/// Inverse of [`stft`], by weighted overlap-add (Griffin and Lim's
+/// least-squares inverse):
+///
+/// `x[n] = sum_m w[n - m*hop] * y_m[n - m*hop] / sum_m w[n - m*hop]^2`
+///
+/// where `y_m` is the inverse FFT of column `m` (its real part) and `w` the
+/// same periodic Hann window [`stft`] applies. The division by the summed
+/// squared window makes the result exact for an unmodified transform at ANY
+/// hop below `nfft`; the window does not have to satisfy the constant
+/// overlap-add (COLA) condition. The output is `(n_frames - 1)*hop + nfft`
+/// samples long, i.e. exactly what the frames cover: samples of the original
+/// past the last whole frame are not in the transform and cannot come back.
+///
+/// Sample 0 is the one sample no hop can recover when `nfft > 1`: it is seen
+/// only by the first frame, where the periodic Hann window is exactly zero.
+/// It is returned as 0. Any OTHER sample with zero total window weight (a
+/// hop of `nfft` or more with several frames) is an error.
+pub fn istft(frames: &CMatrix, hop: usize) -> Result<Vec<f64>, String> {
+    let (nfft, n_frames) = frames.shape();
+    if nfft == 0 || n_frames == 0 {
+        return Err("the transform is empty".to_string());
+    }
+    if hop == 0 {
+        return Err("hop must be at least 1 sample".to_string());
+    }
+    // With a periodic Hann window the first sample of every frame has weight
+    // zero, so the next frame must start before this one ends. (A 1-sample
+    // window is `[1]` and only needs the frames to be adjacent.)
+    let largest_hop = if nfft == 1 { 1 } else { nfft - 1 };
+    if n_frames > 1 && hop > largest_hop {
+        return Err(format!(
+            "hop = {hop} leaves samples that no window covers (the Hann window of nfft = {nfft} samples \
+             is zero at its first point), so they cannot be reconstructed; the hop must be at most \
+             {largest_hop}"
+        ));
+    }
+    let window = hann_window(nfft);
+    // A single frame never uses the hop, however large it is.
+    let step = if n_frames > 1 { hop } else { 0 };
+    let len = (n_frames - 1) * step + nfft;
+    let mut sum = vec![0.0; len];
+    let mut weight = vec![0.0; len];
+    let data = frames.as_slice();
+    for frame in 0..n_frames {
+        let column = &data[frame * nfft..(frame + 1) * nfft];
+        let y = ifft_complex(column).map_err(|e| e.to_string())?;
+        let start = frame * step;
+        for i in 0..nfft {
+            sum[start + i] += window[i] * y[i].re;
+            weight[start + i] += window[i] * window[i];
+        }
+    }
+    Ok(sum
+        .into_iter()
+        .zip(weight)
+        .map(|(s, w)| if w > 0.0 { s / w } else { 0.0 })
+        .collect())
+}
+
 /// Short-time energy (STE): windowed sum-of-squares over sliding,
 /// overlapping frames — the windowed extension of [`signal_energy`], and
 /// the standard way to track how a signal's power evolves over time (e.g.

@@ -32,11 +32,38 @@ print("signal length: {length(signal)}, lp sections: {shape(lp.sos)[0]}")
 | `dwt` | `dwt(x)` | `x` is a length-N real vector (N should be even). Returns a `(2, N/2)` matrix — row 0 is the approximation band, row 1 is the detail band (Qu has no multi-return). One level of the orthogonal Haar discrete wavelet transform; only the Haar family is implemented. |
 | `idwt` | `idwt(m)` | `m` is a `(2, N)` matrix of `[approx; detail]` rows (each row length N). Returns a length-`2N` real vector, reconstructing the original signal. Inverse of `dwt`. |
 | `stft` | `stft(x, nfft[, hop])` | `x` is a length-N real vector; `nfft` (number) is the frame/FFT size; `hop` (optional **positional** number -- `hop=` as a keyword is not accepted; default `nfft/2`, i.e. 50% overlap) is the sample stride between successive frame starts. Returns an `nfft`×`num_frames` complex matrix (`CMat`, the full per-frame spectrum, not one-sided) — one column per frame, built from a periodic-Hann-windowed FFT per frame. `abs(stft(x, ...))` is a spectrogram. |
+| `istft` <br> *Added in v0.4.15* | `istft(S, [hop=nfft/2], [length=])` | The inverse of `stft`: rebuilds the real signal from the complex `nfft`×`frames` matrix `S`, given the same `hop` (positional, default `nfft/2`). Each column is inverse-transformed, weighted by the same periodic Hann window, overlap-added and divided by the summed squared window, so an unmodified transform comes back exactly (to rounding) at ANY hop below `nfft`, constant-overlap-add or not; after editing `S` the result is the least-squares best signal for it. The output has `(frames - 1)*hop + nfft` samples: what the whole frames cover, so a tail shorter than a hop is gone. `length=` cuts or zero-pads to a given count. Sample 0 is seen only through the zero first point of the window and is returned as 0. Only the real part of each inverse frame is used. Errors: a hop of `nfft` or more with several frames (samples no window covers), or a real (magnitude) matrix, which has lost the phase. |
+| `fftshift` <br> *Added in v0.4.15* | `fftshift(x, [axis=])` | Moves the zero-frequency bin to the middle: element 0 of a length-`n` axis goes to index `floor(n/2)` (circular shift). `x` is a real or complex vector or matrix; a matrix is shifted along both axes unless `axis=0` (rows) or `axis=1` (columns) picks one, so `fftshift(stft(x, 256), axis=0)` centres only the frequency axis. A `spectrum` comes back as a plain complex vector, a `Signal` as a plain vector. The matching frequency axis of a length-`n` `fft` is `((0:n-1) - floor(n/2)) * fs / n`. |
+| `ifftshift` <br> *Added in v0.4.15* | `ifftshift(x, [axis=])` | Undoes `fftshift` for odd and even lengths alike: element 0 goes to index `ceil(n/2)`. Same arguments as `fftshift`; the two differ only when a length is odd. |
 | `cqt` | `cqt(x, fs, [fmin=32.7], [fmax=fs/2], [bins_per_octave=12], [hop=fs/100])` | `x` is a length-N real vector or `Signal`; `fs` (number, Hz) is the sample rate, or is carried by a `Signal`. `fmin`/`fmax` (optional numbers, Hz) bound the bin range — `fmin` defaults to 32.703 Hz (C1, the conventional musical bottom end) and `fmax` to Nyquist; `bins_per_octave` (optional number, default 12, i.e. a semitone) sets the geometric spacing; `hop` (optional number, default `round(fs/100)`, i.e. 10 ms) is the frame stride in samples. Constant-Q transform: log-spaced bins sharing one `Q = f/bandwidth`, so a musical interval spans the same number of bins at every pitch. That is the opposite trade to `stft`, whose bins are linear in Hz: the CQT spends long windows (fine in frequency) on low notes and short ones (fine in time) on high ones, which is why it, not the STFT, is the standard front end for musical and perceptual analysis. Draws a dB heatmap **and** returns a `Record` with fields `coef` (a `(bins, frames)` `CMat`, row 0 = `fmin`), `freq` (length-`bins` `Vec`, Hz, geometrically spaced) and `time` (length-`frames` `Vec`, seconds). The lowest bin needs a `ceil(Q*fs/fmin)`-sample window, so reaching an octave lower needs twice the record; a signal too short for it is a named error rather than an empty result. Added in v0.3.0. |
 | `mel_spectrogram` | `mel_spectrogram(x, fs, [n_mels=40], [fmin=0], [fmax=fs/2], [nfft=256], [hop=nfft/2])` | `x` is a length-N real vector or `Signal`; `fs` (number, Hz) is the sample rate, or is carried by a `Signal`. `n_mels` (optional number, default 40) is how many mel bands to collapse the spectrum onto; `fmin`/`fmax` (optional numbers, Hz, default `0` and Nyquist) bound the filterbank; `nfft`/`hop` (optional numbers) are the STFT frame size and stride, exactly as in `stft`. Mel-scale spectrogram: an `stft` power spectrogram folded onto perceptually-spaced bands by triangular filters laid out on `mel = 2595*log10(1+f/700)`. Equal steps in mel are equal steps in perceived pitch, which equal steps in Hz are not. Built on the same `stft` that `spectrogram` and `spectral_entropy` use, so all of them agree frame-for-frame. Draws a dB heatmap **and** returns a `Record` with fields `power` (an `(n_mels, frames)` `Mat` of band powers, row 0 = the lowest band), `freq` (length-`n_mels` `Vec` of band centre frequencies in Hz — crowded at the bottom of the range, spread out at the top) and `time` (length-`frames` `Vec`, seconds). A band narrower than the STFT's own bin spacing `fs/nfft` can fall entirely between two bins and come back zero: that is `n_mels` asking for finer resolution than `nfft` supplies, so raise `nfft` or lower `n_mels`. Added in v0.3.0. |
 | `cwt` | `cwt(x, fs, [wavelet="morlet"], [scales=])` | `x` is a length-N real vector or `Signal`; `fs` (number, Hz) is the sample rate, or is carried by a `Signal`. `wavelet` (optional string) is `"morlet"` (default, complex/analytic) or `"mexh"` (real, also spelled `"ricker"`); `scales` (optional vector, in seconds) picks the scales, defaulting to Torrence & Compo's dyadic ladder at eight voices per octave. Continuous wavelet transform: one column per input sample, with no framing and no decimation — unlike `dwt`, which halves its length at every level and visits only dyadic scales. Draws a dB heatmap **and** returns a `Record` with fields `coef` (a `(scales, N)` `CMat`, row 0 = the smallest scale and therefore the *highest* frequency), `scale` (each row's scale in seconds), `freq` (each row's equivalent Fourier frequency in Hz, descending), `time` (length-N `Vec`, seconds) and `wavelet` (the name used). A scale is not a period: `freq` applies the wavelet-specific conversion, which a naive `1/scale` gets wrong by about 3% for Morlet and 58% for the Mexican hat. The wavelet names are deliberately disjoint from `dwt`'s Haar — asking `cwt` for `"haar"` is an error that says which transform it belongs to. Added in v0.3.0. |
 | `wigner_ville` | `wigner_ville(x, [fs=1])` | `x` is a length-N real vector or `Signal`; `fs` (optional number, Hz, default `1`, i.e. normalized frequency) is the sample rate, or is carried by a `Signal`. Wigner-Ville distribution: the quadratic time-frequency distribution `W(t,f) = ∫ x(t+τ/2)*conj(x(t-τ/2))*exp(-2πifτ) dτ`, discretized over the analytic signal. Using no window at all, it reaches the finest joint time-frequency localization of anything here — a linear chirp comes out as a one-cell-wide line where `stft` smears it to the window length. **Cross terms are expected, not a bug.** The transform is quadratic in `x`, so every *pair* of components adds an oscillating interference term sitting exactly midway between them in time and frequency, at up to twice an auto-term's amplitude, and parts of the surface go genuinely negative (this is not a power spectrum and is not constrained to be non-negative). Two tones at 50 Hz and 150 Hz will show energy at 100 Hz where the signal contains none: read the result as a high-resolution display of a *single-component* signal, or expect to reason about the ghosts. Draws a magnitude heatmap **and** returns a `Record` with fields `tfr` (an `(N, N)` real `Mat`), `freq` (length-N `Vec`; row `k` is `k*fs/(2N)` Hz, spanning DC to just under Nyquist at twice an N-point FFT's resolution) and `time` (length-N `Vec`, seconds). The output is N×N, so the cost is quadratic in the record length and anything above 4,000,000 cells is refused with a named error. Added in v0.3.0. |
 | `hilbert` | `hilbert(x)` | `x` is a length-N real vector. Returns a length-N complex vector (`CVec`), the analytic signal `x + j*H[x]`. `abs(hilbert(x))` is `x`'s envelope; `imag(hilbert(x))` is the Hilbert transform of `x` itself. |
+| `envelope` <br> *Added in v0.4.15* | `envelope(x)` | The amplitude envelope of a real signal: exactly `abs(hilbert(x))`, the magnitude of the analytic signal. Returns a real vector of the same length (a `Signal` keeps its `Fs`). Meaningful for a narrow-band or modulated signal whose carrier is well above the modulation; the mean is not removed first (`detrend(x, 0)` does that), and the first and last cycles are distorted when the record does not hold a whole number of periods, because the transform treats it as periodic. Errors: a matrix, complex input, or `NaN`/`Inf`. |
+
+### Round trip through the STFT, and a centred spectrum
+
+```qu
+rt_n = 0:1023
+rt_x = (1 + 0.5*cos(2*pi*2*rt_n/1024)) .* cos(2*pi*128*rt_n/1024)
+
+rt_y = istft(stft(rt_x, 128, 32), 32)
+print("round trip error: {round(max(abs(rt_y[1:1023] - rt_x[1:1023])), 9)}")
+
+rt_env = envelope(rt_x)
+print("envelope range: {round(min(rt_env), 3)} to {round(max(rt_env), 3)}")
+
+rt_X = fftshift(fft(rt_x))
+rt_f = ((0:1023) - 512) * 1000 / 1024        # fs = 1000 Hz
+print("strongest negative frequency: {rt_f[argmax(abs(rt_X[0:511]))]} Hz")
+```
+
+```text
+round trip error: 0
+envelope range: 0.5 to 1.5
+strongest negative frequency: -125 Hz
+```
 
 ## Convolution, Correlation & Peaks
 
@@ -79,6 +106,38 @@ print("valid ({length(v)}): {v}")    # valid (2): [6, 9]
 | `db_power` | `db_power(x)` | Alias of `pow2db(x)` above (`10*log10(x)`, power convention) — the bare SciPy/general-DSP-flavored spelling. |
 | `db2pow` | `db2pow(db)` | `db`: a number or vector (decibel value). Returns the same shape: `10^(db/10)` — inverse of `pow2db`/`db_power`. |
 | `gain` | `gain(x, db)` | `x`: a number, vector, matrix or `Signal`; `db`: a number of decibels, also nameable (`gain(x, db = -3)`) and accepting a `dB`-suffixed literal (`gain(x, -3 dB)`, since `dB` passes through dimensionless). Returns the same shape as `x`, scaled by `10^(db/20)` — the AMPLITUDE convention, the same factor of 20 as `db2mag`. A `Signal` keeps its `Fs`: changing a level does not touch the time axis. |
+
+## One-call helpers
+
+Added in v0.4.15. Two thin wrappers over building blocks documented elsewhere
+in this chapter and in [Noise](noise.md). Neither chooses a method by looking
+at the data: what runs is what the row says.
+
+| Function | Signature | Description |
+|---|---|---|
+| `signal_summary` <br> *Added in v0.4.15* | `signal_summary(x, [fs], [n_peaks=3], [min_rel=0.05])` | A record describing one real signal (`fs` may come from a `Signal`; at least 8 finite samples): `n`, `fs`, `duration` (`n/fs`, seconds), `mean`, `std` (as `std`), `rms`, `min`, `max`, `peak_to_peak`, `dominant_freqs` and `dominant_amplitudes`, `resolution` (`fs/n`, Hz), `noise_rms` and `snr_db`. Spectrum: the mean is removed, a periodic Hann window applied and a real FFT taken. **Noise assumption:** the noise is white and the signal occupies few bins, so the median bin power (DC and Nyquist excluded) divided by `ln 2` and by the summed squared window is the noise variance; `noise_rms` is its square root and `snr_db = 10*log10((variance of x - noise variance) / noise variance)`, `-Inf` when nothing exceeds the noise and `NaN` for a constant. Coloured noise, drift or a broadband signal break the assumption and the two numbers with it. A dominant frequency is a local maximum at least 25 times (14 dB) above that noise level per bin and at least `min_rel` of the strongest one's amplitude; the largest `n_peaks` are listed strongest first, at bin centres (accurate to `resolution`). Amplitudes are one-sided peak amplitudes, up to 1.4 dB low for a tone between bins. Pure noise gives an empty list. |
+| `denoise` <br> *Added in v0.4.15* | `denoise(x, [method="savgol"], [window=], [order=], [cutoff=], [fs=])` | One of four named filters, with the output the building block gives (a `Signal` stays a `Signal`): `"savgol"` (the default) is `savgol(x, window, order)` with `window=11`, `order=3`; `"median"` is `medfilt(x, window)` with `window=5`; `"moving_average"` is `rolling_mean(x, window)` with `window=5`; `"lowpass"` is `filtfilt(butter(order, "low", cutoff, fs), x)` with `cutoff=` required, `fs=` unless `x` carries its own, and `order=4`. The default is a fixed choice, not a judgement about your data: it keeps peak height better than a moving average, and it does nothing sensible for isolated spikes (use `"median"`). Errors: an unknown method, or a keyword that belongs to another method. |
+
+```qu
+sum_t = (0:1999) / 1000                       # fs = 1000 Hz
+sum_clean = sin(2*pi*50*sum_t) + 0.5*sin(2*pi*120*sum_t)
+sum_x = sum_clean + 0.2*randn(2000, seed = 8)
+
+s = signal_summary(sum_x, 1000)
+print("duration {s.duration} s, rms {round(s.rms, 3)}")
+print("dominant: {s.dominant_freqs} Hz, amplitudes {round(s.dominant_amplitudes, 2)}")
+print("noise rms {round(s.noise_rms, 2)}, SNR {round(s.snr_db, 1)} dB")
+
+sum_y = denoise(sum_x, method="lowpass", cutoff=150, fs=1000)
+print("error before {round(rms(sum_x - sum_clean), 3)}, after {round(rms(sum_y - sum_clean), 3)}")
+```
+
+```text
+duration 2 s, rms 0.813
+dominant: [50, 120] Hz, amplitudes [0.99, 0.49]
+noise rms 0.2, SNR 12 dB
+error before 0.199, after 0.113
+```
 
 ## Calibration, Units, Metadata & Markers
 
@@ -577,6 +636,7 @@ print(d.A)                                     # [0.818731], exp(-0.1/0.5)
 |---|---|---|
 | `freqz` | `freqz(filt, [n=512])` | `filt`: a `Model` (kind `"filter"`); `n` (optional number, default 512): number of frequency points. Returns a length-`n` complex vector (`CVec`), the response `H(e^{jω})` at `n` points from DC to Nyquist inclusive. `abs(freqz(filt))` is the magnitude response, `angle(freqz(filt))` the phase. Pairs with `linspace(0, fs/2, n)` for the matching frequency axis. |
 | `group_delay` | `group_delay(filt, [n=512])` | `filt`: a `Model` (kind `"filter"`); `n` (optional number, default 512). Returns a length-`n` real vector, `-dφ/dω` in samples, same `n`-point/frequency-axis convention as `freqz`. For a linear-phase `fir1` lowpass this is exactly constant at `n_order/2` samples. |
+| `phase_delay` <br> *Added in v0.4.15* | `phase_delay(filt, [n=512])` | The phase delay `-θ(ω)/ω` in samples, with `group_delay`'s arguments and frequency axis: how far a steady sinusoid at each frequency is shifted. The phase `θ` is followed continuously from DC; the jump of π at a zero ON the unit circle (a stopband null) is not counted, so a linear-phase FIR gives `order/2` everywhere, as `group_delay` does. At DC the value is the limit, the group delay there. If the DC gain is zero or negative (high-pass, band-pass, an inverting filter) the DC entry is `NaN` and the phase just above DC is taken in `(-π, π]`; for a band-pass the absolute phase delay depends on that choice, and `group_delay` is usually the better question. |
 | `fvtool` | `fvtool(filt, [n=512])` | `filt`: a `Model` (kind `"filter"`); `n` (optional number, default 512). MATLAB's Filter Visualization Tool: a 2x2 figure (magnitude response in dB, phase, group delay, impulse response) built from `freqz`/`group_delay`/`sosfilt`. Callable as `filt.fvtool()`. Returns `Nothing` — this call is made for the figure it draws. |
 | `impz` <br> *Added in v0.4.12* | `impz(filt, [n])` | `filt`: a `Model` (kind `"filter"`); `n` (optional number): without it an FIR's tap count, or for an IIR the samples until the response has run for about 14 time constants of its slowest pole (200000 at most). Returns the impulse response as a length-`n` real vector. |
 | `stepz` <br> *Added in v0.4.12* | `stepz(filt, [n])` | Same arguments and length rule as `impz`. Returns the step response (the running sum of the impulse response). |

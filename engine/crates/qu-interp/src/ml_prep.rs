@@ -66,13 +66,13 @@ fn reject_complex(f: &str, what: &str, v: &Value) -> R<()> {
 // ---------------------------------------------------------------- labels
 
 /// A label vector: numbers or strings.
-enum Labels {
+pub(super) enum Labels {
     Num(Vec<f64>),
     Str(Vec<String>),
 }
 
 impl Labels {
-    fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         match self {
             Labels::Num(v) => v.len(),
             Labels::Str(v) => v.len(),
@@ -80,7 +80,7 @@ impl Labels {
     }
 }
 
-fn labels_of(f: &str, what: &str, v: &Value) -> R<Labels> {
+pub(super) fn labels_of(f: &str, what: &str, v: &Value) -> R<Labels> {
     if let Value::List(items) = v {
         if !items.is_empty() && items.iter().all(|x| matches!(x, Value::Str(_))) {
             let strs = items
@@ -107,7 +107,7 @@ fn labels_of(f: &str, what: &str, v: &Value) -> R<Labels> {
 /// Maps each label to the index of its class in sorted class order.
 /// Returns `(codes, classes)` with `classes` as a ready-made `Value`
 /// (a `Vec` for numbers, a list of strings for strings).
-fn encode(labels: &Labels) -> (Vec<usize>, Value) {
+pub(super) fn encode(labels: &Labels) -> (Vec<usize>, Value) {
     match labels {
         Labels::Num(v) => {
             let mut classes: Vec<f64> = v.clone();

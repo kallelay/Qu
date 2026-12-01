@@ -22,6 +22,45 @@ extensively by the plotting and modeling builtins; where a whole family of
 functions shares the same named-argument convention, it is described once at
 the top of that chapter rather than repeated in every row.
 
+## Coming from SciPy / scikit-learn
+
+*Hints added in v0.4.15.* Much of what SciPy, NumPy and scikit-learn offer is
+built into Qu under another name, with no import. Calling one of these
+foreign names is an error that says what to write instead (for example
+`unknown function 'savgol_filter' -- in Qu: use 'savgol(x, window,
+[order=2])'`), and `help("savgol_filter")` says the same.
+
+| There | In Qu | Note |
+|---|---|---|
+| `np.convolve`, `signal.convolve` | `conv(x, h, [mode="full"])` | |
+| `np.correlate`, `signal.correlate` | `xcorr(x, [y])` | every lag, length N+M-1 |
+| `signal.resample`, `resample_poly` | `resample_to(signal(x, fs), new_fs)`, `resample_int(x, L, M)` | |
+| `signal.savgol_filter` | `savgol(x, window, [order=2])` | |
+| moving average, standard deviation, median | `rolling_mean`, `rolling_std`, `medfilt` | |
+| `signal.butter` then `filtfilt` | `filtfilt(butter(4, "low", fc, fs), x)` | argument order differs |
+| `signal.firwin` | `fir1(n, cutoff, [kind=], [fs=])` | `n` is taps minus 1 |
+| `np.arange(a, b, s)` | `a:s:b` or `range(a, b, s)` | Qu includes `b` |
+| `np.interp(xq, x, y)` | `interp1(x, y, xq)` | argument order differs |
+| `np.gradient`, `trapezoid` | `gradient(v, h)`, `trapz(x, y)` | |
+| `LinearRegression`, `Ridge`, `LogisticRegression` | `ols_model(X, y)`, `ridge_model(X, y, alpha)`, `logistic_model(X, y)` | |
+| `SVC`, `SVR` | `svm_model(X, y, kernel="rbf")`, `svr_model(X, y)` | `svm_model` is two-class |
+| `KNeighborsClassifier`, `KNeighborsRegressor` | `knn_model(X, y, k, kind=)` | |
+| decision tree, random forest, gradient boosting | `tree_model`, `random_forest_model(X, y, n_trees)`, `gradient_boosting_model(X, y, n_trees)` | |
+| `GaussianNB`, `MLPClassifier` | `naive_bayes_model`, `quick_mlp(X, y)` or `mlp_classifier` | |
+| `KMeans`, `DBSCAN`, `GaussianMixture` | `kmeans(X, k)`, `dbscan(X, eps, min_samples)`, `gmm_model(X, k)` | |
+| `Lasso`, `ElasticNet` | `lasso_model(X, y, alpha)`, `elastic_net_model(X, y, alpha, l1_ratio=0.5)` | |
+| `AgglomerativeClustering`, `MeanShift` | `agglomerative(X, k)`, `mean_shift(X, bandwidth)` | |
+| `PolynomialFeatures` | `polynomial_features(X, degree)` | no ones column unless `bias=true` |
+| `log_loss`, `balanced_accuracy_score`, `classification_report` | `log_loss`, `balanced_accuracy`, `classification_report` | the report is a table |
+| a metrics report; a signal description; noise removal | `evaluate(y_true, y_pred)`, `signal_summary(x, fs)`, `denoise(x, method=)` | one call each |
+| `istft`, `fftshift`, `ifftshift`, Hilbert envelope | `istft(S, hop)`, `fftshift(x)`, `ifftshift(x)`, `envelope(x)` | `istft` takes the hop `stft` was given |
+| `PCA`, `TSNE`, `LinearDiscriminantAnalysis` | `pca(X, k)` or `pca_model`, `tsne(X)`, `lda_model(X, y)` | |
+| `accuracy_score`, `mean_squared_error`, `r2_score` | `accuracy`, `mse`, `r2` | |
+| `precision_score`, `recall_score`, `f1_score` | `precision`, `recall`, `f1` | macro-averaged, not binary |
+| `StandardScaler`, `MinMaxScaler` | `fit_scaler(X, method="standard")`, `fit_scaler(X, method="minmax")` | `normalize(X)` is min-max, not L2 |
+| `OneHotEncoder`, `LabelEncoder`, `SimpleImputer` | `one_hot`, `label_encode`, `impute` | |
+| `cross_val_score`, `GridSearchCV`, `make_pipeline` | `cross_val`, `grid_search`, `pipeline` | |
+
 ## Module block sugar: `with`
 
 *Added in v0.4.0.* A native module (`image`, `pdf`, `svg`, `xlsx`, `codec`,

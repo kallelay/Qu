@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mean_shift — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>mean_shift</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
+<pre class="fnsig">result = <code>mean_shift(X, bandwidth, [max_iter=300])</code></pre>
+<p class="fnnote">Input: X, bandwidth, max_iter &middot; Output: result</p>
+<h2>What it is</h2>
+<p>Clustering that finds the number of clusters itself: from every row, repeatedly moves to the mean of the rows within <code>bandwidth</code> (flat kernel, Euclidean) until it stops, then merges end points closer than one <code>bandwidth</code>, keeping the one with the most rows around it.</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>result = mean_shift(X, bandwidth, [max_iter=300])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">The bandwidth is required and is in <code>X</code>'s own units.</span></div>
+<div class="ioitem"><code>bandwidth</code> <span class="iotype">number</span><span class="iodesc">Clustering that finds the number of clusters itself: from every row, repeatedly moves to the mean of the rows within <code>bandwidth</code> (flat kernel, Euclidean) until it stops, then merges end points closer than one <code>bandwidth</code>, keeping the one with the most rows around it.</span></div>
+<div class="ioitem"><code>max_iter</code> <span class="iotype">optional (default <code>300</code>)</span><span class="iodesc">A start still moving after <code>max_iter</code> steps is used where it stopped, and a note says how many.</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
+</td><td>Returns a record <code>{labels, centers}</code>; centers are ordered by how many rows they have within the bandwidth, and each row is labelled by its nearest center. The bandwidth is required and is in <code>X</code>'s own units. A start still moving after <code>max_iter</code> steps is used where it stopped, and a note says how many. Cost grows with <code>N²</code> per iteration.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>blobs = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">30</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">31</span>) * <span class="n">0.5</span> + <span class="n">4</span>, <span class="f">randn</span>(<span class="n">30</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">32</span>) * <span class="n">0.5</span> - <span class="n">4</span>)
+blob_truth = <span class="f">vstack</span>(<span class="f">zeros</span>(<span class="n">30</span>, <span class="n">1</span>), <span class="f">ones</span>(<span class="n">30</span>, <span class="n">1</span>))
+blob_labels = <span class="f">agglomerative</span>(blobs, <span class="n">2</span>)
+blob_shift = <span class="f">mean_shift</span>(blobs, <span class="n">2.0</span>)
+<span class="f">print</span>(<span class="s">"agglomerative balanced accuracy: {balanced_accuracy(blob_truth, blob_labels)}"</span>)
+<span class="f">print</span>(<span class="s">"mean shift found {shape(blob_shift.centers)[0]} clusters"</span>)
+<span class="f">print</span>(<span class="f">classification_report</span>(blob_truth, blob_labels))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>agglomerative balanced accuracy: 1
+mean shift found 2 clusters
+class  precision  recall  f1  support
+-----  ---------  ------  --  -------
+    0          1       1   1       30
+    1          1       1   1       30</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

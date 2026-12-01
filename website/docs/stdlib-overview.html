@@ -93,11 +93,44 @@
 
 <main class="docmain">
 <h1>Standard Library</h1>
-<nav class="onthispage"><a href="#s0">Calling convention</a><a href="#s36">Module block sugar: <code>with</code></a><a href="#s92">Chapters</a><a href="#s119">Function Memoization</a><a href="#s159">Lazy Variables</a><a href="#s193">What's out of scope here</a></nav>
+<nav class="onthispage"><a href="#s0">Calling convention</a><a href="#s36">Coming from SciPy / scikit-learn</a><a href="#s87">Module block sugar: <code>with</code></a><a href="#s143">Chapters</a><a href="#s171">Function Memoization</a><a href="#s211">Lazy Variables</a><a href="#s245">What's out of scope here</a></nav>
 <p>The chapters in this section are function-by-function reference tables, organized by domain. Unlike the Getting Started books (which teach concepts in order, with prose and worked examples), these chapters aim for <strong>completeness of the function list</strong> over depth of prose per function: each table is produced by surveying the interpreter's own builtin dispatch table (the <code>fn call_builtin</code> match statement in <code>engine/crates/qu-interp/src/lib.rs</code>), so it reflects what actually runs today rather than what the specification merely describes. Worked examples are included for the most illustrative functions in each chapter, not for every single one.</p>
 <h2 id="s0">Calling convention</h2>
 <p>Every builtin is called as <code>name(positional, args, key=value, ...)</code>. Most accept a scalar, a <code>Vec</code>, or a <code>Mat</code>/<code>Signal</code> interchangeably and apply elementwise where that makes sense — this is noted per-function only when the behavior is not the obvious elementwise case. A trailing <code>style=</code> argument bag (<code>color=</code>, <code>marker=</code>, <code>label=</code>, <code>method=</code>, ...) is used extensively by the plotting and modeling builtins; where a whole family of functions shares the same named-argument convention, it is described once at the top of that chapter rather than repeated in every row.</p>
-<h2 id="s36">Module block sugar: <code>with</code></h2>
+<h2 id="s36">Coming from SciPy / scikit-learn</h2>
+<p>*Hints added in v0.4.15.* Much of what SciPy, NumPy and scikit-learn offer is built into Qu under another name, with no import. Calling one of these foreign names is an error that says what to write instead (for example <code>unknown function 'savgol_filter' -- in Qu: use 'savgol(x, window, [order=2])'</code>), and <code>help("savgol_filter")</code> says the same.</p>
+<div class="tablewrap"><table>
+<tr><td>There</td><td>In Qu</td><td>Note</td></tr>
+<tr><td><code>np.convolve</code>, <code>signal.convolve</code></td><td><code>conv(x, h, [mode="full"])</code></td><td></td></tr>
+<tr><td><code>np.correlate</code>, <code>signal.correlate</code></td><td><code>xcorr(x, [y])</code></td><td>every lag, length N+M-1</td></tr>
+<tr><td><code>signal.resample</code>, <code>resample_poly</code></td><td><code>resample_to(signal(x, fs), new_fs)</code>, <code>resample_int(x, L, M)</code></td><td></td></tr>
+<tr><td><code>signal.savgol_filter</code></td><td><code>savgol(x, window, [order=2])</code></td><td></td></tr>
+<tr><td>moving average, standard deviation, median</td><td><code>rolling_mean</code>, <code>rolling_std</code>, <code>medfilt</code></td><td></td></tr>
+<tr><td><code>signal.butter</code> then <code>filtfilt</code></td><td><code>filtfilt(butter(4, "low", fc, fs), x)</code></td><td>argument order differs</td></tr>
+<tr><td><code>signal.firwin</code></td><td><code>fir1(n, cutoff, [kind=], [fs=])</code></td><td><code>n</code> is taps minus 1</td></tr>
+<tr><td><code>np.arange(a, b, s)</code></td><td><code>a:s:b</code> or <code>range(a, b, s)</code></td><td>Qu includes <code>b</code></td></tr>
+<tr><td><code>np.interp(xq, x, y)</code></td><td><code>interp1(x, y, xq)</code></td><td>argument order differs</td></tr>
+<tr><td><code>np.gradient</code>, <code>trapezoid</code></td><td><code>gradient(v, h)</code>, <code>trapz(x, y)</code></td><td></td></tr>
+<tr><td><code>LinearRegression</code>, <code>Ridge</code>, <code>LogisticRegression</code></td><td><code>ols_model(X, y)</code>, <code>ridge_model(X, y, alpha)</code>, <code>logistic_model(X, y)</code></td><td></td></tr>
+<tr><td><code>SVC</code>, <code>SVR</code></td><td><code>svm_model(X, y, kernel="rbf")</code>, <code>svr_model(X, y)</code></td><td><code>svm_model</code> is two-class</td></tr>
+<tr><td><code>KNeighborsClassifier</code>, <code>KNeighborsRegressor</code></td><td><code>knn_model(X, y, k, kind=)</code></td><td></td></tr>
+<tr><td>decision tree, random forest, gradient boosting</td><td><code>tree_model</code>, <code>random_forest_model(X, y, n_trees)</code>, <code>gradient_boosting_model(X, y, n_trees)</code></td><td></td></tr>
+<tr><td><code>GaussianNB</code>, <code>MLPClassifier</code></td><td><code>naive_bayes_model</code>, <code>quick_mlp(X, y)</code> or <code>mlp_classifier</code></td><td></td></tr>
+<tr><td><code>KMeans</code>, <code>DBSCAN</code>, <code>GaussianMixture</code></td><td><code>kmeans(X, k)</code>, <code>dbscan(X, eps, min_samples)</code>, <code>gmm_model(X, k)</code></td><td></td></tr>
+<tr><td><code>Lasso</code>, <code>ElasticNet</code></td><td><code>lasso_model(X, y, alpha)</code>, <code>elastic_net_model(X, y, alpha, l1_ratio=0.5)</code></td><td></td></tr>
+<tr><td><code>AgglomerativeClustering</code>, <code>MeanShift</code></td><td><code>agglomerative(X, k)</code>, <code>mean_shift(X, bandwidth)</code></td><td></td></tr>
+<tr><td><code>PolynomialFeatures</code></td><td><code>polynomial_features(X, degree)</code></td><td>no ones column unless <code>bias=true</code></td></tr>
+<tr><td><code>log_loss</code>, <code>balanced_accuracy_score</code>, <code>classification_report</code></td><td><code>log_loss</code>, <code>balanced_accuracy</code>, <code>classification_report</code></td><td>the report is a table</td></tr>
+<tr><td>a metrics report; a signal description; noise removal</td><td><code>evaluate(y_true, y_pred)</code>, <code>signal_summary(x, fs)</code>, <code>denoise(x, method=)</code></td><td>one call each</td></tr>
+<tr><td><code>istft</code>, <code>fftshift</code>, <code>ifftshift</code>, Hilbert envelope</td><td><code>istft(S, hop)</code>, <code>fftshift(x)</code>, <code>ifftshift(x)</code>, <code>envelope(x)</code></td><td><code>istft</code> takes the hop <code>stft</code> was given</td></tr>
+<tr><td><code>PCA</code>, <code>TSNE</code>, <code>LinearDiscriminantAnalysis</code></td><td><code>pca(X, k)</code> or <code>pca_model</code>, <code>tsne(X)</code>, <code>lda_model(X, y)</code></td><td></td></tr>
+<tr><td><code>accuracy_score</code>, <code>mean_squared_error</code>, <code>r2_score</code></td><td><code>accuracy</code>, <code>mse</code>, <code>r2</code></td><td></td></tr>
+<tr><td><code>precision_score</code>, <code>recall_score</code>, <code>f1_score</code></td><td><code>precision</code>, <code>recall</code>, <code>f1</code></td><td>macro-averaged, not binary</td></tr>
+<tr><td><code>StandardScaler</code>, <code>MinMaxScaler</code></td><td><code>fit_scaler(X, method="standard")</code>, <code>fit_scaler(X, method="minmax")</code></td><td><code>normalize(X)</code> is min-max, not L2</td></tr>
+<tr><td><code>OneHotEncoder</code>, <code>LabelEncoder</code>, <code>SimpleImputer</code></td><td><code>one_hot</code>, <code>label_encode</code>, <code>impute</code></td><td></td></tr>
+<tr><td><code>cross_val_score</code>, <code>GridSearchCV</code>, <code>make_pipeline</code></td><td><code>cross_val</code>, <code>grid_search</code>, <code>pipeline</code></td><td></td></tr>
+</table></div>
+<h2 id="s87">Module block sugar: <code>with</code></h2>
 <p>*Added in v0.4.0.* A native module (<code>image</code>, <code>pdf</code>, <code>svg</code>, <code>xlsx</code>, <code>codec</code>, ...) is called as <code>module.function(...)</code>, which reads fine for one or two calls but gets noisy in a longer pipeline that stays inside one module the whole time. <code>with &lt;module&gt; ... end</code> opens a block in which a <strong>leading</strong> <code>.function(...)</code> — a dot where an expression is expected, not a dot continuing something already written — is sugar for <code>&lt;module&gt;.function(...)</code>:</p>
 <div class="example"><pre class="hl"><code><span class="c"># Make a small gradient picture first, so the example has a file to load.</span>
 g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">255</span>, <span class="n">32</span>)
@@ -110,7 +143,7 @@ g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">25
 </div>
 <p>is exactly <code>img = image.load("photo.png") |&gt; image.blur |&gt; image.sobel(direction="x")</code> — same AST, same evaluation, nothing module-specific about the rewrite itself. <code>with &lt;module&gt;</code> also imports the module if it isn't already bound (so no separate <code>import image</code> line is needed first), and blocks nest: a <code>with pdf</code> written inside a <code>with image</code> block resolves a leading <code>.</code> against <code>pdf</code> until its own <code>end</code>, then back to <code>image</code> for the rest of the outer block. A leading <code>.</code> outside any <code>with</code> block is still a plain parse error, exactly as it always was — this is purely additive.</p>
 <p>This generalizes the older, closed <code>table.</code>/<code>timer.</code>/<code>signals.</code> alias set described in <a href="file-io.html">File I/O</a> and <a href="repl-diagnostics.html">REPL, Diagnostics &amp; Units</a>: those three rewrite to a *fixed* underlying builtin name each (<code>table.load</code> is always <code>read_csv</code>, nothing else), while <code>with &lt;module&gt;</code> works for any real module and any of its functions, because it resolves against the module's own dispatch instead of a hardcoded alias table.</p>
-<h2 id="s92">Chapters</h2>
+<h2 id="s143">Chapters</h2>
 <ul>
 <li><a href="core-math.html">Core Math &amp; Linear Algebra</a> — elementwise math, reductions, shape/construction, and matrix decompositions.</li>
 <li><a href="signal-processing.html">Signal Processing &amp; Filters</a> — transforms, filter design and application, spectral analysis, signal generation, and the private rLKK impedance-spectroscopy method.</li>
@@ -122,7 +155,7 @@ g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">25
 <li><a href="concurrency.html">Concurrency &amp; Workers</a> — parallel execution, mutexes, semaphores, channels, and HTTP.</li>
 <li><a href="repl-diagnostics.html">REPL, Diagnostics &amp; Units</a> — output/diagnostics, timers, autodifferentiation, RNG control, and physical-unit literals.</li>
 </ul>
-<h2 id="s119">Function Memoization</h2>
+<h2 id="s171">Function Memoization</h2>
 <p><code>memoize function name(params) ... end function</code> is a modifier on the block <code>function</code> declaration (not a builtin, and not available on the one-line <code>name(params) := expr</code> form) that caches the function's return value, keyed by its argument values, so a repeated call with the same inputs skips recomputing the body entirely:</p>
 <div class="example hasout"><pre class="hl"><code>memoize <span class="k">function</span> <span class="f">slow_square</span>(x)
     <span class="f">print</span>(<span class="s">"computing..."</span>)
@@ -136,7 +169,7 @@ b = <span class="f">slow_square</span>(<span class="n">7</span>)   <span class="
 <p><strong>Cache key</strong>: an argument is only usable as a cache key if it's a plain number, string, or bool — the same three kinds <code>==</code> compares directly. A call where every argument is one of those is cached; a call with any other argument (a <code>Vec</code>, <code>Mat</code>, <code>Table</code>, <code>Model</code>, <code>List</code>, <code>Record</code>, or any live handle) still runs and returns the correct result, it's simply <strong>never cached</strong> for that call (a silent, documented bypass — not an error). Two numeric arguments are compared by exact bit pattern, so <code>-0.0</code> and <code>0.0</code> are different cache entries.</p>
 <p><strong>Scope and lifetime</strong>: the cache lives on the running interpreter, not a global/static — it's cleared naturally when the script ends, and each isolated <code>spawn</code>/<code>pmap</code>/<code>parallel for</code> worker gets its own independent cache, the same isolation every other per-worker state already has. Re-declaring a memoized function (a bugfix, or a REPL re-run) drops every cached entry for that name, so a stale result from the old body can never be served afterward.</p>
 <p><strong>Verifying it's working</strong>: since the whole point is that the body does NOT run again, the direct way to confirm memoization is happening is a counter the body itself increments (as in the example above, replace <code>print</code> with <code>calls = calls + 1</code>) — call the function twice with identical arguments and check the counter only advanced once.</p>
-<h2 id="s159">Lazy Variables</h2>
+<h2 id="s211">Lazy Variables</h2>
 <p><code>lazy name = expr</code> (§ lazy variables, 2026-08-31) is a variable-binding form distinct from <code>memoize</code> above (which caches a *function's* result across repeated calls) — a <strong>lazy variable</strong> defers evaluating its right-hand side entirely: the expression does not run at the <code>lazy name = expr</code> statement at all, only on the variable's first actual *read* afterward, and the computed value is then cached in place so a second read never re-runs it. An ordinary <code>name = expr</code> is unchanged and still evaluates immediately, exactly as before — <code>lazy</code> is an explicit opt-in, not a new default.</p>
 <div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">expensive_computation</span>()
     <span class="k">return</span> <span class="f">sum</span>(<span class="n">1</span> <span class="k">to</span> <span class="n">1000</span>)
@@ -164,12 +197,12 @@ after_second = counter  <span class="c"># still 1</span>
 </code></pre>
 </div>
 <p><strong>Reassignment before the first read</strong>: <code>lazy x = expr</code> followed by a plain <code>x = other</code> *before* <code>x</code> is ever read discards the pending expression without ever evaluating it — the same behavior an ordinary eager reassignment already has (<code>x = 1</code> then <code>x = 2</code> never looks at, or forces anything from, the <code>1</code> it replaces). A lazy binding that hasn't been read yet is treated exactly like any other value about to be overwritten, not as a special case that must run first.</p>
-<h2 id="s193">What's out of scope here</h2>
+<h2 id="s245">What's out of scope here</h2>
 <p>Circuit simulation and distributed execution are specified but not yet implemented as builtins (see <a href="specialized.html">Book 3</a> and the <a href="spec.html">Language Reference</a> for the design); they have no entries in these tables because there is nothing to call yet.</p>
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

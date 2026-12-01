@@ -33,3 +33,7 @@ pdfium-render = { version = "0.9", default-features = false, features = ["pdfium
 
 # `pdf.to_html(images=true)` writes non-JPEG images as PNG; lopdf already pulls this in.
 flate2 = "1"
+# `pdf.encrypt`: the AES-256 file key and the document identifier come from
+# the operating system's random number generator. The version `lopdf` itself
+# depends on, so no new crate is built.
+getrandom = "0.4"

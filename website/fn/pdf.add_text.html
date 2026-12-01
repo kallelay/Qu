@@ -30,15 +30,15 @@
 <h1>pdf.add_text</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>pdf.add_text(src, page, x, y, text, [size=12], [color=[0,0,0]], [font="Helvetica"])</code></pre>
-<p class="fnnote">Input: src, page, x, y, text, size, color, font &middot; Output: result</p>
+<pre class="fnsig">result = <code>pdf.add_text(src, page, x, y, text, [size=12], [color=[0,0,0]], [font="Helvetica"], [out=])</code></pre>
+<p class="fnnote">Input: src, page, x, y, text, size, color, font, out &middot; Output: result</p>
 <h2>What it is</h2>
 <p>Stamps one line of text on a page with its baseline starting at <code>(x, y)</code> in PDF points from the bottom-left of the unrotated page (<code>/Rotate</code> and <code>/CropBox</code> are not compensated). <code>font</code> is one of the 12 standard fonts (<code>Helvetica</code>, <code>Helvetica-Bold</code>, <code>Times-Roman</code>, <code>Courier</code>, ...); <code>text</code> is WinAnsi-encoded, so characters outside Western European + common punctuation, and newlines, are errors. The existing page content is wrapped in <code>q</code>/<code>Q</code> so it cannot affect the stamp.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = pdf.add_text(src, page, x, y, text, [size=12], [color=[0,0,0]], [font="Helvetica"])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = pdf.add_text(src, page, x, y, text, [size=12], [color=[0,0,0]], [font="Helvetica"], [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>page</code> <span class="iotype">&mdash;</span><span class="iodesc">Stamps one line of text on a page with its baseline starting at <code>(x, y)</code> in PDF points from the bottom-left of the unrotated page (<code>/Rotate</code> and <code>/CropBox</code> are not compensated).</span></div>
 <div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc">Stamps one line of text on a page with its baseline starting at <code>(x, y)</code> in PDF points from the bottom-left of the unrotated page (<code>/Rotate</code> and <code>/CropBox</code> are not compensated).</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">Stamps one line of text on a page with its baseline starting at <code>(x, y)</code> in PDF points from the bottom-left of the unrotated page (<code>/Rotate</code> and <code>/CropBox</code> are not compensated).</span></div>
@@ -46,6 +46,7 @@
 <div class="ioitem"><code>size</code> <span class="iotype">optional (default <code>12</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>color</code> <span class="iotype">optional (default <code>[0,0,0]</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>font</code> <span class="iotype">optional (default <code>"Helvetica"</code>)</span><span class="iodesc"><code>font</code> is one of the 12 standard fonts (<code>Helvetica</code>, <code>Helvetica-Bold</code>, <code>Times-Roman</code>, <code>Courier</code>, ...).</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
 </td><td>Returns a <code>Vec</code> of bytes; the stamp is simple-font text, so <code>pdf.replace_text</code> can edit it later.</td></tr>
 </table></div>
@@ -54,7 +55,7 @@
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>

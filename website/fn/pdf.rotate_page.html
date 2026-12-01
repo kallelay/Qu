@@ -30,17 +30,18 @@
 <h1>pdf.rotate_page</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>pdf.rotate_page(src, page, degrees)</code></pre>
-<p class="fnnote">Input: src, page, degrees &middot; Output: result</p>
+<pre class="fnsig">result = <code>pdf.rotate_page(src, page, degrees, [out=])</code></pre>
+<p class="fnnote">Input: src, page, degrees, out &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Sets a page's <code>/Rotate</code> -- degrees a viewer turns the page CLOCKWISE before display. <code>degrees</code> is <strong>added</strong> to whatever rotation the page already has (its own, or inherited), so calling this twice with <code>90</code> turns a page 180° total; must be a multiple of 90, refused by name otherwise. Result is normalized into <code>0..360</code>.</p>
+<p>Sets a page's <code>/Rotate</code> -- degrees a viewer turns the page CLOCKWISE before display. <code>page</code> is one page number, or (from v0.4.15) a <code>Vec</code>/<code>List</code> of them, each turned once (a page listed twice is an error). <code>degrees</code> is <strong>added</strong> to whatever rotation the page already has (its own, or inherited), so calling this twice with <code>90</code> turns a page 180° total; must be a multiple of 90, refused by name otherwise. Result is normalized into <code>0..360</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = pdf.rotate_page(src, page, degrees)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>page</code> <span class="iotype">&mdash;</span><span class="iodesc">Sets a page's <code>/Rotate</code> -- degrees a viewer turns the page CLOCKWISE before display.</span></div>
+<tr><td class="iocode"><code>result = pdf.rotate_page(src, page, degrees, [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>page</code> <span class="iotype">number, Vec, or List</span><span class="iodesc"><code>page</code> is one page number, or (from v0.4.15) a <code>Vec</code>/<code>List</code> of them, each turned once (a page listed twice is an error).</span></div>
 <div class="ioitem"><code>degrees</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>degrees</code> is <strong>added</strong> to whatever rotation the page already has (its own, or inherited), so calling this twice with <code>90</code> turns a page 180° total.</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
 </td><td>Returns a <code>Vec</code> of bytes, the new PDF.</td></tr>
 </table></div>
@@ -49,7 +50,7 @@
 </main>
 </div>
 <footer><div class="wrap">
-  <div>Qu 0.4.14 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
   <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
 <script src="../assets/site.js"></script>
