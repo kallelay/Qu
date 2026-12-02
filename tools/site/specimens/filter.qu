@@ -1,0 +1,14 @@
+# A noisy 5 Hz tone: clean it with a zero-phase Butterworth.
+fs = 500
+t  = (0 to 999) / fs
+y  = sin(2*pi*5*t) + 0.3*randn(1000, seed = 1)
+
+lp = butter(4, "low", 15, fs)
+z  = filtfilt(lp, y)
+print("noise rms before: {rms(y - sin(2*pi*5*t)):.3f}")
+print("noise rms after:  {rms(z - sin(2*pi*5*t)):.3f}")
+
+plot(t, y, color = "#a7b0bd", label = "measured")
+plot(t, z, lw = 2, label = "filtfilt")
+xlabel("time $t$ [s]")
+legend()

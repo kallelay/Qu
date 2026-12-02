@@ -1,0 +1,918 @@
+# finish_site.qu -- the last step of the website build.
+#
+# Every generator (docs, demos, function pages, refs, changelog) and every
+# hand-written page writes its own body. This pass gives all of them the
+# same outside, from one place, so nothing about it can drift page by page:
+#
+#   - the <head> block: title, description, canonical URL, Open Graph and
+#     Twitter cards, JSON-LD, icons, fonts, and the no-flash theme boot;
+#   - the site header (navigation, search, theme, Download) and footer;
+#   - the home page's three specimens: code, the output it printed and the
+#     figure it drew, all produced by running tools/site/specimens/*.qu;
+#   - the release version on the Download page and in the footer;
+#   - sitemap.xml, robots.txt, assets/search-index.js and 404.html.
+#
+# It is idempotent: what it inserts is fenced by <!--qu:...--> markers and
+# replaced, not added to, on the next run. The first run also recognises
+# the older hand-written header and footer and replaces those.
+#
+# One variable decides every absolute URL: SITE_URL (default
+# https://qu.kallelay.com/). Links between pages stay relative, so the
+# same files work at a domain root and under /Qu/ on GitHub Pages.
+#
+#   bash tools/site/finish_site.sh      (runs the specimens, then this)
+
+SITE = getenv("SITE_URL") ?? "https://qu.kallelay.com/"
+if not ends_with(SITE, "/")
+    SITE = SITE + "/"
+end if
+VER  = getenv("QU_RELEASE") ?? ""
+# The engine this site was built from (the footer, and the specimens'
+# "run with" line); the release above is what the Download page links to.
+# tools/stamp_site.qu rewrites the same footer from the same file, and
+# tools/make_public.sh refuses to publish a page whose footer disagrees.
+ENGINE = regex_groups(read_all_text("engine/Cargo.toml"), "(?m)^version = \"([0-9]+[.][0-9]+[.][0-9]+)\"")[0]
+SPEC = getenv("QU_SPECIMENS") ?? ".site-run"
+OUT  = "website"
+REPO = "https://github.com/kallelay/Qu"
+YEAR = "2026"
+AUTHOR = "Ahmed Yahia Kallel"
+QUOTE = "\""
+BSLASH = "\\"
+NL = "\n"
+
+if len(VER) == 0
+    print("finish_site: QU_RELEASE is not set -- run tools/site/finish_site.sh")
+    exit(1)
+end if
+
+# ── pages written by hand (and the few generated index pages) ───────────
+#
+# Their titles and descriptions are written for the words people search
+# with, so they live here rather than being derived from a headline that
+# was written to be read.
+PAGE_FILES = ("index.html", "learn.html", "docs.html", "refs.html", "demos.html",
+              "showcase.html", "editors.html", "agents.html", "download.html",
+              "changelog.html", "benchmarks.html", "dsp-course.html", "404.html")
+PAGE_SHORT = ("Home", "Learn", "Documentation", "Function reference", "Demos",
+              "Hall of Fame", "Editors", "Qu for AI agents", "Download",
+              "Changelog", "Benchmarks", "DSP course", "Page not found")
+PAGE_TITLES = (
+  "Qu — array programming language for signal processing and measurement",
+  "Learn Qu — tutorials for the Qu programming language",
+  "Qu documentation — guides, standard library and language reference",
+  "Qu function reference — every builtin on one page",
+  "Qu demos — complete example programs with output and figures",
+  "Qu Hall of Fame — figures made with Qu, with their source",
+  "Qu editor support — VS Code, Sublime Text and Notepad++",
+  "Qu for AI agents — MCP server, llms.txt and agent guide",
+  "Download Qu — installers for Windows, macOS and Linux",
+  "Qu changelog — what changed in each release",
+  "Qu benchmarks — speed and accuracy against MATLAB and NumPy",
+  "Digital signal processing course in Qu — 24 lessons",
+  "Page not found — Qu programming language")
+PAGE_DESCS = (
+  "Qu is an open-source array language for signal processing, numerical computing, measurement science and machine learning, with a Rust engine, the Qu Studio IDE and print-ready figures.",
+  "Where to start with the Qu programming language: four routes from a first program to spectra, filters, impedance and publication figures, every example run by the build.",
+  "The Qu documentation: getting-started guides, the standard library by topic, the language tour and specification, and a page for every builtin function.",
+  "Every builtin the Qu engine answers to, with its signature and what it does, on one searchable page.",
+  "Complete Qu programs from signal processing, measurement, statistics and data work, each run by the build and shown with the output and the figure it produced.",
+  "Figures made with Qu, each one the direct output of the program printed beside it, untouched after qu run.",
+  "Syntax highlighting for the Qu programming language in VS Code, Sublime Text and Notepad++, and Qu Studio, the standalone IDE.",
+  "An MCP server that lets an assistant run Qu instead of guessing at it, plus llms.txt, an agent guide, and the language decisions that make mistakes visible.",
+  "Download the Qu engine and the Qu Studio IDE: Windows installers, macOS and Linux archives, .deb packages, checksums, and how to build from source.",
+  "Every notable change to the Qu language, engine and Qu Studio, release by release, generated from CHANGELOG.md.",
+  "Qu measured against MATLAB and NumPy on speed and on numerical accuracy, with the methodology, the losses, and the things that nearly went wrong.",
+  "Digital signal processing taught in Qu: 24 lessons from signal classification and the FFT to filters, Kalman, radar and biomedical signals, with running code.",
+  "This page does not exist. Search the Qu documentation and function reference, or start from the home page.")
+
+function page_slot(rel)
+    for i in 0 to len(PAGE_FILES) - 1
+        if PAGE_FILES[i] == rel
+            return i
+        end if
+    end for
+    return -1
+end function
+
+# ── small string tools ──────────────────────────────────────────────────
+function esc(s)
+    s = replace(s, "&", "&amp;")
+    s = replace(s, "<", "&lt;")
+    s = replace(s, ">", "&gt;")
+    return s
+end function
+
+function attr(s)
+    return replace(esc(s), QUOTE, "&quot;")
+end function
+
+ENT_FROM = ("&nbsp;", "&mdash;", "&ndash;", "&middot;", "&rarr;", "&larr;", "&hellip;",
+            "&times;", "&minus;", "&#47;", "&quot;", "&#39;", "&apos;", "&lt;", "&gt;", "&amp;")
+ENT_TO   = (" ", "—", "–", "·", "→", "←", "…", "×", "−", "/", QUOTE, "'", "'", "<", ">", "&")
+
+function decode(s)
+    for i in 0 to len(ENT_FROM) - 1
+        s = replace(s, ENT_FROM[i], ENT_TO[i])
+    end for
+    return s
+end function
+
+# Visible text of an HTML fragment, entities decoded, whitespace collapsed.
+function plain(html)
+    s = regex_replace(html, "<[^>]+>", " ")
+    s = decode(s)
+    s = regex_replace(s, "\\s+", " ")
+    s = regex_replace(s, " ([,.;:)])", "$1")
+    return trim(s)
+end function
+
+function shorten(s, n)
+    if len(s) <= n
+        return s
+    end if
+    cut = substr(s, 0, n)
+    sp = last_index_of(cut, " ") ?? -1
+    if sp > n / 2
+        cut = substr(cut, 0, sp)
+    end if
+    cut = regex_replace(cut, "[\\s,;:(\\-—–]+$", "")
+    return cut + "…"
+end function
+
+# The first sentence, or the first n characters, whichever is shorter.
+function first_sentence(s, n)
+    at = index_of(s, ". ") ?? -1
+    if at >= 30 and at < n
+        return substr(s, 0, at + 1)
+    end if
+    return shorten(s, n)
+end function
+
+function json_str(s)
+    s = replace(s, BSLASH, BSLASH + BSLASH)
+    s = replace(s, QUOTE, BSLASH + QUOTE)
+    s = replace(s, NL, " ")
+    s = replace(s, "\t", " ")
+    s = replace(s, "<", "\\u003c")
+    return QUOTE + s + QUOTE
+end function
+
+function rep(s, n)
+    out = ""
+    k = 0
+    while k < n
+        out = out + s
+        k = k + 1
+    end while
+    return out
+end function
+
+# The first match of a pattern, or "".
+function find(text, pat)
+    m = regex_find(text, pat) ?? ""
+    return m
+end function
+
+# Text with the first occurrence of `needle` replaced by `with`. Used
+# instead of regex_replace whenever `with` is page content, which may
+# carry `$` (TeX does) and would be read as a group reference.
+function splice(text, needle, repl)
+    at = index_of(text, needle) ?? -1
+    if at < 0 or len(needle) == 0
+        return text
+    end if
+    return substr(text, 0, at) + repl + substr(text, at + len(needle), len(text) - at - len(needle))
+end function
+
+function insert_after(text, needle, repl)
+    at = index_of(text, needle) ?? -1
+    if at < 0 or len(needle) == 0
+        return text
+    end if
+    cut = at + len(needle)
+    return substr(text, 0, cut) + repl + substr(text, cut, len(text) - cut)
+end function
+
+function insert_before(text, needle, repl)
+    at = index_of(text, needle) ?? -1
+    if at < 0 or len(needle) == 0
+        return text
+    end if
+    return substr(text, 0, at) + repl + substr(text, at, len(text) - at)
+end function
+
+# Replace what lies between two markers (markers kept).
+function fill(text, a, b, repl)
+    i = index_of(text, a) ?? -1
+    if i < 0
+        return text
+    end if
+    j = index_of(text, b) ?? -1
+    if j < i
+        return text
+    end if
+    head = substr(text, 0, i + len(a))
+    tail = substr(text, j, len(text) - j)
+    return head + repl + tail
+end function
+
+# ── Qu syntax highlighting, for the home page specimens ─────────────────
+# The same scanner as tools/gen_docs_site.qu (keep the two in step): the
+# lexer's keyword list, a name followed by `(` is a call, `name =` inside
+# parentheses is a keyword argument.
+DIGITS = "0123456789"
+ALPHA  = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+KEYS = ("and", "or", "not", "mod", "in", "as", "to", "step", "skip", "by",
+        "if", "then", "else", "elseif", "end", "for", "while", "do", "repeat",
+        "until", "return", "function", "sub", "class", "new", "true", "false",
+        "none", "backend", "with", "import", "const", "constant", "try",
+        "catch", "unsafe", "global")
+
+function is_key(w)
+    for k in KEYS
+        if w == k
+            return true
+        end if
+    end for
+    return false
+end function
+
+function highlight(code)
+    out = ""
+    pl = ""
+    n = len(code)
+    i = 0
+    depth = 0
+    while i < n
+        c = substr(code, i, 1)
+        if c == "#"
+            j = i
+            while j < n and substr(code, j, 1) != NL
+                j = j + 1
+            end while
+            out = out + esc(pl) + "<span class=\"c\">" + esc(substr(code, i, j - i)) + "</span>"
+            pl = ""
+            i = j
+            continue
+        end if
+        if c == QUOTE
+            j = i + 1
+            closed = false
+            while j < n and not closed
+                d = substr(code, j, 1)
+                if d == BSLASH
+                    j = j + 2
+                elseif d == QUOTE
+                    j = j + 1
+                    closed = true
+                else
+                    j = j + 1
+                end if
+            end while
+            out = out + esc(pl) + "<span class=\"s\">" + esc(substr(code, i, j - i)) + "</span>"
+            pl = ""
+            i = j
+            continue
+        end if
+        if contains(DIGITS, c)
+            j = i
+            while j < n and (contains(DIGITS, substr(code, j, 1)) or substr(code, j, 1) == ".")
+                j = j + 1
+            end while
+            if j < n and (substr(code, j, 1) == "e" or substr(code, j, 1) == "E")
+                p = j + 1
+                if p < n and (substr(code, p, 1) == "+" or substr(code, p, 1) == "-")
+                    p = p + 1
+                end if
+                if p < n and contains(DIGITS, substr(code, p, 1))
+                    j = p
+                    while j < n and contains(DIGITS, substr(code, j, 1))
+                        j = j + 1
+                    end while
+                end if
+            end if
+            while j < n and contains(ALPHA, substr(code, j, 1))
+                j = j + 1
+            end while
+            out = out + esc(pl) + "<span class=\"n\">" + esc(substr(code, i, j - i)) + "</span>"
+            pl = ""
+            i = j
+            continue
+        end if
+        if contains(ALPHA, c)
+            j = i
+            while j < n and (contains(ALPHA, substr(code, j, 1)) or contains(DIGITS, substr(code, j, 1)))
+                j = j + 1
+            end while
+            word = substr(code, i, j - i)
+            cls = ""
+            if is_key(word)
+                cls = "k"
+            elseif j < n and substr(code, j, 1) == "("
+                cls = "f"
+            elseif depth > 0
+                p = j
+                while p < n and substr(code, p, 1) == " "
+                    p = p + 1
+                end while
+                if p < n and substr(code, p, 1) == "="
+                    if p + 1 >= n or substr(code, p + 1, 1) != "="
+                        cls = "a"
+                    end if
+                end if
+            end if
+            if len(cls) > 0
+                out = out + esc(pl) + "<span class=\"" + cls + "\">" + esc(word) + "</span>"
+                pl = ""
+            else
+                pl = pl + word
+            end if
+            i = j
+            continue
+        end if
+        if c == "("
+            depth = depth + 1
+        elseif c == ")"
+            if depth > 0
+                depth = depth - 1
+            end if
+        end if
+        pl = pl + c
+        i = i + 1
+    end while
+    return out + esc(pl)
+end function
+
+# ── the shared header and footer ────────────────────────────────────────
+LOGO = "<svg class=\"brand-mark\" viewBox=\"9.5 5.5 75.64 65.76\" aria-hidden=\"true\" focusable=\"false\">" +
+       "<circle cx=\"42\" cy=\"38\" r=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"9\"/>" +
+       "<path class=\"acc\" transform=\"translate(54,47) rotate(35)\" fill=\"none\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0\"/>" +
+       "<circle class=\"dot\" cx=\"76.94\" cy=\"63.06\" r=\"4.2\"/></svg>"
+
+NAV_HREF = ("learn.html", "docs.html", "refs.html", "demos.html", "showcase.html",
+            "editors.html", "agents.html", "changelog.html")
+NAV_TEXT = ("Learn", "Docs", "Reference", "Demos", "Hall of Fame",
+            "Editors", "AI agents", "Changelog")
+
+function section_of(rel)
+    if starts_with(rel, "docs/") or rel == "dsp-course.html"
+        return "docs.html"
+    end if
+    if starts_with(rel, "fn/")
+        return "refs.html"
+    end if
+    if starts_with(rel, "demos/")
+        return "demos.html"
+    end if
+    return rel
+end function
+
+ICON_SEARCH = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>"
+ICON_MOON = "<svg class=\"theme-ico-light\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\"/></svg>"
+ICON_SUN = "<svg class=\"theme-ico-dark\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/></svg>"
+ICON_MENU = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>"
+
+function topbar(P, rel)
+    here = section_of(rel)
+    s = "<!--qu:top--><a class=\"skip\" href=\"#main\">Skip to content</a>\n"
+    s = s + "<header class=\"topbar\" id=\"top\"><div class=\"wrap\">\n"
+    s = s + "  <a class=\"brand\" href=\"" + P + "index.html\" aria-label=\"Qu home\">" + LOGO + "<span class=\"wm\">Q<span>u</span></span></a>\n"
+    s = s + "  <nav class=\"topnav\" id=\"topnav\" aria-label=\"Main\">\n"
+    for i in 0 to len(NAV_HREF) - 1
+        cur = ""
+        if NAV_HREF[i] == here
+            cur = " aria-current=\"page\""
+        end if
+        s = s + "    <a href=\"" + P + NAV_HREF[i] + "\"" + cur + ">" + NAV_TEXT[i] + "</a>\n"
+    end for
+    s = s + "  </nav>\n  <div class=\"bartools\">\n"
+    s = s + "    <button class=\"iconbtn searchbtn\" type=\"button\" data-search aria-label=\"Search the documentation (Ctrl+K)\">" + ICON_SEARCH + "<span class=\"slbl\">Search docs</span><kbd>Ctrl K</kbd></button>\n"
+    s = s + "    <button class=\"iconbtn\" type=\"button\" data-theme-toggle aria-label=\"Switch theme\">" + ICON_MOON + ICON_SUN + "</button>\n"
+    s = s + "    <a class=\"dlbtn\" href=\"" + P + "download.html\">Download</a>\n"
+    s = s + "    <button class=\"iconbtn menubtn\" type=\"button\" aria-controls=\"topnav\" aria-expanded=\"false\" aria-label=\"Menu\">" + ICON_MENU + "</button>\n"
+    s = s + "  </div>\n</div></header>\n<div id=\"main\" tabindex=\"-1\"></div><!--/qu:top-->"
+    return s
+end function
+
+function foot_list(P, title, hrefs, texts)
+    s = "<div><h2>" + title + "</h2><ul>"
+    for i in 0 to len(hrefs) - 1
+        h = hrefs[i]
+        if not starts_with(h, "https://")
+            h = P + h
+        end if
+        s = s + "<li><a href=\"" + h + "\">" + texts[i] + "</a></li>"
+    end for
+    return s + "</ul></div>\n"
+end function
+
+function footer(P, rel)
+    s = "<!--qu:foot--><footer class=\"sitefoot\"><div class=\"wrap\">\n"
+    if starts_with(rel, "demos/")
+        s = s + "<p class=\"fine\">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>\n"
+    end if
+    if starts_with(rel, "fn/")
+        s = s + "<p class=\"fine\">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>\n"
+    end if
+    s = s + "<div class=\"cols\">\n"
+    s = s + "<div class=\"about\"><a class=\"brand\" href=\"" + P + "index.html\" aria-label=\"Qu home\">" + LOGO + "<span class=\"wm\">Q<span>u</span></span></a>"
+    s = s + "<p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>\n"
+    s = s + foot_list(P, "Learn",
+        ("docs/start-here.html", "docs/from-zero.html", "docs/quickstart.html", "docs/tour.html", "dsp-course.html"),
+        ("Start here", "From zero", "Quickstart", "Language tour", "DSP course"))
+    s = s + foot_list(P, "Reference",
+        ("docs.html", "refs.html", "docs/builtin-index.html", "docs/stdlib-overview.html", "docs/spec.html"),
+        ("Documentation", "Function reference", "Builtin index", "Standard library", "Language specification"))
+    s = s + foot_list(P, "Explore",
+        ("demos.html", "showcase.html", "benchmarks.html", "editors.html", "agents.html"),
+        ("Demos", "Hall of Fame", "Benchmarks", "Editors", "For AI agents"))
+    s = s + foot_list(P, "Project",
+        ("download.html", "changelog.html", REPO, REPO + "/releases"),
+        ("Download", "Changelog", "Source on GitHub", "All releases"))
+    # Keep `<div>Qu X.Y.Z &middot; Apache`: tools/stamp_site.qu and the
+    # publish guard in tools/make_public.sh both match that exact text.
+    s = s + "</div>\n<div class=\"legal\"><div>Qu " + ENGINE + " &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; " + YEAR + " " + AUTHOR + "</div>"
+    s = s + "<div><a href=\"" + REPO + "\">github.com/kallelay/Qu</a></div></div>\n"
+    s = s + "</div></footer>\n<script src=\"" + P + "assets/site.js\"></script><!--/qu:foot-->"
+    return s
+end function
+
+FONTS = "https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+BOOT = "<script>try{{var t=localStorage.getItem(\"qu-theme\");if(t===\"light\"||t===\"dark\")document.documentElement.setAttribute(\"data-theme\",t)}}catch(e){{}}document.documentElement.classList.add(\"js\")</script>"
+
+function canonical_of(rel)
+    if rel == "index.html"
+        return SITE
+    end if
+    return SITE + rel
+end function
+
+function crumbs_ld(items_names, items_urls)
+    s = "{{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":["
+    for i in 0 to len(items_names) - 1
+        if i > 0
+            s = s + ","
+        end if
+        s = s + "{{\"@type\":\"ListItem\",\"position\":" + str(i + 1) + ",\"name\":" + json_str(items_names[i]) + ",\"item\":" + json_str(items_urls[i]) + "}}"
+    end for
+    return s + "]}}"
+end function
+
+function head_block(P, rel, title, desc, kind, crumb_names, crumb_urls, headline)
+    url = canonical_of(rel)
+    img = SITE + "assets/og-card.png"
+    og_type = "website"
+    if kind == "doc" or kind == "fn" or kind == "demo"
+        og_type = "article"
+    end if
+    s = "<!--qu:head-->\n<title>" + esc(title) + "</title>\n"
+    s = s + "<meta name=\"description\" content=\"" + attr(desc) + "\">\n"
+    if rel == "404.html"
+        s = s + "<meta name=\"robots\" content=\"noindex\">\n"
+    else
+        s = s + "<link rel=\"canonical\" href=\"" + attr(url) + "\">\n"
+    end if
+    s = s + "<meta name=\"theme-color\" content=\"#f5f7fa\" media=\"(prefers-color-scheme: light)\">\n"
+    s = s + "<meta name=\"theme-color\" content=\"#0c1016\" media=\"(prefers-color-scheme: dark)\">\n"
+    s = s + "<meta property=\"og:site_name\" content=\"Qu programming language\">\n"
+    s = s + "<meta property=\"og:type\" content=\"" + og_type + "\">\n"
+    s = s + "<meta property=\"og:title\" content=\"" + attr(title) + "\">\n"
+    s = s + "<meta property=\"og:description\" content=\"" + attr(desc) + "\">\n"
+    s = s + "<meta property=\"og:url\" content=\"" + attr(url) + "\">\n"
+    s = s + "<meta property=\"og:image\" content=\"" + img + "\">\n"
+    s = s + "<meta property=\"og:image:width\" content=\"1200\">\n<meta property=\"og:image:height\" content=\"630\">\n"
+    s = s + "<meta property=\"og:image:alt\" content=\"Qu: code, its printed output and the spectrum figure it drew\">\n"
+    s = s + "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
+    s = s + "<meta name=\"twitter:title\" content=\"" + attr(title) + "\">\n"
+    s = s + "<meta name=\"twitter:description\" content=\"" + attr(desc) + "\">\n"
+    s = s + "<meta name=\"twitter:image\" content=\"" + img + "\">\n"
+    s = s + "<link rel=\"icon\" type=\"image/svg+xml\" href=\"" + P + "assets/favicon.svg\">\n"
+    s = s + "<link rel=\"icon\" type=\"image/png\" sizes=\"256x256\" href=\"" + P + "assets/logo.png\">\n"
+    s = s + "<link rel=\"apple-touch-icon\" href=\"" + P + "assets/logo.png\">\n"
+    s = s + "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
+    s = s + "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n"
+    s = s + "<link rel=\"stylesheet\" href=\"" + FONTS + "\">\n"
+    s = s + BOOT + "\n"
+    if rel == "index.html"
+        s = s + "<script type=\"application/ld+json\">" + home_ld() + "</script>\n"
+    elseif rel != "404.html"
+        s = s + "<script type=\"application/ld+json\">" + crumbs_ld(crumb_names, crumb_urls) + "</script>\n"
+        if kind == "doc" or kind == "fn"
+            s = s + "<script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"TechArticle\",\"headline\":" + json_str(headline) + ",\"description\":" + json_str(desc) + ",\"url\":" + json_str(url) + ",\"inLanguage\":\"en\",\"image\":" + json_str(img) + ",\"author\":{{\"@type\":\"Person\",\"name\":" + json_str(AUTHOR) + "}},\"isPartOf\":{{\"@type\":\"WebSite\",\"name\":\"Qu programming language\",\"url\":" + json_str(SITE) + "}}}}</script>\n"
+        end if
+    end if
+    return s + "<!--/qu:head-->"
+end function
+
+function home_ld()
+    s = "[{{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"Qu\","
+    s = s + "\"alternateName\":\"Qu programming language\","
+    s = s + "\"description\":" + json_str(PAGE_DESCS[0]) + ","
+    s = s + "\"applicationCategory\":\"DeveloperApplication\",\"applicationSubCategory\":\"Programming language\","
+    s = s + "\"operatingSystem\":\"Windows, macOS, Linux\",\"softwareVersion\":" + json_str(VER) + ","
+    s = s + "\"url\":" + json_str(SITE) + ",\"downloadUrl\":" + json_str(SITE + "download.html") + ","
+    s = s + "\"image\":" + json_str(SITE + "assets/og-card.png") + ","
+    s = s + "\"license\":\"https://www.apache.org/licenses/LICENSE-2.0\","
+    s = s + "\"offers\":{{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"USD\"}},"
+    s = s + "\"author\":{{\"@type\":\"Person\",\"name\":" + json_str(AUTHOR) + "}}}},"
+    s = s + "{{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareSourceCode\",\"name\":\"Qu\","
+    s = s + "\"codeRepository\":" + json_str(REPO) + ",\"programmingLanguage\":\"Rust\","
+    s = s + "\"runtimePlatform\":\"Windows, macOS, Linux\",\"license\":\"https://www.apache.org/licenses/LICENSE-2.0\","
+    s = s + "\"version\":" + json_str(VER) + ",\"url\":" + json_str(SITE) + "}},"
+    s = s + "{{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Qu programming language\",\"url\":" + json_str(SITE) + ","
+    s = s + "\"potentialAction\":{{\"@type\":\"SearchAction\",\"target\":" + json_str(SITE + "?q={{search_term_string}}") + ",\"query-input\":\"required name=search_term_string\"}}}}]"
+    return s
+end function
+
+# ── the home page specimens ─────────────────────────────────────────────
+#
+# Each specimen is a real program in tools/site/specimens/. The wrapper
+# runs it with --emit-figure; this folds the source, what it printed and
+# what it drew into index.html between <!--spec:NAME:PART--> markers. The
+# engine's "· plot: figure N" progress lines are dropped from the output;
+# everything else is exactly what the run printed.
+SPECIMENS = ("spectrum", "filter", "impedance")
+
+function specimen_out(name)
+    p = SPEC + "/" + name + ".out"
+    if not file_exists(p)
+        return ""
+    end if
+    kept = ()
+    for line in split(read_all_text(p), NL)
+        if starts_with(line, "· ")
+            continue
+        end if
+        kept = append(kept, line)
+    end for
+    return trim(join(kept, NL))
+end function
+
+function do_specimens(page)
+    for nm in SPECIMENS
+        src = "tools/site/specimens/" + nm + ".qu"
+        if not file_exists(src)
+            print("  specimen source missing: " + src)
+            continue
+        end if
+        code = trim(read_all_text(src))
+        page = fill(page, "<!--spec:" + nm + ":code-->", "<!--/spec:" + nm + ":code-->", highlight(code))
+        out = specimen_out(nm)
+        if len(out) > 0
+            page = fill(page, "<!--spec:" + nm + ":out-->", "<!--/spec:" + nm + ":out-->", esc(out))
+        end if
+        svgp = SPEC + "/" + nm + ".svg"
+        if file_exists(svgp)
+            svg = trim(read_all_text(svgp))
+            # Give the figure a name screen readers can announce.
+            svg = splice(svg, "<svg ", "<svg role=\"img\" aria-label=\"Figure drawn by " + nm + ".qu\" ")
+            page = fill(page, "<!--spec:" + nm + ":fig-->", "<!--/spec:" + nm + ":fig-->", svg)
+        else
+            print("  no figure for specimen " + nm)
+        end if
+    end for
+    page = regex_replace(page, "<!--n:fn-->[0-9,]*<!--/n:fn-->", "<!--n:fn-->" + group3(NFN) + "<!--/n:fn-->")
+    page = regex_replace(page, "<!--n:demo-->[0-9,]*<!--/n:demo-->", "<!--n:demo-->" + str(NDEMO) + "<!--/n:demo-->")
+    page = regex_replace(page, "<!--eng-->[^<]*<!--/eng-->", "<!--eng-->" + ENGINE + "<!--/eng-->")
+    return page
+end function
+
+function group3(n)
+    s = str(n)
+    if len(s) <= 3
+        return s
+    end if
+    return substr(s, 0, len(s) - 3) + "," + substr(s, len(s) - 3, 3)
+end function
+
+# ── the release on the Download page ───────────────────────────────────
+function do_release(page)
+    V = "[0-9]+\\.[0-9]+\\.[0-9]+"
+    page = regex_replace(page, "releases/download/v" + V + "/", "releases/download/v" + VER + "/")
+    page = regex_replace(page, "(qu-studio-|qu-studio_|Qu\\.Studio_|/qu-)" + V, "${{1}}" + VER)
+    page = regex_replace(page, "<!--rel-->[^<]*<!--/rel-->", "<!--rel-->" + VER + "<!--/rel-->")
+    return page
+end function
+
+# ── one page ────────────────────────────────────────────────────────────
+search_items = ()
+sitemap = ()
+
+function add_item(kind, url, title, desc)
+    global search_items
+    search_items = append(search_items, "[" + json_str(kind) + "," + json_str(url) + "," + json_str(title) + "," + json_str(desc) + "]")
+end function
+
+LEGACY_TOP = "(?s)<div class=\"topbar\">.*?data-theme-toggle[^>]*>[^<]*</button>\\s*</div></div>\\n?"
+
+function first_para(body, min)
+    rest = body
+    k = 0
+    while k < 8
+        p = find(rest, "(?s)<p>.*?</p>")
+        if len(p) == 0
+            return ""
+        end if
+        t = plain(p)
+        if len(t) >= min
+            return t
+        end if
+        at = index_of(rest, p) ?? 0
+        rest = substr(rest, at + len(p), len(rest) - at - len(p))
+        k = k + 1
+    end while
+    return ""
+end function
+
+function finish(rel, text)
+    global sitemap
+    depth = len(split(rel, "/")) - 1
+    P = rep("../", depth)
+    kind = "page"
+    if starts_with(rel, "docs/")
+        kind = "doc"
+    elseif starts_with(rel, "fn/")
+        kind = "fn"
+    elseif starts_with(rel, "demos/")
+        kind = "demo"
+    end if
+
+    hat = index_of(text, "</head>") ?? -1
+    if hat < 0
+        print("  no </head> in " + rel + " -- left alone")
+        return text
+    end if
+    head = substr(text, 0, hat)
+    body = substr(text, hat, len(text) - hat)
+
+    # What the page says about itself, before anything is rewritten.
+    h1 = plain(find(body, "(?s)<h1[^>]*>.*?</h1>"))
+    old_title = plain(find(head, "(?s)<title>.*?</title>"))
+    main_at = index_of(body, "<main") ?? -1
+    content = body
+    if main_at >= 0
+        content = substr(body, main_at, len(body) - main_at)
+    end if
+    after_h1 = content
+    h1_at = index_of(content, "</h1>") ?? -1
+    if h1_at >= 0
+        after_h1 = substr(content, h1_at, len(content) - h1_at)
+    end if
+
+    title = ""
+    desc = ""
+    short = h1
+    crumb_n = ("Qu",)
+    crumb_u = (SITE,)
+    slot = page_slot(rel)
+    if slot >= 0
+        title = PAGE_TITLES[slot]
+        desc = PAGE_DESCS[slot]
+        short = PAGE_SHORT[slot]
+        if rel != "index.html"
+            crumb_n = append(crumb_n, short)
+            crumb_u = append(crumb_u, canonical_of(rel))
+        end if
+        if rel != "404.html" and rel != "index.html"
+            add_item("page", rel, short, desc)
+        end if
+    elseif kind == "fn"
+        name = substr(rel, 3, len(rel) - 8)
+        short = name
+        sig = plain(find(body, "(?s)<pre class=\"fnsig\">.*?</pre>"))
+        what = plain(find(body, "(?s)<h2>What it is</h2>\\s*<p>.*?</p>"))
+        what = trim(regex_replace(what, "^What it is ", ""))
+        title = name + " — Qu function reference"
+        lead = "Qu builtin " + name + "."
+        if len(sig) > 0
+            lead = regex_replace(sig, "^result = ", "") + " in the Qu programming language."
+        end if
+        if len(what) > 0
+            desc = shorten(lead + " " + what, 158)
+        else
+            desc = shorten(lead + " Signature, overloads and examples run by the build.", 158)
+        end if
+        crumb_n = append(crumb_n, "Function reference")
+        crumb_u = append(crumb_u, SITE + "refs.html")
+        crumb_n = append(crumb_n, name)
+        crumb_u = append(crumb_u, canonical_of(rel))
+        brief = first_sentence(what, 110)
+        if len(brief) == 0
+            brief = sig
+        end if
+        add_item("fn", rel, name, brief)
+    elseif kind == "doc"
+        if len(h1) == 0
+            h1 = old_title
+        end if
+        short = h1
+        if starts_with(rel, "docs/dsp-")
+            title = h1 + " — DSP course in Qu"
+        else
+            title = h1 + " — Qu documentation"
+        end if
+        lead = first_para(after_h1, 60)
+        desc = shorten(lead, 158)
+        if len(desc) == 0
+            desc = h1 + " in the Qu programming language documentation."
+        end if
+        crumb_n = append(crumb_n, "Documentation")
+        crumb_u = append(crumb_u, SITE + "docs.html")
+        crumb_n = append(crumb_n, h1)
+        crumb_u = append(crumb_u, canonical_of(rel))
+        add_item("doc", rel, h1, first_sentence(lead, 120))
+        # Each section heading is a search hit of its own.
+        rest = after_h1
+        k = 0
+        while k < 400
+            m = find(rest, "(?s)<h2 id=\"[^\"]+\">.*?</h2>")
+            if len(m) == 0
+                break
+            end if
+            sid = regex_replace(find(m, "id=\"[^\"]+\""), "^id=\"|\"$", "")
+            stext = plain(m)
+            if len(stext) > 0
+                add_item("sec", rel + "#" + sid, stext, "in " + h1)
+            end if
+            at = index_of(rest, m) ?? 0
+            rest = substr(rest, at + len(m), len(rest) - at - len(m))
+            k = k + 1
+        end while
+    elseif kind == "demo"
+        if len(h1) == 0
+            h1 = old_title
+        end if
+        short = h1
+        title = h1 + " — Qu example program"
+        lede = plain(find(after_h1, "(?s)<p class=\"lede\">.*?</p>"))
+        lead = first_para(after_h1, 50)
+        desc = trim(lede)
+        if len(desc) > 0 and not ends_with(desc, ".")
+            desc = desc + "."
+        end if
+        desc = shorten(trim("A complete Qu program: " + desc + " " + lead), 158)
+        crumb_n = append(crumb_n, "Demos")
+        crumb_u = append(crumb_u, SITE + "demos.html")
+        crumb_n = append(crumb_n, h1)
+        crumb_u = append(crumb_u, canonical_of(rel))
+        add_item("demo", rel, h1, first_sentence(trim(lede + " " + lead), 110))
+    else
+        # A page nobody listed above: keep its own title, suffixed.
+        base = regex_replace(old_title, "\\s*[—|-]\\s*Qu.*$", "")
+        if len(base) == 0
+            base = h1
+        end if
+        short = base
+        title = base + " — Qu programming language"
+        desc = shorten(first_para(content, 60), 158)
+        crumb_n = append(crumb_n, base)
+        crumb_u = append(crumb_u, canonical_of(rel))
+        add_item("page", rel, base, first_sentence(desc, 110))
+        print("  note: " + rel + " has no entry in PAGE_FILES; title taken from the page")
+    end if
+
+    # ── head ──
+    for pat in ("(?s)\\n?<!--qu:head-->.*?<!--/qu:head-->\\n?",
+                "(?s)<title>.*?</title>\\n?",
+                "<meta name=\"description\"[^>]*>\\n?",
+                "<link rel=\"icon\"[^>]*>\\n?",
+                "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com[^\"]*\">\\n?")
+        head = regex_replace(head, pat, "")
+    end for
+    block = head_block(P, rel, title, desc, kind, crumb_n, crumb_u, short)
+    vp = find(head, "<meta name=\"viewport\"[^>]*>")
+    if len(vp) > 0
+        head = insert_after(head, vp, NL + block)
+    else
+        head = insert_after(head, "<head>", NL + block)
+    end if
+
+    # A function page borrows passages from the chapter it is documented
+    # in; the chapter's previous/next links (relative to docs/) must not
+    # come along with them.
+    if kind == "fn"
+        body = regex_replace(body, "(?s)<nav class=\"pager\".*?</nav>\\n?", "")
+    end if
+
+    # ── header and footer ──
+    body = regex_replace(body, "(?s)\n?<!--qu:top-->.*?<!--/qu:top-->\\n?", "")
+    body = regex_replace(body, LEGACY_TOP, "")
+    body = regex_replace(body, "(?s)<!--qu:foot-->.*?<!--/qu:foot-->\\n?", "")
+    body = regex_replace(body, "(?s)<footer>.*?</footer>\\n?", "")
+    body = regex_replace(body, "<script src=\"[^\"]*assets/site\\.js\"></script>\\n?", "")
+    btag = find(body, "<body[^>]*>")
+    if len(btag) == 0
+        print("  no <body> in " + rel)
+        return text
+    end if
+    body = insert_after(body, btag, NL + topbar(P, rel) + NL)
+    body = insert_before(body, "</body>", footer(P, rel) + NL)
+
+    page = head + body
+    if rel == "index.html"
+        page = do_specimens(page)
+    end if
+    if rel == "download.html" or rel == "index.html"
+        page = do_release(page)
+    end if
+    if rel != "404.html"
+        sitemap = append(sitemap, canonical_of(rel))
+    end if
+    return page
+end function
+
+# ── the 404 page ────────────────────────────────────────────────────────
+#
+# Served for any missing path, at any depth, so its links cannot be
+# relative to where it sits. A <base> chosen before anything else loads
+# points them at the site root: /Qu/ on GitHub Pages, / on the domain.
+function make_404()
+    s = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+    s = s + "<script>(function(){{var b=/^\\/Qu(\\/|$)/.test(location.pathname)?\"/Qu/\":\"/\";document.write('<base href=\"'+b+'\">')}})()</script>\n"
+    s = s + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n"
+    s = s + "<link rel=\"stylesheet\" href=\"assets/site.css\">\n<link rel=\"stylesheet\" href=\"assets/home.css\">\n</head>\n<body class=\"notfound\">\n"
+    s = s + "<main class=\"nf\"><div class=\"wrap\">\n"
+    s = s + "<p class=\"eyebrow\">Error 404 &middot; no signal at this address</p>\n"
+    s = s + "<h1>This page is not here.</h1>\n"
+    s = s + "<p class=\"lede\">The link may be old, or the page may have moved. Search the documentation and every function, or start from one of these.</p>\n"
+    s = s + "<div class=\"cta\"><button class=\"btn primary\" type=\"button\" data-search>Search the docs</button>"
+    s = s + "<a class=\"btn ghost\" href=\"index.html\">Home</a><a class=\"btn ghost\" href=\"docs.html\">Documentation</a>"
+    s = s + "<a class=\"btn ghost\" href=\"refs.html\">Function reference</a><a class=\"btn ghost\" href=\"download.html\">Download</a></div>\n"
+    s = s + "</div></main>\n<footer></footer>\n</body>\n</html>\n"
+    return s
+end function
+
+# ── run ─────────────────────────────────────────────────────────────────
+files = list_files(OUT, "*.html", recursive = true)
+rels = ()
+NFN = 0
+NDEMO = 0
+for f in files
+    r = replace(f, BSLASH, "/")
+    r = substr(r, len(OUT) + 1, len(r) - len(OUT) - 1)
+    if starts_with(r, "assets/") or starts_with(r, "reports/") or starts_with(r, ".")
+        continue
+    end if
+    if contains(r, "/.") or starts_with(r, "fn.new")
+        continue
+    end if
+    if r == "404.html"
+        continue
+    end if
+    if starts_with(r, "fn/")
+        NFN = NFN + 1
+    end if
+    if starts_with(r, "demos/")
+        NDEMO = NDEMO + 1
+    end if
+    rels = append(rels, r)
+end for
+
+h = fopen(OUT + "/404.html", "w")
+write(h, make_404())
+close(h)
+rels = append(rels, "404.html")
+
+done = 0
+skipped = 0
+for r in rels
+    path = OUT + "/" + r
+    text = read_all_text(path)
+    hat = index_of(text, "</head>") ?? -1
+    if hat > 0 and contains(substr(text, 0, hat), "noindex") and not contains(substr(text, 0, hat), "<!--qu:head-->")
+        skipped = skipped + 1
+        continue
+    end if
+    out = finish(r, text)
+    if out != text
+        h = fopen(path, "w")
+        write(h, out)
+        close(h)
+    end if
+    done = done + 1
+end for
+
+# ── sitemap, robots, search index ───────────────────────────────────────
+sm = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+for u in sort(sitemap)
+    sm = sm + "  <url><loc>" + esc(u) + "</loc></url>\n"
+end for
+sm = sm + "</urlset>\n"
+h = fopen(OUT + "/sitemap.xml", "w")
+write(h, sm)
+close(h)
+
+h = fopen(OUT + "/robots.txt", "w")
+write(h, "User-agent: *\nAllow: /\n\nSitemap: " + SITE + "sitemap.xml\n")
+close(h)
+
+h = fopen(OUT + "/assets/search-index.js", "w")
+write(h, "// Generated by tools/site/finish_site.qu -- the site search index.\n")
+write(h, "// [kind, url relative to the site root, title, summary]\n")
+write(h, "window.QU_SEARCH=[\n" + join(search_items, ",\n") + "\n];\n")
+close(h)
+
+print("finished {done} pages ({skipped} left alone: noindex), release {VER}")
+print("  {len(sitemap)} URLs in sitemap.xml under " + SITE)
+print("  {len(search_items)} entries in assets/search-index.js ({NFN} functions, {NDEMO} demos)")

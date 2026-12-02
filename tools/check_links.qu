@@ -127,7 +127,8 @@ end function
 # Pages a reader can arrive at without following a link from inside the
 # site. Everything else has to be reachable from somewhere, or it is
 # published and unfindable.
-ENTRY_POINTS = ("website/index.html",)
+# 404.html is served by the host for any missing address, never linked.
+ENTRY_POINTS = ("website/index.html", "website/404.html")
 
 # `website/assets/` holds the generator's INPUTS, not its outputs: page
 # skeletons carrying `@@TITLE@@`, and fragments like `header.html` that

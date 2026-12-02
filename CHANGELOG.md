@@ -10,6 +10,8 @@ changes are called out.
 
 ## [Unreleased]
 
+- Website redesign, ready for its own domain (https://qu.kallelay.com/): a new home page whose three examples are real programs run by the site build, shown with their printed output and the figure they drew; one header and footer on every page with keyboard-accessible mobile navigation and a light/dark toggle; instant search over every function, chapter, section and demo (Ctrl+K or `/`); documentation with a chapter list, an on-this-page rail, previous/next links, copy buttons on code and rendered maths; a Download page that offers the right installer for the visitor's system. Every page now carries its own title, description, canonical URL, Open Graph and Twitter card and structured data, and the build writes `sitemap.xml`, `robots.txt` and a `404.html`, all from one `SITE_URL` (`tools/site/finish_site.sh`, run last by `tools/build_site.sh`).
+
 ## [0.4.15] - 2026-12-01
 
 - Fixed: a function that changed a top-level variable without declaring it `global` (an element write such as `w[0] = 9`, `w += 1`, `w = append(w, 4)`, `@w.sort()` and similar) left the caller's variable holding `false`. The function now works on its own copy and the caller's value is unchanged; with `global` the write goes through as before. 0.4.14 and at least 0.4.10 are affected.

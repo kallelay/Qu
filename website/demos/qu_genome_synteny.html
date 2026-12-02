@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>qu_genome_synteny — Qu example program</title>
+<meta name="description" content="A complete Qu program: a gggenomes-style synteny plot, in plain Qu. The R package gggenomes (an extension of ggplot2) is the usual answer for this figure…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_genome_synteny.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="qu_genome_synteny — Qu example program">
+<meta property="og:description" content="A complete Qu program: a gggenomes-style synteny plot, in plain Qu. The R package gggenomes (an extension of ggplot2) is the usual answer for this figure…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_genome_synteny.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="qu_genome_synteny — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: a gggenomes-style synteny plot, in plain Qu. The R package gggenomes (an extension of ggplot2) is the usual answer for this figure…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"qu_genome_synteny","item":"https://qu.kallelay.com/demos/qu_genome_synteny.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Uncategorised</p>
+<h1>qu_genome_synteny</h1>
+<p class="lede">a gggenomes-style synteny plot, in plain Qu.</p>
+<p class="srcpath">catalog/qu_genome_synteny.qu</p>
+<p>The R package gggenomes (an extension of ggplot2) is the usual answer for this figure: genomes as rows of gene arrows coloured by function, grey ribbons linking homologous genes in neighbouring genomes -- twisted where one copy is inverted -- and a feature track with its GC content. This draws the same figure from polygon/text primitives: about 100 lines of drawing, no plotting package.</p>
+<p>The data are synthetic, shaped like gggenomes' own `emale` example (six virophage genomes, a Ngaro transposon in three of them, an inversion in Cflag_017B).</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>polygon(fill=, alpha=, color=, width=)   text(rotate=, align=)</li>
+<li>dict lookup d[key]                       fill_between / yticklabels</li>
+<li>functions returning (starts, ends)       hold on</li>
+</ul>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_genome_synteny.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_genome_synteny.qu -- a gggenomes-style synteny plot, in plain Qu.</span>
+<span class="c">#</span>
+<span class="c"># The R package gggenomes (an extension of ggplot2) is the usual answer for</span>
+<span class="c"># this figure: genomes as rows of gene arrows coloured by function, grey</span>
+<span class="c"># ribbons linking homologous genes in neighbouring genomes -- twisted where</span>
+<span class="c"># one copy is inverted -- and a feature track with its GC content. This</span>
+<span class="c"># draws the same figure from polygon/text primitives: about 100 lines of</span>
+<span class="c"># drawing, no plotting package.</span>
+<span class="c">#</span>
+<span class="c"># The data are synthetic, shaped like gggenomes' own `emale` example</span>
+<span class="c"># (six virophage genomes, a Ngaro transposon in three of them, an</span>
+<span class="c"># inversion in Cflag_017B).</span>
+<span class="c">#</span>
+<span class="c"># Exercises:</span>
+<span class="c">#   polygon(fill=, alpha=, color=, width=)   text(rotate=, align=)</span>
+<span class="c">#   dict lookup d[key]                       fill_between / yticklabels</span>
+<span class="c">#   functions returning (starts, ends)       hold on</span>
+
+<span class="c"># ---- data -----------------------------------------------------------------</span>
+<span class="c"># Gene families: name (function) and length in bp.</span>
+fam_name = (<span class="s">"NA"</span>, <span class="s">"pri-hel"</span>, <span class="s">"pri-hel"</span>, <span class="s">"NA"</span>, <span class="s">"NA"</span>, <span class="s">"MV12"</span>, <span class="s">"NA"</span>, <span class="s">"MCP"</span>, <span class="s">"MCP"</span>, <span class="s">"NA"</span>,
+            <span class="s">"ATPase"</span>, <span class="s">"NA"</span>, <span class="s">"NA"</span>, <span class="s">"MV13_2"</span>, <span class="s">"NA"</span>, <span class="s">"NA"</span>, <span class="s">"MV19"</span>, <span class="s">"MV19"</span>, <span class="s">"NA"</span>, <span class="s">"NA"</span>,
+            <span class="s">"NA"</span>, <span class="s">"NA"</span>, <span class="s">"NA"</span>)
+fam_len  = [<span class="n">700</span>, <span class="n">1500</span>, <span class="n">1300</span>, <span class="n">600</span>, <span class="n">900</span>, <span class="n">800</span>, <span class="n">500</span>, <span class="n">1600</span>, <span class="n">900</span>, <span class="n">700</span>,
+            <span class="n">1200</span>, <span class="n">600</span>, <span class="n">800</span>, <span class="n">1000</span>, <span class="n">500</span>, <span class="n">700</span>, <span class="n">900</span>, <span class="n">800</span>, <span class="n">600</span>, <span class="n">700</span>,
+            <span class="n">1400</span>, <span class="n">1100</span>, <span class="n">1500</span>]
+
+<span class="c"># Each genome: its gene order (family ids, negative = reverse strand), and</span>
+<span class="c"># whether families 21-23 -- the Ngaro transposon -- sit in it.</span>
+genomes = (<span class="s">"RCC970_016B"</span>, <span class="s">"E4-10_086"</span>, <span class="s">"Cflag_017B"</span>, <span class="s">"BVI_069"</span>, <span class="s">"BVI_008A"</span>, <span class="s">"E4-10_112"</span>)
+orders = ([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>, <span class="n">8</span>, <span class="n">9</span>, <span class="n">10</span>, <span class="n">11</span>, <span class="n">12</span>, <span class="n">13</span>, <span class="n">14</span>, <span class="n">15</span>, <span class="n">16</span>, <span class="n">17</span>, <span class="n">18</span>, <span class="n">19</span>, <span class="n">20</span>],
+          [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>, <span class="n">8</span>, <span class="n">9</span>, <span class="n">11</span>, <span class="n">12</span>, <span class="n">13</span>, <span class="n">14</span>, <span class="n">15</span>, <span class="n">16</span>, <span class="n">17</span>, <span class="n">18</span>, <span class="n">20</span>],
+          [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, -<span class="n">6</span>, -<span class="n">5</span>, <span class="n">7</span>, <span class="n">8</span>, <span class="n">9</span>, <span class="n">10</span>, <span class="n">11</span>, <span class="n">12</span>, <span class="n">14</span>, <span class="n">15</span>, <span class="n">16</span>, <span class="n">17</span>, <span class="n">18</span>, <span class="n">19</span>, <span class="n">20</span>],
+          [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>, <span class="n">21</span>, <span class="n">22</span>, <span class="n">23</span>, <span class="n">8</span>, <span class="n">9</span>, <span class="n">10</span>, <span class="n">11</span>, <span class="n">12</span>, <span class="n">13</span>, <span class="n">14</span>, <span class="n">16</span>, <span class="n">17</span>, <span class="n">18</span>, <span class="n">20</span>],
+          [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">21</span>, <span class="n">22</span>, <span class="n">23</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">8</span>, <span class="n">9</span>, <span class="n">10</span>, <span class="n">11</span>, <span class="n">12</span>, <span class="n">13</span>, <span class="n">14</span>, <span class="n">15</span>, <span class="n">16</span>, <span class="n">17</span>, <span class="n">18</span>, <span class="n">19</span>],
+          [<span class="n">1</span>, <span class="n">2</span>, <span class="n">21</span>, <span class="n">22</span>, <span class="n">23</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>, <span class="n">8</span>, <span class="n">9</span>, <span class="n">10</span>, <span class="n">11</span>, <span class="n">13</span>, <span class="n">14</span>, <span class="n">15</span>, <span class="n">16</span>, <span class="n">17</span>, <span class="n">18</span>, <span class="n">20</span>])
+
+colors = <span class="f">dict</span>((<span class="s">"pri-hel"</span>, <span class="s">"MCP"</span>, <span class="s">"MV12"</span>, <span class="s">"MV13_2"</span>, <span class="s">"MV19"</span>, <span class="s">"ATPase"</span>, <span class="s">"NA"</span>),
+              (<span class="s">"#E8A33D"</span>, <span class="s">"#D9622B"</span>, <span class="s">"#6C5FB5"</span>, <span class="s">"#C2378B"</span>, <span class="s">"#5BA33B"</span>, <span class="s">"#1F9E89"</span>, <span class="s">"#E2D6BD"</span>))
+
+GAP = <span class="n">180</span>      <span class="c"># bp between genes</span>
+H = <span class="n">0.13</span>       <span class="c"># half-height of a gene arrow, in rows</span>
+
+<span class="c"># ---- layout: where every gene lands ---------------------------------------</span>
+<span class="c"># For genome g and family f: start, end, strand -- found again by `place`.</span>
+<span class="k">function</span> <span class="f">place</span>(order)
+    s = []
+    e = []
+    x = <span class="n">300</span>
+    <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(order) - <span class="n">1</span>
+        f = <span class="f">abs</span>(order[k])
+        s = <span class="f">append</span>(s, x)
+        e = <span class="f">append</span>(e, x + fam_len[f - <span class="n">1</span>])
+        x = x + fam_len[f - <span class="n">1</span>] + GAP
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">return</span> (s, e)
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">index_of_fam</span>(order, f)
+    <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(order) - <span class="n">1</span>
+        <span class="k">if</span> <span class="f">abs</span>(order[k]) == f
+            <span class="k">return</span> k
+        <span class="k">end</span> <span class="k">if</span>
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">return</span> -<span class="n">1</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="c"># ---- drawing --------------------------------------------------------------</span>
+<span class="k">function</span> <span class="f">gene</span>(s, e, y, strand, fill)
+    head = <span class="f">min</span>(<span class="n">160</span>, <span class="n">0.45</span> * (e - s))
+    <span class="k">if</span> strand &gt; <span class="n">0</span>
+        <span class="f">polygon</span>([s, e - head, e, e - head, s], [y - H, y - H, y, y + H, y + H],
+                <span class="a">fill</span> = fill, <span class="a">alpha</span> = <span class="n">1.0</span>, <span class="a">color</span> = <span class="s">"#3a3a3a"</span>, <span class="a">width</span> = <span class="n">0.6</span>)
+    <span class="k">else</span>
+        <span class="f">polygon</span>([e, s + head, s, s + head, e], [y - H, y - H, y, y + H, y + H],
+                <span class="a">fill</span> = fill, <span class="a">alpha</span> = <span class="n">1.0</span>, <span class="a">color</span> = <span class="s">"#3a3a3a"</span>, <span class="a">width</span> = <span class="n">0.6</span>)
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">ribbon</span>(s1, e1, y1, s2, e2, y2, flipped)
+    <span class="c"># top edge on the upper genome's arrows, bottom on the lower one's;</span>
+    <span class="c"># an inversion swaps the bottom corners, which twists the band</span>
+    <span class="k">if</span> flipped
+        <span class="f">polygon</span>([s1, e1, s2, e2], [y1 - H, y1 - H, y2 + H, y2 + H], <span class="a">fill</span> = <span class="s">"#9fb3aa"</span>, <span class="a">alpha</span> = <span class="n">0.45</span>)
+    <span class="k">else</span>
+        <span class="f">polygon</span>([s1, e1, e2, s2], [y1 - H, y1 - H, y2 + H, y2 + H], <span class="a">fill</span> = <span class="s">"#9fb3aa"</span>, <span class="a">alpha</span> = <span class="n">0.45</span>)
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">box_</span>(x0, y0, x1, y1, a)
+    <span class="f">polygon</span>([x0, x1, x1, x0], [y0, y0, y1, y1], <span class="a">fill</span> = <span class="s">"#8c8c8c"</span>, <span class="a">alpha</span> = a)
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">figure</span>()
+<span class="f">figure_size</span>(<span class="n">1100</span>, <span class="n">620</span>)
+hold on
+n = <span class="f">length</span>(genomes)
+rows = []
+<span class="k">for</span> g = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
+    rows = <span class="f">append</span>(rows, n - g)
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="c"># links first, so genes sit on top of them</span>
+<span class="k">for</span> g = <span class="n">0</span> <span class="k">to</span> n - <span class="n">2</span>
+    a = orders[g]
+    b = orders[g + <span class="n">1</span>]
+    pa = <span class="f">place</span>(a)
+    pb = <span class="f">place</span>(b)
+    <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(a) - <span class="n">1</span>
+        j = <span class="f">index_of_fam</span>(b, <span class="f">abs</span>(a[k]))
+        <span class="k">if</span> j &gt;= <span class="n">0</span>
+            <span class="f">ribbon</span>(pa[<span class="n">0</span>][k], pa[<span class="n">1</span>][k], rows[g], pb[<span class="n">0</span>][j], pb[<span class="n">1</span>][j], rows[g + <span class="n">1</span>], a[k] * b[j] &lt; <span class="n">0</span>)
+        <span class="k">end</span> <span class="k">if</span>
+    <span class="k">end</span> <span class="k">for</span>
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="k">for</span> g = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
+    o = orders[g]
+    p = <span class="f">place</span>(o)
+    y = rows[g]
+    <span class="f">plot</span>([<span class="n">0</span>, p[<span class="n">1</span>][<span class="f">length</span>(o) - <span class="n">1</span>] + <span class="n">300</span>], [y, y], <span class="a">color</span> = <span class="s">"#666666"</span>, <span class="a">width</span> = <span class="n">1.2</span>)
+    <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(o) - <span class="n">1</span>
+        f = <span class="f">abs</span>(o[k])
+        name = fam_name[f - <span class="n">1</span>]
+        <span class="f">gene</span>(p[<span class="n">0</span>][k], p[<span class="n">1</span>][k], y, o[k], colors[name])
+        <span class="k">if</span> name != <span class="s">"NA"</span>
+            <span class="f">text</span>((p[<span class="n">0</span>][k] + p[<span class="n">1</span>][k]) / <span class="n">2</span>, y + H + <span class="n">0.03</span>, name, <span class="a">rotate</span> = <span class="n">45</span>, <span class="a">align</span> = <span class="s">"left"</span>, <span class="a">size</span> = <span class="n">9</span>)
+        <span class="k">end</span> <span class="k">if</span>
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="c"># the transposon: a bar over families 21-23, and its GC content below</span>
+    t = <span class="f">index_of_fam</span>(o, <span class="n">21</span>)
+    <span class="k">if</span> t &gt;= <span class="n">0</span>
+        ts = p[<span class="n">0</span>][t] - <span class="n">100</span>
+        te = p[<span class="n">1</span>][t + <span class="n">2</span>] + <span class="n">100</span>
+        <span class="f">box_</span>(ts, y - H - <span class="n">0.035</span>, te, y - H - <span class="n">0.015</span>, <span class="n">1.0</span>)
+        <span class="f">text</span>(ts + <span class="n">150</span>, y + H + <span class="n">0.03</span>, <span class="s">"Ngaro-transposon"</span>, <span class="a">size</span> = <span class="n">9</span>, <span class="a">align</span> = <span class="s">"left"</span>)
+        x = <span class="f">linspace</span>(ts, te, <span class="n">120</span>)
+        gc = <span class="n">0.07</span> + <span class="n">0.05</span> * <span class="f">sin</span>(x / <span class="n">230</span>) .* <span class="f">cos</span>(x / <span class="n">610</span>)
+        <span class="f">fill_between</span>(x, y - H - <span class="n">0.06</span> - gc, y - H - <span class="n">0.06</span> + <span class="n">0</span> * x, <span class="a">color</span> = <span class="s">"#8c8c8c"</span>, <span class="a">alpha</span> = <span class="n">0.8</span>)
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="c"># ---- axes and legend -------------------------------------------------------</span>
+<span class="f">yticks</span>(rows)
+<span class="f">yticklabels</span>(<span class="s">"RCC970_016B"</span>, <span class="s">"E4-10_086"</span>, <span class="s">"Cflag_017B"</span>, <span class="s">"BVI_069"</span>, <span class="s">"BVI_008A"</span>, <span class="s">"E4-10_112"</span>)
+<span class="f">xticks</span>([<span class="n">0</span>, <span class="n">10000</span>, <span class="n">20000</span>])
+<span class="f">xticklabels</span>(<span class="s">"0"</span>, <span class="s">"10k"</span>, <span class="s">"20k"</span>)
+<span class="f">xlim</span>(-<span class="n">200</span>, <span class="n">33500</span>)
+<span class="f">ylim</span>(<span class="n">0.4</span>, n + <span class="n">0.75</span>)
+grid off
+box off
+
+types = (<span class="s">"ATPase"</span>, <span class="s">"MCP"</span>, <span class="s">"MV12"</span>, <span class="s">"MV13_2"</span>, <span class="s">"MV19"</span>, <span class="s">"pri-hel"</span>, <span class="s">"NA"</span>)
+<span class="f">text</span>(<span class="n">28200</span>, n + <span class="n">0.3</span>, <span class="s">"Genes"</span>, <span class="a">size</span> = <span class="n">12</span>, <span class="a">align</span> = <span class="s">"left"</span>)
+<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(types) - <span class="n">1</span>
+    yy = n - <span class="n">0.05</span> - <span class="n">0.32</span> * i
+    <span class="f">gene</span>(<span class="n">28300</span>, <span class="n">29300</span>, yy, <span class="n">1</span>, colors[types[i]])
+    <span class="f">text</span>(<span class="n">29600</span>, yy, types[i], <span class="a">size</span> = <span class="n">10</span>, <span class="a">align</span> = <span class="s">"left"</span>)
+<span class="k">end</span> <span class="k">for</span>
+<span class="f">text</span>(<span class="n">28200</span>, n - <span class="n">2.55</span>, <span class="s">"linetype"</span>, <span class="a">size</span> = <span class="n">12</span>, <span class="a">align</span> = <span class="s">"left"</span>)
+<span class="f">box_</span>(<span class="n">28300</span>, n - <span class="n">2.95</span>, <span class="n">29300</span>, n - <span class="n">2.75</span>, <span class="n">0.8</span>)
+<span class="f">text</span>(<span class="n">29600</span>, n - <span class="n">2.85</span>, <span class="s">"GC-content"</span>, <span class="a">size</span> = <span class="n">10</span>, <span class="a">align</span> = <span class="s">"left"</span>)
+
+<span class="f">savefig</span>(<span class="s">"catalog/qu_genome_synteny.svg"</span>)
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

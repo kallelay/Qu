@@ -3,26 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Builtin Index — Qu</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--qu:head-->
+<title>Builtin Index — Qu documentation</title>
+<meta name="description" content="Every function the engine will answer to, with a line saying what it does and where it is documented properly.">
+<link rel="canonical" href="https://qu.kallelay.com/docs/builtin-index.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Builtin Index — Qu documentation">
+<meta property="og:description" content="Every function the engine will answer to, with a line saying what it does and where it is documented properly.">
+<meta property="og:url" content="https://qu.kallelay.com/docs/builtin-index.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Builtin Index — Qu documentation">
+<meta name="twitter:description" content="Every function the engine will answer to, with a line saying what it does and where it is documented properly.">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Builtin Index","item":"https://qu.kallelay.com/docs/builtin-index.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Builtin Index","description":"Every function the engine will answer to, with a line saying what it does and where it is documented properly.","url":"https://qu.kallelay.com/docs/builtin-index.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<div class="topbar"><div class="wrap">
-  <a class="brand" href="../index.html">Q<span>u</span></a>
-  <nav class="topnav">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
     <a href="../learn.html">Learn</a>
-    <a href="../docs.html">Docs</a>
-    <a href="../refs.html">Refs</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
     <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">For AI agents</a>
-    <a href="../download.html">Download</a>
+    <a href="../agents.html">AI agents</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
-</div></div>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
 
 <div class="doclayout">
 <nav class="side">
@@ -92,6 +130,7 @@
 </nav>
 
 <main class="docmain">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>Builtin Index</h1>
 <nav class="onthispage"><a href="#s0">A</a><a href="#s19">B</a><a href="#s39">C</a><a href="#s59">D</a><a href="#s79">E</a><a href="#s99">F</a><a href="#s119">G</a><a href="#s140">H</a><a href="#s161">I</a><a href="#s182">J</a><a href="#s203">K</a><a href="#s224">L</a><a href="#s245">M</a><a href="#s266">N</a><a href="#s287">O</a><a href="#s308">P</a><a href="#s329">Q</a><a href="#s350">R</a><a href="#s371">S</a><a href="#s392">T</a><a href="#s413">U</a><a href="#s434">V</a><a href="#s455">W</a><a href="#s476">X</a><a href="#s497">Y</a><a href="#s518">Z</a><a href="#s539">Native modules</a><a href="#s573">Not yet described</a></nav>
 <p>Every function the engine will answer to, with a line saying what it does and where it is documented properly.</p>
@@ -1747,12 +1786,19 @@
 <h2 id="s573">Not yet described</h2>
 <p>These names are in the engine and answer to a call, but no chapter table describes them yet. The list is computed by comparing the interpreter's table against the chapters, so it is the documentation backlog rather than a statement about the language.</p>
 <p><a href="../fn/accessed_at.html"><code>accessed_at</code></a> <a href="../fn/accuracy.html"><code>accuracy</code></a> <a href="../fn/apply_edits.html"><code>apply_edits</code></a> <a href="../fn/base64_decode.html"><code>base64_decode</code></a> <a href="../fn/base64_encode.html"><code>base64_encode</code></a> <a href="../fn/bootstrap_ci.html"><code>bootstrap_ci</code></a> <a href="../fn/brier.html"><code>brier</code></a> <a href="../fn/bytes_read.html"><code>bytes_read</code></a> <a href="../fn/bytes_write.html"><code>bytes_write</code></a> <a href="../fn/casefold.html"><code>casefold</code></a> <a href="../fn/circuit_impedance.html"><code>circuit_impedance</code></a> <a href="../fn/clear_bit.html"><code>clear_bit</code></a> <a href="../fn/codepoints.html"><code>codepoints</code></a> <a href="../fn/conformal.html"><code>conformal</code></a> <a href="../fn/coverage.html"><code>coverage</code></a> <a href="../fn/created_at.html"><code>created_at</code></a> <a href="../fn/dedent.html"><code>dedent</code></a> <a href="../fn/duration.html"><code>duration</code></a> <a href="../fn/entropy.html"><code>entropy</code></a> <a href="../fn/exit.html"><code>exit</code></a> <a href="../fn/file_info.html"><code>file_info</code></a> <a href="../fn/find_hex.html"><code>find_hex</code></a> <a href="../fn/get_bit.html"><code>get_bit</code></a> <a href="../fn/hex_decode.html"><code>hex_decode</code></a> <a href="../fn/hex_encode.html"><code>hex_encode</code></a> <a href="../fn/hexdump.html"><code>hexdump</code></a> <a href="../fn/image.html"><code>image</code></a> <a href="../fn/image_regions.html"><code>image_regions</code></a> <a href="../fn/indent.html"><code>indent</code></a> <a href="../fn/invert.html"><code>invert</code></a> <a href="../fn/is_readonly.html"><code>is_readonly</code></a> <a href="../fn/json_delete.html"><code>json_delete</code></a> <a href="../fn/json_get.html"><code>json_get</code></a> <a href="../fn/json_set.html"><code>json_set</code></a> <a href="../fn/kfold.html"><code>kfold</code></a> <a href="../fn/kill.html"><code>kill</code></a> <a href="../fn/levenshtein.html"><code>levenshtein</code></a> <a href="../fn/line_at.html"><code>line_at</code></a> <a href="../fn/line_col.html"><code>line_col</code></a> <a href="../fn/line_count.html"><code>line_count</code></a> <a href="../fn/line_delete.html"><code>line_delete</code></a> <a href="../fn/line_insert.html"><code>line_insert</code></a> <a href="../fn/line_range.html"><code>line_range</code></a> <a href="../fn/line_set.html"><code>line_set</code></a> <a href="../fn/modified_at.html"><code>modified_at</code></a> <a href="../fn/nbytes.html"><code>nbytes</code></a> <a href="../fn/pad_bytes.html"><code>pad_bytes</code></a> <a href="../fn/path_absolute.html"><code>path_absolute</code></a> <a href="../fn/path_extension.html"><code>path_extension</code></a> <a href="../fn/path_join.html"><code>path_join</code></a> <a href="../fn/path_name.html"><code>path_name</code></a> <a href="../fn/path_normalize.html"><code>path_normalize</code></a> <a href="../fn/path_parent.html"><code>path_parent</code></a> <a href="../fn/path_relative_to.html"><code>path_relative_to</code></a> <a href="../fn/path_stem.html"><code>path_stem</code></a> <a href="../fn/pos_of.html"><code>pos_of</code></a> <a href="../fn/preciseTimer.html"><code>preciseTimer</code></a> <a href="../fn/printf.html"><code>printf</code></a> <a href="../fn/process_is_running.html"><code>process_is_running</code></a> <a href="../fn/process_kill.html"><code>process_kill</code></a> <a href="../fn/process_pid.html"><code>process_pid</code></a> <a href="../fn/process_poll.html"><code>process_poll</code></a> <a href="../fn/process_read.html"><code>process_read</code></a> <a href="../fn/process_read_stderr.html"><code>process_read_stderr</code></a> <a href="../fn/process_spawn.html"><code>process_spawn</code></a> <a href="../fn/process_wait.html"><code>process_wait</code></a> <a href="../fn/r2.html"><code>r2</code></a> <a href="../fn/replace_bytes.html"><code>replace_bytes</code></a> <a href="../fn/residual_acf.html"><code>residual_acf</code></a> <a href="../fn/reverse_bytes.html"><code>reverse_bytes</code></a> <a href="../fn/roc_auc.html"><code>roc_auc</code></a> <a href="../fn/sample_to_time.html"><code>sample_to_time</code></a> <a href="../fn/set_bit.html"><code>set_bit</code></a> <a href="../fn/setenv.html"><code>setenv</code></a> <a href="../fn/sha256.html"><code>sha256</code></a> <a href="../fn/similar.html"><code>similar</code></a> <a href="../fn/slice_at.html"><code>slice_at</code></a> <a href="../fn/splice.html"><code>splice</code></a> <a href="../fn/split_time.html"><code>split_time</code></a> <a href="../fn/strip_ansi.html"><code>strip_ansi</code></a> <a href="../fn/time_to_sample.html"><code>time_to_sample</code></a> <a href="../fn/timer.html"><code>timer</code></a> <a href="../fn/toggle_bit.html"><code>toggle_bit</code></a> <a href="../fn/unsetenv.html"><code>unsetenv</code></a> <a href="../fn/word_wrap.html"><code>word_wrap</code></a></p>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="stdlib-overview.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Standard Library</span></a><a class="next" href="core-math.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Core Maths &amp; Linear Algebra</span></a></nav>
 </main>
 </div>
-<footer><div class="wrap">
-  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
-  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
-<script src="../assets/site.js"></script>
+<script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
 </html>

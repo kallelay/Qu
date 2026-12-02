@@ -3,36 +3,147 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download Qu</title>
-<meta name="description" content="Builds for Windows, Linux and macOS, and how to build from source.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--qu:head-->
+<title>Download Qu — installers for Windows, macOS and Linux</title>
+<meta name="description" content="Download the Qu engine and the Qu Studio IDE: Windows installers, macOS and Linux archives, .deb packages, checksums, and how to build from source.">
+<link rel="canonical" href="https://qu.kallelay.com/download.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Download Qu — installers for Windows, macOS and Linux">
+<meta property="og:description" content="Download the Qu engine and the Qu Studio IDE: Windows installers, macOS and Linux archives, .deb packages, checksums, and how to build from source.">
+<meta property="og:url" content="https://qu.kallelay.com/download.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Download Qu — installers for Windows, macOS and Linux">
+<meta name="twitter:description" content="Download the Qu engine and the Qu Studio IDE: Windows installers, macOS and Linux archives, .deb packages, checksums, and how to build from source.">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Download","item":"https://qu.kallelay.com/download.html"}]}</script>
+<!--/qu:head-->
+
+
+
+
+
+
+
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<div class="topbar"><div class="wrap">
-  <a class="brand" href="index.html">Q<span>u</span></a>
-  <nav class="topnav">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
     <a href="learn.html">Learn</a>
     <a href="docs.html">Docs</a>
-    <a href="refs.html">Refs</a>
+    <a href="refs.html">Reference</a>
     <a href="demos.html">Demos</a>
     <a href="showcase.html">Hall of Fame</a>
     <a href="editors.html">Editors</a>
-    <a href="agents.html">For AI agents</a>
-    <a href="download.html">Download</a>
+    <a href="agents.html">AI agents</a>
     <a href="changelog.html">Changelog</a>
   </nav>
-  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
-</div></div>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+
+
 
 <header class="hero"><div class="wrap">
-  <h1>Download</h1>
-  <p class="lede">One binary, no runtime to install. Releases are built and published by
-  CI for every platform below.</p>
+  <p class="eyebrow">Release <!--rel-->0.4.15<!--/rel--></p>
+  <h1>Download Qu</h1>
+  <p class="lede">One binary, no runtime to install. Every file below is built and published
+  by the release workflow, with SHA-256 checksums alongside.</p>
 </div></header>
 
+<section class="dl" data-os-pick><div class="wrap">
+  <h2>The command-line engine</h2>
+  <p class="sub"><code>qu run</code>, <code>qu repl</code> and the rest. Pick your system; the
+  card for the one you are using comes first.</p>
+  <div class="osgrid">
+    <article class="oscard" data-os="windows">
+      <p class="yourtag" hidden>Your system</p>
+      <h3>Windows</h3>
+      <a class="btn primary dlmain" href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-windows-x86_64-setup.exe">Installer for Intel and AMD (x64)</a>
+      <p class="osnote">Installs for your user, no admin prompt, and puts <code>qu</code> on your <code>PATH</code>.</p>
+      <ul class="alts">
+        <li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-windows-arm64-setup.exe">Installer for Windows on ARM</a></li>
+        <li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-windows-x86_64.zip">x64 .zip</a> &middot; <a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-windows-arm64.zip">ARM64 .zip</a></li>
+      </ul>
+    </article>
+    <article class="oscard" data-os="macos">
+      <p class="yourtag" hidden>Your system</p>
+      <h3>macOS</h3>
+      <a class="btn primary dlmain" href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-macos-arm64.tar.gz">Apple silicon (.tar.gz)</a>
+      <p class="osnote">Unpack it and add the folder to your <code>PATH</code>. Intel Macs: use Qu Studio's universal app below, or build from source.</p>
+      <ul class="alts">
+        <li><a href="#studio">Qu Studio for macOS (.dmg)</a></li>
+      </ul>
+    </article>
+    <article class="oscard" data-os="linux">
+      <p class="yourtag" hidden>Your system</p>
+      <h3>Linux</h3>
+      <a class="btn primary dlmain" href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-linux-x86_64.deb">Debian and Ubuntu, x86-64 (.deb)</a>
+      <p class="osnote">The <code>.deb</code> installs <code>qu</code> into <code>/usr/bin</code>. The static build runs on any distribution and in minimal containers.</p>
+      <ul class="alts">
+        <li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-linux-x86_64-static.tar.gz">Any distribution, static (.tar.gz)</a></li>
+        <li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-linux-x86_64.tar.gz">x86-64 .tar.gz</a></li>
+        <li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-linux-arm64.deb">ARM64 .deb</a> &middot; <a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-0.4.15-linux-arm64.tar.gz">ARM64 .tar.gz</a></li>
+      </ul>
+    </article>
+  </div>
+  <p class="checkline">Then open a new terminal and run <code>qu --version</code>.
+  Verify a download against <a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/SHA256SUMS">SHA256SUMS</a>
+  (<a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/SHA256SUMS.sigstore.json">Sigstore signature</a>).</p>
+</div></section>
+
+<section id="studio" class="dl"><div class="wrap">
+  <h2>Qu Studio, the desktop IDE</h2>
+  <p class="sub">Editor, figures, variables and the analysis panels, with its own copy of the
+  engine inside.</p>
+  <div class="osgrid">
+    <article class="oscard">
+      <h3>Windows</h3>
+      <a class="btn primary dlmain" href="https://github.com/kallelay/Qu/releases/download/v0.4.15/Qu.Studio_0.4.15_x64-setup.exe">Qu Studio installer (x64)</a>
+      <p class="osnote">Also puts its <code>qu.exe</code> on your user <code>PATH</code>.</p>
+      <ul class="alts"><li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/Qu.Studio_0.4.15_x64_en-US.msi">.msi package</a></li></ul>
+    </article>
+    <article class="oscard">
+      <h3>macOS</h3>
+      <a class="btn primary dlmain" href="https://github.com/kallelay/Qu/releases/download/v0.4.15/Qu.Studio_0.4.15_universal.dmg">Qu Studio (.dmg, universal)</a>
+      <p class="osnote">Runs on Apple silicon and Intel Macs.</p>
+    </article>
+    <article class="oscard">
+      <h3>Linux</h3>
+      <a class="btn primary dlmain" href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-studio_0.4.15_amd64.AppImage">Qu Studio (.AppImage)</a>
+      <p class="osnote">x86-64.</p>
+      <ul class="alts"><li><a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-studio_0.4.15_amd64.deb">.deb</a> &middot; <a href="https://github.com/kallelay/Qu/releases/download/v0.4.15/qu-studio-0.4.15-1.x86_64.rpm">.rpm</a></li></ul>
+    </article>
+  </div>
+  <p class="checkline"><a href="https://github.com/kallelay/Qu/releases/latest">All files on the latest release page</a> &middot; <a href="changelog.html">What changed</a></p>
+</div></section>
+
 <section><div class="wrap">
-  <h2>Binaries</h2>
+  <h2>Every build target</h2>
   <div class="tablewrap"><table>
     <thead><tr><th>Platform</th><th class="mono">Target</th><th>Package</th></tr></thead>
     <tbody>
@@ -45,11 +156,7 @@
       <tr><td>macOS (Apple silicon)</td><td class="mono">aarch64-apple-darwin</td><td>.tar.gz</td></tr>
     </tbody>
   </table></div>
-  <p class="sub" style="margin-top:12px">There is no separate macOS Intel command-line
-  build: its CI runner was never scheduled, so it was dropped from the release matrix.
-  Intel Macs can build from source (below) or use Qu Studio's universal macOS app.</p>
-  <p style="margin-top:20px"><a class="btn primary" href="https://github.com/kallelay/Qu/releases/latest">Latest release</a>
-     <a class="btn ghost" href="changelog.html">What changed</a></p>
+  <p class="sub" style="margin-top:12px">There is no command-line build for Intel Macs. On an Intel Mac, use Qu Studio's universal app, or build Qu yourself (below).</p>
   <div class="note"><p>The Windows <code>-setup.exe</code> installs <code>qu</code> for the
   current user (no admin prompt) into <code>%LOCALAPPDATA%\Programs\Qu</code> and adds it to
   the user <code>PATH</code>. <code>/S</code> installs silently, <code>/D=&lt;folder&gt;</code>
@@ -89,40 +196,37 @@
 </div></section>
 
 <section><div class="wrap">
-  <h2>iPad and phones</h2>
-  <p class="sub">Not yet, and it is worth being specific about why rather than leaving it
-  off the list.</p>
-  <div class="cards">
-    <div><p class="eyebrow">iPadOS / iOS</p><h3>Needs an app, or a browser build</h3>
-      <p>iOS has no terminal and no subprocesses, so a command-line binary is not a thing
-      that can be installed. The routes are an app with the engine embedded, or compiling
-      the interpreter to WebAssembly and running it in Safari. The WebAssembly crate today
-      wraps only the numeric core, so neither is done.</p></div>
-    <div><p class="eyebrow">Android</p><h3>Works under Termux</h3>
-      <p>The Linux ARM64 build runs in Termux today. There is no packaged app.</p></div>
-  </div>
+  <h2>Phones and tablets</h2>
+  <p class="sub">There is no Qu build for iPhone, iPad or Android. Use a Windows, macOS or
+  Linux computer.</p>
 </div></section>
 
 <section><div class="wrap">
-  <h2>From source</h2>
-  <p class="sub">Rust stable, and nothing else. The optional GPU and deep-learning
-  backends are feature flags and off by default.</p>
-  <pre>git clone &lt;repository&gt;
-cd qu
+  <h2>Build it yourself</h2>
+  <p class="sub">You need a recent Rust toolchain (the engine is tested with Rust 1.100.0;
+  1.93 is too old). GPU support is an opt-in feature and is not part of the release builds.</p>
+  <pre>git clone https://github.com/kallelay/Qu.git
+cd Qu
 cargo build --release --manifest-path engine/Cargo.toml
 
-engine/target/release/qu run examples/hello.qu
+engine/target/release/qu run catalog/demo_hello.qu
 engine/target/release/qu repl</pre>
 </div></section>
 
-<footer><div class="wrap">
-  <div>Qu 0.4.15 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
-  <div>
-    <a href="index.html">Home</a> &nbsp; <a href="learn.html">Learn</a> &nbsp;
-    <a href="docs.html">Docs</a> &nbsp; <a href="agents.html">Agents</a> &nbsp;
-    <a href="download.html">Download</a>
-  </div>
+
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="docs/start-here.html">Start here</a></li><li><a href="docs/from-zero.html">From zero</a></li><li><a href="docs/quickstart.html">Quickstart</a></li><li><a href="docs/tour.html">Language tour</a></li><li><a href="dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="docs.html">Documentation</a></li><li><a href="refs.html">Function reference</a></li><li><a href="docs/builtin-index.html">Builtin index</a></li><li><a href="docs/stdlib-overview.html">Standard library</a></li><li><a href="docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="demos.html">Demos</a></li><li><a href="showcase.html">Hall of Fame</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="editors.html">Editors</a></li><li><a href="agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="download.html">Download</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
-<script src="assets/site.js"></script>
+<script src="assets/site.js"></script><!--/qu:foot-->
 </body>
 </html>

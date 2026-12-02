@@ -123,6 +123,8 @@ papers/*/overleaf/*.png
 # Documentation example extracts and their captured output (tools/build_docs_site.sh)
 .doc-run/
 .demo-run/
+# Home page specimen runs (tools/site/finish_site.sh)
+.site-run/
 
 # Output that documentation examples write into whatever directory they
 # are run from. The examples name bare relative paths on purpose -- a

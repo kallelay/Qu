@@ -104,18 +104,13 @@ for line in lines(src)
         inserted_note = true
         write(h, "\n")
         write(h, "> **This edition carries only what the engine implements.**\n")
-        write(h, "> The specification is written ahead of the engine on purpose, and\n")
-        write(h, "> the chapters below described work that has not been built. They\n")
-        write(h, "> are removed here rather than left to read as though they had:\n")
-        write(h, ">\n")
-        for w in WHY
-            write(h, "> - " + w + "\n")
-        end for
-        write(h, ">\n")
-        write(h, "> Coverage is measured, not asserted -- `tools/spec_coverage.qu`\n")
-        write(h, "> pulls the names each chapter's examples call and asks the engine\n")
-        write(h, "> whether it answers to them. A section reference to one of the\n")
-        write(h, "> removed chapters will not resolve in this edition.\n")
+        # The published page documents what the build delivers, so it does
+        # not list the chapters it left out; WHY above stays as the record
+        # of why each one was cut.
+        write(h, "> Chapters whose examples call names the engine does not have are\n")
+        write(h, "> left out; `tools/spec_coverage.qu` checks each chapter against the\n")
+        write(h, "> engine on every build. A section reference to a chapter that was\n")
+        write(h, "> left out does not resolve in this edition.\n")
         write(h, "\n")
     end if
 end for

@@ -653,6 +653,38 @@ function sidebar(current)
     return s + "</ul>\n</nav>\n"
 end function
 
+# Where a chapter sits (Documentation / its group), above its title.
+function crumbs(i)
+    g = groups[i]
+    glink = "<span>" + g + "</span>"
+    if g == "DSP course"
+        glink = "<a href=\"../dsp-course.html\">" + g + "</a>"
+    end if
+    return "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><a href=\"../docs.html\">Documentation</a>" +
+           "<span class=\"sep\" aria-hidden=\"true\">/</span>" + glink + "</nav>\n"
+end function
+
+# Previous and next chapter, in the sidebar's reading order.
+function pager(i)
+    s = "<nav class=\"pager\" aria-label=\"Previous and next chapter\">"
+    if i > 0
+        s = s + "<a class=\"prev\" href=\"" + names[i - 1] + ".html\" rel=\"prev\"><span class=\"dir\">&larr; Previous</span><span class=\"ttl\">" + esc(titles[i - 1]) + "</span></a>"
+    end if
+    if i < len(names) - 1
+        s = s + "<a class=\"next\" href=\"" + names[i + 1] + ".html\" rel=\"next\"><span class=\"dir\">Next &rarr;</span><span class=\"ttl\">" + esc(titles[i + 1]) + "</span></a>"
+    end if
+    return s + "</nav>\n"
+end function
+
+# The first occurrence only; `replace` would also rewrite any later one.
+function splice_first(text, needle, repl)
+    at = index_of(text, needle) ?? -1
+    if at < 0
+        return text
+    end if
+    return substr(text, 0, at) + repl + substr(text, at + len(needle), len(text) - at - len(needle))
+end function
+
 head_tpl = read_all_text("website/assets/doc-head.html")
 foot_tpl = read_all_text("website/assets/doc-foot.html")
 
@@ -672,7 +704,8 @@ for i in 0 to len(srcs) - 1
     page = replace(head_tpl, "@@TITLE@@", titles[i])
     page = replace(page, "@@SIDEBAR@@", sidebar(names[i]))
     page = replace(page, "@@TOC@@", r.toc)
-    page = page + r.html + foot_tpl
+    page = splice_first(page, "<h1>", crumbs(i) + "<h1>")
+    page = page + r.html + pager(i) + foot_tpl
     h = fopen(OUT + "/" + names[i] + ".html", "w")
     write(h, page)
     close(h)
@@ -700,14 +733,15 @@ MARK_B = "<!-- PAGES:END -->"
 
 function index_block()
     out = MARK_A + "\n"
-    for g in ("Getting started", "Standard library", "Reference")
+    # The DSP course has its own index page (dsp-course.html), so it is
+    # linked from there rather than listed chapter by chapter here.
+    for g in ("Getting started", "Standard library", "Performance", "Reference")
         out = out + "<section><div class=\"wrap\">\n  <h2>" + g + "</h2>\n"
-        out = out + "  <div class=\"cards\">\n"
+        out = out + "  <div class=\"cards doccards\">\n"
         for i in 0 to len(names) - 1
             if groups[i] == g
-                out = out + "    <div><h3>" + esc(titles[i]) + "</h3>\n"
-                out = out + "      <p style=\"margin-top:10px\"><a href=\"docs/"
-                out = out + names[i] + ".html\">Open &rarr;</a></p></div>\n"
+                out = out + "    <a href=\"docs/" + names[i] + ".html\"><h3>" + esc(titles[i]) + "</h3>"
+                out = out + "<p class=\"go\">Open &rarr;</p></a>\n"
             end if
         end for
         out = out + "  </div>\n</div></section>\n"

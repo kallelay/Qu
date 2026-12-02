@@ -1,0 +1,155 @@
+/* Home page. The opening sits on an oscilloscope graticule (ten major
+   divisions, five minor per major, the way a scope screen is ruled); below
+   it, the bench: a real program, what it printed, and the figure it drew,
+   mounted like a figure in a paper. Tokens come from site.css. */
+
+.homehero {
+  position: relative; padding: 72px 0 64px; border-bottom: 1px solid var(--rule);
+  background-color: var(--ground);
+  background-image:
+    linear-gradient(var(--grat-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grat-major) 1px, transparent 1px),
+    linear-gradient(var(--grat) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grat) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: center -1px, center -1px, center -1px, center -1px;
+}
+.homehero::after {
+  /* the graticule fades out under the bench, so the plate reads as the subject */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0, transparent 40%, var(--ground) 92%);
+}
+.homehero > .wrap { position: relative; z-index: 1; }
+.intro { margin-bottom: 44px; }
+.intro .eyebrow { color: var(--accent-ink); }
+.homehero h1 {
+  font-family: var(--serif); font-weight: 600;
+  font-size: clamp(36px, 6vw, 66px); line-height: 1.04;
+  letter-spacing: -.025em; margin: 0 0 20px; max-width: 17ch; text-wrap: balance;
+}
+.homehero .lede { font-size: clamp(18px, 2.1vw, 21px); max-width: 62ch; color: var(--muted); }
+.platforms { margin: 18px 0 0; font-size: 13.5px; color: var(--faint); }
+
+/* ── the bench ───────────────────────────────────────────────────── */
+.bench {
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 14px;
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.benchbar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between;
+  padding: 0 16px 0 8px; border-bottom: 1px solid var(--rule); background: var(--sunk);
+}
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs [role="tab"] {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  font: 500 13.5px var(--mono); color: var(--muted);
+  padding: 13px 14px 11px; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tabs [role="tab"]:hover { color: var(--ink); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); background: var(--panel); }
+.benchnote { margin: 0; padding: 8px 0; font-size: 12.5px; color: var(--faint); }
+
+.pane { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+.js .pane:not(.on) { display: none; }
+.pane + .pane { border-top: 1px solid var(--rule); }
+.js .pane + .pane { border-top: 0; }
+.src { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--rule); }
+.src pre.code {
+  border: 0; border-radius: 0; background: var(--panel); flex: 1;
+  padding: 20px 22px; font-size: 12.8px; line-height: 1.65;
+}
+.src .codewrap { flex: 1; display: flex; }
+.src .codewrap > pre { flex: 1; }
+.printed { border-top: 1px dashed var(--rule); padding: 12px 22px 16px; background: var(--sunk); }
+.printed pre { background: none; border: 0; padding: 0; font-size: 12.5px; color: var(--ink); border-radius: 0; }
+.plate {
+  margin: 0; border: 0; border-radius: 0; padding: 22px 24px 18px;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0;
+}
+.figsvg svg { display: block; width: 100%; height: auto; }
+.plate figcaption { font-family: var(--serif); font-size: 14.5px; line-height: 1.5; color: #4d5665; max-width: 62ch; }
+.fignum { font-weight: 600; color: #10141b; margin-right: 6px; }
+
+@media (max-width: 900px) {
+  .pane { grid-template-columns: minmax(0, 1fr); }
+  .src { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .benchnote { display: none; }
+}
+@media (max-width: 600px) {
+  .homehero { padding: 40px 0 40px; background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px; }
+  .intro { margin-bottom: 28px; }
+  .bench { border-radius: 10px; }
+  .src pre.code { padding: 16px; font-size: 12.5px; }
+  .printed { padding: 10px 16px 14px; }
+  .plate { padding: 14px 12px; }
+  .homehero .cta .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* The one orchestrated moment: the trace of the open figure draws in, like
+   a scope sweep. Only when motion is welcome; the figure is complete at
+   rest without it. */
+@media (prefers-reduced-motion: no-preference) {
+  .pane.on .figsvg polyline.sweep { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sweep 1.4s cubic-bezier(.4, 0, .2, 1) .15s forwards; }
+  @keyframes sweep { to { stroke-dashoffset: 0; } }
+}
+
+/* ── domains ─────────────────────────────────────────────────────── */
+.domaingrid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px;
+  background: var(--rule); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden;
+}
+.domaingrid article { background: var(--panel); padding: 24px 24px 22px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.domaingrid h3 { margin: 4px 0 0; font-size: 18px; font-family: var(--serif); }
+.domaingrid h3 a { color: var(--ink); text-decoration: none; }
+.domaingrid h3 a:hover { color: var(--accent-ink); text-decoration: underline; }
+.domaingrid p { margin: 0; color: var(--muted); font-size: 14.5px; }
+.glyph { width: 64px; height: 32px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto !important; padding-top: 8px; }
+.fns a {
+  font: 500 12.5px var(--mono); color: var(--accent-ink); text-decoration: none;
+  padding: 2px 8px; border-radius: 5px; background: var(--accent-wash);
+}
+.fns a:hover { text-decoration: underline; }
+.morelinks { margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; font-weight: 500; }
+.linkbtn { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+@media (max-width: 960px) { .domaingrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .domaingrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Qu Studio ───────────────────────────────────────────────────── */
+.studiogrid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 48px; align-items: center; }
+.shot { margin: 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); background: #1b1b1f; }
+/* the capture's first rows show the desktop behind the window; crop them */
+.shot img { display: block; width: 100%; height: auto; margin-top: -1.2%; }
+@media (max-width: 900px) { .studiogrid { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+
+/* ── benchmarks ──────────────────────────────────────────────────── */
+.ratios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ratio { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: 20px 22px; }
+.ratio .vs { margin: 0; font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.ratio .val { margin: 6px 0 4px; font: 600 40px/1.1 var(--mono); letter-spacing: -.02em; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.ratio .val.loss { color: var(--warm); }
+.ratio .note-s { margin: 0; font-size: 14px; color: var(--muted); }
+.tabletitle { margin: 48px 0 14px; font-family: var(--serif); font-size: 21px; }
+@media (max-width: 760px) { .ratios { grid-template-columns: minmax(0, 1fr); } .ratio .val { font-size: 34px; } }
+
+/* ── ways in ─────────────────────────────────────────────────────── */
+.ways h2 { margin-bottom: 24px; }
+.waygrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.way {
+  display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: var(--radius);
+  border: 1px solid var(--rule); background: var(--panel); color: var(--ink); text-decoration: none;
+  transition: border-color .2s var(--ease), transform .2s var(--ease);
+}
+.way:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-2px); }
+.way .eyebrow { margin: 0; }
+.way strong { font-family: var(--serif); font-size: 20px; font-weight: 600; }
+.way span:last-child { color: var(--muted); font-size: 14.5px; }
+.way:first-child { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.way:first-child .eyebrow, .way:first-child span:last-child { color: var(--on-accent); opacity: .85; }
+@media (max-width: 960px) { .waygrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .waygrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── 404 ─────────────────────────────────────────────────────────── */
+.nf { padding: 96px 0 120px; }
+.nf h1 { font-family: var(--serif); font-size: clamp(36px, 6vw, 60px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 16px; }
+.tablenote { margin: 12px 0 0; font-size: 14px; }

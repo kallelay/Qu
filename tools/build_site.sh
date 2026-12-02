@@ -41,3 +41,14 @@ bash tools/build_demos.sh
 bash tools/build_function_pages.sh
 "$QU" run tools/gen_refs.qu
 "$QU" run tools/gen_changelog_page.qu
+
+# Next to last, because it finishes what every step above wrote: one head, header
+# and footer on every page, the home page specimens, the release on the
+# Download page, sitemap.xml, robots.txt, the search index and 404.html.
+# SITE_URL (default https://qu.kallelay.com/) drives every absolute URL.
+bash tools/site/finish_site.sh
+
+# And the very last: the engine version into every footer and the home
+# page note, and llms.txt onto the site. tools/make_public.sh refuses to
+# publish pages whose footer disagrees with engine/Cargo.toml.
+"$QU" run tools/stamp_site.qu < /dev/null

@@ -9,27 +9,10 @@ Date: August 2026
 Status: Specification first; engine later
 
 > **This edition carries only what the engine implements.**
-> The specification is written ahead of the engine on purpose, and
-> the chapters below described work that has not been built. They
-> are removed here rather than left to read as though they had:
->
-> - 45. Intuitive Model Building — 35%: `resnet`, `vgg`, `bert`, `gpt`, `gan`, `vae`, `unet` and the rest of the model zoo do not exist.
-> - 46. Design Wishes: What the Community Asks For — 33%, and wishes by its own title.
-> - 48. Impedance Spectroscopy and Equivalent-Circuit Modeling — 15%: `read_eis`, `circuit`, `drt`, `validate_kk` are absent. The regularized Kramers-Kronig check that IS built is documented in the standard library, not here.
-> - 49. Further Inspirations: Scheduling, Stencils, Distribution — 11%: `tile`, `vectorize`, `stencil`, `distributed`, `compose`.
-> - 50. Operating System, Files, and Communication — 31%: `seek`, `tell`, `watch`, `udp`, `glob`, `mkdir`, `exists`.
-> - 51. 3D Graphics, Meshes, and Scenes — 19%: `mesh`, `sphere`, `light`, `camera`, `isosurface`, `volume`, `streamlines`.
-> - 52. Simulation and Physics — 29%: `solve_ode`, `laplacian`, `netlist`, `ac_sweep`, `transient`.
-> - 53. Objects, Classes, and Structured Control — 30%: `new`, and the class syntax around it.
-> - 54. Distributed Execution — 22%: `worker`, `cluster`, `discover`, `remote`.
-> - 55. Reliability and Mission-Critical Monitoring — 17%: `watchdog`, `redundant`, `vote`, `escalate_if`.
-> - 56. 3D Modeling, Spatial Audio, and Real-Time Physics — 6%: `csg`, `sphere`, `extrude`, `revolve`, `pbr`, `scene3d`, `spatialize`, `raycast`. Nothing in the chapter runs.
-> - 59. Algorithm Testing, Sandboxes, Testbenches — 18%: `test`, `bench`, `sandbox`, `assert_close` are syntax the parser does not have.
->
-> Coverage is measured, not asserted -- `tools/spec_coverage.qu`
-> pulls the names each chapter's examples call and asks the engine
-> whether it answers to them. A section reference to one of the
-> removed chapters will not resolve in this edition.
+> Chapters whose examples call names the engine does not have are
+> left out; `tools/spec_coverage.qu` checks each chapter against the
+> engine on every build. A section reference to a chapter that was
+> left out does not resolve in this edition.
 
 
 > **What changed in 0.12.1 — circuit simulation syntax.** §52.3 adopts a

@@ -1,92 +1,140 @@
-/* Documentation pages: a sidebar, a column of readable text, and an
-   on-this-page rail. Everything else comes from site.css. */
+/* Documentation pages: a chapter sidebar, a column of readable text, and
+   an on-this-page rail (added by site.js on wide screens). Everything else
+   comes from site.css. */
 
 .doclayout {
-  max-width: 1400px; margin: 0 auto;
-  display: grid; grid-template-columns: 250px minmax(0, 1fr);
+  max-width: 1440px; margin: 0 auto;
+  display: grid; grid-template-columns: 264px minmax(0, 1fr);
   gap: 0 48px; align-items: start;
 }
+.doclayout.has-toc { grid-template-columns: 264px minmax(0, 1fr) 220px; }
+@media (max-width: 1280px) { .doclayout.has-toc { grid-template-columns: 264px minmax(0, 1fr); } .doctoc { display: none; } }
 
 /* ── sidebar ──────────────────────────────────────────────────────── */
 .side {
-  position: sticky; top: 60px; align-self: start;
-  max-height: calc(100vh - 60px); overflow-y: auto;
-  padding: 32px 0 48px 24px; border-right: 1px solid var(--rule);
-  font-size: 14px;
+  position: sticky; top: calc(var(--bar-h) + env(safe-area-inset-top, 0px)); align-self: start;
+  max-height: calc(100vh - var(--bar-h)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 28px 0 48px max(20px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--rule);
+  font-size: 14px; scrollbar-width: thin;
 }
 .sidegroup {
-  font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; font-weight: 500;
   text-transform: uppercase; color: var(--faint);
-  margin: 26px 0 8px; padding-right: 24px;
+  margin: 24px 0 6px; padding: 0 20px 0 12px;
 }
 .sidegroup:first-child { margin-top: 0; }
 .side ul { list-style: none; margin: 0; padding: 0; }
 .side li { margin: 0; }
 .side a {
-  display: block; padding: 5px 24px 5px 12px; color: var(--muted);
+  display: block; padding: 5px 20px 5px 12px; color: var(--muted);
   text-decoration: none; border-left: 2px solid transparent;
   line-height: 1.4; transition: color .2s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
 }
 .side a:hover { color: var(--ink); background: var(--rule-soft); text-decoration: none; }
 .side a.here {
-  color: var(--accent); border-left-color: var(--accent); font-weight: 500;
-  background: var(--rule-soft);
+  color: var(--accent-ink); border-left-color: var(--accent); font-weight: 600;
+  background: var(--accent-wash);
 }
+.sidetoggle { display: none; }
+
+/* ── on this page rail ────────────────────────────────────────────── */
+.doctoc {
+  position: sticky; top: calc(var(--bar-h) + env(safe-area-inset-top, 0px)); align-self: start;
+  max-height: calc(100vh - var(--bar-h)); overflow-y: auto; padding: 40px 20px 40px 0; font-size: 13px;
+}
+.doctoc-h { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
+.doctoc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule); }
+.doctoc li a {
+  display: block; padding: 4px 0 4px 12px; margin-left: -1px; color: var(--muted);
+  text-decoration: none; border-left: 2px solid transparent; line-height: 1.4;
+}
+.doctoc li a:hover { color: var(--ink); }
+.doctoc li a[aria-current] { color: var(--accent-ink); border-left-color: var(--accent); }
+.doctoc .totop { display: inline-block; margin-top: 14px; color: var(--faint); font-size: 12.5px; text-decoration: none; }
+.doctoc .totop:hover { color: var(--ink); }
 
 /* ── the text column ──────────────────────────────────────────────── */
-.docmain { padding: 40px 32px 96px 0; min-width: 0; max-width: 78ch; }
+.docmain { padding: 36px 0 80px; min-width: 0; max-width: 80ch; font-size: 16.5px; line-height: 1.7; }
+.crumbs { font-size: 13px; color: var(--faint); margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--accent-ink); text-decoration: underline; }
+.crumbs .sep { color: var(--faint); }
 .docmain h1 {
-  font-family: var(--serif); font-weight: 600; font-size: 38px;
-  letter-spacing: -.018em; line-height: 1.12; margin: 0 0 6px;
-  text-wrap: balance;
+  font-family: var(--serif); font-weight: 600; font-size: clamp(32px, 4vw, 42px);
+  letter-spacing: -.018em; line-height: 1.12; margin: 0 0 14px;
+  text-wrap: balance; overflow-wrap: anywhere;
 }
 .docmain h2 {
-  font-family: var(--serif); font-weight: 600; font-size: 25px;
-  letter-spacing: -.01em; margin: 48px 0 12px;
-  padding-top: 20px; border-top: 1px solid var(--rule-soft);
+  font-family: var(--serif); font-weight: 600; font-size: clamp(23px, 2.6vw, 27px);
+  letter-spacing: -.01em; margin: 52px 0 14px;
+  padding-top: 22px; border-top: 1px solid var(--rule-soft);
   scroll-margin-top: 80px; text-wrap: balance;
 }
-.docmain h3 { font-size: 17px; font-weight: 600; margin: 30px 0 8px; }
-.docmain h4 { font-size: 15px; font-weight: 600; margin: 22px 0 6px; color: var(--muted); }
+.docmain h3 { font-size: 18px; font-weight: 600; margin: 32px 0 8px; scroll-margin-top: 80px; }
+.docmain h4 { font-size: 15.5px; font-weight: 600; margin: 24px 0 6px; color: var(--muted); }
 .docmain p { margin: 0 0 16px; }
-.docmain ul { margin: 0 0 16px; padding-left: 22px; }
+.docmain ul, .docmain ol { margin: 0 0 16px; padding-left: 22px; }
 .docmain li { margin: 0 0 7px; }
+.docmain li::marker { color: var(--faint); }
 .docmain hr { border: none; border-top: 1px solid var(--rule); margin: 36px 0; }
+.docmain strong { font-weight: 600; }
 
-.docmain pre {
-  margin: 0 0 20px; font-size: 13px; line-height: 1.62;
-  border-left: 3px solid var(--rule);
-}
+.docmain pre { margin: 0 0 20px; font-size: 13px; line-height: 1.62; }
 .docmain pre code { background: none; padding: 0; font-size: inherit; }
-/* An example carries its own bottom margin so the code and the output it
-   produced stay welded together; the left rule turns accent for a block
-   the build actually ran. */
-.docmain .example > pre { margin: 0; }
-.docmain .example.hasout > pre { border-left-color: var(--accent-2); }
-.docmain .example .out pre { margin: 0; border-left: none; font-size: 12.5px; }
-.docmain table { margin-bottom: 20px; }
+.docmain .codewrap { margin: 0 0 20px; }
+.docmain .codewrap > pre { margin: 0; }
+.docmain .example .codewrap { margin: 0; }
+.docmain .example > pre, .docmain .example > .codewrap > pre { margin: 0; }
+.docmain .example .out pre { margin: 0; font-size: 12.5px; }
+.docmain .example.norun > pre, .docmain .example.norun > .codewrap > pre { border-style: dashed; }
+.docmain table { margin-bottom: 0; font-size: 14.5px; }
+.docmain .tablewrap { margin: 0 0 22px; }
 
-/* ── on this page ─────────────────────────────────────────────────── */
+/* ── on this page (inline, for narrower screens) ──────────────────── */
 .onthispage {
   display: flex; flex-wrap: wrap; gap: 6px 18px;
-  margin: 0 0 40px; padding: 0 0 20px;
+  margin: 0 0 36px; padding: 0 0 18px;
   border-bottom: 1px solid var(--rule);
   font-size: 13.5px;
 }
 .onthispage a { color: var(--muted); text-decoration: none; transition: color .2s var(--ease); }
-.onthispage a:hover { color: var(--accent); }
+.onthispage a:hover { color: var(--accent-ink); }
 .onthispage:empty { display: none; }
+@media (min-width: 1281px) { .has-toc .onthispage { display: none; } }
+
+/* ── previous / next ──────────────────────────────────────────────── */
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 56px 0 0; padding-top: 24px; border-top: 1px solid var(--rule); }
+.pager a {
+  display: block; padding: 14px 18px; border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--panel); text-decoration: none; color: var(--ink); min-width: 0;
+  transition: border-color .2s var(--ease);
+}
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager .dir { display: block; font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-bottom: 2px; }
+.pager .ttl { font-family: var(--serif); font-weight: 600; font-size: 17px; }
+.pager .next { text-align: right; grid-column: 2; }
+@media (max-width: 600px) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
 
 @media (max-width: 980px) {
-  .doclayout { grid-template-columns: 1fr; gap: 0; }
+  .doclayout, .doclayout.has-toc { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .side {
     position: static; max-height: none; border-right: none;
-    border-bottom: 1px solid var(--rule); padding: 20px 24px;
+    border-bottom: 1px solid var(--rule); padding: 8px 16px 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
   }
-  .side ul { display: flex; flex-wrap: wrap; gap: 0 4px; }
-  .side a { padding: 4px 10px; border-left: none; border-radius: 4px; }
-  .side a.here { border-left: none; }
-  .docmain { padding: 28px 24px 64px; max-width: none; }
+  .js .side { display: none; }
+  .js .side.open { display: block; }
+  .sidetoggle {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 12px max(16px, env(safe-area-inset-left, 0px)); background: var(--panel);
+    border: 0; border-bottom: 1px solid var(--rule); color: var(--ink); cursor: pointer;
+    font: 600 14px var(--sans); text-align: left;
+  }
+  .sidetoggle .cur { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sidetoggle::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(45deg); transition: transform .2s var(--ease); flex: none; }
+  .sidetoggle[aria-expanded="true"]::after { transform: rotate(-135deg); }
+  .side ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+  .docmain { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); max-width: none; }
 }
 
 /* ── a page per builtin (website/fn/<name>.html) ─────────────────────── */
@@ -94,41 +142,42 @@
    -- without this, the 250px sidebar column from the rule above stayed
    reserved and empty, and .docmain's own 78ch cap left the rest of the
    1400px layout as dead space beside a hard-left column of text. */
-.doclayout:not(:has(.side)) { grid-template-columns: minmax(0, 1fr); }
+.doclayout:not(:has(.side)) { grid-template-columns: minmax(0, 1fr); max-width: 1120px; }
 .doclayout:not(:has(.side)) .docmain {
-  padding: 40px 32px 96px; max-width: 78ch; margin: 0 auto;
+  padding: 36px max(24px, env(safe-area-inset-right, 0px)) 88px max(24px, env(safe-area-inset-left, 0px));
+  max-width: none; width: 100%;
 }
+.doclayout > .docmain:first-child { grid-column: 1 / -1; }
+.doclayout:not(:has(.side)) .docmain > p,
+.doclayout:not(:has(.side)) .docmain > ul { max-width: 76ch; }
 
 /* ── a reference table is not prose ──────────────────────────────────────
-   `.docmain` is capped at a 78ch measure because that is what makes a
-   PARAGRAPH readable. A three-column reference table is not a paragraph:
-   at 78ch its Description column came out about 170px wide, wrapping
-   every three or four words, and the table STILL overflowed its own
-   scroller -- while the width the grid had already reserved sat empty to
-   the right of it. So the cap belongs on the running text, and the tables
-   and examples get the column the layout is holding for them. */
+   The running text keeps a readable measure; tables and examples get the
+   whole column the layout is holding for them. */
 .doclayout .side ~ .docmain { max-width: none; }
 .doclayout .side ~ .docmain > p,
 .doclayout .side ~ .docmain > ul,
 .doclayout .side ~ .docmain > ol,
 .doclayout .side ~ .docmain > blockquote,
-.doclayout .side ~ .docmain > .onthispage { max-width: 78ch; }
+.doclayout .side ~ .docmain > .onthispage { max-width: 76ch; }
+.doclayout .side ~ .docmain > .example,
+.doclayout .side ~ .docmain > .codewrap,
+.doclayout .side ~ .docmain > pre { max-width: 100ch; }
 
-.docmain .fnback { font-size: 12.5px; color: var(--faint); margin: -10px 0 22px; }
+.docmain .fnback { font-size: 13px; color: var(--faint); margin: -4px 0 18px; }
+.docmain .fnback a { color: var(--muted); }
 .docmain .fnsig {
-  font-family: var(--mono); font-size: 14px; margin: 0 0 14px;
-  padding: 10px 14px; background: var(--rule-soft);
-  border-left: 3px solid var(--accent); overflow-x: auto;
+  font-family: var(--mono); font-size: 15px; margin: 0 0 12px;
+  padding: 14px 18px; background: var(--panel); border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent); overflow-x: auto; border-radius: var(--radius);
 }
-.docmain .fndesc { font-size: 16px; margin: 0 0 26px; }
-.docmain .fnnote { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+.docmain .fnsig code { background: none; padding: 0; font-size: inherit; color: var(--tok-fn); }
+.docmain .fndesc { font-size: 16.5px; margin: 0 0 26px; }
+.docmain .fnnote { font-size: 13.5px; color: var(--muted); margin: 0 0 16px; }
 .docmain .fnfrom {
-  font-size: 12px; color: var(--faint); margin: -14px 0 26px; text-align: right;
+  font-size: 12.5px; color: var(--faint); margin: 6px 0 26px; text-align: right;
 }
-
-/* A function page has no chapter sidebar, so the grid's first column would
-   otherwise squeeze the prose into 250px. Let it span both. */
-.doclayout > .docmain:first-child { grid-column: 1 / -1; padding-left: 32px; }
+.docmain .fnfrom a { color: var(--muted); }
 
 /* ── overload tabs: scalar / vector / matrix / ... , C#-doc style ────────
    Pure CSS, no JS: a hidden radio per case, `:nth-of-type` pairs each one
@@ -216,8 +265,10 @@
   display: block;
 }
 
-/* A grid item centred with auto margins is sized to its content, so a wide
-   table pushed the whole page past the edge of a phone. */
-.docmain { box-sizing: border-box; width: 100%; min-width: 0; }
-@media (max-width: 980px) { .doclayout { grid-template-columns: minmax(0, 1fr); } }
-.docmain p code, .docmain li code { overflow-wrap: anywhere; }
+/* The first row of an overload table is its header (the generator writes
+   it as an ordinary row); on a phone the table scrolls inside its frame. */
+.iotable { min-width: 680px; }
+.iotable tr:first-child td {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--faint); border-bottom: 1px solid var(--rule); padding-top: 10px; padding-bottom: 10px;
+}
