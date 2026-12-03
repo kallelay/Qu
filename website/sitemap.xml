@@ -867,6 +867,7 @@
   <url><loc>https://qu.kallelay.com/fn/lms_init.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ln.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/load_figure.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_image.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_library.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_model.html</loc></url>
@@ -1078,6 +1079,7 @@
   <url><loc>https://qu.kallelay.com/fn/pdf.extract_text.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.fill_form.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.find_text.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/pdf.fix_field_names.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.fonts.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.form_fields.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.from_images.html</loc></url>
