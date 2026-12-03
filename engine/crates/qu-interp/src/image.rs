@@ -38,7 +38,8 @@
 
 /// A raster image: row-major RGB, 8 bits per channel. See the module doc for
 /// the full pixel-format rationale.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Image {
     pub width: usize,
     pub height: usize,

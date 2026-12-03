@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>resample_to — Qu function reference</title>
-<meta name="description" content="resample_to(signal, new_fs) in the Qu programming language. signal: a length-N Signal (must carry a known Fs); new_fs: a number (Hz), the target sample rate.">
-<link rel="canonical" href="https://qu.kallelay.com/fn/resample_to.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="resample_to — Qu function reference">
-<meta property="og:description" content="resample_to(signal, new_fs) in the Qu programming language. signal: a length-N Signal (must carry a known Fs); new_fs: a number (Hz), the target sample rate.">
-<meta property="og:url" content="https://qu.kallelay.com/fn/resample_to.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="resample_to — Qu function reference">
-<meta name="twitter:description" content="resample_to(signal, new_fs) in the Qu programming language. signal: a length-N Signal (must carry a known Fs); new_fs: a number (Hz), the target sample rate.">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"resample_to","item":"https://qu.kallelay.com/fn/resample_to.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"resample_to","description":"resample_to(signal, new_fs) in the Qu programming language. signal: a length-N Signal (must carry a known Fs); new_fs: a number (Hz), the target sample rate.","url":"https://qu.kallelay.com/fn/resample_to.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>resample_to — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
     <a href="../docs.html">Docs</a>
-    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 
@@ -82,28 +44,16 @@
 </td><td>Returns a new <code>Signal</code> at <code>Fs=new_fs</code>, whose length is whatever it takes to span the *same* start/end time as the input (generally not N). Real resampling, not a relabel: evaluates the signal's own piecewise-linear waveform (through its samples at their original instants <code>i/Fs</code>, via the same kernel <code>interp1</code>'s <code>"linear"</code> method uses) at the new instants <code>j/new_fs</code> — e.g. a 4-sample, 1 Hz ramp <code>[0,10,20,30]</code> (spanning t=0..3s) resampled to 2 Hz becomes the 7-sample <code>[0,5,10,15,20,25,30]</code>, still spanning t=0..3s — never a same-length signal with <code>Fs</code> merely swapped out (which would silently misstate the recorded duration). <code>signal.resample_to(new_fs)</code> also works, via the generic method-chain sugar. Wrap a plain vector first with <code>signal(data, Fs)</code> if it isn't already a <code>Signal</code>. <strong>Anti-aliased on the way down, and this changed the numbers (v0.3.0).</strong> When <code>new_fs &lt; fs</code> the samples now pass through a lowpass at the new Nyquist (<code>new_fs/2</code>, order 60, designed and applied at the original rate) before the grid change; before v0.3.0 they did not, so anything above the new Nyquist folded back into the band and came out as a plausible-looking tone that was never recorded. The filter is causal, so the result is <strong>delayed by its group delay, </strong><code>30/fs</code> seconds<strong> (order/2 = 30 input samples), and the first and last ~30 samples are filter transient. The order is reduced automatically for inputs shorter than 61 samples, and no filter is applied below 5 samples. Upsampling (</strong><code>new_fs &gt;= fs</code>) cannot alias and is untouched — same values, no filter, no delay. To opt out of anti-aliasing entirely, interpolate onto the new grid yourself with <code>interp1</code> and accept the aliasing.</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>x = <span class="f">signal</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>])
-<span class="f">print</span>(x)
-<span class="f">print</span>(x.<span class="f">resample_to</span>(<span class="n">2</span>))
-</code></pre>
-</div><p class="fnfrom">from <a href="../docs/tour.html">tour</a></p>
+<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/signal-processing.html">Signal processing</a> chapter is where one belongs.</p>
 <h2>How it works</h2>
 <p><code>resample_to(signal, new_fs)</code> — REAL resampling, not a relabel: evaluates the original signal's implied continuous waveform (piecewise-linear through its own samples at their original sample instants <code>i/Fs</code>) at the new sample instants <code>j/new_fs</code>, via the same linear-interpolation kernel <code>interp1</code> already uses (<code>interp1_linear</code>) — reused rather than reimplemented. The new signal spans the SAME start/end time as the original (<code>t=0</code> to <code>t=(n-1)/Fs</code>), just resampled onto a different-density grid — e.g. a 4-sample signal at 1 Hz (<code>[0,10,20,30]</code>, spanning t=0..3s) resampled to 2 Hz becomes the 7-sample <code>[0,5,10,15,20,25,30]</code> spanning the same t=0..3s, not a 4-sample signal relabeled to claim 2 Hz (which would silently claim a 1.5s duration for data that was actually recorded over 3s). Functional/pure like every other Qu builtin (no in-place <code>Fs</code> mutation exists to abuse here anyway — <code>expr.field = value</code> doesn't parse). <strong>Anti-aliased on the way DOWN (behavior change, 2026-09-19).</strong> Until this change <code>resample_to</code> was the linear interpolation below and nothing else, which is correct for upsampling and silently WRONG for downsampling: evaluating a waveform on a sparser grid folds everything above the new Nyquist back into the band as alias, and the returned signal looks perfectly plausible while containing tones that were never in the input. So when <code>new_fs &lt; fs</code> the samples now go through a lowpass at the new Nyquist (<code>new_fs/2</code>, designed and applied at the ORIGINAL rate) before being interpolated onto the new grid — <code>multirate_lowpass</code>, the same <code>fir1</code>+<code>sosfilt</code> pair the <code>upsample</code>/<code>downsample</code>/<code>resample_int</code> family uses. <strong>This changes the numbers existing downsampling callers get, by design</strong> (QuMaster's ruling: correct beats silently aliased). Two specific differences, neither hidden: 1. The result is delayed by the filter's group delay, <code>order/2</code> samples at the ORIGINAL rate — the filter is causal, exactly as <code>sosfilt</code> is. With the default order 60 that is 30 input samples, i.e. <code>30/fs</code> seconds. Nothing here compensates it; if you need the old sample-for-sample time alignment, drop the first <code>30/fs</code> seconds yourself, or use <code>interp1</code> directly to opt out of anti-aliasing entirely and accept the aliasing that comes with it. 2. The first and last ~<code>order/2</code> samples are filter startup/ run-out transient rather than signal. The order is reduced for short inputs (<code>multirate_effective_ order</code>) and filtering is skipped entirely below 5 samples, where no filter of useful length exists. Upsampling (<code>new_fs &gt;= fs</code>) is untouched — it cannot alias, so it gets no filter, no delay and byte-identical results to before.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

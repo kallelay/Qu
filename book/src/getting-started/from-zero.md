@@ -30,7 +30,8 @@ t  = (0 to 999) / fs    # a range, divided elementwise -> a vector
 print("{len(t)} samples covering {max(t):.3f} s")
 ```
 
-`0 to 999` is a range, inclusive at both ends. Dividing it by a number
+`0 to 999` is a range, inclusive at both ends (`0:999` is the short
+spelling, and `0:2:10` adds a step: start, step, stop). Dividing it by a number
 divides every element. `{...}` inside a string interpolates, and `:.3f`
 formats — the same spelling as most languages you already know.
 

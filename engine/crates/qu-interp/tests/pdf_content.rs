@@ -197,6 +197,7 @@ fn the_sandbox_refuses_out_and_creates_no_file() {
         format!("pdf.encrypt(\"{p}\", \"pw\", out = \"{q}\")"),
         format!("pdf.decrypt(\"{p}\", \"pw\", out = \"{q}\")"),
         format!("pdf.fill_form(\"{p}\", {{a = \"b\"}}, out = \"{q}\")"),
+        format!("pdf.fix_field_names(\"{p}\", out = \"{q}\")"),
         format!("pdf.add_annotation(\"{p}\", 1, type = \"Square\", rect = [1, 1, 9, 9], out = \"{q}\")"),
         format!("pdf.add_attachment(\"{p}\", \"a.txt\", \"{p}\", out = \"{q}\")"),
         format!("pdf.add_bookmark(\"{p}\", \"t\", 1, out = \"{q}\")"),
@@ -465,5 +466,100 @@ fn failure(src: &str) -> String {
     match Interp::new().run(src) {
         Err(e) => e.to_string(),
         Ok(_) => panic!("expected an error from:\n{src}"),
+    }
+}
+
+/// Five top-level text fields that are their own widgets: one `SurName` and
+/// four `GivenName`, each with a label directly above its box.
+fn make_duplicate_form(name: &str) -> String {
+    let path = tmp(name);
+    let mut doc = Document::with_version("1.5");
+    let (pages_id, page_id) = (doc.new_object_id(), doc.new_object_id());
+    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+    let names = ["SurName", "GivenName", "GivenName", "GivenName", "GivenName"];
+    let labels = ["Your PIN * :", "Paper ID * :", "Presentation mode * :", "Presenters PIN * :", "Your status * :"];
+    let mut fields: Vec<Object> = Vec::new();
+    let mut text = String::new();
+    for i in 0..5 {
+        let y = 700 - 100 * i as i64;
+        text += &format!("BT /F1 11 Tf 40 {} Td ({}) Tj ET\n", y + 16, labels[i]);
+        let w = doc.add_object(dictionary! {
+            "Type" => "Annot", "Subtype" => "Widget", "FT" => "Tx", "T" => Object::string_literal(names[i]),
+            "Rect" => vec![40.into(), y.into(), 200.into(), (y + 13).into()],
+        });
+        fields.push(w.into());
+    }
+    let c = doc.add_object(Stream::new(dictionary! {}, text.into_bytes()));
+    doc.objects.insert(
+        page_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Page", "Parent" => pages_id, "Contents" => c, "Annots" => fields.clone(),
+            "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
+            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+        }),
+    );
+    doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 }));
+    let cat = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id, "AcroForm" => dictionary! { "Fields" => fields } });
+    doc.trailer.set("Root", cat);
+    doc.save(&path).unwrap();
+    path
+}
+
+#[test]
+fn shared_field_names_through_the_language() {
+    let p = make_duplicate_form("dupes.pdf");
+    let fixed = tmp("dupes_fixed.pdf");
+    let it = run(&format!(
+        "import pdf\n\
+         f = pdf.form_fields(\"{p}\")\n\
+         d1 = f[1].duplicate\nd2 = f[2].duplicate\nd0 = f[0].duplicate\nd4 = f[4].duplicate\n\
+         all = pdf.fill_form(\"{p}\", {{GivenName = \"x\"}}, all = true)\n\
+         a = pdf.form_fields(all)\na0 = a[0].value\na1 = a[1].value\na4 = a[4].value\n\
+         g = pdf.fix_field_names(\"{p}\", out = \"{fixed}\")\n\
+         n = pdf.form_fields(g)\nn2 = n[2].name\nn4 = n[4].name\nnd = n[4].duplicate\n\
+         one = pdf.fill_form(g, {{GivenName_2 = \"12345\"}})\n\
+         o = pdf.form_fields(one)\no1 = o[1].value\no2 = o[2].value\no3 = o[3].value\n\
+         l = pdf.form_fields(pdf.fix_field_names(\"{p}\", from_labels = true))\n\
+         l0 = l[0].name\nl2 = l[2].name\n\
+         m = pdf.form_fields(pdf.fix_field_names(\"{p}\", names = [\"a\", \"b\", \"c\", \"d\", \"e\"]))\nm3 = m[3].name\n\
+         again = pdf.fix_field_names(g)\ndelta = sum(abs(again - g))"
+    ));
+    let s = |name: &str| match it.get(name) {
+        Some(Value::Str(s)) => s.clone(),
+        other => panic!("{name}: {other:?}"),
+    };
+    let b = |name: &str| match it.get(name) {
+        Some(Value::Bool(b)) => *b,
+        other => panic!("{name}: {other:?}"),
+    };
+    // The first GivenName is the field; the later ones are the duplicates.
+    assert_eq!((b("d0"), b("d1"), b("d2"), b("d4")), (false, false, true, true));
+    assert!(matches!(it.get("a0"), Some(Value::Nothing)), "SurName stays empty");
+    assert_eq!((s("a1"), s("a4")), ("x".into(), "x".into()), "all=true fills every one");
+    assert_eq!((s("n2"), s("n4")), ("GivenName_2".into(), "GivenName_4".into()));
+    assert!(!b("nd"));
+    assert_eq!(s("o2"), "12345");
+    assert!(matches!(it.get("o1"), Some(Value::Nothing)) && matches!(it.get("o3"), Some(Value::Nothing)));
+    assert_eq!((s("l0"), s("l2")), ("YourPIN".into(), "PresentationMode".into()));
+    assert_eq!(s("m3"), "d");
+    assert_eq!(num(&it, "delta"), 0.0, "a repaired form needs no second repair");
+    // out= wrote the same bytes the call returned.
+    let written = std::fs::read(&fixed).unwrap();
+    let doc = Document::load_mem(&written).unwrap();
+    assert_eq!(doc.get_pages().len(), 1);
+
+    for (call, needle) in [
+        ("pdf.fill_form(P, {GivenName = \"x\"})", "pdf.fix_field_names"),
+        ("pdf.fill_form(P, {GivenName = \"x\"}, all = 1)", "all= is true or false"),
+        ("pdf.fix_field_names(P, names = [\"a\"])", "names= has 1 names but the form has 5"),
+        ("pdf.fix_field_names(P, names = [\"a\", \"b\", \"c\", \"d\", \"a\"])", "more than one field"),
+        ("pdf.fix_field_names(P, names = \"a\")", "names= is a list of text"),
+        ("pdf.fix_field_names(P, names = [\"a\", \"b\", \"c\", \"d\", \"e\"], from_labels = true)", "not both"),
+        ("pdf.fix_field_names(P, from_labels = 1)", "from_labels= is true or false"),
+        ("pdf.fix_field_names(P, rename = true)", "rename"),
+        ("pdf.fix_field_names(P, 1)", "fix_field_names"),
+    ] {
+        let e = err(&format!("import pdf\nx = {}", call.replace("(P", &format!("(\"{p}\""))));
+        assert!(e.contains(needle), "{call}: {e}");
     }
 }

@@ -356,6 +356,13 @@ end function
 
 # Inline markup: code spans first (so nothing inside them is touched),
 # then bold, then links.
+function para_html(text, q)
+    if q
+        return "<blockquote><p>" + inline(text) + "</p></blockquote>\n"
+    end if
+    return "<p>" + inline(text) + "</p>\n"
+end function
+
 function inline(s)
     out = ""
     parts = split(esc(s), BT)
@@ -405,6 +412,7 @@ function render(text, page)
     lines = split(text, "\n")
     body = ""
     pending = ""
+    pquote = false
     mode = "none"
     in_list = false
     in_table = false
@@ -421,6 +429,12 @@ function render(text, page)
     for raw in lines
         line = raw
         trimmed = trim(line)
+        # A line opening with `>` is a quotation: drop the marker so it does
+        # not print inside the paragraph, and wrap the paragraph on output.
+        isq = starts_with(trimmed, ">")
+        if isq and not in_code
+            trimmed = trim(substr(trimmed, 1, len(trimmed) - 1))
+        end if
 
         # published. `tools/make_public.sh` strips them when it builds the
         # public tree, but the website is generated from the working copy,
@@ -504,7 +518,7 @@ function render(text, page)
                     if mode == "item"
                         body = body + "<li>" + inline(pending) + "</li>\n"
                     else
-                        body = body + "<p>" + inline(pending) + "</p>\n"
+                        body = body + para_html(pending, pquote)
                     end if
                     pending = ""
                 end if
@@ -527,12 +541,12 @@ function render(text, page)
         is_rule  = trimmed == "---" or trimmed == "***"
         is_blank = len(trimmed) == 0
 
-        breaks = is_blank or is_head or is_item or is_row or is_rule
+        breaks = is_blank or is_head or is_item or is_row or is_rule or (len(pending) > 0 and isq != pquote)
         if breaks and len(pending) > 0
             if mode == "item"
                 body = body + "<li>" + inline(pending) + "</li>\n"
             else
-                body = body + "<p>" + inline(pending) + "</p>\n"
+                body = body + para_html(pending, pquote)
             end if
             pending = ""
             mode = "none"
@@ -609,6 +623,7 @@ function render(text, page)
             pending = pending + " " + trimmed
         else
             pending = trimmed
+            pquote = isq
             mode = "para"
         end if
     end for
@@ -617,7 +632,7 @@ function render(text, page)
         if mode == "item"
             body = body + "<li>" + inline(pending) + "</li>\n"
         else
-            body = body + "<p>" + inline(pending) + "</p>\n"
+            body = body + para_html(pending, pquote)
         end if
     end if
     if in_list

@@ -936,8 +936,9 @@ named error rather than a silent synonym for the first page.
 | `pdf.compress` <br> *Added in v0.4.15* | `pdf.compress(src, [out=])` | The same document stored smaller (*Added in v0.4.15*): objects nothing refers to are dropped, streams are deflated (again) at the highest level and objects are packed into object streams. Images are **not** downsampled or re-encoded, so a file that is mostly photographs or scans barely changes, and fonts are not subsetted. When nothing is gained the input comes back unchanged: the result is never larger than the input. An encrypted file, including one restricted by an owner password only, is refused (`pdf.decrypt` it first). Returns a `Vec` of bytes. |
 | `pdf.from_images` <br> *Added in v0.4.15* | `pdf.from_images(list, [dpi=150], [out=])` | A new PDF with one page per picture (*Added in v0.4.15*), in list order. Each entry is an `Image`, or the path (or bytes) of a PNG, JPEG, BMP or TIFF file. An 8-bit baseline or progressive JPEG file is embedded as it is, with no loss; everything else is stored losslessly (Flate), grey pictures as `DeviceGray`, and transparency is composited onto white. Each page is exactly its picture at `dpi` pixels per inch (`pixels * 72 / dpi` points); the resolution and the EXIF orientation recorded inside a file are not read. A page larger than 14400 points is refused (raise `dpi=`). Returns a `Vec` of bytes. |
 | `pdf.watermark` <br> *Added in v0.4.15* | `pdf.watermark(src, text, [opacity=0.3], [angle=45], [size=], [color=[0.5,0.5,0.5]], [pages=], [out=])` | Stamps `text` across the middle of each page (*Added in v0.4.15*), or of the pages in `pages=`, over the content, with real transparency. `opacity` is above 0 and at most 1; `angle` is degrees counter-clockwise on the page **as displayed** (`/Rotate` and `/CropBox` are taken into account); without `size=` (points) the text is fitted to each page; `color` is `[r, g, b]` from 0 to 1. One line in Helvetica: characters outside Western European (WinAnsi) are an error. The stamp is ordinary page content, so an editor can remove it; it is not a security feature. Returns a `Vec` of bytes. |
-| `pdf.form_fields` <br> *Added in v0.4.15* | `pdf.form_fields(src)` | The fields of a fillable form (*Added in v0.4.15*), as a `List` of `Record`s in the document's order: `name` (fully qualified, such as `address.city`), `type` (`"text"`, `"checkbox"`, `"radio"`, `"choice"`, `"button"` or `"signature"`), `value` (`Str`; `Bool` for a check box; a `List` for a multiple selection; `none` when unset) and `options` (what a radio group or choice accepts; a check box's "on" names). An empty `List` for a PDF without a form. Only AcroForm fields are listed. |
-| `pdf.fill_form` <br> *Added in v0.4.15* | `pdf.fill_form(src, values, [out=])` | Fills form fields (*Added in v0.4.15*). `values` is a record, `{name = "Ada", agree = true}`, or a dict for names a record cannot spell, `dict(("address.city", "name"), ("Sfax", "Ada"))`. A text field takes text or a number; a check box `true`/`false`; a radio group one of its options (`false` clears it); a choice one of its options, or a `List` of them where it allows several. An unknown field name, a value the field cannot hold, or text over the field's length limit is an error, and then nothing is changed. Text and choice fields get a new appearance drawn in Helvetica (a list box's shows the selected entries; characters outside WinAnsi and rotated fields get none), and `/NeedAppearances` is set, which asks a viewer to redraw them itself. An XFA packet, if the form has one, is removed. An encrypted file is refused (`pdf.decrypt` it first). Fields stay fillable (they are not flattened). Returns a `Vec` of bytes. |
+| `pdf.form_fields` <br> *Added in v0.4.15, `duplicate` field added in v0.4.16* | `pdf.form_fields(src)` | The fields of a fillable form (*Added in v0.4.15*), as a `List` of `Record`s in the document's order: `name` (fully qualified, such as `address.city`), `type` (`"text"`, `"checkbox"`, `"radio"`, `"choice"`, `"button"` or `"signature"`), `value` (`Str`; `Bool` for a check box; a `List` for a multiple selection; `none` when unset) `options` (what a radio group or choice accepts; a check box's "on" names) and `duplicate` (`Bool`, added in v0.4.16: `true` for the second and later of several SEPARATE fields that have the same fully qualified name, which a viewer treats as one field, so that typing in one box fills them all; the several widgets of one field that share a value are not duplicates; repair it with `pdf.fix_field_names`). An empty `List` for a PDF without a form. Only AcroForm fields are listed. |
+| `pdf.fill_form` <br> *Added in v0.4.15, `all=` added in v0.4.16* | `pdf.fill_form(src, values, [all=false], [out=])` | Fills form fields (*Added in v0.4.15*). `values` is a record, `{name = "Ada", agree = true}`, or a dict for names a record cannot spell, `dict(("address.city", "name"), ("Sfax", "Ada"))`. A text field takes text or a number; a check box `true`/`false`; a radio group one of its options (`false` clears it); a choice one of its options, or a `List` of them where it allows several. A name that belongs to more than one SEPARATE field (see `pdf.fix_field_names`) is refused with a message saying so; `all=true` fills every field of that name, which is what a viewer does. (Up to v0.4.15 this filled all of them silently; from v0.4.16 it is an error unless you pass `all=true`.) An unknown field name, a value the field cannot hold, or text over the field's length limit is an error, and then nothing is changed. Text and choice fields get a new appearance drawn in Helvetica (a list box's shows the selected entries; characters outside WinAnsi and rotated fields get none), and `/NeedAppearances` is set, which asks a viewer to redraw them itself. An XFA packet, if the form has one, is removed. An encrypted file is refused (`pdf.decrypt` it first). Fields stay fillable (they are not flattened). Returns a `Vec` of bytes. |
+| `pdf.fix_field_names` <br> *Added in v0.4.16* | `pdf.fix_field_names(src, [names=], [from_labels=false], [out=])` | Repairs a form in which separate fields share one name, so that typing in one box fills them all (*Added in v0.4.16*). By default every duplicate (see `duplicate` in `pdf.form_fields`) gets a unique name by suffix, `GivenName`, `GivenName_2`, `GivenName_3`, ..., in reading order (page by page, top to bottom, then left to right, by each field's first box); the first of them keeps its name, and a suffix that is already in use is skipped. `names=` is a `List` of text giving a new own name for EVERY field in that reading order (an error if the count differs, a name is empty or contains a dot, or two fields would end up with the same name). `from_labels=true` names each field from the nearest text line directly above its box, or to its left in the same row if that is closer, written as CamelCase letters and digits (`Your PIN * :` becomes `YourPIN`); this is a HEURISTIC over `pdf.objects`' text, and it refuses, changing nothing, when a field has no label or two fields would get the same name. Only the field's own `/T` is rewritten (under its parent, if it has one), so values, appearances, `/NeedAppearances` and the hierarchy stay; scripts or an XFA packet that name fields are not updated. A form with no duplicates is returned byte for byte as it was (without `names=` or `from_labels=`); a second run changes nothing. An encrypted file is refused (`pdf.decrypt` it first). Returns a `Vec` of bytes. |
 | `pdf.encrypt` <br> *Added in v0.4.15* | `pdf.encrypt(src, password, [owner=], [out=])` | A password-protected copy (*Added in v0.4.15*): AES-256, security handler revision 6, the strongest scheme PDF has (files it writes were opened with qpdf, MuPDF, pypdf and PDFium). `password` is what opens the file; `owner=` is a second password for the owner role and defaults to the same one. All permissions are granted to whoever opens it: no print or copy restrictions are set. An empty password, or an input that is already encrypted, is an error. The strength of the protection is the strength of the password. Returns a `Vec` of bytes. |
 | `pdf.decrypt` <br> *Added in v0.4.15* | `pdf.decrypt(src, password, [out=])` | The document with its encryption removed (*Added in v0.4.15*), given the user or owner password; reads RC4, AES-128 and AES-256 files. A wrong password is an error, as is a file that is not encrypted. A file that opens without a password and only restricts printing or copying is unlocked whatever `password` says. `pdf.compress`, `pdf.fill_form` and `pdf.encrypt` refuse such a file until it has been through `pdf.decrypt`; the other `pdf` functions read it directly, and what they write from it carries no restrictions. Every other function refuses a file that needs a password and says to decrypt it first. Returns a `Vec` of bytes. |
 
@@ -1060,8 +1061,82 @@ if s.pages_a != s.pages_b
 end
 ```
 
+#### A form where typing in one box fills all
+
+A form field is known by its **fully qualified name**. If several separate
+fields have the same name, every viewer treats them as ONE field: whatever
+you type in one box appears in all of them. LaTeX's `hyperref` makes such
+forms when the same `name=` is given to different `\TextField`s. The file
+opens fine; the boxes just cannot be filled one by one.
+
+`pdf.form_fields` shows it: `duplicate` is `true` for the second and later
+fields that share a name. (Several widgets of ONE field, such as a check box
+shown twice, share a value on purpose and are not duplicates.) The form in
+this example has five boxes, named `SurName`, `GivenName`, `GivenName`,
+`GivenName` and `GivenName`:
+
+```qu,ignore
+import pdf
+
+for f in pdf.form_fields("form.pdf")
+    print("{f.name}  duplicate={f.duplicate}")
+end
+# SurName  duplicate=false
+# GivenName  duplicate=false
+# GivenName  duplicate=true
+# GivenName  duplicate=true
+# GivenName  duplicate=true
+
+# Version 0.4.15 filled all four GivenName boxes. Now it refuses:
+pdf.fill_form("form.pdf", {GivenName = "12345"})   # error, names pdf.fix_field_names
+# ... unless you want what a viewer does:
+pdf.fill_form("form.pdf", {GivenName = "12345"}, all = true)
+
+# The repair: every duplicate gets its own name, in reading order.
+fixed = pdf.fix_field_names("form.pdf", out = "form_fixed.pdf")
+# SurName, GivenName, GivenName_2, GivenName_3, GivenName_4
+pdf.fill_form(fixed, {GivenName_2 = "12345"}, out = "filled.pdf")  # one box only
+```
+
+`pdf.fix_field_names(src)` renames only the duplicates: the first of them (top
+of the page, then leftmost) keeps its name, the others get `_2`, `_3`, ...
+(a suffix that is already in use is skipped). Nothing but each field's own
+name is rewritten, so values, appearances and the form's structure stay. A
+form without duplicates comes back unchanged, and running it twice changes
+nothing the second time. Scripts inside the form, or an XFA packet, that
+refer to a field by its old name are not updated.
+
+To choose the names yourself, give one per field in reading order (page by
+page, top to bottom, then left to right) with `names=`. To take them from
+the form's own labels, use `from_labels=true`:
+
+```qu,ignore
+fixed = pdf.fix_field_names("form.pdf", names = ["Pin", "PaperId", "Mode", "PresenterPin", "Status"])
+fixed = pdf.fix_field_names("form.pdf", from_labels = true)
+```
+
+`from_labels=true` is a **heuristic**. For each field it reads the text lines
+of the page (`pdf.objects`) and takes the nearest one directly above the box,
+or to its left in the same row if that is closer, drops everything but
+letters and digits and capitalises each word (`Your PIN * :` becomes
+`YourPIN`; an apostrophe disappears without splitting the word). It does not
+know what the text means: a hint line that sits above the next box, or a
+label that is not near its box, gives a wrong name. So it refuses, changing
+nothing, when a field has no label or two fields would get the same name.
+Check the result with `pdf.form_fields`. On a real attendance form (labels
+sit just above each box, a hint line below it), it produced:
+
+```text
+SurName      -> YourPIN
+GivenName    -> PaperID
+GivenName    -> PresentationMode
+GivenName    -> PresentersPIN
+GivenName    -> YourStatus
+```
+
 Apart from the common-tasks script above, the `pdf` examples here are not
-run by the build: they need document files that are not in the repository.
+run by the build: they need document files that are not in the repository
+(the module cannot create a form to run them on).
 
 ### Office documents: `docx`, `pptx`, and editing workbooks with `xlsx`
 

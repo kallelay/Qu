@@ -8,8 +8,8 @@ use super::*;
 
 /// The `pdf.*` functions dispatched here.
 pub(crate) const NAMES: &[&str] = &[
-    "compress", "content_box", "crop_to_content", "decrypt", "encrypt", "fill_form", "fonts", "form_fields",
-    "from_images", "objects", "page_size", "watermark",
+    "compress", "content_box", "crop_to_content", "decrypt", "encrypt", "fill_form", "fix_field_names", "fonts",
+    "form_fields", "from_images", "objects", "page_size", "watermark",
 ];
 
 fn record(fields: Vec<(&str, Value)>) -> Value {
@@ -285,6 +285,7 @@ impl Interp {
                                 ("type", Value::Str(f.kind.to_string())),
                                 ("value", value),
                                 ("options", strings(f.options)),
+                                ("duplicate", Value::Bool(f.duplicate)),
                             ])
                         })
                         .collect(),
@@ -306,7 +307,45 @@ impl Interp {
                 for (name, v) in pairs {
                     values.push((name.clone(), pdf_fill_value(v, name, short)?));
                 }
-                let out = qu_pdf::fill_form(&bytes, &values).map_err(fail)?;
+                let all = match style_entry(style, "all") {
+                    None => false,
+                    Some((_, Value::Bool(b))) => *b,
+                    Some((_, other)) => return e(format!("{short}: all= is true or false, found {}", other.type_name())),
+                };
+                let out = qu_pdf::fill_form_opts(&bytes, &values, all).map_err(fail)?;
+                self.pdf_deliver(out, None, short)
+            }
+            "fix_field_names" => {
+                let bytes = self.pdf_bytes(arg_get(args, 0), short)?;
+                let names = match style_entry(style, "names") {
+                    None => None,
+                    Some((_, Value::List(items))) => {
+                        let mut out = Vec::with_capacity(items.len());
+                        for item in items.iter() {
+                            match item {
+                                Value::Str(s) => out.push(s.clone()),
+                                other => {
+                                    return e(format!("{short}: names= is a list of text, found a list holding {}", other.type_name()))
+                                }
+                            }
+                        }
+                        Some(out)
+                    }
+                    Some((_, Value::Vec(xs))) if xs.is_empty() => Some(Vec::new()),
+                    Some((_, other)) => return e(format!("{short}: names= is a list of text, found {}", other.type_name())),
+                };
+                let from_labels = match style_entry(style, "from_labels") {
+                    None => false,
+                    Some((_, Value::Bool(b))) => *b,
+                    Some((_, other)) => return e(format!("{short}: from_labels= is true or false, found {}", other.type_name())),
+                };
+                let source = match (names, from_labels) {
+                    (Some(_), true) => return e(format!("{short}: give names= or from_labels=true, not both")),
+                    (Some(list), false) => qu_pdf::NameSource::Given(list),
+                    (None, true) => qu_pdf::NameSource::FromLabels,
+                    (None, false) => qu_pdf::NameSource::Suffix,
+                };
+                let out = qu_pdf::fix_field_names(&bytes, &source).map_err(fail)?;
                 self.pdf_deliver(out, None, short)
             }
             "encrypt" | "decrypt" => {

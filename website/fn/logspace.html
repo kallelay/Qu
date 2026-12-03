@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>logspace — Qu function reference</title>
-<meta name="description" content="logspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers, decade exponents); n (optional number, integer count).">
-<link rel="canonical" href="https://qu.kallelay.com/fn/logspace.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="logspace — Qu function reference">
-<meta property="og:description" content="logspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers, decade exponents); n (optional number, integer count).">
-<meta property="og:url" content="https://qu.kallelay.com/fn/logspace.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="logspace — Qu function reference">
-<meta name="twitter:description" content="logspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers, decade exponents); n (optional number, integer count).">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"logspace","item":"https://qu.kallelay.com/fn/logspace.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"logspace","description":"logspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers, decade exponents); n (optional number, integer count).","url":"https://qu.kallelay.com/fn/logspace.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>logspace — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
     <a href="../docs.html">Docs</a>
-    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 
@@ -120,394 +82,191 @@ Z = <span class="f">impedance</span>(v, i, <span class="n">1000</span>, <span cl
 <div class="out"><span class="lbl">output</span><pre>coherence at bin 10: 0.997659</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<line x1="104.06" y1="501.40" x2="866.00" y2="501.40" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="501.40" x2="104.06" y2="501.40" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="507.07" font-size="16.2" text-anchor="end" fill="#4d4d4d">-3</text>
-<line x1="104.06" y1="430.43" x2="866.00" y2="430.43" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="430.43" x2="104.06" y2="430.43" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="436.10" font-size="16.2" text-anchor="end" fill="#4d4d4d">-2</text>
-<line x1="104.06" y1="359.46" x2="866.00" y2="359.46" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="359.46" x2="104.06" y2="359.46" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="365.13" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1</text>
-<line x1="104.06" y1="288.50" x2="866.00" y2="288.50" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="288.50" x2="104.06" y2="288.50" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="294.17" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
-<line x1="104.06" y1="217.53" x2="866.00" y2="217.53" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="217.53" x2="104.06" y2="217.53" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="223.20" font-size="16.2" text-anchor="end" fill="#4d4d4d">1</text>
-<line x1="104.06" y1="146.56" x2="866.00" y2="146.56" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="146.56" x2="104.06" y2="146.56" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="152.23" font-size="16.2" text-anchor="end" fill="#4d4d4d">2</text>
-<line x1="104.06" y1="75.59" x2="866.00" y2="75.59" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="75.59" x2="104.06" y2="75.59" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="81.26" font-size="16.2" text-anchor="end" fill="#4d4d4d">3</text>
-<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
-<line x1="175.03" y1="48.00" x2="175.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="175.03" y1="528.84" x2="175.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="175.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1</text>
-<line x1="246.00" y1="48.00" x2="246.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="246.00" y1="528.84" x2="246.00" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="246.00" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2</text>
-<line x1="316.97" y1="48.00" x2="316.97" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="316.97" y1="528.84" x2="316.97" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="316.97" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">3</text>
-<line x1="387.93" y1="48.00" x2="387.93" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="387.93" y1="528.84" x2="387.93" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="387.93" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">4</text>
-<line x1="458.90" y1="48.00" x2="458.90" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="458.90" y1="528.84" x2="458.90" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="458.90" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">5</text>
-<line x1="529.87" y1="48.00" x2="529.87" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="529.87" y1="528.84" x2="529.87" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="529.87" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">6</text>
-<line x1="600.84" y1="48.00" x2="600.84" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="600.84" y1="528.84" x2="600.84" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="600.84" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">7</text>
-<line x1="671.81" y1="48.00" x2="671.81" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="671.81" y1="528.84" x2="671.81" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="671.81" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">8</text>
-<line x1="742.78" y1="48.00" x2="742.78" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="742.78" y1="528.84" x2="742.78" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="742.78" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">9</text>
-<line x1="813.74" y1="48.00" x2="813.74" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="813.74" y1="528.84" x2="813.74" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="813.74" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10</text>
+<line x1="104.06" y1="506.90" x2="866.00" y2="506.90" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="506.90" x2="104.06" y2="506.90" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="512.57" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.15</text>
+<line x1="104.06" y1="434.58" x2="866.00" y2="434.58" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="434.58" x2="104.06" y2="434.58" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="440.25" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.10</text>
+<line x1="104.06" y1="362.27" x2="866.00" y2="362.27" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="362.27" x2="104.06" y2="362.27" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="367.94" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.05</text>
+<line x1="104.06" y1="289.95" x2="866.00" y2="289.95" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="289.95" x2="104.06" y2="289.95" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="295.62" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="217.63" x2="866.00" y2="217.63" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="217.63" x2="104.06" y2="217.63" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="223.30" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.05</text>
+<line x1="104.06" y1="145.31" x2="866.00" y2="145.31" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="145.31" x2="104.06" y2="145.31" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="150.98" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.10</text>
+<line x1="104.06" y1="73.00" x2="866.00" y2="73.00" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="73.00" x2="104.06" y2="73.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="78.67" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.15</text>
+<line x1="170.68" y1="48.00" x2="170.68" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="170.68" y1="528.84" x2="170.68" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="170.68" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">9.80</text>
+<line x1="243.00" y1="48.00" x2="243.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="243.00" y1="528.84" x2="243.00" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="243.00" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">9.85</text>
+<line x1="315.32" y1="48.00" x2="315.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="315.32" y1="528.84" x2="315.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="315.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">9.90</text>
+<line x1="387.64" y1="48.00" x2="387.64" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="387.64" y1="528.84" x2="387.64" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="387.64" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">9.95</text>
+<line x1="459.95" y1="48.00" x2="459.95" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="459.95" y1="528.84" x2="459.95" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="459.95" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10.00</text>
+<line x1="532.27" y1="48.00" x2="532.27" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="532.27" y1="528.84" x2="532.27" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="532.27" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10.05</text>
+<line x1="604.59" y1="48.00" x2="604.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="604.59" y1="528.84" x2="604.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="604.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10.10</text>
+<line x1="676.91" y1="48.00" x2="676.91" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="676.91" y1="528.84" x2="676.91" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="676.91" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10.15</text>
+<line x1="749.22" y1="48.00" x2="749.22" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="749.22" y1="528.84" x2="749.22" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="749.22" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10.20</text>
+<line x1="821.54" y1="48.00" x2="821.54" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="821.54" y1="528.84" x2="821.54" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="821.54" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10.25</text>
 <line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
 <line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
 <line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
 <line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
 <clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.1\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.2\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.3\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.4\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.5\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.7\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.8\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.1\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.3\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.5\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.7\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.9\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.2\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.4\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.7\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.4\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.8\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.2\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.6\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.1\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.6\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.1\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.7\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.4\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.1\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.9\times10^{-9}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.1\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.2\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.3\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.4\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.5\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.6\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.7\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.9\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.2\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.4\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.6\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.8\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.1\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.3\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.6\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.9\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.2\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.6\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.4\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.9\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.4\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.9\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.5\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.1\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.8\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.5\times10^{-8}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.1\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.2\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.3\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.4\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.5\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.7\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.8\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.1\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.3\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.5\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.7\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.2\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.5\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.8\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.1\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.4\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.8\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.2\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.7\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.1\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.7\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.2\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.8\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.5\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.2\times10^{-7}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.1\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.2\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.3\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.4\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.5\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.6\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.8\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.9\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.1\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.2\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.4\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.6\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.9\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.1\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.4\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.6\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.3\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.7\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.5\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.9\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.4\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.6\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.2\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.9\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.6\times10^{-6}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.1\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.2\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.3\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.4\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.6\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.7\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.8\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.2\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.3\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.50" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.5\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.8\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.2\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.5\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.8\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.1\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.5\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.9\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.3\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.7\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.2\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.7\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.3\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.9\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.6\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.3\times10^{-5}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.1\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.2\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.3\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.4\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.5\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.49" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.6\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.8\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$1.9\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.1\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.3\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.5\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.7\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.48" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$2.9\times10^{-4}$</title></circle>
-<circle cx="118.97" cy="288.47" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.1\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.47" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.4\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.47" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$3.7\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.47" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.47" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.3\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.46" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$4.7\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.46" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.1\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.46" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$5.5\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.45" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.45" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$6.5\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.45" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.44" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$7.6\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.44" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.2\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.43" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$8.9\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.43" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=$9.7\times10^{-4}$</title></circle>
-<circle cx="118.96" cy="288.42" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.001</title></circle>
-<circle cx="118.96" cy="288.42" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.001</title></circle>
-<circle cx="118.95" cy="288.41" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.001</title></circle>
-<circle cx="118.95" cy="288.40" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.001</title></circle>
-<circle cx="118.95" cy="288.40" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.001</title></circle>
-<circle cx="118.95" cy="288.39" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.002</title></circle>
-<circle cx="118.95" cy="288.38" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.002</title></circle>
-<circle cx="118.94" cy="288.37" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.002</title></circle>
-<circle cx="118.94" cy="288.36" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.002</title></circle>
-<circle cx="118.93" cy="288.35" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.21, y=0.002</title></circle>
-<circle cx="118.93" cy="288.34" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.002</title></circle>
-<circle cx="118.92" cy="288.33" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.002</title></circle>
-<circle cx="118.91" cy="288.31" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.003</title></circle>
-<circle cx="118.91" cy="288.30" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.003</title></circle>
-<circle cx="118.90" cy="288.29" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.003</title></circle>
-<circle cx="118.89" cy="288.27" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.003</title></circle>
-<circle cx="118.87" cy="288.26" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.003</title></circle>
-<circle cx="118.86" cy="288.24" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.209, y=0.004</title></circle>
-<circle cx="118.84" cy="288.23" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.208, y=0.004</title></circle>
-<circle cx="118.83" cy="288.22" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.208, y=0.004</title></circle>
-<circle cx="118.81" cy="288.20" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.208, y=0.004</title></circle>
-<circle cx="118.79" cy="288.19" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.207, y=0.004</title></circle>
-<circle cx="118.76" cy="288.18" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0.207, y=0.005</title></circle>
-<circle cx="817.94" cy="288.50" r="4.05" fill="none" stroke="#228833"><title>x=10.059, y=0</title></circle>
-<circle cx="820.22" cy="285.76" r="4.05" fill="none" stroke="#228833"><title>x=10.091, y=0.039</title></circle>
-<circle cx="814.14" cy="288.94" r="4.05" fill="none" stroke="#228833"><title>x=10.006, y=-0.006</title></circle>
-<circle cx="814.26" cy="293.20" r="4.05" fill="none" stroke="#228833"><title>x=10.007, y=-0.066</title></circle>
-<circle cx="816.03" cy="298.37" r="4.05" fill="none" stroke="#228833"><title>x=10.032, y=-0.139</title></circle>
-<circle cx="810.55" cy="294.72" r="4.05" fill="none" stroke="#228833"><title>x=9.955, y=-0.088</title></circle>
-<circle cx="825.54" cy="278.73" r="4.05" fill="none" stroke="#228833"><title>x=10.166, y=0.138</title></circle>
-<circle cx="830.42" cy="285.15" r="4.05" fill="none" stroke="#228833"><title>x=10.235, y=0.047</title></circle>
-<circle cx="816.24" cy="291.10" r="4.05" fill="none" stroke="#228833"><title>x=10.035, y=-0.037</title></circle>
-<circle cx="810.79" cy="292.98" r="4.05" fill="none" stroke="#228833"><title>x=9.958, y=-0.063</title></circle>
-<circle cx="813.19" cy="289.66" r="4.05" fill="none" stroke="#228833"><title>x=9.992, y=-0.016</title></circle>
-<circle cx="816.65" cy="288.24" r="4.05" fill="none" stroke="#228833"><title>x=10.041, y=0.004</title></circle>
-<circle cx="811.08" cy="292.38" r="4.05" fill="none" stroke="#228833"><title>x=9.963, y=-0.055</title></circle>
-<circle cx="807.32" cy="290.07" r="4.05" fill="none" stroke="#228833"><title>x=9.91, y=-0.022</title></circle>
-<circle cx="808.80" cy="290.47" r="4.05" fill="none" stroke="#228833"><title>x=9.93, y=-0.028</title></circle>
-<circle cx="812.60" cy="291.49" r="4.05" fill="none" stroke="#228833"><title>x=9.984, y=-0.042</title></circle>
-<circle cx="814.43" cy="287.24" r="4.05" fill="none" stroke="#228833"><title>x=10.01, y=0.018</title></circle>
-<circle cx="813.72" cy="287.61" r="4.05" fill="none" stroke="#228833"><title>x=10, y=0.013</title></circle>
-<circle cx="812.85" cy="287.84" r="4.05" fill="none" stroke="#228833"><title>x=9.987, y=0.009</title></circle>
-<circle cx="809.46" cy="293.34" r="4.05" fill="none" stroke="#228833"><title>x=9.94, y=-0.068</title></circle>
-<circle cx="809.18" cy="285.85" r="4.05" fill="none" stroke="#228833"><title>x=9.936, y=0.037</title></circle>
-<circle cx="814.44" cy="277.70" r="4.05" fill="none" stroke="#228833"><title>x=10.01, y=0.152</title></circle>
-<circle cx="811.73" cy="281.40" r="4.05" fill="none" stroke="#228833"><title>x=9.972, y=0.1</title></circle>
-<circle cx="812.90" cy="285.18" r="4.05" fill="none" stroke="#228833"><title>x=9.988, y=0.047</title></circle>
-<circle cx="809.14" cy="285.89" r="4.05" fill="none" stroke="#228833"><title>x=9.935, y=0.037</title></circle>
-<circle cx="812.41" cy="286.68" r="4.05" fill="none" stroke="#228833"><title>x=9.981, y=0.026</title></circle>
-<circle cx="812.83" cy="294.57" r="4.05" fill="none" stroke="#228833"><title>x=9.987, y=-0.086</title></circle>
-<circle cx="808.35" cy="291.50" r="4.05" fill="none" stroke="#228833"><title>x=9.924, y=-0.042</title></circle>
-<circle cx="807.92" cy="292.42" r="4.05" fill="none" stroke="#228833"><title>x=9.918, y=-0.055</title></circle>
-<circle cx="816.35" cy="299.15" r="4.05" fill="none" stroke="#228833"><title>x=10.037, y=-0.15</title></circle>
-<circle cx="818.60" cy="288.68" r="4.05" fill="none" stroke="#228833"><title>x=10.068, y=-0.003</title></circle>
-<circle cx="810.25" cy="287.81" r="4.05" fill="none" stroke="#228833"><title>x=9.951, y=0.01</title></circle>
-<circle cx="816.61" cy="290.71" r="4.05" fill="none" stroke="#228833"><title>x=10.04, y=-0.031</title></circle>
-<circle cx="819.92" cy="291.22" r="4.05" fill="none" stroke="#228833"><title>x=10.087, y=-0.038</title></circle>
-<circle cx="803.06" cy="285.62" r="4.05" fill="none" stroke="#228833"><title>x=9.849, y=0.041</title></circle>
-<circle cx="807.20" cy="287.47" r="4.05" fill="none" stroke="#228833"><title>x=9.908, y=0.014</title></circle>
-<circle cx="814.16" cy="287.62" r="4.05" fill="none" stroke="#228833"><title>x=10.006, y=0.012</title></circle>
-<circle cx="817.90" cy="292.88" r="4.05" fill="none" stroke="#228833"><title>x=10.059, y=-0.062</title></circle>
-<circle cx="813.27" cy="293.12" r="4.05" fill="none" stroke="#228833"><title>x=9.993, y=-0.065</title></circle>
-<circle cx="811.85" cy="286.96" r="4.05" fill="none" stroke="#228833"><title>x=9.973, y=0.022</title></circle>
-<circle cx="808.70" cy="284.34" r="4.05" fill="none" stroke="#228833"><title>x=9.929, y=0.059</title></circle>
-<circle cx="811.24" cy="288.65" r="4.05" fill="none" stroke="#228833"><title>x=9.965, y=-0.002</title></circle>
-<circle cx="810.43" cy="294.59" r="4.05" fill="none" stroke="#228833"><title>x=9.953, y=-0.086</title></circle>
-<circle cx="806.68" cy="295.37" r="4.05" fill="none" stroke="#228833"><title>x=9.9, y=-0.097</title></circle>
-<circle cx="811.04" cy="286.34" r="4.05" fill="none" stroke="#228833"><title>x=9.962, y=0.03</title></circle>
-<circle cx="811.75" cy="296.72" r="4.05" fill="none" stroke="#228833"><title>x=9.972, y=-0.116</title></circle>
-<circle cx="814.56" cy="291.52" r="4.05" fill="none" stroke="#228833"><title>x=10.012, y=-0.043</title></circle>
-<circle cx="815.75" cy="288.79" r="4.05" fill="none" stroke="#228833"><title>x=10.028, y=-0.004</title></circle>
-<circle cx="808.38" cy="282.75" r="4.05" fill="none" stroke="#228833"><title>x=9.924, y=0.081</title></circle>
-<circle cx="802.34" cy="283.55" r="4.05" fill="none" stroke="#228833"><title>x=9.839, y=0.07</title></circle>
-<circle cx="803.69" cy="285.02" r="4.05" fill="none" stroke="#228833"><title>x=9.858, y=0.049</title></circle>
-<circle cx="812.09" cy="295.40" r="4.05" fill="none" stroke="#228833"><title>x=9.977, y=-0.097</title></circle>
-<circle cx="816.95" cy="288.78" r="4.05" fill="none" stroke="#228833"><title>x=10.045, y=-0.004</title></circle>
-<circle cx="811.23" cy="282.71" r="4.05" fill="none" stroke="#228833"><title>x=9.965, y=0.081</title></circle>
-<circle cx="816.58" cy="285.03" r="4.05" fill="none" stroke="#228833"><title>x=10.04, y=0.049</title></circle>
-<circle cx="815.03" cy="291.25" r="4.05" fill="none" stroke="#228833"><title>x=10.018, y=-0.039</title></circle>
-<circle cx="803.67" cy="287.82" r="4.05" fill="none" stroke="#228833"><title>x=9.858, y=0.01</title></circle>
-<circle cx="809.60" cy="287.92" r="4.05" fill="none" stroke="#228833"><title>x=9.942, y=0.008</title></circle>
-<circle cx="809.06" cy="284.84" r="4.05" fill="none" stroke="#228833"><title>x=9.934, y=0.052</title></circle>
-<circle cx="810.90" cy="280.74" r="4.05" fill="none" stroke="#228833"><title>x=9.96, y=0.109</title></circle>
-<circle cx="817.18" cy="283.34" r="4.05" fill="none" stroke="#228833"><title>x=10.048, y=0.073</title></circle>
-<circle cx="818.00" cy="280.93" r="4.05" fill="none" stroke="#228833"><title>x=10.06, y=0.107</title></circle>
-<circle cx="813.18" cy="281.90" r="4.05" fill="none" stroke="#228833"><title>x=9.992, y=0.093</title></circle>
-<circle cx="815.59" cy="286.29" r="4.05" fill="none" stroke="#228833"><title>x=10.026, y=0.031</title></circle>
-<circle cx="812.17" cy="289.81" r="4.05" fill="none" stroke="#228833"><title>x=9.978, y=-0.018</title></circle>
-<circle cx="815.40" cy="288.48" r="4.05" fill="none" stroke="#228833"><title>x=10.023, y=$2.8\times10^{-4}$</title></circle>
-<circle cx="820.24" cy="287.58" r="4.05" fill="none" stroke="#228833"><title>x=10.092, y=0.013</title></circle>
-<circle cx="815.76" cy="285.89" r="4.05" fill="none" stroke="#228833"><title>x=10.028, y=0.037</title></circle>
-<circle cx="809.49" cy="280.04" r="4.05" fill="none" stroke="#228833"><title>x=9.94, y=0.119</title></circle>
-<circle cx="808.50" cy="290.15" r="4.05" fill="none" stroke="#228833"><title>x=9.926, y=-0.023</title></circle>
-<circle cx="813.83" cy="286.98" r="4.05" fill="none" stroke="#228833"><title>x=10.001, y=0.021</title></circle>
-<circle cx="813.57" cy="286.26" r="4.05" fill="none" stroke="#228833"><title>x=9.998, y=0.032</title></circle>
-<circle cx="817.73" cy="293.24" r="4.05" fill="none" stroke="#228833"><title>x=10.056, y=-0.067</title></circle>
-<circle cx="815.43" cy="290.28" r="4.05" fill="none" stroke="#228833"><title>x=10.024, y=-0.025</title></circle>
-<circle cx="813.00" cy="290.20" r="4.05" fill="none" stroke="#228833"><title>x=9.99, y=-0.024</title></circle>
-<circle cx="806.47" cy="293.16" r="4.05" fill="none" stroke="#228833"><title>x=9.898, y=-0.066</title></circle>
-<circle cx="811.85" cy="287.42" r="4.05" fill="none" stroke="#228833"><title>x=9.973, y=0.015</title></circle>
-<circle cx="810.34" cy="285.65" r="4.05" fill="none" stroke="#228833"><title>x=9.952, y=0.04</title></circle>
-<circle cx="812.64" cy="289.15" r="4.05" fill="none" stroke="#228833"><title>x=9.984, y=-0.009</title></circle>
-<circle cx="813.29" cy="291.61" r="4.05" fill="none" stroke="#228833"><title>x=9.994, y=-0.044</title></circle>
-<circle cx="813.46" cy="295.76" r="4.05" fill="none" stroke="#228833"><title>x=9.996, y=-0.102</title></circle>
-<circle cx="821.42" cy="293.67" r="4.05" fill="none" stroke="#228833"><title>x=10.108, y=-0.073</title></circle>
-<circle cx="815.78" cy="284.92" r="4.05" fill="none" stroke="#228833"><title>x=10.029, y=0.05</title></circle>
-<circle cx="813.34" cy="290.43" r="4.05" fill="none" stroke="#228833"><title>x=9.994, y=-0.027</title></circle>
-<circle cx="813.54" cy="295.87" r="4.05" fill="none" stroke="#228833"><title>x=9.997, y=-0.104</title></circle>
-<circle cx="817.33" cy="293.88" r="4.05" fill="none" stroke="#228833"><title>x=10.051, y=-0.076</title></circle>
-<circle cx="815.38" cy="291.56" r="4.05" fill="none" stroke="#228833"><title>x=10.023, y=-0.043</title></circle>
-<circle cx="805.96" cy="289.05" r="4.05" fill="none" stroke="#228833"><title>x=9.89, y=-0.008</title></circle>
-<circle cx="799.53" cy="289.71" r="4.05" fill="none" stroke="#228833"><title>x=9.8, y=-0.017</title></circle>
-<circle cx="811.00" cy="289.81" r="4.05" fill="none" stroke="#228833"><title>x=9.961, y=-0.019</title></circle>
-<circle cx="821.09" cy="291.77" r="4.05" fill="none" stroke="#228833"><title>x=10.104, y=-0.046</title></circle>
-<circle cx="820.46" cy="280.35" r="4.05" fill="none" stroke="#228833"><title>x=10.095, y=0.115</title></circle>
-<circle cx="820.31" cy="280.46" r="4.05" fill="none" stroke="#228833"><title>x=10.092, y=0.113</title></circle>
-<circle cx="819.43" cy="277.76" r="4.05" fill="none" stroke="#228833"><title>x=10.08, y=0.151</title></circle>
-<circle cx="813.72" cy="289.08" r="4.05" fill="none" stroke="#228833"><title>x=10, y=-0.008</title></circle>
-<circle cx="810.11" cy="288.66" r="4.05" fill="none" stroke="#228833"><title>x=9.949, y=-0.002</title></circle>
-<circle cx="810.20" cy="290.44" r="4.05" fill="none" stroke="#228833"><title>x=9.95, y=-0.027</title></circle>
-<circle cx="816.74" cy="288.09" r="4.05" fill="none" stroke="#228833"><title>x=10.042, y=0.006</title></circle>
-<circle cx="818.48" cy="291.42" r="4.05" fill="none" stroke="#228833"><title>x=10.067, y=-0.041</title></circle>
-<circle cx="814.12" cy="290.20" r="4.05" fill="none" stroke="#228833"><title>x=10.005, y=-0.024</title></circle>
-<circle cx="815.82" cy="291.62" r="4.05" fill="none" stroke="#228833"><title>x=10.029, y=-0.044</title></circle>
-<circle cx="814.66" cy="290.89" r="4.05" fill="none" stroke="#228833"><title>x=10.013, y=-0.034</title></circle>
-<circle cx="818.20" cy="285.87" r="4.05" fill="none" stroke="#228833"><title>x=10.063, y=0.037</title></circle>
-<circle cx="811.08" cy="291.68" r="4.05" fill="none" stroke="#228833"><title>x=9.963, y=-0.045</title></circle>
-<circle cx="814.65" cy="290.09" r="4.05" fill="none" stroke="#228833"><title>x=10.013, y=-0.022</title></circle>
-<circle cx="817.56" cy="284.20" r="4.05" fill="none" stroke="#228833"><title>x=10.054, y=0.061</title></circle>
-<circle cx="813.97" cy="284.09" r="4.05" fill="none" stroke="#228833"><title>x=10.003, y=0.062</title></circle>
-<circle cx="811.23" cy="284.73" r="4.05" fill="none" stroke="#228833"><title>x=9.965, y=0.053</title></circle>
-<circle cx="805.86" cy="287.30" r="4.05" fill="none" stroke="#228833"><title>x=9.889, y=0.017</title></circle>
-<circle cx="810.19" cy="293.35" r="4.05" fill="none" stroke="#228833"><title>x=9.95, y=-0.068</title></circle>
-<circle cx="811.91" cy="293.11" r="4.05" fill="none" stroke="#228833"><title>x=9.974, y=-0.065</title></circle>
-<circle cx="808.69" cy="282.34" r="4.05" fill="none" stroke="#228833"><title>x=9.929, y=0.087</title></circle>
-<circle cx="810.18" cy="283.76" r="4.05" fill="none" stroke="#228833"><title>x=9.95, y=0.067</title></circle>
-<circle cx="811.24" cy="289.04" r="4.05" fill="none" stroke="#228833"><title>x=9.965, y=-0.008</title></circle>
-<circle cx="808.91" cy="289.14" r="4.05" fill="none" stroke="#228833"><title>x=9.932, y=-0.009</title></circle>
-<circle cx="811.37" cy="286.73" r="4.05" fill="none" stroke="#228833"><title>x=9.967, y=0.025</title></circle>
-<circle cx="809.65" cy="287.53" r="4.05" fill="none" stroke="#228833"><title>x=9.942, y=0.014</title></circle>
-<circle cx="810.96" cy="286.06" r="4.05" fill="none" stroke="#228833"><title>x=9.961, y=0.034</title></circle>
-<circle cx="807.72" cy="285.29" r="4.05" fill="none" stroke="#228833"><title>x=9.915, y=0.045</title></circle>
-<circle cx="815.06" cy="290.34" r="4.05" fill="none" stroke="#228833"><title>x=10.019, y=-0.026</title></circle>
-<circle cx="814.30" cy="286.93" r="4.05" fill="none" stroke="#228833"><title>x=10.008, y=0.022</title></circle>
-<circle cx="816.94" cy="287.26" r="4.05" fill="none" stroke="#228833"><title>x=10.045, y=0.017</title></circle>
-<circle cx="807.90" cy="288.40" r="4.05" fill="none" stroke="#228833"><title>x=9.918, y=0.001</title></circle>
-<circle cx="809.96" cy="288.24" r="4.05" fill="none" stroke="#228833"><title>x=9.947, y=0.004</title></circle>
-<circle cx="806.95" cy="284.20" r="4.05" fill="none" stroke="#228833"><title>x=9.904, y=0.061</title></circle>
-<circle cx="813.95" cy="281.47" r="4.05" fill="none" stroke="#228833"><title>x=10.003, y=0.099</title></circle>
-<circle cx="813.57" cy="282.27" r="4.05" fill="none" stroke="#228833"><title>x=9.998, y=0.088</title></circle>
-<circle cx="816.06" cy="290.56" r="4.05" fill="none" stroke="#228833"><title>x=10.033, y=-0.029</title></circle>
-<circle cx="817.36" cy="288.50" r="4.05" fill="none" stroke="#228833"><title>x=10.051, y=0</title></circle>
+<circle cx="545.58" cy="289.95" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.059, y=0</title></circle>
+<circle cx="592.03" cy="234.08" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.091, y=0.039</title></circle>
+<circle cx="467.98" cy="298.93" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.006, y=-0.006</title></circle>
+<circle cx="470.56" cy="385.77" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.007, y=-0.066</title></circle>
+<circle cx="506.49" cy="491.19" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.032, y=-0.139</title></circle>
+<circle cx="394.96" cy="416.83" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.955, y=-0.088</title></circle>
+<circle cx="700.47" cy="90.85" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.166, y=0.138</title></circle>
+<circle cx="799.77" cy="221.71" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.235, y=0.047</title></circle>
+<circle cx="510.84" cy="342.96" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.035, y=-0.037</title></circle>
+<circle cx="399.71" cy="381.30" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.958, y=-0.063</title></circle>
+<circle cx="448.73" cy="313.72" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.992, y=-0.016</title></circle>
+<circle cx="519.28" cy="284.75" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.041, y=0.004</title></circle>
+<circle cx="405.75" cy="369.06" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.963, y=-0.055</title></circle>
+<circle cx="329.13" cy="322.04" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.91, y=-0.022</title></circle>
+<circle cx="359.17" cy="330.12" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.93, y=-0.028</title></circle>
+<circle cx="436.58" cy="350.99" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.984, y=-0.042</title></circle>
+<circle cx="474.02" cy="264.25" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.01, y=0.018</title></circle>
+<circle cx="459.57" cy="271.81" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10, y=0.013</title></circle>
+<circle cx="441.80" cy="276.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.987, y=0.009</title></circle>
+<circle cx="372.58" cy="388.72" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.94, y=-0.068</title></circle>
+<circle cx="367.00" cy="235.98" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.936, y=0.037</title></circle>
+<circle cx="474.08" cy="69.86" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.01, y=0.152</title></circle>
+<circle cx="418.82" cy="145.31" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.972, y=0.1</title></circle>
+<circle cx="442.81" cy="222.36" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.988, y=0.047</title></circle>
+<circle cx="366.15" cy="236.77" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.935, y=0.037</title></circle>
+<circle cx="432.88" cy="252.83" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.981, y=0.026</title></circle>
+<circle cx="441.39" cy="413.80" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.987, y=-0.086</title></circle>
+<circle cx="350.10" cy="351.14" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.924, y=-0.042</title></circle>
+<circle cx="341.19" cy="369.94" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.918, y=-0.055</title></circle>
+<circle cx="513.07" cy="506.99" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.037, y=-0.15</title></circle>
+<circle cx="558.87" cy="293.72" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.068, y=-0.003</title></circle>
+<circle cx="388.81" cy="275.98" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.951, y=0.01</title></circle>
+<circle cx="518.35" cy="335.07" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.04, y=-0.031</title></circle>
+<circle cx="585.80" cy="345.53" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.087, y=-0.038</title></circle>
+<circle cx="242.14" cy="231.37" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.849, y=0.041</title></circle>
+<circle cx="326.55" cy="269.11" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.908, y=0.014</title></circle>
+<circle cx="468.35" cy="271.98" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.006, y=0.012</title></circle>
+<circle cx="544.61" cy="379.22" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.059, y=-0.062</title></circle>
+<circle cx="450.31" cy="384.21" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.993, y=-0.065</title></circle>
+<circle cx="421.32" cy="258.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.973, y=0.022</title></circle>
+<circle cx="357.14" cy="205.32" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.929, y=0.059</title></circle>
+<circle cx="408.90" cy="293.17" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.965, y=-0.002</title></circle>
+<circle cx="392.46" cy="414.15" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.953, y=-0.086</title></circle>
+<circle cx="315.94" cy="429.94" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.9, y=-0.097</title></circle>
+<circle cx="404.90" cy="245.94" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.962, y=0.03</title></circle>
+<circle cx="419.28" cy="457.56" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.972, y=-0.116</title></circle>
+<circle cx="476.66" cy="351.64" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.012, y=-0.043</title></circle>
+<circle cx="500.78" cy="295.97" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.028, y=-0.004</title></circle>
+<circle cx="350.72" cy="172.86" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.924, y=0.081</title></circle>
+<circle cx="227.49" cy="189.11" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.839, y=0.07</title></circle>
+<circle cx="255.11" cy="219.12" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.858, y=0.049</title></circle>
+<circle cx="426.35" cy="430.64" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.977, y=-0.097</title></circle>
+<circle cx="525.25" cy="295.78" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.045, y=-0.004</title></circle>
+<circle cx="408.63" cy="172.09" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.965, y=0.081</title></circle>
+<circle cx="517.82" cy="219.32" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.04, y=0.049</title></circle>
+<circle cx="486.10" cy="346.00" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.018, y=-0.039</title></circle>
+<circle cx="254.69" cy="276.21" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.858, y=0.01</title></circle>
+<circle cx="375.45" cy="278.10" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.942, y=0.008</title></circle>
+<circle cx="364.40" cy="215.40" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.934, y=0.052</title></circle>
+<circle cx="402.04" cy="131.82" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.96, y=0.109</title></circle>
+<circle cx="529.98" cy="184.79" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.048, y=0.073</title></circle>
+<circle cx="546.64" cy="135.84" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.06, y=0.107</title></circle>
+<circle cx="448.48" cy="155.45" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.992, y=0.093</title></circle>
+<circle cx="497.56" cy="245.06" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.026, y=0.031</title></circle>
+<circle cx="427.97" cy="316.71" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.978, y=-0.018</title></circle>
+<circle cx="493.81" cy="289.54" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.023, y=$2.8\times10^{-4}$</title></circle>
+<circle cx="592.36" cy="271.17" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.092, y=0.013</title></circle>
+<circle cx="501.06" cy="236.91" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.028, y=0.037</title></circle>
+<circle cx="373.21" cy="117.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.94, y=0.119</title></circle>
+<circle cx="353.19" cy="323.64" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.926, y=-0.023</title></circle>
+<circle cx="461.66" cy="259.08" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.001, y=0.021</title></circle>
+<circle cx="456.46" cy="244.36" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.998, y=0.032</title></circle>
+<circle cx="541.27" cy="386.52" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.056, y=-0.067</title></circle>
+<circle cx="494.27" cy="326.34" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.024, y=-0.025</title></circle>
+<circle cx="444.86" cy="324.64" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.99, y=-0.024</title></circle>
+<circle cx="311.81" cy="385.00" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.898, y=-0.066</title></circle>
+<circle cx="421.39" cy="267.93" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.973, y=0.015</title></circle>
+<circle cx="390.57" cy="232.02" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.952, y=0.04</title></circle>
+<circle cx="437.42" cy="303.25" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.984, y=-0.009</title></circle>
+<circle cx="450.69" cy="353.46" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.994, y=-0.044</title></circle>
+<circle cx="454.26" cy="437.88" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.996, y=-0.102</title></circle>
+<circle cx="616.50" cy="395.45" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.108, y=-0.073</title></circle>
+<circle cx="501.43" cy="217.13" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.029, y=0.05</title></circle>
+<circle cx="451.75" cy="329.34" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.994, y=-0.027</title></circle>
+<circle cx="455.83" cy="440.28" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.997, y=-0.104</title></circle>
+<circle cx="533.02" cy="399.76" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.051, y=-0.076</title></circle>
+<circle cx="493.34" cy="352.44" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.023, y=-0.043</title></circle>
+<circle cx="301.35" cy="301.23" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.89, y=-0.008</title></circle>
+<circle cx="170.29" cy="314.63" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.8, y=-0.017</title></circle>
+<circle cx="404.11" cy="316.72" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.961, y=-0.019</title></circle>
+<circle cx="609.66" cy="356.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.104, y=-0.046</title></circle>
+<circle cx="596.82" cy="123.92" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.095, y=0.115</title></circle>
+<circle cx="593.69" cy="126.20" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.092, y=0.113</title></circle>
+<circle cx="575.94" cy="71.12" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.08, y=0.151</title></circle>
+<circle cx="459.54" cy="301.80" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10, y=-0.008</title></circle>
+<circle cx="385.89" cy="293.36" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.949, y=-0.002</title></circle>
+<circle cx="387.64" cy="329.57" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.95, y=-0.027</title></circle>
+<circle cx="520.95" cy="281.58" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.042, y=0.006</title></circle>
+<circle cx="556.58" cy="349.56" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.067, y=-0.041</title></circle>
+<circle cx="467.54" cy="324.69" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.005, y=-0.024</title></circle>
+<circle cx="502.25" cy="353.51" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.029, y=-0.044</title></circle>
+<circle cx="478.54" cy="338.70" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.013, y=-0.034</title></circle>
+<circle cx="550.79" cy="236.32" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.063, y=0.037</title></circle>
+<circle cx="405.74" cy="354.77" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.963, y=-0.045</title></circle>
+<circle cx="478.49" cy="322.35" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.013, y=-0.022</title></circle>
+<circle cx="537.74" cy="202.36" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.054, y=0.061</title></circle>
+<circle cx="464.60" cy="200.15" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.003, y=0.062</title></circle>
+<circle cx="408.77" cy="213.23" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.965, y=0.053</title></circle>
+<circle cx="299.36" cy="265.54" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.889, y=0.017</title></circle>
+<circle cx="387.52" cy="388.88" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.95, y=-0.068</title></circle>
+<circle cx="422.69" cy="383.97" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.974, y=-0.065</title></circle>
+<circle cx="356.95" cy="164.46" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.929, y=0.087</title></circle>
+<circle cx="387.38" cy="193.44" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.95, y=0.067</title></circle>
+<circle cx="408.85" cy="301.04" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.965, y=-0.008</title></circle>
+<circle cx="361.52" cy="303.06" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.932, y=-0.009</title></circle>
+<circle cx="411.54" cy="253.87" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.967, y=0.025</title></circle>
+<circle cx="376.45" cy="270.26" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.942, y=0.014</title></circle>
+<circle cx="403.16" cy="240.19" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.961, y=0.034</title></circle>
+<circle cx="337.17" cy="224.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.915, y=0.045</title></circle>
+<circle cx="486.78" cy="327.60" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.019, y=-0.026</title></circle>
+<circle cx="471.34" cy="257.92" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.008, y=0.022</title></circle>
+<circle cx="525.01" cy="264.80" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.045, y=0.017</title></circle>
+<circle cx="340.89" cy="288.02" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.918, y=0.001</title></circle>
+<circle cx="382.78" cy="284.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.947, y=0.004</title></circle>
+<circle cx="321.59" cy="202.40" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.904, y=0.061</title></circle>
+<circle cx="464.17" cy="146.77" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.003, y=0.099</title></circle>
+<circle cx="456.41" cy="163.04" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9.998, y=0.088</title></circle>
+<circle cx="507.25" cy="332.01" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.033, y=-0.029</title></circle>
+<circle cx="533.58" cy="289.95" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.051, y=0</title></circle>
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
@@ -527,17 +286,10 @@ hamming[0] = 0.08, blackman[0] = -1.387779e-17, kaiser center = 1
 logspace(0,3,4) = [1, 10, 100, 1000]</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

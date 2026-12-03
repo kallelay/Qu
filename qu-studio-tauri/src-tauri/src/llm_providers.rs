@@ -148,10 +148,10 @@ pub trait LlmProvider {
 pub const SETTINGS_FILE_NAME: &str = "llm_provider_settings.json";
 
 fn default_openai_model() -> String {
-    "gpt-4o-mini".to_string()
+    "gpt-6-luna".to_string()
 }
 fn default_anthropic_model() -> String {
-    "claude-haiku-4-5".to_string()
+    "claude-haiku-5-5".to_string()
 }
 
 /// The full on-disk settings shape, API keys included. Never sent to the
@@ -601,9 +601,394 @@ pub fn anthropic_test_connection(api_key: &str, model: &str) -> Result<(), Strin
     provider.generate(&req).map(|_| ())
 }
 
+// ---------------------------------------------------------------------
+// Model discovery (list-models endpoints)
+// ---------------------------------------------------------------------
+
+/// One selectable model, as the settings panel's datalist wants it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelInfo {
+    pub id: String,
+    pub display_name: Option<String>,
+}
+
+pub const OPENAI_MODELS_URL: &str = "https://api.openai.com/v1/models";
+pub const ANTHROPIC_MODELS_URL: &str = "https://api.anthropic.com/v1/models";
+/// Hard cap on Anthropic pages followed (1000 models per page): a runaway
+/// `has_more` loop can never hang the settings panel.
+const ANTHROPIC_MAX_PAGES: usize = 5;
+/// Overall timeout for one list-models request.
+const LIST_MODELS_TIMEOUT_SECS: u64 = 15;
+
+/// GETs `url` with `headers`; same error-sanitising contract as
+/// `http_post_json` (fixed generic text for transport failures, status code
+/// plus the provider's own error body otherwise, never a header). Adds a
+/// timeout, since this call runs automatically when the dialog opens.
+fn http_get_json(url: &str, headers: &[(&str, &str)], provider_label: &str) -> Result<String, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(std::time::Duration::from_secs(LIST_MODELS_TIMEOUT_SECS)))
+        .build()
+        .into();
+    let mut req = agent.get(url);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    match req.call() {
+        Ok(resp) if resp.status().is_success() => resp
+            .into_body()
+            .read_to_string()
+            .map_err(|_| format!("{provider_label}: could not read response body")),
+        Ok(resp) => {
+            let code = resp.status().as_u16();
+            let text = resp.into_body().read_to_string().unwrap_or_default();
+            let snippet: String = text.chars().take(300).collect();
+            Err(format!("{provider_label}: HTTP {code}: {snippet}"))
+        }
+        Err(_) => Err(format!(
+            "{provider_label}: network request failed (no internet connection, DNS failure, \
+             or the provider is unreachable)"
+        )),
+    }
+}
+
+#[derive(Deserialize)]
+struct OpenAiModelList {
+    data: Vec<OpenAiModelEntry>,
+}
+#[derive(Deserialize)]
+struct OpenAiModelEntry {
+    id: String,
+    #[serde(default)]
+    created: i64,
+}
+
+/// Parses `GET /v1/models` into `(id, created)` pairs, unfiltered.
+fn openai_parse_models(body: &str) -> Result<Vec<(String, i64)>, String> {
+    let parsed: OpenAiModelList = serde_json::from_str(body)
+        .map_err(|e| format!("OpenAI: could not parse model list: {e}"))?;
+    Ok(parsed.data.into_iter().map(|m| (m.id, m.created)).collect())
+}
+
+/// Heuristic: is this OpenAI model id plausibly usable with Chat
+/// Completions? The API's list has no "type" field, so this is by name:
+/// it must start with `gpt-`, `chatgpt-` or `o<digit>` (o1, o3-mini, ...),
+/// and must not contain a marker of a non-chat family (embeddings, speech,
+/// image, moderation, realtime/audio, transcription, search, legacy
+/// completion models such as davinci/babbage/instruct). A heuristic, so it
+/// can both over- and under-include; the Model box stays free text and the
+/// frontend never removes a model the user typed.
+pub fn is_openai_chat_model(id: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    let family_ok = id.starts_with("gpt-")
+        || id.starts_with("chatgpt-")
+        || (id.starts_with('o') && id.chars().nth(1).is_some_and(|c| c.is_ascii_digit()));
+    if !family_ok {
+        return false;
+    }
+    const EXCLUDED: &[&str] = &[
+        "embedding", "whisper", "tts", "dall-e", "image", "moderation", "realtime", "audio",
+        "transcribe", "search", "davinci", "babbage", "instruct", "sora", "computer-use",
+    ];
+    !EXCLUDED.iter().any(|x| id.contains(x))
+}
+
+/// Chat-model filter + ordering: newest `created` first, ties by id
+/// ascending, duplicates removed.
+fn openai_chat_models(mut all: Vec<(String, i64)>) -> Vec<ModelInfo> {
+    all.retain(|(id, _)| is_openai_chat_model(id));
+    all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    all.dedup_by(|a, b| a.0 == b.0);
+    all.into_iter().map(|(id, _)| ModelInfo { id, display_name: None }).collect()
+}
+
+fn openai_list_models_at(url: &str, api_key: &str) -> Result<Vec<ModelInfo>, String> {
+    let auth = format!("Bearer {api_key}");
+    let body = http_get_json(url, &[("Authorization", &auth)], "OpenAI")?;
+    Ok(openai_chat_models(openai_parse_models(&body)?))
+}
+
+pub fn openai_list_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
+    openai_list_models_at(OPENAI_MODELS_URL, api_key)
+}
+
+#[derive(Deserialize)]
+struct AnthropicModelPage {
+    data: Vec<AnthropicModelEntry>,
+    #[serde(default)]
+    has_more: bool,
+    #[serde(default)]
+    last_id: Option<String>,
+}
+#[derive(Deserialize)]
+struct AnthropicModelEntry {
+    id: String,
+    #[serde(default)]
+    display_name: Option<String>,
+}
+
+/// One page of `GET /v1/models`: models, and the `after_id` of the next page
+/// when `has_more` is true and a `last_id` was given.
+fn anthropic_parse_models_page(body: &str) -> Result<(Vec<ModelInfo>, Option<String>), String> {
+    let p: AnthropicModelPage = serde_json::from_str(body)
+        .map_err(|e| format!("Anthropic: could not parse model list: {e}"))?;
+    let models = p
+        .data
+        .into_iter()
+        .map(|m| ModelInfo { id: m.id, display_name: m.display_name.filter(|n| !n.is_empty()) })
+        .collect();
+    let next = if p.has_more { p.last_id.filter(|s| !s.is_empty()) } else { None };
+    Ok((models, next))
+}
+
+/// Follows pagination via `fetch(after_id) -> body` up to `max_pages`.
+/// The API returns newest first, which is kept. Duplicate ids are dropped.
+/// A failure after the first page returns what was collected so far.
+fn anthropic_collect_pages(
+    mut fetch: impl FnMut(Option<&str>) -> Result<String, String>,
+    max_pages: usize,
+) -> Result<Vec<ModelInfo>, String> {
+    let mut out: Vec<ModelInfo> = Vec::new();
+    let mut after: Option<String> = None;
+    for page in 0..max_pages {
+        let body = match fetch(after.as_deref()) {
+            Ok(b) => b,
+            Err(e) if page == 0 => return Err(e),
+            Err(_) => break,
+        };
+        let (models, next) = match anthropic_parse_models_page(&body) {
+            Ok(x) => x,
+            Err(e) if page == 0 => return Err(e),
+            Err(_) => break,
+        };
+        for m in models {
+            if !out.iter().any(|o| o.id == m.id) {
+                out.push(m);
+            }
+        }
+        match next {
+            // A repeated cursor would loop forever; stop.
+            Some(n) if after.as_deref() != Some(n.as_str()) => after = Some(n),
+            _ => break,
+        }
+    }
+    Ok(out)
+}
+
+fn anthropic_list_models_at(base_url: &str, api_key: &str) -> Result<Vec<ModelInfo>, String> {
+    anthropic_collect_pages(
+        |after| {
+            let url = match after {
+                Some(a) => format!("{base_url}?limit=1000&after_id={a}"),
+                None => format!("{base_url}?limit=1000"),
+            };
+            http_get_json(
+                &url,
+                &[("x-api-key", api_key), ("anthropic-version", ANTHROPIC_VERSION)],
+                "Anthropic",
+            )
+        },
+        ANTHROPIC_MAX_PAGES,
+    )
+}
+
+pub fn anthropic_list_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
+    anthropic_list_models_at(ANTHROPIC_MODELS_URL, api_key)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // -- model discovery ---------------------------------------------------
+
+    #[test]
+    fn openai_parse_models_reads_id_and_created() {
+        let body = r#"{"object":"list","data":[{"id":"gpt-a","object":"model","created":5,"owned_by":"x"},{"id":"b"}]}"#;
+        assert_eq!(openai_parse_models(body).unwrap(), vec![("gpt-a".into(), 5), ("b".into(), 0)]);
+        assert!(openai_parse_models("nope").unwrap_err().contains("OpenAI"));
+    }
+
+    #[test]
+    fn openai_chat_filter_keeps_chat_drops_others() {
+        for ok in ["gpt-4o", "gpt-4o-mini", "gpt-6-luna", "o1", "o3-mini", "chatgpt-4o-latest", "GPT-5"] {
+            assert!(is_openai_chat_model(ok), "should keep {ok}");
+        }
+        for bad in [
+            "text-embedding-3-small", "whisper-1", "tts-1", "tts-1-hd", "dall-e-3", "gpt-image-1",
+            "omni-moderation-latest", "gpt-4o-realtime-preview", "gpt-4o-audio-preview",
+            "gpt-4o-transcribe", "gpt-4o-search-preview", "davinci-002", "babbage-002",
+            "gpt-3.5-turbo-instruct", "sora-2", "computer-use-preview", "ft:something", "omega",
+        ] {
+            assert!(!is_openai_chat_model(bad), "should drop {bad}");
+        }
+    }
+
+    #[test]
+    fn openai_chat_models_sorted_newest_first_and_deduped() {
+        let all = vec![
+            ("gpt-old".to_string(), 10),
+            ("whisper-1".to_string(), 999),
+            ("gpt-new".to_string(), 30),
+            ("gpt-b".to_string(), 20),
+            ("gpt-a".to_string(), 20),
+            ("gpt-new".to_string(), 30),
+        ];
+        let ids: Vec<String> = openai_chat_models(all).into_iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["gpt-new", "gpt-a", "gpt-b", "gpt-old"]);
+    }
+
+    #[test]
+    fn anthropic_page_parsing() {
+        let body = r#"{"data":[{"type":"model","id":"claude-x","display_name":"Claude X","created_at":"2026-01-01T00:00:00Z"},{"id":"claude-y"}],"has_more":true,"last_id":"claude-y","first_id":"claude-x"}"#;
+        let (m, next) = anthropic_parse_models_page(body).unwrap();
+        assert_eq!(m[0], ModelInfo { id: "claude-x".into(), display_name: Some("Claude X".into()) });
+        assert_eq!(m[1].display_name, None);
+        assert_eq!(next.as_deref(), Some("claude-y"));
+        let (_, none) = anthropic_parse_models_page(r#"{"data":[],"has_more":false,"last_id":"z"}"#).unwrap();
+        assert_eq!(none, None);
+        assert!(anthropic_parse_models_page("nope").unwrap_err().contains("Anthropic"));
+    }
+
+    #[test]
+    fn anthropic_pagination_follows_cursor_and_stops() {
+        let pages = [
+            r#"{"data":[{"id":"a"},{"id":"b"}],"has_more":true,"last_id":"b"}"#,
+            r#"{"data":[{"id":"b"},{"id":"c"}],"has_more":false,"last_id":"c"}"#,
+        ];
+        let mut seen: Vec<Option<String>> = Vec::new();
+        let mut i = 0;
+        let got = anthropic_collect_pages(
+            |after| {
+                seen.push(after.map(String::from));
+                i += 1;
+                Ok(pages[i - 1].to_string())
+            },
+            5,
+        )
+        .unwrap();
+        assert_eq!(got.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        assert_eq!(seen, vec![None, Some("b".to_string())]);
+    }
+
+    #[test]
+    fn anthropic_pagination_respects_cap_and_repeated_cursor() {
+        let mut calls = 0;
+        let got = anthropic_collect_pages(
+            |_| {
+                calls += 1;
+                Ok(format!(r#"{{"data":[{{"id":"m{calls}"}}],"has_more":true,"last_id":"m{calls}"}}"#))
+            },
+            3,
+        )
+        .unwrap();
+        assert_eq!((calls, got.len()), (3, 3));
+        let mut calls = 0;
+        anthropic_collect_pages(
+            |_| {
+                calls += 1;
+                Ok(r#"{"data":[{"id":"q"}],"has_more":true,"last_id":"same"}"#.to_string())
+            },
+            50,
+        )
+        .unwrap();
+        assert_eq!(calls, 2, "a repeated cursor must stop the loop");
+    }
+
+    #[test]
+    fn anthropic_pagination_first_page_error_propagates_later_keeps_partial() {
+        assert!(anthropic_collect_pages(|_| Err("boom".into()), 3).is_err());
+        let mut n = 0;
+        let got = anthropic_collect_pages(
+            |_| {
+                n += 1;
+                if n == 1 {
+                    Ok(r#"{"data":[{"id":"a"}],"has_more":true,"last_id":"a"}"#.to_string())
+                } else {
+                    Err("later failure".into())
+                }
+            },
+            3,
+        )
+        .unwrap();
+        assert_eq!(got.len(), 1);
+    }
+
+    /// Serves one canned HTTP response per connection on 127.0.0.1 and
+    /// records each raw request. Returns the base URL and the request log.
+    fn mock_server(
+        responses: Vec<(u16, String)>,
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log2 = log.clone();
+        std::thread::spawn(move || {
+            for (code, body) in responses {
+                let Ok((mut s, _)) = listener.accept() else { return };
+                let mut buf = [0u8; 8192];
+                let n = s.read(&mut buf).unwrap_or(0);
+                log2.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).to_string());
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (format!("http://{addr}"), log)
+    }
+
+    #[test]
+    fn openai_list_models_against_local_mock_sends_bearer_and_filters() {
+        let body = r#"{"data":[{"id":"gpt-x","created":2},{"id":"whisper-1","created":9},{"id":"gpt-y","created":3}]}"#;
+        let (base, log) = mock_server(vec![(200, body.to_string())]);
+        let got = openai_list_models_at(&format!("{base}/v1/models"), "sk-MOCK-KEY-123").unwrap();
+        assert_eq!(got.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["gpt-y", "gpt-x"]);
+        let req = log.lock().unwrap()[0].to_ascii_lowercase();
+        assert!(req.starts_with("get /v1/models"), "{req}");
+        assert!(req.contains("authorization: bearer sk-mock-key-123"), "{req}");
+    }
+
+    #[test]
+    fn anthropic_list_models_against_local_mock_paginates_with_headers() {
+        let p1 = r#"{"data":[{"id":"c1","display_name":"C1"}],"has_more":true,"last_id":"c1"}"#;
+        let p2 = r#"{"data":[{"id":"c2"}],"has_more":false,"last_id":"c2"}"#;
+        let (base, log) = mock_server(vec![(200, p1.to_string()), (200, p2.to_string())]);
+        let got = anthropic_list_models_at(&format!("{base}/v1/models"), "sk-ant-MOCK").unwrap();
+        assert_eq!(got.len(), 2);
+        let log = log.lock().unwrap();
+        let r1 = log[0].to_ascii_lowercase();
+        assert!(r1.contains("limit=1000"), "{r1}");
+        assert!(r1.contains("x-api-key: sk-ant-mock"), "{r1}");
+        assert!(r1.contains("anthropic-version: 2023-06-01"), "{r1}");
+        assert!(log[1].contains("after_id=c1"), "{}", log[1]);
+    }
+
+    #[test]
+    fn list_models_http_error_has_status_and_never_the_key() {
+        let key = "sk-THIS-LOOKS-LIKE-A-REAL-KEY-9876543210";
+        let (base, _) = mock_server(vec![(401, r#"{"error":{"message":"Incorrect API key provided"}}"#.to_string())]);
+        let err = openai_list_models_at(&format!("{base}/v1/models"), key).unwrap_err();
+        assert!(err.contains("401"), "{err}");
+        assert!(!err.contains(key) && !err.contains("Bearer"), "leak: {err}");
+        let (base, _) = mock_server(vec![(403, "{}".to_string())]);
+        let err = anthropic_list_models_at(&format!("{base}/v1/models"), key).unwrap_err();
+        assert!(err.contains("403") && !err.contains(key), "leak: {err}");
+    }
+
+    #[test]
+    fn list_models_key_never_leaks_via_bad_host() {
+        let key = "sk-THIS-LOOKS-LIKE-A-REAL-KEY-0123456789";
+        let e1 = openai_list_models_at("https://this-host-does-not-exist.invalid.example/v1/models", key).unwrap_err();
+        let e2 = anthropic_list_models_at("https://this-host-does-not-exist.invalid.example/v1/models", key).unwrap_err();
+        for e in [e1, e2] {
+            assert!(!e.contains(key), "key leaked: {e}");
+            assert!(!e.contains("Bearer") && !e.to_ascii_lowercase().contains("x-api-key"), "header leaked: {e}");
+        }
+    }
 
     // -- request building -------------------------------------------------
 

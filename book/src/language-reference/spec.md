@@ -741,7 +741,7 @@ for k = 1:2:9
 end for
 ```
 
-It requires exactly two colons (three parts) — `1:3` alone is not a range literal, since a bare `:` has no other meaning outside `[...]`. It shares `to`'s inclusive, float-tolerant endpoint semantics (§12), and since §15 bracket slicing is now inclusive too, the three-part `start:step:stop` reading means the same span inside brackets and out. The remaining difference is what they produce, not which elements they name: the literal builds a value, the slice selects from one.
+The two-part form `start:stop` works too (`0:4` is `[0, 1, 2, 3, 4]`, step 1), as do negative steps (`10:-3:0` is `[10, 7, 4, 1]`). It shares `to`'s inclusive, float-tolerant endpoint semantics (§12), and since §15 bracket slicing is now inclusive too, the three-part `start:step:stop` reading means the same span inside brackets and out. The remaining difference is what they produce, not which elements they name: the literal builds a value, the slice selects from one.
 
 It is reachable everywhere a range already is — assignment right-hand sides, `for` loops, and call arguments — but, like `to`-ranges, not from inside an arbitrary parenthesized sub-expression; write `x = 1:0.1:3` and reference `x` rather than `(1:0.1:3)` inline. Inside string interpolation (`"{...}"`, §7.C) it composes correctly with the `{expr:spec}` format-spec syntax: a `{...}` body with exactly one bare `:` is a format spec as before, while one with two or more (as a `start:step:stop` literal produces) is treated as the whole expression instead.
 

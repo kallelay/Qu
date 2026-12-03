@@ -223,3 +223,132 @@ export function insertPlotCode(code: string, lines: string[]): string {
   const block = lines.map((l) => indent + l);
   return [...src.slice(0, at), ...block, ...src.slice(at)].join("\n");
 }
+
+// ---------------------------------------------------------------------------
+// Look presets
+//
+// A LOOK is how the figure is drawn; it is separate from the format you
+// EXPORT it in. Each look is one engine theme, so the choice round-trips
+// through the script's own `theme(...)` line: it is saved with the file,
+// survives a re-run, and a file written before presets existed (a plain
+// `theme("publication")`) simply reads as Publication 1.
+// ---------------------------------------------------------------------------
+
+export type FigureLook =
+  | 'screen1'
+  | 'screen2'
+  | 'screen3'
+  | 'publication1'
+  | 'publication2'
+  | 'publication3'
+  | 'window';
+
+export interface FigureLookInfo {
+  id: FigureLook;
+  /** Short name shown in the menu. */
+  label: string;
+  /** One line saying what the look really draws. */
+  description: string;
+  /** The engine theme the look is. `null` is the engine default, which
+   *  is written as NO theme line. */
+  theme: string | null;
+  /** The export format the host should pre-select for this look. */
+  defaultExport: FigureExportFormat;
+}
+
+export type FigureExportFormat = 'svg' | 'html' | 'tikz' | 'pdf' | 'qufig';
+
+export const FIGURE_LOOKS: readonly FigureLookInfo[] = [
+  { id: 'screen1', label: 'Screen 1', description: 'Screen 1 - sans-serif, light grid, dark frame', theme: null, defaultExport: 'svg' },
+  { id: 'screen2', label: 'Screen 2', description: 'Screen 2 - grey panel with white grid lines, no frame', theme: 'grey', defaultExport: 'svg' },
+  { id: 'screen3', label: 'Screen 3', description: 'Screen 3 - minimal: grid only, no frame, no tick marks', theme: 'minimal', defaultExport: 'svg' },
+  { id: 'publication1', label: 'Publication 1', description: 'Publication 1 - serif, embedded fonts, heavy black frame, colourblind-safe colours', theme: 'publication', defaultExport: 'svg' },
+  { id: 'publication2', label: 'Publication 2', description: 'Publication 2 - black frame with inward ticks, no grid (IEEE style)', theme: 'ieee', defaultExport: 'svg' },
+  { id: 'publication3', label: 'Publication 3', description: 'Publication 3 - open left and bottom axes, no grid (Nature style)', theme: 'nature', defaultExport: 'svg' },
+  { id: 'window', label: 'Window', description: 'Window - dark canvas for the browser page or a dark-mode window', theme: 'dark', defaultExport: 'html' },
+];
+
+/** Which look a script asks for. No theme line is Screen 1; a theme the
+ *  presets do not use (`classic`, say) reads as Screen 1 too, because the
+ *  look menu only claims what it can write back. */
+export function readFigureLook(code: string): FigureLook {
+  const m = THEME_CALL_RE.exec(code);
+  if (!m) return 'screen1';
+  const name = m[3].toLowerCase();
+  return FIGURE_LOOKS.find((l) => l.theme === name)?.id ?? 'screen1';
+}
+
+/** Index of the last `load_figure(...)` call at the start of a line, or -1. */
+function lastLoadFigureLine(lines: string[]): number {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/^[ \t]*load_figure\s*\(/.test(lines[i])) return i;
+  }
+  return -1;
+}
+
+/** Put `theme("<name>")` directly after the `load_figure` line `loadAt`,
+ *  replacing a theme line that is already below it. */
+function setLookAfterLoad(code: string, loadAt: number, name: string): string {
+  const lines = code.split(/\r?\n/);
+  const indent = /^([ \t]*)/.exec(lines[loadAt])?.[1] ?? '';
+  const themeRe = /^[ \t]*theme\s*\(\s*(['"])([^'"]*)\1\s*\)[ \t]*$/;
+  for (let i = loadAt + 1; i < lines.length; i++) {
+    const m = themeRe.exec(lines[i]);
+    if (!m) continue;
+    if (m[2].toLowerCase() === name) return code;
+    lines[i] = `${indent}theme(${m[1]}${name}${m[1]})`;
+    return lines.join('\n');
+  }
+  lines.splice(loadAt + 1, 0, `${indent}theme("${name}")`);
+  return lines.join('\n');
+}
+
+/** Write a look into the script, returning the new source (unchanged when
+ *  it already says that). Screen 1 is the engine default, so it removes
+ *  the theme line instead of adding one. Any other theme line is replaced,
+ *  keeping the author's indentation and quote style. */
+export function setFigureLook(code: string, look: FigureLook): string {
+  const info = FIGURE_LOOKS.find((l) => l.id === look);
+  if (!info) return code;
+
+  // A script that reopens a saved figure (`load_figure("x.qufig")`) restores
+  // the WHOLE saved figure, theme included, at that line. A theme set above
+  // it is overwritten, so the look has to be written BELOW it -- and Screen 1
+  // (normally "no theme line") has to be said explicitly, because the file
+  // brings its own theme with it and silence would keep that one.
+  const loadAt = lastLoadFigureLine(code.split(/\r?\n/));
+  if (loadAt !== -1) return setLookAfterLoad(code, loadAt, info.theme ?? 'default');
+  const existing = THEME_CALL_RE.exec(code);
+
+  if (info.theme === null) {
+    if (!existing) return code;
+    const lines = code.split(/\r?\n/);
+    const idx = lines.findIndex((l) => THEME_CALL_RE.test(l));
+    if (idx === -1) return code;
+    lines.splice(idx, 1);
+    if (idx > 0 && idx < lines.length && lines[idx - 1].trim() === '' && lines[idx].trim() === '') {
+      lines.splice(idx, 1);
+    }
+    return lines.join('\n');
+  }
+
+  if (!existing) {
+    const lines = code.split(/\r?\n/);
+    let at = 0;
+    while (at < lines.length && /^[ \t]*(#.*)?$/.test(lines[at])) at++;
+    lines.splice(at, 0, `theme("${info.theme}")`);
+    return lines.join('\n');
+  }
+  if (existing[3].toLowerCase() === info.theme) return code;
+  return code.replace(
+    THEME_CALL_RE,
+    (_m, indent: string, quote: string) => `${indent}theme(${quote}${info.theme}${quote})`,
+  );
+}
+
+/** The export format a look pre-selects: Window is for the browser, so it
+ *  starts on the HTML page; every other look starts on SVG. The user can
+ *  still pick any format afterwards. */
+export function defaultExportFor(look: FigureLook): FigureExportFormat {
+  return FIGURE_LOOKS.find((l) => l.id === look)?.defaultExport ?? 'svg';
+}

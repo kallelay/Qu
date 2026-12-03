@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>subplot — Qu function reference</title>
-<meta name="description" content="panel(rows, cols, k) in the Qu programming language. Selects cell k (integer, 1-based, row-major) of a rows -by- cols (integers) grid as the target for…">
-<link rel="canonical" href="https://qu.kallelay.com/fn/subplot.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="subplot — Qu function reference">
-<meta property="og:description" content="panel(rows, cols, k) in the Qu programming language. Selects cell k (integer, 1-based, row-major) of a rows -by- cols (integers) grid as the target for…">
-<meta property="og:url" content="https://qu.kallelay.com/fn/subplot.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="subplot — Qu function reference">
-<meta name="twitter:description" content="panel(rows, cols, k) in the Qu programming language. Selects cell k (integer, 1-based, row-major) of a rows -by- cols (integers) grid as the target for…">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"subplot","item":"https://qu.kallelay.com/fn/subplot.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"subplot","description":"panel(rows, cols, k) in the Qu programming language. Selects cell k (integer, 1-based, row-major) of a rows -by- cols (integers) grid as the target for…","url":"https://qu.kallelay.com/fn/subplot.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>subplot — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
     <a href="../docs.html">Docs</a>
-    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 
@@ -102,80 +64,80 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <span class="f">yscale</span>(<span class="s">"linear"</span>)
 <span class="f">title</span>(<span class="s">"Styled panel"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 8 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 8 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
-<rect x="0" y="0" width="900" height="600" fill="#f7f7f7"/>
-<line x1="71.12" y1="549.19" x2="866.00" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="549.19" x2="71.12" y2="549.19" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="552.69" font-size="10" text-anchor="end" fill="#4d4d4d">0</text>
-<line x1="71.12" y1="498.01" x2="866.00" y2="498.01" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="498.01" x2="71.12" y2="498.01" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="501.51" font-size="10" text-anchor="end" fill="#4d4d4d">0.1</text>
-<line x1="71.12" y1="446.84" x2="866.00" y2="446.84" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="446.84" x2="71.12" y2="446.84" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="450.34" font-size="10" text-anchor="end" fill="#4d4d4d">0.2</text>
-<line x1="71.12" y1="395.66" x2="866.00" y2="395.66" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="395.66" x2="71.12" y2="395.66" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="399.16" font-size="10" text-anchor="end" fill="#4d4d4d">0.3</text>
-<line x1="71.12" y1="344.49" x2="866.00" y2="344.49" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="344.49" x2="71.12" y2="344.49" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="347.99" font-size="10" text-anchor="end" fill="#4d4d4d">0.4</text>
-<line x1="71.12" y1="293.32" x2="866.00" y2="293.32" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="293.32" x2="71.12" y2="293.32" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="296.82" font-size="10" text-anchor="end" fill="#4d4d4d">0.5</text>
-<line x1="71.12" y1="242.14" x2="866.00" y2="242.14" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="242.14" x2="71.12" y2="242.14" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="245.64" font-size="10" text-anchor="end" fill="#4d4d4d">0.6</text>
-<line x1="71.12" y1="190.97" x2="866.00" y2="190.97" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="190.97" x2="71.12" y2="190.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="194.47" font-size="10" text-anchor="end" fill="#4d4d4d">0.7</text>
-<line x1="71.12" y1="139.79" x2="866.00" y2="139.79" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="139.79" x2="71.12" y2="139.79" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="143.29" font-size="10" text-anchor="end" fill="#4d4d4d">0.8</text>
-<line x1="71.12" y1="88.62" x2="866.00" y2="88.62" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="68.35" y1="88.62" x2="71.12" y2="88.62" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="64.18" y="92.12" font-size="10" text-anchor="end" fill="#4d4d4d">0.9</text>
-<line x1="71.12" y1="37.44" x2="866.00" y2="37.44" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
+<line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="509.19" x2="71.12" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="512.69" font-size="10" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="71.12" y1="462.01" x2="526.00" y2="462.01" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="462.01" x2="71.12" y2="462.01" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="465.51" font-size="10" text-anchor="end" fill="#4d4d4d">0.1</text>
+<line x1="71.12" y1="414.84" x2="526.00" y2="414.84" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="414.84" x2="71.12" y2="414.84" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="418.34" font-size="10" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="71.12" y1="367.66" x2="526.00" y2="367.66" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="367.66" x2="71.12" y2="367.66" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="371.16" font-size="10" text-anchor="end" fill="#4d4d4d">0.3</text>
+<line x1="71.12" y1="320.49" x2="526.00" y2="320.49" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="320.49" x2="71.12" y2="320.49" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="323.99" font-size="10" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="71.12" y1="273.32" x2="526.00" y2="273.32" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="273.32" x2="71.12" y2="273.32" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="276.82" font-size="10" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="71.12" y1="226.14" x2="526.00" y2="226.14" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="226.14" x2="71.12" y2="226.14" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="229.64" font-size="10" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="71.12" y1="178.97" x2="526.00" y2="178.97" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="178.97" x2="71.12" y2="178.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="182.47" font-size="10" text-anchor="end" fill="#4d4d4d">0.7</text>
+<line x1="71.12" y1="131.79" x2="526.00" y2="131.79" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="131.79" x2="71.12" y2="131.79" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="135.29" font-size="10" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="71.12" y1="84.62" x2="526.00" y2="84.62" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="84.62" x2="71.12" y2="84.62" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="88.12" font-size="10" text-anchor="end" fill="#4d4d4d">0.9</text>
+<line x1="71.12" y1="37.44" x2="526.00" y2="37.44" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
 <line x1="68.35" y1="37.44" x2="71.12" y2="37.44" stroke="#333333" stroke-width="0.5050505050505051"/>
 <text x="64.18" y="40.94" font-size="10" text-anchor="end" fill="#4d4d4d">1.0</text>
-<line x1="71.12" y1="37.44" x2="71.12" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="71.12" y1="549.19" x2="71.12" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="71.12" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0</text>
-<line x1="150.61" y1="37.44" x2="150.61" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="150.61" y1="549.19" x2="150.61" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="150.61" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.1</text>
-<line x1="230.10" y1="37.44" x2="230.10" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="230.10" y1="549.19" x2="230.10" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="230.10" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.2</text>
-<line x1="309.59" y1="37.44" x2="309.59" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="309.59" y1="549.19" x2="309.59" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="309.59" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.3</text>
-<line x1="389.08" y1="37.44" x2="389.08" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="389.08" y1="549.19" x2="389.08" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="389.08" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.4</text>
-<line x1="468.56" y1="37.44" x2="468.56" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="468.56" y1="549.19" x2="468.56" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="468.56" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.5</text>
-<line x1="548.05" y1="37.44" x2="548.05" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="548.05" y1="549.19" x2="548.05" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="548.05" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.6</text>
-<line x1="627.54" y1="37.44" x2="627.54" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="627.54" y1="549.19" x2="627.54" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="627.54" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.7</text>
-<line x1="707.03" y1="37.44" x2="707.03" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="707.03" y1="549.19" x2="707.03" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="707.03" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.8</text>
-<line x1="786.51" y1="37.44" x2="786.51" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="786.51" y1="549.19" x2="786.51" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="786.51" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.9</text>
-<line x1="866.00" y1="37.44" x2="866.00" y2="549.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
-<line x1="866.00" y1="549.19" x2="866.00" y2="551.97" stroke="#333333" stroke-width="0.5050505050505051"/>
-<text x="866.00" y="561.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1.0</text>
-<line x1="71.12" y1="549.19" x2="866.00" y2="549.19" stroke="#333333" stroke-width="0.5050505050505051"/>
-<line x1="71.12" y1="37.44" x2="71.12" y2="549.19" stroke="#333333" stroke-width="0.5050505050505051"/>
-<line x1="71.12" y1="37.44" x2="866.00" y2="37.44" stroke="#333333" stroke-width="0.5050505050505051"/>
-<line x1="866.00" y1="37.44" x2="866.00" y2="549.19" stroke="#333333" stroke-width="0.5050505050505051"/>
-<clipPath id="qu-clip-7113-3744-79488-51174"><rect x="71.12" y="37.44" width="794.88" height="511.74"/></clipPath><g clip-path="url(#qu-clip-7113-3744-79488-51174)">
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="509.19" x2="71.12" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="71.12" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="116.61" y1="37.44" x2="116.61" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="116.61" y1="509.19" x2="116.61" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="116.61" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="162.10" y1="37.44" x2="162.10" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="162.10" y1="509.19" x2="162.10" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="162.10" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="207.59" y1="37.44" x2="207.59" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="207.59" y1="509.19" x2="207.59" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="207.59" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="253.08" y1="37.44" x2="253.08" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="253.08" y1="509.19" x2="253.08" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="253.08" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="298.56" y1="37.44" x2="298.56" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="298.56" y1="509.19" x2="298.56" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="298.56" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="344.05" y1="37.44" x2="344.05" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="344.05" y1="509.19" x2="344.05" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="344.05" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="389.54" y1="37.44" x2="389.54" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="389.54" y1="509.19" x2="389.54" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="389.54" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="435.03" y1="37.44" x2="435.03" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="435.03" y1="509.19" x2="435.03" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="435.03" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="480.51" y1="37.44" x2="480.51" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="480.51" y1="509.19" x2="480.51" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="480.51" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="526.00" y1="37.44" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="526.00" y1="509.19" x2="526.00" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="526.00" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="526.00" y2="37.44" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="526.00" y1="37.44" x2="526.00" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<clipPath id="qu-clip-7113-3744-45488-47174"><rect x="71.12" y="37.44" width="454.88" height="471.74"/></clipPath><g clip-path="url(#qu-clip-7113-3744-45488-47174)">
 </g>
 <text x="71.12" y="26.33" font-size="14" text-anchor="start" fill="#444444" font-weight="700">Styled panel</text>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
@@ -186,17 +148,10 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <p><a href="panel.html"><code>panel</code></a> &mdash; documented in the same entry.</p>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

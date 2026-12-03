@@ -17,14 +17,14 @@ use crate::pdf_font;
 use crate::font_subset;
 use crate::image::Image;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Direction {
     #[default]
     Vertical,
     Horizontal,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Scale {
     #[default]
     Linear,
@@ -38,16 +38,19 @@ pub enum Scale {
 /// to the nearest edge if `0` falls outside the visible data range — the
 /// "math-style" look where the axes themselves cross at the origin
 /// instead of framing the data in a box).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum AxisPosition {
     #[default]
     Edge,
     Origin,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Series {
+    #[serde(with = "crate::qufig::nf")]
     pub x: Vec<f64>,
+    #[serde(with = "crate::qufig::nf")]
     pub y: Vec<f64>,
     pub label: Option<String>,
     /// "line" (default), "o", "x", "+", "s"/"square", or "stem"
@@ -68,6 +71,7 @@ pub struct Series {
     pub dash: Option<Dash>,
     /// Line width in units. `None` takes the theme's default, which is
     /// what tracks the figure's type size.
+    #[serde(with = "crate::qufig::nf")]
     pub width: Option<f64>,
     /// Opacity in `[0, 1]` for this series' line and markers.
     ///
@@ -75,8 +79,10 @@ pub struct Series {
     /// show where the density is, which twenty opaque ones cannot. It is
     /// not a styling flourish -- a faded line in print just looks
     /// under-inked.
+    #[serde(with = "crate::qufig::nf")]
     pub alpha: Option<f64>,
     /// Marker circumradius in units. `None` scales with the figure's type.
+    #[serde(with = "crate::qufig::nf")]
     pub marker_size: Option<f64>,
     /// Draw a marker on every Nth point.
     ///
@@ -265,7 +271,8 @@ impl Layer {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum Shape {
     /// `dash`/`width`: a reference line is usually not the subject of the
     /// figure -- a threshold, a spec limit, a mean -- and drawing it solid
@@ -275,9 +282,35 @@ pub enum Shape {
     /// matplotlib both distinguish them, and a figure that carries two
     /// reference lines at once (a measured median and a predicted one)
     /// needs two line styles to tell them apart in greyscale.
-    VLine { x: f64, color: Option<String>, dash: bool, dot: bool, width: Option<f64> },
-    HLine { y: f64, color: Option<String>, dash: bool, dot: bool, width: Option<f64> },
-    Rect { x0: f64, y0: f64, x1: f64, y1: f64, color: Option<String> },
+    VLine {
+        #[serde(with = "crate::qufig::nf")]
+        x: f64,
+        color: Option<String>,
+        dash: bool,
+        dot: bool,
+        #[serde(with = "crate::qufig::nf")]
+        width: Option<f64>,
+    },
+    HLine {
+        #[serde(with = "crate::qufig::nf")]
+        y: f64,
+        color: Option<String>,
+        dash: bool,
+        dot: bool,
+        #[serde(with = "crate::qufig::nf")]
+        width: Option<f64>,
+    },
+    Rect {
+        #[serde(with = "crate::qufig::nf")]
+        x0: f64,
+        #[serde(with = "crate::qufig::nf")]
+        y0: f64,
+        #[serde(with = "crate::qufig::nf")]
+        x1: f64,
+        #[serde(with = "crate::qufig::nf")]
+        y1: f64,
+        color: Option<String>,
+    },
     /// A closed curve given in DATA coordinates: a circle, an ellipse, an
     /// arc, or an arbitrary polygon.
     ///
@@ -292,18 +325,37 @@ pub enum Shape {
     ///
     /// `closed` is false for an arc, which is a stroke rather than a shape.
     Curve {
+        #[serde(with = "crate::qufig::nf")]
         points: Vec<(f64, f64)>,
         color: Option<String>,
         fill: Option<String>,
+        #[serde(with = "crate::qufig::nf")]
         alpha: Option<f64>,
+        #[serde(with = "crate::qufig::nf")]
         width: Option<f64>,
         closed: bool,
         dash: bool,
     },
-    XSpan { x0: f64, x1: f64, color: Option<String>, alpha: Option<f64> },
+    XSpan {
+        #[serde(with = "crate::qufig::nf")]
+        x0: f64,
+        #[serde(with = "crate::qufig::nf")]
+        x1: f64,
+        color: Option<String>,
+        #[serde(with = "crate::qufig::nf")]
+        alpha: Option<f64>,
+    },
     /// `alpha` is the wash's opacity; `None` is the 0.15 that marks a
     /// region without competing with the series drawn over it.
-    YSpan { y0: f64, y1: f64, color: Option<String>, alpha: Option<f64> },
+    YSpan {
+        #[serde(with = "crate::qufig::nf")]
+        y0: f64,
+        #[serde(with = "crate::qufig::nf")]
+        y1: f64,
+        color: Option<String>,
+        #[serde(with = "crate::qufig::nf")]
+        alpha: Option<f64>,
+    },
     /// One `errorbar(x, y, yerr)` sample: a capped vertical whisker from
     /// `y - err` to `y + err` plus a marker dot at `(x, y)`.
     /// One `errorbar(x, y, yerr)` sample.
@@ -319,25 +371,49 @@ pub enum Shape {
     /// matplotlib's `capsize=0` is the usual setting on this kind of
     /// figure.
     ErrorBar {
+        #[serde(with = "crate::qufig::nf")]
         x: f64,
+        #[serde(with = "crate::qufig::nf")]
         y: f64,
+        #[serde(with = "crate::qufig::nf")]
         err: f64,
+        #[serde(with = "crate::qufig::nf")]
         xerr: Option<f64>,
         color: Option<String>,
+        #[serde(with = "crate::qufig::nf")]
         cap: Option<f64>,
+        #[serde(with = "crate::qufig::nf")]
         width: Option<f64>,
     },
     /// `fill_between(x, y_lo, y_hi)` / `area(x, y)` (the latter is just
     /// `y_lo = 0`) — a filled region between two curves sharing `x`.
     /// `alpha` is the band's opacity; `None` is the 0.3 that reads as
     /// "shaded region" without hiding what is drawn under it.
-    FillBetween { x: Vec<f64>, y_lo: Vec<f64>, y_hi: Vec<f64>, color: Option<String>, alpha: Option<f64> },
+    FillBetween {
+        #[serde(with = "crate::qufig::nf")]
+        x: Vec<f64>,
+        #[serde(with = "crate::qufig::nf")]
+        y_lo: Vec<f64>,
+        #[serde(with = "crate::qufig::nf")]
+        y_hi: Vec<f64>,
+        color: Option<String>,
+        #[serde(with = "crate::qufig::nf")]
+        alpha: Option<f64>,
+    },
     /// `bubble(x, y, sizes)` — a scatter where marker radius encodes a third
     /// variable. `sizes` are raw data values, not pixels; radius is scaled
     /// linearly from the series' own min/max into a fixed `[4, 22]` px range
     /// at render time, so the plot only cares about relative size within one
     /// series, matching matplotlib's `scatter(s=...)` convention.
-    Bubble { x: Vec<f64>, y: Vec<f64>, sizes: Vec<f64>, color: Option<String> },
+    Bubble {
+        #[serde(with = "crate::qufig::nf")]
+        x: Vec<f64>,
+        #[serde(with = "crate::qufig::nf")]
+        y: Vec<f64>,
+        #[serde(with = "crate::qufig::nf")]
+        sizes: Vec<f64>,
+        color: Option<String>,
+    },
     /// `contour(x, y, Z, ...)` / `contourf(x, y, Z, ...)` -- a scalar field
     /// drawn as iso-lines or filled bands.
     ///
@@ -358,27 +434,37 @@ pub enum Shape {
     /// direction the data happens to run.
     Hexbin {
         /// Cell centres, already binned.
+        #[serde(with = "crate::qufig::nf")]
         cx: Vec<f64>,
+        #[serde(with = "crate::qufig::nf")]
         cy: Vec<f64>,
         /// Points in each cell, same length as the centres.
+        #[serde(with = "crate::qufig::nf")]
         counts: Vec<f64>,
         /// Cell size in data units: `dx` is the centre-to-centre spacing
         /// across a row, `dy` between rows.
+        #[serde(with = "crate::qufig::nf")]
         dx: f64,
+        #[serde(with = "crate::qufig::nf")]
         dy: f64,
         colormap: String,
         /// Cells with no points are left unpainted rather than painted the
         /// colormap's zero: an empty region of the plane is not the same
         /// claim as a region where nothing was counted.
+        #[serde(with = "crate::qufig::nf")]
         min_count: f64,
     },
     Contour {
+        #[serde(with = "crate::qufig::nf")]
         x: Vec<f64>,
+        #[serde(with = "crate::qufig::nf")]
         y: Vec<f64>,
         /// Row-major: `z[j * x.len() + i]` at `(x[i], y[j])`. `NaN` marks
         /// masked-out cells and is dropped rather than interpolated.
+        #[serde(with = "crate::qufig::nf")]
         z: Vec<f64>,
         /// Explicit levels, lowest first. Empty means "choose them".
+        #[serde(with = "crate::qufig::nf")]
         levels: Vec<f64>,
         /// Filled bands (`contourf`) rather than iso-lines (`contour`).
         filled: bool,
@@ -392,6 +478,7 @@ pub enum Shape {
         label_suffix: String,
         /// Fraction along each contour path at which its level label sits,
         /// `None` meaning the midpoint.
+        #[serde(with = "crate::qufig::nf")]
         label_pos: Option<f64>,
         /// Dash pattern and weight for the iso-lines, as any other line
         /// takes: `contour(..., dash = true, width = 0.8)` for a boundary
@@ -400,6 +487,7 @@ pub enum Shape {
         /// and read as data.
         dash: bool,
         dot: bool,
+        #[serde(with = "crate::qufig::nf")]
         width: Option<f64>,
         /// `contourf(..., extend = "max")`: paint everything ABOVE the top
         /// level in the top colour instead of leaving it blank.
@@ -416,14 +504,22 @@ pub enum Shape {
 /// `q1..q3` with a median line, whiskers extend to the most extreme data
 /// point still within `1.5 * IQR` of the box, and anything further out is
 /// drawn as an individual outlier point.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoxplotGroup {
+    #[serde(with = "crate::qufig::nf")]
     pub x: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub q1: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub median: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub q3: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub whisker_lo: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub whisker_hi: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub outliers: Vec<f64>,
     pub color: Option<String>,
     pub label: Option<String>,
@@ -433,11 +529,13 @@ pub struct BoxplotGroup {
 /// laid out on evenly-spaced spokes around a circle. A panel with a
 /// `SpiderChart` renders *only* the chart — spider and cartesian content
 /// (plot/bar/boxplot/...) don't mix on the same panel.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SpiderChart {
     pub categories: Vec<String>,
     pub series: Vec<Series>,
     /// The outer ring's value; `None` auto-scales to the largest data point.
+    #[serde(with = "crate::qufig::nf")]
     pub max: Option<f64>,
 }
 
@@ -445,13 +543,18 @@ pub struct SpiderChart {
 /// "cloud" (`density_x`/`density_y`, raw unnormalized density), a boxplot
 /// (reusing [`BoxplotGroup`]'s stats), and jittered raw points ("rain") —
 /// all three at the same `x` category position.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RaincloudGroup {
+    #[serde(with = "crate::qufig::nf")]
     pub x: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub density_x: Vec<f64>,
+    #[serde(with = "crate::qufig::nf")]
     pub density_y: Vec<f64>,
     pub box_stats: BoxplotGroup,
     /// `(jitter in [-1, 1], value)` pairs — one per raw sample.
+    #[serde(with = "crate::qufig::nf")]
     pub jitter: Vec<(f64, f64)>,
     pub color: Option<String>,
     /// Mirror the density about the category line, giving the closed
@@ -466,8 +569,10 @@ pub struct RaincloudGroup {
 
 /// `pie(values, [labels])` / `donut(values, [labels])`. A panel with a
 /// `PieChart` renders *only* the chart, like `SpiderChart`/`Heatmap`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PieChart {
+    #[serde(with = "crate::qufig::nf")]
     pub values: Vec<f64>,
     pub labels: Vec<String>,
     /// `true` for `donut` (a hole in the middle), `false` for a plain `pie`.
@@ -500,13 +605,17 @@ pub enum ArtistKind {
     Shape,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Callout {
+    #[serde(with = "crate::qufig::nf")]
     pub x: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub y: f64,
     pub text: String,
     /// `Some` draws an arrow from `(x, y)` to the point it annotates instead
     /// of a plain label — used by `arrow`/`arrowtext`/`annotate`.
+    #[serde(with = "crate::qufig::nf")]
     pub arrow_to: Option<(f64, f64)>,
     /// `point()`'s "radioactive" callout draws a highlighted marker dot at
     /// `(x, y)` in addition to its auto-generated coordinate label.
@@ -523,10 +632,12 @@ pub struct Callout {
     /// theme, whose ticks run at ~25 units, every annotation came out at
     /// under half the size of the smallest other text on the figure. Same
     /// bug the legend had before its text was tied to the type scale.
+    #[serde(with = "crate::qufig::nf")]
     pub size: Option<f64>,
     /// `rotate=` (degrees, anticlockwise as displayed). A label laid along
     /// a feature -- a gene name over its arrow, a tick-dense category --
     /// often has to tilt to fit.
+    #[serde(with = "crate::qufig::nf")]
     pub rotate: f64,
     /// `align=` ("left"/"center"/"right"). Given, the text is anchored
     /// EXACTLY at `(x, y)` by that edge (and rotates about it), instead of
@@ -535,7 +646,7 @@ pub struct Callout {
     pub align: Option<Anchor>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum LegendPosition {
     #[default]
     Best,
@@ -567,7 +678,8 @@ impl LegendPosition {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Legend {
     pub visible: bool,
     pub position: LegendPosition,
@@ -584,6 +696,7 @@ pub struct Legend {
     /// Journals size the key *below* the axis labels -- it is a reference,
     /// not something read continuously -- and the ported figures set it
     /// explicitly (matplotlib's `legend.fontsize`: 7pt against an 8pt body).
+    #[serde(with = "crate::qufig::nf")]
     pub font_size: Option<f64>,
     /// A heading above the entries, for when the key needs saying what it
     /// is a key *to* ("Method", "Grid").
@@ -601,6 +714,7 @@ pub struct Legend {
     /// actually matters for a crowded key: matplotlib exposes `borderpad`,
     /// `labelspacing` and `handletextpad` separately, and in practice they
     /// are turned together.
+    #[serde(with = "crate::qufig::nf")]
     pub padding: Option<f64>,
 }
 
@@ -1421,15 +1535,18 @@ pub fn spline_through(points: &[(f64, f64)], closed: bool, per_segment: usize) -
 /// the same line. SVG (`stroke-dasharray`), PDF (`[...] phase d`) and TikZ
 /// (`dash pattern=on .. off .. on ..`) all take arrays natively, so
 /// nothing downstream had to be invented for this.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Dash {
     /// Distance into the pattern at which the line starts. matplotlib's
     /// first tuple element; `5` on a `(5, (10, 3))` shifts every dash
     /// along, which is what makes two otherwise identical dashed lines
     /// distinguishable where they overlap.
+    #[serde(with = "crate::qufig::nf")]
     pub offset: f64,
     /// Alternating on, off, on, off... An odd count repeats to make an
     /// even one, which is how SVG and PDF both define it.
+    #[serde(with = "crate::qufig::nf")]
     pub pattern: Vec<f64>,
 }
 
@@ -1883,7 +2000,8 @@ fn legend_box_size(panel: &Panel, tick_scale: f64, face: Option<&pdf_font::FontM
     )
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Panel {
     pub direction: Direction,
     pub grid_cell: Option<usize>,
@@ -1922,7 +2040,9 @@ pub struct Panel {
     /// "low end of the span" / "high end" / "centered" is the same idea
     /// rotated 90 degrees.
     pub ylabel_align: Anchor,
+    #[serde(with = "crate::qufig::nf")]
     pub xlim: Option<(f64, f64)>,
+    #[serde(with = "crate::qufig::nf")]
     pub ylim: Option<(f64, f64)>,
     /// Limits for the SECONDARY axes -- `yyaxis right` and `xxaxis top`.
     ///
@@ -1931,7 +2051,9 @@ pub struct Panel {
     /// numbers meant for the right, which on a log left axis produced a
     /// decade range of 1e-279..1e0 and a blank plot. `ylim`/`xlim` write
     /// whichever side is active, the way `ylabel` and `yticks` already do.
+    #[serde(with = "crate::qufig::nf")]
     pub xlim2: Option<(f64, f64)>,
+    #[serde(with = "crate::qufig::nf")]
     pub ylim2: Option<(f64, f64)>,
     pub xscale: Scale,
     pub yscale: Scale,
@@ -1988,6 +2110,7 @@ pub struct Panel {
     /// Explicit x-tick positions (`xticks(v)`), paired in order with
     /// `xtick_labels` when both are set. `None` uses the automatic
     /// evenly-spaced positions instead.
+    #[serde(with = "crate::qufig::nf")]
     pub xtick_positions: Option<Vec<f64>>,
     /// Categorical x-axis labels (`xticklabels(...)`) — when set, these
     /// replace the usual "nice number" x ticks entirely, one label per tick.
@@ -2003,8 +2126,10 @@ pub struct Panel {
     /// right-hand axis carrying tone count against a CF ratio, where the
     /// mapping is `1/sqrt(1 - ln K / L)` and the ticks land at 1.20, 1.33,
     /// 1.46, 1.61, 1.81 but have to READ 10, 25, 51, 94, 173.
+    #[serde(with = "crate::qufig::nf")]
     pub ytick_positions: Option<Vec<f64>>,
     pub ytick_labels: Option<Vec<String>>,
+    #[serde(with = "crate::qufig::nf")]
     pub ytick2_positions: Option<Vec<f64>>,
     pub ytick2_labels: Option<Vec<String>>,
     /// `yyaxis left`/`yyaxis right` (MATLAB) mode switches, recorded as
@@ -2047,8 +2172,10 @@ pub struct Panel {
     /// log-scale panels and the secondary `xxaxis top`/`yyaxis right` axes
     /// ignore it (see `axis_frac`'s call sites in `build_draw_ops`), a
     /// documented limitation rather than a silent wrong answer.
+    #[serde(with = "crate::qufig::nf")]
     pub x_break: Option<(f64, f64)>,
     /// `ybreak(lo, hi)` — the y-axis twin of `x_break`, same scope limits.
+    #[serde(with = "crate::qufig::nf")]
     pub y_break: Option<(f64, f64)>,
     /// `imshow(img)` — places a real loaded/processed `Value::Image`
     /// (actual RGB pixels, not a colormap-mapped scalar grid — that's
@@ -2059,11 +2186,16 @@ pub struct Panel {
 }
 
 /// See `Panel.inset`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct InsetZoom {
+    #[serde(with = "crate::qufig::nf")]
     pub x0: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub x1: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub y0: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub y1: f64,
     /// Explicit placement (same keyword vocabulary/enum as the legend's own
     /// `position` — `LegendPosition::parse`), or `Best` (the default) for
@@ -2212,7 +2344,8 @@ impl Panel {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Figure {
     pub panels: Vec<Panel>,
     pub grid: Option<(usize, usize)>,
@@ -2222,8 +2355,11 @@ pub struct Figure {
     /// root `<svg>` element (see `render_svg`) rather than per `DrawOp::Text`.
     pub font_family: String,
     /// User-settable via the `fontsize(tick:, label:, title:)` builtin.
+    #[serde(with = "crate::qufig::nf")]
     pub tick_size: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub label_size: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub title_size: f64,
     /// `blur_backdrop(x0, y0, x1, y1, radius=)` — a figure-level (not
     /// per-panel) depth-of-field-style effect: the focus rectangle
@@ -2299,7 +2435,9 @@ pub struct Figure {
     /// figure-size knob at all before this, so there was nothing to keep
     /// consistent; now that there is one, it auto-scales by default so a
     /// bigger canvas doesn't have to fight fixed-pixel text).
+    #[serde(with = "crate::qufig::nf")]
     pub width: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub height: f64,
     /// The script named BOTH dimensions itself, so nothing may resize the
     /// canvas behind its back. Only `figure_size(w, h)` sets this -- the
@@ -2333,14 +2471,20 @@ pub struct Figure {
 }
 
 /// See `Figure.blur_backdrop`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BlurBackdrop {
+    #[serde(with = "crate::qufig::nf")]
     pub fx0: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub fy0: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub fx1: f64,
+    #[serde(with = "crate::qufig::nf")]
     pub fy1: f64,
     /// Gaussian `stdDeviation` in px; a `radius=` style kwarg, defaulting
     /// to `BLUR_DEFAULT_RADIUS`.
+    #[serde(with = "crate::qufig::nf")]
     pub radius: f64,
 }
 
@@ -2965,7 +3109,7 @@ fn data_extent(values: impl Iterator<Item = f64>, log: bool, pad: bool) -> (f64,
 
 // -------------------------------------------------------------- draw ops
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Anchor {
     Start,
     Middle,
@@ -4435,11 +4579,13 @@ const COLORBAR_STEPS: usize = 128;
 /// heatmap unreadable: the colours encode the quantity, and without a key
 /// there is nothing to read them against. It is not decoration on this
 /// kind of figure, it is the axis.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ColorBar {
     /// Axis label for the strip, e.g. `"Ceiling [%]"`.
     pub label: Option<String>,
     /// Tick values in data units. Empty means "choose them from the range".
+    #[serde(with = "crate::qufig::nf")]
     pub ticks: Vec<f64>,
     /// Draw a pointed cap where the scale runs past the bar: `"max"` at the
     /// top, `"min"` at the bottom, `"both"`, or `None` for a plain
@@ -4452,8 +4598,10 @@ pub struct ColorBar {
     pub extend: Option<String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Heatmap {
+    #[serde(with = "crate::qufig::nf")]
     pub values: Vec<f64>,
     pub rows: usize,
     pub cols: usize,
@@ -9771,6 +9919,18 @@ pub(crate) fn write_svg_op(out: &mut String, op: &DrawOp, bold_above: f64) {
 
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// One self-contained page holding several already-rendered figures stacked
+/// vertically (what the REPL's `show` opens).
+pub fn render_html_many(svgs: &[String]) -> String {
+    let body: String = svgs
+        .iter()
+        .map(|s| format!("<div style=\"margin:12px auto;text-align:center\">\n{s}</div>\n"))
+        .collect();
+    format!(
+        "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>Qu plot</title></head>\n<body style=\"margin:0;padding:12px 0;background:#f5f5f5;\">\n{body}</body></html>\n"
+    )
 }
 
 pub fn render_html(fig: &Figure, width: f64, height: f64, embed_fonts: bool) -> String {

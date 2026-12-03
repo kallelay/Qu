@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>fill_between — Qu function reference</title>
-<meta name="description" content="fill_between(x, y_lo, y_hi) in the Qu programming language. A filled band between two curves: x, y_lo, y_hi are equal-length numeric Vecs giving the lower…">
-<link rel="canonical" href="https://qu.kallelay.com/fn/fill_between.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="fill_between — Qu function reference">
-<meta property="og:description" content="fill_between(x, y_lo, y_hi) in the Qu programming language. A filled band between two curves: x, y_lo, y_hi are equal-length numeric Vecs giving the lower…">
-<meta property="og:url" content="https://qu.kallelay.com/fn/fill_between.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="fill_between — Qu function reference">
-<meta name="twitter:description" content="fill_between(x, y_lo, y_hi) in the Qu programming language. A filled band between two curves: x, y_lo, y_hi are equal-length numeric Vecs giving the lower…">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"fill_between","item":"https://qu.kallelay.com/fn/fill_between.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"fill_between","description":"fill_between(x, y_lo, y_hi) in the Qu programming language. A filled band between two curves: x, y_lo, y_hi are equal-length numeric Vecs giving the lower…","url":"https://qu.kallelay.com/fn/fill_between.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>fill_between — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
     <a href="../docs.html">Docs</a>
-    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 
@@ -96,32 +58,25 @@ y = <span class="f">sin</span>(x / <span class="n">2</span>)
 <span class="f">figure</span>()
 <span class="f">pie</span>([<span class="n">30</span>, <span class="n">20</span>, <span class="n">50</span>], <span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>)
 </code></pre>
-<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
-<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<polygon points="485.03,288.42 485.03,58.00 513.91,59.82 542.33,65.24 569.86,74.18 596.04,86.50 620.47,102.01 642.77,120.45 662.57,141.55 679.58,164.96 693.52,190.31 704.18,217.22 711.37,245.25 715.00,273.95 715.00,302.89 711.37,331.60 704.18,359.63" fill="#5B7CFA" stroke="#ffffff" stroke-width="1.60" opacity="1"/>
-<text x="624.84" y="186.84" font-size="16.2" text-anchor="middle" fill="#ffffff">a (30%)</text>
-<polygon points="485.03,288.42 704.18,359.63 693.52,386.53 679.58,411.89 662.57,435.30 642.77,456.39 620.47,474.84 596.04,490.34 569.86,502.66 542.33,511.60 513.91,517.03 485.03,518.84" fill="#228833" stroke="#ffffff" stroke-width="1.60" opacity="1"/>
-<text x="586.61" y="428.23" font-size="16.2" text-anchor="middle" fill="#ffffff">b (20%)</text>
-<polygon points="485.03,288.42 485.03,518.84 454.96,516.87 425.39,510.99 396.85,501.30 369.82,487.97 344.76,471.23 322.10,451.35 302.23,428.69 285.48,403.63 272.15,376.60 262.46,348.06 256.58,318.50 254.61,288.42 256.58,258.35 262.46,228.78 272.15,200.24 285.48,173.21 302.23,148.15 322.10,125.49 344.76,105.62 369.82,88.87 396.85,75.54 425.39,65.85 454.96,59.97 485.03,58.00" fill="#FF5C5C" stroke="#ffffff" stroke-width="1.60" opacity="1"/>
-<text x="312.21" y="288.42" font-size="16.2" text-anchor="middle" fill="#111111">c (50%)</text>
+<rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
+<polygon points="298.56,273.32 298.56,55.88 325.81,57.59 352.64,62.71 378.61,71.15 403.31,82.77 426.37,97.41 447.41,114.81 466.10,134.72 482.15,156.81 495.31,180.74 505.36,206.12 512.15,232.57 515.57,259.66 515.57,286.97 512.15,314.06 505.36,340.51" fill="#5B7CFA" stroke="#ffffff" stroke-width="1.60" opacity="1"/>
+<text x="430.50" y="177.46" font-size="10" text-anchor="middle" fill="#ffffff">a (30%)</text>
+<polygon points="298.56,273.32 505.36,340.51 495.31,365.90 482.15,389.82 466.10,411.92 447.41,431.82 426.37,449.23 403.31,463.86 378.61,475.48 352.64,483.92 325.81,489.04 298.56,490.75" fill="#228833" stroke="#ffffff" stroke-width="1.60" opacity="1"/>
+<text x="394.42" y="405.25" font-size="10" text-anchor="middle" fill="#ffffff">b (20%)</text>
+<polygon points="298.56,273.32 298.56,490.75 270.18,488.89 242.29,483.34 215.35,474.20 189.84,461.62 166.19,445.82 144.81,427.07 126.06,405.68 110.26,382.03 97.68,356.53 88.53,329.59 82.99,301.70 81.12,273.32 82.99,244.93 88.53,217.04 97.68,190.11 110.26,164.60 126.06,140.95 144.81,119.56 166.19,100.81 189.84,85.01 215.35,72.43 242.29,63.29 270.18,57.74 298.56,55.88" fill="#FF5C5C" stroke="#ffffff" stroke-width="1.60" opacity="1"/>
+<text x="135.48" y="273.32" font-size="10" text-anchor="middle" fill="#111111">c (50%)</text>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
 <p><code>fill_between(x, y_lo, y_hi)</code> — a filled band, e.g. a confidence interval; <code>area(x, y)</code> is the <code>y_lo = 0</code> special case.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

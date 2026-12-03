@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1376 builtins, 1291 described.** The rest are
+**1377 builtins, 1292 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -685,6 +685,7 @@ program, and a misspelled call suggests the nearest match.
 | [`load`](../fn/load.html) | Restores every variable a `save`/`save_all` call wrote | [File I/O](file-io.md) |
 | [`load_image`](../fn/load_image.html) | Reads the file from disk and decodes it — PNG, BMP, JPEG and TIFF | [Images](images.md) |
 | [`load_library`](../fn/load_library.html) | Loads a native shared library (`.dll` on Windows, `.so` on Linux, `.dylib` on macOS) so its C functions can be called with `native_call` | [File I/O](file-io.md) |
+| [`load_figure`](../fn/load_figure.html) | Reopens a figure saved with `savefig("name.qufig")` (*Added in v0.4.16*): `path` (string, a filesystem path) replaces the live figure with the saved one, so `title`, `legend`, `theme`,.. | [Plotting](plotting.md) |
 | [`load_model`](../fn/load_model.html) | Reads a model previously written by `save_model` back from the HDF5 file at the string `path` | [Statistics & ML](statistics-ml.md) |
 | [`load_svg`](../fn/load_svg.html) | Reads an SVG file back. Returns a `Record` with fields `width`, `height` (from the `width`/`height` attributes, falling back to the `viewBox` when those are absent or a percentage; absolute.. | [Images](images.md) |
 | [`log`](../fn/log.html) | Natural logarithm, elementwise (`log` is an alias for `ln` — it is not base-10; see `log10` for that) | [Core maths](core-math.md) |
@@ -1618,6 +1619,7 @@ leaves the qualified one available too.
 | [`pdf.extract_text`](../fn/pdf.extract_text.html) | Text reconstructed from a PDF's content streams | [File I/O](file-io.md) |
 | [`pdf.fill_form`](../fn/pdf.fill_form.html) | Fills form fields (*Added in v0.4.15*) | [File I/O](file-io.md) |
 | [`pdf.find_text`](../fn/pdf.find_text.html) | Searches every page's `pdf.extract_text` output for `query` (built on that function, not a separate reconstruction — the same warning below applies: a page `extract_text` cannot read is a.. | [File I/O](file-io.md) |
+| [`pdf.fix_field_names`](../fn/pdf.fix_field_names.html) | Repairs a form in which separate fields share one name, so that typing in one box fills them all (*Added in v0.4.16*) | [File I/O](file-io.md) |
 | [`pdf.fonts`](../fn/pdf.fonts.html) | The fonts the pages use (*Added in v0.4.15*), including those inside Form XObjects: a `List` of `Record`s `name` (`/BaseFont`, with any `ABCDEF+` subset prefix; `""` for a Type3 font.. | [File I/O](file-io.md) |
 | [`pdf.form_fields`](../fn/pdf.form_fields.html) | The fields of a fillable form (*Added in v0.4.15*), as a `List` of `Record`s in the document's order: `name` (fully qualified, such as `address.city`), `type` (`"text"`, `"checkbox"`,.. | [File I/O](file-io.md) |
 | [`pdf.from_images`](../fn/pdf.from_images.html) | A new PDF with one page per picture (*Added in v0.4.15*), in list order | [File I/O](file-io.md) |

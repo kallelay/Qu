@@ -1,7 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Sparkles, Loader, Check, AlertCircle } from 'lucide-react';
+import { X, Sparkles, Loader, Check, AlertCircle, RefreshCw } from 'lucide-react';
 import { cn } from '@qu/ui-components';
+import {
+  BUILTIN_ANTHROPIC_MODELS,
+  BUILTIN_OPENAI_MODELS,
+  DetectedModel,
+  ModelFetchState,
+  ModelOption,
+  buildModelOptions,
+  modelStatusText,
+} from './llmModels';
 
 /**
  * Settings panel for QuStudio's "AI Assist" backend -- pick Local
@@ -54,8 +63,8 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderKind>('local');
-  const [openaiModel, setOpenaiModel] = useState('gpt-4o-mini');
-  const [anthropicModel, setAnthropicModel] = useState('claude-haiku-4-5');
+  const [openaiModel, setOpenaiModel] = useState('gpt-6-luna');
+  const [anthropicModel, setAnthropicModel] = useState('claude-haiku-5-5');
   const [hasOpenaiKey, setHasOpenaiKey] = useState(false);
   const [hasAnthropicKey, setHasAnthropicKey] = useState(false);
   const [openaiKeyInput, setOpenaiKeyInput] = useState('');
@@ -63,6 +72,31 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
   const [testState, setTestState] = useState<TestState>({ status: 'idle' });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Models detected from each provider (null = not fetched / failed -> the
+  // built-in suggestions are shown). Fetched by the backend with the SAVED key.
+  const [detected, setDetected] = useState<Record<'openai' | 'anthropic', DetectedModel[] | null>>({
+    openai: null,
+    anthropic: null,
+  });
+  const [fetchState, setFetchState] = useState<Record<'openai' | 'anthropic', ModelFetchState>>({
+    openai: { status: 'idle' },
+    anthropic: { status: 'idle' },
+  });
+
+  const refreshModels = useCallback(
+    async (which: 'openai' | 'anthropic') => {
+      setFetchState((f) => ({ ...f, [which]: { status: 'loading' } }));
+      try {
+        const list = await invoke<DetectedModel[]>('list_llm_models', { provider: which });
+        setDetected((d) => ({ ...d, [which]: list }));
+        setFetchState((f) => ({ ...f, [which]: { status: 'ok', count: list.length } }));
+      } catch (err: any) {
+        setDetected((d) => ({ ...d, [which]: null }));
+        setFetchState((f) => ({ ...f, [which]: { status: 'failed', detail: err?.message ?? String(err) } }));
+      }
+    },
+    [invoke],
+  );
 
   // Reload from disk every time the panel opens, rather than once at app
   // startup -- another QuStudio window/process (or a future multi-window
@@ -77,6 +111,8 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
     setSaveState('idle');
     setOpenaiKeyInput('');
     setAnthropicKeyInput('');
+    setDetected({ openai: null, anthropic: null });
+    setFetchState({ openai: { status: 'idle' }, anthropic: { status: 'idle' } });
     invoke<PublicProviderSettings>('get_llm_provider_config')
       .then((cfg) => {
         setProvider(cfg.provider);
@@ -92,7 +128,52 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
       });
   }, [open, invoke]);
 
+  // Automatic, silent model fetch when a hosted provider is shown and a key
+  // is saved; any failure just leaves the built-in suggestions in place.
+  const hostedKey =
+    provider === 'openai' ? hasOpenaiKey : provider === 'anthropic' ? hasAnthropicKey : false;
+  const hostedStatus = provider === 'openai' || provider === 'anthropic' ? fetchState[provider].status : 'idle';
+  useEffect(() => {
+    if (!open || !loaded || loadError) return;
+    if ((provider === 'openai' || provider === 'anthropic') && hostedKey && hostedStatus === 'idle') {
+      void refreshModels(provider);
+    }
+  }, [open, loaded, loadError, provider, hostedKey, hostedStatus, refreshModels]);
+
   if (!open) return null;
+
+  const renderModelPicker = (which: 'openai' | 'anthropic', listId: string, builtin: ModelOption[], current: string, hasKey: boolean) => {
+    const opts = buildModelOptions(detected[which], builtin, current);
+    const st = fetchState[which];
+    return (
+      <>
+        <datalist id={listId}>
+          {opts.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </datalist>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => refreshModels(which)}
+            disabled={!hasKey || st.status === 'loading'}
+            title={hasKey ? 'Ask the provider which models it offers' : 'Save an API key first'}
+            className={cn(
+              'flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs border transition-colors disabled:opacity-50',
+              dark ? 'border-[#2c2c2a] hover:bg-[#2c2c2a]' : 'border-[#e1e0d9] hover:bg-[#e1e0d9]'
+            )}
+          >
+            {st.status === 'loading' ? <Loader size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+            Refresh models
+          </button>
+          <span className={cn('text-xs', st.status === 'failed' ? 'text-amber-500' : 'text-[#898781]')} title={st.status === 'failed' ? st.detail : undefined}>
+            {hasKey ? modelStatusText(st) : 'Save an API key to detect models (showing built-in suggestions)'}
+          </span>
+        </div>
+      </>
+    );
+  };
 
   const handleTest = async () => {
     setTestState({ status: 'testing' });
@@ -241,7 +322,9 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
                       className={cn('w-full rounded-lg border px-2 py-1.5 text-sm bg-transparent', dark ? 'border-[#2c2c2a]' : 'border-[#e1e0d9]')}
                       value={openaiModel}
                       onChange={(e) => setOpenaiModel(e.target.value)}
+                      list="qu-openai-models"
                     />
+                    {renderModelPicker('openai', 'qu-openai-models', BUILTIN_OPENAI_MODELS, openaiModel, hasOpenaiKey)}
                     <label className="block text-xs font-medium">
                       API key {hasOpenaiKey && <span className="text-emerald-500">(saved)</span>}
                     </label>
@@ -273,7 +356,9 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
                       className={cn('w-full rounded-lg border px-2 py-1.5 text-sm bg-transparent', dark ? 'border-[#2c2c2a]' : 'border-[#e1e0d9]')}
                       value={anthropicModel}
                       onChange={(e) => setAnthropicModel(e.target.value)}
+                      list="qu-anthropic-models"
                     />
+                    {renderModelPicker('anthropic', 'qu-anthropic-models', BUILTIN_ANTHROPIC_MODELS, anthropicModel, hasAnthropicKey)}
                     <label className="block text-xs font-medium">
                       API key {hasAnthropicKey && <span className="text-emerald-500">(saved)</span>}
                     </label>

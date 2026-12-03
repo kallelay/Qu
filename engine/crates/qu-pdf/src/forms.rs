@@ -38,6 +38,11 @@ pub struct FormField {
     pub value: FormValue,
     /// What a radio group or choice accepts; a check box's "on" names.
     pub options: Vec<String>,
+    /// `true` when another SEPARATE field (earlier in this list) has the same
+    /// fully qualified name. A viewer treats such fields as one, so typing in
+    /// one box fills them all. Widgets of ONE field that share a value are not
+    /// duplicates. `pdf.fix_field_names` repairs it.
+    pub duplicate: bool,
 }
 
 /// What `fill_form` puts into one field.
@@ -49,9 +54,13 @@ pub enum FillValue {
 }
 
 /// A terminal field with what it inherits.
-struct Field {
-    id: ObjectId,
-    name: String,
+pub(crate) struct Field {
+    pub(crate) id: ObjectId,
+    pub(crate) name: String,
+    /// The fully qualified name of the parent chain (`""` at top level), and
+    /// the field's own partial name `/T`, if it has one.
+    pub(crate) prefix: String,
+    pub(crate) leaf: Option<String>,
     kind: &'static str,
     flags: i64,
     value: Option<Object>,
@@ -62,7 +71,7 @@ struct Field {
     /// `(export value, displayed text)` of `/Opt`.
     opt: Vec<(String, String)>,
     /// The widget annotations (the field itself when they are merged).
-    widgets: Vec<ObjectId>,
+    pub(crate) widgets: Vec<ObjectId>,
 }
 
 #[derive(Clone, Default)]
@@ -113,7 +122,7 @@ fn walk(doc: &Document, id: ObjectId, prefix: &str, mut up: Inherited, seen: &mu
         up.opt = Some(deref(doc, o).clone());
     }
     let own = get(b"T").and_then(|o| text_of(doc, o));
-    let name = match own {
+    let name = match own.clone() {
         Some(t) if prefix.is_empty() => t,
         Some(t) => format!("{prefix}.{t}"),
         None => prefix.to_string(),
@@ -158,6 +167,8 @@ fn walk(doc: &Document, id: ObjectId, prefix: &str, mut up: Inherited, seen: &mu
     out.push(Field {
         id,
         name,
+        prefix: prefix.to_string(),
+        leaf: own,
         kind,
         flags,
         value: up.value,
@@ -174,7 +185,7 @@ fn acro_form(doc: &Document) -> Option<&Dictionary> {
     doc.catalog().ok()?.get(b"AcroForm").ok().and_then(|o| dict_of(doc, o))
 }
 
-fn collect(doc: &Document) -> Vec<Field> {
+pub(crate) fn collect(doc: &Document) -> Vec<Field> {
     let mut out = Vec::new();
     let Some(form) = acro_form(doc) else { return out };
     let Some(top) = form.get(b"Fields").ok().and_then(|o| deref(doc, o).as_array().ok()) else { return out };
@@ -248,14 +259,22 @@ fn describe(doc: &Document, f: &Field) -> FormField {
             _ => text.map_or(FormValue::Empty, FormValue::Text),
         },
     };
-    FormField { name: f.name.clone(), kind: f.kind, value, options }
+    FormField { name: f.name.clone(), kind: f.kind, value, options, duplicate: false }
 }
 
 /// The fillable fields of a PDF form, in the document's order. Empty for a
 /// document without a form.
 pub fn form_fields(bytes: &[u8]) -> Result<Vec<FormField>, String> {
     let doc = load(bytes)?;
-    Ok(collect(&doc).iter().map(|f| describe(&doc, f)).collect())
+    let mut seen = std::collections::BTreeSet::new();
+    Ok(collect(&doc)
+        .iter()
+        .map(|f| {
+            let mut d = describe(&doc, f);
+            d.duplicate = !f.name.is_empty() && !seen.insert(f.name.clone());
+            d
+        })
+        .collect())
 }
 
 fn text_object(s: &str) -> Object {
@@ -520,7 +539,16 @@ fn appearance(doc: &Document, widget: &Dictionary, f: &Field, lines: &[String], 
 /// Every name and value is checked before anything is changed. Text and
 /// choice widgets get a new Helvetica appearance, and `/NeedAppearances` is
 /// set so that a viewer may redraw them with the form's own font.
+///
+/// A name shared by several SEPARATE fields is refused (a viewer would fill
+/// them all at once, usually by mistake): use `fix_field_names`, or
+/// `fill_form_opts` with `all` to fill every field of that name.
 pub fn fill_form(bytes: &[u8], values: &[(String, FillValue)]) -> Result<Vec<u8>, String> {
+    fill_form_opts(bytes, values, false)
+}
+
+/// `fill_form`, where `all` fills every field of a shared name.
+pub fn fill_form_opts(bytes: &[u8], values: &[(String, FillValue)], all: bool) -> Result<Vec<u8>, String> {
     const WHO: &str = "fill_form";
     if values.is_empty() {
         return Err(format!("{WHO}: no values given"));
@@ -538,6 +566,13 @@ pub fn fill_form(bytes: &[u8], values: &[(String, FillValue)]) -> Result<Vec<u8>
         if matching.is_empty() {
             let names = dedup(fields.iter().map(|f| f.name.clone()).collect());
             return Err(format!("{WHO}: there is no field \"{name}\"; the form has {}", listed(&names)));
+        }
+        if matching.len() > 1 && !all {
+            return Err(format!(
+                "{WHO}: \"{name}\" is the name of {} separate fields, which a viewer fills together; give them unique names with pdf.fix_field_names(src), or pass all=true to fill all {} of them",
+                matching.len(),
+                matching.len()
+            ));
         }
         for f in matching {
             changes.push((f, plan(&doc, f, given).map_err(|e| format!("{WHO}: {e}"))?));

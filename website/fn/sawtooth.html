@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>sawtooth — Qu function reference</title>
-<meta name="description" content="triangle(freq, fs, n) / sawtooth(freq, fs, n) in the Qu programming language. Each generates one period-repeating waveform: freq (number, Hz), fs (number…">
-<link rel="canonical" href="https://qu.kallelay.com/fn/sawtooth.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="sawtooth — Qu function reference">
-<meta property="og:description" content="triangle(freq, fs, n) / sawtooth(freq, fs, n) in the Qu programming language. Each generates one period-repeating waveform: freq (number, Hz), fs (number…">
-<meta property="og:url" content="https://qu.kallelay.com/fn/sawtooth.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="sawtooth — Qu function reference">
-<meta name="twitter:description" content="triangle(freq, fs, n) / sawtooth(freq, fs, n) in the Qu programming language. Each generates one period-repeating waveform: freq (number, Hz), fs (number…">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"sawtooth","item":"https://qu.kallelay.com/fn/sawtooth.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sawtooth","description":"triangle(freq, fs, n) / sawtooth(freq, fs, n) in the Qu programming language. Each generates one period-repeating waveform: freq (number, Hz), fs (number…","url":"https://qu.kallelay.com/fn/sawtooth.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>sawtooth — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
     <a href="../docs.html">Docs</a>
-    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 
@@ -93,77 +55,76 @@ saw = <span class="f">sawtooth</span>(<span class="n">5</span>, <span class="n">
 s = <span class="f">sweep</span>(<span class="n">10</span>, <span class="n">100</span>, <span class="n">500</span>, <span class="n">400</span>)
 <span class="f">plot</span>(s, <span class="a">label</span> = <span class="s">"sweep"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 65 (200 points)
-· plot: figure 66 (200 points)
-· plot: figure 67 (400 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 90 (200 points)
+· plot: figure 91 (200 points)
+· plot: figure 92 (400 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
-<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<line x1="104.06" y1="506.99" x2="866.00" y2="506.99" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="506.99" x2="104.06" y2="506.99" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="512.66" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1.0</text>
-<line x1="104.06" y1="463.28" x2="866.00" y2="463.28" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="463.28" x2="104.06" y2="463.28" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="468.95" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.8</text>
-<line x1="104.06" y1="419.56" x2="866.00" y2="419.56" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="419.56" x2="104.06" y2="419.56" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="425.23" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.6</text>
-<line x1="104.06" y1="375.85" x2="866.00" y2="375.85" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="375.85" x2="104.06" y2="375.85" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="381.52" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.4</text>
-<line x1="104.06" y1="332.14" x2="866.00" y2="332.14" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="332.14" x2="104.06" y2="332.14" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="337.81" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.2</text>
-<line x1="104.06" y1="288.42" x2="866.00" y2="288.42" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="288.42" x2="104.06" y2="288.42" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="294.09" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
-<line x1="104.06" y1="244.71" x2="866.00" y2="244.71" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="244.71" x2="104.06" y2="244.71" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="250.38" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.2</text>
-<line x1="104.06" y1="200.99" x2="866.00" y2="200.99" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="200.99" x2="104.06" y2="200.99" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="206.66" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.4</text>
-<line x1="104.06" y1="157.28" x2="866.00" y2="157.28" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="157.28" x2="104.06" y2="157.28" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="162.95" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.6</text>
-<line x1="104.06" y1="113.57" x2="866.00" y2="113.57" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="113.57" x2="104.06" y2="113.57" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="119.24" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.8</text>
-<line x1="104.06" y1="69.85" x2="866.00" y2="69.85" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="69.85" x2="104.06" y2="69.85" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="75.52" font-size="16.2" text-anchor="end" fill="#4d4d4d">1.0</text>
-<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
-<line x1="195.00" y1="48.00" x2="195.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="195.00" y1="528.84" x2="195.00" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="195.00" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">50</text>
-<line x1="285.93" y1="48.00" x2="285.93" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="285.93" y1="528.84" x2="285.93" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="285.93" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">100</text>
-<line x1="376.87" y1="48.00" x2="376.87" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="376.87" y1="528.84" x2="376.87" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="376.87" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">150</text>
-<line x1="467.80" y1="48.00" x2="467.80" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="467.80" y1="528.84" x2="467.80" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="467.80" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">200</text>
-<line x1="558.73" y1="48.00" x2="558.73" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="558.73" y1="528.84" x2="558.73" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="558.73" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">250</text>
-<line x1="649.67" y1="48.00" x2="649.67" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="649.67" y1="528.84" x2="649.67" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="649.67" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">300</text>
-<line x1="740.60" y1="48.00" x2="740.60" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="740.60" y1="528.84" x2="740.60" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="740.60" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">350</text>
-<line x1="831.54" y1="48.00" x2="831.54" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="831.54" y1="528.84" x2="831.54" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="831.54" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">400</text>
-<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
-<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
-<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
-<polyline points="104.06,288.42 105.88,260.72 107.70,232.87 109.52,205.38 111.34,178.81 113.16,153.77 114.97,130.87 116.79,110.75 118.61,94.03 120.43,81.30 122.25,73.09 124.07,69.88 125.89,72.03 127.71,79.77 129.52,93.19 131.34,112.20 133.16,136.56 134.98,165.78 136.80,199.21 138.62,235.97 140.44,275.01 142.25,315.10 144.07,354.88 145.89,392.90 147.71,427.66 149.53,457.68 151.35,481.57 153.17,498.09 154.99,506.24 156.80,505.32 158.62,494.98 160.44,475.31 162.26,446.83 164.08,410.55 165.90,367.92 167.72,320.83 169.54,271.50 171.35,222.45 173.17,176.32 174.99,135.74 176.81,103.22 178.63,80.90 180.45,70.48 182.27,73.01 184.08,88.76 185.90,117.22 187.72,156.96 189.54,205.76 191.36,260.62 193.18,317.97 195.00,373.85 196.82,424.21 198.63,465.19 200.45,493.41 202.27,506.34 204.09,502.50 205.91,481.67 207.73,445.04 209.55,395.16 211.36,335.85 213.18,271.92 215.00,208.83 216.82,152.23 218.64,107.44 220.46,78.95 222.28,69.89 224.10,81.66 225.91,113.68 227.73,163.31 229.55,226.01 231.37,295.65 233.19,365.12 235.01,427.03 236.83,474.44 238.65,501.78 240.46,505.47 242.28,484.49 244.10,440.66 245.92,378.58 247.74,305.24 249.56,229.28 251.38,160.03 253.19,106.35 255.01,75.45 256.83,71.86 258.65,96.69 260.47,147.28 262.29,217.35 264.11,297.71 265.93,377.35 267.74,444.97 269.56,490.56 271.38,506.99 273.20,491.18 275.02,444.82 276.84,374.32 278.66,290.07 280.47,204.99 282.29,132.60 284.11,84.82 285.93,69.99 287.75,91.23 289.57,145.71 291.39,224.82 293.21,315.41 295.02,401.85 296.84,468.76 298.66,503.73 300.48,499.79 302.30,456.90 304.12,382.32 305.94,289.56 307.76,196.01 309.57,119.81 311.39,76.24 313.21,74.56 315.03,115.88 316.85,192.57 318.67,289.45 320.49,386.68 322.30,463.72 324.12,503.73 325.94,497.41 327.76,445.33 329.58,358.22 331.40,255.00 333.22,158.78 335.04,91.77 336.85,69.99 338.67,99.33 340.49,173.67 342.31,275.93 344.13,381.76 345.95,465.25 347.77,505.31 349.58,491.18 351.40,425.58 353.22,324.50 355.04,213.56 356.86,121.67 358.68,73.46 360.50,82.51 362.32,147.28 364.13,250.92 365.95,365.41 367.77,458.98 369.59,504.93 371.41,489.44 373.23,416.06 375.05,305.24 376.87,188.96 378.68,101.64 380.50,69.86 382.32,104.04 384.14,194.71 385.96,314.69 387.78,427.03 389.60,496.26 391.41,499.79 393.23,435.54 395.05,323.38 396.87,199.30 398.69,104.10 400.51,69.89 402.33,109.02 404.15,209.21 405.96,336.96 407.78,448.46 409.60,504.57 411.42,484.80 413.24,395.16 415.06,266.88 416.88,145.87 418.69,76.42 420.51,84.79 422.33,168.88 424.15,298.12 425.97,424.21 427.79,498.98 429.61,492.98 431.43,407.53 433.24,275.11 435.06,147.44 436.88,75.45 438.70,88.76 440.52,183.03 442.34,320.73 444.16,445.61 445.98,505.64 447.79,474.88 449.61,365.22 451.43,222.45 453.25,107.50 455.07,70.48 456.89,128.46 458.71,257.04 460.52,399.99 462.34,493.56 464.16,494.98 465.98,402.56 467.80,257.55 469.62,126.29 471.44,70.01 473.26,115.94 475.07,243.52 476.89,392.90 478.71,492.65 480.53,493.98 482.35,395.16 484.17,243.62 485.99,113.74 487.80,70.51 489.62,136.56 491.44,279.65 493.26,427.66 495.08,504.65 496.90,470.03 498.72,340.67 500.54,183.49 502.35,81.30 504.17,89.10 505.99,203.85 507.81,364.64 509.63,484.44 511.45,497.17 513.27,394.71 515.08,232.87 516.90,101.64 518.72,75.33 520.54,169.92 522.36,332.52 524.18,470.20 526.00,502.92 527.82,410.55 529.63,246.15 531.45,106.30 533.27,74.54 535.09,170.96 536.91,338.57 538.73,476.16 540.55,499.25 542.37,392.54 544.18,220.98 546.00,91.05 547.82,84.79 549.64,207.29 551.46,381.76 553.28,496.89 555.10,477.88 556.91,335.85 558.73,162.47 560.55,71.45 562.37,123.76 564.19,285.84 566.01,450.06 567.83,505.70 569.65,414.04 571.46,236.37 573.28,94.03 575.10,85.74 576.92,218.43 578.74,400.44 580.56,503.99 582.38,455.04 584.19,287.18 586.01,119.81 587.83,73.72 589.65,183.40 591.47,370.03 593.29,497.14 595.11,470.26 596.93,308.12 598.74,130.87 600.56,71.76 602.38,176.50 604.20,366.67 606.02,497.35 607.84,467.41 609.66,298.74 611.48,121.67 613.29,74.88 615.11,196.29 616.93,390.99 618.75,504.34 620.57,444.82 622.39,259.08 624.21,96.74 626.02,90.35 627.84,246.35 629.66,437.36 631.48,505.28 633.30,392.54 635.12,192.29 636.94,72.67 638.76,135.67 640.57,328.97 642.39,487.91 644.21,475.31 646.03,300.81 647.85,115.18 649.67,80.87 651.49,229.18 653.30,430.19 655.12,505.47 656.94,386.77 658.76,179.44 660.58,70.21 662.40,159.03 664.22,366.19 666.04,502.33 667.85,441.32 669.67,238.38 671.49,81.73 673.31,118.51 675.13,315.41 676.95,487.10 678.77,470.03 680.59,279.23 682.40,96.94 684.22,99.33 686.04,285.32 687.86,474.66 689.68,481.67 691.50,298.23 693.32,104.77 695.13,93.79 696.95,277.48 698.77,472.47 700.59,481.86 702.41,294.93 704.23,101.06 706.05,98.91 707.87,291.93 709.68,481.62 711.50,470.72 713.32,269.34 715.14,87.69 716.96,117.47 718.78,328.46 720.60,497.14 722.41,442.79 724.23,222.45 726.05,73.02 727.87,157.04 729.69,384.37 731.51,506.97 733.33,389.35 735.15,160.03 736.96,72.92 738.78,226.01 740.60,449.23 742.42,491.79 744.24,304.51 746.06,98.71 747.88,109.02 749.70,324.91 751.51,499.09 753.33,429.96 755.15,196.39 756.97,69.86 758.79,199.21 760.61,433.70 762.43,496.80 764.24,312.64 766.06,99.38 767.88,112.20 769.70,336.96 771.52,503.37 773.34,409.26 775.16,167.84 776.98,73.65 778.79,243.21 780.61,468.76 782.43,471.12 784.25,246.15 786.07,73.74 787.89,170.52 789.71,415.97 791.52,500.30 793.34,315.51 795.16,95.95 796.98,122.74 798.80,362.70 800.62,506.97 802.44,367.92 804.26,125.19 806.07,95.66 807.89,319.19 809.71,502.39 811.53,402.56 813.35,150.94 815.17,82.51 816.99,289.87 818.81,495.48 820.62,421.69 822.44,167.15 824.26,77.43 826.08,275.93 827.90,491.76 829.72,427.74" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+<rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
+<rect x="71.12" y="37.44" width="454.88" height="471.74" rx="0" fill="#242428" stroke="none" opacity="1"/>
+<line x1="71.12" y1="487.75" x2="526.00" y2="487.75" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="487.75" x2="71.12" y2="487.75" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="491.25" font-size="10" text-anchor="end" fill="#b8b8c0">-1.0</text>
+<line x1="71.12" y1="444.86" x2="526.00" y2="444.86" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="444.86" x2="71.12" y2="444.86" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="448.36" font-size="10" text-anchor="end" fill="#b8b8c0">-0.8</text>
+<line x1="71.12" y1="401.97" x2="526.00" y2="401.97" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="401.97" x2="71.12" y2="401.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="405.47" font-size="10" text-anchor="end" fill="#b8b8c0">-0.6</text>
+<line x1="71.12" y1="359.09" x2="526.00" y2="359.09" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="359.09" x2="71.12" y2="359.09" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="362.59" font-size="10" text-anchor="end" fill="#b8b8c0">-0.4</text>
+<line x1="71.12" y1="316.20" x2="526.00" y2="316.20" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="316.20" x2="71.12" y2="316.20" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="319.70" font-size="10" text-anchor="end" fill="#b8b8c0">-0.2</text>
+<line x1="71.12" y1="273.32" x2="526.00" y2="273.32" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="273.32" x2="71.12" y2="273.32" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="276.82" font-size="10" text-anchor="end" fill="#b8b8c0">0</text>
+<line x1="71.12" y1="230.43" x2="526.00" y2="230.43" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="230.43" x2="71.12" y2="230.43" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="233.93" font-size="10" text-anchor="end" fill="#b8b8c0">0.2</text>
+<line x1="71.12" y1="187.54" x2="526.00" y2="187.54" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="187.54" x2="71.12" y2="187.54" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="191.04" font-size="10" text-anchor="end" fill="#b8b8c0">0.4</text>
+<line x1="71.12" y1="144.66" x2="526.00" y2="144.66" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="144.66" x2="71.12" y2="144.66" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="148.16" font-size="10" text-anchor="end" fill="#b8b8c0">0.6</text>
+<line x1="71.12" y1="101.77" x2="526.00" y2="101.77" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="101.77" x2="71.12" y2="101.77" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="105.27" font-size="10" text-anchor="end" fill="#b8b8c0">0.8</text>
+<line x1="71.12" y1="58.88" x2="526.00" y2="58.88" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="68.35" y1="58.88" x2="71.12" y2="58.88" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="62.38" font-size="10" text-anchor="end" fill="#b8b8c0">1.0</text>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="71.12" y1="509.19" x2="71.12" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="71.12" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">0</text>
+<line x1="125.41" y1="37.44" x2="125.41" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="125.41" y1="509.19" x2="125.41" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="125.41" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">50</text>
+<line x1="179.70" y1="37.44" x2="179.70" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="179.70" y1="509.19" x2="179.70" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="179.70" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">100</text>
+<line x1="233.99" y1="37.44" x2="233.99" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="233.99" y1="509.19" x2="233.99" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="233.99" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">150</text>
+<line x1="288.28" y1="37.44" x2="288.28" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="288.28" y1="509.19" x2="288.28" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="288.28" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">200</text>
+<line x1="342.56" y1="37.44" x2="342.56" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="342.56" y1="509.19" x2="342.56" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="342.56" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">250</text>
+<line x1="396.85" y1="37.44" x2="396.85" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="396.85" y1="509.19" x2="396.85" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="396.85" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">300</text>
+<line x1="451.14" y1="37.44" x2="451.14" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="451.14" y1="509.19" x2="451.14" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="451.14" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">350</text>
+<line x1="505.43" y1="37.44" x2="505.43" y2="509.19" stroke="#3a3a40" stroke-width="0.4040404040404041"/>
+<line x1="505.43" y1="509.19" x2="505.43" y2="511.97" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<text x="505.43" y="521.69" font-size="10" text-anchor="middle" fill="#b8b8c0">400</text>
+<line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#8a8a92" stroke-width="0.5050505050505051"/>
+<clipPath id="qu-clip-7113-3744-45488-47174"><rect x="71.12" y="37.44" width="454.88" height="471.74"/></clipPath><g clip-path="url(#qu-clip-7113-3744-45488-47174)">
+<polyline points="71.12,273.32 72.21,246.14 73.30,218.81 74.38,191.84 75.47,165.78 76.55,141.21 77.64,118.75 78.73,99.01 79.81,82.60 80.90,70.11 81.98,62.06 83.07,58.91 84.15,61.02 85.24,68.61 86.33,81.77 87.41,100.43 88.50,124.33 89.58,153.00 90.67,185.79 91.75,221.86 92.84,260.15 93.93,299.49 95.01,338.52 96.10,375.82 97.18,409.92 98.27,439.37 99.35,462.81 100.44,479.02 101.53,487.02 102.61,486.11 103.70,475.96 104.78,456.66 105.87,428.73 106.95,393.13 108.04,351.31 109.13,305.11 110.21,256.72 111.30,208.60 112.38,163.33 113.47,123.53 114.56,91.62 115.64,69.73 116.73,59.50 117.81,61.98 118.90,77.44 119.98,105.35 121.07,144.34 122.16,192.22 123.24,246.04 124.33,302.30 125.41,357.13 126.50,406.54 127.58,446.74 128.67,474.43 129.76,487.11 130.84,483.34 131.93,462.91 133.01,426.97 134.10,378.04 135.18,319.85 136.27,257.12 137.36,195.23 138.44,139.70 139.53,95.76 140.61,67.81 141.70,58.92 142.78,70.47 143.87,101.88 144.96,150.58 146.04,212.08 147.13,280.41 148.21,348.57 149.30,409.30 150.38,455.82 151.47,482.64 152.56,486.25 153.64,465.67 154.73,422.67 155.81,361.77 156.90,289.81 157.99,215.29 159.07,147.36 160.16,94.69 161.24,64.37 162.33,60.85 163.41,85.21 164.50,134.84 165.59,203.59 166.67,282.43 167.76,360.56 168.84,426.90 169.93,471.63 171.01,487.74 172.10,472.24 173.19,426.76 174.27,357.59 175.36,274.94 176.44,191.47 177.53,120.44 178.61,73.57 179.70,59.02 180.79,79.86 181.87,133.30 182.96,210.92 184.04,299.79 185.13,384.60 186.21,450.24 187.30,484.55 188.39,480.68 189.47,438.60 190.56,365.44 191.64,274.43 192.73,182.66 193.81,107.90 194.90,65.15 195.99,63.50 197.07,104.04 198.16,179.27 199.24,274.33 200.33,369.72 201.42,445.29 202.50,484.55 203.59,478.35 204.67,427.25 205.76,341.79 206.84,240.52 207.93,146.13 209.02,80.38 210.10,59.02 211.19,87.80 212.27,160.74 213.36,261.06 214.44,364.89 215.53,446.79 216.62,486.09 217.70,472.24 218.79,407.88 219.87,308.71 220.96,199.87 222.04,109.72 223.13,62.42 224.22,71.30 225.30,134.84 226.39,236.52 227.47,348.85 228.56,440.65 229.64,485.72 230.73,470.53 231.82,398.53 232.90,289.81 233.99,175.74 235.07,90.07 236.16,58.89 237.24,92.43 238.33,181.37 239.42,299.09 240.50,409.30 241.59,477.22 242.67,480.68 243.76,417.65 244.85,307.61 245.93,185.88 247.02,92.48 248.10,58.92 249.19,97.31 250.27,195.60 251.36,320.93 252.45,430.32 253.53,485.38 254.62,465.98 255.70,378.04 256.79,252.18 257.87,133.46 258.96,65.32 260.05,73.53 261.13,156.03 262.22,282.83 263.30,406.54 264.39,479.88 265.47,474.00 266.56,390.17 267.65,260.26 268.73,135.00 269.82,64.37 270.90,77.44 271.99,169.92 273.07,305.01 274.16,427.53 275.25,486.43 276.33,456.24 277.42,348.66 278.50,208.60 279.59,95.82 280.67,59.50 281.76,116.38 282.85,242.53 283.93,382.78 285.02,474.57 286.10,475.96 287.19,385.29 288.28,243.03 289.36,114.26 290.45,59.04 291.53,104.10 292.62,229.26 293.70,375.82 294.79,473.68 295.88,474.98 296.96,378.04 298.05,229.36 299.13,101.94 300.22,59.53 301.30,124.33 302.39,264.71 303.48,409.92 304.56,485.45 305.65,451.49 306.73,324.58 307.82,170.37 308.90,70.11 309.99,77.77 311.08,190.34 312.16,348.09 313.25,465.62 314.33,478.11 315.42,377.59 316.50,218.81 317.59,90.07 318.68,64.26 319.76,157.05 320.85,316.58 321.93,451.66 323.02,483.76 324.10,393.13 325.19,231.84 326.28,94.64 327.36,63.48 328.45,158.08 329.53,322.51 330.62,457.50 331.71,480.15 332.79,375.46 333.88,207.15 334.96,79.68 336.05,73.53 337.13,193.72 338.22,364.89 339.31,477.84 340.39,459.19 341.48,319.85 342.56,149.75 343.65,60.45 344.73,111.77 345.82,270.78 346.91,431.90 347.99,486.48 349.08,396.55 350.16,222.25 351.25,82.60 352.33,74.47 353.42,204.65 354.51,383.21 355.59,484.81 356.68,436.78 357.76,272.10 358.85,107.90 359.93,62.68 361.02,170.28 362.11,353.38 363.19,478.08 364.28,451.71 365.36,292.64 366.45,118.75 367.53,60.76 368.62,163.51 369.71,350.08 370.79,478.29 371.88,448.91 372.96,283.44 374.05,109.72 375.14,63.82 376.22,182.93 377.31,373.95 378.39,485.15 379.48,426.76 380.56,244.53 381.65,85.26 382.74,78.99 383.82,232.04 384.91,419.44 385.99,486.07 387.08,375.46 388.16,179.00 389.25,61.64 390.34,123.45 391.42,313.10 392.51,469.03 393.59,456.66 394.68,285.47 395.76,103.35 396.85,69.69 397.94,215.20 399.02,412.40 400.11,486.25 401.19,369.81 402.28,166.39 403.36,59.23 404.45,146.38 405.54,349.61 406.62,483.17 407.71,423.32 408.79,224.22 409.88,70.54 410.96,106.62 412.05,299.79 413.14,468.24 414.22,451.49 415.31,264.30 416.39,85.46 417.48,87.80 418.57,270.28 419.65,456.03 420.74,462.91 421.82,282.94 422.91,93.14 423.99,82.37 425.08,262.58 426.17,453.88 427.25,463.10 428.34,279.70 429.42,89.50 430.51,87.39 431.59,276.76 432.68,462.86 433.77,452.16 434.85,254.60 435.94,76.38 437.02,105.60 438.11,312.60 439.19,478.08 440.28,424.76 441.37,208.60 442.45,61.99 443.54,144.42 444.62,367.45 445.71,487.73 446.79,372.33 447.88,147.36 448.97,61.89 450.05,212.08 451.14,431.08 452.22,472.84 453.31,289.10 454.39,87.19 455.48,97.31 456.57,309.11 457.65,479.99 458.74,412.17 459.82,183.02 460.91,58.89 462.00,185.79 463.08,415.84 464.17,477.75 465.25,297.07 466.34,87.85 467.42,100.43 468.51,320.93 469.60,484.19 470.68,391.87 471.77,155.02 472.85,62.61 473.94,228.96 475.02,450.24 476.11,452.55 477.20,231.84 478.28,62.70 479.37,157.65 480.45,398.45 481.54,481.19 482.62,299.89 483.71,84.49 484.80,110.77 485.88,346.19 486.97,487.73 488.05,351.31 489.14,113.17 490.22,84.20 491.31,303.50 492.40,483.24 493.48,385.29 494.57,138.43 495.65,71.30 496.74,274.73 497.82,476.46 498.91,404.06 500.00,154.34 501.08,66.32 502.17,261.06 503.25,472.80 504.34,410.00" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
@@ -173,17 +134,10 @@ s = <span class="f">sweep</span>(<span class="n">10</span>, <span class="n">100<
 <p><a href="triangle.html"><code>triangle</code></a> &mdash; documented in the same entry.</p>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

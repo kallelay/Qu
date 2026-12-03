@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { assignedNamesInOrder, evalConstExpr, readFigureTarget, setFigureTarget, insertPlotCode } from './scriptVars';
+import { assignedNamesInOrder, evalConstExpr, readFigureTarget, setFigureTarget, insertPlotCode, FIGURE_LOOKS, readFigureLook, setFigureLook, defaultExportFor } from './scriptVars';
 
 describe('assignedNamesInOrder', () => {
   it('returns assignments in source order, not alphabetical', () => {
@@ -201,5 +201,90 @@ describe('insertPlotCode', () => {
   it('does not leave the insertion after a trailing blank line', () => {
     const src = 'plot(x, y)\n\n';
     expect(insertPlotCode(src, ['vline(1)'])).toBe('plot(x, y)\nvline(1)\n\n');
+  });
+});
+
+describe('figure look presets', () => {
+  it('lists the presets with a label and a one-line description each', () => {
+    expect(FIGURE_LOOKS.map((l) => l.label)).toEqual([
+      'Screen 1', 'Screen 2', 'Screen 3', 'Publication 1', 'Publication 2', 'Publication 3', 'Window',
+    ]);
+    for (const l of FIGURE_LOOKS) {
+      expect(l.description.startsWith(l.label)).toBe(true);
+      expect(l.description).not.toContain('\n');
+    }
+    // Two looks writing the same theme would be indistinguishable.
+    const themes = FIGURE_LOOKS.map((l) => l.theme);
+    expect(new Set(themes).size).toBe(themes.length);
+  });
+
+  it('reads an old file with a plain theme("publication") as Publication 1', () => {
+    expect(readFigureLook('theme("publication")\nplot(x, y)')).toBe('publication1');
+  });
+
+  it('reads no theme line, or a theme no preset uses, as Screen 1', () => {
+    expect(readFigureLook('plot(x, y)')).toBe('screen1');
+    expect(readFigureLook('theme("classic")')).toBe('screen1');
+  });
+
+  it('round-trips every look through the script', () => {
+    for (const l of FIGURE_LOOKS) {
+      const out = setFigureLook('# title\nplot(x, y)', l.id);
+      expect(readFigureLook(out)).toBe(l.id);
+      expect(out.match(/theme\(/g)?.length ?? 0).toBe(l.theme === null ? 0 : 1);
+    }
+  });
+
+  it('replaces the theme line instead of stacking a second one, keeping quotes and indent', () => {
+    expect(setFigureLook("  theme('minimal')\nplot(x)", 'window')).toBe("  theme('dark')\nplot(x)");
+    expect(setFigureLook('theme("publication")\nplot(x)', 'publication3')).toBe('theme("nature")\nplot(x)');
+  });
+
+  it('returns the input unchanged when the look is already set', () => {
+    const code = 'theme("grey")\nplot(x)';
+    expect(setFigureLook(code, 'screen2')).toBe(code);
+    expect(setFigureLook('plot(x)', 'screen1')).toBe('plot(x)');
+  });
+
+  it('removes the line for Screen 1', () => {
+    expect(setFigureLook('theme("ieee")\nplot(x)', 'screen1')).toBe('plot(x)');
+  });
+
+  describe('on a script that reopens a saved figure', () => {
+    const base = 'load_figure("a.qufig")\ntitle("t")\nsavefig("x.svg")';
+
+    it('writes the look BELOW the load_figure line, because loading restores the saved theme', () => {
+      expect(setFigureLook(base, 'publication1')).toBe('load_figure("a.qufig")\ntheme("publication")\ntitle("t")\nsavefig("x.svg")');
+    });
+
+    it('says Screen 1 explicitly, since the file brings its own theme', () => {
+      expect(setFigureLook(base, 'screen1')).toBe('load_figure("a.qufig")\ntheme("default")\ntitle("t")\nsavefig("x.svg")');
+    });
+
+    it('replaces a theme line already below the load line, and reads it back', () => {
+      const once = setFigureLook(base, 'screen2');
+      const twice = setFigureLook(once, 'window');
+      expect(twice).toBe('load_figure("a.qufig")\ntheme("dark")\ntitle("t")\nsavefig("x.svg")');
+      expect(readFigureLook(twice)).toBe('window');
+      expect(setFigureLook(twice, 'window')).toBe(twice);
+    });
+
+    it('follows the LAST load_figure when a script opens several', () => {
+      const code = 'load_figure("a.qufig")\nplot(x)\nload_figure("b.qufig")';
+      expect(setFigureLook(code, 'screen3')).toBe('load_figure("a.qufig")\nplot(x)\nload_figure("b.qufig")\ntheme("minimal")');
+    });
+
+    it('ignores the word in a comment', () => {
+      expect(setFigureLook('# load_figure("a")\nplot(x)', 'screen3')).toBe('# load_figure("a")\ntheme("minimal")\nplot(x)');
+    });
+
+    it('lets figure-editor lines land after the load line', () => {
+      expect(insertPlotCode(base, ['vline(2)'])).toBe('load_figure("a.qufig")\ntitle("t")\nvline(2)\nsavefig("x.svg")');
+    });
+  });
+
+  it('Window pre-selects the HTML page export; the others start on SVG', () => {
+    expect(defaultExportFor('window')).toBe('html');
+    for (const l of FIGURE_LOOKS.filter((x) => x.id !== 'window')) expect(defaultExportFor(l.id)).toBe('svg');
   });
 });

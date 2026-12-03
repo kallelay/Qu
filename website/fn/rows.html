@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>rows — Qu function reference</title>
-<meta name="description" content="rows(A) in the Qu programming language. Row / column count of A. On a Vec (shape (n, 1)), a Mat / Signal (shape (r, c)), or a bare scalar (shape (1, 1))…">
-<link rel="canonical" href="https://qu.kallelay.com/fn/rows.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="rows — Qu function reference">
-<meta property="og:description" content="rows(A) in the Qu programming language. Row / column count of A. On a Vec (shape (n, 1)), a Mat / Signal (shape (r, c)), or a bare scalar (shape (1, 1))…">
-<meta property="og:url" content="https://qu.kallelay.com/fn/rows.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="rows — Qu function reference">
-<meta name="twitter:description" content="rows(A) in the Qu programming language. Row / column count of A. On a Vec (shape (n, 1)), a Mat / Signal (shape (r, c)), or a bare scalar (shape (1, 1))…">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"rows","item":"https://qu.kallelay.com/fn/rows.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"rows","description":"rows(A) in the Qu programming language. Row / column count of A. On a Vec (shape (n, 1)), a Mat / Signal (shape (r, c)), or a bare scalar (shape (1, 1))…","url":"https://qu.kallelay.com/fn/rows.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>rows — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
     <a href="../docs.html">Docs</a>
-    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 
@@ -82,22 +44,6 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>df = <span class="f">table</span>(<span class="a">x</span>=[<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>], <span class="a">y</span>=[<span class="n">10</span>,<span class="n">20</span>,-<span class="n">5</span>])
-<span class="f">print</span>(df)
-<span class="f">print</span>(<span class="s">"nrow = {nrow(df)}"</span>)
-<span class="f">print</span>(<span class="s">"ncol = {ncol(df)}"</span>)
-<span class="f">print</span>(<span class="s">"df.nrows = {df.nrows}"</span>)
-<span class="f">print</span>(<span class="s">"rows(df) = {rows(df)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>x   y
--  --
-1  10
-2  20
-3  -5
-nrow = 3
-ncol = 2
-df.nrows = 3
-rows(df) = 3</pre></div></div><p class="fnfrom">from <a href="../docs/tour.html">tour</a></p>
 <div class="example hasout"><pre class="hl"><code>colors = (<span class="s">"red"</span>, <span class="s">"green"</span>, <span class="s">"blue"</span>, <span class="s">"green"</span>, <span class="s">"red"</span>, <span class="s">"blue"</span>, <span class="s">"green"</span>, <span class="s">"red"</span>)
 e = <span class="f">label_encode</span>(colors)
 <span class="f">print</span>(<span class="s">"classes: {e.classes}"</span>)
@@ -110,28 +56,6 @@ oh = <span class="f">one_hot</span>(colors)
 codes:   [2, 1, 0, 1, 2, 0, 1, 2]
 back:    ("red", "green", "blue", "green", "red", "blue", "green", "red")
 one_hot is 8 x 3, columns = ("blue", "green", "red")</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">summarize</span>(m: model&lt;<span class="s">"qr"</span>&gt;)
-    <span class="k">return</span> <span class="s">"qr: q is {rows(m.q)}x{cols(m.q)}, r is {rows(m.r)}x{cols(m.r)}"</span>
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="k">function</span> <span class="f">summarize</span>(m: model&lt;<span class="s">"svd"</span>&gt;)
-    <span class="k">return</span> <span class="s">"svd: singular values = {m.s}"</span>
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="k">function</span> <span class="f">summarize</span>(m: model)
-    <span class="k">return</span> <span class="s">"generic model, kind unhandled"</span>
-<span class="k">end</span> <span class="k">function</span>
-
-A = [<span class="n">4</span>, <span class="n">3</span>; <span class="n">6</span>, <span class="n">3</span>]
-qres = <span class="f">qr</span>(A)
-sres = <span class="f">svd</span>(A)
-pk = <span class="f">findpeaks</span>([<span class="n">0</span>,<span class="n">1</span>,<span class="n">3</span>,<span class="n">1</span>,<span class="n">0</span>,<span class="n">2</span>,<span class="n">4</span>,<span class="n">2</span>,<span class="n">0</span>])
-
-<span class="f">print</span>(<span class="f">summarize</span>(qres))
-<span class="f">print</span>(<span class="f">summarize</span>(sres))
-<span class="f">print</span>(<span class="f">summarize</span>(pk))
-</code></pre>
-</div><p class="fnfrom">from <a href="../docs/tour.html">tour</a></p>
 <div class="example hasout"><pre class="hl"><code>net = <span class="f">simple_cnn</span>([<span class="n">6</span>, <span class="n">6</span>], <span class="n">2</span>, <span class="a">seed</span> = <span class="n">3</span>)
 img1 = <span class="f">zeros</span>(<span class="n">6</span>, <span class="n">6</span>)
 img1[<span class="n">2</span>, <span class="n">2</span>] = <span class="n">1.0</span>
@@ -154,6 +78,135 @@ rnn = rnn.<span class="f">fit</span>((seq1, seq2), [<span class="n">0</span>, <s
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>simple_cnn predict rows: 2
 simple_rnn_classifier predict rows: 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example hasout"><pre class="hl"><code>seq = <span class="f">sequential_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.2</span>)
+<span class="f">print</span>(<span class="s">"sequential_split train rows: {rows(seq.X_train)}"</span>)
+
+strat = <span class="f">stratified_split</span>(Xc, yc, <span class="a">test_size</span> = <span class="n">0.3</span>, <span class="a">seed</span> = <span class="n">9</span>)
+<span class="f">print</span>(<span class="s">"stratified_split train rows: {rows(strat.X_train)}"</span>)
+
+tvt = <span class="f">train_val_test_split</span>(Xc, yc, <span class="a">val_size</span> = <span class="n">0.2</span>, <span class="a">test_size</span> = <span class="n">0.2</span>, <span class="a">seed</span> = <span class="n">9</span>)
+<span class="f">print</span>(<span class="s">"train/val/test rows: {rows(tvt.X_train)}, {rows(tvt.X_val)}, {rows(tvt.X_test)}"</span>)
+
+m = <span class="f">knn_model</span>(strat.X_train, strat.y_train, <span class="n">5</span>, <span class="a">kind</span> = <span class="s">"classification"</span>)
+<span class="f">confusion_matrix</span>(strat.y_test, m.<span class="f">predict</span>(strat.X_test), <span class="n">2</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>sequential_split train rows: 96
+stratified_split train rows: 140
+train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<rect x="314.22" y="48.00" width="215.11" height="215.11" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>0, 0: 29</title></rect>
+<text x="421.77" y="161.79" font-size="17.82" text-anchor="middle" fill="#ffffff">29</text>
+<rect x="529.33" y="48.00" width="215.11" height="215.11" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>0, 1: 0</title></rect>
+<text x="636.88" y="161.79" font-size="17.82" text-anchor="middle" fill="#111111">0</text>
+<rect x="314.22" y="263.11" width="215.11" height="215.11" rx="0" fill="#ebf3fb" stroke="#ffffff" opacity="1"><title>1, 0: 2</title></rect>
+<text x="421.77" y="376.90" font-size="17.82" text-anchor="middle" fill="#111111">2</text>
+<rect x="529.33" y="263.11" width="215.11" height="215.11" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>1, 1: 29</title></rect>
+<text x="636.88" y="376.90" font-size="17.82" text-anchor="middle" fill="#ffffff">29</text>
+<text x="304.50" y="161.22" font-size="16.2" text-anchor="end" fill="#444444">0</text>
+<text x="304.50" y="376.33" font-size="16.2" text-anchor="end" fill="#444444">1</text>
+<text x="421.77" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 421.77 504.14)">0</text>
+<text x="636.88" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 636.88 504.14)">1</text>
+<text x="485.03" y="30.00" font-size="21.599999999999998" text-anchor="middle" fill="#444" font-weight="700">constant-velocity Kalman filter</text>
+</svg></figure></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example hasout"><pre class="hl"><code>df = <span class="f">table</span>(<span class="a">x</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">1</span>), <span class="a">y</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">2</span>),
+           <span class="a">grp</span> = [<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,
+                  <span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,
+                  <span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>,<span class="s">"a"</span>,<span class="s">"b"</span>])
+<span class="f">sns_scatter</span>(df, <span class="s">"x"</span>, <span class="s">"y"</span>, <span class="s">"grp"</span>)
+<span class="f">figure</span>()
+<span class="f">sns_box</span>(df, <span class="s">"grp"</span>, <span class="s">"y"</span>)
+<span class="f">figure</span>()
+<span class="f">sns_bar</span>(df, <span class="s">"grp"</span>, <span class="s">"y"</span>)
+<span class="f">print</span>(<span class="s">"rows: "</span> + <span class="f">str</span>(<span class="f">rows</span>(df)))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>rows: 30</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
+<line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="509.19" x2="71.12" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="512.69" font-size="10" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="71.12" y1="471.93" x2="526.00" y2="471.93" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="471.93" x2="71.12" y2="471.93" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="475.43" font-size="10" text-anchor="end" fill="#4d4d4d">0.02</text>
+<line x1="71.12" y1="434.67" x2="526.00" y2="434.67" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="434.67" x2="71.12" y2="434.67" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="438.17" font-size="10" text-anchor="end" fill="#4d4d4d">0.04</text>
+<line x1="71.12" y1="397.41" x2="526.00" y2="397.41" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="397.41" x2="71.12" y2="397.41" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="400.91" font-size="10" text-anchor="end" fill="#4d4d4d">0.06</text>
+<line x1="71.12" y1="360.15" x2="526.00" y2="360.15" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="360.15" x2="71.12" y2="360.15" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="363.65" font-size="10" text-anchor="end" fill="#4d4d4d">0.08</text>
+<line x1="71.12" y1="322.89" x2="526.00" y2="322.89" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="322.89" x2="71.12" y2="322.89" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="326.39" font-size="10" text-anchor="end" fill="#4d4d4d">0.10</text>
+<line x1="71.12" y1="285.63" x2="526.00" y2="285.63" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="285.63" x2="71.12" y2="285.63" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="289.13" font-size="10" text-anchor="end" fill="#4d4d4d">0.12</text>
+<line x1="71.12" y1="248.38" x2="526.00" y2="248.38" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="248.38" x2="71.12" y2="248.38" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="251.88" font-size="10" text-anchor="end" fill="#4d4d4d">0.14</text>
+<line x1="71.12" y1="211.12" x2="526.00" y2="211.12" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="211.12" x2="71.12" y2="211.12" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="214.62" font-size="10" text-anchor="end" fill="#4d4d4d">0.16</text>
+<line x1="71.12" y1="173.86" x2="526.00" y2="173.86" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="173.86" x2="71.12" y2="173.86" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="177.36" font-size="10" text-anchor="end" fill="#4d4d4d">0.18</text>
+<line x1="71.12" y1="136.60" x2="526.00" y2="136.60" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="136.60" x2="71.12" y2="136.60" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="140.10" font-size="10" text-anchor="end" fill="#4d4d4d">0.20</text>
+<line x1="71.12" y1="99.34" x2="526.00" y2="99.34" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="99.34" x2="71.12" y2="99.34" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="102.84" font-size="10" text-anchor="end" fill="#4d4d4d">0.22</text>
+<line x1="71.12" y1="62.08" x2="526.00" y2="62.08" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="62.08" x2="71.12" y2="62.08" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="65.58" font-size="10" text-anchor="end" fill="#4d4d4d">0.24</text>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="509.19" x2="71.12" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="71.12" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">-0.6</text>
+<line x1="112.48" y1="37.44" x2="112.48" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="112.48" y1="509.19" x2="112.48" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="112.48" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">-0.4</text>
+<line x1="153.83" y1="37.44" x2="153.83" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="153.83" y1="509.19" x2="153.83" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="153.83" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">-0.2</text>
+<line x1="195.18" y1="37.44" x2="195.18" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="195.18" y1="509.19" x2="195.18" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="195.18" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="236.53" y1="37.44" x2="236.53" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="236.53" y1="509.19" x2="236.53" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="236.53" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="277.89" y1="37.44" x2="277.89" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="277.89" y1="509.19" x2="277.89" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="277.89" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="319.24" y1="37.44" x2="319.24" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="319.24" y1="509.19" x2="319.24" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="319.24" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="360.59" y1="37.44" x2="360.59" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="360.59" y1="509.19" x2="360.59" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="360.59" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="401.94" y1="37.44" x2="401.94" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="401.94" y1="509.19" x2="401.94" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="401.94" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="443.30" y1="37.44" x2="443.30" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="443.30" y1="509.19" x2="443.30" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="443.30" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1.2</text>
+<line x1="484.65" y1="37.44" x2="484.65" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="484.65" y1="509.19" x2="484.65" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="484.65" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1.4</text>
+<line x1="526.00" y1="37.44" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="526.00" y1="509.19" x2="526.00" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="526.00" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1.6</text>
+<line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="526.00" y2="37.44" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="526.00" y1="37.44" x2="526.00" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<clipPath id="qu-clip-7113-3744-45488-47174"><rect x="71.12" y="37.44" width="454.88" height="471.74"/></clipPath><g clip-path="url(#qu-clip-7113-3744-45488-47174)">
+<rect x="126.95" y="252.74" width="136.46" height="256.45" rx="1" fill="#5B7CFA" stroke="#5B7CFA" opacity="0.85"><title>x=0, y=0.138</title></rect>
+<rect x="333.71" y="59.91" width="136.46" height="449.28" rx="1" fill="#5B7CFA" stroke="#5B7CFA" opacity="0.85"><title>x=1, y=0.241</title></rect>
+</g>
+</svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
 <p>shape introspection</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -161,17 +214,10 @@ simple_rnn_classifier predict rows: 2</pre></div></div><p class="fnfrom">from <a
 <p><a href="cols.html"><code>cols</code></a> &mdash; documented in the same entry.</p>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.15 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

@@ -42,6 +42,18 @@ a 1 b
 hello file
 ```
 
+## Showing figures in the REPL (v0.4.16)
+
+In the interactive `qu repl`, the `show` command displays what you have drawn: it writes the figures finished since the last `show` as one self-contained HTML page in the system temp folder, prints the path (`show: wrote <path>`) and opens it in your default browser (`cmd /c start` on Windows, `open` on macOS, `xdg-open` elsewhere). Set `QU_NO_BROWSER=1` to write the file and print its path without opening anything. In `qu run`, Qu Studio and Jupyter, `show` does not open a browser. `:help` lists this too.
+
+```text
+qu> plot([1,2,3],[1,4,9])
+qu> show plot
+· show plot
+  show: wrote <temp folder>/qu_show_<pid>_1.html
+  (opened in your default browser)
+```
+
 ## Timers
 
 MATLAB-style `tic`/`toc` for quick wall-clock timing, plus a `timer`/

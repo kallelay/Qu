@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookOpen,
   ChevronLeft,
   Columns,
   Code2,
@@ -18,9 +17,9 @@ import {
   ChevronRight,
   Download,
   Expand,
+  FolderOpen,
   Image,
   Layers,
-  Monitor,
   Save,
   X,
   ZoomIn,
@@ -30,6 +29,13 @@ import { cn } from "../utils/cn";
 import { downloadBlob } from "../utils/variableData";
 import { formatCoord } from "../utils/figureGeometry";
 import { useFigureTools, type FigureTool } from "../utils/useFigureTools";
+import {
+  FIGURE_LOOKS,
+  defaultExportFor,
+  type FigureLook,
+  type FigureExportFormat,
+} from "../utils/scriptVars";
+import { EXPORT_AS, WORD_HINT } from "../utils/figureExport";
 import "./inspector.css";
 
 /** Keep rendered SVG inline so Qu's data-point <title> tooltips still work. */
@@ -115,33 +121,37 @@ function useThumbnails(images: string[], maxWidth = 520): Record<string, string>
   return thumbs;
 }
 
-/** Where a figure is headed: a screen, or a printed page. */
-export type FigureTarget = "screen" | "publication";
 
 export interface FigureViewerProps {
   /** Finished figure data URIs returned by execute_code, in render order. */
   images: string[];
   theme?: "light" | "dark";
   className?: string;
-  /** Current target, as read from the script's own `theme(...)` line. */
-  target?: FigureTarget;
+  /** Current look, as read from the script's own `theme(...)` line. */
+  look?: FigureLook;
   /** Keep figures from earlier runs instead of replacing them. When the
    *  host does not pass these, the toggle is hidden and behaviour is
    *  unchanged -- replace on every run. */
   keepFigures?: boolean;
   onKeepFiguresChange?: (keep: boolean) => void;
-  /** Save the whole collection. The host chooses where and reports back;
-   *  without it the button is hidden rather than doing nothing. */
-  onSaveCollection?: (format: "svg" | "png") => void;
+  /** Export the whole collection in a format the engine writes. The host
+   *  opens the native save dialog and reports back; without it the Export
+   *  menu is hidden rather than doing nothing. */
+  onExport?: (format: FigureExportFormat) => void;
+  /** Open a saved `.qufig` figure. The host shows the native file dialog and
+   *  runs `load_figure("<path>")` so the figure appears here; the Look and
+   *  Export controls then act on it like on any other figure. Without it the
+   *  button is hidden. */
+  onOpenFigure?: () => void;
   /** Insert generated Qu lines into the open script. When absent the
    *  editor still generates and shows the code, so it can be copied --
    *  the viewer never silently edits a file the host did not offer. */
   onInsertCode?: (lines: string[]) => void;
-  /** Set the target. The host writes it into the SCRIPT rather than
+  /** Set the look. The host writes it into the SCRIPT rather than
    *  restyling the rendered image: the engine draws the figure, so the
    *  code is the only place the choice can honestly live -- and it means
    *  the setting survives being saved, shared and re-run. */
-  onTargetChange?: (target: FigureTarget) => void;
+  onLookChange?: (look: FigureLook) => void;
   /** What to tell the user when there is nothing to show YET. The default
    *  ("run a script with `plot` or `savefig`") is right for the Code tab,
    *  where you write the plotting call yourself -- and wrong everywhere
@@ -171,14 +181,22 @@ export const FigureViewer: React.FC<FigureViewerProps> = ({
   images,
   theme = "light",
   className,
-  target,
-  onTargetChange,
+  look,
+  onLookChange,
   onInsertCode,
   keepFigures,
   onKeepFiguresChange,
-  onSaveCollection,
+  onExport,
+  onOpenFigure,
   emptyHint,
 }) => {
+  // "Export as" is its own choice, not part of the look -- but picking the
+  // Window look moves it to the HTML page, because that is what the look is
+  // for. The user can still change it afterwards.
+  const [exportFormat, setExportFormat] = useState<FigureExportFormat>(defaultExportFor(look ?? "screen1"));
+  useEffect(() => {
+    if (look) setExportFormat(defaultExportFor(look));
+  }, [look]);
   const [selected, setSelected] = useState(0);
   const [zoom, setZoom] = useState(0); // 0 fits both dimensions; otherwise scale the viewport width.
   const [expanded, setExpanded] = useState(false);
@@ -461,56 +479,70 @@ export const FigureViewer: React.FC<FigureViewerProps> = ({
             Keep
           </button>
         )}
-        {onSaveCollection && images.length > 0 && (
-          // Saving the collection is the other half of "Keep": the run
-          // directory each figure came from is deleted as soon as its
-          // bytes are read, so a kept collection lives only in memory
-          // until it is written somewhere.
-          <div className="qu-save-group" role="group" aria-label="Save all figures">
-            <button
-              className="qu-text-button"
-              title="Save every figure as SVG — sharp at any size, good for Word and the web"
-              onClick={() => onSaveCollection("svg")}
-            >
-              <Save size={12} />
-              SVG
-            </button>
-            <button
-              className="qu-text-button"
-              title="Save every figure as PNG at 3x — safe in any document"
-              onClick={() => onSaveCollection("png")}
-            >
-              PNG
-            </button>
-          </div>
-        )}
-        {onTargetChange && (
-          // Writes a `theme(...)` line into the script rather than
-          // restyling the picture: the engine renders the figure, so this
-          // is the only place the choice can be made honestly -- and it
-          // then survives saving, sharing and re-running the file.
-          <div className="qu-target-toggle" role="group" aria-label="Figure target">
-            <button
-              className={cn("qu-text-button", target !== "publication" && "is-active")}
-              aria-pressed={target !== "publication"}
-              title="Screen: brighter, for a display"
-              onClick={() => onTargetChange("screen")}
-            >
-              <Monitor size={12} />
-              Screen
-            </button>
-            <button
-              className={cn("qu-text-button", target === "publication" && "is-active")}
-              aria-pressed={target === "publication"}
-              title="Publication: print-weight frame, paler grid, colourblind-safe palette"
-              onClick={() => onTargetChange("publication")}
-            >
-              <BookOpen size={12} />
-              Publication
-            </button>
-          </div>
-        )}
       </div>
+      {(onLookChange || onOpenFigure || (onExport && images.length > 0)) && (
+        // Look and export are two different questions. The look writes a
+        // `theme(...)` line into the script (so it is saved with the file);
+        // export writes the engine's own rendering of the figures to disk.
+        <div className="qu-figure-menus">
+          {onLookChange && (
+            <label className="qu-menu-field">
+              <span>Look</span>
+              <select
+                aria-label="Figure look"
+                value={look ?? "screen1"}
+                title={FIGURE_LOOKS.find((l) => l.id === (look ?? "screen1"))?.description}
+                onChange={(e) => onLookChange(e.target.value as FigureLook)}
+              >
+                {FIGURE_LOOKS.map((l) => (
+                  <option key={l.id} value={l.id} title={l.description}>
+                    {l.description}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {onOpenFigure && (
+            <div className="qu-menu-field">
+              <button
+                className="qu-text-button"
+                title="Open a saved .qufig figure (the file Export as, or savefig to a .qufig, writes)"
+                onClick={onOpenFigure}
+              >
+                <FolderOpen size={12} />
+                Open figure
+              </button>
+            </div>
+          )}
+          {onExport && images.length > 0 && (
+            <div className="qu-menu-field qu-export-menu">
+              <label>
+                <span>Export as</span>
+                <select
+                  aria-label="Export format"
+                  value={exportFormat}
+                  onChange={(e) => setExportFormat(e.target.value as FigureExportFormat)}
+                >
+                  {EXPORT_AS.map((f) => (
+                    <option key={f.id} value={f.id} title={f.hint}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="qu-text-button"
+                title="Choose where to save every figure in this format"
+                onClick={() => onExport(exportFormat)}
+              >
+                <Save size={12} />
+                Export
+              </button>
+              <p className="qu-menu-hint">{WORD_HINT}</p>
+            </div>
+          )}
+        </div>
+      )}
       {!images.length ? (
         <div className="qu-empty">
           <Image size={28} />

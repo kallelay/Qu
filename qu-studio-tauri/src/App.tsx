@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { CodeEditor, scanOutline, scanCallGraph, parseErrorLocation } from '@qu/ui-components';
-import { FigureViewer, readFigureTarget, setFigureTarget, insertPlotCode, buildFigureFiles } from '@qu/ui-components';
+import { FigureViewer, readFigureLook, setFigureLook, insertPlotCode, buildFigureFiles, exportFileName, loadFigureCall } from '@qu/ui-components';
+import type { FigureLook, FigureExportFormat } from '@qu/ui-components';
 import { FileTree } from '@qu/ui-components';
 import type { FileNode, RunCellPayload, RunSelectionPayload } from '@qu/ui-components';
 import { Terminal } from '@qu/ui-components';
@@ -907,16 +908,16 @@ function App() {
   const replSessionRef = useRef(replSession);
   replSessionRef.current = replSession;
 
-  // Screen vs publication is a property of the SCRIPT, not of the viewer:
+  // The figure LOOK is a property of the SCRIPT, not of the viewer:
   // the engine draws the figure, so the toggle reads and writes the code's
   // own `theme(...)` line. That also means the choice is saved with the
   // file and survives a re-run, which a panel-local setting would not.
-  const figureTarget = useMemo(() => readFigureTarget(code), [code]);
-  const setFigureTargetInCode = useCallback(
-    (next: 'screen' | 'publication') => {
+  const figureLook = useMemo(() => readFigureLook(code), [code]);
+  const setFigureLookInCode = useCallback(
+    (next: FigureLook) => {
       if (!activeFileId) return;
-      const updated = setFigureTarget(code, next);
-      // `setFigureTarget` returns the input unchanged for a no-op, so this
+      const updated = setFigureLook(code, next);
+      // `setFigureLook` returns the input unchanged for a no-op, so this
       // avoids marking a file dirty for a click that changed nothing.
       if (updated !== code) updateFileContent(activeFileId, updated);
     },
@@ -1700,6 +1701,57 @@ function App() {
     },
     [figureImages, addTerminalLine],
   );
+  // "Export as": SVG is what the panel already holds; HTML page, TikZ and
+  // PDF are rendered by the engine, so the script is run again with the
+  // format picked by file extension (see `export_figures` in src-tauri).
+  // Either way the native save dialog decides where it goes.
+  const exportFigures = useCallback(
+    async (format: FigureExportFormat) => {
+      if (format === 'svg') {
+        await saveFigureCollection('svg');
+        return;
+      }
+      if (!figureImages.length) return;
+      try {
+        const { save } = await import('@tauri-apps/api/dialog');
+        const target = await save({
+          title: `Export figure(s) as ${{ tikz: 'LaTeX (TikZ)', html: 'an HTML page', qufig: 'an editable Qu figure file', pdf: 'PDF' }[format]}`,
+          defaultPath: exportFileName(format, 0, 1),
+          filters: [{ name: format === 'qufig' ? 'Qu figure' : format.toUpperCase(), extensions: [format] }],
+        });
+        if (typeof target !== 'string') return;
+        const written = await invoke<string[]>('export_figures', { code, format, target });
+        addTerminalLine(`exported ${written.length} figure(s): ${written.join(', ')}`);
+      } catch (err) {
+        addTerminalLine(`could not export figures: ${err}`);
+      }
+    },
+    [figureImages, code, saveFigureCollection, addTerminalLine],
+  );
+  // "Open figure": pick a saved `.qufig` and show it. The figure is not
+  // parsed here -- a new tab holding `load_figure("<path>")` is opened and
+  // run, so the ENGINE restores it, and from then on it is a script like
+  // any other: the Look menu writes `theme(...)` below the load line, and
+  // Export as re-runs the script. A new tab (never the current one) so an
+  // unsaved script is not overwritten.
+  const openFigureFile = useCallback(async () => {
+    try {
+      const { open } = await import('@tauri-apps/api/dialog');
+      const picked = await open({
+        multiple: false,
+        directory: false,
+        title: 'Open a Qu figure',
+        filters: [{ name: 'Qu figure', extensions: ['qufig'] }],
+      });
+      if (typeof picked !== 'string') return;
+      const content = loadFigureCall(picked) + '\n';
+      const name = (picked.split(/[\\/]/).pop() ?? 'figure.qufig').replace(/\.qufig$/i, '') + '.qu';
+      openOrFocusTab({ id: `figure:${picked}`, name, path: null, content });
+      await executeCode(content);
+    } catch (err) {
+      addTerminalLine(`could not open the figure: ${err}`);
+    }
+  }, [openOrFocusTab, executeCode, addTerminalLine]);
   const currentFilePath = currentTab?.path ?? null;
 
   // Opens (or focuses) a tab for one of the hardcoded template lists
@@ -3409,12 +3461,13 @@ function App() {
             <FigureViewer
               images={figureImages}
               theme={resolvedTheme as 'light' | 'dark'}
-              target={figureTarget}
-              onTargetChange={setFigureTargetInCode}
+              look={figureLook}
+              onLookChange={setFigureLookInCode}
               onInsertCode={insertFigureCode}
               keepFigures={keepFigures}
               onKeepFiguresChange={setKeepFigures}
-              onSaveCollection={saveFigureCollection}
+              onExport={exportFigures}
+              onOpenFigure={openFigureFile}
             />
             <VariableExplorer onLoadFull={loadFullVariable} variables={variables} numericData={numericVariables} theme={resolvedTheme as 'light' | 'dark'} isRunning={executionState.isRunning} />
           </aside>

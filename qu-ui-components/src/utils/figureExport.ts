@@ -81,3 +81,51 @@ export function engineSaveSnippet(format: Extract<FigureFormat, "pdf" | "tikz">,
   }
   return lines.join("\n");
 }
+
+/** The formats of the "Export as" menu: exactly the ones the engine's
+ *  `savefig` writes for a whole figure. PNG is not here because the engine
+ *  cannot rasterize a whole figure, and Word is not a format -- see
+ *  `WORD_HINT`. */
+export type ExportAs = "svg" | "html" | "tikz" | "pdf" | "qufig";
+
+export const EXPORT_AS: { id: ExportAs; label: string; ext: string; hint: string }[] = [
+  { id: "svg", label: "SVG", ext: "svg", hint: "Vector image, sharp at any size" },
+  { id: "html", label: "HTML page", ext: "html", hint: "Self-contained page for a browser" },
+  { id: "tikz", label: "LaTeX (TikZ)", ext: "tikz", hint: "Typeset by LaTeX, matches the document font" },
+  { id: "pdf", label: "PDF", ext: "pdf", hint: "Vector PDF, embeds cleanly in LaTeX" },
+  // Not a picture: the whole figure (data, styles, axes, theme), which the
+  // engine's `load_figure` reopens for editing. Written by re-running the
+  // script with `--emit-figure x.qufig`, like the other engine formats.
+  { id: "qufig", label: "Qu figure (.qufig)", ext: "qufig", hint: "Editable: reopen it later with Open figure or load_figure()" },
+];
+
+export const WORD_HINT = "For Word, insert the SVG or the PDF (recent versions of Word accept both).";
+
+/** File name for figure `index` (0-based) of `count` in a format. A single
+ *  figure is just `figure.<ext>`; several are numbered and zero-padded so a
+ *  directory sorts them the way they were drawn. */
+export function exportFileName(format: ExportAs, index: number, count: number, prefix = "figure"): string {
+  const ext = EXPORT_AS.find((f) => f.id === format)?.ext ?? format;
+  if (count <= 1) return `${prefix}.${ext}`;
+  return `${prefix}-${String(index + 1).padStart(2, "0")}.${ext}`;
+}
+
+/** The Qu line that reopens a saved `.qufig`: `load_figure("<path>")`.
+ *
+ *  A Qu string literal is not a raw string, so the path is escaped the way
+ *  the engine reads it: `{` and `}` are doubled (they start interpolation,
+ *  in single and double quotes alike), `"` is backslashed, and the
+ *  backslashes of a Windows path become `/` (which Windows accepts) because
+ *  a lone `\` before some letters is an escape. Throws for an empty path. */
+export function loadFigureCall(path: string): string {
+  if (!path.trim()) throw new Error("no figure file chosen");
+  const windows = /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+  let p = windows ? path.replace(/\\/g, "/") : path;
+  p = p.replace(/\{/g, "{{").replace(/\}/g, "}}").replace(/"/g, '\\"');
+  return `load_figure("${p}")`;
+}
+
+/** True when a path names a Qu figure file (`.qufig`, any case). */
+export function isQufigPath(path: string): boolean {
+  return /\.qufig$/i.test(path.trim());
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdf.fix_field_names — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>pdf.fix_field_names</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
+<pre class="fnsig">result = <code>pdf.fix_field_names(src, [names=], [from_labels=false], [out=])</code></pre>
+<p class="fnnote">Input: src, names, from_labels, out &middot; Output: result</p>
+<h2>What it is</h2>
+<p>Repairs a form in which separate fields share one name, so that typing in one box fills them all (*Added in v0.4.16*). By default every duplicate (see <code>duplicate</code> in <code>pdf.form_fields</code>) gets a unique name by suffix, <code>GivenName</code>, <code>GivenName_2</code>, <code>GivenName_3</code>, ..., in reading order (page by page, top to bottom, then left to right, by each field's first box); the first of them keeps its name, and a suffix that is already in use is skipped. <code>names=</code> is a <code>List</code> of text giving a new own name for EVERY field in that reading order (an error if the count differs, a name is empty or contains a dot, or two fields would end up with the same name). <code>from_labels=true</code> names each field from the nearest text line directly above its box, or to its left in the same row if that is closer, written as CamelCase letters and digits (<code>Your PIN * :</code> becomes <code>YourPIN</code>); this is a HEURISTIC over <code>pdf.objects</code>' text, and it refuses, changing nothing, when a field has no label or two fields would get the same name. Only the field's own <code>/T</code> is rewritten (under its parent, if it has one), so values, appearances, <code>/NeedAppearances</code> and the hierarchy stay; scripts or an XFA packet that name fields are not updated. A form with no duplicates is returned byte for byte as it was (without <code>names=</code> or <code>from_labels=</code>); a second run changes nothing. An encrypted file is refused (<code>pdf.decrypt</code> it first).</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>result = pdf.fix_field_names(src, [names=], [from_labels=false], [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>names</code> <span class="iotype">List, optional</span><span class="iodesc"><code>names=</code> is a <code>List</code> of text giving a new own name for EVERY field in that reading order (an error if the count differs, a name is empty or contains a dot, or two fields would end up with the same name).</span></div>
+<div class="ioitem"><code>from_labels</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><code>from_labels=true</code> names each field from the nearest text line directly above its box, or to its left in the same row if that is closer, written as CamelCase letters and digits (<code>Your PIN * :</code> becomes <code>YourPIN</code>).</span></div>
+<div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
+</td><td>Returns a <code>Vec</code> of bytes.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example norun"><pre class="hl"><code>fixed = pdf.<span class="f">fix_field_names</span>(<span class="s">"form.pdf"</span>, <span class="a">names</span> = [<span class="s">"Pin"</span>, <span class="s">"PaperId"</span>, <span class="s">"Mode"</span>, <span class="s">"PresenterPin"</span>, <span class="s">"Status"</span>])
+fixed = pdf.<span class="f">fix_field_names</span>(<span class="s">"form.pdf"</span>, <span class="a">from_labels</span> = <span class="k">true</span>)
+</code></pre>
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
+<div class="example norun"><pre class="hl"><code><span class="k">import</span> pdf
+
+<span class="k">for</span> f <span class="k">in</span> pdf.<span class="f">form_fields</span>(<span class="s">"form.pdf"</span>)
+    <span class="f">print</span>(<span class="s">"{f.name}  duplicate={f.duplicate}"</span>)
+<span class="k">end</span>
+<span class="c"># SurName  duplicate=false</span>
+<span class="c"># GivenName  duplicate=false</span>
+<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># GivenName  duplicate=true</span>
+
+<span class="c"># Version 0.4.15 filled all four GivenName boxes. Now it refuses:</span>
+pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>})   <span class="c"># error, names pdf.fix_field_names</span>
+<span class="c"># ... unless you want what a viewer does:</span>
+pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>}, <span class="a">all</span> = <span class="k">true</span>)
+
+<span class="c"># The repair: every duplicate gets its own name, in reading order.</span>
+fixed = pdf.<span class="f">fix_field_names</span>(<span class="s">"form.pdf"</span>, <span class="a">out</span> = <span class="s">"form_fixed.pdf"</span>)
+<span class="c"># SurName, GivenName, GivenName_2, GivenName_3, GivenName_4</span>
+pdf.<span class="f">fill_form</span>(fixed, {<span class="a">GivenName_2</span> = <span class="s">"12345"</span>}, <span class="a">out</span> = <span class="s">"filled.pdf"</span>)  <span class="c"># one box only</span>
+</code></pre>
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
+</main>
+</div>
+<footer><div class="wrap">
+  <div>Qu 0.4.16 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+</div></footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

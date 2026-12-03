@@ -371,10 +371,10 @@ losses = 1 ./ (1 to 40)                   # a decaying training curve
 | `box` | `box on\|off` (bare command) | Toggles the panel's bounding box. As a **function** call, `box(...)` is accepted but is a no-op. Returns `Nothing`, in both the command and the (no-op) function form. |
 | `yyaxis` | `yyaxis left\|right` (bare command) | Every series plotted from this point on (until the next switch) targets that y-axis; recorded as a switch-point list, not a per-series flag. |
 | `xxaxis` | `xxaxis top\|bottom` (bare command) | Qu's own name (not a MATLAB spelling) for a secondary, independently-scaled x-axis, mirroring `yyaxis`. |
-| `show` | `show plot` (bare command) | Marks a figure as rendered/finalized (increments the figure counter); headless bookkeeping today, not a live GUI pop-up. |
+| `show` | `show plot` (bare command) | Finishes the current figure and starts the next one (increments the figure counter). In `qu run`, Studio and Jupyter it is bookkeeping only: nothing is opened (`savefig` is what writes a file). In the interactive `qu repl` (added in v0.4.16) it also writes every figure finished since the last `show` into one self-contained HTML page in the system temp folder (`qu_show_<pid>_<n>.html`), prints `show: wrote <path>` and opens that page in your default browser; with the environment variable `QU_NO_BROWSER=1` the file is written and its path printed but no browser is started. A `show` with nothing drawn since the last one writes no page. |
 | `close` (command) | `close` (bare command) | Accepted as a no-op for figures (so scripts written for a live GUI still parse and run). **Note:** `close(handle)` as a *function call* is unrelated — it closes a file handle opened by `fopen`, not a figure. Returns `Nothing` either way — the figure command does nothing at all, and `close(f)` releases the handle. |
 | `subplot` / `panel` | `panel(rows, cols, index)` | Selects grid cell `index` (integer, 1-based, row-major) of a `rows`-by-`cols` (integers) grid on the current figure as the panel further drawing targets. MATLAB-`subplot`-style. `subplot(...)` is a plain alias of `panel(...)`, same arguments. Returns nothing. |
-| `figure` | `figure()` | Clears/resets the whole figure (all panels), starting a fresh one. Takes no arguments. Must be called with parentheses — bare `figure` (no parens) is not a recognized command verb. Returns `Nothing`. |
+| `figure` | `figure()` | Clears the whole figure (all panels) and starts a fresh one. The look — `theme`, `fontfamily`, `fontsize`, `figure_size`, `figure_background` — carries over to the new figure (from v0.4.16; earlier versions reset it), so a theme set once at the top styles every figure; say `theme("default")` to go back. Takes no arguments. Must be called with parentheses — bare `figure` (no parens) is not a recognized command verb. Returns `Nothing`. |
 | `xlabel` | `xlabel(text, [align=])` | Labels the current panel's x-axis with `text` (string). `align=` (string, one of `"left"`/`"center"`/`"right"`, default `"center"`) sets the label's horizontal alignment. While `xxaxis top` is active, labels the *top* axis instead of the bottom one. Returns nothing. |
 | `ylabel` | `ylabel(text, [align=])` | Labels the current panel's y-axis with `text` (string). `align=` (string, `"left"`/`"center"`/`"right"`, plus `"bottom"`/`"top"` for the rotated text, default `"center"`) sets alignment. While `yyaxis right` is active, labels the *right* axis instead of the left one. Returns nothing. |
 | `title` | `title(text, [align=])` | Sets the current panel's title to `text` (string). `align=` (string, `"left"`/`"center"`/`"right"`, default `"center"`) sets its horizontal alignment. Returns nothing. |
@@ -918,7 +918,8 @@ scatter(x, y)
 
 | Function | Signature | Description |
 |---|---|---|
-| `savefig` | `savefig(path, [embed_fonts=])` | Exports the current figure to `path` (string, a filesystem path); format is chosen by the file extension. `.svg`, `.html`/`.htm` (an SVG embedded in a minimal page), `.tikz`/`.tex` (LaTeX/TikZ source) and `.pdf` are implemented and share one draw-command list so they never visually disagree. `.png` is **not implemented** for a whole figure (it needs a real 2-D rasterizer) and raises a clear error saying so; `save_image(path, img)` does write a PNG of raster `Value::Image` content. `embed_fonts=` (bool) inlines the actual font bytes (only possible for the curated `fontfamily(...)` presets), subset to the glyphs the figure actually draws so a journal-theme figure costs tens of kilobytes rather than the whole font file; it defaults to on under a print-ready theme and off otherwise. A `.pdf` always embeds its faces, and subsets them the same way. Returns `Nothing`; the file on disk is the result. |
+| `savefig` | `savefig(path, [embed_fonts=])` | Exports the current figure to `path` (string, a filesystem path); format is chosen by the file extension. `.svg`, `.html`/`.htm` (an SVG embedded in a minimal page), `.tikz`/`.tex` (LaTeX/TikZ source) and `.pdf` are implemented and share one draw-command list so they never visually disagree. `.qufig` (*Added in v0.4.16*) is different in kind: not a picture of the figure but the figure itself -- every panel, every series with its data and style, axes, labels, legend, theme, fonts, size and annotations -- as a JSON file that `load_figure` reopens for editing; see *Saving a figure you can edit later* below. A script run with `qu run --sandbox` cannot write any of these files, `.qufig` included. `.png` is **not implemented** for a whole figure (it needs a real 2-D rasterizer) and raises a clear error saying so; `save_image(path, img)` does write a PNG of raster `Value::Image` content. `embed_fonts=` (bool) inlines the actual font bytes (only possible for the curated `fontfamily(...)` presets), subset to the glyphs the figure actually draws so a journal-theme figure costs tens of kilobytes rather than the whole font file; it defaults to on under a print-ready theme and off otherwise. A `.pdf` always embeds its faces, and subsets them the same way. Returns `Nothing`; the file on disk is the result. |
+| `load_figure` <br> *Added in v0.4.16* | `load_figure(path)` | Reopens a figure saved with `savefig("name.qufig")` (*Added in v0.4.16*): `path` (string, a filesystem path) replaces the live figure with the saved one, so `title`, `legend`, `theme`, `xlabel`, `plot` and the other plotting commands then edit it, and `savefig("x.svg")` / `.pdf` / `.html` / `.tikz` re-export it. What was on screen is not discarded: like `figure()`, loading first sets the current figure aside if it has content. It renders exactly as the saved figure did; a file written by a newer Qu (a format version this build does not read), a damaged file, and a missing file are each a clear error that names the path, never a partial load. Reading is allowed under `--sandbox`, like `read_csv`. Takes a path only (not bytes). Returns nothing. |
 | `save` / `save_all` | `save(path, "name1", "name2", ...)` / `save_all(path)` | Not figure-specific: serializes named top-level variables — `path` (string) plus variadic string variable names for `save`, or every top-level variable for `save_all(path)` — to a human-readable JSON file. Operates on the base workspace only, like MATLAB's own `save`. Included here because it's the companion of `savefig` for round-tripping plotted *data* rather than the rendered figure; `load(path)` restores it. Returns nothing. |
 | `tex` | `tex(x)` | **Not figure export** — converts a single Qu value `x` (number, Vec, Mat, or complex) to a LaTeX math-mode string (e.g. a matrix becomes a `bmatrix` environment) and returns it as a string. Pairs with `str` the way `printtex` pairs with `print`. Returns a `Str`. |
 | `printtex` | `printtex(x)` | Same conversion as `tex(x)` on value `x` (number, Vec, Mat, or complex), but prints it directly instead of returning a string. Returns nothing. |
@@ -927,6 +928,122 @@ The actual **figure**-to-LaTeX export path is `savefig("plot.tikz")` or
 `savefig("plot.tex")` (see the `savefig` row above) — `tex`/`printtex` are a
 separate, value-level feature that happens to share the "LaTeX" theme, not
 alternate spellings of figure export.
+
+## Saving a figure you can edit later (v0.4.16)
+
+An SVG or PDF keeps the picture and throws the figure away: the data, the
+series styles and the axis settings are gone, so nothing can be edited
+afterwards. A `.qufig` file is the opposite, Qu's counterpart of MATLAB's
+`.fig`. `savefig("waves.qufig")` writes the whole figure -- every panel, every
+series with its data and style, axis limits, scales and ticks, labels, title,
+legend, annotations, theme, fonts, background and size -- as one JSON file
+(`{"qufig": 1, ...}`), and `load_figure` puts it back.
+
+```qu
+x = 0 to 2*pi step 0.1
+plot(x, sin(x), label="sin")
+plot(x, cos(x), label="cos")
+title("Waves")
+xlabel("x")
+legend()
+savefig("waves.qufig")
+```
+
+Any later script, or any later day, can reopen it and change it:
+
+```qu
+load_figure("waves.qufig")
+title("Waves, edited")
+theme("publication")
+savefig("waves_edited.svg")
+```
+
+What this guarantees, and the test that holds it to that: drawing a figure,
+saving it as `.qufig`, loading it in a fresh `qu` and exporting again gives
+the same SVG, HTML, TikZ and PDF **byte for byte**, for line, scatter,
+histogram, bar (plain, grouped, stacked), multi-panel, twin-axis, log-axis,
+annotation, inset, pie, heatmap, box, contour and image figures, in each of
+the nine themes, and for a publication figure with its embedded fonts. The
+loaded figure also compares equal field by field to the saved one, so state
+that no export happens to show is kept too. `NaN` and infinite values in the
+data survive (the file spells them `"NaN"`, `"inf"`, `"-inf"`).
+
+What it does not do:
+
+- It stores the figure's **data**, not the script that made it. Reopening a
+  `.qufig` does not rerun anything, and changing the script afterwards does
+  not change the file; save again to update it.
+- Edits are made with the ordinary commands. `title`, `theme` and the other settings change the loaded figure, and `plot` after `load_figure` adds a series to it. There is no editing window for a loaded figure in Qu Studio yet (see the Studio note below).
+- A file is trusted only when it is exactly what this Qu writes. An unknown
+  format version, a missing or extra field, or damaged JSON stops
+  `load_figure` with an error rather than loading part of a figure.
+- A `.qufig` is not small: the data is written out in full as text.
+
+**In Qu Studio.** The Figures panel's **Export as** menu has *Qu figure
+(.qufig)*: like PDF and TikZ it re-runs your script with
+`qu run script.qu --emit-figure name.qufig` and saves what the engine wrote
+(several figures are saved as `name.qufig`, `name-02.qufig`, ...). The
+**Open figure** button asks for a `.qufig` file, opens a new tab containing
+`load_figure("<that path>")` and runs it, so the figure appears in the panel.
+From then on it is an ordinary script: the **Look** menu writes its
+`theme("...")` line *below* the `load_figure` line (the file restores its own
+theme at that line, so a theme above it would be overwritten; Screen 1 is
+written as `theme("default")`), and **Export as** works on it. Two limits:
+the Look menu reads the script, not the file, so it shows *Screen 1* for an
+opened figure until you pick a look, whatever theme the file holds; and there
+is no live editing of an opened figure -- no clicking on a series to restyle
+it -- you change the script, or use the Look menu. A Qu Studio build only
+reads and writes `.qufig` if the engine bundled with it is this version or
+newer.
+
+
+## Looks: the presets behind Qu Studio's Look menu (v0.4.16)
+
+A *look* is how a figure is drawn; the format you export it in is a separate
+choice. Qu Studio's Figures panel has a **Look** menu with the presets below
+and an **Export as** menu (SVG, HTML page, LaTeX (TikZ), PDF -- the formats
+`savefig` writes -- and *Qu figure (.qufig)*, the editable file described
+above). Every look is one engine theme, so choosing it writes (or
+removes) a single `theme("...")` line in your script: it is saved with the file
+and works in plain `qu run` too. A file that already says `theme("publication")`
+reads as Publication 1.
+
+| Look | Writes | What it draws |
+|---|---|---|
+| Screen 1 | *(no theme line)* | Sans-serif, light grid, dark frame -- the default. |
+| Screen 2 | `theme("grey")` | Grey panel with white grid lines, no frame. |
+| Screen 3 | `theme("minimal")` | Grid only: no frame, no tick marks. |
+| Publication 1 | `theme("publication")` | Serif, embedded fonts, heavy black frame, colourblind-safe colours. |
+| Publication 2 | `theme("ieee")` | Black frame with inward ticks, no grid (IEEE style). |
+| Publication 3 | `theme("nature")` | Open left and bottom axes, no grid (Nature style). |
+| Window | `theme("dark")` | Dark canvas, for the browser page or a dark-mode window; choosing it also pre-selects HTML page in the Export menu. |
+
+There is no Slides look and no black-and-white look. The engine has no large-type theme (`fontsize(...)` enlarges text by hand), and its `bw` theme only lightens the grid and drops the legend frame: series keep their colours, so it is not offered as "black and white".
+For Word, insert the SVG or the PDF (recent
+versions of Word accept both). PNG is not offered because the engine cannot
+rasterize a whole figure.
+
+The script below draws the same two curves once per look, so the seven figures
+differ only in the theme. Switching theme undoes what the previous theme set
+(its serif font, its dark canvas), and a theme chosen once carries over to every
+later `figure()` -- so the one `theme(...)` line at the top of a script styles
+all of its figures. An explicit `fontfamily(...)` or `figure_background(...)`
+is yours and is left alone:
+
+```qu
+looks = ("default", "grey", "minimal", "publication", "ieee", "nature", "dark")
+x = 0 to 2*pi step 0.1
+for look in looks
+    theme(look)
+    plot(x, sin(x), label="sin")
+    plot(x, cos(x), label="cos")
+    xlabel("x")
+    ylabel("amplitude")
+    title("Look: " + look)
+    legend
+    show plot
+end for
+```
 
 ## Markers & Styling reference
 

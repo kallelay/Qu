@@ -39,6 +39,8 @@ pub mod builtin_docs;
 #[cfg(test)]
 mod builtin_docs_check;
 pub mod plotting;
+/// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
+pub mod qufig;
 /// Glyph-level font subsetting for the base64 `@font-face` data
 /// `plotting::render_svg` embeds in a print-ready figure.
 pub mod font_subset;
@@ -2938,7 +2940,7 @@ const UNIT_TAG_AWARE: &[&str] = &["contains", "indexof", "index_of", "find"];
 /// documenting them is for.
 const COMMAND_HELP: &[(&str, &str)] = &[
     ("hold", "`hold on` / `hold off` -- keep drawing into the current panel, or start a new one for the next plot."),
-    ("show", "`show plot` -- render what has been drawn. A no-op when there is no display; `savefig` is what writes a file."),
+    ("show", "`show plot` -- finish the figure. In `qu repl` it also opens the figure as an HTML page in your browser; in `qu run` it is bookkeeping and `savefig` is what writes a file."),
     ("clear", "`clear` / `clear subfigure` -- discard the current figure, or just the current panel's contents."),
     ("axis", "`axis equal` / `axis off` / `axis origin` / `axis scale x log` -- axis appearance and scaling."),
     ("next", "`next plot` / `next plot i` / `next plot r c` -- move to the next cell of a `split plot` grid, by index or by row and column."),
@@ -4017,7 +4019,7 @@ pub const MODULE_EXPORTS: &[(&str, &[&str])] = &[
     ("xlsx", &["add_chart", "add_comment", "add_image", "add_nyquist_chart", "add_sheet", "add_validation", "autofilter", "clear", "color_scale", "column_width", "conditional_format", "copy_sheet", "create_table", "define_name", "delete_columns", "delete_rows", "delete_sheet", "discard", "fill_formula", "format_cells", "formula", "freeze_panes", "get_cell", "get_range", "hide_sheet", "insert_columns", "insert_rows", "merge", "move_range", "new", "open", "read", "rename_sheet", "row_height", "save_as", "set_cell", "set_formula", "set_range", "sheets", "sort_range", "to_pdf", "used_range", "write"]),
     ("pptx", &["new", "open", "save_as", "discard", "info", "set_info", "slide_count", "slides", "slide_text", "slide_title", "notes", "find_text", "replace_text", "layouts", "add_slide", "delete_slide", "move_slide", "duplicate_slide", "hide_slide", "unhide_slide", "add_text", "add_image", "add_table", "to_markdown", "to_pdf", "set_notes", "shapes", "set_shape_text", "delete_shape", "move_shape", "resize_shape", "set_slide_title", "bring_to_front", "send_to_back", "set_link", "links", "theme_colors", "theme_fonts", "set_theme_colors", "set_theme_fonts", "add_chart", "add_nyquist_chart", "add_shape", "align_shapes", "rotate_shape"]),
     ("docx", &["new", "open", "save_as", "discard", "full_text", "paragraphs", "headings", "find_text", "replace_text", "set_paragraph", "insert_paragraph", "remove_paragraph", "add_heading", "add_paragraph", "add_page_break", "add_table", "add_image", "tables", "set_cell", "comments", "footnotes", "endnotes", "info", "set_info", "accept_changes", "reject_changes", "to_markdown", "to_latex", "to_pdf", "links", "add_link", "add_comment", "bookmarks", "add_bookmark", "add_cross_ref", "fields", "add_field", "add_toc", "sections", "page_setup", "add_section_break", "header_text", "footer_text", "set_header", "set_footer", "add_list_item", "set_list", "add_column", "add_footnote", "add_row", "format_text", "line_spacing", "merge_cells", "move_paragraph", "split_cell", "track_delete", "track_insert"]),
-    ("pdf", &["add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "annotations", "attachments", "compress", "content_box", "crop_box", "crop_page", "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_attachment", "extract_image", "extract_pages", "extract_text", "fill_form", "find_text", "fonts", "form_fields", "from_images", "images", "info", "media_box", "merge", "move_page", "objects", "outlines", "page_count", "page_size", "remove_annotation", "render", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "split_at", "split_every", "strip_metadata", "structural_diff", "text_diff", "to_html", "watermark", "write_merge", "write_pages"]),
+    ("pdf", &["add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "annotations", "attachments", "compress", "content_box", "crop_box", "crop_page", "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_attachment", "extract_image", "extract_pages", "extract_text", "fill_form", "find_text", "fix_field_names", "fonts", "form_fields", "from_images", "images", "info", "media_box", "merge", "move_page", "objects", "outlines", "page_count", "page_size", "remove_annotation", "render", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "split_at", "split_every", "strip_metadata", "structural_diff", "text_diff", "to_html", "watermark", "write_merge", "write_pages"]),
     ("image", &["load", "luma", "regions", "blur", "canny", "bilateral", "distance_transform", "skeleton", "fill_holes", "contours", "autocrop", "sobel", "scharr", "laplacian", "gradient_magnitude", "rgb2hsv", "hsv2rgb", "rgb2lab", "lab2rgb", "watershed"]),
     ("svg", &["rect", "circle", "line", "path", "text"]),
     ("sparse", &["from_triplets", "from_dense", "eye", "diag", "random", "size", "nnz", "density", "to_dense", "get", "triplets", "transpose", "add", "sub", "scale", "mul", "hadamard", "solve", "cg", "gmres", "bicgstab", "diffmat", "laplacian"]),
@@ -4337,6 +4339,14 @@ pub struct Interp {
     /// this, I don't want it kept," a deliberately different intent from
     /// `figure()`'s "start a new one, keep the old one around."
     pub figure_history: Vec<Figure>,
+    /// Set by the interactive REPL only: makes the `show` command write the
+    /// figures finished since the last `show` to a temp HTML page and queue
+    /// its path in `shown_pages` for the host to open.
+    pub show_display: bool,
+    show_shown_upto: usize,
+    show_page_counter: usize,
+    /// Pages written by `show` and not yet taken by the host.
+    pub shown_pages: Vec<String>,
     /// Widgets the script declared during THIS run, in declaration order --
     /// see `UiWidget` and the `ui_*` builtins. Cleared at the start of every
     /// `run`, so re-running a script re-declares its UI from scratch rather
@@ -6530,6 +6540,10 @@ impl Interp {
             figures: 0,
             figure: Figure::new(),
             figure_history: Vec::new(),
+            show_display: false,
+            show_shown_upto: 0,
+            show_page_counter: 0,
+            shown_pages: Vec::new(),
             backend: "auto".into(),
             explicit_types: false,
             declared: std::collections::HashSet::new(),
@@ -9193,6 +9207,36 @@ impl Interp {
                     self.figure.start_next();
                 }
                 let _ = writeln!(self.out, "· show {}", words.join(" "));
+                // Only the interactive REPL turns this on (`qu run`, the
+                // Studio kernel and Jupyter leave it off, so `show` stays
+                // bookkeeping there). Writes every figure finished since the
+                // last `show` as one HTML page; the host opens it.
+                if self.show_display {
+                    let from = self.show_shown_upto.min(self.figure_history.len());
+                    let figs = &self.figure_history[from..];
+                    if figs.is_empty() {
+                        let _ = writeln!(self.out, "  show: nothing drawn since the last show -- no page written");
+                    } else {
+                        let svgs: Vec<String> = figs
+                            .iter()
+                            .map(|f| plotting::render_svg(f, f.width, f.height, false))
+                            .collect();
+                        self.show_shown_upto = self.figure_history.len();
+                        self.show_page_counter += 1;
+                        let path = std::env::temp_dir()
+                            .join(format!("qu_show_{}_{}.html", std::process::id(), self.show_page_counter));
+                        match std::fs::write(&path, plotting::render_html_many(&svgs)) {
+                            Ok(()) => {
+                                let p = path.to_string_lossy().to_string();
+                                let _ = writeln!(self.out, "  show: wrote {p}");
+                                self.shown_pages.push(p);
+                            }
+                            Err(err) => {
+                                return e(format!("show: could not write `{}`: {err}", path.display()))
+                            }
+                        }
+                    }
+                }
             }
             // Interactive-viewport commands (`pan`/`zoom`) and a multi-series
             // color scale (`colorbar`) have no meaning for a headless static
@@ -9381,15 +9425,19 @@ impl Interp {
             "html" | "htm" => plotting::render_html(&self.figure, width, height, embed_fonts).into_bytes(),
             "tikz" | "tex" => plotting::render_tikz(&self.figure, width, height).into_bytes(),
             "pdf" => plotting::render_pdf(&self.figure, width, height),
+            // The editable form: the whole figure state, not a picture of it.
+            "qufig" => qufig::to_string(&self.figure)
+                .map_err(|err| EvalError { msg: format!("savefig: {err}") })?
+                .into_bytes(),
             "png" => {
                 return e(
-                    "savefig: `.png` full-figure export isn't supported (needs a real 2D rasterizer -- polygon fill, anti-aliased lines, bitmap font rendering -- tracked as a separate, larger future item, not this pass's PDF backend) -- use .svg, .html, .tikz, or .pdf for a full figure; `.png` IS supported for raster `Value::Image` content via save_image(path, img)"
+                    "savefig: `.png` full-figure export isn't supported (needs a real 2D rasterizer -- polygon fill, anti-aliased lines, bitmap font rendering -- tracked as a separate, larger future item, not this pass's PDF backend) -- use .svg, .html, .tikz, .pdf or .qufig for a full figure; `.png` IS supported for raster `Value::Image` content via save_image(path, img)"
                 )
             }
-            "" => return e("savefig needs a file extension: .svg, .html, .tikz, or .pdf"),
+            "" => return e("savefig needs a file extension: .svg, .html, .tikz, .pdf or .qufig"),
             other => {
                 return e(format!(
-                    "savefig: unsupported format `.{other}` -- use .svg, .html, .tikz, or .pdf"
+                    "savefig: unsupported format `.{other}` -- use .svg, .html, .tikz, .pdf or .qufig"
                 ))
             }
         };
@@ -9398,6 +9446,11 @@ impl Interp {
         })?;
         self.figures += 1;
         let _ = writeln!(self.out, "· savefig {path}");
+        // A `.qufig` is not an export for a reader: the print-readiness,
+        // legend-fit and font notes below are about a picture, so they do not apply.
+        if ext == "qufig" {
+            return Ok(());
+        }
         // SVG/HTML reference `font-family` by name, so unless the actual
         // glyph data was embedded (`embed_fonts=true`, and only possible for
         // the two curated `fontfamily(...)` presets — see
@@ -22612,6 +22665,8 @@ self.eval_grad(loss, wrt)
             | "pdf::watermark"
             | "pdf::form_fields"
             | "pdf::fill_form"
+            // v0.4.16
+            | "pdf::fix_field_names"
             | "pdf::encrypt"
             | "pdf::decrypt" => self.pdf_dispatch(f, &args, &style),
             // Same shape again for `image`; `import image` opens the bare
@@ -41567,7 +41622,18 @@ self.eval_grad(loss, wrt)
                 if !self.figure.is_pristine() {
                     self.figure_history.push(self.figure.clone());
                 }
-                self.figure.clear_figure();
+                // The look (theme, fonts, size, background) is stated once
+                // at the top of a script and means every figure it draws,
+                // exactly as it already does across `show`. Content is
+                // reset; a script that wants a different look for the next
+                // figure says so again, e.g. `theme("default")`.
+                self.figure.start_next();
+                if self.figure.publication {
+                    let panel = self.figure.current_panel_mut();
+                    if !panel.palette_explicit {
+                        panel.palette = "publication".to_string();
+                    }
+                }
                 Ok(Value::Nothing)
             }
             // `figure_background(color)` — sets the current figure's SVG
@@ -41759,6 +41825,23 @@ self.eval_grad(loss, wrt)
                         self.out,
                         "  note: no theme named \"{name}\" -- using \"default\"; available: {known}"
                     );
+                }
+                // Switching themes must undo what the previous theme
+                // installed, or `theme("publication")` followed by
+                // `theme("default")` keeps the serif face and a dark
+                // canvas. Only values the previous theme itself put there
+                // are reset: an explicit `fontfamily(...)` or
+                // `figure_background(...)` is the user's and stays.
+                let prev_fill = plotting::resolve_theme(&self.figure.theme).figure_fill;
+                if self.figure.publication && !name.eq_ignore_ascii_case("publication") {
+                    if self.figure.font_family == plotting::TIKZ_FONT_FAMILY {
+                        self.figure.font_family = plotting::DEFAULT_FONT_FAMILY.to_string();
+                    }
+                }
+                if let Some(fill) = prev_fill {
+                    if self.figure.background == fill {
+                        self.figure.background = "#ffffff".to_string();
+                    }
                 }
                 self.figure.theme = name.clone();
                 self.figure.minimal = name.eq_ignore_ascii_case("minimal");
@@ -42671,6 +42754,29 @@ self.eval_grad(loss, wrt)
                     None => plotting::resolve_theme(&self.figure.theme).print_ready,
                 };
                 self.save_figure(&path, embed_fonts)?;
+                Ok(Value::Nothing)
+            }
+
+            // `load_figure(path)` -- the other half of `savefig("x.qufig")`.
+            // Replaces the live figure with the saved one, so every
+            // ordinary plotting command then edits it. A figure that
+            // already has content is finalized into `figure_history`
+            // first (exactly what `figure()` does), so loading never
+            // silently throws away what the script had drawn. Reading a
+            // file is allowed in a sandbox, like `read_csv`; only the
+            // writing half (`savefig`) is denied there.
+            "load_figure" => {
+                let path = text_arg(&args, 0)?;
+                let text = std::fs::read_to_string(&path).map_err(|err| EvalError {
+                    msg: format!("load_figure: could not read `{path}`: {err}"),
+                })?;
+                let fig = qufig::from_str(&text).map_err(|err| EvalError {
+                    msg: format!("load_figure: `{path}`: {err}"),
+                })?;
+                if !self.figure.is_pristine() {
+                    self.figure_history.push(self.figure.clone());
+                }
+                self.figure = fig;
                 Ok(Value::Nothing)
             }
 
@@ -43708,7 +43814,7 @@ fn table_rows_value(t: &Table, rows: &[usize]) -> Value {
 pub(crate) const PDF_OUT_FUNCTIONS: &[&str] = &[
     "add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "compress", "crop_page",
     "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_pages", "fill_form",
-    "from_images", "merge", "move_page",
+    "fix_field_names", "from_images", "merge", "move_page",
     "remove_annotation", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "strip_metadata", "watermark",
 ];
 
@@ -47581,7 +47687,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
     "line_range", "line_set", "lines", "linked_list", "linprog",
     "linspace", "list_dir", "list_files",
-    "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_image", "load_library",
+    "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
     "load_model", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
     "low_time", "lower", "lr_adaptive", "lr_plateau", "lse", "lstm_cell", "lstm_forward",

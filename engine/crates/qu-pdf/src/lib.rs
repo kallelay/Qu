@@ -47,6 +47,8 @@ mod create;
 pub use create::*;
 mod forms;
 pub use forms::*;
+mod fix_names;
+pub use fix_names::*;
 mod crypt;
 pub use crypt::*;
 
@@ -3712,6 +3714,9 @@ mod create_tests;
 
 #[cfg(test)]
 mod forms_tests;
+
+#[cfg(test)]
+mod fix_names_tests;
 
 #[cfg(test)]
 mod crypt_tests;

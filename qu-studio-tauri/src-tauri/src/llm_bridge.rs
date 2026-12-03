@@ -564,6 +564,34 @@ pub fn test_llm_provider(request: TestLlmProviderRequest, app: tauri::AppHandle)
     }
 }
 
+/// `list_llm_models(provider)` -- the settings panel's "Refresh models".
+/// Reads the SAVED key (the frontend never has it) and asks the provider's
+/// list-models endpoint what it offers. `Local` has nothing to list (empty).
+/// Errors are the sanitised ones from `llm_providers` (never the key); the
+/// frontend falls back to its built-in suggestions on any error.
+#[tauri::command]
+pub fn list_llm_models(provider: ProviderKind, app: tauri::AppHandle) -> Result<Vec<llm_providers::ModelInfo>, String> {
+    match provider {
+        ProviderKind::Local => Ok(Vec::new()),
+        ProviderKind::Openai => {
+            let saved = llm_providers::load_settings(&config_dir(&app)?);
+            let key = saved
+                .openai_api_key
+                .filter(|k| !k.is_empty())
+                .ok_or_else(|| "no saved OpenAI API key".to_string())?;
+            llm_providers::openai_list_models(&key)
+        }
+        ProviderKind::Anthropic => {
+            let saved = llm_providers::load_settings(&config_dir(&app)?);
+            let key = saved
+                .anthropic_api_key
+                .filter(|k| !k.is_empty())
+                .ok_or_else(|| "no saved Anthropic API key".to_string())?;
+            llm_providers::anthropic_list_models(&key)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

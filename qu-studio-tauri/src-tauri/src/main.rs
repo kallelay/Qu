@@ -20,7 +20,7 @@ mod startup;
 use startup::{get_startup_file, open_in_system, StartupFile};
 use llm_bridge::{
     llm_chat, llm_complete, llm_fix_error, llm_transform_code, get_llm_provider_config,
-    set_llm_provider_config, test_llm_provider,
+    set_llm_provider_config, test_llm_provider, list_llm_models,
 };
 
 #[cfg(windows)]
@@ -692,6 +692,113 @@ async fn save_figures(dir: String, files: Vec<FigureFile>) -> Result<Vec<String>
     Ok(written)
 }
 
+/// The file extension for an engine export format, or `None` for a format
+/// the engine's `savefig` does not write for a whole figure (PNG, Word...).
+fn engine_export_ext(format: &str) -> Option<&'static str> {
+    match format {
+        "html" => Some("html"),
+        "tikz" => Some("tikz"),
+        "pdf" => Some("pdf"),
+        // The editable figure file: not a picture but the whole figure, which
+        // `load_figure` (and the Open figure button) reopens.
+        "qufig" => Some("qufig"),
+        _ => None,
+    }
+}
+
+/// Where figure number `index` (0-based) of an export goes: the first one
+/// at exactly `target`, later ones next to it as `<stem>-02.<ext>`, ...
+fn export_destination(target: &Path, index: usize) -> PathBuf {
+    if index == 0 {
+        return target.to_path_buf();
+    }
+    let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("figure");
+    let ext = target.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let name = if ext.is_empty() {
+        format!("{stem}-{:02}", index + 1)
+    } else {
+        format!("{stem}-{:02}.{ext}", index + 1)
+    };
+    target.with_file_name(name)
+}
+
+/// Export the figures a script draws in a format only the engine can write
+/// (self-contained HTML page, TikZ, PDF). The panel holds SVG pictures, so
+/// these cannot be converted from it: the script is run again and the
+/// engine renders each figure itself (`qu run --emit-figure x.<ext>`, which
+/// picks the format from the extension). `target` is the file the user
+/// chose in the native save dialog; when the script draws several figures
+/// the others are written beside it as `<name>-02.<ext>`, `-03`, ...
+#[tauri::command]
+async fn export_figures(code: String, format: String, target: String) -> Result<Vec<String>, String> {
+    let ext = engine_export_ext(&format)
+        .ok_or_else(|| format!("`{format}` is not an engine export format (use html, tikz, pdf or qufig)"))?;
+    let run_dir = std::env::temp_dir().join(format!(
+        "qu_studio_export_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&run_dir).map_err(|e| format!("Failed to create run directory: {e}"))?;
+    let result = export_figures_in(&run_dir, &code, ext, Path::new(&target)).await;
+    let _ = std::fs::remove_dir_all(&run_dir);
+    result
+}
+
+async fn export_figures_in(run_dir: &Path, code: &str, ext: &str, target: &Path) -> Result<Vec<String>, String> {
+    let temp_path = run_dir.join("script.qu");
+    std::fs::write(&temp_path, code).map_err(|e| format!("Failed to write temp file: {e}"))?;
+    let emit_figure_path = run_dir.join(format!("__qu_export.{ext}"));
+    let emit_vars_path = run_dir.join(AUTO_VARS_NAME);
+    let emit_data_path = run_dir.join(AUTO_DATA_NAME);
+    let outcome = match run_qu_sidecar(&temp_path, &emit_figure_path, &emit_vars_path, &emit_data_path).await {
+        Ok(r) => Ok(r),
+        Err(_) => run_qu_fallback(&temp_path, &emit_figure_path, &emit_vars_path, &emit_data_path).await,
+    };
+    let (success, _stdout, stderr) = outcome?;
+    if !success {
+        return Err(format!("the script failed, so nothing was exported: {}", stderr.trim()));
+    }
+    let mut produced: Vec<PathBuf> = std::fs::read_dir(run_dir)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("__qu_export"))
+                && p.extension().and_then(|e| e.to_str()) == Some(ext)
+        })
+        .collect();
+    produced.sort_by(|a, b| natural_cmp(a, b));
+    if produced.is_empty() {
+        return Err("the script drew no figure to export -- run a script with plot first".into());
+    }
+    if let Some(parent) = target.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("could not create `{}`: {e}", parent.display()))?;
+        }
+    }
+    let mut written = Vec::new();
+    for (i, src) in produced.iter().enumerate() {
+        let mut dest = export_destination(target, i);
+        // The first file is the one the user named in a save dialog that
+        // already asked about overwriting; the extras are ours, so never
+        // clobber them.
+        if i > 0 {
+            let mut n = 2;
+            while dest.exists() && n < 1000 {
+                let stem = dest.file_stem().and_then(|s| s.to_str()).unwrap_or("figure").to_string();
+                dest = dest.with_file_name(format!("{stem}-{n}.{ext}"));
+                n += 1;
+            }
+        }
+        std::fs::copy(src, &dest).map_err(|e| format!("could not write `{}`: {e}", dest.display()))?;
+        written.push(dest.display().to_string());
+    }
+    Ok(written)
+}
+
 #[tauri::command]
 async fn execute_code(
     request: ExecuteRequest,
@@ -1279,6 +1386,7 @@ fn main() {
             repl_var,
             repl_close,
             save_figures,
+            export_figures,
             check_syntax,
             open_file,
             save_file,
@@ -1307,6 +1415,7 @@ fn main() {
             get_llm_provider_config,
             set_llm_provider_config,
             test_llm_provider,
+            list_llm_models,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -1315,6 +1424,25 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engine_export_formats_are_only_the_ones_savefig_writes() {
+        assert_eq!(engine_export_ext("pdf"), Some("pdf"));
+        assert_eq!(engine_export_ext("tikz"), Some("tikz"));
+        assert_eq!(engine_export_ext("html"), Some("html"));
+        assert_eq!(engine_export_ext("qufig"), Some("qufig"));
+        // PNG and Word are not whole-figure formats the engine writes.
+        assert_eq!(engine_export_ext("png"), None);
+        assert_eq!(engine_export_ext("docx"), None);
+    }
+
+    #[test]
+    fn export_destination_numbers_the_extra_figures_beside_the_first() {
+        let t = Path::new("out/plot.pdf");
+        assert_eq!(export_destination(t, 0), PathBuf::from("out/plot.pdf"));
+        assert_eq!(export_destination(t, 1), PathBuf::from("out/plot-02.pdf"));
+        assert_eq!(export_destination(t, 2), PathBuf::from("out/plot-03.pdf"));
+    }
 
     /// Builds a throwaway directory tree under the OS temp dir and returns
     /// its path; caller is responsible for removing it.

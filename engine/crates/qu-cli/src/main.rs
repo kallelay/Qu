@@ -6,7 +6,8 @@
 //!                       parse + execute a script, print its output; with
 //!                       --emit-figure, also render whatever figure state
 //!                       the script ended up with (even if it never called
-//!                       `savefig` itself) to the given SVG path -- see
+//!                       `savefig` itself) to the given path -- SVG, or HTML
+//!                       page / TikZ / PDF / editable `.qufig` when the path ends .html / .tikz / .pdf / .qufig -- see
 //!                       `cmd_run`'s doc comment for why this exists; with
 //!                       --emit-vars, also dump the script's final top-level
 //!                       variable bindings (name/type/short preview) as JSON
@@ -761,6 +762,27 @@ fn read_file(path: Option<&str>) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
+/// The bytes `--emit-figure <path>` writes for one figure: the format follows
+/// the extension (`.html`, `.tikz`/`.tex`, `.pdf`, `.qufig`, otherwise SVG).
+fn render_emitted_figure(fig: &qu_interp::plotting::Figure, path: &str) -> Result<Vec<u8>, String> {
+    use qu_interp::plotting as p;
+    let ext = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    Ok(match ext.as_str() {
+        "html" | "htm" => p::render_html(fig, fig.width, fig.height, fig.publication).into_bytes(),
+        "tikz" | "tex" => p::render_tikz(fig, fig.width, fig.height).into_bytes(),
+        "pdf" => p::render_pdf(fig, fig.width, fig.height),
+        // The editable form (`load_figure` reopens it): the whole figure
+        // state rather than a picture of it.
+        "qufig" => qu_interp::qufig::to_string(fig)?.into_bytes(),
+        // `.svg` and anything else: the long-standing behaviour.
+        _ => p::render_svg(fig, fig.width, fig.height, fig.publication).into_bytes(),
+    })
+}
+
 /// `fig.svg` + 2 -> `fig_2.svg`. Keeps the extension where it belongs
 /// rather than appending to the end, so the result is still recognisably
 /// an SVG to everything downstream (the app globs by extension).
@@ -1033,9 +1055,13 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
             // Publication figures embed their fonts (see the `savefig`
             // builtin for why): otherwise the LaTeX typeface only shows up
             // on machines that happen to have Latin Modern installed.
-            let svg = qu_interp::plotting::render_svg(fig, fig.width, fig.height, fig.publication);
-            if let Err(e) = std::fs::write(&path, svg) {
-                eprintln!("qu: warning: --emit-figure could not write `{path}`: {e}");
+            match render_emitted_figure(fig, &path) {
+                Ok(bytes) => {
+                    if let Err(e) = std::fs::write(&path, bytes) {
+                        eprintln!("qu: warning: --emit-figure could not write `{path}`: {e}");
+                    }
+                }
+                Err(e) => eprintln!("qu: warning: --emit-figure could not render `{path}`: {e}"),
             }
         }
     }
@@ -1667,6 +1693,33 @@ fn print_vars(it: &qu_interp::Interp) {
     }
 }
 
+/// Open `path` in the user's default browser, or -- when `QU_NO_BROWSER` is
+/// set to anything but `0`/empty -- do nothing and say so. Returns the line
+/// to print. Only ever called from the interactive REPL.
+fn open_in_browser(path: &str) -> String {
+    let suppressed = std::env::var("QU_NO_BROWSER").map(|v| !v.is_empty() && v != "0").unwrap_or(false);
+    if suppressed {
+        return "  (QU_NO_BROWSER is set: not opening a browser)".to_string();
+    }
+    #[cfg(target_os = "windows")]
+    let r = std::process::Command::new("cmd").args(["/c", "start", "", path]).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(path).spawn();
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(path).spawn();
+    match r {
+        Ok(_) => "  (opened in your default browser)".to_string(),
+        Err(e) => format!("  (could not open a browser: {e} -- open the file yourself)"),
+    }
+}
+
+/// Hand every page `show` wrote since the last call to the browser.
+fn open_shown_pages(it: &mut qu_interp::Interp) {
+    for p in std::mem::take(&mut it.shown_pages) {
+        println!("{}", open_in_browser(&p));
+    }
+}
+
 fn print_repl_help() {
     println!(
         "REPL meta-commands (not part of the Qu language):\n  \
@@ -1675,6 +1728,9 @@ fn print_repl_help() {
          :cancel        discard a half-typed block and start over\n  \
          :help          show this message\n  \
          :quit, :exit   leave the REPL (Ctrl+D / EOF also works)\n\n\
+         `show` (a plain command, not a `:` one) writes the figures drawn since\n\
+         the last `show` to a temp HTML page, prints its path and opens it in\n\
+         your default browser. `QU_NO_BROWSER=1` prints the path only.\n\n\
          `help` and `quit` also work without the colon.\n\n\
          A line not ending in `;` echoes its result (`ans = ...` for a bare\n\
          expression, `name = ...` for an assignment); end it with `;` to stay\n\
@@ -1698,6 +1754,7 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
         }
     }
     let mut it = qu_interp::Interp::new();
+    it.show_display = true;
     // Output appears AS IT IS PRINTED -- a script's progress lines, a loop
     // with `sleep` -- not when the statement (or the startup script)
     // finishes, which is what `qu repl x.qu` did through 0.4.4.
@@ -1722,6 +1779,7 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
         it.set_script_path(std::path::Path::new(path));
         let r = it.run(&src);
         it.drain_out(true);
+        open_shown_pages(&mut it);
         r.map_err(|e| e.to_string())?;
     }
 
@@ -1758,6 +1816,7 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
                 "vars" | "whos" => print_vars(&it),
                 "clear" => {
                     it = qu_interp::Interp::new();
+                    it.show_display = true;
                     stream_stdout(&mut it, true);
                     buf.clear();
                     println!("  (session cleared)");
@@ -1798,6 +1857,7 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
         let result = it.run_repl_line(&src);
         // whatever the line printed before it finished or failed
         it.drain_out(true);
+        open_shown_pages(&mut it);
         match result {
             Ok(echo) => {
                 if let Some((name, v)) = echo {

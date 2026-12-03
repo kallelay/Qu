@@ -107,6 +107,10 @@ print("{len(t)} values, from {t[0]} to {t[999]}")
 one thousand of them. Dividing by 1000 divides every one. So `t` is now a
 thousand time-points, one millisecond apart.
 
+If you like it shorter, `0:999` means exactly the same as `0 to 999`. Add a
+step in the middle — `0:2:10` is `0, 2, 4, 6, 8, 10` (start, step, stop) —
+the same as `0 to 10 step 2`. Use whichever reads better to you.
+
 `t[0]` is the first one. **Counting starts at zero**, so the last of a
 thousand is `t[999]`. This trips up everyone at first, including people
 who have programmed for years.

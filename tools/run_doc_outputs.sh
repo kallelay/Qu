@@ -105,7 +105,20 @@ for f in $(ls "$WORK"/*.body 2>/dev/null | sort -V); do
 
   # `$(cat)` eats trailing newlines, so one is put back: without it the
   # last line of a block welds onto the first line of the next.
-  cand="$prefix$(cat "$f")
+  # A block that opens a plot of its own starts a fresh figure. The page's
+  # earlier blocks run in front of it, and without this their curves,
+  # legend entries and axis labels pile into the figure this block draws
+  # (a forecast chart that shows another example's "cubic fit"). Blocks that
+  # only decorate (xlabel, legend, title) have no drawing call and keep
+  # adding to the figure the page has reached. The reset is stored in the
+  # prefix, so those decorating blocks continue the fresh figure.
+  body="$(cat "$f")"
+  if printf '%s' "$body" | grep -qE '^[[:space:]]*([A-Za-z_][A-Za-z_0-9]*\.)?(plot|scatter|hist|bar|barh|area|contour|contourf|heatmap|hexbin|errorbar|fill_between|pie|donut|boxplot|bubble|beeswarm|raincloud|violin|loglog|semilogx|semilogy|stem|stair|stairs|polarplot|spiderplot|splineplot|stackbar|groupbar|waterfall|pwl|scatterfit|ecdf|corrplot|corr_heatmap|smith|algorigram|nyquist|bode|nichols|spectrogram|fft_plot|pzplot|sns_bar|sns_box|sns_scatter|imshow|surf|polar)[[:space:]]*\(' \
+     && ! printf '%s' "$body" | grep -qE '^[[:space:]]*(figure|clf|subplot)[[:space:]]*\('; then
+    body="figure()
+$body"
+  fi
+  cand="$prefix$body
 "
   printf '%s' "$cand" > "$SAND/run.qu"
   rm -f "$SAND"/fig*.svg

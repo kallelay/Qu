@@ -86,9 +86,11 @@ export type { ColumnRange, ColumnPoint } from './utils/columnSelect';
 export type { NumericVariable } from './utils/variableData';
 export { serialFigures, parseIndexFilter, IMPEDANCE_VIEWS } from './utils/serialPlots';
 export { FIGURE_FORMATS, svgToPng, buildFigureFiles, engineSaveSnippet } from './utils/figureExport';
-export type { FigureFormat } from './utils/figureExport';
+export type { FigureFormat, ExportAs } from './utils/figureExport';
+export { EXPORT_AS, WORD_HINT, exportFileName, loadFigureCall, isQufigPath } from './utils/figureExport';
 export { assignedNamesInOrder, evalConstExpr, readFigureTarget, setFigureTarget, insertPlotCode } from './utils/scriptVars';
-export type { FigureTarget } from './utils/scriptVars';
+export type { FigureTarget, FigureLook, FigureLookInfo, FigureExportFormat } from './utils/scriptVars';
+export { FIGURE_LOOKS, readFigureLook, setFigureLook, defaultExportFor } from './utils/scriptVars';
 export type { SerialMode, SerialFrame, ImpedanceView } from './utils/serialPlots';
 
 // File open / drop / viewers (0.4.9): the file-type router, the SVG and
