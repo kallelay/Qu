@@ -172,9 +172,9 @@ t3 = <span class="f">timer</span>()
 s3 = <span class="f">sum</span>(<span class="n">1</span> <span class="k">to</span> N)
 <span class="f">print</span>(<span class="s">"vectorized sum : {elapsed(t3)} s"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>for            : 0.00428 s
-while          : 0.007623 s
-vectorized sum : 0.001308 s</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>for            : 0.004219 s
+while          : 0.00776 s
+vectorized sum : 0.000946 s</pre></div></div>
 <pre><code>for            : 0.0047-0.0077 s
 while          : 0.163-0.198 s
 vectorized sum : 0.0018-0.0025 s
@@ -182,7 +182,7 @@ vectorized sum : 0.0018-0.0025 s
 <p><code>while</code> is <strong>25-40x slower</strong> than the equivalent <code>for</code> here, for identical work — a real, currently-open interpreter gap (tracked as F-07 in this project's own bug log). The precise mechanism (confirmed by reading <code>qu-interp</code>'s actual fast-path compiler, not guessed): <strong></strong><code>while</code> *does* have the same kind of register fast path <code>for</code> does<strong> (</strong><code>try_fast_while_ plan</code>), but that compiler only harvests loop-body *assignment targets* into its register table — it never scans the loop *condition* for the names it reads. <code>while i &lt;= N ...</code> reads <code>N</code>, which the body never reassigns, so <code>N</code> is absent from the register table, the condition can't be compiled to fast registers, and the whole loop silently falls back to the slow, fully tree-walked path — for every single iteration, not just the first. (<code>wait until</code> has a second, independent reason: its desugared condition is wrapped in a <code>not(...)</code>, which the fast-path condition compiler rejects outright, regardless of what's inside it.)</p>
 <p>That mechanism gives a concrete, usable-today workaround, confirmed by measurement — comparing against a literal/counter instead of an external bound:</p>
 <div class="example"><pre class="hl"><code>i = N
-<span class="k">while</span> i &gt; <span class="n">0</span>        <span class="c"># no external name in the condition</span>
+<span class="k">while</span> i &gt; <span class="n">0</span>        <span class="c"># no external name in the condition</span>
     s1 = s1 + i
     i = i - <span class="n">1</span>
 <span class="k">end</span> <span class="k">while</span>
@@ -271,8 +271,8 @@ unrolled 4x (100000 iterations) : 0.0039-0.0041 s
 <div class="example"><pre class="hl"><code>x = [<span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">3.0</span>]
 y = x
 y[<span class="n">0</span>] = <span class="n">99.0</span>
-<span class="f">print</span>(x)   <span class="c"># [1, 2, 3]  -- untouched</span>
-<span class="f">print</span>(y)   <span class="c"># [99, 2, 3]</span>
+<span class="f">print</span>(x)   <span class="c"># [1, 2, 3]  -- untouched</span>
+<span class="f">print</span>(y)   <span class="c"># [99, 2, 3]</span>
 
 <span class="k">function</span> <span class="f">bump</span>(v)
     v[<span class="n">0</span>] = <span class="n">999.0</span>
@@ -281,8 +281,8 @@ y[<span class="n">0</span>] = <span class="n">99.0</span>
 
 a = [<span class="n">1.0</span>, <span class="n">2.0</span>]
 b = <span class="f">bump</span>(a)
-<span class="f">print</span>(a)   <span class="c"># [1, 2]    -- the caller's copy never changes</span>
-<span class="f">print</span>(b)   <span class="c"># [999, 2]</span>
+<span class="f">print</span>(a)   <span class="c"># [1, 2]    -- the caller's copy never changes</span>
+<span class="f">print</span>(b)   <span class="c"># [999, 2]</span>
 </code></pre>
 </div>
 <p>If you're coming from C++/Fortran, there is no <code>&amp;</code>-style "pass by reference to avoid a copy" idiom to reach for here, and you don't need one: passing a large <code>Vec</code>/<code>Mat</code> into a function does <strong>not</strong> deep-copy it. Every value is <code>Arc</code>-backed under the hood, so passing it around is a cheap pointer-and- refcount bump; an actual copy of the underlying buffer only happens at the moment something tries to *mutate* a value that's still shared (copy-on- write, the same technique Rust's own <code>Arc::make_mut</code>, and Clojure's persistent collections, use). Write Qu the way you'd write it if copies were free — because for anything that doesn't actually get written to, they are.</p>
@@ -354,7 +354,7 @@ parallel for : 0.20-0.23 s     (6.6-7.6x, 16 logical cores)
 </table></div>
 <p>All of the thread-based ones (<code>spawn</code>, <code>pmap</code>, <code>parallel for</code>, named/ anonymous <code>pool</code>) share the same underlying <code>rayon</code> global thread pool and the same <strong>share-nothing isolation model</strong>: each worker gets its own snapshot of the calling script's globals/functions and a freshly-drawn RNG stream, never the live shared environment — nothing a worker does can race with the caller or another worker by accident. That's also why they're "jobs," not "closures with side effects": a worker can't mutate the caller's variables directly, only through an explicit shared handle (<code>Mutex</code>/<code>Channel</code>/<code>Semaphore</code>) or its own return value.</p>
 <p>Measured: <code>pmap</code> on the same 200-job, CPU-heavy workload as the <code>parallel for</code> benchmark above (an existing <code>Vec</code> of inputs, not a range, so <code>pmap</code> is the natural fit rather than <code>parallel for</code>):</p>
-<div class="example"><pre class="hl"><code>xs = <span class="n">0</span> <span class="k">to</span> <span class="n">199</span>   <span class="c"># an existing Vec, not something you'd write a range-for over</span>
+<div class="example"><pre class="hl"><code>xs = <span class="n">0</span> <span class="k">to</span> <span class="n">199</span>   <span class="c"># an existing Vec, not something you'd write a range-for over</span>
 <span class="f">tic</span>()
 r1 = <span class="f">map</span>(heavy, xs)
 <span class="f">print</span>(<span class="s">"serial map : {toc()} s"</span>)

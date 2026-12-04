@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = find_pulses(x, [level=], [hysteresis=0], [polarity="positive"])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector or Signal</span><span class="iodesc"><code>x</code>: a length-N real vector or <code>Signal</code>.</span></div>
 <div class="ioitem"><code>level</code> <span class="iotype">optional</span><span class="iodesc"><code>level</code>/<code>hysteresis</code> as for <code>find_edges</code>.</span></div>
-<div class="ioitem"><code>hysteresis</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc"><code>level</code>/<code>hysteresis</code> as for <code>find_edges</code>.</span></div>
+<div class="ioitem"><code>hysteresis</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">as for <code>level</code> above</span></div>
 <div class="ioitem"><code>polarity</code> <span class="iotype">string, optional (default <code>"positive"</code>)</span><span class="iodesc"><code>polarity</code> (optional string): <code>"positive"</code> (default) pairs each rising edge with the next falling one, <code>"negative"</code> the reverse.</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"pulses"</code></span></div>
 <div class="ioitem"><code>stops</code> <span class="iotype">vector</span><span class="iodesc">vectors of integer sample <strong>indices</strong> — <code>stops</code>, not <code>ends</code>, because <code>end</code> is a Qu keyword</span></div>

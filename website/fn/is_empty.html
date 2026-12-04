@@ -82,13 +82,13 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
 
 f = <span class="f">fifo</span>(<span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"is_empty={is_empty(f)}"</span>)
 <span class="f">push</span>(f, <span class="n">1</span>)
 <span class="f">push</span>(f, <span class="n">2</span>)
-<span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
+<span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>mm(10)=100  cm(1)=100  inch(1)=254
 is_empty=true

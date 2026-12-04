@@ -78,9 +78,9 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = pdf.extract_text(src, [pages], [page=], [normalize=false], [lines=false])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">string or Vec</span><span class="iodesc"><code>src</code> (string path, or <code>Vec</code> of bytes) is the document.</span></div>
 <div class="ioitem"><code>pages</code> <span class="iotype">number, Vec, or List, optional</span><span class="iodesc"><code>pages</code> (optional, positional or <code>page=</code>) is a page number or a <code>Vec</code>/<code>List</code> of them, defaulting to every page.</span></div>
-<div class="ioitem"><code>page</code> <span class="iotype">number, Vec, or List, optional</span><span class="iodesc"><code>pages</code> (optional, positional or <code>page=</code>) is a page number or a <code>Vec</code>/<code>List</code> of them, defaulting to every page.</span></div>
+<div class="ioitem"><code>page</code> <span class="iotype">number, Vec, or List, optional</span><span class="iodesc">as for <code>pages</code> above</span></div>
 <div class="ioitem"><code>normalize</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><strong>Read the warning below before relying on this.</strong> With <code>normalize=true</code> (added in v0.4.7) ligatures are expanded (<code>fi</code> <code>fl</code> <code>ff</code> <code>ffi</code> <code>ffl</code> and the presentation forms U+FB00 to U+FB06), no-break spaces become spaces, runs of whitespace collapse to one space, empty lines are dropped, and a word split by a line-end hyphen is re-joined (<code>Fi-</code> then <code>nally</code> gives <code>Finally</code>, the two lines becoming one) -- only when the hyphen follows a letter and the next line starts lowercase, so <code>well-</code> / <code>Known</code> is left alone.</span></div>
-<div class="ioitem"><code>lines</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><strong>Read the warning below before relying on this.</strong> With <code>normalize=true</code> (added in v0.4.7) ligatures are expanded (<code>fi</code> <code>fl</code> <code>ff</code> <code>ffi</code> <code>ffl</code> and the presentation forms U+FB00 to U+FB06), no-break spaces become spaces, runs of whitespace collapse to one space, empty lines are dropped, and a word split by a line-end hyphen is re-joined (<code>Fi-</code> then <code>nally</code> gives <code>Finally</code>, the two lines becoming one) -- only when the hyphen follows a letter and the next line starts lowercase, so <code>well-</code> / <code>Known</code> is left alone.</span></div>
+<div class="ioitem"><code>lines</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc">as for <code>normalize</code> above</span></div>
 </td><td><div class="ioitem"><code>normalize=true</code> <span class="iotype">&mdash;</span><span class="iodesc">added in v0.4.7</span></div>
 <div class="ioitem"><code>lines=true</code> <span class="iotype">&mdash;</span><span class="iodesc">added in v0.4.7</span></div>
 </td><td>Returns a <code>Str</code>. <strong>Read the warning below before relying on this.</strong> With <code>normalize=true</code> (added in v0.4.7) ligatures are expanded (<code>fi</code> <code>fl</code> <code>ff</code> <code>ffi</code> <code>ffl</code> and the presentation forms U+FB00 to U+FB06), no-break spaces become spaces, runs of whitespace collapse to one space, empty lines are dropped, and a word split by a line-end hyphen is re-joined (<code>Fi-</code> then <code>nally</code> gives <code>Finally</code>, the two lines becoming one) -- only when the hyphen follows a letter and the next line starts lowercase, so <code>well-</code> / <code>Known</code> is left alone. With <code>lines=true</code> (added in v0.4.7) the result is a <code>List</code> of <code>Str</code>, one per text line, instead of one <code>Str</code>: lines are rebuilt from where each text-showing operator starts (text matrix and <code>cm</code> are followed), grouped by baseline and ordered top to bottom, left to right within a line. There are no glyph widths, so a piece of text is placed by its start only; <code>/Rotate</code> is ignored; a multi-column page comes out interleaved row by row; and a page whose text is inside a Form XObject, or whose fonts have no usable encoding, is an <strong>error</strong> saying lines could not be recovered, never a faked answer. Both options default to <code>false</code>, which leaves the result byte-identical to earlier versions; both accept only <code>true</code> or <code>false</code>.</td></tr>
@@ -99,31 +99,31 @@
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="k">import</span> pdf
 
-<span class="c"># A figure saved as a PDF to work on.</span>
+<span class="c"># A figure saved as a PDF to work on.</span>
 t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">100</span>)
 <span class="f">figure</span>()
 <span class="f">plot</span>(t, <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t))
 <span class="f">title</span>(<span class="s">"Demo signal"</span>)
 <span class="f">savefig</span>(<span class="s">"demo_figure.pdf"</span>)
 
-<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
+<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
 pdf.<span class="f">crop_to_content</span>(<span class="s">"demo_figure.pdf"</span>, <span class="a">padding</span> = <span class="n">5</span>, <span class="a">out</span> = <span class="s">"demo_tight.pdf"</span>)
 before = pdf.<span class="f">page_size</span>(<span class="s">"demo_figure.pdf"</span>, <span class="n">1</span>)
 after = pdf.<span class="f">page_size</span>(<span class="s">"demo_tight.pdf"</span>, <span class="n">1</span>)
 <span class="f">print</span>(<span class="s">"{before.width} x {before.height} pt -&gt; {after.width} x {after.height} pt"</span>)
 
-<span class="c"># Join, count, and read the text back.</span>
+<span class="c"># Join, count, and read the text back.</span>
 both = pdf.<span class="f">merge</span>([<span class="s">"demo_figure.pdf"</span>, <span class="s">"demo_tight.pdf"</span>])
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(both))
 <span class="f">print</span>(<span class="f">contains</span>(pdf.<span class="f">extract_text</span>(both, <span class="n">2</span>), <span class="s">"Demo signal"</span>))
 
-<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
+<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
 marked = pdf.<span class="f">watermark</span>(both, <span class="s">"DRAFT"</span>, <span class="a">opacity</span> = <span class="n">0.2</span>)
 parts = pdf.<span class="f">split_every</span>(marked, <span class="n">1</span>)
 small = pdf.<span class="f">compress</span>(parts[<span class="n">0</span>])
 <span class="f">bytes_write</span>(<span class="s">"demo_page1.pdf"</span>, small)
 
-<span class="c"># Protect it, and open it again.</span>
+<span class="c"># Protect it, and open it again.</span>
 locked = pdf.<span class="f">encrypt</span>(small, <span class="s">"a long passphrase"</span>, <span class="a">out</span> = <span class="s">"demo_locked.pdf"</span>)
 <span class="f">print</span>(pdf.<span class="f">info</span>(locked).encrypted)
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(pdf.<span class="f">decrypt</span>(locked, <span class="s">"a long passphrase"</span>)))

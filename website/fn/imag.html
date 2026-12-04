@@ -89,11 +89,11 @@ sig = <span class="f">signal</span>(x, fs)
 
 X = <span class="f">fft</span>(sig)
 <span class="f">print</span>(<span class="s">"df = {X.df} Hz, Nyquist = {X.nyquist} Hz"</span>)
-<span class="f">print</span>(<span class="s">"power at 100 Hz: {band_power(X, 90, 110)}"</span>)     <span class="c"># 0.5  = 1.0^2/2</span>
-<span class="f">print</span>(<span class="s">"power at 300 Hz: {band_power(X, 290, 310)}"</span>)    <span class="c"># 0.125 = 0.5^2/2</span>
+<span class="f">print</span>(<span class="s">"power at 100 Hz: {band_power(X, 90, 110)}"</span>)     <span class="c"># 0.5  = 1.0^2/2</span>
+<span class="f">print</span>(<span class="s">"power at 300 Hz: {band_power(X, 290, 310)}"</span>)    <span class="c"># 0.125 = 0.5^2/2</span>
 
-clean = <span class="f">ifft</span>(<span class="f">band_zero</span>(X, <span class="n">250</span>, <span class="n">350</span>))                    <span class="c"># notch out the 300 Hz tone</span>
-<span class="f">print</span>(<span class="s">"residual imaginary part: {max(abs(imag(clean)))}"</span>)   <span class="c"># ~1e-16, still real</span>
+clean = <span class="f">ifft</span>(<span class="f">band_zero</span>(X, <span class="n">250</span>, <span class="n">350</span>))                    <span class="c"># notch out the 300 Hz tone</span>
+<span class="f">print</span>(<span class="s">"residual imaginary part: {max(abs(imag(clean)))}"</span>)   <span class="c"># ~1e-16, still real</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>df = 1 Hz, Nyquist = 500 Hz
 power at 100 Hz: 0.5
@@ -107,7 +107,7 @@ residual imaginary part: 3.079059e-16</pre></div></div><p class="fnfrom">from <a
 z = <span class="n">3</span> + <span class="n">4j</span>
 <span class="f">print</span>(<span class="s">"arg={arg(z)}  phase={phase(z)}  re={re(z)}  imag={imag(z)}  im={im(z)}  conj={conj(z)}"</span>)
 
-<span class="f">print</span>(<span class="f">ceil</span>(<span class="n">2.1</span>))   <span class="c"># 3</span>
+<span class="f">print</span>(<span class="f">ceil</span>(<span class="n">2.1</span>))   <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>tan=0.546302  asin=0.523599  acos=1.047198  atan=0.463648
 sinh=0.521095  cosh=1.127626  tanh=0.462117

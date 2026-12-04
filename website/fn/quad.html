@@ -90,9 +90,9 @@
 <span class="k">end</span> <span class="k">function</span>
 
 r = <span class="f">ode45</span>(<span class="s">"vdp"</span>, [<span class="n">0</span>, <span class="n">20</span>], [<span class="n">2</span>, <span class="n">0</span>])
-<span class="f">print</span>(r.status)                 <span class="c"># ok</span>
-<span class="f">print</span>(r.y[<span class="f">length</span>(r.t) - <span class="n">1</span>, <span class="n">0</span>])  <span class="c"># position at t = 20</span>
-<span class="f">print</span>(<span class="f">quad</span>((x) := <span class="f">exp</span>(-x * x), -inf, inf))   <span class="c"># 1.7724538509 = sqrt(pi)</span>
+<span class="f">print</span>(r.status)                 <span class="c"># ok</span>
+<span class="f">print</span>(r.y[<span class="f">length</span>(r.t) - <span class="n">1</span>, <span class="n">0</span>])  <span class="c"># position at t = 20</span>
+<span class="f">print</span>(<span class="f">quad</span>((x) := <span class="f">exp</span>(-x * x), -inf, inf))   <span class="c"># 1.7724538509 = sqrt(pi)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ok
 2.008149

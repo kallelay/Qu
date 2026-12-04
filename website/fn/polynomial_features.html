@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = polynomial_features(X, [degree=2], [bias=false])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">vector</span><span class="iodesc">Expands the columns of <code>X</code> (a vector is one column) into every product of total degree 1 to <code>degree</code>, degree by degree and by column index within a degree: for columns <code>a, b</code> at degree 2, <code>a, b, a², ab, b²</code>.</span></div>
-<div class="ioitem"><code>degree</code> <span class="iotype">vector, optional (default <code>2</code>)</span><span class="iodesc">Expands the columns of <code>X</code> (a vector is one column) into every product of total degree 1 to <code>degree</code>, degree by degree and by column index within a degree: for columns <code>a, b</code> at degree 2, <code>a, b, a², ab, b²</code>.</span></div>
+<div class="ioitem"><code>degree</code> <span class="iotype">vector, optional (default <code>2</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>bias</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><code>bias=true</code> puts a column of ones first (scikit-learn adds it by default.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">matrix</span></div>
 </td><td>Returns an <code>N</code>-row matrix. <code>bias=true</code> puts a column of ones first (scikit-learn adds it by default; Qu does not, because <code>ols_model</code> and the other models fit their own intercept). Errors: an output above 20 million elements, <code>NaN</code>/<code>Inf</code>.</td></tr>

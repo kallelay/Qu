@@ -414,7 +414,7 @@ meas  = <span class="f">zeros</span>(n)
     meas[t]  = truth[t] + meas_std * <span class="f">randn</span>(<span class="a">seed</span> = <span class="n">100</span> + t)
 <span class="k">end</span> <span class="k">for</span>
 
-F = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)     <span class="c"># rows: [1,1] (position update), [0,1] (velocity carries over)</span>
+F = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)     <span class="c"># rows: [1,1] (position update), [0,1] (velocity carries over)</span>
 Q = [<span class="n">0.001</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.001</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)
 H = [<span class="n">1</span>, <span class="n">0</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">2</span>)
 R = [meas_std ^ <span class="n">2</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)

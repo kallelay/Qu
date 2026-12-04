@@ -79,8 +79,8 @@
 <tr><td class="iocode"><code>bode_phase(Z, freqs, [color=], [label=], [marker="line"])</code></td><td><div class="ioitem"><code>Z</code> <span class="iotype">vector or CVec</span><span class="iodesc"><code>Z</code>: a length-N complex vector (<code>CVec</code>).</span></div>
 <div class="ioitem"><code>freqs</code> <span class="iotype">vector</span><span class="iodesc"><code>freqs</code>: the matching length-N real vector (Hz).</span></div>
 <div class="ioitem"><code>color</code> <span class="iotype">string, optional</span><span class="iodesc"><code>color</code>/<code>label</code>/<code>marker</code> (optional strings).</span></div>
-<div class="ioitem"><code>label</code> <span class="iotype">string, optional</span><span class="iodesc"><code>color</code>/<code>label</code>/<code>marker</code> (optional strings).</span></div>
-<div class="ioitem"><code>marker</code> <span class="iotype">string, optional (default <code>"line"</code>)</span><span class="iodesc"><code>color</code>/<code>label</code>/<code>marker</code> (optional strings).</span></div>
+<div class="ioitem"><code>label</code> <span class="iotype">string, optional</span><span class="iodesc">as for <code>color</code> above</span></div>
+<div class="ioitem"><code>marker</code> <span class="iotype">string, optional (default <code>"line"</code>)</span><span class="iodesc">as for <code>color</code> above</span></div>
 </td><td><span class="ionone">no output</span></td><td>log-scaled frequency. Kept as a separate call from <code>bode_magnitude</code> (rather than one builtin silently building a 2-panel figure) so a script stays in control of its own subplot layout.</td></tr>
 </table></div>
 <h3>Examples</h3>

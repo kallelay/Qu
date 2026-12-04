@@ -167,14 +167,14 @@
 <p>That is the mountain. It is climbable in order, one lesson at a sitting.</p>
 <h2 id="s169">A taste, before you go</h2>
 <p>You do not have to wait for Lesson 4 to see the central move of this entire subject. Three sounds played together — a note and two of its overtones, the recipe behind why a violin and a flute playing the same note are not the same sound:</p>
-<div class="example"><pre class="hl"><code>fs = <span class="n">8000</span>                                  <span class="c"># 8 kHz sample rate</span>
-t  = (<span class="n">0</span> <span class="k">to</span> <span class="n">7999</span>) / fs                      <span class="c"># one second of time</span>
+<div class="example"><pre class="hl"><code>fs = <span class="n">8000</span>                                  <span class="c"># 8 kHz sample rate</span>
+t  = (<span class="n">0</span> <span class="k">to</span> <span class="n">7999</span>) / fs                      <span class="c"># one second of time</span>
 y  = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">440</span>*t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">880</span>*t) + <span class="n">0.25</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">1320</span>*t)
 </code></pre>
 </div>
 <p>As a list of 8000 numbers, <code>y</code> tells you nothing. It is a wobble. Now change the representation:</p>
-<div class="example hasout"><pre class="hl"><code>mag  = <span class="f">abs</span>(<span class="f">rfft</span>(y))                        <span class="c"># the spectrum</span>
-f    = (<span class="n">0</span> <span class="k">to</span> <span class="f">len</span>(mag) - <span class="n">1</span>) * fs / <span class="f">len</span>(y)   <span class="c"># what each bin means, in Hz</span>
+<div class="example hasout"><pre class="hl"><code>mag  = <span class="f">abs</span>(<span class="f">rfft</span>(y))                        <span class="c"># the spectrum</span>
+f    = (<span class="n">0</span> <span class="k">to</span> <span class="f">len</span>(mag) - <span class="n">1</span>) * fs / <span class="f">len</span>(y)   <span class="c"># what each bin means, in Hz</span>
 peak = <span class="f">argmax</span>(mag)
 <span class="f">print</span>(<span class="s">"strongest component: {f[peak]:.1f} Hz"</span>)
 </code></pre>

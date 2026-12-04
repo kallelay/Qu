@@ -1,9 +1,17 @@
 # File I/O
 
-The tables below are generated from the interpreter's own builtin dispatch
-table (the `fn call_builtin` match statement in
-`engine/crates/qu-interp/src/lib.rs`), not written speculatively ahead of the
-implementation — every function listed here runs today.
+The tables below list the interpreter's builtins for files. Every function
+listed here exists in the current engine.
+
+**What reaches beyond the local disk.** Qu reads and writes local paths with
+`fopen` and friends. `serial_open` opens a real serial port, which you then
+read with `read_line`/`read_bytes`, write with `write`, and `close`
+(see [Concurrency](concurrency.html), "Serial Port I/O"). Raw TCP is
+`tcp_listen`/`tcp_accept`/`tcp_connect`/`tcp_send`/`tcp_recv`, and `http_get`
+fetches over HTTP(S). There is no FTP, SFTP, SSH or SMB client, no UDP and no
+`http_post`. A network share the operating system has already mounted (a
+drive letter or a UNC path) is just a path to `fopen`; that is the OS's doing
+and nothing in Qu's tests covers it.
 
 > **Note — WASM has no filesystem at all.** Qu's browser target
 > (`wasm32-unknown-unknown`) has no native filesystem access — that's an

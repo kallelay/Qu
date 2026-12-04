@@ -199,11 +199,11 @@ qu&gt; show plot
     <span class="k">return</span> <span class="f">sum</span>(<span class="f">cos</span>(<span class="n">1</span> <span class="k">to</span> <span class="n">100000</span>))
 <span class="k">end</span> <span class="k">function</span>
 
-timer.<span class="f">start</span>()               <span class="c"># same as tic()</span>
+timer.<span class="f">start</span>()               <span class="c"># same as tic()</span>
 <span class="f">heavy_computation</span>()
-mid = timer.<span class="f">elapsed</span>()       <span class="c"># peek — does NOT reset, callable again</span>
+mid = timer.<span class="f">elapsed</span>()       <span class="c"># peek — does NOT reset, callable again</span>
 <span class="f">more_work</span>()
-total = timer.<span class="f">stop</span>()        <span class="c"># same as toc() — also a non-resetting read</span>
+total = timer.<span class="f">stop</span>()        <span class="c"># same as toc() — also a non-resetting read</span>
 </code></pre>
 </div>
 <p>A small reverse-mode autodiff tape. <code>param</code>/<code>track</code> are the same underlying operation; <code>param</code> is the spec's name for trainable weights and <code>track</code> is for "differentiate through this too" on an ordinary intermediate value — the distinction is documentation, not mechanism, until optimizers exist to read it.</p>
@@ -227,8 +227,8 @@ total = timer.<span class="f">stop</span>()        <span class="c"># same as toc
 <div class="example hasout"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
 y = <span class="f">track</span>(<span class="n">2.0</span>)
 loss = x * x + y * y
-dloss_dx = <span class="f">grad</span>(loss, <span class="a">wrt</span>=x)          <span class="c"># 2*x = 6</span>
-grads = <span class="f">grad</span>(loss, x, y)              <span class="c"># [2*x, 2*y] = (6, 4)</span>
+dloss_dx = <span class="f">grad</span>(loss, <span class="a">wrt</span>=x)          <span class="c"># 2*x = 6</span>
+grads = <span class="f">grad</span>(loss, x, y)              <span class="c"># [2*x, 2*y] = (6, 4)</span>
 <span class="f">print</span>(<span class="s">"wrt=x form: {dloss_dx}"</span>)
 <span class="f">print</span>(<span class="s">"positional form: {grads}"</span>)
 </code></pre>
@@ -314,9 +314,9 @@ q == q2: [1, 1; 1, 1]
 <h3>User-defined units</h3>
 <p><code>unit &lt;name&gt; = &lt;expr&gt;</code> declares a named scale factor, for a physical unit this table doesn't already cover (<code>ppm</code>, a lab-specific calibration constant, ...). <code>unit</code> is contextual, not a reserved word — a plain identifier everywhere else, only parsed as this declaration when it's immediately followed by another bare identifier and then <code>=</code>.</p>
 <div class="example hasout"><pre class="hl"><code>unit ppm = <span class="n">1e-6</span>
-x = <span class="n">5</span> * ppm            <span class="c"># 5e-6 -- ordinary arithmetic, works immediately</span>
-y = <span class="n">5</span> ppm               <span class="c"># 5e-6 -- literal-suffix adjacency also works</span>
-<span class="f">print</span>(<span class="f">unit_scale</span>(<span class="s">"ppm"</span>))   <span class="c"># 0.000001 -- reads the declaration back</span>
+x = <span class="n">5</span> * ppm            <span class="c"># 5e-6 -- ordinary arithmetic, works immediately</span>
+y = <span class="n">5</span> ppm               <span class="c"># 5e-6 -- literal-suffix adjacency also works</span>
+<span class="f">print</span>(<span class="f">unit_scale</span>(<span class="s">"ppm"</span>))   <span class="c"># 0.000001 -- reads the declaration back</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1e-6</pre></div></div>
 <p>The grammar already parses <code>&lt;number&gt; &lt;identifier&gt;</code> for any trailing identifier, not just the statically-known spellings in this chapter's table above (that widening — and why a truly unknown unit is a runtime error naming it, not a parse failure — predates user-defined units). <code>unit name = value</code> is what makes a PREVIOUSLY-unknown identifier resolve instead of erroring "unknown unit": it registers <code>name</code> in a runtime table that <code>5 &lt;name&gt;</code> literal adjacency, ordinary <code>*</code> arithmetic, and <code>unit_scale(name)</code> all consult.</p>
@@ -361,13 +361,13 @@ elapsed_s = <span class="f">toc</span>()
 <p><code>track</code> and <code>grad</code> are the entry points to Qu's reverse-mode autodiff tape: wrap the inputs you want a derivative with respect to in <code>track</code> (or its alias <code>param</code>), build an ordinary arithmetic expression from them, and then call <code>grad</code> on the result to walk the tape backwards. Here <code>x</code> is tracked, <code>y = x^2 + 2x</code> is computed from it, and <code>grad</code> returns <code>dy/dx</code> evaluated at <code>x = 3</code> (analytically <code>2x + 2 = 8</code>), which is then printed:</p>
 <div class="example"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
 y = x * x + <span class="n">2</span> * x
-dy_dx = <span class="f">grad</span>(y, <span class="a">wrt</span>=x)      <span class="c"># 2*x + 2 = 8</span>
+dy_dx = <span class="f">grad</span>(y, <span class="a">wrt</span>=x)      <span class="c"># 2*x + 2 = 8</span>
 <span class="f">print</span>(<span class="s">"dy/dx = {dy_dx}"</span>)
 </code></pre>
 </div>
 <p>A numeric literal followed directly by a recognized suffix is normalized to its SI base value at the moment it is parsed — no explicit conversion call needed. <code>5 kHz</code> becomes <code>5000</code> (hertz, the base unit) and <code>50m</code> uses the bare SI-magnitude prefix form (no base unit attached) to mean <code>50 * 1e-3</code>. Both results are ordinary numbers from that point on, so they print like any other value:</p>
-<div class="example"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
-dt = <span class="n">50m</span>          <span class="c"># bare SI-magnitude prefix: 50 * 1e-3 = 0.05 (no base unit)</span>
+<div class="example"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
+dt = <span class="n">50m</span>          <span class="c"># bare SI-magnitude prefix: 50 * 1e-3 = 0.05 (no base unit)</span>
 <span class="f">print</span>(<span class="s">"Fs = {Fs}, dt = {dt}"</span>)
 </code></pre>
 </div>
@@ -385,7 +385,7 @@ times = []
     dt = <span class="f">toc</span>()
     times = <span class="f">append</span>(times, dt)
 <span class="k">end</span>
-label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
+label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
 <span class="f">print</span>(<span class="s">"estimated complexity label = {label}"</span>)
 </code></pre>
 </div>

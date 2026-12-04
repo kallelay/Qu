@@ -85,7 +85,7 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>img = <span class="f">load_image</span>(<span class="s">"sample.bmp"</span>)
 
-<span class="c"># Rotate 30 degrees about the origin, then shift right/down by (50, 20).</span>
+<span class="c"># Rotate 30 degrees about the origin, then shift right/down by (50, 20).</span>
 M = <span class="f">affine_translate</span>(<span class="n">50</span>, <span class="n">20</span>) * <span class="f">affine_rotate</span>(<span class="n">30</span>)
 out = <span class="f">imwarp</span>(img, M, <span class="a">method</span>=<span class="s">"bilinear"</span>, <span class="a">bbox</span>=<span class="s">"loose"</span>, <span class="a">fill</span>=<span class="n">255</span>)
 <span class="f">imshow</span>(out)

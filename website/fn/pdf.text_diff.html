@@ -88,9 +88,9 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> pdf
 
-<span class="c"># Only `subject` changes; title/author/producer/... are untouched.</span>
+<span class="c"># Only `subject` changes; title/author/producer/... are untouched.</span>
 tagged = pdf.<span class="f">set_metadata</span>(<span class="s">"paper.pdf"</span>, <span class="a">subject</span> = <span class="s">"Impedance spectroscopy"</span>)
-pdf.<span class="f">write_merge</span>(<span class="s">"tagged.pdf"</span>, [tagged])  <span class="c"># or write it out any other way</span>
+pdf.<span class="f">write_merge</span>(<span class="s">"tagged.pdf"</span>, [tagged])  <span class="c"># or write it out any other way</span>
 
 hits = pdf.<span class="f">find_text</span>(<span class="s">"paper.pdf"</span>, <span class="s">"impedance"</span>, <span class="a">case_sensitive</span> = <span class="k">false</span>)
 <span class="k">for</span> h <span class="k">in</span> hits

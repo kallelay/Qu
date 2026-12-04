@@ -78,8 +78,8 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = snr(x, [tones=|freqs=], [fs=|rate=], [bins=], [leak=0])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector</span><span class="iodesc"><code>x</code>: a length-N real vector.</span></div>
 <div class="ioitem"><code>tones</code> <span class="iotype">vector, optional (default <code>|freqs=</code>)</span><span class="iodesc"><code>tones=</code>/<code>freqs=</code> (a vector, Hz, needs <code>fs=</code>/<code>rate=</code> too) or <code>bins=</code> (a vector of integer bin indices) names a multisine's tone set explicitly — treating a multisine as one tone counts every other tone as noise and reads tens of dB low.</span></div>
-<div class="ioitem"><code>fs</code> <span class="iotype">vector, optional (default <code>|rate=</code>)</span><span class="iodesc"><code>tones=</code>/<code>freqs=</code> (a vector, Hz, needs <code>fs=</code>/<code>rate=</code> too) or <code>bins=</code> (a vector of integer bin indices) names a multisine's tone set explicitly — treating a multisine as one tone counts every other tone as noise and reads tens of dB low.</span></div>
-<div class="ioitem"><code>bins</code> <span class="iotype">vector, optional</span><span class="iodesc"><code>tones=</code>/<code>freqs=</code> (a vector, Hz, needs <code>fs=</code>/<code>rate=</code> too) or <code>bins=</code> (a vector of integer bin indices) names a multisine's tone set explicitly — treating a multisine as one tone counts every other tone as noise and reads tens of dB low.</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">vector, optional (default <code>|rate=</code>)</span><span class="iodesc">as for <code>tones</code> above</span></div>
+<div class="ioitem"><code>bins</code> <span class="iotype">vector, optional</span><span class="iodesc">as for <code>tones</code> above</span></div>
 <div class="ioitem"><code>leak</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iodesc"><code>leak=</code> (optional number, default 0) widens each named tone by that many bins on each side, for a record that isn't exactly bin-coherent.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">scalar, Num, or Record</span></div>
 </td><td>Returns a scalar <code>Num</code> in dB for <code>snr</code> and <code>sfdr</code>; <code>sinad</code> returns that eight-field <code>Record</code> instead.</td></tr>
@@ -89,20 +89,20 @@
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">1023</span>
 t = n / fs
-f0 = <span class="n">99</span> * fs / <span class="n">1024</span>          <span class="c"># exactly 99 cycles in the record -- coherent sampling</span>
+f0 = <span class="n">99</span> * fs / <span class="n">1024</span>          <span class="c"># exactly 99 cycles in the record -- coherent sampling</span>
 clean = <span class="f">sin</span>(<span class="n">2</span>*pi*f0*t)
 x = clean + <span class="n">0.01</span> * <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">3</span>*f0*t) + <span class="n">0.001</span> * <span class="f">randn</span>(<span class="n">1024</span>, <span class="a">seed</span>=<span class="n">3</span>)
 
-r = <span class="f">sinad</span>(x)     <span class="c"># full breakdown: r.sinad, r.enob, r.snr, r.thd, r.sfdr</span>
+r = <span class="f">sinad</span>(x)     <span class="c"># full breakdown: r.sinad, r.enob, r.snr, r.thd, r.sfdr</span>
 <span class="f">print</span>(<span class="s">"THD  = {thd(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"SNR  = {snr(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"SINAD = {r.sinad} dB, ENOB = {r.enob} bits, SFDR = {sfdr(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"ENOB (from thd/sinad breakdown) = {enob(x)} bits"</span>)
 
-<span class="c"># closed-form estimates: what an ideal N-bit converter would show for a</span>
-<span class="c"># signal of a given crest factor, no record needed -- the number sinad(x)</span>
-<span class="c"># above is checked against. Signature is (bits, crest_factor).</span>
-est_sinad = <span class="f">sinad_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))    <span class="c"># 12-bit ADC, sine-wave crest factor</span>
+<span class="c"># closed-form estimates: what an ideal N-bit converter would show for a</span>
+<span class="c"># signal of a given crest factor, no record needed -- the number sinad(x)</span>
+<span class="c"># above is checked against. Signature is (bits, crest_factor).</span>
+est_sinad = <span class="f">sinad_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))    <span class="c"># 12-bit ADC, sine-wave crest factor</span>
 est_enob  = <span class="f">enob_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))
 <span class="f">print</span>(<span class="s">"ideal 12-bit ADC: SINAD = {est_sinad} dB, ENOB = {est_enob} bits"</span>)
 </code></pre>

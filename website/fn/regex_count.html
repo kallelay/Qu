@@ -83,16 +83,16 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"abc123"</span>, <span class="s">"[0-9]+"</span>))     <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">regex_count</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))  <span class="c"># 3</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"abc123"</span>, <span class="s">"[0-9]+"</span>))     <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">regex_count</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))  <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 3</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"sensor_1: 12.4, sensor_2: 9.8, sensor_3: 15.0"</span>
-<span class="f">print</span>(<span class="f">regex_match</span>(s, <span class="s">"sensor_[0-9]+"</span>))    <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">regex_find</span>(s, <span class="s">"[0-9]+\.[0-9]+"</span>))    <span class="c"># "12.4"</span>
-<span class="f">print</span>(<span class="f">regex_split</span>(s, <span class="s">", *"</span>))              <span class="c"># 3-piece split on each comma</span>
-<span class="f">print</span>(<span class="f">regex_count</span>(s, <span class="s">"sensor_"</span>))          <span class="c"># 3</span>
+<span class="f">print</span>(<span class="f">regex_match</span>(s, <span class="s">"sensor_[0-9]+"</span>))    <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">regex_find</span>(s, <span class="s">"[0-9]+\.[0-9]+"</span>))    <span class="c"># "12.4"</span>
+<span class="f">print</span>(<span class="f">regex_split</span>(s, <span class="s">", *"</span>))              <span class="c"># 3-piece split on each comma</span>
+<span class="f">print</span>(<span class="f">regex_count</span>(s, <span class="s">"sensor_"</span>))          <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 12.4
@@ -103,7 +103,7 @@
 <span class="f">figure_size</span>(<span class="n">200</span>, <span class="n">150</span>, <span class="a">unit</span> = <span class="s">"mm"</span>)
 <span class="f">polygon</span>([<span class="n">2.0</span>, <span class="n">3.0</span>, <span class="n">3.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#0000ff"</span>, <span class="a">alpha</span> = <span class="n">1.0</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
+<span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: fonts render using whatever is installed on the viewer's machine (none are embedded) -- pass embed_fonts=true (fontfamily preset only) or export .tikz for guaranteed appearance

@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = adaptive_threshold(image, block_size=, [method="mean"], [offset=0])</code></td><td><div class="ioitem"><code>image</code> <span class="iotype">Image</span><span class="iodesc"><code>image</code> is an <code>Image</code>.</span></div>
 <div class="ioitem"><code>block_size</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>block_size</code> is a required odd positive integer, the side length of the per-pixel neighborhood.</span></div>
 <div class="ioitem"><code>method</code> <span class="iotype">optional (default <code>"mean"</code>)</span><span class="iodesc"><strong>Locally</strong> adaptive, unlike <code>threshold</code>/<code>otsu</code> above: each pixel's own threshold is <code>mean(neighborhood) - offset</code>, where the neighborhood mean is a uniform box average (<code>method="mean"</code>) or a Gaussian-weighted one (<code>method="gaussian"</code>).</span></div>
-<div class="ioitem"><code>offset</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc"><strong>Locally</strong> adaptive, unlike <code>threshold</code>/<code>otsu</code> above: each pixel's own threshold is <code>mean(neighborhood) - offset</code>, where the neighborhood mean is a uniform box average (<code>method="mean"</code>) or a Gaussian-weighted one (<code>method="gaussian"</code>).</span></div>
+<div class="ioitem"><code>offset</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">as for <code>method</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Image</span></div>
 </td><td>Returns a binary <code>Image</code> of the same dimensions.</td></tr>
 </table></div>

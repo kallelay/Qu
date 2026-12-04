@@ -101,12 +101,12 @@ bins = [<span class="n">2</span>, <span class="n">5</span>, <span class="n">11</
 f = bins * (Fs / N)
 t = <span class="n">0</span> <span class="k">to</span> (N - <span class="n">1</span>) / Fs <span class="k">step</span> <span class="n">1</span>/Fs
 
-f <span class="k">as</span> <span class="f">vector</span>(K, <span class="n">1</span>)      <span class="c"># frequency column (K,1)</span>
-t <span class="k">as</span> <span class="f">vector</span>(<span class="n">1</span>, N)      <span class="c"># time row        (1,N)</span>
+f <span class="k">as</span> <span class="f">vector</span>(K, <span class="n">1</span>)      <span class="c"># frequency column (K,1)</span>
+t <span class="k">as</span> <span class="f">vector</span>(<span class="n">1</span>, N)      <span class="c"># time row        (1,N)</span>
 
-phase = <span class="n">2</span> * pi * f * t             <span class="c"># (K,1)*(1,N) -&gt; (K,N), one row per tone</span>
-A = <span class="f">ones</span>(K, <span class="n">1</span>) / <span class="f">sqrt</span>(K)           <span class="c"># unit-RMS amplitude per tone</span>
-x = <span class="f">sum</span>(A .* <span class="f">cos</span>(phase), <span class="a">axis</span>=<span class="n">0</span>)   <span class="c"># sum the tones down the rows</span>
+phase = <span class="n">2</span> * pi * f * t             <span class="c"># (K,1)*(1,N) -&gt; (K,N), one row per tone</span>
+A = <span class="f">ones</span>(K, <span class="n">1</span>) / <span class="f">sqrt</span>(K)           <span class="c"># unit-RMS amplitude per tone</span>
+x = <span class="f">sum</span>(A .* <span class="f">cos</span>(phase), <span class="a">axis</span>=<span class="n">0</span>)   <span class="c"># sum the tones down the rows</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <div class="example hasout"><pre class="hl"><code>A = <span class="f">randn</span>(<span class="n">60</span>, <span class="n">200</span>, <span class="a">seed</span> = <span class="n">7</span>) / <span class="f">sqrt</span>(<span class="n">60</span>)

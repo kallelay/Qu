@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = image_new(width, height, [r=0, g=0, b=0])</code></td><td><div class="ioitem"><code>width</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>width</code> and <code>height</code> are positive integers giving the canvas size in pixels.</span></div>
-<div class="ioitem"><code>height</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>width</code> and <code>height</code> are positive integers giving the canvas size in pixels.</span></div>
+<div class="ioitem"><code>height</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>width</code> above</span></div>
 <div class="ioitem"><code>r</code> <span class="iotype">number, optional (default <code>0, g=0, b=0</code>)</span><span class="iodesc"><code>r</code>, <code>g</code>, <code>b</code> are optional named numbers 0–255 giving the fill color's channel values (default 0, i.e.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Image</span></div>
 </td><td>Returns a new <code>Image</code> of exactly <code>width</code> x <code>height</code> pixels. The only way to build a synthetic image with no file on disk.</td></tr>
@@ -86,7 +86,7 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>img = <span class="f">image_new</span>(<span class="n">10</span>, <span class="n">10</span>, <span class="a">r</span>=<span class="n">0</span>, <span class="a">g</span>=<span class="n">0</span>, <span class="a">b</span>=<span class="n">0</span>)
 big = <span class="f">resize</span>(img, <span class="n">20</span>, <span class="n">15</span>, <span class="a">method</span>=<span class="s">"bilinear"</span>)
-<span class="f">print</span>(big.width, big.height)   <span class="c"># 20 15</span>
+<span class="f">print</span>(big.width, big.height)   <span class="c"># 20 15</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>20 15</pre></div></div><p class="fnfrom">from <a href="../docs/images.html">images</a></p>
 <div class="example hasout"><pre class="hl"><code>img = <span class="f">image_new</span>(<span class="n">20</span>, <span class="n">20</span>, <span class="a">r</span>=<span class="n">0</span>, <span class="a">g</span>=<span class="n">0</span>, <span class="a">b</span>=<span class="n">0</span>)
@@ -109,7 +109,7 @@ img = <span class="f">draw_rect</span>(img, <span class="n">20</span>, <span cla
 img = <span class="f">draw_circle</span>(img, <span class="n">150</span>, <span class="n">100</span>, <span class="n">30</span>, <span class="a">color</span>=<span class="s">"magenta"</span>, <span class="a">filled</span>=<span class="k">true</span>)
 img = <span class="f">draw_arrow</span>(img, <span class="n">200</span>, <span class="n">150</span>, <span class="n">260</span>, <span class="n">180</span>, <span class="a">color</span>=<span class="s">"white"</span>, <span class="a">head_size</span>=<span class="n">12</span>)
 
-<span class="c"># A 100 px bar labeled "50 um" when pixel_size = 0.5 um/px.</span>
+<span class="c"># A 100 px bar labeled "50 um" when pixel_size = 0.5 um/px.</span>
 img = <span class="f">draw_scale_bar</span>(img, <span class="n">50</span>, <span class="a">pixel_size</span>=<span class="n">0.5</span>, <span class="a">unit</span>=<span class="s">"um"</span>, <span class="a">position</span>=<span class="s">"bottom-right"</span>, <span class="a">color</span>=<span class="s">"white"</span>)
 <span class="f">save_image</span>(<span class="s">"/tmp/annotated.bmp"</span>, img)
 </code></pre>
@@ -120,7 +120,7 @@ m = [<span class="n">10</span>, <span class="n">40</span>, <span class="n">250</
 gray = <span class="f">image_from_matrix</span>(m)
 <span class="f">save_image</span>(<span class="s">"/tmp/gray.bmp"</span>, gray)
 
-<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
+<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
 
 big = <span class="f">resize</span>(canvas, <span class="n">80</span>, <span class="n">60</span>, <span class="a">method</span>=<span class="s">"bilinear"</span>)
 piece = <span class="f">crop</span>(big, <span class="n">10</span>, <span class="n">10</span>, <span class="n">30</span>, <span class="n">20</span>)

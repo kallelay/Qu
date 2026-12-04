@@ -88,10 +88,10 @@
 s  = <span class="f">smc_init</span>(<span class="n">2</span>, <span class="a">phi</span> = <span class="n">0.05</span>, <span class="a">dt</span> = dt)
 y  = <span class="n">0</span>
 <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1999</span>
-    s = s.<span class="f">update</span>(<span class="n">1</span> - y)             <span class="c"># setpoint 1</span>
+    s = s.<span class="f">update</span>(<span class="n">1</span> - y)             <span class="c"># setpoint 1</span>
     y = y + (s.u - y) * dt
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"y = {y}"</span>)                    <span class="c"># y = 0.97561  (= 40/41)</span>
+<span class="f">print</span>(<span class="s">"y = {y}"</span>)                    <span class="c"># y = 0.97561  (= 40/41)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>y = 0.97561</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>

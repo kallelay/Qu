@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = spectral_entropy(x, [nfft=256], [hop=nfft/2])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector</span><span class="iodesc"><code>x</code>: a length-N real vector.</span></div>
 <div class="ioitem"><code>nfft</code> <span class="iotype">number, optional (default <code>256</code>)</span><span class="iodesc"><code>nfft</code>/<code>hop</code> (optional numbers): STFT frame size/hop as in <code>stft</code>.</span></div>
-<div class="ioitem"><code>hop</code> <span class="iotype">number, optional (default <code>nfft/2</code>)</span><span class="iodesc"><code>nfft</code>/<code>hop</code> (optional numbers): STFT frame size/hop as in <code>stft</code>.</span></div>
+<div class="ioitem"><code>hop</code> <span class="iotype">number, optional (default <code>nfft/2</code>)</span><span class="iodesc">as for <code>nfft</code> above</span></div>
 </td><td><div class="ioitem"><code>num_frames</code> <span class="iotype">&mdash;</span><span class="iodesc">one value per STFT frame</span></div>
 </td><td>Returns a vector of length <code>num_frames</code> (one value per STFT frame), each the Shannon entropy of that frame's normalized power spectrum, scaled to <code>[0, 1]</code>: low when energy concentrates in a few bins (a clean tone), high when spread across many (broadband noise).</td></tr>
 </table></div>

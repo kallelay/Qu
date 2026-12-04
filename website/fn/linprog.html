@@ -80,9 +80,9 @@
 <div class="ioitem"><code>A</code> <span class="iotype">matrix</span><span class="iodesc"><code>A</code>: a matrix with N columns (one row per inequality.</span></div>
 <div class="ioitem"><code>b</code> <span class="iotype">&mdash;</span><span class="iodesc">Linear programming: minimises <code>c'x</code> subject to <code>A x &lt;= b</code>, <code>Aeq x = beq</code> and <code>lb &lt;= x &lt;= ub</code>.</span></div>
 <div class="ioitem"><code>Aeq</code> <span class="iotype">optional</span><span class="iodesc"><code>Aeq</code>/<code>beq</code>: the equalities, same shape rules.</span></div>
-<div class="ioitem"><code>beq</code> <span class="iotype">optional</span><span class="iodesc">Linear programming: minimises <code>c'x</code> subject to <code>A x &lt;= b</code>, <code>Aeq x = beq</code> and <code>lb &lt;= x &lt;= ub</code>.</span></div>
+<div class="ioitem"><code>beq</code> <span class="iotype">optional</span><span class="iodesc">as for <code>b</code> above</span></div>
 <div class="ioitem"><code>lb</code> <span class="iotype">vector or number, optional</span><span class="iodesc"><code>lb</code>/<code>ub</code>: a length-N vector or one number for all variables.</span></div>
-<div class="ioitem"><code>ub</code> <span class="iotype">optional</span><span class="iodesc">Linear programming: minimises <code>c'x</code> subject to <code>A x &lt;= b</code>, <code>Aeq x = beq</code> and <code>lb &lt;= x &lt;= ub</code>.</span></div>
+<div class="ioitem"><code>ub</code> <span class="iotype">optional</span><span class="iodesc">as for <code>b</code> above</span></div>
 <div class="ioitem"><code>max_iter</code> <span class="iotype">optional</span><span class="iodesc"><code>status</code> is <code>"optimal"</code>, <code>"infeasible"</code> (<code>x</code> is all NaN, <code>fval</code> NaN), <code>"unbounded"</code> (<code>x</code> all NaN, <code>fval = -Inf</code>) or <code>"iteration_limit"</code> (<code>max_iter</code> pivots, default <code>20000 + 100*(N + rows)</code>, were not enough.</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"linprog"</code></span></div>
 <div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc">the minimiser</span></div>

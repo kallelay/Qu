@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = trace_diff(a, b, [rtol=1e-9], [atol=1e-12])</code></td><td><div class="ioitem"><code>a</code> <span class="iotype">&mdash;</span><span class="iodesc">a NaN or an infinity facing anything else is an infinite error.</span></div>
 <div class="ioitem"><code>b</code> <span class="iotype">&mdash;</span><span class="iodesc">A sample passes when <code>abs(a - b) &lt;= atol + rtol * max(abs(a), abs(b))</code> (symmetric in <code>a</code> and <code>b</code>.</span></div>
 <div class="ioitem"><code>rtol</code> <span class="iotype">optional (default <code>1e-9</code>)</span><span class="iodesc">set <code>rtol=0</code> or <code>atol=0</code> to use only the other, both <code>0</code> for exact equality).</span></div>
-<div class="ioitem"><code>atol</code> <span class="iotype">optional (default <code>1e-12</code>)</span><span class="iodesc">set <code>rtol=0</code> or <code>atol=0</code> to use only the other, both <code>0</code> for exact equality).</span></div>
+<div class="ioitem"><code>atol</code> <span class="iotype">optional (default <code>1e-12</code>)</span><span class="iodesc">as for <code>rtol</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number or vector</span></div>
 </td><td>Returns <code>{ok, max_abs, max_rel, worst_index, first_bad_index, n, n_bad}</code>: <code>ok</code> is true when every sample passes; <code>max_abs</code> the largest absolute difference and <code>worst_index</code> where it is (<code>-1</code> if the traces are identical); <code>max_rel</code> the largest <code>abs(a - b) / max(abs(a), abs(b))</code>; <code>first_bad_index</code> the first sample outside the tolerance (<code>-1</code> if none); <code>n</code> the number of samples compared and <code>n_bad</code> how many failed. <code>a</code> and <code>b</code> are two vectors, two matrices of the same shape (rows are samples, columns are signals; the result adds <code>worst_col</code> and <code>first_bad_col</code>, and the indices are row numbers), or two traces (records or tables with the same signal names in any order; the result adds <code>worst_signal</code> and <code>first_bad_signal</code>, empty text if none). A length or shape mismatch is an error that names both sizes, and so is a signal present on one side only.</td></tr>
 </table></div>
@@ -94,11 +94,11 @@ r = <span class="f">ode45</span>(<span class="s">"sho"</span>, [<span class="n">
 <span class="f">trace_save</span>(<span class="s">"reference.npz"</span>, {<span class="a">t</span> = r.t, <span class="a">y</span> = r.y[:, <span class="n">0</span>]})
 
 ref = <span class="f">trace_load</span>(<span class="s">"reference.npz"</span>)
-c = <span class="f">ode23</span>(<span class="s">"sho"</span>, [<span class="n">0</span>, <span class="n">5</span>], [<span class="n">1</span>, <span class="n">0</span>], <span class="a">t_eval</span>=te)          <span class="c"># the run under test</span>
+c = <span class="f">ode23</span>(<span class="s">"sho"</span>, [<span class="n">0</span>, <span class="n">5</span>], [<span class="n">1</span>, <span class="n">0</span>], <span class="a">t_eval</span>=te)          <span class="c"># the run under test</span>
 d = <span class="f">trace_diff</span>(ref, {<span class="a">t</span> = c.t, <span class="a">y</span> = c.y[:, <span class="n">0</span>]}, <span class="a">rtol</span>=<span class="n">1e-6</span>, <span class="a">atol</span>=<span class="n">1e-6</span>)
-<span class="f">print</span>(d.ok)                <span class="c"># false</span>
-<span class="f">print</span>(d.worst_signal)      <span class="c"># y</span>
-<span class="f">print</span>(d.max_abs)           <span class="c"># 2.652263e-6, at sample d.worst_index (32)</span>
+<span class="f">print</span>(d.ok)                <span class="c"># false</span>
+<span class="f">print</span>(d.worst_signal)      <span class="c"># y</span>
+<span class="f">print</span>(d.max_abs)           <span class="c"># 2.652263e-6, at sample d.worst_index (32)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>false
 y

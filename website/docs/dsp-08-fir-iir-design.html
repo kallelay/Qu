@@ -143,7 +143,7 @@
 <p>\[ a_0\, y[n] = \sum_{k=0}^{M} b_k\, x[n-k] \;-\; \sum_{k=1}^{N} a_k\, y[n-k]. \]</p>
 <p>That second sum is the microphone-and-speaker loop, written as arithmetic. "Infinite" describes the *shape* of a well-designed response — it rings and decays, in principle forever — not a warning that it necessarily grows. It grows only when the loop gain is wrong, and that is exactly one line to build:</p>
 <div class="example hasout"><pre class="hl"><code>b = [<span class="n">1</span>]
-a = [<span class="n">1</span>, -<span class="n">1.5</span>]                 <span class="c"># y[n] = x[n] + 1.5*y[n-1]</span>
+a = [<span class="n">1</span>, -<span class="n">1.5</span>]                 <span class="c"># y[n] = x[n] + 1.5*y[n-1]</span>
 x = <span class="f">impulse</span>(<span class="n">20</span>)
 y = <span class="f">filter_ba</span>(b, a, x)
 <span class="f">figure</span>()

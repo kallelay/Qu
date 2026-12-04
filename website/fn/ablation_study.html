@@ -87,7 +87,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = ablation_study(X, y, [cv_folds=3])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Computes one importance score per feature column of an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code>, using <code>cv_folds</code> folds (integer, default 3): the full model's cross-validated score minus the score of the same model refit without that column.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">With no <code>kind=</code> given, <code>ablation_study</code> cross-validates a classifier and scores by accuracy -- correct only when <code>y</code> really is a set of discrete labels.</span></div>
-<div class="ioitem"><code>cv_folds</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">Computes one importance score per feature column of an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code>, using <code>cv_folds</code> folds (integer, default 3): the full model's cross-validated score minus the score of the same model refit without that column.</span></div>
+<div class="ioitem"><code>cv_folds</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -110,7 +110,7 @@ yac = <span class="f">zeros</span>(<span class="n">60</span>)
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = ablation_study(X, y, [cv_folds=3])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Computes one importance score per feature column of an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code>, using <code>cv_folds</code> folds (integer, default 3): the full model's cross-validated score minus the score of the same model refit without that column.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">Skip this on a continuous <code>y</code> and you hit the exact silent-nonsense trap the default invites:.</span></div>
-<div class="ioitem"><code>cv_folds</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">Computes one importance score per feature column of an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code>, using <code>cv_folds</code> folds (integer, default 3): the full model's cross-validated score minus the score of the same model refit without that column.</span></div>
+<div class="ioitem"><code>cv_folds</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td><code>kind = "regression"</code> switches the internal model and score to R².</td></tr>
 </table></div>
@@ -120,7 +120,7 @@ yac = <span class="f">zeros</span>(<span class="n">60</span>)
 betar = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
 yar = Xar * betar + <span class="n">0.05</span> * <span class="f">randn</span>(<span class="n">60</span>, <span class="a">seed</span> = <span class="n">95</span>)
 rk = <span class="s">"regression"</span>
-<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(ablation_study(Xar, yar, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
+<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(ablation_study(Xar, yar, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
 <span class="f">print</span>(<span class="s">"kind=regression on the same target:  {round(ablation_study(Xar, yar, cv_folds = 3, kind = rk), 4)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>default kind on a continuous target: [0, 0, 0]

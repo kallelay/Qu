@@ -83,11 +83,11 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>words = [<span class="s">"banana"</span>, <span class="s">"apple"</span>, <span class="s">"cherry"</span>]
-<span class="f">print</span>(<span class="f">sort</span>(words))            <span class="c"># ("apple", "banana", "cherry") -- a List, lexicographic</span>
+<span class="f">print</span>(<span class="f">sort</span>(words))            <span class="c"># ("apple", "banana", "cherry") -- a List, lexicographic</span>
 nums = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">sort</span>(nums))             <span class="c"># [1, 1, 3, 4, 5] -- a Vec, numeric</span>
-<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(words)))      <span class="c"># "list"</span>
-<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(nums)))       <span class="c"># "vector"</span>
+<span class="f">print</span>(<span class="f">sort</span>(nums))             <span class="c"># [1, 1, 3, 4, 5] -- a Vec, numeric</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(words)))      <span class="c"># "list"</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(nums)))       <span class="c"># "vector"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>("apple", "banana", "cherry")
 [1, 1, 3, 4, 5]
@@ -95,9 +95,9 @@ list
 vector</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <div class="example hasout"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
 back = <span class="f">parse_json</span>(env)
-<span class="f">print</span>(env)          <span class="c"># {"type":"complex","re":3.0,"im":4.0}</span>
-<span class="f">print</span>(<span class="f">type</span>(back))   <span class="c"># complex</span>
-<span class="f">print</span>(back)         <span class="c"># 3 + 4j</span>
+<span class="f">print</span>(env)          <span class="c"># {"type":"complex","re":3.0,"im":4.0}</span>
+<span class="f">print</span>(<span class="f">type</span>(back))   <span class="c"># complex</span>
+<span class="f">print</span>(back)         <span class="c"># 3 + 4j</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>{"type":"complex","re":3.0,"im":4.0}
 complex
@@ -105,21 +105,21 @@ complex
 <div class="example hasout"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
 plain = <span class="f">replace</span>(env, <span class="s">"\"type\":\"complex\","</span>, <span class="s">""</span>)
 v = <span class="f">parse_json</span>(plain)
-<span class="f">print</span>(plain)         <span class="c"># {"re":3.0,"im":4.0}</span>
-<span class="f">print</span>(<span class="f">type</span>(v))       <span class="c"># record</span>
+<span class="f">print</span>(plain)         <span class="c"># {"re":3.0,"im":4.0}</span>
+<span class="f">print</span>(<span class="f">type</span>(v))       <span class="c"># record</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>{"re":3.0,"im":4.0}
 record</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>i = <span class="n">2</span>
 xs = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>]
-<span class="f">print</span>(i &lt; <span class="f">length</span>(xs) <span class="k">and</span> xs[i] &gt; <span class="n">0</span>)  <span class="c"># true -- short-circuiting guard</span>
-<span class="f">print</span>(-<span class="n">1</span> <span class="k">mod</span> <span class="n">3</span>)                       <span class="c"># 2 -- sign of the divisor</span>
+<span class="f">print</span>(i &lt; <span class="f">length</span>(xs) <span class="k">and</span> xs[i] &gt; <span class="n">0</span>)  <span class="c"># true -- short-circuiting guard</span>
+<span class="f">print</span>(-<span class="n">1</span> <span class="k">mod</span> <span class="n">3</span>)                       <span class="c"># 2 -- sign of the divisor</span>
 <span class="f">disp</span>(<span class="s">"disp, echo, writeline, and print are the same function"</span>)
 <span class="f">echo</span>(<span class="s">"this line came from echo(...)"</span>)
 <span class="f">writeline</span>(<span class="s">"and this one from writeline(...)"</span>)
-<span class="f">print</span>(<span class="f">type</span>(<span class="n">3.5</span>))                      <span class="c"># "number"</span>
-<span class="f">print</span>(<span class="f">type</span>(<span class="s">"hi"</span>))                     <span class="c"># "string"</span>
-<span class="f">print</span>(<span class="f">shape</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))               <span class="c"># [3, 1]</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="n">3.5</span>))                      <span class="c"># "number"</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="s">"hi"</span>))                     <span class="c"># "string"</span>
+<span class="f">print</span>(<span class="f">shape</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))               <span class="c"># [3, 1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 2

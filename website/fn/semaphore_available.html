@@ -82,12 +82,12 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>s = <span class="f">semaphore</span>(<span class="n">2</span>)                       <span class="c"># 2 permits available</span>
-<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
-<span class="f">semaphore_acquire</span>(s)                   <span class="c"># take one</span>
-<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 1</span>
-<span class="f">semaphore_release</span>(s)                   <span class="c"># give it back</span>
-<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
+<div class="example hasout"><pre class="hl"><code>s = <span class="f">semaphore</span>(<span class="n">2</span>)                       <span class="c"># 2 permits available</span>
+<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
+<span class="f">semaphore_acquire</span>(s)                   <span class="c"># take one</span>
+<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 1</span>
+<span class="f">semaphore_release</span>(s)                   <span class="c"># give it back</span>
+<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 1

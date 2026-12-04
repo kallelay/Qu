@@ -90,7 +90,7 @@ t = n / Fs
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">80</span>*t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">300</span>*t)
 
 X = <span class="f">fftc</span>(x)
-mag = <span class="f">abs</span>(X)[<span class="n">0</span>:<span class="n">512</span>]                 <span class="c"># positive-frequency half</span>
+mag = <span class="f">abs</span>(X)[<span class="n">0</span>:<span class="n">512</span>]                 <span class="c"># positive-frequency half</span>
 freqs = <span class="f">linspace</span>(<span class="n">0</span>, Fs/<span class="n">2</span>, <span class="n">512</span>)
 peaks = <span class="f">find_peaks</span>(mag, <span class="a">min_height</span>=<span class="f">max</span>(mag)*<span class="n">0.2</span>, <span class="a">min_distance</span>=<span class="n">5</span>)
 <span class="f">print</span>(<span class="s">"tones at: {freqs[peaks]} Hz"</span>)

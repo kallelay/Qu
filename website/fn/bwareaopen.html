@@ -83,9 +83,9 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># Three bright discs on a dark field, written out and read back. The blob</span>
-<span class="c"># count printed below is then checkable against an image the reader can</span>
-<span class="c"># see being built, rather than asserted about a file nobody has.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># Three bright discs on a dark field, written out and read back. The blob</span>
+<span class="c"># count printed below is then checkable against an image the reader can</span>
+<span class="c"># see being built, rather than asserted about a file nobody has.</span>
 n = <span class="n">60</span>
 field = <span class="f">zeros</span>(n, n)
 centres = [<span class="n">15</span>, <span class="n">15</span>; <span class="n">42</span>, <span class="n">20</span>; <span class="n">30</span>, <span class="n">45</span>]
@@ -105,11 +105,11 @@ centres = [<span class="n">15</span>, <span class="n">15</span>; <span class="n"
 img = <span class="f">load_image</span>(<span class="s">"cells.bmp"</span>)
 level = <span class="f">otsu_threshold</span>(img)
 mask = <span class="f">threshold</span>(img, level)
-clean = <span class="f">bwareaopen</span>(mask, <span class="n">20</span>)          <span class="c"># drop specks smaller than 20 px</span>
+clean = <span class="f">bwareaopen</span>(mask, <span class="n">20</span>)          <span class="c"># drop specks smaller than 20 px</span>
 <span class="f">imshow</span>(clean)
 
 labeled = <span class="f">bwlabel</span>(clean)
-<span class="f">print</span>(labeled.count)                  <span class="c"># number of detected blobs</span>
+<span class="f">print</span>(labeled.count)                  <span class="c"># number of detected blobs</span>
 
 stats = <span class="f">regionprops</span>(labeled)
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> labeled.count

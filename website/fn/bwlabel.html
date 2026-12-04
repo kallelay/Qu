@@ -85,7 +85,7 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code><span class="k">import</span> image
 
-<span class="c"># Two overlapping circles -- one connected blob to bwlabel.</span>
+<span class="c"># Two overlapping circles -- one connected blob to bwlabel.</span>
 w = <span class="n">21</span>
 h = <span class="n">13</span>
 mask_m = <span class="f">zeros</span>(h, w)
@@ -101,24 +101,24 @@ mask_m = <span class="f">zeros</span>(h, w)
 mask = <span class="f">image_from_matrix</span>(mask_m)
 
 n_blobs = <span class="f">bwlabel</span>(mask).count
-<span class="f">print</span>(n_blobs)   <span class="c"># 1 -- the two circles are one connected blob</span>
+<span class="f">print</span>(n_blobs)   <span class="c"># 1 -- the two circles are one connected blob</span>
 
 dt = image.<span class="f">distance_transform</span>(mask)
-surface = -dt                 <span class="c"># each circle's own center floods first</span>
+surface = -dt                 <span class="c"># each circle's own center floods first</span>
 markers = <span class="f">zeros</span>(h, w)
-markers[<span class="n">6</span>, <span class="n">6</span>] = <span class="n">1</span>              <span class="c"># circle A's own center</span>
-markers[<span class="n">6</span>, <span class="n">14</span>] = <span class="n">2</span>             <span class="c"># circle B's own center</span>
+markers[<span class="n">6</span>, <span class="n">6</span>] = <span class="n">1</span>              <span class="c"># circle A's own center</span>
+markers[<span class="n">6</span>, <span class="n">14</span>] = <span class="n">2</span>             <span class="c"># circle B's own center</span>
 labels = image.<span class="f">watershed</span>(surface, <span class="a">markers</span>=markers)
 
-<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">2</span>])    <span class="c"># 1 -- deep inside circle A only</span>
-<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">18</span>])   <span class="c"># 2 -- deep inside circle B only</span>
+<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">2</span>])    <span class="c"># 1 -- deep inside circle A only</span>
+<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">18</span>])   <span class="c"># 2 -- deep inside circle B only</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1
 1
 2</pre></div></div><p class="fnfrom">from <a href="../docs/images.html">images</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># Three bright discs on a dark field, written out and read back. The blob</span>
-<span class="c"># count printed below is then checkable against an image the reader can</span>
-<span class="c"># see being built, rather than asserted about a file nobody has.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># Three bright discs on a dark field, written out and read back. The blob</span>
+<span class="c"># count printed below is then checkable against an image the reader can</span>
+<span class="c"># see being built, rather than asserted about a file nobody has.</span>
 n = <span class="n">60</span>
 field = <span class="f">zeros</span>(n, n)
 centres = [<span class="n">15</span>, <span class="n">15</span>; <span class="n">42</span>, <span class="n">20</span>; <span class="n">30</span>, <span class="n">45</span>]
@@ -138,11 +138,11 @@ centres = [<span class="n">15</span>, <span class="n">15</span>; <span class="n"
 img = <span class="f">load_image</span>(<span class="s">"cells.bmp"</span>)
 level = <span class="f">otsu_threshold</span>(img)
 mask = <span class="f">threshold</span>(img, level)
-clean = <span class="f">bwareaopen</span>(mask, <span class="n">20</span>)          <span class="c"># drop specks smaller than 20 px</span>
+clean = <span class="f">bwareaopen</span>(mask, <span class="n">20</span>)          <span class="c"># drop specks smaller than 20 px</span>
 <span class="f">imshow</span>(clean)
 
 labeled = <span class="f">bwlabel</span>(clean)
-<span class="f">print</span>(labeled.count)                  <span class="c"># number of detected blobs</span>
+<span class="f">print</span>(labeled.count)                  <span class="c"># number of detected blobs</span>
 
 stats = <span class="f">regionprops</span>(labeled)
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> labeled.count

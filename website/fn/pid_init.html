@@ -77,8 +77,8 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = pid_init(Kp, Ki, Kd, dt, [integral_clamp=])</code></td><td><div class="ioitem"><code>Kp</code> <span class="iotype">number</span><span class="iodesc"><code>Kp</code>/<code>Ki</code>/<code>Kd</code> (numbers): the proportional, integral and derivative gains.</span></div>
-<div class="ioitem"><code>Ki</code> <span class="iotype">number</span><span class="iodesc"><code>Kp</code>/<code>Ki</code>/<code>Kd</code> (numbers): the proportional, integral and derivative gains.</span></div>
-<div class="ioitem"><code>Kd</code> <span class="iotype">number</span><span class="iodesc"><code>Kp</code>/<code>Ki</code>/<code>Kd</code> (numbers): the proportional, integral and derivative gains.</span></div>
+<div class="ioitem"><code>Ki</code> <span class="iotype">number</span><span class="iodesc">as for <code>Kp</code> above</span></div>
+<div class="ioitem"><code>Kd</code> <span class="iotype">number</span><span class="iodesc">as for <code>Kp</code> above</span></div>
 <div class="ioitem"><code>dt</code> <span class="iotype">number</span><span class="iodesc"><code>dt</code> (number, positive): the fixed sample period.</span></div>
 <div class="ioitem"><code>integral_clamp</code> <span class="iotype">number, optional</span><span class="iodesc"><code>integral_clamp</code> (optional number, positive): a symmetric anti-windup bound on the integral accumulator, uncapped when omitted.</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"pid"</code></span></div>
@@ -90,7 +90,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>s = <span class="f">pid_init</span>(<span class="n">2.0</span>, <span class="n">1.5</span>, <span class="n">0.1</span>, <span class="n">0.05</span>, <span class="a">integral_clamp</span> = <span class="n">2.0</span>)   <span class="c"># |integral| &lt;= 2.0</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">pid_init</span>(<span class="n">2.0</span>, <span class="n">1.5</span>, <span class="n">0.1</span>, <span class="n">0.05</span>, <span class="a">integral_clamp</span> = <span class="n">2.0</span>)   <span class="c"># |integral| &lt;= 2.0</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <div class="example hasout"><pre class="hl"><code>setpoint = <span class="n">1.0</span>
@@ -101,12 +101,12 @@ s   = <span class="f">pid_init</span>(<span class="n">2.0</span>, <span class="n
 plant_y = <span class="n">0.0</span>
 <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="n">199</span>
     err = setpoint - plant_y
-    s   = s.<span class="f">update</span>(err)                              <span class="c"># new state, `.u` is the output</span>
-    plant_y = plant_y + (K*s.u - plant_y)/tau * dt   <span class="c"># the caller applies it</span>
+    s   = s.<span class="f">update</span>(err)                              <span class="c"># new state, `.u` is the output</span>
+    plant_y = plant_y + (K*s.u - plant_y)/tau * dt   <span class="c"># the caller applies it</span>
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"final = {plant_y}"</span>)        <span class="c"># final = 0.999975  (1.0000)</span>
-<span class="f">print</span>(<span class="s">"u = {s.u}"</span>)                <span class="c"># u = 0.499998  -- K*u = setpoint, as it must be</span>
-<span class="f">print</span>(<span class="s">"integral = {s.integral}"</span>)  <span class="c"># integral = 0.333299  -- u/Ki</span>
+<span class="f">print</span>(<span class="s">"final = {plant_y}"</span>)        <span class="c"># final = 0.999975  (1.0000)</span>
+<span class="f">print</span>(<span class="s">"u = {s.u}"</span>)                <span class="c"># u = 0.499998  -- K*u = setpoint, as it must be</span>
+<span class="f">print</span>(<span class="s">"integral = {s.integral}"</span>)  <span class="c"># integral = 0.333299  -- u/Ki</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>final = 0.999975
 u = 0.499998

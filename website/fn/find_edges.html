@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = find_edges(x, [level=], [threshold=], [hysteresis=0])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector or Signal</span><span class="iodesc"><code>x</code>: a length-N real vector or <code>Signal</code>.</span></div>
 <div class="ioitem"><code>level</code> <span class="iotype">number, optional</span><span class="iodesc"><code>level=</code>/<code>threshold=</code> (optional number, same thing under two names) defaults to the signal's own midpoint <code>(min+max)/2</code>.</span></div>
 <div class="ioitem"><code>threshold</code> <span class="iotype">number, optional</span><span class="iodesc"><code>hysteresis</code> (optional number, default <code>0</code>): with <code>0</code> this is a plain single-threshold detector, i.e.</span></div>
-<div class="ioitem"><code>hysteresis</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iodesc"><code>hysteresis</code> (optional number, default <code>0</code>): with <code>0</code> this is a plain single-threshold detector, i.e.</span></div>
+<div class="ioitem"><code>hysteresis</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iodesc">as for <code>threshold</code> above</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"edges"</code></span></div>
 <div class="ioitem"><code>indices</code> <span class="iotype">vector</span><span class="iodesc">a vector of integer sample indices</span></div>
 <div class="ioitem"><code>directions</code> <span class="iotype">vector</span><span class="iodesc">a vector, <code>+1</code> rising / <code>-1</code> falling, parallel to <code>indices</code></span></div>

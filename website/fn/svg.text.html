@@ -77,8 +77,8 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = svg.text(x, y, text, [font_size=16], [font_family="sans-serif"], [fill="#000000"], [stroke="none"], [stroke_width=1], [opacity=1])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc">A text run anchored at (<code>x</code>, <code>y</code>) — which in SVG is the *baseline start*, not the top-left corner.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">A text run anchored at (<code>x</code>, <code>y</code>) — which in SVG is the *baseline start*, not the top-left corner.</span></div>
-<div class="ioitem"><code>text</code> <span class="iotype">&mdash;</span><span class="iodesc">A text run anchored at (<code>x</code>, <code>y</code>) — which in SVG is the *baseline start*, not the top-left corner.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>x</code> above</span></div>
+<div class="ioitem"><code>text</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>x</code> above</span></div>
 <div class="ioitem"><code>font_size</code> <span class="iotype">optional (default <code>16</code>)</span><span class="iodesc"><code>font_size</code> must be more than 0.</span></div>
 <div class="ioitem"><code>font_family</code> <span class="iotype">Record, optional (default <code>"sans-serif"</code>)</span><span class="iodesc">Returns a <code>Record</code> with fields <code>kind</code>, <code>x</code>, <code>y</code>, <code>text</code>, <code>font_size</code>, <code>font_family</code> and the four styling fields.</span></div>
 <div class="ioitem"><code>fill</code> <span class="iotype">optional (default <code>"#000000"</code>)</span><span class="iogap">not documented yet</span></div>
@@ -102,10 +102,10 @@ shapes = [
 <span class="f">save_svg</span>(<span class="s">"drawing.svg"</span>, shapes, <span class="a">width</span> = <span class="n">320</span>, <span class="a">height</span> = <span class="n">180</span>)
 
 doc = <span class="f">load_svg</span>(<span class="s">"drawing.svg"</span>)
-<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
-<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
+<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
+<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>320
 5

@@ -77,16 +77,16 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>rectangle(x0, y0, x1, y1)</code></td><td><div class="ioitem"><code>x0</code> <span class="iotype">number</span><span class="iodesc"><code>x0</code> and <code>y0</code> (numbers, data units) are one corner.</span></div>
-<div class="ioitem"><code>y0</code> <span class="iotype">number</span><span class="iodesc"><code>x0</code> and <code>y0</code> (numbers, data units) are one corner.</span></div>
+<div class="ioitem"><code>y0</code> <span class="iotype">number</span><span class="iodesc">as for <code>x0</code> above</span></div>
 <div class="ioitem"><code>x1</code> <span class="iotype">number</span><span class="iodesc"><code>x1</code> and <code>y1</code> (numbers, data units) are the corner diagonally opposite it, and which of the two you give first does not matter.</span></div>
-<div class="ioitem"><code>y1</code> <span class="iotype">number</span><span class="iodesc"><code>x1</code> and <code>y1</code> (numbers, data units) are the corner diagonally opposite it, and which of the two you give first does not matter.</span></div>
+<div class="ioitem"><code>y1</code> <span class="iotype">number</span><span class="iodesc">as for <code>x1</code> above</span></div>
 </td><td><span class="ionone">no output</span></td><td>Draws an axis-aligned rectangle. <code>rect</code> is a plain alias.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
-<span class="c"># circle below comes out round. Without it the figure would render an</span>
-<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
+<span class="c"># circle below comes out round. Without it the figure would render an</span>
+<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
 <span class="f">figure_size</span>(<span class="n">560</span>, <span class="n">560</span>)
 <span class="f">xlim</span>(-<span class="n">2</span>, <span class="n">2</span>)
 <span class="f">ylim</span>(-<span class="n">2</span>, <span class="n">2</span>)

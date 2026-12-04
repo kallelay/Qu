@@ -86,7 +86,7 @@
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">255</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">255</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">255</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">255</span>]
 binary = <span class="f">image_from_matrix</span>(m)
 
-cleaned = <span class="f">remove_small_blobs</span>(binary, <span class="n">3</span>)     <span class="c"># drop the two 1-pixel specks</span>
+cleaned = <span class="f">remove_small_blobs</span>(binary, <span class="n">3</span>)     <span class="c"># drop the two 1-pixel specks</span>
 <span class="f">imshow</span>(cleaned)
 labeled = <span class="f">label_blobs</span>(cleaned)
 stats = <span class="f">blob_stats</span>(labeled)

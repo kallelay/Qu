@@ -86,8 +86,8 @@
 <div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
-    n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
-    data = <span class="f">read_bytes</span>(conn, <span class="n">4</span>)                  <span class="c"># up to 4 bytes, short read on timeout</span>
+    n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
+    data = <span class="f">read_bytes</span>(conn, <span class="n">4</span>)                  <span class="c"># up to 4 bytes, short read on timeout</span>
     <span class="f">print</span>(<span class="s">"available={n}, got {length(data)} byte(s)"</span>)
     <span class="f">close</span>(conn)
 <span class="k">else</span>

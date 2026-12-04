@@ -78,15 +78,15 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>denoise(x, [method="savgol"], [window=], [order=], [cutoff=], [fs=])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>"median"</code> is <code>medfilt(x, window)</code> with <code>window=5</code>.</span></div>
 <div class="ioitem"><code>method</code> <span class="iotype">optional (default <code>"savgol"</code>)</span><span class="iodesc">Errors: an unknown method, or a keyword that belongs to another method.</span></div>
-<div class="ioitem"><code>window</code> <span class="iotype">optional</span><span class="iodesc"><code>"median"</code> is <code>medfilt(x, window)</code> with <code>window=5</code>.</span></div>
+<div class="ioitem"><code>window</code> <span class="iotype">optional</span><span class="iodesc">as for <code>x</code> above</span></div>
 <div class="ioitem"><code>order</code> <span class="iotype">optional</span><span class="iodesc"><code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>.</span></div>
-<div class="ioitem"><code>cutoff</code> <span class="iotype">optional</span><span class="iodesc"><code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>.</span></div>
-<div class="ioitem"><code>fs</code> <span class="iotype">optional</span><span class="iodesc"><code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>.</span></div>
+<div class="ioitem"><code>cutoff</code> <span class="iotype">optional</span><span class="iodesc">as for <code>order</code> above</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">optional</span><span class="iodesc">as for <code>order</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>The default is a fixed choice, not a judgement about your data: it keeps peak height better than a moving average, and it does nothing sensible for isolated spikes (use <code>"median"</code>).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>sum_t = (<span class="n">0</span>:<span class="n">1999</span>) / <span class="n">1000</span>                       <span class="c"># fs = 1000 Hz</span>
+<div class="example hasout"><pre class="hl"><code>sum_t = (<span class="n">0</span>:<span class="n">1999</span>) / <span class="n">1000</span>                       <span class="c"># fs = 1000 Hz</span>
 sum_clean = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">50</span>*sum_t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">120</span>*sum_t)
 sum_x = sum_clean + <span class="n">0.2</span>*<span class="f">randn</span>(<span class="n">2000</span>, <span class="a">seed</span> = <span class="n">8</span>)
 

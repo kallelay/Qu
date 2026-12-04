@@ -95,18 +95,18 @@ n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">255</span>
 t = n / fs
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">40</span>*t) + <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">300</span>*t)
 y  = <span class="f">filter_ba</span>(b, a, x)
-y2 = <span class="f">lfilter</span>(b, a, x)               <span class="c"># lfilter is the same builtin under another name</span>
+y2 = <span class="f">lfilter</span>(b, a, x)               <span class="c"># lfilter is the same builtin under another name</span>
 <span class="f">print</span>(<span class="s">"filter_ba/lfilter agree: {max(abs(y - y2)) &lt; 1e-12}"</span>)
 
-lsq = <span class="f">firls</span>(<span class="n">20</span>, [<span class="n">0</span>, <span class="n">0.2</span>, <span class="n">0.3</span>, <span class="n">1.0</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>])   <span class="c"># low-pass band edges/response</span>
+lsq = <span class="f">firls</span>(<span class="n">20</span>, [<span class="n">0</span>, <span class="n">0.2</span>, <span class="n">0.3</span>, <span class="n">1.0</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>])   <span class="c"># low-pass band edges/response</span>
 <span class="f">print</span>(<span class="s">"firls taps: {length(lsq.b)}"</span>)
 
 gd = <span class="f">group_delay</span>(fir, <span class="n">256</span>)
 <span class="f">print</span>(<span class="s">"FIR group delay (should be ~order/2=3): {gd[10]}"</span>)
 <span class="f">print</span>(<span class="s">"ellip filter has {length(poles(ep))} poles"</span>)
 
-ep.<span class="f">fvtool</span>()   <span class="c"># 2x2 magnitude/phase/group-delay/impulse-response figure</span>
-<span class="f">pzplot</span>(ep)    <span class="c"># pole-zero plot with the unit circle and stability verdict</span>
+ep.<span class="f">fvtool</span>()   <span class="c"># 2x2 magnitude/phase/group-delay/impulse-response figure</span>
+<span class="f">pzplot</span>(ep)    <span class="c"># pole-zero plot with the unit circle and stability verdict</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ellip stable: true, cheby1 stable: true, cheby2 stable: true
 filter_ba/lfilter agree: true

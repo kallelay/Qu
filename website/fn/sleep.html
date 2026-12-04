@@ -87,8 +87,8 @@
     <span class="f">listen_pool</span>(<span class="n">9321</span>, <span class="a">allow</span>=(<span class="s">"square"</span>))
 <span class="k">end</span> <span class="k">function</span>
 
-w = <span class="f">spawn</span>(<span class="s">"run_listener"</span>)     <span class="c"># the "remote" side, on its own thread here</span>
-<span class="f">sleep</span>(<span class="n">300</span> ms)                 <span class="c"># give it time to bind before connecting</span>
+w = <span class="f">spawn</span>(<span class="s">"run_listener"</span>)     <span class="c"># the "remote" side, on its own thread here</span>
+<span class="f">sleep</span>(<span class="n">300</span> ms)                 <span class="c"># give it time to bind before connecting</span>
 
 pool workers <span class="k">with</span> cpu=<span class="n">1</span>, remote=(<span class="s">"127.0.0.1:9321"</span>)
 <span class="k">end</span> pool
@@ -98,8 +98,8 @@ q = <span class="f">queue</span>()
     q.<span class="f">push</span>(<span class="s">"square"</span>, i)
 <span class="k">end</span> <span class="k">for</span>
 
-results = run q on workers    <span class="c"># some local, some "remote" — one ordered List</span>
-<span class="f">print</span>(results)                <span class="c"># (0, 1, 4, 9, 16)</span>
+results = run q on workers    <span class="c"># some local, some "remote" — one ordered List</span>
+<span class="f">print</span>(results)                <span class="c"># (0, 1, 4, 9, 16)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 0.0.0.0:9321 (allow: [square])
 (0, 1, 4, 9, 16)</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>

@@ -176,7 +176,7 @@ untouched = <span class="n">0</span>
         untouched = untouched + <span class="n">1</span>
     <span class="k">end</span> <span class="k">if</span>
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(untouched)   <span class="c"># 0 -- every sample was perturbed a little</span>
+<span class="f">print</span>(untouched)   <span class="c"># 0 -- every sample was perturbed a little</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>0</pre></div></div>
 <h4>Case: replacing (<code>salt_pepper</code>)</h4>
@@ -189,7 +189,7 @@ untouched = <span class="n">0</span>
         untouched = untouched + <span class="n">1</span>
     <span class="k">end</span> <span class="k">if</span>
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(untouched)   <span class="c"># 184 -- ~8% got slammed to an extreme, the rest untouched</span>
+<span class="f">print</span>(untouched)   <span class="c"># 184 -- ~8% got slammed to an extreme, the rest untouched</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>184</pre></div></div>
 <p>Pink noise is worth a second look: it dominates at low frequencies, which is why a slow measurement is harder than a fast one and a long integration is not free.</p>
@@ -313,10 +313,10 @@ clip         0.4    -25.6 dB
 <p>The window is <strong>odd and centred</strong>, the same rule as <code>medfilt</code>/<code>savgol</code>/ <code>smooth</code>/<code>hampel</code> above and refused the same way if it is even — an even window has no middle sample and which way it rounds changes the answer. A window longer than the data is fine: it simply covers the whole vector at every index.</p>
 <p>At the edges these <strong>deliberately differ</strong> from the smoothers above, and the difference is the point rather than an inconsistency. <code>medfilt</code> and <code>moving_average</code> *pad* (reflect, or clamp) because a filter must emit one sample per input sample and has to invent the neighbours it does not have. A rolling statistic is not a filter: it answers "what was the mean/spread/ range of the data actually here", and padding would answer that with fabricated samples. For <code>rolling_std</code> padding does not merely add a little edge error, it biases the answer the wrong way — a clamped repeat has zero variance, so a padded <code>rolling_std</code> reports the signal as *quietest* at exactly the two places least is known about it. So the window <strong>shrinks</strong> at the edges instead (MATLAB's <code>movmean</code>/<code>movstd</code> default, pandas' <code>min_periods=1</code>), and every value returned is the statistic of real samples only.</p>
 <div class="example hasout"><pre class="hl"><code>x = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">rolling_mean</span>(x, <span class="n">3</span>))   <span class="c"># [1.5, 2, 3, 4, 4.5] -- ends over 2 samples, not 3</span>
-<span class="f">print</span>(<span class="f">rolling_min</span>(x, <span class="n">3</span>))    <span class="c"># [1, 1, 2, 3, 4]</span>
-<span class="f">print</span>(<span class="f">rolling_std</span>(x, <span class="n">3</span>))    <span class="c"># [0.707107, 1, 1, 1, 0.707107]</span>
-<span class="f">print</span>(<span class="f">std</span>([<span class="n">1</span>, <span class="n">2</span>]))          <span class="c"># 0.707107 -- the same number the edge reports</span>
+<span class="f">print</span>(<span class="f">rolling_mean</span>(x, <span class="n">3</span>))   <span class="c"># [1.5, 2, 3, 4, 4.5] -- ends over 2 samples, not 3</span>
+<span class="f">print</span>(<span class="f">rolling_min</span>(x, <span class="n">3</span>))    <span class="c"># [1, 1, 2, 3, 4]</span>
+<span class="f">print</span>(<span class="f">rolling_std</span>(x, <span class="n">3</span>))    <span class="c"># [0.707107, 1, 1, 1, 0.707107]</span>
+<span class="f">print</span>(<span class="f">std</span>([<span class="n">1</span>, <span class="n">2</span>]))          <span class="c"># 0.707107 -- the same number the edge reports</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1.5, 2, 3, 4, 4.5]
 [1, 1, 2, 3, 4]
@@ -347,14 +347,14 @@ clip         0.4    -25.6 dB
 <p>It inherits one caveat from <code>hampel</code>, worth knowing before reading a quiet answer as a clean signal: <strong>on a perfectly flat local baseline it flags nothing.</strong> If over half the window holds identical values the local MAD is exactly zero, so the threshold is zero and nothing can exceed it. Whether that should be special-cased is an open question for whoever owns the noise builtins — it is deliberately not settled here (see the note on <code>hampel_replaces_an_outlier_against_a_varying_baseline</code> in the engine's own tests). <code>"modified_zscore"</code> does handle the degenerate case, falling back to the mean absolute deviation, so it is the one to reach for on a held or heavily quantised channel. That fallback has a small-sample ceiling of its own, though: on a flat baseline of N samples plus one outlier it scores <code>N/1.2533</code> regardless of how extreme the outlier is, clearing the default 3.5 only from N=5 up.</p>
 <p>There is no count in any return value. <code>length(find_outliers(...))</code> is the count, it is available *before* committing to a transform, and leaving it out keeps the transforms chainable (<code>x.remove_outliers().fft()</code>) instead of returning a record the next call cannot take.</p>
 <div class="example hasout"><pre class="hl"><code>y = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">2</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">2</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">100</span>]
-<span class="f">print</span>(<span class="f">find_outliers</span>(y, <span class="a">method</span> = <span class="s">"modified_zscore"</span>))      <span class="c"># [10]</span>
-<span class="f">print</span>(<span class="f">remove_outliers</span>(y, <span class="a">method</span> = <span class="s">"modified_zscore"</span>))    <span class="c"># the 100 is gone</span>
-<span class="f">print</span>(<span class="f">replace_outliers</span>(y, <span class="a">method</span> = <span class="s">"modified_zscore"</span>)[<span class="n">10</span>])  <span class="c"># 2 -- patched in place</span>
+<span class="f">print</span>(<span class="f">find_outliers</span>(y, <span class="a">method</span> = <span class="s">"modified_zscore"</span>))      <span class="c"># [10]</span>
+<span class="f">print</span>(<span class="f">remove_outliers</span>(y, <span class="a">method</span> = <span class="s">"modified_zscore"</span>))    <span class="c"># the 100 is gone</span>
+<span class="f">print</span>(<span class="f">replace_outliers</span>(y, <span class="a">method</span> = <span class="s">"modified_zscore"</span>)[<span class="n">10</span>])  <span class="c"># 2 -- patched in place</span>
 
 drift = <span class="n">0</span> <span class="k">to</span> <span class="n">40</span>
 drift[<span class="n">20</span>] = drift[<span class="n">20</span>] + <span class="n">30</span>
-<span class="f">print</span>(<span class="f">find_outliers</span>(drift, <span class="a">method</span> = <span class="s">"hampel"</span>, <span class="a">window</span> = <span class="n">7</span>))  <span class="c"># [20]</span>
-<span class="f">print</span>(<span class="f">find_outliers</span>(drift, <span class="a">method</span> = <span class="s">"zscore"</span>))              <span class="c"># [] -- global test cannot see it</span>
+<span class="f">print</span>(<span class="f">find_outliers</span>(drift, <span class="a">method</span> = <span class="s">"hampel"</span>, <span class="a">window</span> = <span class="n">7</span>))  <span class="c"># [20]</span>
+<span class="f">print</span>(<span class="f">find_outliers</span>(drift, <span class="a">method</span> = <span class="s">"zscore"</span>))              <span class="c"># [] -- global test cannot see it</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[10]
 [1, 2, 3, 2, 1, 2, 3, 2, 1, 2]
@@ -371,16 +371,16 @@ drift[<span class="n">20</span>] = drift[<span class="n">20</span>] + <span clas
 </table></div>
 <p><strong>"Missing" means not finite — NaN *or* ±Inf</strong>, not NaN alone. An infinity poisons a mean exactly as thoroughly as a NaN does and a saturated channel can produce either, so treating only NaN as missing would leave the other to be discovered downstream. <code>remove_nan</code> keeps its familiar name and removes both.</p>
 <p>This family exists because one dropout costs the whole record otherwise — every numeric builtin here propagates NaN faithfully, as it should:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">detrend</span>([<span class="n">1</span>, <span class="n">2</span>, nan, <span class="n">4</span>], <span class="n">0</span>))   <span class="c"># [NaN, NaN, NaN, NaN]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">detrend</span>([<span class="n">1</span>, <span class="n">2</span>, nan, <span class="n">4</span>], <span class="n">0</span>))   <span class="c"># [NaN, NaN, NaN, NaN]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[NaN, NaN, NaN, NaN]</pre></div></div>
 <p>The <code>"linear"</code> fill deliberately does <strong>not extrapolate</strong>. A gap with good data on one side only — one that runs off the start or the end of the record — holds that nearest good sample instead. <code>interp1</code> *does* extrapolate (<code>interp1([0,1,2,3], [0,10,20,30], 6)</code> is <code>60</code>), which is why it is not reused here unchanged: the two are answering different questions. <code>interp1</code>'s caller asked for the model's value at a named point outside the data and gets its honest opinion. Here nobody asked for anything — a trailing dropout is being patched so the next stage has something to work with, and extrapolating turns that dropout into a trend, which is worse than a flat patch precisely because it looks like data.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, nan, nan, <span class="n">30</span>]))   <span class="c"># [0, 10, 20, 30]</span>
-<span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, nan]))    <span class="c"># [0, 10, 20, 20] -- holds, does not climb</span>
-<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">method</span> = <span class="s">"previous"</span>))  <span class="c"># [1, 1, 9]</span>
-<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">value</span> = <span class="n">0</span>))            <span class="c"># [1, 0, 9]</span>
-<span class="f">print</span>(<span class="f">find_missing</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                       <span class="c"># [1]</span>
-<span class="f">print</span>(<span class="f">remove_nan</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                         <span class="c"># [1, 3]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, nan, nan, <span class="n">30</span>]))   <span class="c"># [0, 10, 20, 30]</span>
+<span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, nan]))    <span class="c"># [0, 10, 20, 20] -- holds, does not climb</span>
+<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">method</span> = <span class="s">"previous"</span>))  <span class="c"># [1, 1, 9]</span>
+<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">value</span> = <span class="n">0</span>))            <span class="c"># [1, 0, 9]</span>
+<span class="f">print</span>(<span class="f">find_missing</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                       <span class="c"># [1]</span>
+<span class="f">print</span>(<span class="f">remove_nan</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                         <span class="c"># [1, 3]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 10, 20, 30]
 [0, 10, 20, 20]
@@ -393,7 +393,7 @@ drift[<span class="n">20</span>] = drift[<span class="n">20</span>] + <span clas
 <h4>Case: vector</h4>
 <p><code>x</code> a length-N number vector. Slides a <code>window</code>-wide 1-D neighbourhood and keeps the median.</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">5</span>, <span class="n">3</span>, <span class="n">40</span>, <span class="n">6</span>, <span class="n">5</span>, <span class="n">4</span>, <span class="n">3</span>]
-<span class="f">print</span>(<span class="f">medfilt</span>(v, <span class="n">3</span>))   <span class="c"># [3, 5, 6, 6, 5, 4, 4] -- the spike at index 2 is gone</span>
+<span class="f">print</span>(<span class="f">medfilt</span>(v, <span class="n">3</span>))   <span class="c"># [3, 5, 6, 6, 5, 4, 4] -- the spike at index 2 is gone</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[3, 5, 6, 6, 5, 4, 4]</pre></div></div>
 <h4>Case: image</h4>
@@ -401,8 +401,8 @@ drift[<span class="n">20</span>] = drift[<span class="n">20</span>] + <span clas
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">255</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>]
 img = <span class="f">image_from_matrix</span>(m)
 cleaned = <span class="f">medfilt</span>(img, <span class="n">3</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(img, <span class="n">4</span>))       <span class="c"># [0, 0, 24, 1] -- one bright pixel</span>
-<span class="f">print</span>(<span class="f">imhist</span>(cleaned, <span class="n">4</span>))   <span class="c"># [0, 0, 25, 0] -- gone, over a 2-D neighbourhood this time</span>
+<span class="f">print</span>(<span class="f">imhist</span>(img, <span class="n">4</span>))       <span class="c"># [0, 0, 24, 1] -- one bright pixel</span>
+<span class="f">print</span>(<span class="f">imhist</span>(cleaned, <span class="n">4</span>))   <span class="c"># [0, 0, 25, 0] -- gone, over a 2-D neighbourhood this time</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 0, 24, 1]
 [0, 0, 25, 0]</pre></div></div>
@@ -414,12 +414,12 @@ t = (<span class="n">0</span> <span class="k">to</span> n - <span class="n">1</s
 clean = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">7</span> * t)
 
 spike = <span class="n">5</span> * <span class="f">impulse</span>(n, <span class="a">index</span> = <span class="n">200</span>)
-corrupted = clean + spike + <span class="n">0.01</span> * (<span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>)   <span class="c"># a spike, plus baseline drift</span>
+corrupted = clean + spike + <span class="n">0.01</span> * (<span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>)   <span class="c"># a spike, plus baseline drift</span>
 
-fixed = <span class="f">medfilt</span>(corrupted, <span class="n">5</span>)     <span class="c"># the spike</span>
-flat = <span class="f">detrend</span>(fixed, <span class="n">1</span>)          <span class="c"># the ramp</span>
-sg = <span class="f">savgol</span>(flat, <span class="n">11</span>, <span class="n">2</span>)          <span class="c"># a final polish, shape-preserving</span>
-sm = <span class="f">smooth</span>(flat, <span class="n">11</span>)             <span class="c"># same thing, one word (default method is savgol)</span>
+fixed = <span class="f">medfilt</span>(corrupted, <span class="n">5</span>)     <span class="c"># the spike</span>
+flat = <span class="f">detrend</span>(fixed, <span class="n">1</span>)          <span class="c"># the ramp</span>
+sg = <span class="f">savgol</span>(flat, <span class="n">11</span>, <span class="n">2</span>)          <span class="c"># a final polish, shape-preserving</span>
+sm = <span class="f">smooth</span>(flat, <span class="n">11</span>)             <span class="c"># same thing, one word (default method is savgol)</span>
 <span class="f">print</span>(<span class="s">"after cleanup: {measure_snr(clean, sg):.2f} dB (savgol), {measure_snr(clean, sm):.2f} dB (smooth)"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>after cleanup: 17.81 dB (savgol), 17.81 dB (smooth)</pre></div></div>
@@ -471,11 +471,11 @@ r = <span class="f">hampel</span>(spiky, <span class="n">7</span>, <span class="
 <tr><td><code>cs_guarantee</code></td><td><code>cs_guarantee(A)</code></td><td><code>A</code> is an M×N sensing matrix. Returns a single number: the largest sparsity level that the matrix's coherence alone can *prove* recoverable. Badly pessimistic, and the only certificate that is computable at all.</td></tr>
 </table></div>
 <p>On an <code>Image</code>, <code>medfilt2</code> (and its synonym <code>median_filter</code>) run the true 2-D median over a square window, channel by channel, rather than the 1-D <code>medfilt</code> above. A 1-D median taken row-by-row on a 2-D image would smear vertical structure it never looks at, which is why the two-dimensional version exists as its own function rather than a loop over <code>medfilt</code>. The example below builds a small, badly salt-and-peppered checkerboard as a matrix, turns it into an <code>Image</code>, and runs both names of the filter over it — the point being that they are the same function, so nothing about choosing one name over the other changes the result:</p>
-<div class="example hasout"><pre class="hl"><code>m = [<span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>; <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>; <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>]   <span class="c"># a badly salt-and-peppered checkerboard</span>
+<div class="example hasout"><pre class="hl"><code>m = [<span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>; <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>; <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>]   <span class="c"># a badly salt-and-peppered checkerboard</span>
 img = <span class="f">image_from_matrix</span>(m)
 
 a = <span class="f">medfilt2</span>(img, <span class="n">3</span>)
-b = <span class="f">median_filter</span>(img, <span class="n">3</span>)      <span class="c"># same filter, other name</span>
+b = <span class="f">median_filter</span>(img, <span class="n">3</span>)      <span class="c"># same filter, other name</span>
 <span class="f">print</span>(<span class="s">"{a.width}x{a.height} cleaned, {b.width}x{b.height} cleaned"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3x3 cleaned, 3x3 cleaned</pre></div></div>

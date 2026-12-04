@@ -80,18 +80,18 @@
 <div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc"><code>y</code>: a length-<code>nrows</code> vector, the grid's ROW coordinates (strictly increasing).</span></div>
 <div class="ioitem"><code>Z</code> <span class="iotype">matrix</span><span class="iodesc"><code>Z</code>: an <code>(nrows, ncols)</code> matrix with <code>Z[i,j]</code> the value at <code>(y[i], x[j])</code> — <code>Matrix::get(row, col)</code>'s own indexing convention used everywhere else in this codebase, not a swapped axis order.</span></div>
 <div class="ioitem"><code>xq</code> <span class="iotype">number or vector</span><span class="iodesc"><code>xq</code>/<code>yq</code>: paired query coordinates, either both numbers or both length-M vectors (<code>xq[k]</code>/<code>yq[k]</code> is query point <code>k</code> — not an implied meshgrid over every combination).</span></div>
-<div class="ioitem"><code>yq</code> <span class="iotype">number or vector</span><span class="iodesc"><code>xq</code>/<code>yq</code>: paired query coordinates, either both numbers or both length-M vectors (<code>xq[k]</code>/<code>yq[k]</code> is query point <code>k</code> — not an implied meshgrid over every combination).</span></div>
+<div class="ioitem"><code>yq</code> <span class="iotype">number or vector</span><span class="iodesc">as for <code>xq</code> above</span></div>
 <div class="ioitem"><code>method</code> <span class="iotype">string, optional (default <code>"bilinear"|"nearest"</code>)</span><span class="iodesc"><code>method</code> (optional string: <code>"bilinear"</code> default or <code>"nearest"</code>).</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number or vector</span></div>
 </td><td>Returns a number (if <code>xq</code>/<code>yq</code> are numbers) or a length-M vector (if they are vectors).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>x = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>]              <span class="c"># column coordinates</span>
-y = [<span class="n">0</span>, <span class="n">1</span>]                 <span class="c"># row coordinates</span>
-Z = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]     <span class="c"># Z[i,j] at (y[i], x[j])</span>
-v_grid   = <span class="f">interp2</span>(x, y, Z, <span class="n">1</span>, <span class="n">1</span>)         <span class="c"># exact grid point, no interpolation error</span>
-v_center = <span class="f">interp2</span>(x, y, Z, <span class="n">0.5</span>, <span class="n">0.5</span>)     <span class="c"># bilinear average of the 4 surrounding corners</span>
+<div class="example hasout"><pre class="hl"><code>x = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>]              <span class="c"># column coordinates</span>
+y = [<span class="n">0</span>, <span class="n">1</span>]                 <span class="c"># row coordinates</span>
+Z = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]     <span class="c"># Z[i,j] at (y[i], x[j])</span>
+v_grid   = <span class="f">interp2</span>(x, y, Z, <span class="n">1</span>, <span class="n">1</span>)         <span class="c"># exact grid point, no interpolation error</span>
+v_center = <span class="f">interp2</span>(x, y, Z, <span class="n">0.5</span>, <span class="n">0.5</span>)     <span class="c"># bilinear average of the 4 surrounding corners</span>
 <span class="f">print</span>(<span class="s">"interp2 at grid point (x=1,y=1): {v_grid}"</span>)
 <span class="f">print</span>(<span class="s">"interp2 at center (x=0.5,y=0.5): {v_center}"</span>)
 </code></pre>

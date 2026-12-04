@@ -87,17 +87,17 @@
 csv_text = <span class="f">csvify</span>(t)
 json_text = <span class="f">jsonify</span>(t)
 
-back_from_json = <span class="f">json2csv</span>(json_text)   <span class="c"># csvify(parse_json(json_text))</span>
+back_from_json = <span class="f">json2csv</span>(json_text)   <span class="c"># csvify(parse_json(json_text))</span>
 <span class="f">print</span>(back_from_json)
 
-xml_from_csv = <span class="f">csv2xml</span>(csv_text)       <span class="c"># xmlify(parse_csv(csv_text))</span>
-csv_from_xml = <span class="f">xml2csv</span>(xml_from_csv)   <span class="c"># csvify(parse_xml(xml_from_csv))</span>
+xml_from_csv = <span class="f">csv2xml</span>(csv_text)       <span class="c"># xmlify(parse_csv(csv_text))</span>
+csv_from_xml = <span class="f">xml2csv</span>(xml_from_csv)   <span class="c"># csvify(parse_xml(xml_from_csv))</span>
 <span class="f">print</span>(csv_from_xml)
 
-xml_from_json = <span class="f">json2xml</span>(json_text)    <span class="c"># xmlify(parse_json(json_text))</span>
-json_from_xml = <span class="f">xml2json</span>(xml_from_json) <span class="c"># the row-object array, not jsonify(parse_xml(...))</span>
-parsed = <span class="f">parse_json</span>(json_from_xml)      <span class="c"># parse_json accepts that shape too -- back to a real Table</span>
-<span class="f">print</span>(<span class="f">nrow</span>(parsed))                     <span class="c"># 2</span>
+xml_from_json = <span class="f">json2xml</span>(json_text)    <span class="c"># xmlify(parse_json(json_text))</span>
+json_from_xml = <span class="f">xml2json</span>(xml_from_json) <span class="c"># the row-object array, not jsonify(parse_xml(...))</span>
+parsed = <span class="f">parse_json</span>(json_from_xml)      <span class="c"># parse_json accepts that shape too -- back to a real Table</span>
+<span class="f">print</span>(<span class="f">nrow</span>(parsed))                     <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>product,price
 Widget,9.99

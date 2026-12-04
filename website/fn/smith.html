@@ -86,15 +86,15 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>g = <span class="f">reflection_coefficient</span>(<span class="n">100</span>)         <span class="c"># 100 ohm on a 50 ohm line</span>
-<span class="f">print</span>(<span class="s">"gamma = {g}"</span>)                     <span class="c"># 0.333333</span>
-<span class="f">print</span>(<span class="s">"VSWR  = {vswr(g)}"</span>)                <span class="c"># 2</span>
-<span class="f">print</span>(<span class="s">"RL    = {return_loss(g)} dB"</span>)      <span class="c"># 9.542425</span>
+<div class="example hasout"><pre class="hl"><code>g = <span class="f">reflection_coefficient</span>(<span class="n">100</span>)         <span class="c"># 100 ohm on a 50 ohm line</span>
+<span class="f">print</span>(<span class="s">"gamma = {g}"</span>)                     <span class="c"># 0.333333</span>
+<span class="f">print</span>(<span class="s">"VSWR  = {vswr(g)}"</span>)                <span class="c"># 2</span>
+<span class="f">print</span>(<span class="s">"RL    = {return_loss(g)} dB"</span>)      <span class="c"># 9.542425</span>
 
 swept = <span class="f">reflection_coefficient</span>([<span class="n">50</span>, <span class="n">100</span>, <span class="n">0</span>, <span class="n">25</span>])
-<span class="f">print</span>(<span class="s">"VSWR swept = {vswr(swept)}"</span>)       <span class="c"># [1, 2, inf, 2]  -- the short is inf</span>
+<span class="f">print</span>(<span class="s">"VSWR swept = {vswr(swept)}"</span>)       <span class="c"># [1, 2, inf, 2]  -- the short is inf</span>
 
-<span class="f">smith</span>([<span class="n">50</span>, <span class="n">100</span>, <span class="n">25</span>], <span class="a">z0</span>=<span class="n">50</span>)               <span class="c"># same arithmetic, drawn</span>
+<span class="f">smith</span>([<span class="n">50</span>, <span class="n">100</span>, <span class="n">25</span>], <span class="a">z0</span>=<span class="n">50</span>)               <span class="c"># same arithmetic, drawn</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>gamma = 0.333333
 VSWR  = 2

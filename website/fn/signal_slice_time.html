@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = signal_slice_time(sig, t0, t1)</code></td><td><div class="ioitem"><code>sig</code> <span class="iotype">Signal</span><span class="iodesc"><code>sig</code>: a length-N <code>Signal</code>.</span></div>
 <div class="ioitem"><code>t0</code> <span class="iotype">number</span><span class="iodesc"><code>t0</code>, <code>t1</code>: numbers (seconds).</span></div>
-<div class="ioitem"><code>t1</code> <span class="iotype">number</span><span class="iodesc"><code>t0</code>, <code>t1</code>: numbers (seconds).</span></div>
+<div class="ioitem"><code>t1</code> <span class="iotype">number</span><span class="iodesc">as for <code>t0</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Signal</span></div>
 </td><td>Returns a new <code>Signal</code> at the same <code>Fs</code>. The original name for the same operation as <code>cut</code> above — kept as a working alias, not deprecated.</td></tr>
 </table></div>
@@ -86,11 +86,11 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 tone = <span class="f">sine</span>(<span class="n">50</span>, fs, <span class="n">20</span>)
-bits = <span class="f">sigma_delta</span>(tone)            <span class="c"># 1-bit noise-shaping quantizer</span>
+bits = <span class="f">sigma_delta</span>(tone)            <span class="c"># 1-bit noise-shaping quantizer</span>
 <span class="f">print</span>(<span class="s">"sigma_delta output range: [{min(bits)}, {max(bits)}]"</span>)
 
 s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">9</span>, <span class="n">10</span>)
-trimmed = <span class="f">signal_slice_time</span>(s, <span class="n">0.2</span>, <span class="n">0.6</span>)   <span class="c"># same operation `cut` is the friendlier name for</span>
+trimmed = <span class="f">signal_slice_time</span>(s, <span class="n">0.2</span>, <span class="n">0.6</span>)   <span class="c"># same operation `cut` is the friendlier name for</span>
 <span class="f">print</span>(<span class="s">"signal_slice_time(0.2, 0.6) -&gt; {trimmed}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sigma_delta output range: [-1, 1]

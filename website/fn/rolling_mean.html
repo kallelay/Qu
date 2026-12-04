@@ -84,10 +84,10 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>x = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">rolling_mean</span>(x, <span class="n">3</span>))   <span class="c"># [1.5, 2, 3, 4, 4.5] -- ends over 2 samples, not 3</span>
-<span class="f">print</span>(<span class="f">rolling_min</span>(x, <span class="n">3</span>))    <span class="c"># [1, 1, 2, 3, 4]</span>
-<span class="f">print</span>(<span class="f">rolling_std</span>(x, <span class="n">3</span>))    <span class="c"># [0.707107, 1, 1, 1, 0.707107]</span>
-<span class="f">print</span>(<span class="f">std</span>([<span class="n">1</span>, <span class="n">2</span>]))          <span class="c"># 0.707107 -- the same number the edge reports</span>
+<span class="f">print</span>(<span class="f">rolling_mean</span>(x, <span class="n">3</span>))   <span class="c"># [1.5, 2, 3, 4, 4.5] -- ends over 2 samples, not 3</span>
+<span class="f">print</span>(<span class="f">rolling_min</span>(x, <span class="n">3</span>))    <span class="c"># [1, 1, 2, 3, 4]</span>
+<span class="f">print</span>(<span class="f">rolling_std</span>(x, <span class="n">3</span>))    <span class="c"># [0.707107, 1, 1, 1, 0.707107]</span>
+<span class="f">print</span>(<span class="f">std</span>([<span class="n">1</span>, <span class="n">2</span>]))          <span class="c"># 0.707107 -- the same number the edge reports</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1.5, 2, 3, 4, 4.5]
 [1, 1, 2, 3, 4]

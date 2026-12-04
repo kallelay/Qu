@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = logspace([a=0], [b=1], [n=50])</code></td><td><div class="ioitem"><code>a</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iodesc"><code>a</code>, <code>b</code> (optional numbers, decade exponents).</span></div>
-<div class="ioitem"><code>b</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc"><code>a</code>, <code>b</code> (optional numbers, decade exponents).</span></div>
+<div class="ioitem"><code>b</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">as for <code>a</code> above</span></div>
 <div class="ioitem"><code>n</code> <span class="iotype">number, optional (default <code>50</code>)</span><span class="iodesc"><code>n</code> (optional number, integer count).</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td>Returns a length-<code>n</code> real vector, <code>n</code> logarithmically spaced points, <code>10^linspace(a, b, n)</code> — used for frequency axes in Bode-style plots and rLKK's default DRT grid.</td></tr>
@@ -88,33 +88,33 @@
 R = <span class="n">100</span>
 C = <span class="n">1e-6</span>
 w = <span class="n">2</span> * pi * freqs
-Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
+Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
 
-target = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>)         <span class="c"># extends past the measured band on both sides</span>
+target = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>)         <span class="c"># extends past the measured band on both sides</span>
 Z_ext = <span class="f">rlkk_extrapolate</span>(Z, freqs, target, <span class="a">lambda</span>=<span class="n">1e-4</span>)
 <span class="f">print</span>(<span class="s">"extrapolated {length(Z_ext)} points, first = {Z_ext[0]}, last = {Z_ext[9]}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>extrapolated 10 points, first = 100.003341 + 0.005947j, last = 0.110709 - 2.404278j</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">61</span>)                              <span class="c"># 0.1 Hz .. 100 kHz</span>
+<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">61</span>)                              <span class="c"># 0.1 Hz .. 100 kHz</span>
 z = <span class="f">circuit_impedance</span>(<span class="s">"R-p(R-W,C)"</span>, f, [<span class="n">10</span>, <span class="n">100</span>, <span class="n">50</span>, <span class="n">1e-5</span>])
 m = <span class="f">circuit_fit</span>(f, z, <span class="s">"R-p(R-W,C)"</span>)
-<span class="f">print</span>(<span class="s">"Rs  = {m.R1}"</span>)                                <span class="c"># 10</span>
-<span class="f">print</span>(<span class="s">"Rct = {m.R2} +- {m.stderr[1]}"</span>)               <span class="c"># 100</span>
+<span class="f">print</span>(<span class="s">"Rs  = {m.R1}"</span>)                                <span class="c"># 10</span>
+<span class="f">print</span>(<span class="s">"Rct = {m.R2} +- {m.stderr[1]}"</span>)               <span class="c"># 100</span>
 <span class="f">print</span>(<span class="s">"{m.chi2_red}"</span>)
-zi = m.<span class="f">predict</span>(<span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">6</span>, <span class="n">200</span>))                 <span class="c"># any axis, in Hz</span>
+zi = m.<span class="f">predict</span>(<span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">6</span>, <span class="n">200</span>))                 <span class="c"># any axis, in Hz</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Rs  = 10
 Rct = 100 +- 1.100815e-15
 1.883163e-33</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A broadband (noise or multisine) excitation, galvanostatic. Here a</span>
-<span class="c"># simulated 10-ohm resistor plus measurement noise stands in for a recording.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A broadband (noise or multisine) excitation, galvanostatic. Here a</span>
+<span class="c"># simulated 10-ohm resistor plus measurement noise stands in for a recording.</span>
 i = <span class="f">randn</span>(<span class="n">4096</span>, <span class="a">seed</span> = <span class="n">2</span>)
 v = <span class="n">10</span> * i + <span class="n">0.5</span> * <span class="f">randn</span>(<span class="n">4096</span>, <span class="a">seed</span> = <span class="n">3</span>)
 Z = <span class="f">impedance</span>(v, i, <span class="n">1000</span>)
 <span class="f">print</span>(<span class="s">"coherence at bin 10: {Z.coherence()[10]}"</span>)
 Z.<span class="f">nyquist</span>()
 
-<span class="c"># A stepped/multisine sweep at known excitation frequencies.</span>
+<span class="c"># A stepped/multisine sweep at known excitation frequencies.</span>
 Z = <span class="f">impedance</span>(v, i, <span class="n">1000</span>, <span class="a">frequencies</span>=<span class="f">logspace</span>(<span class="n">0</span>, <span class="n">2</span>, <span class="n">20</span>))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>coherence at bin 10: 0.997659</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -307,16 +307,16 @@ Z = <span class="f">impedance</span>(v, i, <span class="n">1000</span>, <span cl
 <circle cx="533.58" cy="289.95" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10.051, y=0</title></circle>
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
-<div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
-pow = <span class="f">db2pow</span>(-<span class="n">3</span>)     <span class="c"># power ratio for -3 dB</span>
+<div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
+pow = <span class="f">db2pow</span>(-<span class="n">3</span>)     <span class="c"># power ratio for -3 dB</span>
 <span class="f">print</span>(<span class="s">"db2mag(-6) = {amp}, db2pow(-3) = {pow}"</span>)
 
 w_hamming = <span class="f">hamming</span>(<span class="n">8</span>)
 w_blackman = <span class="f">blackman</span>(<span class="n">8</span>)
-w_kaiser = <span class="f">kaiser</span>(<span class="n">9</span>, <span class="n">5</span>)             <span class="c"># beta=5, odd length so there's an exact center sample</span>
+w_kaiser = <span class="f">kaiser</span>(<span class="n">9</span>, <span class="n">5</span>)             <span class="c"># beta=5, odd length so there's an exact center sample</span>
 <span class="f">print</span>(<span class="s">"hamming[0] = {w_hamming[0]}, blackman[0] = {w_blackman[0]}, kaiser center = {w_kaiser[4]}"</span>)
 
-f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">4</span>)               <span class="c"># 1, 10, 100, 1000 -- a log-spaced frequency axis</span>
+f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">4</span>)               <span class="c"># 1, 10, 100, 1000 -- a log-spaced frequency axis</span>
 <span class="f">print</span>(<span class="s">"logspace(0,3,4) = {f}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>db2mag(-6) = 0.501187, db2pow(-3) = 0.501187

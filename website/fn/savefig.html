@@ -335,7 +335,7 @@ grid on
 <span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#ff0000"</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)

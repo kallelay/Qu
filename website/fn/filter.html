@@ -91,14 +91,14 @@
     <span class="k">return</span> a + b
 <span class="k">end</span> <span class="k">function</span>
 
-<span class="f">print</span>(<span class="f">filter</span>(acc, <span class="s">"is_even"</span>))     <span class="c"># (4, 16, 36)</span>
-<span class="f">print</span>(<span class="f">fold</span>(acc, <span class="s">"add2"</span>, <span class="n">0</span>))       <span class="c"># 91</span>
+<span class="f">print</span>(<span class="f">filter</span>(acc, <span class="s">"is_even"</span>))     <span class="c"># (4, 16, 36)</span>
+<span class="f">print</span>(<span class="f">fold</span>(acc, <span class="s">"add2"</span>, <span class="n">0</span>))       <span class="c"># 91</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(4, 16, 36)
 91</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">DataFrame</span>(<span class="a">x</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>], <span class="a">y</span>=[<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>], <span class="a">label</span>=<span class="s">"sample"</span>)
-<span class="f">print</span>(<span class="f">nrow</span>(df))            <span class="c"># 5</span>
-<span class="f">print</span>(<span class="f">ncol</span>(df))             <span class="c"># 3</span>
+<span class="f">print</span>(<span class="f">nrow</span>(df))            <span class="c"># 5</span>
+<span class="f">print</span>(<span class="f">ncol</span>(df))             <span class="c"># 3</span>
 tall = <span class="f">filter</span>(df, df.x &gt; <span class="n">2</span>)
 xy = <span class="f">select</span>(tall, <span class="s">"x"</span>, <span class="s">"y"</span>)
 <span class="f">print</span>(xy)

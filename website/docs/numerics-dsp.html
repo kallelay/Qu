@@ -137,7 +137,7 @@
 <p>A running theme in this book: <strong>floating-point roundoff is real and visible</strong>. A signal that's exactly periodic in theory will show FFT bins around <code>1e-16</code> instead of exactly <code>0</code>; a matrix times its own inverse will show off-diagonal terms around <code>1e-15</code> instead of exactly <code>0</code>. Qu doesn't hide this — the default <code>print</code> formatting shows tiny magnitudes in scientific notation rather than silently rounding them to a misleading <code>0</code>. Use a format spec (<code>{x:.4f}</code>) whenever you want a clean, rounded read-out for a report or a teaching example.</p>
 <h2 id="s0">1. The discrete Fourier transform</h2>
 <p><code>fft</code>/<code>ifft</code> operate on real or complex sample vectors, <strong>any length</strong>. Power-of-two lengths use a fast radix-2 kernel directly; any other length dispatches to Bluestein's algorithm (the chirp z-transform), which re-expresses the DFT as a linear convolution and evaluates it with three radix-2 FFTs — still <code>O(n log n)</code>, still exact:</p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="n">1</span>, <span class="n">2</span>, ..., <span class="n">50</span>        <span class="c"># N = 50, not a power of two</span>
+<div class="example hasout"><pre class="hl"><code>t = <span class="n">1</span>, <span class="n">2</span>, ..., <span class="n">50</span>        <span class="c"># N = 50, not a power of two</span>
 x = <span class="f">sin</span>(t)
 X = <span class="f">fft</span>(x)
 <span class="f">print</span>(<span class="s">"length(X) = {length(X)}"</span>)
@@ -150,7 +150,7 @@ round trip err = 6.99e-15
 </code></pre>
 <div class="example hasout"><pre class="hl"><code>N = <span class="n">8</span>
 n = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
-x = <span class="f">cos</span>(<span class="n">2</span> * pi * <span class="n">2</span> * n / N)     <span class="c"># a pure tone at bin 2</span>
+x = <span class="f">cos</span>(<span class="n">2</span> * pi * <span class="n">2</span> * n / N)     <span class="c"># a pure tone at bin 2</span>
 X = <span class="f">fft</span>(x, N)
 <span class="f">print</span>(<span class="s">"mag = {abs(X)}"</span>)
 </code></pre>
@@ -170,7 +170,7 @@ X = <span class="f">fft</span>(x, N)
 <li><strong></strong><code>fftc(x)</code><strong> — an explicit-complex alias of </strong><code>fft</code> (identical function).</li>
 <li><strong></strong><code>rfft(x)</code> / <code>irfft(X, n)</code><strong> — the real-optimized half spectrum. A real signal's spectrum is Hermitian-symmetric, so </strong><code>rfft</code> returns only the non-negative-frequency half (<code>floor(N/2)+1</code> bins); <code>irfft</code> reconstructs the real signal from it. (<code>fftr</code> is a deprecated second name for <code>irfft</code> — it reads like a forward transform and is not one.) It reconstructs from it — <code>n</code> is required explicitly since it can't be recovered from the half-spectrum's length alone:</li>
 </ul>
-<div class="example"><pre class="hl"><code>  half = <span class="f">rfft</span>(x)               <span class="c"># length floor(N/2)+1</span>
+<div class="example"><pre class="hl"><code>  half = <span class="f">rfft</span>(x)               <span class="c"># length floor(N/2)+1</span>
   back = <span class="f">irfft</span>(half, <span class="f">length</span>(x))
 </code></pre>
 </div>
@@ -178,7 +178,7 @@ X = <span class="f">fft</span>(x, N)
 <li><strong></strong><code>dct(x)</code> / <code>idct(X)</code><strong> — the orthonormal DCT-II/DCT-III pair (MATLAB </strong><code>dct</code>/<code>idct</code>, <code>scipy.fft.dct(norm='ortho')</code> convention). Round-trips exactly, since an orthonormal basis's inverse is exactly its transpose:</li>
 </ul>
 <div class="example"><pre class="hl"><code>  c = <span class="f">dct</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>])
-  xr = <span class="f">idct</span>(c)                 <span class="c"># xr == the original signal</span>
+  xr = <span class="f">idct</span>(c)                 <span class="c"># xr == the original signal</span>
 </code></pre>
 </div>
 <ul>
@@ -187,13 +187,13 @@ X = <span class="f">fft</span>(x, N)
 <div class="example"><pre class="hl"><code>  D = <span class="f">dwt</span>(x)
   approx = D[<span class="n">0</span>, :]
   detail = D[<span class="n">1</span>, :]
-  xr = <span class="f">idwt</span>(D)                 <span class="c"># reconstructs x exactly</span>
+  xr = <span class="f">idwt</span>(D)                 <span class="c"># reconstructs x exactly</span>
 </code></pre>
 </div>
 <ul>
 <li><strong></strong><code>stft(x, nfft[, hop])</code><strong> — the short-time Fourier transform: a periodic-Hann-windowed FFT per frame, assembled as an </strong><code>(nfft, n_frames)</code> complex matrix (one column per frame). <code>abs(stft(x, ...))</code> is a spectrogram; default hop is 50% overlap:</li>
 </ul>
-<div class="example"><pre class="hl"><code>  sig = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">1023</span>) / <span class="n">1000</span>)   <span class="c"># 1024 samples: enough for several frames</span>
+<div class="example"><pre class="hl"><code>  sig = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">1023</span>) / <span class="n">1000</span>)   <span class="c"># 1024 samples: enough for several frames</span>
   S = <span class="f">stft</span>(sig, <span class="n">256</span>, <span class="n">128</span>)
   spectrogram = <span class="f">abs</span>(S)
 </code></pre>
@@ -201,15 +201,15 @@ X = <span class="f">fft</span>(x, N)
 <ul>
 <li><strong></strong><code>dft(x)</code> / <code>idft(X)</code><strong> — the direct, textbook </strong><code>O(n^2)</code> transform (as opposed to <code>fft</code>'s <code>O(n log n)</code> Bluestein-accelerated one) — an independent reference to check <code>fft</code> against, not a faster alternative:</li>
 </ul>
-<div class="example"><pre class="hl"><code>  err = <span class="f">max</span>(<span class="f">abs</span>(<span class="f">fft</span>(x) - <span class="f">dft</span>(x)))   <span class="c"># ~0 to floating precision</span>
+<div class="example"><pre class="hl"><code>  err = <span class="f">max</span>(<span class="f">abs</span>(<span class="f">fft</span>(x) - <span class="f">dft</span>(x)))   <span class="c"># ~0 to floating precision</span>
 </code></pre>
 </div>
 <ul>
 <li><strong></strong><code>goertzel(x, k)</code> / <code>goertzel_freq(x, fs, freq)</code><strong> — the DFT value at a single bin </strong><code>k</code> (or, via <code>goertzel_freq</code>, a frequency in Hz) in <code>O(n)</code> instead of paying for a whole FFT to read off one bin. <code>k</code> need not be an integer: evaluating at a non-integer <code>k</code> gives the DFT's value at an arbitrary point between the FFT's own grid bins, which is what makes Goertzel useful as a cheap "check just these frequencies" primitive (DTMF tone detection, a single known carrier) rather than only a fast path to an on-grid bin:</li>
 </ul>
 <div class="example"><pre class="hl"><code>  fs = <span class="n">8000</span>
-  tone_hz = <span class="n">941</span>                  <span class="c"># one DTMF tone</span>
-  samples = <span class="f">sin</span>(<span class="n">2</span> * pi * tone_hz * (<span class="n">0</span> <span class="k">to</span> <span class="n">799</span>) / fs)   <span class="c"># 0.1 s of the tone</span>
+  tone_hz = <span class="n">941</span>                  <span class="c"># one DTMF tone</span>
+  samples = <span class="f">sin</span>(<span class="n">2</span> * pi * tone_hz * (<span class="n">0</span> <span class="k">to</span> <span class="n">799</span>) / fs)   <span class="c"># 0.1 s of the tone</span>
   strength = <span class="f">abs</span>(<span class="f">goertzel_freq</span>(samples, fs, tone_hz))
 </code></pre>
 </div>
@@ -217,19 +217,19 @@ X = <span class="f">fft</span>(x, N)
 <li><strong></strong><code>vanicek(t, x, freqs)</code><strong> — Vaníček's Least-Squares Spectral Analysis (LSSA): a power spectrum at the requested </strong><code>freqs</code>, valid for <strong>unevenly-sampled</strong> <code>(t, x)</code> — the one case <code>fft</code>/<code>dft</code>/<code>goertzel</code> all refuse to handle, since each assumes uniform sampling. At each frequency it fits <code>x(t) ~= a*cos(2*pi*f*t) + b*sin(2*pi*f*t)</code> by ordinary least squares and reports <code>(a^2+b^2)/var(x)</code> — a pure sinusoid scores close to <code>2.0</code> at its own frequency and far lower elsewhere:</li>
 </ul>
 <div class="example"><pre class="hl"><code>  k = <span class="n">0</span> <span class="k">to</span> <span class="n">99</span>
-  t = <span class="n">0.02</span> * k + <span class="n">0.008</span> * <span class="f">sin</span>(<span class="n">7</span> * k)       <span class="c"># uneven sample times</span>
-  x = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t)                 <span class="c"># a 3 Hz sinusoid</span>
-  power = <span class="f">vanicek</span>(t, x, [<span class="n">1</span>, <span class="n">3</span>, <span class="n">5</span>, <span class="n">8</span>, <span class="n">12</span>])   <span class="c"># t need not be evenly spaced</span>
+  t = <span class="n">0.02</span> * k + <span class="n">0.008</span> * <span class="f">sin</span>(<span class="n">7</span> * k)       <span class="c"># uneven sample times</span>
+  x = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t)                 <span class="c"># a 3 Hz sinusoid</span>
+  power = <span class="f">vanicek</span>(t, x, [<span class="n">1</span>, <span class="n">3</span>, <span class="n">5</span>, <span class="n">8</span>, <span class="n">12</span>])   <span class="c"># t need not be evenly spaced</span>
 </code></pre>
 </div>
 <h3>Convolution, correlation, the analytic signal, and peak detection</h3>
 <ul>
 <li><strong></strong><code>conv(x, h, [mode="full"])</code><strong> — discrete convolution, MATLAB's own </strong><code>mode</code> naming: <code>"full"</code> (default, every nonzero-overlap sample), <code>"same"</code> (the middle <code>length(x)</code> samples, aligned with the input — the usual choice for filtering in place), <code>"valid"</code> (only where <code>h</code> fully overlaps <code>x</code>):</li>
 </ul>
-<div class="example"><pre class="hl"><code>  y = <span class="f">conv</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="n">0</span>, <span class="n">1</span>, <span class="n">0.5</span>])                  <span class="c"># [0, 1, 2.5, 4, 1.5]</span>
+<div class="example"><pre class="hl"><code>  y = <span class="f">conv</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="n">0</span>, <span class="n">1</span>, <span class="n">0.5</span>])                  <span class="c"># [0, 1, 2.5, 4, 1.5]</span>
   sig = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">4</span>, <span class="n">8</span>, <span class="n">4</span>, <span class="n">2</span>, <span class="n">1</span>]
-  kernel = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>] / <span class="n">3</span>                            <span class="c"># 3-point moving average</span>
-  filtered = <span class="f">conv</span>(sig, kernel, <span class="a">mode</span>=<span class="s">"same"</span>)          <span class="c"># same length as sig</span>
+  kernel = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>] / <span class="n">3</span>                            <span class="c"># 3-point moving average</span>
+  filtered = <span class="f">conv</span>(sig, kernel, <span class="a">mode</span>=<span class="s">"same"</span>)          <span class="c"># same length as sig</span>
 </code></pre>
 </div>
 <ul>
@@ -237,21 +237,21 @@ X = <span class="f">fft</span>(x, N)
 </ul>
 <div class="example"><pre class="hl"><code>  a = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">199</span>) / <span class="n">200</span>)
   b = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">199</span>) / <span class="n">200</span> + <span class="n">0.5</span>)
-  r = <span class="f">xcorr</span>(x)             <span class="c"># autocorrelation</span>
-  lag = <span class="f">xcorr</span>(a, b)        <span class="c"># cross-correlation between two signals</span>
+  r = <span class="f">xcorr</span>(x)             <span class="c"># autocorrelation</span>
+  lag = <span class="f">xcorr</span>(a, b)        <span class="c"># cross-correlation between two signals</span>
 </code></pre>
 </div>
 <ul>
 <li><strong></strong><code>hilbert(x)</code><strong> — the analytic signal </strong><code>x + j*H[x]</code> (a <code>CVec</code>), via the standard FFT-based construction. <code>abs(hilbert(x))</code> is <code>x</code>'s envelope; <code>imag(hilbert(x))</code> is the Hilbert transform of <code>x</code> itself:</li>
 </ul>
 <div class="example"><pre class="hl"><code>  am_signal = (<span class="n">1</span> + <span class="n">0.5</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">2</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)) .* <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">100</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)
-  envelope = <span class="f">abs</span>(<span class="f">hilbert</span>(am_signal))   <span class="c"># recovers an AM envelope</span>
+  envelope = <span class="f">abs</span>(<span class="f">hilbert</span>(am_signal))   <span class="c"># recovers an AM envelope</span>
 </code></pre>
 </div>
 <ul>
 <li><strong></strong><code>find_peaks(x, [min_height=], [min_distance=], [min_prominence=])</code><strong> — indices of </strong><code>x</code>'s local maxima. <code>min_distance</code> (samples) is enforced greedily by height, so a tight cluster of close peaks keeps only its tallest member rather than just the first one scanned; <code>min_prominence</code> filters by how much a peak rises above its *own* surrounding terrain, not just its absolute height (rejecting a small shoulder bump riding on a much taller peak, for instance):</li>
 </ul>
-<div class="example"><pre class="hl"><code>  spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">40</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)))   <span class="c"># one clear peak</span>
+<div class="example"><pre class="hl"><code>  spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">40</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)))   <span class="c"># one clear peak</span>
   peaks = <span class="f">find_peaks</span>(spectrum, <span class="a">min_height</span>=<span class="n">0.1</span>, <span class="a">min_distance</span>=<span class="n">5</span>)
 </code></pre>
 </div>
@@ -259,15 +259,15 @@ X = <span class="f">fft</span>(x, N)
 <ul>
 <li><strong></strong><code>mag2db(x)</code> / <code>db2mag(db)</code><strong> and </strong><code>pow2db(x)</code> / <code>db2pow(db)</code><strong> — decibel conversion for amplitude/voltage ratios (factor of 20) and power ratios (factor of 10) respectively, named MATLAB's way rather than one ambiguous </strong><code>db()</code> — which factor applies is a naming decision, not a silent convention:</li>
 </ul>
-<div class="example hasout"><pre class="hl"><code>  <span class="f">print</span>(<span class="s">"{mag2db(2)} dB"</span>)   <span class="c"># 6.0206 -- a factor-of-2 voltage ratio</span>
-  <span class="f">print</span>(<span class="s">"{pow2db(2)} dB"</span>)   <span class="c"># 3.0103 -- a factor-of-2 power ratio</span>
+<div class="example hasout"><pre class="hl"><code>  <span class="f">print</span>(<span class="s">"{mag2db(2)} dB"</span>)   <span class="c"># 6.0206 -- a factor-of-2 voltage ratio</span>
+  <span class="f">print</span>(<span class="s">"{pow2db(2)} dB"</span>)   <span class="c"># 3.0103 -- a factor-of-2 power ratio</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>6.0206 dB
 3.0103 dB</pre></div></div>
 <ul>
 <li><strong></strong><code>corr(x, y)</code><strong> — the Pearson correlation coefficient, a single scalar in </strong><code>[-1, 1]</code> (as opposed to <code>xcorr</code>, which returns a whole vector over every lag). <code>corr(x, x) == 1</code> for any non-constant <code>x</code>:</li>
 </ul>
-<div class="example"><pre class="hl"><code>  r = <span class="f">corr</span>([<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>,<span class="n">5</span>], [<span class="n">2</span>,<span class="n">1</span>,<span class="n">4</span>,<span class="n">3</span>,<span class="n">5</span>])   <span class="c"># 0.8</span>
+<div class="example"><pre class="hl"><code>  r = <span class="f">corr</span>([<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>,<span class="n">5</span>], [<span class="n">2</span>,<span class="n">1</span>,<span class="n">4</span>,<span class="n">3</span>,<span class="n">5</span>])   <span class="c"># 0.8</span>
 </code></pre>
 </div>
 <ul>
@@ -275,14 +275,14 @@ X = <span class="f">fft</span>(x, N)
 </ul>
 <div class="example"><pre class="hl"><code>  signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">10</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)
   e = <span class="f">energy</span>(signal)
-  instant_energy = <span class="f">tkeo</span>(signal)   <span class="c"># length(signal) - 2 (needs a neighbor each side)</span>
+  instant_energy = <span class="f">tkeo</span>(signal)   <span class="c"># length(signal) - 2 (needs a neighbor each side)</span>
 </code></pre>
 </div>
 <ul>
 <li><strong></strong><code>ste(x, [win=256], [hop=win/2])</code><strong> — short-time energy: the windowed extension of </strong><code>energy(x)</code> over sliding, overlapping frames (each Hann-windowed, like <code>stft</code>), giving one energy value per frame instead of a single total. The answer to "what's energy as a function of time called" — the standard way to locate bursts of activity in a signal, e.g. muscle-activation onsets in an EMG recording:</li>
 </ul>
 <div class="example"><pre class="hl"><code>  emg_signal = <span class="f">randn</span>(<span class="n">2048</span>, <span class="a">seed</span> = <span class="n">3</span>)
-  e_t = <span class="f">ste</span>(emg_signal, <span class="n">200</span>, <span class="n">100</span>)   <span class="c"># energy per 200-sample frame, 50% overlap</span>
+  e_t = <span class="f">ste</span>(emg_signal, <span class="n">200</span>, <span class="n">100</span>)   <span class="c"># energy per 200-sample frame, 50% overlap</span>
 </code></pre>
 </div>
 <ul>
@@ -300,31 +300,31 @@ X = <span class="f">fft</span>(x, N)
 </ul>
 <div class="example"><pre class="hl"><code>  signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">10</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>) + <span class="n">0.5</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">80</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)
   e = <span class="f">emd</span>(signal)
-  recon = <span class="f">sum</span>(e.imfs, <span class="a">axis</span>=<span class="n">0</span>) + e.residual   <span class="c"># == signal, to floating precision</span>
-  first_imf = e.imfs[<span class="n">0</span>, :]                    <span class="c"># the highest-frequency mode</span>
+  recon = <span class="f">sum</span>(e.imfs, <span class="a">axis</span>=<span class="n">0</span>) + e.residual   <span class="c"># == signal, to floating precision</span>
+  first_imf = e.imfs[<span class="n">0</span>, :]                    <span class="c"># the highest-frequency mode</span>
 </code></pre>
 </div>
 <ul>
 <li><strong></strong><code>vmd(x, k, [alpha=2000])</code><strong> — Variational Mode Decomposition (Dragomiretskiy &amp; Zosso, 2014): a non-recursive alternative that solves for exactly </strong><code>k</code> band-limited modes at once, by minimizing each mode's bandwidth around its own center frequency (an ADMM optimization in the frequency domain, not sifting). Less prone to the mode-mixing EMD can suffer on noisy data, at the cost of needing <code>k</code> decided up front. Returns a <code>model(...)</code> (fields <code>modes</code> and <code>center_freqs</code>, each mode's converged frequency normalized to cycles/sample):</li>
 </ul>
 <div class="example"><pre class="hl"><code>  signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">10</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>) + <span class="n">0.5</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">80</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)
-  v = <span class="f">vmd</span>(signal, <span class="n">2</span>)                 <span class="c"># exactly 2 modes</span>
-  freqs_hz = v.center_freqs .* fs    <span class="c"># convert to Hz</span>
+  v = <span class="f">vmd</span>(signal, <span class="n">2</span>)                 <span class="c"># exactly 2 modes</span>
+  freqs_hz = v.center_freqs .* fs    <span class="c"># convert to Hz</span>
 </code></pre>
 </div>
 <p><strong>Simplified versus the reference implementation</strong>: the original paper's own code mirror-pads the signal before transforming to suppress edge artifacts; this implementation works directly on the signal's own length instead — simpler, correct in the interior, but with more pronounced edge effects near the boundaries than the mirrored version.</p>
 <h3>Filter design: Butterworth, batch and streaming</h3>
 <p><code>butter(order, kind, cutoff, fs)</code> designs a digital Butterworth filter — lowpass, highpass, bandpass, or notch (bandstop) — as a cascade of second-order sections (SOS), the numerically stable way to realize a filter of any order (a single high-order transfer function's own coefficients become unstable well before order 10; cascaded biquads don't have that problem at any practical order). <code>kind</code> is <code>"low"</code>/<code>"high"</code>/ <code>"band"</code>/<code>"stop"</code>, with <code>"lowpass"</code>/<code>"highpass"</code>/<code>"bandpass"</code>/ <code>"bandstop"</code>/<code>"notch"</code> all accepted as more readable aliases. <code>cutoff</code> is one frequency in Hz for low/high, or <code>[low, high]</code> for band/stop:</p>
 <div class="example"><pre class="hl"><code>fs = <span class="n">1000</span>
-lp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)          <span class="c"># 4th-order lowpass, 100 Hz cutoff</span>
-notch = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"notch"</span>, [<span class="n">45</span>, <span class="n">55</span>], fs)  <span class="c"># removes 45-55 Hz (mains hum)</span>
+lp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)          <span class="c"># 4th-order lowpass, 100 Hz cutoff</span>
+notch = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"notch"</span>, [<span class="n">45</span>, <span class="n">55</span>], fs)  <span class="c"># removes 45-55 Hz (mains hum)</span>
 </code></pre>
 </div>
 <p>Two ways to apply it, matching whether you have the whole signal already or are receiving samples one at a time:</p>
 <ul>
 <li><strong>Batch</strong> — <code>sosfilt(filt, x)</code> (causal, one pass, has the usual IIR phase lag) and <code>filtfilt(filt, x)</code> (filters forward then backward, canceling phase distortion entirely — the standard choice for offline analysis, at double the effective filter order):</li>
 </ul>
-<div class="example"><pre class="hl"><code>  signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">10</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>) + <span class="n">0.3</span> * <span class="f">randn</span>(<span class="n">1000</span>, <span class="a">seed</span> = <span class="n">1</span>)   <span class="c"># 1 s at fs = 1000</span>
+<div class="example"><pre class="hl"><code>  signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">10</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>) + <span class="n">0.3</span> * <span class="f">randn</span>(<span class="n">1000</span>, <span class="a">seed</span> = <span class="n">1</span>)   <span class="c"># 1 s at fs = 1000</span>
   filtered = <span class="f">sosfilt</span>(lp, signal)
   zero_phase = <span class="f">filtfilt</span>(lp, signal)
 </code></pre>
@@ -335,7 +335,7 @@ notch = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">
 <div class="example hasout"><pre class="hl"><code>  state = <span class="f">filter_init</span>(lp)
   <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(samples) - <span class="n">1</span>
       state = <span class="f">filter_next</span>(state, samples[i])
-      <span class="f">print</span>(state.y)         <span class="c"># this sample's filtered output, right away</span>
+      <span class="f">print</span>(state.y)         <span class="c"># this sample's filtered output, right away</span>
   <span class="k">end</span> <span class="k">for</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>0
@@ -356,8 +356,8 @@ notch = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">
 <h2 id="s51">2. Matrices: the linear-algebra floor</h2>
 <p>Qu treats <code>matmul</code>, <code>dot</code>, <code>norm</code>, <code>inv</code>, <code>pinv</code>, transpose, and matrix power as core language features, not an optional package — see spec §23.</p>
 <div class="example hasout"><pre class="hl"><code>a = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>]
-<span class="f">print</span>(<span class="s">"dot(a,a) = {dot(a,a)}"</span>)   <span class="c"># 9</span>
-<span class="f">print</span>(<span class="s">"norm(a) = {norm(a)}"</span>)     <span class="c"># 3</span>
+<span class="f">print</span>(<span class="s">"dot(a,a) = {dot(a,a)}"</span>)   <span class="c"># 9</span>
+<span class="f">print</span>(<span class="s">"norm(a) = {norm(a)}"</span>)     <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>dot(a,a) = 9
 norm(a) = 3</pre></div></div>
@@ -377,7 +377,7 @@ P = <span class="f">pinv</span>(tall)
 <p>Matrix left-division <code>A \ b</code> solves <code>A*x = b</code> for <code>x</code> — exact for a square non-singular <code>A</code>, least-squares-best for an overdetermined (tall) one:</p>
 <div class="example"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">7</span>; <span class="n">2</span>, <span class="n">6</span>]
 b = [<span class="n">1</span>; <span class="n">1</span>]
-x = A \ b                              <span class="c"># same result as inv(A) * b here</span>
+x = A \ b                              <span class="c"># same result as inv(A) * b here</span>
 </code></pre>
 </div>
 <p><code>chol(A)</code> is the Cholesky factor <code>L</code> of a symmetric positive-definite <code>A</code> (<code>A = L * L^T</code>, <code>L</code> lower-triangular) — the standard way to sample correlated Gaussians or update a covariance matrix, and cheaper than <code>inv</code> when it applies:</p>
@@ -390,15 +390,15 @@ L = <span class="f">chol</span>(A)
 <p><code>chol</code> also unlocks <code>mvnpdf(x, mu, Sigma)</code>, the multivariate Gaussian density — <code>x</code> is either one point (a plain vector, same dimension as <code>mu</code>) or a matrix whose rows are points, <code>mu</code> is the mean vector, <code>Sigma</code> the <code>(k,k)</code> covariance:</p>
 <div class="example"><pre class="hl"><code>mu = [<span class="n">0</span>, <span class="n">0</span>]
 Sigma = [<span class="n">4</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">9</span>]
-p = <span class="f">mvnpdf</span>([<span class="n">2</span>, <span class="n">3</span>], mu, Sigma)          <span class="c"># density at one point</span>
-ps = <span class="f">mvnpdf</span>([<span class="n">0</span>,<span class="n">0</span>; <span class="n">2</span>,<span class="n">3</span>; -<span class="n">2</span>,-<span class="n">3</span>], mu, Sigma)  <span class="c"># one density per row</span>
+p = <span class="f">mvnpdf</span>([<span class="n">2</span>, <span class="n">3</span>], mu, Sigma)          <span class="c"># density at one point</span>
+ps = <span class="f">mvnpdf</span>([<span class="n">0</span>,<span class="n">0</span>; <span class="n">2</span>,<span class="n">3</span>; -<span class="n">2</span>,-<span class="n">3</span>], mu, Sigma)  <span class="c"># one density per row</span>
 </code></pre>
 </div>
 <p><code>normpdf(x, mu, sigma)</code> is the univariate case (<code>sigma</code> is the standard deviation, matching <code>normal</code>/<code>randn</code>'s own parameterization) and broadcasts over a vector <code>x</code> the same way every elemental-math builtin does.</p>
 <p><strong></strong><code>det</code>/<code>rank</code>/<code>svd</code>/<code>qr</code>/<code>lu</code>/<code>eig</code><strong> round out the matrix decompositions, all via </strong><code>nalgebra</code>'s own implementations (the same dependency <code>chol</code>/<code>pinv</code> already build on):</p>
 <div class="example hasout"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">7</span>; <span class="n">2</span>, <span class="n">6</span>]
-<span class="f">print</span>(<span class="s">"det(A) = {det(A)}"</span>)     <span class="c"># 10</span>
-<span class="f">print</span>(<span class="s">"rank(A) = {rank(A)}"</span>)   <span class="c"># 2</span>
+<span class="f">print</span>(<span class="s">"det(A) = {det(A)}"</span>)     <span class="c"># 10</span>
+<span class="f">print</span>(<span class="s">"rank(A) = {rank(A)}"</span>)   <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>det(A) = 10
 rank(A) = 2</pre></div></div>
@@ -422,10 +422,10 @@ e = <span class="f">eig</span>(sym)
 <span class="f">print</span>(<span class="s">"eigenvalues = {e.values}"</span>)
 <span class="f">print</span>(<span class="s">"eigenvectors = {e.vectors}"</span>)
 
-rot = [<span class="n">0</span>, -<span class="n">1</span>; <span class="n">1</span>, <span class="n">0</span>]     <span class="c"># a rotation-like matrix: eigenvalues +-i</span>
+rot = [<span class="n">0</span>, -<span class="n">1</span>; <span class="n">1</span>, <span class="n">0</span>]     <span class="c"># a rotation-like matrix: eigenvalues +-i</span>
 er = <span class="f">eig</span>(rot)
 <span class="f">print</span>(<span class="s">"complex eigenvalues = {er.values}"</span>)
-<span class="f">print</span>(<span class="s">"eigenvectors = {er.vectors}"</span>)   <span class="c"># none: rot isn't symmetric</span>
+<span class="f">print</span>(<span class="s">"eigenvectors = {er.vectors}"</span>)   <span class="c"># none: rot isn't symmetric</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>eigenvalues = [2, 3]
 eigenvectors = [1, 0; 0, 1]
@@ -455,12 +455,12 @@ bins = [<span class="n">2</span>, <span class="n">5</span>, <span class="n">11</
 f = bins * (Fs / N)
 t = <span class="n">0</span> <span class="k">to</span> (N - <span class="n">1</span>) / Fs <span class="k">step</span> <span class="n">1</span>/Fs
 
-f <span class="k">as</span> <span class="f">vector</span>(K, <span class="n">1</span>)      <span class="c"># frequency column (K,1)</span>
-t <span class="k">as</span> <span class="f">vector</span>(<span class="n">1</span>, N)      <span class="c"># time row        (1,N)</span>
+f <span class="k">as</span> <span class="f">vector</span>(K, <span class="n">1</span>)      <span class="c"># frequency column (K,1)</span>
+t <span class="k">as</span> <span class="f">vector</span>(<span class="n">1</span>, N)      <span class="c"># time row        (1,N)</span>
 
-phase = <span class="n">2</span> * pi * f * t             <span class="c"># (K,1)*(1,N) -&gt; (K,N), one row per tone</span>
-A = <span class="f">ones</span>(K, <span class="n">1</span>) / <span class="f">sqrt</span>(K)           <span class="c"># unit-RMS amplitude per tone</span>
-x = <span class="f">sum</span>(A .* <span class="f">cos</span>(phase), <span class="a">axis</span>=<span class="n">0</span>)   <span class="c"># sum the tones down the rows</span>
+phase = <span class="n">2</span> * pi * f * t             <span class="c"># (K,1)*(1,N) -&gt; (K,N), one row per tone</span>
+A = <span class="f">ones</span>(K, <span class="n">1</span>) / <span class="f">sqrt</span>(K)           <span class="c"># unit-RMS amplitude per tone</span>
+x = <span class="f">sum</span>(A .* <span class="f">cos</span>(phase), <span class="a">axis</span>=<span class="n">0</span>)   <span class="c"># sum the tones down the rows</span>
 </code></pre>
 </div>
 <p>This is the same shape discipline as NumPy broadcasting (<code>f[:, None] * t[None, :]</code>), spelled with explicit orientation contracts instead of <code>None</code>-indexing tricks.</p>
@@ -470,25 +470,25 @@ x = <span class="f">sum</span>(A .* <span class="f">cos</span>(phase), <span cla
 </div>
 <p>Leaving <code>phases</code> unset uses <strong>Schroeder's phase formula</strong> (<code>phi_k = -k(k-1)*pi/K</code>) — a well-known deterministic choice that keeps crest factor low without the iterative optimization §5 covers, a good default test signal before reaching for the real optimizer.</p>
 <p>The rest of the signal-generation family, all returning a <code>Signal</code> (so <code>x.Fs</code> survives, same convention as <code>signal(...)</code>):</p>
-<div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
-c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
+c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
 lc = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>, <span class="a">method</span>=<span class="s">"logarithmic"</span>)
-sq = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">1000</span>, <span class="a">duty</span>=<span class="n">0.3</span>)    <span class="c"># bipolar (+-1) pulse train</span>
-modulator = <span class="n">0.5</span> + <span class="n">0.4</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">48000</span>)   <span class="c"># slow sine, 0..1</span>
-p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span class="n">48000</span>)           <span class="c"># natural-sampling PWM against</span>
-                                           <span class="c"># a triangle carrier (duty</span>
-                                           <span class="c"># follows the modulator's value)</span>
+sq = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">1000</span>, <span class="a">duty</span>=<span class="n">0.3</span>)    <span class="c"># bipolar (+-1) pulse train</span>
+modulator = <span class="n">0.5</span> + <span class="n">0.4</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">48000</span>)   <span class="c"># slow sine, 0..1</span>
+p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span class="n">48000</span>)           <span class="c"># natural-sampling PWM against</span>
+                                           <span class="c"># a triangle carrier (duty</span>
+                                           <span class="c"># follows the modulator's value)</span>
 </code></pre>
 </div>
 <p><code>impulse(n, [index=], [amplitude=])</code> is the one exception — it returns a plain <code>Vec</code> (a Kronecker delta doesn't inherently need a sample rate to mean something; wrap it in <code>signal(impulse(n), fs)</code> if you need one).</p>
 <p><strong>Binarized excitation signals</strong> compose from the pieces above with <code>|&gt;</code>, rather than needing dedicated builtins — <code>sign</code> (already real, elementwise ±1) and the new <code>sigma_delta</code> (a first-order noise-shaping 1-bit quantizer, better signal fidelity at the cost of a higher switching rate — the standard tradeoff in the literature) are both general DSP primitives, not signal-specific ones:</p>
 <div class="example"><pre class="hl"><code>signum_chirp = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">4800</span>) |&gt; sign
 
-<span class="c"># DIBS (Discrete-Interval Binary Sequence): a multisine tuned to</span>
-<span class="c"># concentrate power at chosen frequencies, then binarized</span>
+<span class="c"># DIBS (Discrete-Interval Binary Sequence): a multisine tuned to</span>
+<span class="c"># concentrate power at chosen frequencies, then binarized</span>
 excitation = <span class="f">multisine</span>([<span class="n">50</span>, <span class="n">150</span>, <span class="n">400</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>], <span class="n">1000</span>, <span class="n">4000</span>)
-dibs_signum = excitation |&gt; sign            <span class="c"># simple thresholding</span>
-dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fidelity, more switching</span>
+dibs_signum = excitation |&gt; sign            <span class="c"># simple thresholding</span>
+dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fidelity, more switching</span>
 </code></pre>
 </div>
 <h2 id="s209">5. Smooth maxima: logsumexp, smoothmax, softmax</h2>
@@ -497,9 +497,9 @@ dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fideli
 
 xs = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]
 <span class="f">print</span>(<span class="s">"hard max = {max(xs)}"</span>)
-<span class="f">print</span>(<span class="s">"logsumexp = {logsumexp(xs):.4f}"</span>)       <span class="c"># &gt;= hard max, a proven upper bound</span>
-<span class="f">print</span>(<span class="s">"smoothmax b=50 = {smoothmax(xs, 50):.4f}"</span>)  <span class="c"># -&gt; hard max as beta grows</span>
-<span class="f">print</span>(<span class="s">"softmax = {softmax(xs)}"</span>)                <span class="c"># the gradient of logsumexp</span>
+<span class="f">print</span>(<span class="s">"logsumexp = {logsumexp(xs):.4f}"</span>)       <span class="c"># &gt;= hard max, a proven upper bound</span>
+<span class="f">print</span>(<span class="s">"smoothmax b=50 = {smoothmax(xs, 50):.4f}"</span>)  <span class="c"># -&gt; hard max as beta grows</span>
+<span class="f">print</span>(<span class="s">"softmax = {softmax(xs)}"</span>)                <span class="c"># the gradient of logsumexp</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>hard max = 3
 logsumexp = 3.4402
@@ -513,8 +513,8 @@ softmax = [0.032059, 0.087144, 0.236883, 0.643914]
 <p><code>logsumexp(x) = (1/beta) * log(sum(exp(beta*x)))</code> is a smooth, convex upper bound on <code>max(x)</code>, with an explicit, tight error bound of <code>log(n)/beta</code>. <code>softmax</code> is its gradient — a probability distribution over the input that concentrates on the largest elements as <code>beta</code> grows.</p>
 <h3>5.1. Hoist what does not depend on the variable</h3>
 <p>A <code>:=</code> function called inside an optimizer loop usually mixes two kinds of work: the part that changes with its parameter, and the part that does not. Only the first has to be inside.</p>
-<div class="example"><pre class="hl"><code><span class="c"># `grid` does not depend on `p`, so building it per call is waste.</span>
-grid   = <span class="f">outer</span>(f, t)            <span class="c"># K x N, built ONCE</span>
+<div class="example"><pre class="hl"><code><span class="c"># `grid` does not depend on `p`, so building it per call is waste.</span>
+grid   = <span class="f">outer</span>(f, t)            <span class="c"># K x N, built ONCE</span>
 <span class="f">shape</span>(p) := <span class="f">sum</span>(A .* <span class="f">cos</span>(grid + p), <span class="a">axis</span> = <span class="n">0</span>)
 </code></pre>
 </div>
@@ -539,12 +539,12 @@ x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">80</s
 </ul>
 <h2 id="s348">7. Random distributions</h2>
 <p><code>rand</code>/<code>randn</code> (uniform-on-[0,1) and standard-normal) were already used above for synthetic noise. The rest of the RNG family follows the same two conventions: <strong>distribution parameters come first, size after</strong> (<code>rows</code>, then <code>cols</code>, both defaulting to <code>1</code>), and an explicit <code>seed=</code> gives a fresh, reproducible local stream instead of advancing the shared one:</p>
-<div class="example"><pre class="hl"><code>u = <span class="f">uniform</span>(<span class="n">10</span>, <span class="n">20</span>, <span class="n">5</span>)          <span class="c"># 5 draws, continuous uniform on [10, 20)</span>
-g = <span class="f">normal</span>(<span class="n">5</span>, <span class="n">2</span>, <span class="n">1000</span>, <span class="a">seed</span>=<span class="n">1</span>)  <span class="c"># 1000 draws, mean 5, std 2 — randn is mu=0/sigma=1</span>
-d = <span class="f">randi</span>(<span class="n">1</span>, <span class="n">6</span>, <span class="n">10</span>)             <span class="c"># 10 dice rolls, inclusive both ends</span>
-k = <span class="f">poisson</span>(<span class="n">4</span>, <span class="n">500</span>)             <span class="c"># 500 draws from Poisson(lambda=4)</span>
-t = <span class="f">exponential</span>(<span class="n">2</span>, <span class="n">500</span>)         <span class="c"># 500 draws, rate=2 (mean = 1/rate = 0.5)</span>
-b = <span class="f">binomial</span>(<span class="n">20</span>, <span class="n">0.3</span>, <span class="n">500</span>)      <span class="c"># 500 draws, 20 trials at p=0.3 each</span>
+<div class="example"><pre class="hl"><code>u = <span class="f">uniform</span>(<span class="n">10</span>, <span class="n">20</span>, <span class="n">5</span>)          <span class="c"># 5 draws, continuous uniform on [10, 20)</span>
+g = <span class="f">normal</span>(<span class="n">5</span>, <span class="n">2</span>, <span class="n">1000</span>, <span class="a">seed</span>=<span class="n">1</span>)  <span class="c"># 1000 draws, mean 5, std 2 — randn is mu=0/sigma=1</span>
+d = <span class="f">randi</span>(<span class="n">1</span>, <span class="n">6</span>, <span class="n">10</span>)             <span class="c"># 10 dice rolls, inclusive both ends</span>
+k = <span class="f">poisson</span>(<span class="n">4</span>, <span class="n">500</span>)             <span class="c"># 500 draws from Poisson(lambda=4)</span>
+t = <span class="f">exponential</span>(<span class="n">2</span>, <span class="n">500</span>)         <span class="c"># 500 draws, rate=2 (mean = 1/rate = 0.5)</span>
+b = <span class="f">binomial</span>(<span class="n">20</span>, <span class="n">0.3</span>, <span class="n">500</span>)      <span class="c"># 500 draws, 20 trials at p=0.3 each</span>
 </code></pre>
 </div>
 <p>A few things worth knowing:</p>
@@ -556,36 +556,36 @@ b = <span class="f">binomial</span>(<span class="n">20</span>, <span class="n">0
 </ul>
 <p><code>chisquare(k, ...)</code> rounds out the sampling side — <code>k</code> degrees of freedom, constructed directly as the sum of <code>k</code> squared standard-normal draws:</p>
 <div class="example hasout"><pre class="hl"><code>x = <span class="f">chisquare</span>(<span class="n">4</span>, <span class="n">1000</span>, <span class="a">seed</span>=<span class="n">1</span>)
-<span class="f">print</span>(<span class="s">"sample mean: {mean(x)}"</span>)   <span class="c"># converges to k=4, the distribution's own mean</span>
+<span class="f">print</span>(<span class="s">"sample mean: {mean(x)}"</span>)   <span class="c"># converges to k=4, the distribution's own mean</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sample mean: 4.108075</pre></div></div>
 <p><code>chi2pdf(x, k)</code>/<code>chi2cdf(x, k)</code> are the density and cumulative distribution — goodness-of-fit tests and confidence regions read off <code>chi2cdf</code>, e.g. the familiar <code>p = 0.05</code> critical value for 1 degree of freedom:</p>
-<div class="example"><pre class="hl"><code>p = <span class="f">chi2cdf</span>(<span class="n">3.841459</span>, <span class="n">1</span>)   <span class="c"># 0.95 -- the textbook stats-table value</span>
+<div class="example"><pre class="hl"><code>p = <span class="f">chi2cdf</span>(<span class="n">3.841459</span>, <span class="n">1</span>)   <span class="c"># 0.95 -- the textbook stats-table value</span>
 </code></pre>
 </div>
 <p>Density/CDF evaluation is a separate feature from *sampling* — <code>mvnpdf</code>/ <code>normpdf</code> (§2, alongside <code>chol</code>) are the Gaussian-family equivalents; no Poisson/exponential/binomial PDF or CDF exists yet.</p>
 <h2 id="s391">8. Estimation theory: Kalman, extended/unscented Kalman, and particle filters</h2>
 <p>Every filter below is built from the same three verbs — <code>predict</code>, <code>update</code>, <code>estimate</code> — called as <code>state.predict(...)</code>/<code>state.update(...)</code>/ <code>state.estimate()</code>, the same <code>recv.method(args)</code> sugar every fitted model in this language already uses (<code>model.predict(X)</code>, <code>model.score(X)</code>). There is no separate <code>kalman_predict</code>/<code>ekf_update</code>/<code>particle_filter_...</code> family of names: <code>predict</code>/<code>update</code> dispatch on the state's own kind (and, for the Kalman family, on whether the second argument is a matrix or a function name), so the same two calls work whether the filter underneath is linear, extended, or unscented. Each call returns a *new* state rather than mutating one in place — the same idiom <code>filter_init</code>/<code>filter_next</code> (§1) already use, since Qu has no mutable-iterator-object primitive.</p>
 <p><strong>The linear Kalman filter</strong> — exact for a linear system with Gaussian noise: <code>x' = F*x + noise</code>, measurement <code>z = H*x + noise</code>. <code>kalman_init(x0, P0)</code> sets the initial estimate and its covariance; <code>predict(F, Q)</code> is the time update, <code>update(H, z, R)</code> is the measurement update:</p>
-<div class="example hasout"><pre class="hl"><code>s = <span class="f">kalman_init</span>([<span class="n">0</span>], [<span class="n">10</span>])       <span class="c"># 1-D state, initial uncertainty 10</span>
+<div class="example hasout"><pre class="hl"><code>s = <span class="f">kalman_init</span>([<span class="n">0</span>], [<span class="n">10</span>])       <span class="c"># 1-D state, initial uncertainty 10</span>
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">8</span>
-    s = s.<span class="f">predict</span>([<span class="n">1</span>], [<span class="n">0.01</span>])   <span class="c"># static state: F=1, small process noise Q</span>
-    s = s.<span class="f">update</span>([<span class="n">1</span>], [<span class="n">2</span>], [<span class="n">1</span>])  <span class="c"># repeatedly measuring z=2, H=1, R=1</span>
+    s = s.<span class="f">predict</span>([<span class="n">1</span>], [<span class="n">0.01</span>])   <span class="c"># static state: F=1, small process noise Q</span>
+    s = s.<span class="f">update</span>([<span class="n">1</span>], [<span class="n">2</span>], [<span class="n">1</span>])  <span class="c"># repeatedly measuring z=2, H=1, R=1</span>
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"x = {s.x}, P = {s.P}"</span>)   <span class="c"># x converges toward 2, P shrinks as evidence accumulates</span>
+<span class="f">print</span>(<span class="s">"x = {s.x}, P = {s.P}"</span>)   <span class="c"># x converges toward 2, P shrinks as evidence accumulates</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>x = [1.977787], P = [0.144572]</pre></div></div>
 <p><strong>The extended Kalman filter (EKF)</strong> — for a *nonlinear* <code>process_fn</code>/ <code>observation_fn</code>, still with (approximately) Gaussian noise: the function itself is evaluated exactly, only its Jacobian is linearized around the current estimate to propagate the covariance. Pass a function name where <code>F</code>/<code>H</code> was a matrix above — same <code>kalman_init</code> state, same <code>predict</code>/ <code>update</code> names, just a different argument type selecting the nonlinear path:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">proc</span>(x) := x                       <span class="c"># static state (nonlinear in general)</span>
-<span class="f">obs</span>(x) := [x[<span class="n">0</span>]^<span class="n">2</span>]                 <span class="c"># nonlinear observation, e.g. a squared reading</span>
-<span class="f">jac_obs</span>(x) := [<span class="n">2</span>*x[<span class="n">0</span>]]             <span class="c"># its exact Jacobian, dobs/dx</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">proc</span>(x) := x                       <span class="c"># static state (nonlinear in general)</span>
+<span class="f">obs</span>(x) := [x[<span class="n">0</span>]^<span class="n">2</span>]                 <span class="c"># nonlinear observation, e.g. a squared reading</span>
+<span class="f">jac_obs</span>(x) := [<span class="n">2</span>*x[<span class="n">0</span>]]             <span class="c"># its exact Jacobian, dobs/dx</span>
 
-s = <span class="f">kalman_init</span>([<span class="n">2</span>], [<span class="n">10</span>])         <span class="c"># initial guess x0=2, true x is 3 (z=9=3^2)</span>
+s = <span class="f">kalman_init</span>([<span class="n">2</span>], [<span class="n">10</span>])         <span class="c"># initial guess x0=2, true x is 3 (z=9=3^2)</span>
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">10</span>
     s = s.<span class="f">predict</span>(<span class="s">"proc"</span>, [<span class="n">0.001</span>])
     s = s.<span class="f">update</span>(<span class="s">"obs"</span>, [<span class="n">9</span>], [<span class="n">0.5</span>], <span class="a">jac</span>=<span class="s">"jac_obs"</span>)
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"x = {s.x}"</span>)   <span class="c"># converges toward 3</span>
+<span class="f">print</span>(<span class="s">"x = {s.x}"</span>)   <span class="c"># converges toward 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>x = [3.005003]</pre></div></div>
 <p><code>jac=</code> is optional — omit it and <code>predict</code>/<code>update</code> fall back to a central-difference approximation of the Jacobian (the same numerical fallback <code>minimize</code>/<code>curve_fit</code> use for their own derivatives), which is enough for a smooth nonlinearity like the one above; give it when the exact Jacobian is cheap to write, for less approximation error.</p>
@@ -595,21 +595,21 @@ s = <span class="f">kalman_init</span>([<span class="n">2</span>], [<span class=
     s = s.<span class="f">predict</span>(<span class="s">"proc"</span>, [<span class="n">0.001</span>], <span class="a">method</span>=<span class="s">"ukf"</span>)
     s = s.<span class="f">update</span>(<span class="s">"obs"</span>, [<span class="n">9</span>], [<span class="n">0.5</span>], <span class="a">method</span>=<span class="s">"ukf"</span>)
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"x = {s.x}"</span>)   <span class="c"># converges toward 3, same as the EKF version above</span>
+<span class="f">print</span>(<span class="s">"x = {s.x}"</span>)   <span class="c"># converges toward 3, same as the EKF version above</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>x = [2.994821]</pre></div></div>
 <p><code>method="ukf"</code> takes its own optional <code>alpha=</code>/<code>beta=</code>/<code>kappa=</code> (defaults <code>1e-3</code>/<code>2.0</code>/<code>0.0</code>, the standard scaled-sigma-point parameters) instead of <code>jac=</code> — giving both together is a clear error, since the unscented filter never linearizes anything. For a genuinely *linear* <code>process_fn</code>/ <code>observation_fn</code>, UKF and the plain linear Kalman filter agree exactly: propagating sigma points through a linear map and recombining reproduces <code>F*x</code>/<code>F*P*F^T</code> to floating-point precision, the standard sanity check that sigma points are a generalization of the linear math, not an approximation of it.</p>
 <p><strong>The particle filter</strong> — for everything none of the three above can handle: strongly nonlinear models, non-Gaussian noise, multimodal beliefs. Instead of tracking a mean and covariance analytically, it represents the belief as a weighted set of sample states ("particles"). <code>process_fn</code>/<code>likelihood_fn</code> are ordinary user-defined Qu functions — the same "by name" convention <code>minimize</code>/<code>curve_fit</code> use — since a particle filter has no closed form to fall back to. <code>predict</code>/<code>update</code> dispatch to it the same way, by the state's own kind; <code>estimate()</code> (the particle filter's own third verb — the linear/EKF/UKF states don't need it, since their point estimate is just <code>state.x</code>) reads off the weighted-mean point estimate:</p>
-<div class="example"><pre class="hl"><code><span class="f">process</span>(p) := p + <span class="n">0.05</span>*<span class="f">randn</span>()                       <span class="c"># process_fn injects its</span>
-                                                        <span class="c"># own noise, like monte_carlo</span>
-<span class="f">likelihood</span>(p, z) := <span class="f">exp</span>(-(p[<span class="n">0</span>]-z[<span class="n">0</span>])^<span class="n">2</span> / (<span class="n">2</span>*<span class="n">0.25</span>))    <span class="c"># Gaussian likelihood, sigma=0.5</span>
+<div class="example"><pre class="hl"><code><span class="f">process</span>(p) := p + <span class="n">0.05</span>*<span class="f">randn</span>()                       <span class="c"># process_fn injects its</span>
+                                                        <span class="c"># own noise, like monte_carlo</span>
+<span class="f">likelihood</span>(p, z) := <span class="f">exp</span>(-(p[<span class="n">0</span>]-z[<span class="n">0</span>])^<span class="n">2</span> / (<span class="n">2</span>*<span class="n">0.25</span>))    <span class="c"># Gaussian likelihood, sigma=0.5</span>
 
-pf = <span class="f">particle_filter_init</span>([<span class="n">0</span>], <span class="n">200</span>, <span class="a">spread</span>=<span class="n">2.0</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># 200 particles around x0=0</span>
+pf = <span class="f">particle_filter_init</span>([<span class="n">0</span>], <span class="n">200</span>, <span class="a">spread</span>=<span class="n">2.0</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># 200 particles around x0=0</span>
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">10</span>
     pf = pf.<span class="f">predict</span>(<span class="s">"process"</span>)
-    pf = pf.<span class="f">update</span>(<span class="s">"likelihood"</span>, [<span class="n">2</span>])    <span class="c"># repeatedly measuring z=2</span>
+    pf = pf.<span class="f">update</span>(<span class="s">"likelihood"</span>, [<span class="n">2</span>])    <span class="c"># repeatedly measuring z=2</span>
 <span class="k">end</span> <span class="k">for</span>
-est = pf.<span class="f">estimate</span>()   <span class="c"># weighted-mean point estimate, converges toward 2</span>
+est = pf.<span class="f">estimate</span>()   <span class="c"># weighted-mean point estimate, converges toward 2</span>
 </code></pre>
 </div>
 <p><code>update</code> reweights every particle by <code>likelihood_fn</code>, renormalizes, then automatically resamples (systematic resampling) once the effective sample size drops below <code>resample_threshold * n</code> (default <code>0.5</code>) — the standard guard against *degeneracy*, where almost all weight collapses onto a handful of particles after a few steps. The returned state's <code>neff</code> field is that effective sample size (before any resampling), and <code>resampled</code> says whether this call triggered it.</p>
@@ -617,21 +617,21 @@ est = pf.<span class="f">estimate</span>()   <span class="c"># weighted-mean poi
 <p>Every optimization builtin below takes the target as a <strong>function name</strong> (a string), the same "by name" convention <code>pmap</code>/<code>spawn</code> already use — only a function *you defined* can be the target, not a builtin.</p>
 <p><strong>Root-finding</strong> — two algorithms with different tradeoffs:</p>
 <div class="example"><pre class="hl"><code><span class="f">f</span>(x) := x^<span class="n">2</span> - <span class="n">2</span>
-root = <span class="f">fzero</span>(<span class="s">"f"</span>, <span class="n">0</span>, <span class="n">2</span>)          <span class="c"># Brent's method: needs a bracket</span>
-                                   <span class="c"># [a,b] where f changes sign, always</span>
-                                   <span class="c"># converges, no derivative needed</span>
+root = <span class="f">fzero</span>(<span class="s">"f"</span>, <span class="n">0</span>, <span class="n">2</span>)          <span class="c"># Brent's method: needs a bracket</span>
+                                   <span class="c"># [a,b] where f changes sign, always</span>
+                                   <span class="c"># converges, no derivative needed</span>
 
 <span class="f">fprime</span>(x) := <span class="n">2</span>*x
-root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s">"fprime"</span>, <span class="n">1.0</span>)  <span class="c"># Newton's method: fast (quadratic</span>
-                                      <span class="c"># convergence) when it works, but</span>
-                                      <span class="c"># needs a derivative and can diverge</span>
+root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s">"fprime"</span>, <span class="n">1.0</span>)  <span class="c"># Newton's method: fast (quadratic</span>
+                                      <span class="c"># convergence) when it works, but</span>
+                                      <span class="c"># needs a derivative and can diverge</span>
 </code></pre>
 </div>
 <p><strong>Nonlinear curve fitting</strong> — <code>curve_fit(model, xdata, ydata, p0)</code> finds the parameters minimizing <code>sum((model(x, params) - y)^2)</code> via Levenberg-Marquardt (damped Gauss-Newton), with a numerically-computed Jacobian (Qu has no automatic differentiation):</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">model</span>(x, p) := p[<span class="n">0</span>] * <span class="f">exp</span>(-p[<span class="n">1</span>] * x)
 xdata = <span class="n">0</span> <span class="k">to</span> <span class="n">9</span>
-ydata = <span class="n">2.0</span> * <span class="f">exp</span>(-<span class="n">0.3</span> * xdata)    <span class="c"># noise-free data from a = 2, b = 0.3</span>
-fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, ydata, [<span class="n">1</span>, <span class="n">1</span>])   <span class="c"># initial guess [1, 1]</span>
+ydata = <span class="n">2.0</span> * <span class="f">exp</span>(-<span class="n">0.3</span> * xdata)    <span class="c"># noise-free data from a = 2, b = 0.3</span>
+fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, ydata, [<span class="n">1</span>, <span class="n">1</span>])   <span class="c"># initial guess [1, 1]</span>
 <span class="f">print</span>(<span class="s">"a = {fit.params[0]}, b = {fit.params[1]}, cost = {fit.cost}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a = 2, b = 0.3, cost = 9.020498e-26</pre></div></div>
@@ -643,17 +643,17 @@ m = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class=
 <div class="out"><span class="lbl">output</span><pre>minimum at [3, -2], value 2.029121e-19</pre></div></div>
 <p>If you can write the gradient by hand, pass it as <code>grad=</code> — a function <code>params -&gt; gradient vector</code>, the same shape as <code>f</code> itself. An analytical gradient is both cheaper (one function call per step instead of <code>2n</code>, one per parameter in each direction) and exact, where finite differences are only ever an approximation:</p>
 <div class="example"><pre class="hl"><code><span class="f">bowl_grad</span>(p) := [<span class="n">2</span>*(p[<span class="n">0</span>]-<span class="n">3</span>), <span class="n">2</span>*(p[<span class="n">1</span>]+<span class="n">2</span>)]
-m2 = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>], <span class="a">grad</span>=<span class="s">"bowl_grad"</span>)   <span class="c"># same minimum, fewer</span>
-                                                    <span class="c"># evaluations per step</span>
+m2 = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>], <span class="a">grad</span>=<span class="s">"bowl_grad"</span>)   <span class="c"># same minimum, fewer</span>
+                                                    <span class="c"># evaluations per step</span>
 </code></pre>
 </div>
 <p><code>minimize</code> only finds the *local* minimum nearest its starting point. <strong></strong><code>basin_hopping(f, x0, [grad=], [n_iter=], [step_size=], [temperature=], [seed=])</code><strong> adds a global search on top: it repeatedly perturbs the current point with random noise and re-runs </strong><code>minimize</code> from there, accepting a worse local minimum with Metropolis probability <code>exp(-(new-old)/temperature)</code> instead of always rejecting it — letting the search escape the first local minimum it lands in. <code>grad=</code>, same convention as <code>minimize</code>, is forwarded to every one of its local searches:</p>
-<div class="example"><pre class="hl"><code><span class="f">wavy</span>(p) := -<span class="n">0.5</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]+<span class="n">2</span>)^<span class="n">2</span>) - <span class="n">2</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span>/<span class="n">2</span>)  <span class="c"># shallow local</span>
-                                                            <span class="c"># min at -2,</span>
-                                                            <span class="c"># deeper global</span>
-                                                            <span class="c"># min at 3</span>
-stuck = <span class="f">minimize</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>])            <span class="c"># stays at the shallow one</span>
-found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>], <span class="a">n_iter</span>=<span class="n">60</span>, <span class="a">step_size</span>=<span class="n">3</span>)  <span class="c"># finds the deep one</span>
+<div class="example"><pre class="hl"><code><span class="f">wavy</span>(p) := -<span class="n">0.5</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]+<span class="n">2</span>)^<span class="n">2</span>) - <span class="n">2</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span>/<span class="n">2</span>)  <span class="c"># shallow local</span>
+                                                            <span class="c"># min at -2,</span>
+                                                            <span class="c"># deeper global</span>
+                                                            <span class="c"># min at 3</span>
+stuck = <span class="f">minimize</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>])            <span class="c"># stays at the shallow one</span>
+found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>], <span class="a">n_iter</span>=<span class="n">60</span>, <span class="a">step_size</span>=<span class="n">3</span>)  <span class="c"># finds the deep one</span>
 </code></pre>
 </div>
 <p><strong>Monte Carlo simulation</strong> — <code>monte_carlo(f, n, [seed=])</code> calls a zero-argument function (typically one that draws its own randomness via <code>randn</code>/<code>rand</code>) <code>n</code> times and collects every result:</p>

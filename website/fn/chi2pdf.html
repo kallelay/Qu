@@ -83,8 +83,8 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)                             <span class="c"># reseed the shared stream</span>
-u = <span class="f">rand</span>(<span class="n">3</span>, <span class="a">seed</span> = <span class="n">1</span>)                <span class="c"># an explicit seed still wins</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)                             <span class="c"># reseed the shared stream</span>
+u = <span class="f">rand</span>(<span class="n">3</span>, <span class="a">seed</span> = <span class="n">1</span>)                <span class="c"># an explicit seed still wins</span>
 <span class="f">print</span>(<span class="s">"rand draws: {round(u, 3)}"</span>)
 <span class="f">print</span>(<span class="s">"chi2pdf(2, 3):  {round(chi2pdf(2, 3), 4)}"</span>)
 <span class="f">print</span>(<span class="s">"normpdf(0):     {round(normpdf(0), 4)}"</span>)

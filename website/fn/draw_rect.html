@@ -78,9 +78,9 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = draw_rect(img, x, y, width, height, color=, [thickness=1], [filled=false])</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> is an <code>Image</code>.</span></div>
 <div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>x, y</code> are the top-left corner (pixel coordinates).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>x, y</code> are the top-left corner (pixel coordinates).</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>x</code> above</span></div>
 <div class="ioitem"><code>width</code> <span class="iotype">number</span><span class="iodesc"><code>width, height</code> are positive numbers.</span></div>
-<div class="ioitem"><code>height</code> <span class="iotype">number</span><span class="iodesc"><code>width, height</code> are positive numbers.</span></div>
+<div class="ioitem"><code>height</code> <span class="iotype">number</span><span class="iodesc">as for <code>width</code> above</span></div>
 <div class="ioitem"><code>color</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>thickness</code> <span class="iotype">optional (default <code>1</code>)</span><span class="iodesc"><code>filled=false</code> (default) strokes the four edges with the given <code>thickness</code>.</span></div>
 <div class="ioitem"><code>filled</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><code>filled=true</code> paints the whole interior (<code>thickness</code> is ignored — a fill has no stroke width).</span></div>
@@ -95,7 +95,7 @@ img = <span class="f">draw_rect</span>(img, <span class="n">20</span>, <span cla
 img = <span class="f">draw_circle</span>(img, <span class="n">150</span>, <span class="n">100</span>, <span class="n">30</span>, <span class="a">color</span>=<span class="s">"magenta"</span>, <span class="a">filled</span>=<span class="k">true</span>)
 img = <span class="f">draw_arrow</span>(img, <span class="n">200</span>, <span class="n">150</span>, <span class="n">260</span>, <span class="n">180</span>, <span class="a">color</span>=<span class="s">"white"</span>, <span class="a">head_size</span>=<span class="n">12</span>)
 
-<span class="c"># A 100 px bar labeled "50 um" when pixel_size = 0.5 um/px.</span>
+<span class="c"># A 100 px bar labeled "50 um" when pixel_size = 0.5 um/px.</span>
 img = <span class="f">draw_scale_bar</span>(img, <span class="n">50</span>, <span class="a">pixel_size</span>=<span class="n">0.5</span>, <span class="a">unit</span>=<span class="s">"um"</span>, <span class="a">position</span>=<span class="s">"bottom-right"</span>, <span class="a">color</span>=<span class="s">"white"</span>)
 <span class="f">save_image</span>(<span class="s">"/tmp/annotated.bmp"</span>, img)
 </code></pre>

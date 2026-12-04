@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = imnoise(img, type, [mean=0.0], [sigma=0.05], [density=0.05], [seed=])</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> is an <code>Image</code>.</span></div>
 <div class="ioitem"><code>type</code> <span class="iotype">string</span><span class="iodesc"><code>type</code> is a required string, <code>"gaussian"</code> or <code>"salt_pepper"</code>.</span></div>
 <div class="ioitem"><code>mean</code> <span class="iotype">number, optional (default <code>0.0</code>)</span><span class="iodesc">For <code>"gaussian"</code>: <code>mean</code>/<code>sigma</code> are optional named numbers (defaults 0.0/0.05), the additive per-channel Gaussian noise's mean/standard-deviation in normalized <code>[0,1]</code> intensity units.</span></div>
-<div class="ioitem"><code>sigma</code> <span class="iotype">number, optional (default <code>0.05</code>)</span><span class="iodesc">For <code>"gaussian"</code>: <code>mean</code>/<code>sigma</code> are optional named numbers (defaults 0.0/0.05), the additive per-channel Gaussian noise's mean/standard-deviation in normalized <code>[0,1]</code> intensity units.</span></div>
+<div class="ioitem"><code>sigma</code> <span class="iotype">number, optional (default <code>0.05</code>)</span><span class="iodesc">as for <code>mean</code> above</span></div>
 <div class="ioitem"><code>density</code> <span class="iotype">number, optional (default <code>0.05</code>)</span><span class="iodesc">For <code>"salt_pepper"</code>: <code>density</code> is an optional named number (default 0.05), the fraction of <strong>pixels</strong> (not channel samples) flipped to pure black/white.</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc"><code>seed</code> is an optional named integer for reproducibility (same convention as <code>randn</code>/<code>uniform</code>).</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Image</span></div>
@@ -91,7 +91,7 @@
 img = <span class="f">image_from_matrix</span>(m)
 
 eq = <span class="f">histeq</span>(img)
-eq2 = <span class="f">imequalize</span>(img)                          <span class="c"># same result, other name</span>
+eq2 = <span class="f">imequalize</span>(img)                          <span class="c"># same result, other name</span>
 <span class="f">imshow</span>(eq)
 
 noisy_g = <span class="f">imnoise</span>(img, <span class="s">"gaussian"</span>, <span class="a">sigma</span>=<span class="n">0.05</span>, <span class="a">seed</span>=<span class="n">1</span>)

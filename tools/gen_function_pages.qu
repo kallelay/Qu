@@ -1044,7 +1044,21 @@ function input_cell(args, prose, full, fallback, formwords)
         out = out + "<div class=\"ioitem\"><code>" + esc(a.name) + "</code> "
         out = out + "<span class=\"iotype\">" + type_cell + "</span>"
         if len(about) > 0 and shared < len(args)
-            out = out + "<span class=\"iodesc\">" + md_inline(about) + "</span>"
+            # A sentence that covers a GROUP of arguments ("color / label /
+            # marker: plot styling") is said once, on the first of them;
+            # repeating it word for word on every row reads as padding.
+            first = i
+            for k in 0 to i
+                if abouts[k] == about
+                    first = k
+                    break
+                end if
+            end for
+            if shared > 1 and first < i
+                out = out + "<span class=\"iodesc\">as for <code>" + esc(args[first].name) + "</code> above</span>"
+            else
+                out = out + "<span class=\"iodesc\">" + md_inline(about) + "</span>"
+            end if
         else
             # An empty slot that looks filled is worse than a slot that
             # says it is empty -- the reader cannot tell the difference

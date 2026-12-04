@@ -77,11 +77,11 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = hum(x, fs, [freq=50], [harmonics=3], [snr=20], [amplitude=], [seed=])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector</span><span class="iodesc">Adds simulated mains pickup to <code>x</code>, a length-N signal vector, given the sample rate <code>fs</code> in Hz.</span></div>
-<div class="ioitem"><code>fs</code> <span class="iotype">vector</span><span class="iodesc">Adds simulated mains pickup to <code>x</code>, a length-N signal vector, given the sample rate <code>fs</code> in Hz.</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">vector</span><span class="iodesc">as for <code>x</code> above</span></div>
 <div class="ioitem"><code>freq</code> <span class="iotype">number, optional (default <code>50</code>)</span><span class="iodesc"><code>freq</code> (number, Hz) is the mains fundamental, default <code>50</code>.</span></div>
 <div class="ioitem"><code>harmonics</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc"><code>harmonics</code> (integer count) is how many <strong>odd</strong> harmonics to include — <code>3</code> means the 1st, 3rd and 5th, i.e.</span></div>
 <div class="ioitem"><code>snr</code> <span class="iotype">number, optional (default <code>20</code>)</span><span class="iodesc"><code>snr</code> (number, dB, default <code>20</code>) or <code>amplitude</code> (number, raw units) sets the interference level, one or the other, not both.</span></div>
-<div class="ioitem"><code>amplitude</code> <span class="iotype">number, optional</span><span class="iodesc"><code>snr</code> (number, dB, default <code>20</code>) or <code>amplitude</code> (number, raw units) sets the interference level, one or the other, not both.</span></div>
+<div class="ioitem"><code>amplitude</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>snr</code> above</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc"><code>seed</code> (integer, optional) fixes the phase/noise draw for a reproducible run.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td>Returns a length-N vector, <code>x</code> plus the interference.</td></tr>

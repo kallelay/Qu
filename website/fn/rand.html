@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = rand([rows], [cols], [seed=])</code></td><td><div class="ioitem"><code>rows</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc"><code>rows</code>/<code>cols</code> are integers, both defaulting to 1, giving the output shape (a number if both are 1, otherwise a vector or <code>(rows, cols)</code> matrix).</span></div>
-<div class="ioitem"><code>cols</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc"><code>rows</code>/<code>cols</code> are integers, both defaulting to 1, giving the output shape (a number if both are 1, otherwise a vector or <code>(rows, cols)</code> matrix).</span></div>
+<div class="ioitem"><code>cols</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc">as for <code>rows</code> above</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc">an optional integer <code>seed=</code> starts a fresh reproducible stream, otherwise the shared stream advances.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">scalar, Num, Vec, or Mat</span></div>
 </td><td>Returns a scalar <code>Num</code> when <code>rows</code> and <code>cols</code> are both 1, a <code>Vec</code> when one of them is, and a <code>(rows, cols)</code> <code>Mat</code> otherwise.</td></tr>
@@ -108,8 +108,8 @@ q2 = <span class="f">rand</span>(<span class="n">2</span>, <span class="n">2</sp
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>shape a: [3, 1]
 q == q2: [1, 1; 1, 1]</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)                             <span class="c"># reseed the shared stream</span>
-u = <span class="f">rand</span>(<span class="n">3</span>, <span class="a">seed</span> = <span class="n">1</span>)                <span class="c"># an explicit seed still wins</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)                             <span class="c"># reseed the shared stream</span>
+u = <span class="f">rand</span>(<span class="n">3</span>, <span class="a">seed</span> = <span class="n">1</span>)                <span class="c"># an explicit seed still wins</span>
 <span class="f">print</span>(<span class="s">"rand draws: {round(u, 3)}"</span>)
 <span class="f">print</span>(<span class="s">"chi2pdf(2, 3):  {round(chi2pdf(2, 3), 4)}"</span>)
 <span class="f">print</span>(<span class="s">"normpdf(0):     {round(normpdf(0), 4)}"</span>)

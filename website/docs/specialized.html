@@ -139,7 +139,7 @@
 <div class="example hasout"><pre class="hl"><code>X = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>, <span class="n">8</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">4</span>, <span class="n">2</span>)
 y = [<span class="n">3.1</span>, <span class="n">5.2</span>, <span class="n">7.1</span>, <span class="n">9.3</span>]
 
-m = <span class="f">ols_model</span>(X, y)          <span class="c"># ordinary least squares, automatic intercept</span>
+m = <span class="f">ols_model</span>(X, y)          <span class="c"># ordinary least squares, automatic intercept</span>
 <span class="f">print</span>(<span class="s">"coefficients {m.coef}"</span>)
 <span class="f">print</span>(<span class="s">"intercept    {m.intercept:.4f}"</span>)
 <span class="f">print</span>(<span class="s">"R^2          {m.score(X, y):.4f}"</span>)
@@ -148,9 +148,9 @@ m = <span class="f">ols_model</span>(X, y)          <span class="c"># ordinary l
 intercept    -3.0500
 R^2          0.9993</pre></div></div>
 <p><code>.coef</code> and <code>.intercept</code> are read-only fields, not method calls. <code>.predict</code> and <code>.score</code> take new data. The same shape holds across the family:</p>
-<div class="example hasout"><pre class="hl"><code>r = <span class="f">ridge_model</span>(X, y, <span class="n">0.1</span>)           <span class="c"># least squares with L2 regularization</span>
-k = <span class="f">kmeans_model</span>(X, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">42</span>)    <span class="c"># .predict assigns to the nearest centroid</span>
-p = <span class="f">pca_model</span>(X, <span class="n">1</span>)                  <span class="c"># .predict projects onto the fitted components</span>
+<div class="example hasout"><pre class="hl"><code>r = <span class="f">ridge_model</span>(X, y, <span class="n">0.1</span>)           <span class="c"># least squares with L2 regularization</span>
+k = <span class="f">kmeans_model</span>(X, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">42</span>)    <span class="c"># .predict assigns to the nearest centroid</span>
+p = <span class="f">pca_model</span>(X, <span class="n">1</span>)                  <span class="c"># .predict projects onto the fitted components</span>
 <span class="f">print</span>(<span class="s">"cluster of row 0: {k.predict(X)[0]}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>cluster of row 0: 1</pre></div></div>
@@ -182,9 +182,9 @@ XOR predictions (want 0, 1, 1, 0): [4.134172e-84; 1; 1; -6.676147e-84]</pre></di
 <p><code>mlp_classifier</code>, <code>simple_cnn</code> and <code>simple_rnn_classifier</code> build the common architectures in one call. <code>conv1d</code>/<code>conv2d</code>, <code>lstm_cell</code>, <code>gru_cell</code>, <code>multi_head_attention</code>, <code>transformer_block</code>, <code>layer_norm</code> and <code>dropout</code> are the pieces to assemble something else from. Activations (<code>relu</code>, <code>gelu</code>, <code>tanh</code>, <code>sigmoid</code>, <code>softmax</code>) are ordinary elementwise functions and work outside a network too.</p>
 <h2 id="s37">2. Estimation: Kalman filtering</h2>
 <p>The whole estimation family — linear Kalman, extended and unscented Kalman, particle filters — is reached through three shared verbs rather than a separate name per filter: <code>predict</code>, <code>update</code>, <code>estimate</code>. Each returns a new state rather than mutating one, so a script threads it through:</p>
-<div class="example hasout"><pre class="hl"><code>state = <span class="f">kalman_init</span>([<span class="n">0</span>], [<span class="n">1</span>])       <span class="c"># initial estimate x0, covariance P0</span>
-state = state.<span class="f">predict</span>([<span class="n">1</span>], [<span class="n">0</span>])     <span class="c"># time update: F, Q</span>
-state = state.<span class="f">update</span>([<span class="n">1</span>], [<span class="n">2</span>], [<span class="n">1</span>]) <span class="c"># measurement update: H, z, R</span>
+<div class="example hasout"><pre class="hl"><code>state = <span class="f">kalman_init</span>([<span class="n">0</span>], [<span class="n">1</span>])       <span class="c"># initial estimate x0, covariance P0</span>
+state = state.<span class="f">predict</span>([<span class="n">1</span>], [<span class="n">0</span>])     <span class="c"># time update: F, Q</span>
+state = state.<span class="f">update</span>([<span class="n">1</span>], [<span class="n">2</span>], [<span class="n">1</span>]) <span class="c"># measurement update: H, z, R</span>
 <span class="f">print</span>(<span class="s">"estimate {state.x}, covariance {state.P}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>estimate [1], covariance [0.5]</pre></div></div>
@@ -200,10 +200,10 @@ state = state.<span class="f">update</span>([<span class="n">1</span>], [<span c
 <h2 id="s87">3. Impedance spectroscopy: regularized linear Kramers-Kronig</h2>
 <p>A port of Kallel &amp; Kanoun, *Regularized linear Kramers-Kronig transform for consistency check of noisy impedance spectra with logarithmic frequency distribution*, IWIS 2021.</p>
 <p>Boukamp's Lin-KK test checks whether a measured impedance spectrum <code>Z(f)</code> is causal, linear, stable and finite by fitting a Distribution-of-Relaxation- Times model and inspecting the residual. rLKK adds Tikhonov regularization on the DRT, so the fit tolerates noisy or truncated data without assuming any particular equivalent circuit.</p>
-<div class="example hasout"><pre class="hl"><code>Z = [<span class="n">100</span> - <span class="n">20i</span>, <span class="n">80</span> - <span class="n">45i</span>, <span class="n">50</span> - <span class="n">55i</span>, <span class="n">30</span> - <span class="n">35i</span>, <span class="n">22</span> - <span class="n">12i</span>]   <span class="c"># measured impedance</span>
-freqs = [<span class="n">0.1</span>, <span class="n">1</span>, <span class="n">10</span>, <span class="n">100</span>, <span class="n">1000</span>]                          <span class="c"># Hz</span>
+<div class="example hasout"><pre class="hl"><code>Z = [<span class="n">100</span> - <span class="n">20i</span>, <span class="n">80</span> - <span class="n">45i</span>, <span class="n">50</span> - <span class="n">55i</span>, <span class="n">30</span> - <span class="n">35i</span>, <span class="n">22</span> - <span class="n">12i</span>]   <span class="c"># measured impedance</span>
+freqs = [<span class="n">0.1</span>, <span class="n">1</span>, <span class="n">10</span>, <span class="n">100</span>, <span class="n">1000</span>]                          <span class="c"># Hz</span>
 
-fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span> = <span class="n">1e-4</span>) <span class="c"># fit.z, fit.gamma</span>
+fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span> = <span class="n">1e-4</span>) <span class="c"># fit.z, fit.gamma</span>
 v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span> = <span class="n">1e-3</span>, <span class="a">threshold</span> = <span class="n">2.0</span>)
 <span class="k">if</span> v.valid
     <span class="f">print</span>(<span class="s">"consistent within {v.max_residual:.2f}%"</span>)

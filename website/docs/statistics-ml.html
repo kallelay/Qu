@@ -136,7 +136,7 @@
 <p>Every statistics, machine-learning and estimation builtin that runs today. The list is read off the interpreter's own dispatch table, so nothing here is aspirational. Plain descriptive statistics — <code>mean</code>, <code>std</code>, <code>var</code>, <code>median</code> — are in <a href="core-math.html">Core Maths</a>; this chapter starts at correlation and goes up.</p>
 <h2 id="s0">Example data</h2>
 <p>A regression problem and a held-out set. Every example below runs against these.</p>
-<div class="example"><pre class="hl"><code>X    = <span class="f">randn</span>(<span class="n">120</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">3</span>)   <span class="c"># 120 samples, 3 features</span>
+<div class="example"><pre class="hl"><code>X    = <span class="f">randn</span>(<span class="n">120</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">3</span>)   <span class="c"># 120 samples, 3 features</span>
 beta = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
 y    = X * beta + <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">120</span>, <span class="a">seed</span> = <span class="n">4</span>)
 Xnew = <span class="f">randn</span>(<span class="n">30</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
@@ -566,7 +566,7 @@ c = <span class="f">polyfit</span>(xs, noisy, <span class="n">3</span>)
 beta = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
 y    = X * beta + <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">120</span>, <span class="a">seed</span> = <span class="n">4</span>)
 c = <span class="f">ridge</span>(X, y, <span class="n">0.5</span>)
-<span class="f">print</span>(<span class="s">"ridge coef: {round(c, 3)}"</span>)   <span class="c"># close to [2.0, -1.0, 0.5]</span>
+<span class="f">print</span>(<span class="s">"ridge coef: {round(c, 3)}"</span>)   <span class="c"># close to [2.0, -1.0, 0.5]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ridge coef: [1.993, -1.002, 0.496]</pre></div></div>
 <h2 id="s100">Time series: autoregressive models</h2>
@@ -896,8 +896,8 @@ cluster 2: 41 points
 d = <span class="f">dbscan</span>(G, <span class="n">1.5</span>, <span class="n">4</span>)
 <span class="f">print</span>(<span class="s">"dbscan labels: {distinct(d)}"</span>)
 
-proj  = <span class="f">pca</span>(G, <span class="n">2</span>)                    <span class="c"># the (n, 2) projected coordinates</span>
-comps = <span class="f">pca_components</span>(G, <span class="n">2</span>)         <span class="c"># the (2, 2) loading matrix</span>
+proj  = <span class="f">pca</span>(G, <span class="n">2</span>)                    <span class="c"># the (n, 2) projected coordinates</span>
+comps = <span class="f">pca_components</span>(G, <span class="n">2</span>)         <span class="c"># the (2, 2) loading matrix</span>
 ev    = <span class="f">pca_explained_variance</span>(G, <span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"pca projected shape: {rows(proj)} x {cols(proj)}"</span>)
 <span class="f">print</span>(<span class="s">"pca components:\n{round(comps, 3)}"</span>)
@@ -917,7 +917,7 @@ tsne output rows: 12</pre></div></div>
 <h2 id="s213">The fitted-model protocol</h2>
 <p>Every estimator fits with a constructor call and returns a handle: named read-only fields, plus <code>predict</code>/<code>score</code> (and <code>update</code>/<code>estimate</code> for the filters) reached through ordinary method sugar.</p>
 <div class="example hasout"><pre class="hl"><code>m = <span class="f">ols_model</span>(X, y)
-<span class="f">print</span>(<span class="f">round</span>(m.coef, <span class="n">3</span>))            <span class="c"># a field, not a method call</span>
+<span class="f">print</span>(<span class="f">round</span>(m.coef, <span class="n">3</span>))            <span class="c"># a field, not a method call</span>
 yhat = m.<span class="f">predict</span>(Xnew)
 <span class="f">print</span>(<span class="f">round</span>(m.<span class="f">score</span>(Xnew, ynew), <span class="n">4</span>))
 </code></pre>
@@ -1151,7 +1151,7 @@ svp = <span class="f">svm_model</span>(Xx, Yx, <span class="a">kernel</span> = <
 yk = [<span class="n">10.0</span>, <span class="n">12.0</span>, <span class="n">30.0</span>, <span class="n">32.0</span>]
 knr = <span class="f">knn_model</span>(Xk, yk, <span class="n">2</span>, <span class="a">kind</span> = <span class="s">"regression"</span>)
 q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)
-<span class="f">print</span>(<span class="s">"knn_model regression predict(1.5): {knr.predict(q)}"</span>)   <span class="c"># mean of the 2 nearest y's</span>
+<span class="f">print</span>(<span class="s">"knn_model regression predict(1.5): {knr.predict(q)}"</span>)   <span class="c"># mean of the 2 nearest y's</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>knn_model regression predict(1.5): [21]</pre></div></div>
 <h4>Case: classification</h4>
@@ -1160,7 +1160,7 @@ q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matri
 ykc = [<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]
 knc = <span class="f">knn_model</span>(Xkc, ykc, <span class="n">3</span>, <span class="a">kind</span> = <span class="s">"classification"</span>)
 q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)
-<span class="f">print</span>(<span class="s">"knn_model classification predict(1.5): {knc.predict(q)}"</span>)   <span class="c"># majority vote among 3 nearest labels</span>
+<span class="f">print</span>(<span class="s">"knn_model classification predict(1.5): {knc.predict(q)}"</span>)   <span class="c"># majority vote among 3 nearest labels</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>knn_model classification predict(1.5): [0]</pre></div></div>
 <h3>The shared verbs</h3>
@@ -1250,11 +1250,11 @@ w = {wf=<span class="f">param</span>(raw.wf), uf=<span class="f">param</span>(ra
      wi=<span class="f">param</span>(raw.wi), ui=<span class="f">param</span>(raw.ui), bi=<span class="f">param</span>(raw.bi),
      wo=<span class="f">param</span>(raw.wo), uo=<span class="f">param</span>(raw.uo), bo=<span class="f">param</span>(raw.bo),
      wg=<span class="f">param</span>(raw.wg), ug=<span class="f">param</span>(raw.ug), bg=<span class="f">param</span>(raw.bg)}
-Xseq = [<span class="n">0.5</span>, -<span class="n">0.3</span>, <span class="n">0.8</span>; <span class="n">0.2</span>, <span class="n">0.4</span>, -<span class="n">0.1</span>]   <span class="c"># (input_size, seq_len)</span>
+Xseq = [<span class="n">0.5</span>, -<span class="n">0.3</span>, <span class="n">0.8</span>; <span class="n">0.2</span>, <span class="n">0.4</span>, -<span class="n">0.1</span>]   <span class="c"># (input_size, seq_len)</span>
 hs = <span class="f">lstm_forward</span>(Xseq, [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">0.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">0.0</span>], w)
 h_last = hs[<span class="f">length</span>(hs) - <span class="n">1</span>]
 loss = <span class="f">sum</span>(h_last .^ <span class="n">2</span>)
-g = <span class="f">grad</span>(loss, <span class="a">wrt</span> = w.wf)                <span class="c"># through time, on the same tape</span>
+g = <span class="f">grad</span>(loss, <span class="a">wrt</span> = w.wf)                <span class="c"># through time, on the same tape</span>
 <span class="f">print</span>(<span class="s">"loss: {round(loss, 4)}"</span>)
 <span class="f">print</span>(<span class="s">"dL/dwf: {round(g, 4)}"</span>)
 </code></pre>
@@ -1280,7 +1280,7 @@ hc = <span class="f">lstm_cell</span>(<span class="n">1.0</span>, <span class="n
 w = {wz=<span class="f">param</span>(raw.wz), uz=<span class="f">param</span>(raw.uz), bz=<span class="f">param</span>(raw.bz),
      wr=<span class="f">param</span>(raw.wr), ur=<span class="f">param</span>(raw.ur), br=<span class="f">param</span>(raw.br),
      wh=<span class="f">param</span>(raw.wh), uh=<span class="f">param</span>(raw.uh), bh=<span class="f">param</span>(raw.bh)}
-Xseq = [<span class="n">0.5</span>, -<span class="n">0.3</span>, <span class="n">0.8</span>; <span class="n">0.2</span>, <span class="n">0.4</span>, -<span class="n">0.1</span>]   <span class="c"># (input_size, seq_len)</span>
+Xseq = [<span class="n">0.5</span>, -<span class="n">0.3</span>, <span class="n">0.8</span>; <span class="n">0.2</span>, <span class="n">0.4</span>, -<span class="n">0.1</span>]   <span class="c"># (input_size, seq_len)</span>
 hs = <span class="f">gru_forward</span>(Xseq, [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">0.0</span>], w)
 h_last = hs[<span class="f">length</span>(hs) - <span class="n">1</span>]
 <span class="f">print</span>(<span class="s">"gru_forward last hidden state: {round(h_last, 4)}"</span>)
@@ -1317,7 +1317,7 @@ gru_cell one step: [0.5012]</pre></div></div>
 <p>The next example threads a small computation through every piece here at once: a <code>dense</code> layer feeds <code>relu</code> then <code>sigmoid</code>, <code>grad</code> differentiates a toy loss with respect to the weight matrix, <code>tape_reset</code> clears that computation before an unrelated <code>softmax_rows</code> call, and a final block shows <code>dropout</code> zeroing roughly half of eight ones and rescaling the rest.</p>
 <div class="example hasout"><pre class="hl"><code>w = <span class="f">param</span>([<span class="n">0.5</span>, -<span class="n">0.3</span>; <span class="n">0.2</span>, <span class="n">0.8</span>])
 b = <span class="f">param</span>([<span class="n">0.1</span>, -<span class="n">0.1</span>])
-x = [<span class="n">1.0</span>, <span class="n">2.0</span>; -<span class="n">0.5</span>, <span class="n">1.5</span>]      <span class="c"># two examples, two features each</span>
+x = [<span class="n">1.0</span>, <span class="n">2.0</span>; -<span class="n">0.5</span>, <span class="n">1.5</span>]      <span class="c"># two examples, two features each</span>
 z = <span class="f">dense</span>(x, w, b)
 a = <span class="f">relu</span>(z)
 p = <span class="f">sigmoid</span>(a)
@@ -1326,7 +1326,7 @@ g = <span class="f">grad</span>(loss, <span class="a">wrt</span> = w)
 <span class="f">print</span>(<span class="s">"relu:    {round(a, 4)}"</span>)
 <span class="f">print</span>(<span class="s">"sigmoid: {round(p, 4)}"</span>)
 <span class="f">print</span>(<span class="s">"dL/dw:   {round(g, 4)}"</span>)
-<span class="f">tape_reset</span>()                    <span class="c"># clear the tape before the next computation</span>
+<span class="f">tape_reset</span>()                    <span class="c"># clear the tape before the next computation</span>
 
 scores = [<span class="n">2.0</span>, <span class="n">1.0</span>, <span class="n">0.1</span>; <span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">0.5</span>]
 probs = <span class="f">softmax_rows</span>(scores)
@@ -1449,7 +1449,7 @@ opt2 = <span class="f">adam</span>(<span class="f">param</span>(w2v), <span clas
 <span class="f">print</span>(<span class="s">"optimizer_step (adam): w -&gt; {round(w2v, 4)} (target 2.0)"</span>)
 <span class="f">tape_reset</span>()
 
-<span class="c"># One step each from w=1.0, grad=3.0 -- same optimizer_step(opt, grad) call.</span>
+<span class="c"># One step each from w=1.0, grad=3.0 -- same optimizer_step(opt, grad) call.</span>
 w3 = <span class="f">param</span>(<span class="n">1.0</span>)
 grad3 = [<span class="n">3.0</span>]
 r1 = <span class="f">optimizer_step</span>(<span class="f">nesterov_sgd</span>(w3, <span class="a">lr</span> = <span class="n">0.05</span>, <span class="a">momentum</span> = <span class="n">0.9</span>), grad3)
@@ -1496,10 +1496,10 @@ quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div>
 <p><code>nesterov_sgd</code>, <code>adam</code>, <code>adamw</code>, <code>nadam</code>, <code>adamax</code>, <code>rmsprop</code>, <code>adagrad</code> and <code>adadelta</code> all share this same two-call-shape overload.</p>
 <div class="example hasout"><pre class="hl"><code>wv = <span class="f">param</span>(<span class="n">1.0</span>)
 bound = <span class="f">sgd</span>(wv, <span class="a">lr</span> = <span class="n">0.1</span>)
-<span class="f">print</span>(<span class="s">"bound optimizer's _params: {bound._params}"</span>)   <span class="c"># [1] -- ready for optimizer_step</span>
+<span class="f">print</span>(<span class="s">"bound optimizer's _params: {bound._params}"</span>)   <span class="c"># [1] -- ready for optimizer_step</span>
 
 recipe = <span class="f">sgd</span>(<span class="a">lr</span> = <span class="n">0.1</span>)
-<span class="f">print</span>(recipe)                                          <span class="c"># model(sgd) {lr} -- no _params yet</span>
+<span class="f">print</span>(recipe)                                          <span class="c"># model(sgd) {lr} -- no _params yet</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bound optimizer's _params: [1]
 model(sgd) {lr = 0.1}</pre></div></div>
@@ -1630,7 +1630,7 @@ meas = <span class="f">zeros</span>(<span class="n">60</span>)
     meas[t] = truth[t] + <span class="f">randn</span>() * <span class="n">2</span>
 <span class="k">end</span> <span class="k">for</span>
 
-F = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)     <span class="c"># column-major: rows are [1, 1] and [0, 1]</span>
+F = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)     <span class="c"># column-major: rows are [1, 1] and [0, 1]</span>
 Q = [<span class="n">0.01</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.01</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)
 H = [<span class="n">1</span>, <span class="n">0</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">2</span>)
 R = [<span class="n">4</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)
@@ -1790,7 +1790,7 @@ filtered error:    1.193
 <tr><td><code>viterbi</code></td><td><code>hmm.viterbi(obs)</code></td><td>Runs the Viterbi algorithm on an <code>hmm</code> model <code>hmm</code> for a length-<code>T</code> integer observation sequence <code>obs</code> (same encoding as <code>forward</code>). Returns a length-<code>T</code> vector of integer hidden-state indices: the single most likely path, not a distribution over paths.</td></tr>
 </table></div>
 <p>The example below covers both models. First, a two-state weather chain: <code>stationary</code> gives the long-run fraction of time in each state, and <code>chain.transition ^ 3</code> shows the 3-step transition probabilities computed with plain matrix power, no dedicated builtin needed. Second, a classic two-state HMM (healthy/sick, observing normal/cold/dizzy symptoms): <code>forward</code> totals the probability of one specific three-day observation sequence over every possible hidden-health-state path, and <code>viterbi</code> picks out the single most likely path instead.</p>
-<div class="example hasout"><pre class="hl"><code>P = [<span class="n">0.9</span>, <span class="n">0.5</span>, <span class="n">0.1</span>, <span class="n">0.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)   <span class="c"># column-major: rows [0.9 0.1], [0.5 0.5]</span>
+<div class="example hasout"><pre class="hl"><code>P = [<span class="n">0.9</span>, <span class="n">0.5</span>, <span class="n">0.1</span>, <span class="n">0.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)   <span class="c"># column-major: rows [0.9 0.1], [0.5 0.5]</span>
 chain = <span class="f">markov_chain</span>(P, <span class="n">0</span>)
 <span class="f">print</span>(<span class="s">"stationary: {round(chain.stationary(), 4)}"</span>)
 <span class="f">print</span>(<span class="s">"3-step:     {round(chain.transition ^ 3, 4)}"</span>)
@@ -1811,10 +1811,10 @@ most likely path       = [0, 0, 1]</pre></div></div>
 <tr><td><code>voronoi</code></td><td><code>voronoi(points)</code></td><td>Computes the Voronoi diagram of an <code>(N, 2)</code> point matrix <code>points</code>, built on a real Delaunay triangulation. Returns a Record with fields <code>points</code> (the input <code>(N, 2)</code> matrix, unchanged), <code>cells</code> (a length-<code>N</code> list, one entry per input point, each a list of <code>(x, y)</code> vertex coordinates outlining that point's Voronoi cell), and <code>bounded</code> (a length-<code>N</code> vector of 0/1 flags, one per point).</td></tr>
 </table></div>
 <p>A cell that reaches infinity has no finite vertex list to give you, so <code>cells</code> is empty or partial there and <code>bounded</code> is <code>0</code>. On a small point set that is most of them. The example below computes the Voronoi diagram of a perfect square's four corners — every corner cell is unbounded, because with only four points there is nothing to close any of them off — and prints the one interior vertex that does show up: the square's centre, shared by all four unbounded cells.</p>
-<div class="example hasout"><pre class="hl"><code>pts = [<span class="n">0</span>, <span class="n">2</span>, <span class="n">0</span>, <span class="n">2</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">2</span>, <span class="n">2</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">4</span>, <span class="n">2</span>)   <span class="c"># the corners of a square</span>
+<div class="example hasout"><pre class="hl"><code>pts = [<span class="n">0</span>, <span class="n">2</span>, <span class="n">0</span>, <span class="n">2</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">2</span>, <span class="n">2</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">4</span>, <span class="n">2</span>)   <span class="c"># the corners of a square</span>
 v = <span class="f">voronoi</span>(pts)
-<span class="f">print</span>(<span class="s">"bounded: {v.bounded}"</span>)      <span class="c"># every corner cell is unbounded</span>
-<span class="f">print</span>(<span class="s">"cell 0:  {v.cells[0]}"</span>)     <span class="c"># the one finite vertex: the centre</span>
+<span class="f">print</span>(<span class="s">"bounded: {v.bounded}"</span>)      <span class="c"># every corner cell is unbounded</span>
+<span class="f">print</span>(<span class="s">"cell 0:  {v.cells[0]}"</span>)     <span class="c"># the one finite vertex: the centre</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounded: [0, 0, 0, 0]
 cell 0:  [1, 1]</pre></div></div>
@@ -2061,8 +2061,8 @@ train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http
 <text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">value</text>
 </svg></figure></div>
 <p><code>rand</code> and <code>seed</code> are the plain uniform stream and its reset — reseeding with <code>seed(42)</code> fixes what every later unseeded call draws, while an explicit <code>seed=</code> on a single call always wins over whatever the shared stream is doing. <code>chi2pdf</code> and <code>normpdf</code> are densities rather than draws: they take a point and return how likely it is, with no randomness involved at all. <code>random_walk</code> is a cumulative path, not an independent sample each step, so its last value is the sum of every increment before it:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)                             <span class="c"># reseed the shared stream</span>
-u = <span class="f">rand</span>(<span class="n">3</span>, <span class="a">seed</span> = <span class="n">1</span>)                <span class="c"># an explicit seed still wins</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)                             <span class="c"># reseed the shared stream</span>
+u = <span class="f">rand</span>(<span class="n">3</span>, <span class="a">seed</span> = <span class="n">1</span>)                <span class="c"># an explicit seed still wins</span>
 <span class="f">print</span>(<span class="s">"rand draws: {round(u, 3)}"</span>)
 <span class="f">print</span>(<span class="s">"chi2pdf(2, 3):  {round(chi2pdf(2, 3), 4)}"</span>)
 <span class="f">print</span>(<span class="s">"normpdf(0):     {round(normpdf(0), 4)}"</span>)
@@ -2470,7 +2470,7 @@ yac = <span class="f">zeros</span>(<span class="n">60</span>)
 betar = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
 yar = Xar * betar + <span class="n">0.05</span> * <span class="f">randn</span>(<span class="n">60</span>, <span class="a">seed</span> = <span class="n">95</span>)
 rk = <span class="s">"regression"</span>
-<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(ablation_study(Xar, yar, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
+<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(ablation_study(Xar, yar, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
 <span class="f">print</span>(<span class="s">"kind=regression on the same target:  {round(ablation_study(Xar, yar, cv_folds = 3, kind = rk), 4)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>default kind on a continuous target: [0, 0, 0]
@@ -2494,7 +2494,7 @@ ycs = <span class="f">zeros</span>(<span class="n">60</span>)
 betas = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
 yrs = Xrs * betas + <span class="n">0.05</span> * <span class="f">randn</span>(<span class="n">60</span>, <span class="a">seed</span> = <span class="n">95</span>)
 rk2 = <span class="s">"regression"</span>
-<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(cv_stability(Xrs, yrs, n_repeats = 3, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
+<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(cv_stability(Xrs, yrs, n_repeats = 3, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
 <span class="f">print</span>(<span class="s">"kind=regression on the same target:  {round(cv_stability(Xrs, yrs, n_repeats = 3, cv_folds = 3, kind = rk2), 4)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>default kind on a continuous target: [0, 0, 0]

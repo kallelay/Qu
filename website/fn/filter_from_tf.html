@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = filter_from_tf(b, a, [fs])</code></td><td><div class="ioitem"><code>b</code> <span class="iotype">vector</span><span class="iodesc"><code>b</code>, <code>a</code>: coefficient vectors in ascending powers of <code>z^-1</code> (the <code>filter(b, a, x)</code> convention), <code>a[0]</code> nonzero.</span></div>
-<div class="ioitem"><code>a</code> <span class="iotype">vector</span><span class="iodesc"><code>b</code>, <code>a</code>: coefficient vectors in ascending powers of <code>z^-1</code> (the <code>filter(b, a, x)</code> convention), <code>a[0]</code> nonzero.</span></div>
+<div class="ioitem"><code>a</code> <span class="iotype">vector</span><span class="iodesc">as for <code>b</code> above</span></div>
 <div class="ioitem"><code>fs</code> <span class="iotype">number, optional</span><span class="iodesc"><code>fs</code> (optional number, Hz).</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"filter"</code></span></div>
 </td><td>Returns a <code>Model</code> (kind <code>"filter"</code>). With a feedback part the two polynomials are factored and regrouped into second-order sections (field <code>sos</code>); when <code>a</code> is a single number the result is an FIR model (field <code>b</code>, the taps <code>b / a[0]</code>). A numerator starting with zeros is a delay and is kept.</td></tr>

@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = pptx.add_slide(p, [layout=], [title=], [body=], [at=])</code></td><td><div class="ioitem"><code>p</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>layout</code> <span class="iotype">optional</span><span class="iodesc">Adds a slide from a layout (by name, case-insensitive, or index.</span></div>
 <div class="ioitem"><code>title</code> <span class="iotype">string, optional</span><span class="iodesc">default Title and Content), filling its title placeholder and its body placeholder (<code>body</code> a string, one bullet per line, or a list).</span></div>
-<div class="ioitem"><code>body</code> <span class="iotype">string, optional</span><span class="iodesc">default Title and Content), filling its title placeholder and its body placeholder (<code>body</code> a string, one bullet per line, or a list).</span></div>
+<div class="ioitem"><code>body</code> <span class="iotype">string, optional</span><span class="iodesc">as for <code>title</code> above</span></div>
 <div class="ioitem"><code>at</code> <span class="iotype">optional</span><span class="iodesc"><code>at</code> inserts at that position instead of appending.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
 </td><td>Returns the new slide's index.</td></tr>
@@ -99,10 +99,10 @@ docx.<span class="f">add_image</span>(doc, <span class="s">"nyquist.png"</span>,
 docx.<span class="f">add_link</span>(doc, <span class="n">1</span>, <span class="s">"https://example.org/eis-primer"</span>, <span class="a">on</span> = <span class="s">"impedance"</span>)
 docx.<span class="f">add_comment</span>(doc, <span class="n">2</span>, <span class="s">"Check this value"</span>, <span class="a">on</span> = <span class="s">"42.3"</span>, <span class="a">author</span> = <span class="s">"Ahmed"</span>)
 docx.<span class="f">set_footer</span>(doc, <span class="s">"Page #page of #pages"</span>, <span class="a">align</span> = <span class="s">"center"</span>)
-docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
+docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
 docx.<span class="f">save_as</span>(doc, <span class="s">"paper_2026.docx"</span>)
-docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
-docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
+docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
+docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
 
 p = pptx.<span class="f">open</span>(<span class="s">"lecture.pptx"</span>)
 s = pptx.<span class="f">add_slide</span>(p, <span class="a">title</span> = <span class="s">"Impedance Spectroscopy"</span>, <span class="a">body</span> = [<span class="s">"Nyquist"</span>, <span class="s">"Bode"</span>])

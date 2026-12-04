@@ -80,7 +80,7 @@
 <div class="ioitem"><code>tspan</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>tspan = [t0, tf]</code> (<code>tf &lt; t0</code> integrates backwards).</span></div>
 <div class="ioitem"><code>y0</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>rtol</code> <span class="iotype">optional (default <code>1e-6</code>)</span><span class="iodesc">The error per component is <code>atol + rtol*.</code></span></div>
-<div class="ioitem"><code>atol</code> <span class="iotype">optional (default <code>1e-9</code>)</span><span class="iodesc">The error per component is <code>atol + rtol*.</code></span></div>
+<div class="ioitem"><code>atol</code> <span class="iotype">optional (default <code>1e-9</code>)</span><span class="iodesc">as for <code>rtol</code> above</span></div>
 <div class="ioitem"><code>max_step</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>t_eval</code> <span class="iotype">optional</span><span class="iodesc">a <code>tspan</code> with more than two entries means "report at exactly these times" and is the same as <code>t_eval=</code>, which must be strictly monotone and inside the span -- values between steps come from the interpolant, not from extra steps.</span></div>
 <div class="ioitem"><code>events</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
@@ -100,13 +100,13 @@
 <span class="k">end</span> <span class="k">function</span>
 
 t0 = <span class="n">0</span>
-y0 = [<span class="n">5</span>, <span class="n">0</span>]                      <span class="c"># dropped from 5 m</span>
+y0 = [<span class="n">5</span>, <span class="n">0</span>]                      <span class="c"># dropped from 5 m</span>
 <span class="k">for</span> k = <span class="n">1</span> <span class="k">to</span> <span class="n">3</span>
     r = <span class="f">ode45</span>(<span class="s">"fall"</span>, [t0, <span class="n">100</span>], y0, <span class="a">events</span>=<span class="s">"ground"</span>, <span class="a">direction</span>=-<span class="n">1</span>, <span class="a">terminal</span>=<span class="k">true</span>, <span class="a">rtol</span>=<span class="n">1e-9</span>)
     t0 = r.t_events[<span class="n">0</span>]
     v = r.y_events[<span class="n">0</span>, <span class="n">1</span>]
-    <span class="f">print</span>(<span class="s">"bounce {k} at t = {t0}"</span>)   <span class="c"># 1.009638, 2.625058, 3.917394 (analytic: t1 = sqrt(2h/g), then + 2 * 0.8^k * t1)</span>
-    y0 = [<span class="n">0</span>, -<span class="n">0.8</span> * v]           <span class="c"># restitution 0.8</span>
+    <span class="f">print</span>(<span class="s">"bounce {k} at t = {t0}"</span>)   <span class="c"># 1.009638, 2.625058, 3.917394 (analytic: t1 = sqrt(2h/g), then + 2 * 0.8^k * t1)</span>
+    y0 = [<span class="n">0</span>, -<span class="n">0.8</span> * v]           <span class="c"># restitution 0.8</span>
 <span class="k">end</span> <span class="k">for</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounce 1 at t = 1.009638
@@ -117,9 +117,9 @@ bounce 3 at t = 3.917394</pre></div></div><p class="fnfrom">from <a href="../doc
 <span class="k">end</span> <span class="k">function</span>
 
 r = <span class="f">ode45</span>(<span class="s">"vdp"</span>, [<span class="n">0</span>, <span class="n">20</span>], [<span class="n">2</span>, <span class="n">0</span>])
-<span class="f">print</span>(r.status)                 <span class="c"># ok</span>
-<span class="f">print</span>(r.y[<span class="f">length</span>(r.t) - <span class="n">1</span>, <span class="n">0</span>])  <span class="c"># position at t = 20</span>
-<span class="f">print</span>(<span class="f">quad</span>((x) := <span class="f">exp</span>(-x * x), -inf, inf))   <span class="c"># 1.7724538509 = sqrt(pi)</span>
+<span class="f">print</span>(r.status)                 <span class="c"># ok</span>
+<span class="f">print</span>(r.y[<span class="f">length</span>(r.t) - <span class="n">1</span>, <span class="n">0</span>])  <span class="c"># position at t = 20</span>
+<span class="f">print</span>(<span class="f">quad</span>((x) := <span class="f">exp</span>(-x * x), -inf, inf))   <span class="c"># 1.7724538509 = sqrt(pi)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ok
 2.008149
@@ -133,11 +133,11 @@ r = <span class="f">ode45</span>(<span class="s">"sho"</span>, [<span class="n">
 <span class="f">trace_save</span>(<span class="s">"reference.npz"</span>, {<span class="a">t</span> = r.t, <span class="a">y</span> = r.y[:, <span class="n">0</span>]})
 
 ref = <span class="f">trace_load</span>(<span class="s">"reference.npz"</span>)
-c = <span class="f">ode23</span>(<span class="s">"sho"</span>, [<span class="n">0</span>, <span class="n">5</span>], [<span class="n">1</span>, <span class="n">0</span>], <span class="a">t_eval</span>=te)          <span class="c"># the run under test</span>
+c = <span class="f">ode23</span>(<span class="s">"sho"</span>, [<span class="n">0</span>, <span class="n">5</span>], [<span class="n">1</span>, <span class="n">0</span>], <span class="a">t_eval</span>=te)          <span class="c"># the run under test</span>
 d = <span class="f">trace_diff</span>(ref, {<span class="a">t</span> = c.t, <span class="a">y</span> = c.y[:, <span class="n">0</span>]}, <span class="a">rtol</span>=<span class="n">1e-6</span>, <span class="a">atol</span>=<span class="n">1e-6</span>)
-<span class="f">print</span>(d.ok)                <span class="c"># false</span>
-<span class="f">print</span>(d.worst_signal)      <span class="c"># y</span>
-<span class="f">print</span>(d.max_abs)           <span class="c"># 2.652263e-6, at sample d.worst_index (32)</span>
+<span class="f">print</span>(d.ok)                <span class="c"># false</span>
+<span class="f">print</span>(d.worst_signal)      <span class="c"># y</span>
+<span class="f">print</span>(d.max_abs)           <span class="c"># 2.652263e-6, at sample d.worst_index (32)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>false
 y

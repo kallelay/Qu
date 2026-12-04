@@ -89,10 +89,10 @@ img = <span class="f">image_from_matrix</span>(m)
 
 eroded = <span class="f">imerode</span>(img, <span class="n">1</span>)
 dilated = <span class="f">imdilate</span>(img, <span class="n">1</span>)
-opened = <span class="f">imopen</span>(img, <span class="n">1</span>)                <span class="c"># drops the lone speck</span>
-closed = <span class="f">imclose</span>(img, <span class="n">1</span>)               <span class="c"># fills small gaps</span>
-bright = <span class="f">imtophat</span>(img, <span class="n">1</span>)              <span class="c"># small bright features</span>
-dark = <span class="f">imbothat</span>(img, <span class="n">1</span>)                <span class="c"># small dark features</span>
+opened = <span class="f">imopen</span>(img, <span class="n">1</span>)                <span class="c"># drops the lone speck</span>
+closed = <span class="f">imclose</span>(img, <span class="n">1</span>)               <span class="c"># fills small gaps</span>
+bright = <span class="f">imtophat</span>(img, <span class="n">1</span>)              <span class="c"># small bright features</span>
+dark = <span class="f">imbothat</span>(img, <span class="n">1</span>)                <span class="c"># small dark features</span>
 <span class="f">imshow</span>(opened)
 <span class="f">print</span>(eroded.width, dilated.width, opened.width, closed.width, bright.width, dark.width)
 </code></pre>

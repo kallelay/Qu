@@ -186,21 +186,21 @@
 </table></div>
 <p><code>mid</code> is the exact same builtin under a second, BASIC/Excel-flavored name; either spelling accepts either form. The example below starts with the simplest call — everything after a fixed position — then the bounded form, then shows the clamping behavior when the requested length overruns the string:</p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"Hello, World!"</span>
-<span class="f">print</span>(<span class="f">substr</span>(s, <span class="n">7</span>))          <span class="c"># "World!" — to the end</span>
-<span class="f">print</span>(<span class="f">substr</span>(s, <span class="n">0</span>, <span class="n">5</span>))       <span class="c"># "Hello" — bounded</span>
-<span class="f">print</span>(<span class="f">substr</span>(s, <span class="n">7</span>, <span class="n">100</span>))     <span class="c"># "World!" — clamped, not an error</span>
-<span class="f">print</span>(<span class="f">mid</span>(s, <span class="n">7</span>, <span class="n">5</span>))          <span class="c"># "World" — mid is substr under another name</span>
+<span class="f">print</span>(<span class="f">substr</span>(s, <span class="n">7</span>))          <span class="c"># "World!" — to the end</span>
+<span class="f">print</span>(<span class="f">substr</span>(s, <span class="n">0</span>, <span class="n">5</span>))       <span class="c"># "Hello" — bounded</span>
+<span class="f">print</span>(<span class="f">substr</span>(s, <span class="n">7</span>, <span class="n">100</span>))     <span class="c"># "World!" — clamped, not an error</span>
+<span class="f">print</span>(<span class="f">mid</span>(s, <span class="n">7</span>, <span class="n">5</span>))          <span class="c"># "World" — mid is substr under another name</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>World!
 Hello
 World!
 World</pre></div></div>
 <p>These are the string functions reached for constantly: slicing out a piece, swapping one substring for another, padding a value so a column of output lines up, and fixing up capitalization on a name typed in whatever case a user felt like. <code>s * n</code> repeats a string, in either order, and a non-whole count is an error rather than a silent floor — the same operator overload <code>3 * 4</code> uses, extended to strings rather than a separate <code>repeat_str</code> call being the only spelling. The example below chains a slice into a replace, pads a number-turned-string with leading zeros, title-cases a name, and counts a substring's occurrences:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"-"</span> * <span class="n">40</span>)                                  <span class="c"># "----------------------------------------"</span>
-<span class="f">print</span>(<span class="s">"hello"</span>.<span class="f">substr</span>(<span class="n">0</span>, <span class="n">2</span>).<span class="f">replace</span>(<span class="s">"e"</span>, <span class="s">"i"</span>))    <span class="c"># "hi"</span>
-<span class="f">print</span>(<span class="f">pad_left</span>(<span class="f">str</span>(<span class="n">7</span>), <span class="n">3</span>, <span class="s">"0"</span>))                  <span class="c"># "007"</span>
-<span class="f">print</span>(<span class="f">proper</span>(<span class="s">"ada lovelace"</span>))                    <span class="c"># "Ada Lovelace"</span>
-<span class="f">print</span>(<span class="f">count</span>(<span class="s">"banana"</span>, <span class="s">"a"</span>))                      <span class="c"># 3</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"-"</span> * <span class="n">40</span>)                                  <span class="c"># "----------------------------------------"</span>
+<span class="f">print</span>(<span class="s">"hello"</span>.<span class="f">substr</span>(<span class="n">0</span>, <span class="n">2</span>).<span class="f">replace</span>(<span class="s">"e"</span>, <span class="s">"i"</span>))    <span class="c"># "hi"</span>
+<span class="f">print</span>(<span class="f">pad_left</span>(<span class="f">str</span>(<span class="n">7</span>), <span class="n">3</span>, <span class="s">"0"</span>))                  <span class="c"># "007"</span>
+<span class="f">print</span>(<span class="f">proper</span>(<span class="s">"ada lovelace"</span>))                    <span class="c"># "Ada Lovelace"</span>
+<span class="f">print</span>(<span class="f">count</span>(<span class="s">"banana"</span>, <span class="s">"a"</span>))                      <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>----------------------------------------
 hi
@@ -216,9 +216,9 @@ Ada Lovelace
 </table></div>
 <p>Picked by the TYPE of the second argument, not a flag: a <code>Str</code> means "delete every occurrence of this text anywhere in <code>s</code>"; a number means "delete this run of characters" instead, with an optional third argument narrowing how many. Returns a <code>Str</code> either way:</p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"hello, world"</span>
-<span class="f">print</span>(<span class="f">remove</span>(s, <span class="s">", "</span>))       <span class="c"># "helloworld" -- every occurrence of the text</span>
-<span class="f">print</span>(<span class="f">remove</span>(s, <span class="n">0</span>, <span class="n">5</span>))       <span class="c"># ", world" -- 5 characters starting at position 0</span>
-<span class="f">print</span>(<span class="f">remove</span>(s, <span class="n">7</span>))          <span class="c"># "hello, " -- position 7 to the end, count omitted</span>
+<span class="f">print</span>(<span class="f">remove</span>(s, <span class="s">", "</span>))       <span class="c"># "helloworld" -- every occurrence of the text</span>
+<span class="f">print</span>(<span class="f">remove</span>(s, <span class="n">0</span>, <span class="n">5</span>))       <span class="c"># ", world" -- 5 characters starting at position 0</span>
+<span class="f">print</span>(<span class="f">remove</span>(s, <span class="n">7</span>))          <span class="c"># "hello, " -- position 7 to the end, count omitted</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>helloworld
 , world
@@ -237,10 +237,10 @@ hello, </pre></div></div>
 <tr><td><code>like</code></td><td><code>like(s, pattern)</code></td><td><code>s</code> and <code>pattern</code> are <code>Str</code>s. BASIC's wildcard match, anchored at both ends: <code>*</code> any run, <code>?</code> any one character, <code>#</code> any digit, <code>[abc]</code>/<code>[!abc]</code> a set. Returns a <code>bool</code>.</td></tr>
 </table></div>
 <p><code>regex_find_all</code> pulls out every run of digits in a string, <code>regex_replace</code> rearranges a date using capture-group backreferences, <code>regex_groups</code> reads those same captures back individually, and <code>like</code> answers a wildcard question without writing a full pattern:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_find_all</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))                                          <span class="c"># ("1", "22", "333")</span>
-<span class="f">print</span>(<span class="f">regex_replace</span>(<span class="s">"2026-09-07"</span>, <span class="s">"([0-9]+)-([0-9]+)-([0-9]+)"</span>, <span class="s">"$3/$2/$1"</span>))          <span class="c"># "07/09/2026"</span>
-<span class="f">print</span>(<span class="f">regex_groups</span>(<span class="s">"v1.2.3"</span>, <span class="s">"v([0-9]+)\.([0-9]+)"</span>))                                  <span class="c"># ("1", "2")</span>
-<span class="f">print</span>(<span class="f">like</span>(<span class="s">"hello.txt"</span>, <span class="s">"*.txt"</span>))                                                      <span class="c"># true</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_find_all</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))                                          <span class="c"># ("1", "22", "333")</span>
+<span class="f">print</span>(<span class="f">regex_replace</span>(<span class="s">"2026-09-07"</span>, <span class="s">"([0-9]+)-([0-9]+)-([0-9]+)"</span>, <span class="s">"$3/$2/$1"</span>))          <span class="c"># "07/09/2026"</span>
+<span class="f">print</span>(<span class="f">regex_groups</span>(<span class="s">"v1.2.3"</span>, <span class="s">"v([0-9]+)\.([0-9]+)"</span>))                                  <span class="c"># ("1", "2")</span>
+<span class="f">print</span>(<span class="f">like</span>(<span class="s">"hello.txt"</span>, <span class="s">"*.txt"</span>))                                                      <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>("1", "22", "333")
 07/09/2026
@@ -248,10 +248,10 @@ hello, </pre></div></div>
 true</pre></div></div>
 <p><code>regex_match</code> just asks yes/no, <code>regex_find</code> returns the first match alone, <code>regex_split</code> divides the string on the pattern, and <code>regex_count</code> tallies non-overlapping matches:</p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"sensor_1: 12.4, sensor_2: 9.8, sensor_3: 15.0"</span>
-<span class="f">print</span>(<span class="f">regex_match</span>(s, <span class="s">"sensor_[0-9]+"</span>))    <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">regex_find</span>(s, <span class="s">"[0-9]+\.[0-9]+"</span>))    <span class="c"># "12.4"</span>
-<span class="f">print</span>(<span class="f">regex_split</span>(s, <span class="s">", *"</span>))              <span class="c"># 3-piece split on each comma</span>
-<span class="f">print</span>(<span class="f">regex_count</span>(s, <span class="s">"sensor_"</span>))          <span class="c"># 3</span>
+<span class="f">print</span>(<span class="f">regex_match</span>(s, <span class="s">"sensor_[0-9]+"</span>))    <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">regex_find</span>(s, <span class="s">"[0-9]+\.[0-9]+"</span>))    <span class="c"># "12.4"</span>
+<span class="f">print</span>(<span class="f">regex_split</span>(s, <span class="s">", *"</span>))              <span class="c"># 3-piece split on each comma</span>
+<span class="f">print</span>(<span class="f">regex_count</span>(s, <span class="s">"sensor_"</span>))          <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 12.4
@@ -264,9 +264,9 @@ true</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"  Hello, Qu World!  "</span>
 trimmed = <span class="f">trim</span>(s)
 parts = <span class="f">split</span>(trimmed, <span class="s">", "</span>)
-<span class="f">print</span>(parts)                  <span class="c"># ["Hello", "Qu World!"]</span>
-<span class="f">print</span>(<span class="f">upper</span>(parts[<span class="n">0</span>]))        <span class="c"># HELLO</span>
-<span class="f">print</span>(<span class="f">starts_with</span>(trimmed, <span class="s">"Hello"</span>))  <span class="c"># true</span>
+<span class="f">print</span>(parts)                  <span class="c"># ["Hello", "Qu World!"]</span>
+<span class="f">print</span>(<span class="f">upper</span>(parts[<span class="n">0</span>]))        <span class="c"># HELLO</span>
+<span class="f">print</span>(<span class="f">starts_with</span>(trimmed, <span class="s">"Hello"</span>))  <span class="c"># true</span>
 <span class="f">print</span>(<span class="s">"hello"</span>.<span class="f">substr</span>(<span class="n">0</span>, <span class="n">2</span>).<span class="f">replace</span>(<span class="s">"e"</span>, <span class="s">"i"</span>).<span class="f">flip</span>().<span class="f">flip</span>())
 <span class="f">print</span>(<span class="s">"hi world"</span>.<span class="f">split</span>(<span class="s">" "</span>).<span class="f">join</span>(<span class="s">", "</span>) + <span class="s">"!"</span>)
 </code></pre>
@@ -278,21 +278,21 @@ hi, world!</pre></div></div>
 <h3>More string examples</h3>
 <p>Real text rarely arrives in the shape you want it: a filename needs a substring pulled out of it, a heading needs consistent case, a field read from a form needs its leading/trailing padding stripped before it is safe to compare. This block runs one string through several of those cleanups — slicing with <code>mid</code>/<code>left</code>/<code>right</code>, case conversion under all of its aliases (<code>upper</code>/<code>lower</code>/<code>ucase</code>/<code>lcase</code>/<code>toupper</code>/<code>tolower</code>), and trimming/padding — to show that they compose without any of them mutating the original:</p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"Hello, Qu World!"</span>
-<span class="f">print</span>(<span class="f">mid</span>(s, <span class="n">7</span>, <span class="n">2</span>))          <span class="c"># "Qu"</span>
-<span class="f">print</span>(<span class="f">left</span>(s, <span class="n">5</span>))            <span class="c"># "Hello"</span>
-<span class="f">print</span>(<span class="f">right</span>(s, <span class="n">6</span>))           <span class="c"># "World!"</span>
-<span class="f">print</span>(<span class="f">reverse</span>(<span class="s">"abc"</span>))        <span class="c"># "cba"</span>
-<span class="f">print</span>(<span class="f">lower</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
-<span class="f">print</span>(<span class="f">ucase</span>(<span class="s">"shout"</span>))        <span class="c"># "SHOUT"</span>
-<span class="f">print</span>(<span class="f">lcase</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
-<span class="f">print</span>(<span class="f">toupper</span>(<span class="s">"mix"</span>))        <span class="c"># "MIX"</span>
-<span class="f">print</span>(<span class="f">tolower</span>(<span class="s">"MIX"</span>))        <span class="c"># "mix"</span>
-<span class="f">print</span>(<span class="f">capitalize</span>(<span class="s">"ada lovelace"</span>))  <span class="c"># "Ada lovelace"</span>
-<span class="f">print</span>(<span class="f">ltrim</span>(<span class="s">"   padded"</span>))    <span class="c"># "padded"</span>
-<span class="f">print</span>(<span class="f">rtrim</span>(<span class="s">"padded   "</span>) + <span class="s">"|"</span>)   <span class="c"># "padded|"</span>
-<span class="f">print</span>(<span class="f">pad_right</span>(<span class="s">"ab"</span>, <span class="n">5</span>, <span class="s">"."</span>))    <span class="c"># "ab..."</span>
-<span class="f">print</span>(<span class="f">compare</span>(<span class="s">"apple"</span>, <span class="s">"banana"</span>)) <span class="c"># -1</span>
-<span class="f">print</span>(<span class="f">asc</span>(<span class="s">"A"</span>))              <span class="c"># 65</span>
+<span class="f">print</span>(<span class="f">mid</span>(s, <span class="n">7</span>, <span class="n">2</span>))          <span class="c"># "Qu"</span>
+<span class="f">print</span>(<span class="f">left</span>(s, <span class="n">5</span>))            <span class="c"># "Hello"</span>
+<span class="f">print</span>(<span class="f">right</span>(s, <span class="n">6</span>))           <span class="c"># "World!"</span>
+<span class="f">print</span>(<span class="f">reverse</span>(<span class="s">"abc"</span>))        <span class="c"># "cba"</span>
+<span class="f">print</span>(<span class="f">lower</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
+<span class="f">print</span>(<span class="f">ucase</span>(<span class="s">"shout"</span>))        <span class="c"># "SHOUT"</span>
+<span class="f">print</span>(<span class="f">lcase</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
+<span class="f">print</span>(<span class="f">toupper</span>(<span class="s">"mix"</span>))        <span class="c"># "MIX"</span>
+<span class="f">print</span>(<span class="f">tolower</span>(<span class="s">"MIX"</span>))        <span class="c"># "mix"</span>
+<span class="f">print</span>(<span class="f">capitalize</span>(<span class="s">"ada lovelace"</span>))  <span class="c"># "Ada lovelace"</span>
+<span class="f">print</span>(<span class="f">ltrim</span>(<span class="s">"   padded"</span>))    <span class="c"># "padded"</span>
+<span class="f">print</span>(<span class="f">rtrim</span>(<span class="s">"padded   "</span>) + <span class="s">"|"</span>)   <span class="c"># "padded|"</span>
+<span class="f">print</span>(<span class="f">pad_right</span>(<span class="s">"ab"</span>, <span class="n">5</span>, <span class="s">"."</span>))    <span class="c"># "ab..."</span>
+<span class="f">print</span>(<span class="f">compare</span>(<span class="s">"apple"</span>, <span class="s">"banana"</span>)) <span class="c"># -1</span>
+<span class="f">print</span>(<span class="f">asc</span>(<span class="s">"A"</span>))              <span class="c"># 65</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Qu
 Hello
@@ -311,17 +311,17 @@ ab...
     ... 1 more lines</pre></div></div>
 <p>Searching for a marker and cutting the string around it — <code>index_of</code>/ <code>last_index_of</code> from the front and back, <code>after</code>/<code>before</code>/<code>after_last</code>/ <code>before_last</code> to grab one side of it directly:</p>
 <div class="example hasout"><pre class="hl"><code>path = <span class="s">"report_final_v2.txt"</span>
-<span class="f">print</span>(<span class="f">ends_with</span>(path, <span class="s">".txt"</span>))         <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">index_of</span>(path, <span class="s">"_"</span>))              <span class="c"># 6</span>
-<span class="f">print</span>(<span class="f">last_index_of</span>(path, <span class="s">"_"</span>))         <span class="c"># 12</span>
-<span class="f">print</span>(<span class="f">insert</span>(<span class="s">"helloworld"</span>, <span class="n">5</span>, <span class="s">", "</span>))    <span class="c"># "hello, world"</span>
-<span class="f">print</span>(<span class="f">remove</span>(<span class="s">"hello, world"</span>, <span class="s">", "</span>))     <span class="c"># "helloworld"</span>
+<span class="f">print</span>(<span class="f">ends_with</span>(path, <span class="s">".txt"</span>))         <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">index_of</span>(path, <span class="s">"_"</span>))              <span class="c"># 6</span>
+<span class="f">print</span>(<span class="f">last_index_of</span>(path, <span class="s">"_"</span>))         <span class="c"># 12</span>
+<span class="f">print</span>(<span class="f">insert</span>(<span class="s">"helloworld"</span>, <span class="n">5</span>, <span class="s">", "</span>))    <span class="c"># "hello, world"</span>
+<span class="f">print</span>(<span class="f">remove</span>(<span class="s">"hello, world"</span>, <span class="s">", "</span>))     <span class="c"># "helloworld"</span>
 line = <span class="s">"key: value"</span>
-<span class="f">print</span>(<span class="f">after</span>(line, <span class="s">": "</span>))                <span class="c"># "value"</span>
-<span class="f">print</span>(<span class="f">before</span>(line, <span class="s">": "</span>))               <span class="c"># "key"</span>
+<span class="f">print</span>(<span class="f">after</span>(line, <span class="s">": "</span>))                <span class="c"># "value"</span>
+<span class="f">print</span>(<span class="f">before</span>(line, <span class="s">": "</span>))               <span class="c"># "key"</span>
 full = <span class="s">"a/b/c.txt"</span>
-<span class="f">print</span>(<span class="f">after_last</span>(full, <span class="s">"/"</span>))            <span class="c"># "c.txt"</span>
-<span class="f">print</span>(<span class="f">before_last</span>(full, <span class="s">"/"</span>))           <span class="c"># "a/b"</span>
+<span class="f">print</span>(<span class="f">after_last</span>(full, <span class="s">"/"</span>))            <span class="c"># "c.txt"</span>
+<span class="f">print</span>(<span class="f">before_last</span>(full, <span class="s">"/"</span>))           <span class="c"># "a/b"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 6
@@ -334,10 +334,10 @@ c.txt
 a/b</pre></div></div>
 <p>Breaking text apart into lines or characters, and the two ways of putting it back together:</p>
 <div class="example hasout"><pre class="hl"><code>text = <span class="s">"one\ntwo\nthree"</span>
-<span class="f">print</span>(<span class="f">lines</span>(text))                     <span class="c"># ("one", "two", "three")</span>
-<span class="f">print</span>(<span class="f">chars</span>(<span class="s">"abc"</span>))                    <span class="c"># ("a", "b", "c")</span>
-<span class="f">print</span>(<span class="f">repeat_str</span>(<span class="s">"ab"</span>, <span class="n">3</span>))             <span class="c"># "ababab"</span>
-<span class="f">print</span>(<span class="f">as_text</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]).<span class="f">join</span>(<span class="s">", "</span>))   <span class="c"># "1, 2, 3"</span>
+<span class="f">print</span>(<span class="f">lines</span>(text))                     <span class="c"># ("one", "two", "three")</span>
+<span class="f">print</span>(<span class="f">chars</span>(<span class="s">"abc"</span>))                    <span class="c"># ("a", "b", "c")</span>
+<span class="f">print</span>(<span class="f">repeat_str</span>(<span class="s">"ab"</span>, <span class="n">3</span>))             <span class="c"># "ababab"</span>
+<span class="f">print</span>(<span class="f">as_text</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]).<span class="f">join</span>(<span class="s">", "</span>))   <span class="c"># "1, 2, 3"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>("one", "two", "three")
 ("a", "b", "c")
@@ -345,11 +345,11 @@ ababab
 1, 2, 3</pre></div></div>
 <p><code>parse_as</code>/<code>scan</code> pull values out of a fixed-shape line of text; <code>format</code> goes the other way, a number into a picture:</p>
 <div class="example hasout"><pre class="hl"><code>n = <span class="f">parse_as</span>(<span class="s">"hello world 12"</span>, <span class="s">"hello world %d"</span>)
-<span class="f">print</span>(n)                          <span class="c"># 12</span>
+<span class="f">print</span>(n)                          <span class="c"># 12</span>
 reading = <span class="f">scan</span>(<span class="s">"temp = 98.6 F"</span>, <span class="s">"temp = %f %s"</span>)
-<span class="f">print</span>(reading)                    <span class="c"># (98.6, "F")</span>
-<span class="f">print</span>(<span class="f">format</span>(<span class="n">1234.5</span>, <span class="s">"#,##0.0"</span>))  <span class="c"># "1,234.5"</span>
-<span class="f">print</span>(<span class="f">format</span>(<span class="n">0.256</span>, <span class="s">"0.0%"</span>))      <span class="c"># "25.6%"</span>
+<span class="f">print</span>(reading)                    <span class="c"># (98.6, "F")</span>
+<span class="f">print</span>(<span class="f">format</span>(<span class="n">1234.5</span>, <span class="s">"#,##0.0"</span>))  <span class="c"># "1,234.5"</span>
+<span class="f">print</span>(<span class="f">format</span>(<span class="n">0.256</span>, <span class="s">"0.0%"</span>))      <span class="c"># "25.6%"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>12
 (98.6, "F")
@@ -360,14 +360,14 @@ reading = <span class="f">scan</span>(<span class="s">"temp = 98.6 F"</span>, <s
 <p><code>case=</code> is <code>"sensitive"</code> (default), <code>"insensitive"</code>, or <code>"preserve"</code> — where the match is case-insensitive and the replacement inherits the case of what it replaced, letter by letter:</p>
 <div class="example"><pre class="hl"><code><span class="f">replace</span>(<span class="s">"the programme, the Programme, the PROGRAMME"</span>,
         <span class="s">"programme"</span>, <span class="s">"program"</span>, <span class="a">case</span>=<span class="s">"preserve"</span>)
-<span class="c"># "the program, the Program, the PROGRAM"</span>
+<span class="c"># "the program, the Program, the PROGRAM"</span>
 </code></pre>
 </div>
 <p>Inheritance is per character, so <code>PrograMme</code> becomes <code>PrograM</code>. Letters past the end of the match follow its last letter (<code>PROG</code> → <code>PROGRAMME</code>); non-alphabetic characters consume no position, so a digit cannot shift the pattern (<code>A1B</code> → <code>X1Y</code>); and a character whose case mapping is not one-to-one passes through unchanged, so German <code>ß</code> stays <code>ß</code> rather than becoming <code>SS</code> and changing the string's length.</p>
 <p><code>pattern=</code> is <code>"literal"</code> (default), <code>"wildcard"</code>, or <code>"regex"</code>:</p>
-<div class="example"><pre class="hl"><code><span class="f">replace</span>(<span class="s">"axb a.b"</span>, <span class="s">"a.b"</span>, <span class="s">"Z"</span>)                     <span class="c"># "axb Z"   the dot is a dot</span>
-<span class="f">replace</span>(<span class="s">"axb a.b"</span>, <span class="s">"a.b"</span>, <span class="s">"Z"</span>, <span class="a">pattern</span>=<span class="s">"regex"</span>)    <span class="c"># "Z Z"</span>
-<span class="f">replace</span>(<span class="s">"a1 b2 c3"</span>, <span class="s">"?#"</span>, <span class="s">"X"</span>, <span class="a">pattern</span>=<span class="s">"wildcard"</span>) <span class="c"># "X X X"</span>
+<div class="example"><pre class="hl"><code><span class="f">replace</span>(<span class="s">"axb a.b"</span>, <span class="s">"a.b"</span>, <span class="s">"Z"</span>)                     <span class="c"># "axb Z"   the dot is a dot</span>
+<span class="f">replace</span>(<span class="s">"axb a.b"</span>, <span class="s">"a.b"</span>, <span class="s">"Z"</span>, <span class="a">pattern</span>=<span class="s">"regex"</span>)    <span class="c"># "Z Z"</span>
+<span class="f">replace</span>(<span class="s">"a1 b2 c3"</span>, <span class="s">"?#"</span>, <span class="s">"X"</span>, <span class="a">pattern</span>=<span class="s">"wildcard"</span>) <span class="c"># "X X X"</span>
 </code></pre>
 </div>
 <p>Literal is the default because Word, <code>str.replace</code>, <code>strrep</code> and VB's <code>Replace</code> all are: someone replacing <code>a.b</code> should not have the dot silently mean any-character. <code>"wildcard"</code> is the same dialect <code>like</code> accepts — <code>*</code>, <code>?</code>, <code>#</code>, <code>[abc]</code>, <code>[!abc]</code> — because both use the same translation.</p>
@@ -380,21 +380,21 @@ reading = <span class="f">scan</span>(<span class="s">"temp = 98.6 F"</span>, <s
 <span class="k">catch</span> e
     <span class="f">print</span>(e.message)
 <span class="k">end</span> <span class="k">try</span>
-<span class="c"># scan: `%d hello world` did not match `12 goodbye world` -- expected ` hello world` after %d</span>
+<span class="c"># scan: `%d hello world` did not match `12 goodbye world` -- expected ` hello world` after %d</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>scan: `%d hello world` did not match `12 goodbye world` -- expected ` hello world` after %d</pre></div></div>
 <p><strong>A limit worth stating.</strong> Qu cannot tell you at parse time that a template is impossible, and it does not try. <code>\d</code> is genuinely ambiguous — a regex habit, or the start of a Windows path like <code>C:\data</code> — so an unrecognised escape is kept literally rather than rejected, and <code>scan("C:\data\x 42", r"C:\data\x %d")</code> works. The consequence is that a template with a typo in it is a template that simply does not match, and a bare <code>none</code> still means "did not match" without saying why. <code>must_match=</code> exists because that question is answerable at the point of use, where the input is in hand, and not before.</p>
 <p><code>tail</code> for the end of a string, <code>grep</code> for the lines of it that match a pattern — both borrowed from their command-line namesakes:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">tail</span>(<span class="s">"abcdefgh"</span>, <span class="n">3</span>))    <span class="c"># "fgh"</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">tail</span>(<span class="s">"abcdefgh"</span>, <span class="n">3</span>))    <span class="c"># "fgh"</span>
 log = <span class="s">"INFO start\nERROR disk full\nINFO retry\nERROR timeout"</span>
-<span class="f">print</span>(<span class="f">grep</span>(log, <span class="s">"ERROR"</span>))     <span class="c"># ("ERROR disk full", "ERROR timeout")</span>
+<span class="f">print</span>(<span class="f">grep</span>(log, <span class="s">"ERROR"</span>))     <span class="c"># ("ERROR disk full", "ERROR timeout")</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>fgh
 ("ERROR disk full", "ERROR timeout")</pre></div></div>
 <p>Sometimes the destination for a piece of text is a file rather than the terminal — a log line, a generated report, a config value computed at runtime. <code>write_text(path, s)</code> writes the whole string in one call and hands back the byte count written, so a caller can confirm nothing was truncated without a separate file-size check (to a scratch path here, not anywhere inside a project -- <code>/tmp/</code> resolves to the system temporary directory on every platform, including Windows):</p>
 <div class="example"><pre class="hl"><code>out_path = <span class="s">"/tmp/qu_scratch_note.txt"</span>
 bytes = <span class="f">write_text</span>(out_path, <span class="s">"hello from Qu\n"</span>)
-<span class="f">print</span>(bytes)                  <span class="c"># 14</span>
+<span class="f">print</span>(bytes)                  <span class="c"># 14</span>
 </code></pre>
 </div>
 <p>Notes written as Markdown often need to become HTML for a report or a web page, and HTML pasted from somewhere else sometimes needs to become plain Markdown so it can be edited by hand. <code>md2html</code>/<code>html2md</code> convert between the two formats for the common subset — headings, paragraphs, lists, code, links, and emphasis — without pulling in an external converter:</p>
@@ -427,20 +427,20 @@ Some **bold** text.</pre></div></div>
 <tr><td><code>dec2bin</code></td><td><code>dec2bin(n)</code></td><td><code>n</code> is a number holding an integer value. Returns a <code>Str</code> of <code>0</code>/<code>1</code> digits, no prefix.</td></tr>
 </table></div>
 <p>Qu also accepts <code>0xFF</code>-style hex literals directly in source; <code>hex2dec</code>/ <code>bin2dec</code> are for runtime string-to-number conversion (e.g. values read from a file or built at runtime). The block below runs each bitwise, logical, and base-conversion function once so their outputs can be checked at a glance — <code>12</code> and <code>10</code> chosen because their bit patterns (<code>1100</code> and <code>1010</code>) make the AND/OR/XOR results easy to verify by hand:</p>
-<div class="example hasout"><pre class="hl"><code>flags = <span class="f">bitand</span>(<span class="n">12</span>, <span class="n">10</span>)          <span class="c"># 8   -- bits common to both</span>
+<div class="example hasout"><pre class="hl"><code>flags = <span class="f">bitand</span>(<span class="n">12</span>, <span class="n">10</span>)          <span class="c"># 8   -- bits common to both</span>
 <span class="f">print</span>(flags)
-<span class="f">print</span>(<span class="f">bitor</span>(<span class="n">12</span>, <span class="n">10</span>))            <span class="c"># 14</span>
-<span class="f">print</span>(<span class="f">bitxor</span>(<span class="n">12</span>, <span class="n">10</span>))           <span class="c"># 6</span>
-<span class="f">print</span>(<span class="f">bitcmp</span>(<span class="n">0</span>))                <span class="c"># -1</span>
-<span class="f">print</span>(<span class="f">bitshift</span>(<span class="n">1</span>, <span class="n">4</span>))           <span class="c"># 16  -- left shift</span>
-<span class="f">print</span>(<span class="f">bitshift</span>(<span class="n">16</span>, -<span class="n">2</span>))         <span class="c"># 4   -- right shift</span>
-<span class="f">print</span>(<span class="f">xor</span>(<span class="k">true</span>, <span class="k">false</span>))         <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">nand</span>(<span class="k">true</span>, <span class="k">true</span>))         <span class="c"># false</span>
-<span class="f">print</span>(<span class="f">nor</span>(<span class="k">false</span>, <span class="k">false</span>))        <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">hex2dec</span>(<span class="s">"FF"</span>))            <span class="c"># 255</span>
-<span class="f">print</span>(<span class="f">dec2hex</span>(<span class="n">255</span>))             <span class="c"># "FF"</span>
-<span class="f">print</span>(<span class="f">bin2dec</span>(<span class="s">"1010"</span>))          <span class="c"># 10</span>
-<span class="f">print</span>(<span class="f">dec2bin</span>(<span class="n">10</span>))              <span class="c"># "1010"</span>
+<span class="f">print</span>(<span class="f">bitor</span>(<span class="n">12</span>, <span class="n">10</span>))            <span class="c"># 14</span>
+<span class="f">print</span>(<span class="f">bitxor</span>(<span class="n">12</span>, <span class="n">10</span>))           <span class="c"># 6</span>
+<span class="f">print</span>(<span class="f">bitcmp</span>(<span class="n">0</span>))                <span class="c"># -1</span>
+<span class="f">print</span>(<span class="f">bitshift</span>(<span class="n">1</span>, <span class="n">4</span>))           <span class="c"># 16  -- left shift</span>
+<span class="f">print</span>(<span class="f">bitshift</span>(<span class="n">16</span>, -<span class="n">2</span>))         <span class="c"># 4   -- right shift</span>
+<span class="f">print</span>(<span class="f">xor</span>(<span class="k">true</span>, <span class="k">false</span>))         <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">nand</span>(<span class="k">true</span>, <span class="k">true</span>))         <span class="c"># false</span>
+<span class="f">print</span>(<span class="f">nor</span>(<span class="k">false</span>, <span class="k">false</span>))        <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">hex2dec</span>(<span class="s">"FF"</span>))            <span class="c"># 255</span>
+<span class="f">print</span>(<span class="f">dec2hex</span>(<span class="n">255</span>))             <span class="c"># "FF"</span>
+<span class="f">print</span>(<span class="f">bin2dec</span>(<span class="s">"1010"</span>))          <span class="c"># 10</span>
+<span class="f">print</span>(<span class="f">dec2bin</span>(<span class="n">10</span>))              <span class="c"># "1010"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>8
 14
@@ -482,10 +482,10 @@ FF
 <p><code>contains</code>/<code>indexof</code> compare elements via structural equality (<code>values_equal</code>), which does handle <code>Str</code>. The <code>==</code>/<code>!=</code> operators themselves are narrower today: they fall back to numeric coercion for anything that isn't two <code>Vec</code>s or two same-type <code>EnumVal</code>s, so <code>"a" == "b"</code> currently errors rather than returning <code>false</code> — a pre-existing gap, not a documentation omission. Prefer <code>contains</code>/<code>indexof</code> (or <code>starts_with</code>/<code>ends_with</code>/<code>replace</code> for substring checks) over <code>==</code> when comparing strings.</p>
 <p>The functions below are the everyday toolkit for a numeric vector once it has been collected: sort it, get a de-duplicated set of its values, or find the order that WOULD sort it (<code>argsort</code>) without disturbing the original — useful when a second vector needs to be reordered in step with the first:</p>
 <div class="example hasout"><pre class="hl"><code>xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>, <span class="n">9</span>, <span class="n">2</span>, <span class="n">6</span>]
-<span class="f">print</span>(<span class="f">unique</span>(xs))          <span class="c"># [1, 2, 3, 4, 5, 6, 9]</span>
-<span class="f">print</span>(<span class="f">sort</span>(xs))            <span class="c"># [1, 1, 2, 3, 4, 5, 6, 9]</span>
-<span class="f">print</span>(<span class="f">argsort</span>(xs))         <span class="c"># permutation of indices, ascending</span>
-<span class="f">print</span>(<span class="f">sort</span>(xs, <span class="k">true</span>))      <span class="c"># descending</span>
+<span class="f">print</span>(<span class="f">unique</span>(xs))          <span class="c"># [1, 2, 3, 4, 5, 6, 9]</span>
+<span class="f">print</span>(<span class="f">sort</span>(xs))            <span class="c"># [1, 1, 2, 3, 4, 5, 6, 9]</span>
+<span class="f">print</span>(<span class="f">argsort</span>(xs))         <span class="c"># permutation of indices, ascending</span>
+<span class="f">print</span>(<span class="f">sort</span>(xs, <span class="k">true</span>))      <span class="c"># descending</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 2, 3, 4, 5, 6, 9]
 [1, 1, 2, 3, 4, 5, 6, 9]
@@ -499,11 +499,11 @@ FF
 </table></div>
 <p>Picked by the TYPE of the first argument, not a flag: a <code>List</code> in which every element is a <code>Str</code> sorts as text and comes back as a <code>List</code>; anything else is read as a numeric <code>Vec</code> and sorted as numbers, coming back as a <code>Vec</code> — a different return type as well as a different comparison, which matters the moment the result is chained into something that expects one or the other:</p>
 <div class="example hasout"><pre class="hl"><code>words = [<span class="s">"banana"</span>, <span class="s">"apple"</span>, <span class="s">"cherry"</span>]
-<span class="f">print</span>(<span class="f">sort</span>(words))            <span class="c"># ("apple", "banana", "cherry") -- a List, lexicographic</span>
+<span class="f">print</span>(<span class="f">sort</span>(words))            <span class="c"># ("apple", "banana", "cherry") -- a List, lexicographic</span>
 nums = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">sort</span>(nums))             <span class="c"># [1, 1, 3, 4, 5] -- a Vec, numeric</span>
-<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(words)))      <span class="c"># "list"</span>
-<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(nums)))       <span class="c"># "vector"</span>
+<span class="f">print</span>(<span class="f">sort</span>(nums))             <span class="c"># [1, 1, 3, 4, 5] -- a Vec, numeric</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(words)))      <span class="c"># "list"</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="f">sort</span>(nums)))       <span class="c"># "vector"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>("apple", "banana", "cherry")
 [1, 1, 3, 4, 5]
@@ -511,10 +511,10 @@ list
 vector</pre></div></div>
 <p><code>contains</code>/<code>indexof</code> for membership, <code>cumsum</code> for a running total, and <code>numel</code> for the element count:</p>
 <div class="example hasout"><pre class="hl"><code>ys = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">contains</span>(ys, <span class="n">4</span>))     <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">indexof</span>(ys, <span class="n">4</span>))      <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">cumsum</span>(ys))          <span class="c"># [3, 4, 8, 9, 14]</span>
-<span class="f">print</span>(<span class="f">numel</span>(ys))           <span class="c"># 5</span>
+<span class="f">print</span>(<span class="f">contains</span>(ys, <span class="n">4</span>))     <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">indexof</span>(ys, <span class="n">4</span>))      <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">cumsum</span>(ys))          <span class="c"># [3, 4, 8, 9, 14]</span>
+<span class="f">print</span>(<span class="f">numel</span>(ys))           <span class="c"># 5</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 2
@@ -558,8 +558,8 @@ Winter</pre></div></div>
 </table></div>
 <p>A <code>Table</code> is where several parallel columns of data live together as one value — the shape almost every real dataset actually arrives in. The example below builds one from three columns (two numeric, one broadcast string), asks it its own shape, filters it down to the rows that satisfy a condition, narrows to a subset of columns, and finally runs <code>describe</code> for a quick statistical summary of every numeric column at once:</p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">DataFrame</span>(<span class="a">x</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>], <span class="a">y</span>=[<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>], <span class="a">label</span>=<span class="s">"sample"</span>)
-<span class="f">print</span>(<span class="f">nrow</span>(df))            <span class="c"># 5</span>
-<span class="f">print</span>(<span class="f">ncol</span>(df))             <span class="c"># 3</span>
+<span class="f">print</span>(<span class="f">nrow</span>(df))            <span class="c"># 5</span>
+<span class="f">print</span>(<span class="f">ncol</span>(df))             <span class="c"># 3</span>
 tall = <span class="f">filter</span>(df, df.x &gt; <span class="n">2</span>)
 xy = <span class="f">select</span>(tall, <span class="s">"x"</span>, <span class="s">"y"</span>)
 <span class="f">print</span>(xy)
@@ -583,8 +583,8 @@ min           1         10
 <h3><code>df.nrows</code> / <code>df.ncols</code> — property-style row/column count</h3>
 <p><code>df.nrows</code> and <code>df.ncols</code> read as plain (no-parens) properties, returning exactly what <code>nrow(df)</code>/<code>ncol(df)</code> compute — pure sugar, same values. A real column literally named <code>nrows</code>/<code>ncols</code> always takes priority: <code>df.col</code> column access is tried first, so the property is only a fallback for the (overwhelmingly common) case where no such column exists.</p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">DataFrame</span>(<span class="a">x</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="a">y</span>=[<span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>])
-<span class="f">print</span>(df.nrows)             <span class="c"># 3, same as nrow(df)</span>
-<span class="f">print</span>(df.ncols)             <span class="c"># 2, same as ncol(df)</span>
+<span class="f">print</span>(df.nrows)             <span class="c"># 3, same as nrow(df)</span>
+<span class="f">print</span>(df.ncols)             <span class="c"># 2, same as ncol(df)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3
 2</pre></div></div>
@@ -651,11 +651,11 @@ alu        2.7       69</pre></div></div>
 </table></div>
 <p>A conversion is most often needed right after reading raw text (every CSV cell, every <code>parse_as</code> non-numeric field, every value pulled from JSON arrives as a <code>Str</code> until something converts it) or right before writing numbers back out as text. The example below converts a tuple of numeric strings into a real <code>Vec</code>, does the reverse, and shows the <code>.cast(...)</code> method-chain spelling working identically to the free-function form:</p>
 <div class="example hasout"><pre class="hl"><code>  n = <span class="f">cast</span>((<span class="s">"1"</span>, <span class="s">"2.5"</span>, <span class="s">"-3"</span>), <span class="s">"num"</span>)
-  <span class="f">print</span>(n)                               <span class="c"># [1, 2.5, -3]</span>
+  <span class="f">print</span>(n)                               <span class="c"># [1, 2.5, -3]</span>
   s = <span class="f">cast</span>([<span class="n">1</span>, <span class="n">2.5</span>, -<span class="n">3</span>], <span class="s">"str"</span>)
-  <span class="f">print</span>(s)                               <span class="c"># ("1", "2.5", "-3")</span>
+  <span class="f">print</span>(s)                               <span class="c"># ("1", "2.5", "-3")</span>
   b = <span class="s">"42"</span>.<span class="f">cast</span>(<span class="s">"num"</span>)
-  <span class="f">print</span>(b)                               <span class="c"># 42, via method-chain sugar</span>
+  <span class="f">print</span>(b)                               <span class="c"># 42, via method-chain sugar</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 2.5, -3]
 ("1", "2.5", "-3")
@@ -680,10 +680,10 @@ alu        2.7       69</pre></div></div>
 f.<span class="f">push</span>(<span class="n">1</span>)
 f.<span class="f">push</span>(<span class="n">2</span>)
 f.<span class="f">push</span>(<span class="n">3</span>)
-f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"># evicts 1 -- buffer is now [2, 3, 4]</span>
-<span class="f">print</span>(<span class="f">peek</span>(f))       <span class="c"># 2 -- oldest element, still there</span>
-<span class="f">print</span>(f.<span class="f">pop</span>())      <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">len</span>(f))        <span class="c"># 2</span>
+f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"># evicts 1 -- buffer is now [2, 3, 4]</span>
+<span class="f">print</span>(<span class="f">peek</span>(f))       <span class="c"># 2 -- oldest element, still there</span>
+<span class="f">print</span>(f.<span class="f">pop</span>())      <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">len</span>(f))        <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 2
@@ -700,9 +700,9 @@ f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"
 <p>This is the pattern for a value a writer updates continuously while a reader must only ever see complete, consistent frames — a sensor-fusion result, a render target, a shared configuration snapshot. The example below writes a new value, shows it is NOT visible yet, then swaps and shows that it is:</p>
 <div class="example hasout"><pre class="hl"><code>b = <span class="f">double_buffer</span>(<span class="n">1</span>)
 b.<span class="f">write</span>(<span class="n">2</span>)
-<span class="f">print</span>(b.<span class="f">read</span>())     <span class="c"># 1 -- the write above is not visible yet</span>
+<span class="f">print</span>(b.<span class="f">read</span>())     <span class="c"># 1 -- the write above is not visible yet</span>
 b.<span class="f">swap</span>()
-<span class="f">print</span>(b.<span class="f">read</span>())     <span class="c"># 2 -- now it is</span>
+<span class="f">print</span>(b.<span class="f">read</span>())     <span class="c"># 2 -- now it is</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1
 2</pre></div></div>
@@ -723,10 +723,10 @@ b.<span class="f">swap</span>()
 l.<span class="f">push_back</span>(<span class="n">1</span>)
 l.<span class="f">push_back</span>(<span class="n">2</span>)
 l.<span class="f">push_front</span>(<span class="n">0</span>)
-<span class="f">print</span>(l.<span class="f">to_vec</span>())   <span class="c"># (0, 1, 2)</span>
-<span class="f">print</span>(<span class="f">pop_front</span>(l)) <span class="c"># 0 -- removes from the front</span>
-<span class="f">print</span>(<span class="f">pop_back</span>(l))  <span class="c"># 2 -- removes from the back</span>
-<span class="f">print</span>(l.<span class="f">to_vec</span>())   <span class="c"># (1) -- what's left</span>
+<span class="f">print</span>(l.<span class="f">to_vec</span>())   <span class="c"># (0, 1, 2)</span>
+<span class="f">print</span>(<span class="f">pop_front</span>(l)) <span class="c"># 0 -- removes from the front</span>
+<span class="f">print</span>(<span class="f">pop_back</span>(l))  <span class="c"># 2 -- removes from the back</span>
+<span class="f">print</span>(l.<span class="f">to_vec</span>())   <span class="c"># (1) -- what's left</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(0, 1, 2)
 0
@@ -751,16 +751,16 @@ g.<span class="f">add_edge</span>(<span class="s">"A"</span>, <span class="s">"C
 g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"B"</span>, <span class="a">weight</span>=<span class="n">2</span>)
 g.<span class="f">add_edge</span>(<span class="s">"B"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">5</span>)
 g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">8</span>)
-<span class="f">print</span>(g.<span class="f">shortest_path</span>(<span class="s">"A"</span>, <span class="s">"D"</span>))   <span class="c"># 8, via A -&gt; C -&gt; B -&gt; D (1 + 2 + 5)</span>
+<span class="f">print</span>(g.<span class="f">shortest_path</span>(<span class="s">"A"</span>, <span class="s">"D"</span>))   <span class="c"># 8, via A -&gt; C -&gt; B -&gt; D (1 + 2 + 5)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>8</pre></div></div>
 <p><code>add_node</code> on its own for an isolated node, <code>has_edge</code> to ask whether two nodes are joined, <code>neighbors</code> to list what one node connects to:</p>
 <div class="example hasout"><pre class="hl"><code>h = <span class="f">graph</span>()
-<span class="f">add_node</span>(h, <span class="s">"X"</span>)          <span class="c"># an isolated node, no edges yet</span>
+<span class="f">add_node</span>(h, <span class="s">"X"</span>)          <span class="c"># an isolated node, no edges yet</span>
 h.<span class="f">add_edge</span>(<span class="s">"X"</span>, <span class="s">"Y"</span>)
-<span class="f">print</span>(<span class="f">has_edge</span>(h, <span class="s">"X"</span>, <span class="s">"Y"</span>))   <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">has_edge</span>(h, <span class="s">"X"</span>, <span class="s">"Z"</span>))   <span class="c"># false -- Z isn't even a node</span>
-<span class="f">print</span>(<span class="f">neighbors</span>(h, <span class="s">"X"</span>))       <span class="c"># ("Y")</span>
+<span class="f">print</span>(<span class="f">has_edge</span>(h, <span class="s">"X"</span>, <span class="s">"Y"</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">has_edge</span>(h, <span class="s">"X"</span>, <span class="s">"Z"</span>))   <span class="c"># false -- Z isn't even a node</span>
+<span class="f">print</span>(<span class="f">neighbors</span>(h, <span class="s">"X"</span>))       <span class="c"># ("Y")</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 false
@@ -816,12 +816,12 @@ false
 </table></div>
 <p><code>input</code> is where a neural-network pipeline starts — you reach for it when building a <code>sequential</code> model layer by layer with <code>|&gt;</code> instead of hand-rolling weight matrices. <code>input(3)</code> alone just records the dimension and an empty layer list; piping it through <code>dense(...)</code> stages (documented in <a href="statistics-ml.html">Statistics &amp; ML</a>) grows that list one layer at a time, each new record replacing the running <code>out_dim</code> with the layer's own output size:</p>
 <div class="example hasout"><pre class="hl"><code>spec = <span class="f">input</span>(<span class="n">3</span>)
-<span class="f">print</span>(spec.out_dim)          <span class="c"># 3 -- nothing built yet</span>
-<span class="f">print</span>(spec.layers)           <span class="c"># () -- empty</span>
+<span class="f">print</span>(spec.out_dim)          <span class="c"># 3 -- nothing built yet</span>
+<span class="f">print</span>(spec.layers)           <span class="c"># () -- empty</span>
 
 net = <span class="f">input</span>(<span class="n">3</span>) |&gt; <span class="f">dense</span>(<span class="n">5</span>, <span class="a">activation</span>=<span class="s">"relu"</span>) |&gt; <span class="f">dense</span>(<span class="n">1</span>)
-<span class="f">print</span>(net.out_dim)            <span class="c"># 1 -- the last layer's output size</span>
-<span class="f">print</span>(<span class="f">length</span>(net.layers))     <span class="c"># 2 -- one record per dense() stage</span>
+<span class="f">print</span>(net.out_dim)            <span class="c"># 1 -- the last layer's output size</span>
+<span class="f">print</span>(<span class="f">length</span>(net.layers))     <span class="c"># 2 -- one record per dense() stage</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3
 ()
@@ -830,14 +830,14 @@ net = <span class="f">input</span>(<span class="n">3</span>) |&gt; <span class="
 <p><code>and</code>/<code>or</code>/<code>mod</code> as operators, and the <code>print</code> family/<code>type</code>/<code>shape</code> for inspecting a value:</p>
 <div class="example hasout"><pre class="hl"><code>i = <span class="n">2</span>
 xs = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>]
-<span class="f">print</span>(i &lt; <span class="f">length</span>(xs) <span class="k">and</span> xs[i] &gt; <span class="n">0</span>)  <span class="c"># true -- short-circuiting guard</span>
-<span class="f">print</span>(-<span class="n">1</span> <span class="k">mod</span> <span class="n">3</span>)                       <span class="c"># 2 -- sign of the divisor</span>
+<span class="f">print</span>(i &lt; <span class="f">length</span>(xs) <span class="k">and</span> xs[i] &gt; <span class="n">0</span>)  <span class="c"># true -- short-circuiting guard</span>
+<span class="f">print</span>(-<span class="n">1</span> <span class="k">mod</span> <span class="n">3</span>)                       <span class="c"># 2 -- sign of the divisor</span>
 <span class="f">disp</span>(<span class="s">"disp, echo, writeline, and print are the same function"</span>)
 <span class="f">echo</span>(<span class="s">"this line came from echo(...)"</span>)
 <span class="f">writeline</span>(<span class="s">"and this one from writeline(...)"</span>)
-<span class="f">print</span>(<span class="f">type</span>(<span class="n">3.5</span>))                      <span class="c"># "number"</span>
-<span class="f">print</span>(<span class="f">type</span>(<span class="s">"hi"</span>))                     <span class="c"># "string"</span>
-<span class="f">print</span>(<span class="f">shape</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))               <span class="c"># [3, 1]</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="n">3.5</span>))                      <span class="c"># "number"</span>
+<span class="f">print</span>(<span class="f">type</span>(<span class="s">"hi"</span>))                     <span class="c"># "string"</span>
+<span class="f">print</span>(<span class="f">shape</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))               <span class="c"># [3, 1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 2
@@ -861,20 +861,20 @@ string
 <span class="k">end</span> <span class="k">function</span>
 
 xs = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">all</span>(xs, is_even))           <span class="c"># false</span>
-<span class="f">print</span>(<span class="f">any</span>(xs, is_even))           <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">first</span>(xs))                 <span class="c"># 1</span>
-<span class="f">print</span>(<span class="f">last</span>(xs))                  <span class="c"># 5</span>
-<span class="f">print</span>(<span class="f">take</span>(xs, <span class="n">3</span>))                <span class="c"># (1, 2, 3)</span>
-<span class="f">print</span>(<span class="f">distinct</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">3</span>])) <span class="c"># (1, 2, 3) -- first-seen order</span>
-<span class="f">print</span>(<span class="f">flatten</span>([[<span class="n">1</span>, <span class="n">2</span>], [<span class="n">3</span>, <span class="n">4</span>]]))  <span class="c"># (1, 2, 3, 4)</span>
-<span class="f">print</span>(<span class="f">fold</span>(xs, add2, <span class="n">0</span>))          <span class="c"># 15 -- with an initial value</span>
-<span class="f">print</span>(<span class="f">reduce</span>(xs, add2))           <span class="c"># 15 -- without one</span>
-<span class="f">print</span>(<span class="f">map</span>(xs, double))            <span class="c"># (2, 4, 6, 8, 10) -- collection first</span>
-<span class="f">print</span>(<span class="f">map</span>(xs, (x) := x * <span class="n">10</span>))     <span class="c"># (10, 20, 30, 40, 50) -- or write it inline</span>
-<span class="f">print</span>(<span class="f">map</span>(xs, <span class="s">"double"</span>))          <span class="c"># (2, 4, 6, 8, 10) -- the name as a string still works</span>
-<span class="f">print</span>(xs.<span class="f">map</span>(double))             <span class="c"># (2, 4, 6, 8, 10) -- and so the method form works</span>
-<span class="f">print</span>(<span class="f">zip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>]))  <span class="c"># ((1, "a"), (2, "b"), (3, "c"))</span>
+<span class="f">print</span>(<span class="f">all</span>(xs, is_even))           <span class="c"># false</span>
+<span class="f">print</span>(<span class="f">any</span>(xs, is_even))           <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">first</span>(xs))                 <span class="c"># 1</span>
+<span class="f">print</span>(<span class="f">last</span>(xs))                  <span class="c"># 5</span>
+<span class="f">print</span>(<span class="f">take</span>(xs, <span class="n">3</span>))                <span class="c"># (1, 2, 3)</span>
+<span class="f">print</span>(<span class="f">distinct</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">3</span>])) <span class="c"># (1, 2, 3) -- first-seen order</span>
+<span class="f">print</span>(<span class="f">flatten</span>([[<span class="n">1</span>, <span class="n">2</span>], [<span class="n">3</span>, <span class="n">4</span>]]))  <span class="c"># (1, 2, 3, 4)</span>
+<span class="f">print</span>(<span class="f">fold</span>(xs, add2, <span class="n">0</span>))          <span class="c"># 15 -- with an initial value</span>
+<span class="f">print</span>(<span class="f">reduce</span>(xs, add2))           <span class="c"># 15 -- without one</span>
+<span class="f">print</span>(<span class="f">map</span>(xs, double))            <span class="c"># (2, 4, 6, 8, 10) -- collection first</span>
+<span class="f">print</span>(<span class="f">map</span>(xs, (x) := x * <span class="n">10</span>))     <span class="c"># (10, 20, 30, 40, 50) -- or write it inline</span>
+<span class="f">print</span>(<span class="f">map</span>(xs, <span class="s">"double"</span>))          <span class="c"># (2, 4, 6, 8, 10) -- the name as a string still works</span>
+<span class="f">print</span>(xs.<span class="f">map</span>(double))             <span class="c"># (2, 4, 6, 8, 10) -- and so the method form works</span>
+<span class="f">print</span>(<span class="f">zip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>]))  <span class="c"># ((1, "a"), (2, "b"), (3, "c"))</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>false
 true
@@ -893,12 +893,12 @@ true
 <p><code>dict</code>/<code>get</code>/<code>set</code>/<code>keys</code>/<code>values</code>/<code>items</code>/<code>has_key</code> build and inspect a key-value store:</p>
 <div class="example hasout"><pre class="hl"><code>d = <span class="f">dict</span>([<span class="s">"a"</span>, <span class="s">"b"</span>], [<span class="n">1</span>, <span class="n">2</span>])
 d = <span class="f">set</span>(d, <span class="s">"c"</span>, <span class="n">3</span>)
-<span class="f">print</span>(<span class="f">get</span>(d, <span class="s">"b"</span>))       <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">keys</span>(d))           <span class="c"># ("a", "b", "c")</span>
-<span class="f">print</span>(<span class="f">values</span>(d))         <span class="c"># (1, 2, 3)</span>
-<span class="f">print</span>(<span class="f">items</span>(d))          <span class="c"># (("a", 1), ("b", 2), ("c", 3))</span>
-<span class="f">print</span>(<span class="f">has_key</span>(d, <span class="s">"c"</span>))   <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">has_key</span>(d, <span class="s">"z"</span>))   <span class="c"># false</span>
+<span class="f">print</span>(<span class="f">get</span>(d, <span class="s">"b"</span>))       <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">keys</span>(d))           <span class="c"># ("a", "b", "c")</span>
+<span class="f">print</span>(<span class="f">values</span>(d))         <span class="c"># (1, 2, 3)</span>
+<span class="f">print</span>(<span class="f">items</span>(d))          <span class="c"># (("a", 1), ("b", 2), ("c", 3))</span>
+<span class="f">print</span>(<span class="f">has_key</span>(d, <span class="s">"c"</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">has_key</span>(d, <span class="s">"z"</span>))   <span class="c"># false</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 ("a", "b", "c")
@@ -908,7 +908,7 @@ true
 false</pre></div></div>
 <p><code>at</code>/<code>index</code>/<code>insert_row</code> on a table -- one row by position, setting a label column as the row index, and adding a new row:</p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">DataFrame</span>(<span class="a">id</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="a">name</span>=[<span class="s">"alu"</span>, <span class="s">"steel"</span>, <span class="s">"brass"</span>])
-<span class="f">print</span>(<span class="f">at</span>(df, <span class="n">1</span>))                              <span class="c"># {id = 2, name = "steel"}</span>
+<span class="f">print</span>(<span class="f">at</span>(df, <span class="n">1</span>))                              <span class="c"># {id = 2, name = "steel"}</span>
 labeled = <span class="f">index</span>(df, <span class="s">"name"</span>)
 <span class="f">print</span>(labeled)
 grown = <span class="f">insert_row</span>(df, <span class="n">3</span>, {<span class="a">id</span>=<span class="n">4</span>, <span class="a">name</span>=<span class="s">"glass"</span>})
@@ -930,7 +930,7 @@ id  name
 <div class="example"><pre class="hl"><code>path = <span class="s">"/tmp/qu_scratch_append.txt"</span>
 <span class="f">write_text</span>(path, <span class="s">"first line\n"</span>)
 <span class="f">append_text</span>(path, <span class="s">"second line\n"</span>)
-<span class="f">print</span>(<span class="f">read_all_text</span>(path))   <span class="c"># "first line\nsecond line\n"</span>
+<span class="f">print</span>(<span class="f">read_all_text</span>(path))   <span class="c"># "first line\nsecond line\n"</span>
 </code></pre>
 </div>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="images.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Images</span></a><a class="next" href="file-io.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">File I/O</span></a></nav>

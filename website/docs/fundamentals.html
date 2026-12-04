@@ -146,8 +146,8 @@
 <p>No <code>main</code> function, no imports, no semicolons required. A Qu script is a sequence of statements, executed top to bottom.</p>
 <h2 id="s30">2. Variables are implicitly typed by default</h2>
 <p>You never declare a type. Assign a value, and the runner infers what it is:</p>
-<div class="example hasout"><pre class="hl"><code>x = <span class="n">5</span>           <span class="c"># a number</span>
-y = <span class="n">2.5</span>         <span class="c"># also a number (Qu doesn't distinguish int/float at this level)</span>
+<div class="example hasout"><pre class="hl"><code>x = <span class="n">5</span>           <span class="c"># a number</span>
+y = <span class="n">2.5</span>         <span class="c"># also a number (Qu doesn't distinguish int/float at this level)</span>
 z = x + y
 <span class="f">print</span>(<span class="s">"z = {z}"</span>)
 </code></pre>
@@ -156,18 +156,18 @@ z = x + y
 </code></pre>
 <p>This is <strong></strong><code>type implicit</code><strong> mode, and it is the default — nothing to opt into. If you want the discipline of declaring a name's shape before using it (useful in larger scripts, or if you're porting from a strongly-typed background), turn on </strong><code>type explicit</code><strong> mode at the top of a script:</strong></p>
 <div class="example hasout"><pre class="hl"><code>type explicit
-v <span class="k">as</span> <span class="f">vector</span>(<span class="n">3</span>)      <span class="c"># declare: v is a 3-element vector</span>
-v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]        <span class="c"># now assignment is allowed</span>
+v <span class="k">as</span> <span class="f">vector</span>(<span class="n">3</span>)      <span class="c"># declare: v is a 3-element vector</span>
+v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]        <span class="c"># now assignment is allowed</span>
 <span class="f">print</span>(<span class="s">"v = {v}"</span>)
-<span class="c"># w = 5              # would ERROR: `w` is not declared</span>
-type implicit        <span class="c"># back to the default for the rest of the book</span>
+<span class="c"># w = 5              # would ERROR: `w` is not declared</span>
+type implicit        <span class="c"># back to the default for the rest of the book</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>v = [1, 2, 3]</pre></div></div>
 <p>Switch back with <code>type implicit</code> (or just don't write <code>type explicit</code> at all — every example in the rest of this book uses the default implicit mode).</p>
 <h2 id="s93">3. Numbers: plain, with units, and complex</h2>
 <p>Plain numbers work exactly as you'd expect. Qu also has first-class <strong>unit literals</strong> — a number followed directly by a unit name normalizes to SI base units automatically:</p>
-<div class="example hasout"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
-dt = <span class="n">50m</span>          <span class="c"># bare SI-magnitude prefix: 50 * 1e-3 = 0.05 (no base unit)</span>
+<div class="example hasout"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
+dt = <span class="n">50m</span>          <span class="c"># bare SI-magnitude prefix: 50 * 1e-3 = 0.05 (no base unit)</span>
 <span class="f">print</span>(<span class="s">"Fs = {Fs}, dt = {dt}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>warning: bare `m` means MILLI here, so `5 m` is 0.005, not 5 metres. Say which you mean with `m means meter` or `m means milli` (or use `mm`/`cm`/`km`, which are unambiguous). `ignore warning m` silences this
@@ -212,7 +212,7 @@ b = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</s
 </code></pre>
 </div>
 <p><strong>Indexing is zero-based</strong>, like Python and unlike MATLAB:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(a[<span class="n">0</span>])   <span class="c"># 1, not a[1]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(a[<span class="n">0</span>])   <span class="c"># 1, not a[1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1</pre></div></div>
 <h2 id="s195">5. Elementwise arithmetic</h2>
@@ -233,8 +233,8 @@ a.^2 = [1, 4, 9]
 <p>A matrix literal uses <code>;</code> to separate rows:</p>
 <div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
 <span class="f">print</span>(<span class="s">"M = {M}"</span>)
-<span class="f">print</span>(<span class="s">"M[0,1] = {M[0,1]}"</span>)   <span class="c"># 2 — zero-based, row then column</span>
-<span class="f">print</span>(<span class="s">"M[1,:] = {M[1,:]}"</span>)   <span class="c"># a whole row: [3, 4]</span>
+<span class="f">print</span>(<span class="s">"M[0,1] = {M[0,1]}"</span>)   <span class="c"># 2 — zero-based, row then column</span>
+<span class="f">print</span>(<span class="s">"M[1,:] = {M[1,:]}"</span>)   <span class="c"># a whole row: [3, 4]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>M = [1, 2; 3, 4]
 M[0,1] = 2
@@ -261,14 +261,14 @@ M[1,:] = [3, 4]
 <tr><td><code>transpose(A)</code></td><td>no</td></tr>
 </table></div>
 <p>A 1-D vector gains an explicit orientation the moment you transpose it:</p>
-<div class="example"><pre class="hl"><code>col = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>].T     <span class="c"># a genuine (3,1) column matrix now, not a bare vector</span>
+<div class="example"><pre class="hl"><code>col = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>].T     <span class="c"># a genuine (3,1) column matrix now, not a bare vector</span>
 </code></pre>
 </div>
 <p>There is deliberately <strong>no</strong> <code>A^T</code>/<code>A^H</code> spelling, even though you'll see it in MATLAB. The reason is a real footgun: <code>^</code> is the power operator, so <code>x^T</code> is ambiguous between "transpose <code>x</code>" and "raise <code>x</code> to the power of a variable named <code>T</code>" — and a first implementation of this sugar silently picked the transpose reading, discarding the variable with no warning:</p>
 <div class="example hasout"><pre class="hl"><code>T = <span class="n">3</span>
 x = <span class="n">2</span>
 y = x^T
-<span class="f">print</span>(<span class="s">"y = {y}"</span>)   <span class="c"># 8, not 2 — `T` is an ordinary variable here</span>
+<span class="f">print</span>(<span class="s">"y = {y}"</span>)   <span class="c"># 8, not 2 — `T` is an ordinary variable here</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>y = 8</pre></div></div>
 <pre><code>y = 8
@@ -283,13 +283,13 @@ y = x^T
 <p><code>M^-1</code> is the inverse (square + full-rank checked — a clear error otherwise, never a silent <code>Inf</code>/<code>NaN</code>), <code>M^n</code> for a positive integer <code>n</code> is repeated <code>matmul</code>, <code>M^0</code> is the identity. There's also a plain <code>inv(M)</code> function and, for non-square or rank-deficient matrices, <code>pinv(M)</code> (the Moore-Penrose pseudoinverse).</p>
 <p><strong>Flipping, mirroring, rotating</strong>:</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]
-<span class="f">print</span>(<span class="s">"flip(v) = {flip(v)}"</span>)            <span class="c"># [4, 3, 2, 1]</span>
+<span class="f">print</span>(<span class="s">"flip(v) = {flip(v)}"</span>)            <span class="c"># [4, 3, 2, 1]</span>
 
 A = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
-<span class="f">print</span>(<span class="s">"fliplr(A) = {fliplr(A)}"</span>)        <span class="c"># reverses column order: [2, 1; 4, 3]</span>
-<span class="f">print</span>(<span class="s">"flipud(A) = {flipud(A)}"</span>)        <span class="c"># reverses row order:    [3, 4; 1, 2]</span>
-<span class="f">print</span>(<span class="s">"rot90(A) = {rot90(A)}"</span>)          <span class="c"># 90 deg counterclockwise: [2, 4; 1, 3]</span>
-<span class="f">print</span>(<span class="s">"rot90(A, -1) = {rot90(A, -1)}"</span>)  <span class="c"># negative k rotates clockwise instead</span>
+<span class="f">print</span>(<span class="s">"fliplr(A) = {fliplr(A)}"</span>)        <span class="c"># reverses column order: [2, 1; 4, 3]</span>
+<span class="f">print</span>(<span class="s">"flipud(A) = {flipud(A)}"</span>)        <span class="c"># reverses row order:    [3, 4; 1, 2]</span>
+<span class="f">print</span>(<span class="s">"rot90(A) = {rot90(A)}"</span>)          <span class="c"># 90 deg counterclockwise: [2, 4; 1, 3]</span>
+<span class="f">print</span>(<span class="s">"rot90(A, -1) = {rot90(A, -1)}"</span>)  <span class="c"># negative k rotates clockwise instead</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>flip(v) = [4, 3, 2, 1]
 fliplr(A) = [2, 1; 4, 3]
@@ -301,13 +301,13 @@ rot90(A, -1) = [3, 1; 4, 2]</pre></div></div>
 <p>A bare <code>Vec</code> like <code>a = [1, 2, 3]</code> has <strong>no</strong> orientation — it's neither a row nor a column, and elementwise ops don't care. It only gains an orientation when it meets a matrix boundary, and the rule there is: <strong>default to a column</strong>. This is why <code>M * a</code> treats <code>a</code> as a <code>(3,1)</code> column automatically, but two orientation-free vectors multiplied together at a <code>*</code> boundary can give a shape-mismatch error if that default guess doesn't fit your intent — fix it with an explicit contract:</p>
 <div class="example"><pre class="hl"><code>u = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]
 v = [<span class="n">10</span>, <span class="n">20</span>]
-u <span class="k">as</span> <span class="f">vector</span>(<span class="n">3</span>, <span class="n">1</span>)     <span class="c"># column</span>
-v <span class="k">as</span> <span class="f">vector</span>(<span class="n">1</span>, <span class="n">2</span>)     <span class="c"># row</span>
-outer = u * v          <span class="c"># (3,1) * (1,2) -&gt; (3,2) outer product</span>
+u <span class="k">as</span> <span class="f">vector</span>(<span class="n">3</span>, <span class="n">1</span>)     <span class="c"># column</span>
+v <span class="k">as</span> <span class="f">vector</span>(<span class="n">1</span>, <span class="n">2</span>)     <span class="c"># row</span>
+outer = u * v          <span class="c"># (3,1) * (1,2) -&gt; (3,2) outer product</span>
 </code></pre>
 </div>
 <p>This orientation contract can also declare <strong>and</strong> initialize in one line:</p>
-<div class="example"><pre class="hl"><code>y <span class="k">as</span> <span class="f">vector</span>(<span class="n">2</span>, <span class="n">2</span>) = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]   <span class="c"># reshaped column-major into a 2x2</span>
+<div class="example"><pre class="hl"><code>y <span class="k">as</span> <span class="f">vector</span>(<span class="n">2</span>, <span class="n">2</span>) = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]   <span class="c"># reshaped column-major into a 2x2</span>
 </code></pre>
 </div>
 <h2 id="s304">7. Logical indexing (no <code>find</code>/boolean-mask ceremony needed)</h2>
@@ -398,12 +398,12 @@ colsum = [5, 7, 9]
 rowsum = [6, 15]
 </code></pre>
 <p><code>min</code>/<code>max</code> with <strong>two</strong> arguments are elementwise (the clip idiom), not a reduction:</p>
-<div class="example"><pre class="hl"><code>clipped = <span class="f">min</span>(<span class="f">max</span>(x, -<span class="n">1</span>), <span class="n">1</span>)   <span class="c"># same as clip(x, -1, 1)</span>
+<div class="example"><pre class="hl"><code>clipped = <span class="f">min</span>(<span class="f">max</span>(x, -<span class="n">1</span>), <span class="n">1</span>)   <span class="c"># same as clip(x, -1, 1)</span>
 </code></pre>
 </div>
 <p><code>argmin</code>/<code>argmax</code> give you the <strong>index</strong> of the extremum instead of its value — the index-returning sibling of <code>min</code>/<code>max</code>, matching <code>where</code>'s own existing "return indices" convention:</p>
 <div class="example hasout"><pre class="hl"><code>y = [<span class="n">5</span>, <span class="n">2</span>, <span class="n">9</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">9</span>]
-<span class="f">print</span>(<span class="s">"argmin(y) = {argmin(y)}, argmax(y) = {argmax(y)}"</span>)   <span class="c"># 3, 2 (first tie wins)</span>
+<span class="f">print</span>(<span class="s">"argmin(y) = {argmin(y)}, argmax(y) = {argmax(y)}"</span>)   <span class="c"># 3, 2 (first tie wins)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>argmin(y) = 3, argmax(y) = 2</pre></div></div>
 <p><code>median</code>/<code>quantile</code> round out the order statistics <code>sum</code>/<code>mean</code>/<code>std</code> don't cover; <code>argmedian</code>/<code>argquantile</code> are their index-returning versions (needed because, unlike <code>min</code>/<code>max</code>, a "value" like the median or a quantile doesn't always land on any single array element — see each function's own note on how the tied/interpolated case is resolved):</p>
@@ -417,7 +417,7 @@ q3 = <span class="f">quantile</span>(y, <span class="n">0.75</span>)
 <div class="example hasout"><pre class="hl"><code>y = [<span class="n">5</span>, <span class="n">2</span>, <span class="n">9</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">9</span>]
 <span class="f">print</span>(<span class="s">"sort ascending  = {sort(y)}"</span>)
 <span class="f">print</span>(<span class="s">"sort descending = {sort(y, true)}"</span>)
-<span class="f">print</span>(<span class="s">"argsort(y) = {argsort(y)}"</span>)   <span class="c"># the permutation that would sort y</span>
+<span class="f">print</span>(<span class="s">"argsort(y) = {argsort(y)}"</span>)   <span class="c"># the permutation that would sort y</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sort ascending  = [1, 1, 2, 5, 9, 9]
 sort descending = [9, 9, 5, 2, 1, 1]
@@ -430,12 +430,12 @@ argsort(y) = [3, 4, 1, 0, 2, 5]
 <p><code>save</code>/<code>save_all</code>/<code>load</code> persist workspace variables to a plain JSON file — human-readable, diffable, and portable across platforms (no pickle-style binary format tied to a specific Qu build):</p>
 <div class="example"><pre class="hl"><code>x = <span class="n">1</span> <span class="k">to</span> <span class="n">5</span>
 A = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
-m = <span class="f">ols_model</span>([<span class="n">1</span>;<span class="n">2</span>;<span class="n">3</span>;<span class="n">4</span>], [<span class="n">2</span>;<span class="n">4</span>;<span class="n">6</span>;<span class="n">8</span>])   <span class="c"># a fitted model round-trips too</span>
-<span class="f">save_all</span>(<span class="s">"session.json"</span>)              <span class="c"># every variable currently in scope</span>
+m = <span class="f">ols_model</span>([<span class="n">1</span>;<span class="n">2</span>;<span class="n">3</span>;<span class="n">4</span>], [<span class="n">2</span>;<span class="n">4</span>;<span class="n">6</span>;<span class="n">8</span>])   <span class="c"># a fitted model round-trips too</span>
+<span class="f">save_all</span>(<span class="s">"session.json"</span>)              <span class="c"># every variable currently in scope</span>
 
-<span class="c"># ...later, in a fresh session...</span>
-<span class="f">load</span>(<span class="s">"session.json"</span>)                  <span class="c"># restores x, A, m into the workspace</span>
-p = <span class="f">predict</span>(m, [<span class="n">5</span>])                   <span class="c"># -&gt; [10]</span>
+<span class="c"># ...later, in a fresh session...</span>
+<span class="f">load</span>(<span class="s">"session.json"</span>)                  <span class="c"># restores x, A, m into the workspace</span>
+p = <span class="f">predict</span>(m, [<span class="n">5</span>])                   <span class="c"># -&gt; [10]</span>
 </code></pre>
 </div>
 <p>Use <code>save(path, "name1", "name2", ...)</code> instead of <code>save_all</code> to persist only specific variables:</p>
@@ -541,7 +541,7 @@ grid on
 <div class="example hasout"><pre class="hl"><code>idx = <span class="n">0</span> <span class="k">to</span> <span class="n">100</span>
 theta = idx ./ <span class="n">100</span> .* (<span class="n">2</span>*pi)
 r = <span class="f">ones</span>(<span class="n">101</span>)
-<span class="f">polarplot</span>(theta, r)   <span class="c"># a unit circle, drawn as an (x, y) curve</span>
+<span class="f">polarplot</span>(theta, r)   <span class="c"># a unit circle, drawn as an (x, y) curve</span>
 </code></pre>
 <figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -585,7 +585,7 @@ r = <span class="f">ones</span>(<span class="n">101</span>)
 <p><code>axis origin</code> moves the axis spines themselves to cross through data <code>(0, 0)</code> — clamped to the nearest edge if <code>0</code> falls outside the visible range — instead of framing the panel in the default box (<code>axis edge</code>):</p>
 <div class="example hasout"><pre class="hl"><code>xs = -<span class="n">5</span> <span class="k">to</span> <span class="n">5</span>
 <span class="f">plot</span>(xs, xs.^<span class="n">2</span> - <span class="n">10</span>)
-axis origin   <span class="c"># spines cross at (0,0) instead of boxing the panel</span>
+axis origin   <span class="c"># spines cross at (0,0) instead of boxing the panel</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 4 (11 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -649,7 +649,7 @@ axis origin   <span class="c"># spines cross at (0,0) instead of boxing the pane
 </svg></figure></div>
 <h2 id="s696">14. Splitting a program across files</h2>
 <p>Once a program is more than one screen, or once two programs want the same helper, put the helper in its own file and <code>import</code> it.</p>
-<div class="example"><pre class="hl"><code><span class="c"># geometry.qu</span>
+<div class="example"><pre class="hl"><code><span class="c"># geometry.qu</span>
 PI_ISH = <span class="n">3.14159</span>
 
 <span class="k">function</span> <span class="f">area</span>(r)
@@ -657,18 +657,18 @@ PI_ISH = <span class="n">3.14159</span>
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
 </div>
-<div class="example norun"><pre class="hl"><code><span class="c"># main.qu</span>
+<div class="example norun"><pre class="hl"><code><span class="c"># main.qu</span>
 <span class="k">import</span> <span class="s">"geometry.qu"</span>
-<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
+<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
 </code></pre>
 </div>
 <p>The path is relative <strong>to the file doing the importing</strong>, not to wherever you happened to run the program from. A module in <code>tools/lib/</code> can name its neighbour as <code>"text.qu"</code>, and a tool in <code>tools/</code> can say <code>import "lib/text.qu"</code> and still work when you run it from somewhere else. Data paths are the opposite and deliberately so: <code>read_csv("data.csv")</code> names a file relative to where *you* are standing, because that is a file you chose at the moment you ran the thing. An import is a fixed relationship between two source files.</p>
 <p>A file runs <strong>once per path</strong>, however many times it is imported. That is what makes two files that import each other terminate rather than spin, and it is why a module's top level should *define* things rather than *do* them — the second import will not re-run it.</p>
 <h3><code>as</code> names the namespace</h3>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> <span class="s">"geometry.qu"</span> <span class="k">as</span> g
-<span class="f">print</span>(g.<span class="f">area</span>(<span class="n">2</span>))          <span class="c"># 12.56636</span>
-<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636 -- the bare name too</span>
-<span class="f">print</span>(PI_ISH)             <span class="c"># 3.14159</span>
+<span class="f">print</span>(g.<span class="f">area</span>(<span class="n">2</span>))          <span class="c"># 12.56636</span>
+<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636 -- the bare name too</span>
+<span class="f">print</span>(PI_ISH)             <span class="c"># 3.14159</span>
 </code></pre>
 </div>
 <p>An import <strong>opens the file's names and binds a namespace</strong>, the way <code>Imports System.Text</code> in VB gives you <code>StringBuilder</code> bare and <code>System.Text.StringBuilder</code> qualified. Both spellings work; the qualified one is there for when the bare one is not clear enough, not as a replacement for it.</p>
@@ -676,8 +676,8 @@ PI_ISH = <span class="n">3.14159</span>
 <h3>Two mechanisms, one keyword</h3>
 <p>A quoted path imports a <strong>Qu file</strong>. A bare word imports a <strong>native module</strong> compiled into the engine:</p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> codec
-info = <span class="f">flac_info</span>(bytes)          <span class="c"># opened by the import</span>
-info = codec.<span class="f">flac_info</span>(bytes)    <span class="c"># or qualified</span>
+info = <span class="f">flac_info</span>(bytes)          <span class="c"># opened by the import</span>
+info = codec.<span class="f">flac_info</span>(bytes)    <span class="c"># or qualified</span>
 </code></pre>
 </div>
 <p>They follow the same rule now and differ in three details:</p>

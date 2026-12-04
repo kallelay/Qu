@@ -287,11 +287,11 @@ a /= 2 -&gt; 12
 </code></pre>
 <blockquote><p><strong>MISMATCH — found and fixed same-day (commit </strong><code>f77713c</code>).<strong> This pass originally found </strong><code>.*=</code>/<code>./=</code>/<code>^=</code> failing to parse (<code>unexpected Op("=") in expression</code>) despite the spec documenting them — root cause was two bugs at once: the lexer's <code>match_operator</code> only ever compared an operator's first two characters (so a genuine 3-char token like <code>.*=</code> could never match), and <code>^=</code>/<code>.* =</code>/<code>./=</code> weren't in the <code>OPERATORS</code> table at all. Both fixed; all three now work, wired through the exact same compound-assign desugaring <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=</code> already used, so they inherit <code>binop</code>'s real semantics automatically:</p></blockquote>
 <div class="example"><pre class="hl"><code>&gt; M = [<span class="n">1</span>,<span class="n">2</span>;<span class="n">3</span>,<span class="n">4</span>]
-&gt; M ^= <span class="n">2</span>          <span class="c"># real matrix power, not elementwise</span>
-&gt; <span class="f">print</span>(M)        <span class="c"># [7, 10; 15, 22]</span>
+&gt; M ^= <span class="n">2</span>          <span class="c"># real matrix power, not elementwise</span>
+&gt; <span class="f">print</span>(M)        <span class="c"># [7, 10; 15, 22]</span>
 &gt; v = [<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>]
 &gt; v .*= [<span class="n">10</span>,<span class="n">20</span>,<span class="n">30</span>]
-&gt; <span class="f">print</span>(v)        <span class="c"># [10, 40, 90]</span>
+&gt; <span class="f">print</span>(v)        <span class="c"># [10, 40, 90]</span>
 &gt; ```
 &gt; Verified live — both outputs shown are real.
 
@@ -316,7 +316,7 @@ a /= 2 -&gt; 12
 
 ---
 
-<span class="c">## 3. Operators</span>
+<span class="c">## 3. Operators</span>
 
 Matrix vs. elementwise, using `A = [<span class="n">1</span>,<span class="n">2</span>;<span class="n">3</span>,<span class="n">4</span>]`, `B = [<span class="n">5</span>,<span class="n">6</span>;<span class="n">7</span>,<span class="n">8</span>]`:
 

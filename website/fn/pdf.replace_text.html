@@ -80,8 +80,8 @@
 <div class="ioitem"><code>old</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>new</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>page</code> <span class="iotype">optional</span><span class="iodesc"><code>page=</code> limits the edit to one page, <code>count=</code> to the first N replacements, <code>case_sensitive=false</code> folds case.</span></div>
-<div class="ioitem"><code>count</code> <span class="iotype">optional</span><span class="iodesc"><code>page=</code> limits the edit to one page, <code>count=</code> to the first N replacements, <code>case_sensitive=false</code> folds case.</span></div>
-<div class="ioitem"><code>case_sensitive</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iodesc"><code>page=</code> limits the edit to one page, <code>count=</code> to the first N replacements, <code>case_sensitive=false</code> folds case.</span></div>
+<div class="ioitem"><code>count</code> <span class="iotype">optional</span><span class="iodesc">as for <code>page</code> above</span></div>
+<div class="ioitem"><code>case_sensitive</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iodesc">as for <code>page</code> above</span></div>
 <div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Changes text in an existing PDF and returns the edited file as a <code>Vec</code> of bytes (save with <code>bytes_write</code>). Pages it does not change are left byte-identical. Nothing is reflowed: a longer replacement keeps its starting point and can overlap what follows.</td></tr>
 </table></div>

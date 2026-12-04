@@ -78,8 +78,8 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>docx.add_bookmark(doc, i, name, [on=])</code></td><td><div class="ioitem"><code>doc</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>docx.bookmarks(doc)</code> lists <code>{name, text}</code> records (Word's hidden <code>_Toc</code>/<code>_GoBack</code> ones included).</span></div>
 <div class="ioitem"><code>i</code> <span class="iotype">&mdash;</span><span class="iodesc">Puts a bookmark named <code>name</code> around body paragraph <code>i</code> (or the text <code>on</code> in it) -- the target for <code>add_cross_ref</code> and <code>#name</code> links.</span></div>
-<div class="ioitem"><code>name</code> <span class="iotype">&mdash;</span><span class="iodesc">Puts a bookmark named <code>name</code> around body paragraph <code>i</code> (or the text <code>on</code> in it) -- the target for <code>add_cross_ref</code> and <code>#name</code> links.</span></div>
-<div class="ioitem"><code>on</code> <span class="iotype">optional</span><span class="iodesc">Puts a bookmark named <code>name</code> around body paragraph <code>i</code> (or the text <code>on</code> in it) -- the target for <code>add_cross_ref</code> and <code>#name</code> links.</span></div>
+<div class="ioitem"><code>name</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>i</code> above</span></div>
+<div class="ioitem"><code>on</code> <span class="iotype">optional</span><span class="iodesc">as for <code>i</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Names follow Word's rule: a letter, then letters, digits or <code>_</code>, at most 40 characters. *Added in v0.4.5*.</td></tr>
 </table></div>
 <h3>Examples</h3>

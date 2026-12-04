@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>arc(cx, cy, r, from, to)</code></td><td><div class="ioitem"><code>cx</code> <span class="iotype">number</span><span class="iodesc"><code>cx</code> and <code>cy</code> (numbers) are the centre, in data coordinates.</span></div>
-<div class="ioitem"><code>cy</code> <span class="iotype">number</span><span class="iodesc"><code>cx</code> and <code>cy</code> (numbers) are the centre, in data coordinates.</span></div>
+<div class="ioitem"><code>cy</code> <span class="iotype">number</span><span class="iodesc">as for <code>cx</code> above</span></div>
 <div class="ioitem"><code>r</code> <span class="iotype">number</span><span class="iodesc"><code>r</code> (number, positive — a zero or negative radius is an error) is the radius, applied as the same figure to both axes, so a panel whose x and y scales differ draws an ellipse rather than a round arc — a square canvas is what makes it round, not <code>axis equal</code>, which only equalises the ranges.</span></div>
 <div class="ioitem"><code>from</code> <span class="iotype">number</span><span class="iodesc"><code>from</code> (number, degrees) is the angle the sweep starts at, measured counterclockwise from the positive x axis, so <code>0</code> is the three-o'clock position.</span></div>
 <div class="ioitem"><code>to</code> <span class="iotype">number</span><span class="iodesc"><code>to</code> (number, degrees) is the angle it ends at, and a <code>to</code> smaller than <code>from</code> sweeps clockwise instead.</span></div>
@@ -85,9 +85,9 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
-<span class="c"># circle below comes out round. Without it the figure would render an</span>
-<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
+<span class="c"># circle below comes out round. Without it the figure would render an</span>
+<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
 <span class="f">figure_size</span>(<span class="n">560</span>, <span class="n">560</span>)
 <span class="f">xlim</span>(-<span class="n">2</span>, <span class="n">2</span>)
 <span class="f">ylim</span>(-<span class="n">2</span>, <span class="n">2</span>)

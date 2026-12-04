@@ -84,26 +84,26 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"name,age\nAlice,30\nBob,25\n"</span>)
 <span class="f">print</span>(<span class="f">xmlify</span>(t))
-<span class="c"># &lt;table&gt;</span>
-<span class="c">#   &lt;columns&gt;</span>
-<span class="c">#     &lt;column kind="str"&gt;name&lt;/column&gt;</span>
-<span class="c">#     &lt;column kind="num"&gt;age&lt;/column&gt;</span>
-<span class="c">#   &lt;/columns&gt;</span>
-<span class="c">#   &lt;row&gt;</span>
-<span class="c">#     &lt;name&gt;Alice&lt;/name&gt;</span>
-<span class="c">#     &lt;age&gt;30&lt;/age&gt;</span>
-<span class="c">#   &lt;/row&gt;</span>
-<span class="c">#   &lt;row&gt;</span>
-<span class="c">#     &lt;name&gt;Bob&lt;/name&gt;</span>
-<span class="c">#     &lt;age&gt;25&lt;/age&gt;</span>
-<span class="c">#   &lt;/row&gt;</span>
-<span class="c"># &lt;/table&gt;</span>
+<span class="c"># &lt;table&gt;</span>
+<span class="c">#   &lt;columns&gt;</span>
+<span class="c">#     &lt;column kind="str"&gt;name&lt;/column&gt;</span>
+<span class="c">#     &lt;column kind="num"&gt;age&lt;/column&gt;</span>
+<span class="c">#   &lt;/columns&gt;</span>
+<span class="c">#   &lt;row&gt;</span>
+<span class="c">#     &lt;name&gt;Alice&lt;/name&gt;</span>
+<span class="c">#     &lt;age&gt;30&lt;/age&gt;</span>
+<span class="c">#   &lt;/row&gt;</span>
+<span class="c">#   &lt;row&gt;</span>
+<span class="c">#     &lt;name&gt;Bob&lt;/name&gt;</span>
+<span class="c">#     &lt;age&gt;25&lt;/age&gt;</span>
+<span class="c">#   &lt;/row&gt;</span>
+<span class="c"># &lt;/table&gt;</span>
 
 back = <span class="f">parse_xml</span>(<span class="f">xmlify</span>(t))
-<span class="f">print</span>(back.name[<span class="n">0</span>])   <span class="c"># Alice</span>
+<span class="f">print</span>(back.name[<span class="n">0</span>])   <span class="c"># Alice</span>
 
 j = <span class="f">csv2json</span>(<span class="s">"product,price\nWidget,9.99\n"</span>)
-<span class="f">print</span>(j)               <span class="c"># [{"product":"Widget","price":9.99}]</span>
+<span class="f">print</span>(j)               <span class="c"># [{"product":"Widget","price":9.99}]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>&lt;table&gt;
   &lt;columns&gt;

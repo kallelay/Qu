@@ -181,6 +181,11 @@ end function
 # is a keyword argument -- which in Qu is worth seeing, since supplying one
 # the builtin does not read is an error.
 function highlight(code)
+    # A carriage return from a CRLF source ends up inside the comment span,
+    # with the line feed after the closing tag, and the browser then reads
+    # the lone CR as a line break of its own: a blank line under every
+    # comment. Drop them before scanning.
+    code = replace(code, chr(13), "")
     out = ""
     plain = ""
     n = len(code)
@@ -298,6 +303,7 @@ end function
 # the diagnostic the engine printed back. Only the diagnostic is marked,
 # because that is the line the reader is being asked to recognise.
 function highlight_plain(code)
+    code = replace(code, chr(13), "")
     out = ""
     lines = split(code, "\n")
     for k in 0 to len(lines) - 1

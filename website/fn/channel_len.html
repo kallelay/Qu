@@ -83,11 +83,11 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>ch = <span class="f">channel</span>()
-<span class="f">print</span>(<span class="f">channel_try_recv</span>(ch))            <span class="c"># none -- nothing queued yet</span>
+<span class="f">print</span>(<span class="f">channel_try_recv</span>(ch))            <span class="c"># none -- nothing queued yet</span>
 <span class="f">channel_send</span>(ch, <span class="n">1</span>)
 <span class="f">channel_send</span>(ch, <span class="n">2</span>)
-<span class="f">print</span>(<span class="f">channel_len</span>(ch))                 <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">channel_recv</span>(ch))                <span class="c"># 1 (FIFO)</span>
+<span class="f">print</span>(<span class="f">channel_len</span>(ch))                 <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">channel_recv</span>(ch))                <span class="c"># 1 (FIFO)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>none
 2

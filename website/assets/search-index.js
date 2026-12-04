@@ -247,7 +247,7 @@ window.QU_SEARCH=[
 ["sec","docs/dsp-24-radar-biomedical-control.html#s0","The idea","in Radar, Biomedical, and Control"],
 ["sec","docs/dsp-24-radar-biomedical-control.html#s26","In Qu","in Radar, Biomedical, and Control"],
 ["sec","docs/dsp-24-radar-biomedical-control.html#s50","Coming back to the phone call","in Radar, Biomedical, and Control"],
-["doc","docs/file-io.html","File I/O","The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement…"],
+["doc","docs/file-io.html","File I/O","The tables below list the interpreter's builtins for files."],
 ["sec","docs/file-io.html#s0","Opening & Closing Files","in File I/O"],
 ["sec","docs/file-io.html#s45","Text I/O","in File I/O"],
 ["sec","docs/file-io.html#s72","Interactive input","in File I/O"],

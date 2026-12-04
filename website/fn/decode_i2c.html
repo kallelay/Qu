@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = decode_i2c(scl, sda, [hysteresis=0])</code></td><td><div class="ioitem"><code>scl</code> <span class="iotype">&mdash;</span><span class="iodesc"><strong>Added in v0.3.0.</strong> <code>scl</code>, <code>sda</code>: two <code>Digital</code> values from <code>to_digital</code>, clock first, data second — I2C framing is defined by SDA moving while SCL is held high, so neither wire decodes alone and a single-argument call is an error, as is a clock and data of different lengths (they are two channels of one capture.</span></div>
-<div class="ioitem"><code>sda</code> <span class="iotype">&mdash;</span><span class="iodesc"><strong>Added in v0.3.0.</strong> <code>scl</code>, <code>sda</code>: two <code>Digital</code> values from <code>to_digital</code>, clock first, data second — I2C framing is defined by SDA moving while SCL is held high, so neither wire decodes alone and a single-argument call is an error, as is a clock and data of different lengths (they are two channels of one capture.</span></div>
+<div class="ioitem"><code>sda</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>scl</code> above</span></div>
 <div class="ioitem"><code>hysteresis</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc"><code>hysteresis</code> as for <code>find_edges</code>.</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"i2c"</code></span></div>
 <div class="ioitem"><code>transactions</code> <span class="iotype">&mdash;</span><span class="iodesc">a list</span></div>

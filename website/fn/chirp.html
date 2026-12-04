@@ -88,21 +88,21 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example"><pre class="hl"><code>signum_chirp = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">4800</span>) |&gt; sign
 
-<span class="c"># DIBS (Discrete-Interval Binary Sequence): a multisine tuned to</span>
-<span class="c"># concentrate power at chosen frequencies, then binarized</span>
+<span class="c"># DIBS (Discrete-Interval Binary Sequence): a multisine tuned to</span>
+<span class="c"># concentrate power at chosen frequencies, then binarized</span>
 excitation = <span class="f">multisine</span>([<span class="n">50</span>, <span class="n">150</span>, <span class="n">400</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>], <span class="n">1000</span>, <span class="n">4000</span>)
-dibs_signum = excitation |&gt; sign            <span class="c"># simple thresholding</span>
-dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fidelity, more switching</span>
+dibs_signum = excitation |&gt; sign            <span class="c"># simple thresholding</span>
+dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fidelity, more switching</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
-<div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
-c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
+c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
 lc = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>, <span class="a">method</span>=<span class="s">"logarithmic"</span>)
-sq = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">1000</span>, <span class="a">duty</span>=<span class="n">0.3</span>)    <span class="c"># bipolar (+-1) pulse train</span>
-modulator = <span class="n">0.5</span> + <span class="n">0.4</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">48000</span>)   <span class="c"># slow sine, 0..1</span>
-p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span class="n">48000</span>)           <span class="c"># natural-sampling PWM against</span>
-                                           <span class="c"># a triangle carrier (duty</span>
-                                           <span class="c"># follows the modulator's value)</span>
+sq = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">1000</span>, <span class="a">duty</span>=<span class="n">0.3</span>)    <span class="c"># bipolar (+-1) pulse train</span>
+modulator = <span class="n">0.5</span> + <span class="n">0.4</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">48000</span>)   <span class="c"># slow sine, 0..1</span>
+p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span class="n">48000</span>)           <span class="c"># natural-sampling PWM against</span>
+                                           <span class="c"># a triangle carrier (duty</span>
+                                           <span class="c"># follows the modulator's value)</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

@@ -81,12 +81,12 @@
 <div class="ioitem"><code>model</code> <span class="iotype">string or number</span><span class="iodesc"><code>model</code> is a spec string like <code>"R-p(R,C)"</code> or a circuit value (whose own numbers are then the starting point).</span></div>
 <div class="ioitem"><code>initial_guess</code> <span class="iotype">vector, optional</span><span class="iodesc"><code>initial_guess=</code> is a flat parameter vector in the spec's leaf order.</span></div>
 <div class="ioitem"><code>bounds</code> <span class="iotype">optional</span><span class="iodesc"><code>bounds=(lower, upper)</code> — or <code>lower=</code>/<code>upper=</code> separately, as <code>least_squares</code> spells it — are per-parameter boxes in linear space.</span></div>
-<div class="ioitem"><code>lower</code> <span class="iotype">optional</span><span class="iodesc"><code>bounds=(lower, upper)</code> — or <code>lower=</code>/<code>upper=</code> separately, as <code>least_squares</code> spells it — are per-parameter boxes in linear space.</span></div>
-<div class="ioitem"><code>upper</code> <span class="iotype">optional</span><span class="iodesc"><code>bounds=(lower, upper)</code> — or <code>lower=</code>/<code>upper=</code> separately, as <code>least_squares</code> spells it — are per-parameter boxes in linear space.</span></div>
+<div class="ioitem"><code>lower</code> <span class="iotype">optional</span><span class="iodesc">as for <code>bounds</code> above</span></div>
+<div class="ioitem"><code>upper</code> <span class="iotype">optional</span><span class="iodesc">as for <code>bounds</code> above</span></div>
 <div class="ioitem"><code>sigma</code> <span class="iotype">number, optional</span><span class="iodesc"><code>sigma=</code> is the per-point noise level in ohms (a number or one value per point).</span></div>
 <div class="ioitem"><code>weight</code> <span class="iotype">optional</span><span class="iodesc">without it, <code>weight=</code> selects <code>"modulus"</code> (the default, residuals relative to <code>|Z|</code>) or <code>"unit"</code> (absolute).</span></div>
 <div class="ioitem"><code>n_starts</code> <span class="iotype">optional</span><span class="iodesc"><code>n_starts=</code> (default 8) is how many starting points are tried, <code>seed=</code> makes that choice reproducible.</span></div>
-<div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc"><code>n_starts=</code> (default 8) is how many starting points are tried, <code>seed=</code> makes that choice reproducible.</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc">as for <code>n_starts</code> above</span></div>
 <div class="ioitem"><code>max_iter</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>tol</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>n_starts=</code> <span class="iotype">&mdash;</span><span class="iodesc">default 8</span></div>
@@ -95,13 +95,13 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">61</span>)                              <span class="c"># 0.1 Hz .. 100 kHz</span>
+<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">61</span>)                              <span class="c"># 0.1 Hz .. 100 kHz</span>
 z = <span class="f">circuit_impedance</span>(<span class="s">"R-p(R-W,C)"</span>, f, [<span class="n">10</span>, <span class="n">100</span>, <span class="n">50</span>, <span class="n">1e-5</span>])
 m = <span class="f">circuit_fit</span>(f, z, <span class="s">"R-p(R-W,C)"</span>)
-<span class="f">print</span>(<span class="s">"Rs  = {m.R1}"</span>)                                <span class="c"># 10</span>
-<span class="f">print</span>(<span class="s">"Rct = {m.R2} +- {m.stderr[1]}"</span>)               <span class="c"># 100</span>
+<span class="f">print</span>(<span class="s">"Rs  = {m.R1}"</span>)                                <span class="c"># 10</span>
+<span class="f">print</span>(<span class="s">"Rct = {m.R2} +- {m.stderr[1]}"</span>)               <span class="c"># 100</span>
 <span class="f">print</span>(<span class="s">"{m.chi2_red}"</span>)
-zi = m.<span class="f">predict</span>(<span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">6</span>, <span class="n">200</span>))                 <span class="c"># any axis, in Hz</span>
+zi = m.<span class="f">predict</span>(<span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">6</span>, <span class="n">200</span>))                 <span class="c"># any axis, in Hz</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Rs  = 10
 Rct = 100 +- 1.100815e-15

@@ -96,7 +96,7 @@ f_w = <span class="f">linspace</span>(<span class="n">0</span>, fs/<span class="
 peak_w = <span class="f">find_peaks</span>(psd_w, <span class="a">min_height</span>=<span class="f">max</span>(psd_w)*<span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"welch peak near {f_w[peak_w[0]]} Hz"</span>)
 
-psd_p = <span class="f">periodogram</span>(x, fs)          <span class="c"># single-segment special case of welch</span>
+psd_p = <span class="f">periodogram</span>(x, fs)          <span class="c"># single-segment special case of welch</span>
 f_p = <span class="f">linspace</span>(<span class="n">0</span>, fs/<span class="n">2</span>, <span class="f">length</span>(psd_p))
 peak_p = <span class="f">find_peaks</span>(psd_p, <span class="a">min_height</span>=<span class="f">max</span>(psd_p)*<span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"periodogram peak near {f_p[peak_p[0]]} Hz"</span>)

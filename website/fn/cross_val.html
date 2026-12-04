@@ -77,13 +77,13 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = cross_val(fit, X, y, [extra...], [folds=5], [shuffle=true], [seed=], [metric="auto"])</code></td><td><div class="ioitem"><code>fit</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>fit</code> is a function you wrote, <code>fit(X, y, extra...)</code>, returning a model.</span></div>
-<div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>fit</code> is a function you wrote, <code>fit(X, y, extra...)</code>, returning a model.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>fit</code> is a function you wrote, <code>fit(X, y, extra...)</code>, returning a model.</span></div>
-<div class="ioitem"><code>extra...</code> <span class="iotype">optional, repeatable</span><span class="iodesc"><code>fit</code> is a function you wrote, <code>fit(X, y, extra...)</code>, returning a model.</span></div>
+<div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>fit</code> above</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>fit</code> above</span></div>
+<div class="ioitem"><code>extra...</code> <span class="iotype">optional, repeatable</span><span class="iodesc">as for <code>fit</code> above</span></div>
 <div class="ioitem"><code>folds</code> <span class="iotype">optional (default <code>5</code>)</span><span class="iodesc">Each fold fits on the other folds and scores on the held-out one: by the model's own <code>score</code> for <code>metric="auto"</code>, else by the named metric, one of <code>accuracy</code>, <code>f1</code>, <code>precision</code>, <code>recall</code>, <code>r2</code>, <code>rmse</code>, <code>mae</code>, <code>mse</code>, <code>roc_auc</code>, <code>brier</code>, on <code>(actual, predict(X))</code>.</span></div>
 <div class="ioitem"><code>shuffle</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc"><code>seed=</code> fixes the folds.</span></div>
-<div class="ioitem"><code>metric</code> <span class="iotype">optional (default <code>"auto"</code>)</span><span class="iodesc">Each fold fits on the other folds and scores on the held-out one: by the model's own <code>score</code> for <code>metric="auto"</code>, else by the named metric, one of <code>accuracy</code>, <code>f1</code>, <code>precision</code>, <code>recall</code>, <code>r2</code>, <code>rmse</code>, <code>mae</code>, <code>mse</code>, <code>roc_auc</code>, <code>brier</code>, on <code>(actual, predict(X))</code>.</span></div>
+<div class="ioitem"><code>metric</code> <span class="iotype">optional (default <code>"auto"</code>)</span><span class="iodesc">as for <code>folds</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
 </td><td>Returns <code>{scores, mean, std, folds, metric}</code>; <code>std</code> is the population standard deviation. <code>seed=</code> fixes the folds.</td></tr>
 </table></div>

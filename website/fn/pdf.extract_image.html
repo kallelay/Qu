@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>pdf.extract_image(src, page, index)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>page</code> <span class="iotype">number or Image</span><span class="iodesc">Decodes image number <code>index</code> (from <code>pdf.images</code>) of page <code>page</code> to an <code>Image</code>.</span></div>
-<div class="ioitem"><code>index</code> <span class="iotype">number or Image</span><span class="iodesc">Decodes image number <code>index</code> (from <code>pdf.images</code>) of page <code>page</code> to an <code>Image</code>.</span></div>
+<div class="ioitem"><code>index</code> <span class="iotype">number or Image</span><span class="iodesc">as for <code>page</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Decoded: <code>DCTDecode</code> (JPEG, grey or RGB), and raw or <code>FlateDecode</code>/<code>LZWDecode</code>/ASCII-filtered samples (with PNG or TIFF predictors) in <code>DeviceGray</code>, <code>DeviceRGB</code>, <code>CalGray</code>, <code>CalRGB</code>, 1- or 3-component <code>ICCBased</code> and <code>Indexed</code> colour spaces, at 1, 2, 4, 8 or 16 bits (16 keeps the high byte), and image masks as black on white. An image using <code>JBIG2Decode</code>, <code>CCITTFaxDecode</code> or <code>JPXDecode</code> is an error naming that filter, as are CMYK, Separation, Lab and DeviceN images and a JPEG chained after another filter. A soft mask (<code>/SMask</code>, transparency) is not applied: you get the colour channels only.</td></tr>
 </table></div>
 <h3>Examples</h3>

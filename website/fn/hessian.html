@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>hessian(f, x, [step=])</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">scalar or matrix</span><span class="iodesc">Takes a scalar-valued function <code>f</code> and a point <code>x</code>, and returns the <code>n x n</code> matrix of second derivatives, symmetrized.</span></div>
-<div class="ioitem"><code>x</code> <span class="iotype">scalar or matrix</span><span class="iodesc">Takes a scalar-valued function <code>f</code> and a point <code>x</code>, and returns the <code>n x n</code> matrix of second derivatives, symmetrized.</span></div>
+<div class="ioitem"><code>x</code> <span class="iotype">scalar or matrix</span><span class="iodesc">as for <code>f</code> above</span></div>
 <div class="ioitem"><code>step</code> <span class="iotype">optional</span><span class="iodesc"><code>step=</code> sets the relative step, default <code>1e-5</code>, scaled by <code>.</code></span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>This is *not* a Jacobian of <code>grad</code>: the backward pass builds its adjoints from plain untracked values, so the gradient it returns carries no tape node and cannot be differentiated a second time.</td></tr>
 </table></div>

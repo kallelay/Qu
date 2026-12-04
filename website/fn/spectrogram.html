@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = spectrogram(x, [nfft=256], [hop=nfft/2], [fs=1])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector or Signal</span><span class="iodesc"><code>x</code>: a length-N real vector or <code>Signal</code>.</span></div>
 <div class="ioitem"><code>nfft</code> <span class="iotype">number, optional (default <code>256</code>)</span><span class="iodesc"><code>nfft</code>/<code>hop</code> (optional numbers): STFT frame size and hop, as in <code>stft</code>.</span></div>
-<div class="ioitem"><code>hop</code> <span class="iotype">number, optional (default <code>nfft/2</code>)</span><span class="iodesc"><code>nfft</code>/<code>hop</code> (optional numbers): STFT frame size and hop, as in <code>stft</code>.</span></div>
+<div class="ioitem"><code>hop</code> <span class="iotype">number, optional (default <code>nfft/2</code>)</span><span class="iodesc">as for <code>nfft</code> above</span></div>
 <div class="ioitem"><code>fs</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc"><code>fs</code> (optional number, Hz): scales row ticks to Hz and column ticks to seconds.</span></div>
 </td><td><div class="ioitem"><code>db</code> <span class="iotype">Mat</span><span class="iodesc">an <code>(nfft/2+1, frames)</code> <code>Mat</code> of dB magnitudes, row 0 = DC — the honest axis order, the opposite of the drawn picture's</span></div>
 <div class="ioitem"><code>freq</code> <span class="iotype">Vec</span><span class="iodesc">a length-<code>nfft/2+1</code> <code>Vec</code>, Hz</span></div>

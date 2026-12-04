@@ -78,8 +78,8 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>docx.add_toc(doc, [levels=3], [at=], [title=])</code></td><td><div class="ioitem"><code>doc</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>levels</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">Inserts a table-of-contents field for heading levels 1 to <code>levels</code>, before body paragraph <code>at</code> (or at the end), optionally under a <code>title</code> paragraph.</span></div>
-<div class="ioitem"><code>at</code> <span class="iotype">optional</span><span class="iodesc">Inserts a table-of-contents field for heading levels 1 to <code>levels</code>, before body paragraph <code>at</code> (or at the end), optionally under a <code>title</code> paragraph.</span></div>
-<div class="ioitem"><code>title</code> <span class="iotype">optional</span><span class="iodesc">Inserts a table-of-contents field for heading levels 1 to <code>levels</code>, before body paragraph <code>at</code> (or at the end), optionally under a <code>title</code> paragraph.</span></div>
+<div class="ioitem"><code>at</code> <span class="iotype">optional</span><span class="iodesc">as for <code>levels</code> above</span></div>
+<div class="ioitem"><code>title</code> <span class="iotype">optional</span><span class="iodesc">as for <code>levels</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Qu does not lay out pages, so it does not invent entries: the field is marked dirty and the document asks Word to update fields on open. LibreOffice does not rebuild a TOC when it opens a <code>.docx</code> (so neither does <code>docx.to_pdf</code>): until someone updates it (Tools &gt; Update &gt; Update All), it shows a line saying so. *Added in v0.4.5*.</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -97,10 +97,10 @@ docx.<span class="f">add_image</span>(doc, <span class="s">"nyquist.png"</span>,
 docx.<span class="f">add_link</span>(doc, <span class="n">1</span>, <span class="s">"https://example.org/eis-primer"</span>, <span class="a">on</span> = <span class="s">"impedance"</span>)
 docx.<span class="f">add_comment</span>(doc, <span class="n">2</span>, <span class="s">"Check this value"</span>, <span class="a">on</span> = <span class="s">"42.3"</span>, <span class="a">author</span> = <span class="s">"Ahmed"</span>)
 docx.<span class="f">set_footer</span>(doc, <span class="s">"Page #page of #pages"</span>, <span class="a">align</span> = <span class="s">"center"</span>)
-docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
+docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
 docx.<span class="f">save_as</span>(doc, <span class="s">"paper_2026.docx"</span>)
-docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
-docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
+docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
+docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
 
 p = pptx.<span class="f">open</span>(<span class="s">"lecture.pptx"</span>)
 s = pptx.<span class="f">add_slide</span>(p, <span class="a">title</span> = <span class="s">"Impedance Spectroscopy"</span>, <span class="a">body</span> = [<span class="s">"Nyquist"</span>, <span class="s">"Bode"</span>])

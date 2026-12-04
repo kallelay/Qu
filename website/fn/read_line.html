@@ -96,9 +96,9 @@ g = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="
 value = 42
 run started
 value = 42</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
+<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">500</span>)
-line = <span class="f">read_line</span>(conn)                              <span class="c"># blocks up to 500ms; `none` if nothing arrived</span>
+line = <span class="f">read_line</span>(conn)                              <span class="c"># blocks up to 500ms; `none` if nothing arrived</span>
 <span class="k">if</span> line != <span class="k">none</span>
     <span class="f">print</span>(<span class="s">"got: {line}"</span>)
 <span class="k">else</span>
@@ -107,10 +107,10 @@ line = <span class="f">read_line</span>(conn)                              <span
 <span class="f">close</span>(conn)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>no line arrived within the timeout</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
-<span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
-<span class="c"># so this block failed and was dropped from the page while the build</span>
-<span class="c"># reported success.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
+<span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
+<span class="c"># so this block failed and was dropped from the page while the build</span>
+<span class="c"># reported success.</span>
 w = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(w, <span class="s">"a"</span>)
 <span class="f">write_line</span>(w, <span class="s">"b"</span>)
@@ -118,12 +118,12 @@ w = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="
 <span class="f">close</span>(w)
 
 f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
-first_line = <span class="f">peek_line</span>(f)          <span class="c"># doesn't consume anything</span>
-same_line  = <span class="f">read_line</span>(f)          <span class="c"># sees first_line again</span>
-next_line  = <span class="f">read_line</span>(f)          <span class="c"># only NOW does this move on</span>
+first_line = <span class="f">peek_line</span>(f)          <span class="c"># doesn't consume anything</span>
+same_line  = <span class="f">read_line</span>(f)          <span class="c"># sees first_line again</span>
+next_line  = <span class="f">read_line</span>(f)          <span class="c"># only NOW does this move on</span>
 <span class="f">print</span>(<span class="s">"{first_line} | {same_line} | {next_line}"</span>)
 <span class="f">close</span>(f)
-<span class="c"># a | a | b</span>
+<span class="c"># a | a | b</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a | a | b</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example norun"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()

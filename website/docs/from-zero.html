@@ -142,15 +142,15 @@ engine/target/release/qu repl
 <p><code>qu run script.qu</code> runs a file. <code>qu repl</code> gives you a prompt. <code>qu repl script.qu</code> does both: it runs the file, then leaves you at a prompt with the script's variables still defined. Everything below works in any of them.</p>
 <h2 id="s36">2. Numbers, vectors, and printing</h2>
 <p>Qu has no declarations. A name gets a type by being assigned one.</p>
-<div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>               <span class="c"># a plain number</span>
-t  = (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / fs    <span class="c"># a range, divided elementwise -&gt; a vector</span>
+<div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>               <span class="c"># a plain number</span>
+t  = (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / fs    <span class="c"># a range, divided elementwise -&gt; a vector</span>
 <span class="f">print</span>(<span class="s">"{len(t)} samples covering {max(t):.3f} s"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1000 samples covering 0.999 s</pre></div></div>
 <p><code>0 to 999</code> is a range, inclusive at both ends (<code>0:999</code> is the short spelling, and <code>0:2:10</code> adds a step: start, step, stop). Dividing it by a number divides every element. <code>{...}</code> inside a string interpolates, and <code>:.3f</code> formats — the same spelling as most languages you already know.</p>
 <p>Arithmetic on whole vectors is the normal case, not a special one:</p>
-<div class="example hasout"><pre class="hl"><code>x = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * t)          <span class="c"># 50 Hz, one value per sample</span>
-y = x + <span class="n">0.2</span> * <span class="f">randn</span>(<span class="n">1000</span>, <span class="a">seed</span> = <span class="n">1</span>)   <span class="c"># the same signal, with noise on it</span>
+<div class="example hasout"><pre class="hl"><code>x = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * t)          <span class="c"># 50 Hz, one value per sample</span>
+y = x + <span class="n">0.2</span> * <span class="f">randn</span>(<span class="n">1000</span>, <span class="a">seed</span> = <span class="n">1</span>)   <span class="c"># the same signal, with noise on it</span>
 <span class="f">print</span>(<span class="s">"clean rms {rms(x):.4f}, noisy rms {rms(y):.4f}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>clean rms 0.7071, noisy rms 0.7375</pre></div></div>
@@ -166,8 +166,8 @@ peak     = <span class="f">argmax</span>(spectrum)
 <p>That should say 50 Hz. If it says something else, the signal is not what you think it is — which is the first thing worth knowing.</p>
 <h2 id="s129">4. Filtering</h2>
 <p>Filters are designed once and applied as many times as you like:</p>
-<div class="example hasout"><pre class="hl"><code>lp       = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">120</span>, fs)          <span class="c"># 4th order, cut at 120 Hz</span>
-smoothed = <span class="f">filtfilt</span>(lp, y)                    <span class="c"># zero-phase, forward and back</span>
+<div class="example hasout"><pre class="hl"><code>lp       = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">120</span>, fs)          <span class="c"># 4th order, cut at 120 Hz</span>
+smoothed = <span class="f">filtfilt</span>(lp, y)                    <span class="c"># zero-phase, forward and back</span>
 <span class="f">print</span>(<span class="s">"noise removed: rms {rms(y - x):.4f} -&gt; {rms(smoothed - x):.4f}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>noise removed: rms 0.2010 -&gt; 0.0916</pre></div></div>
@@ -371,7 +371,7 @@ z = <span class="f">normalize</span>(y)
 <div class="example hasout"><pre class="hl"><code>scale = <span class="n">100</span>
 
 <span class="k">function</span> <span class="f">scaled</span>(v)
-    <span class="k">return</span> v * scale        <span class="c"># reads the outer `scale`</span>
+    <span class="k">return</span> v * scale        <span class="c"># reads the outer `scale`</span>
 <span class="k">end</span> <span class="k">function</span>
 
 <span class="f">print</span>(<span class="s">"scaled max {max(scaled([0.1, 0.5])):.1f}"</span>)

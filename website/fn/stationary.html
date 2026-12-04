@@ -81,7 +81,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>P = [<span class="n">0.9</span>, <span class="n">0.5</span>, <span class="n">0.1</span>, <span class="n">0.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)   <span class="c"># column-major: rows [0.9 0.1], [0.5 0.5]</span>
+<div class="example hasout"><pre class="hl"><code>P = [<span class="n">0.9</span>, <span class="n">0.5</span>, <span class="n">0.1</span>, <span class="n">0.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)   <span class="c"># column-major: rows [0.9 0.1], [0.5 0.5]</span>
 chain = <span class="f">markov_chain</span>(P, <span class="n">0</span>)
 <span class="f">print</span>(<span class="s">"stationary: {round(chain.stationary(), 4)}"</span>)
 <span class="f">print</span>(<span class="s">"3-step:     {round(chain.transition ^ 3, 4)}"</span>)

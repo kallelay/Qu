@@ -77,10 +77,10 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = tsne(X, [n_components=2], [perplexity=], [seed=], [max_iter=300])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix or number</span><span class="iodesc">t-SNE embedding of an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> into <code>n_components</code> dimensions (an integer, default 2), controlled by <code>perplexity</code> (a number balancing local vs.</span></div>
-<div class="ioitem"><code>n_components</code> <span class="iotype">matrix or number, optional (default <code>2</code>)</span><span class="iodesc">t-SNE embedding of an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> into <code>n_components</code> dimensions (an integer, default 2), controlled by <code>perplexity</code> (a number balancing local vs.</span></div>
-<div class="ioitem"><code>perplexity</code> <span class="iotype">matrix or number, optional</span><span class="iodesc">t-SNE embedding of an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> into <code>n_components</code> dimensions (an integer, default 2), controlled by <code>perplexity</code> (a number balancing local vs.</span></div>
+<div class="ioitem"><code>n_components</code> <span class="iotype">matrix or number, optional (default <code>2</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>perplexity</code> <span class="iotype">matrix or number, optional</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc">unset uses the implementation's default), an optional integer <code>seed=</code>, and <code>max_iter</code> (an integer iteration budget, default 300).</span></div>
-<div class="ioitem"><code>max_iter</code> <span class="iotype">optional (default <code>300</code>)</span><span class="iodesc">unset uses the implementation's default), an optional integer <code>seed=</code>, and <code>max_iter</code> (an integer iteration budget, default 300).</span></div>
+<div class="ioitem"><code>max_iter</code> <span class="iotype">optional (default <code>300</code>)</span><span class="iodesc">as for <code>seed</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">matrix</span></div>
 </td><td>Returns the <code>(N, n_components)</code> embedded coordinate matrix — for looking at structure rather than measuring it.</td></tr>
 </table></div>
@@ -92,8 +92,8 @@
 d = <span class="f">dbscan</span>(G, <span class="n">1.5</span>, <span class="n">4</span>)
 <span class="f">print</span>(<span class="s">"dbscan labels: {distinct(d)}"</span>)
 
-proj  = <span class="f">pca</span>(G, <span class="n">2</span>)                    <span class="c"># the (n, 2) projected coordinates</span>
-comps = <span class="f">pca_components</span>(G, <span class="n">2</span>)         <span class="c"># the (2, 2) loading matrix</span>
+proj  = <span class="f">pca</span>(G, <span class="n">2</span>)                    <span class="c"># the (n, 2) projected coordinates</span>
+comps = <span class="f">pca_components</span>(G, <span class="n">2</span>)         <span class="c"># the (2, 2) loading matrix</span>
 ev    = <span class="f">pca_explained_variance</span>(G, <span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"pca projected shape: {rows(proj)} x {cols(proj)}"</span>)
 <span class="f">print</span>(<span class="s">"pca components:\n{round(comps, 3)}"</span>)

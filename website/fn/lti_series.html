@@ -83,15 +83,15 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>plant = <span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">1</span>, <span class="n">3</span>, <span class="n">2</span>, <span class="n">0</span>])             <span class="c"># 1 / (s (s+1) (s+2))</span>
+<div class="example hasout"><pre class="hl"><code>plant = <span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">1</span>, <span class="n">3</span>, <span class="n">2</span>, <span class="n">0</span>])             <span class="c"># 1 / (s (s+1) (s+2))</span>
 m = <span class="f">lti_margin</span>(plant)
-<span class="f">print</span>(<span class="s">"{m.gm} at {m.w_gm} rad/s"</span>)             <span class="c"># 6 at 1.414214 rad/s</span>
-closed = <span class="f">lti_feedback</span>(<span class="f">lti_series</span>(<span class="n">2</span>, plant))    <span class="c"># gain 2, unity negative feedback</span>
-<span class="f">print</span>(<span class="f">lti_is_stable</span>(closed))                   <span class="c"># true</span>
+<span class="f">print</span>(<span class="s">"{m.gm} at {m.w_gm} rad/s"</span>)             <span class="c"># 6 at 1.414214 rad/s</span>
+closed = <span class="f">lti_feedback</span>(<span class="f">lti_series</span>(<span class="n">2</span>, plant))    <span class="c"># gain 2, unity negative feedback</span>
+<span class="f">print</span>(<span class="f">lti_is_stable</span>(closed))                   <span class="c"># true</span>
 r = <span class="f">lti_step</span>(closed, <span class="n">20</span>)
-<span class="f">print</span>(r.y[<span class="f">len</span>(r.y) - <span class="n">1</span>])                       <span class="c"># 1.006126</span>
-d = <span class="f">lti_c2d</span>(<span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">0.5</span>, <span class="n">1</span>]), <span class="n">0.1</span>)        <span class="c"># first-order lag, tau = 0.5</span>
-<span class="f">print</span>(d.A)                                     <span class="c"># [0.818731], exp(-0.1/0.5)</span>
+<span class="f">print</span>(r.y[<span class="f">len</span>(r.y) - <span class="n">1</span>])                       <span class="c"># 1.006126</span>
+d = <span class="f">lti_c2d</span>(<span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">0.5</span>, <span class="n">1</span>]), <span class="n">0.1</span>)        <span class="c"># first-order lag, tau = 0.5</span>
+<span class="f">print</span>(d.A)                                     <span class="c"># [0.818731], exp(-0.1/0.5)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>6 at 1.414214 rad/s
 true

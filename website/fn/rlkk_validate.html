@@ -88,10 +88,10 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>Z = [<span class="n">100</span> - <span class="n">20i</span>, <span class="n">80</span> - <span class="n">45i</span>, <span class="n">50</span> - <span class="n">55i</span>, <span class="n">30</span> - <span class="n">35i</span>, <span class="n">22</span> - <span class="n">12i</span>]   <span class="c"># measured impedance</span>
-freqs = [<span class="n">0.1</span>, <span class="n">1</span>, <span class="n">10</span>, <span class="n">100</span>, <span class="n">1000</span>]                          <span class="c"># Hz</span>
+<div class="example hasout"><pre class="hl"><code>Z = [<span class="n">100</span> - <span class="n">20i</span>, <span class="n">80</span> - <span class="n">45i</span>, <span class="n">50</span> - <span class="n">55i</span>, <span class="n">30</span> - <span class="n">35i</span>, <span class="n">22</span> - <span class="n">12i</span>]   <span class="c"># measured impedance</span>
+freqs = [<span class="n">0.1</span>, <span class="n">1</span>, <span class="n">10</span>, <span class="n">100</span>, <span class="n">1000</span>]                          <span class="c"># Hz</span>
 
-fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span> = <span class="n">1e-4</span>) <span class="c"># fit.z, fit.gamma</span>
+fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span> = <span class="n">1e-4</span>) <span class="c"># fit.z, fit.gamma</span>
 v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span> = <span class="n">1e-3</span>, <span class="a">threshold</span> = <span class="n">2.0</span>)
 <span class="k">if</span> v.valid
     <span class="f">print</span>(<span class="s">"consistent within {v.max_residual:.2f}%"</span>)
@@ -104,9 +104,9 @@ v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span>
 R = <span class="n">100</span>
 C = <span class="n">1e-6</span>
 w = <span class="n">2</span> * pi * freqs
-Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
+Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
 
-fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span>=<span class="n">1e-4</span>)     <span class="c"># fit.z, fit.gamma</span>
+fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span>=<span class="n">1e-4</span>)     <span class="c"># fit.z, fit.gamma</span>
 v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span>=<span class="n">1e-3</span>, <span class="a">threshold</span>=<span class="n">2.0</span>)
 <span class="k">if</span> v.valid
     <span class="f">print</span>(<span class="s">"measurement is causal/linear/stable within {v.max_residual}%"</span>)
@@ -114,7 +114,7 @@ v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span>
     <span class="f">print</span>(<span class="s">"bad points: {where(abs(v.residuals) &gt; 2.0)}"</span>)
 <span class="k">end</span>
 
-<span class="f">nyquist</span>(Z)   <span class="c"># Re(Z) vs -Im(Z), the standard EIS view</span>
+<span class="f">nyquist</span>(Z)   <span class="c"># Re(Z) vs -Im(Z), the standard EIS view</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>measurement is causal/linear/stable within 0.013416%</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 

@@ -78,9 +78,9 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = crop(img, x0, y0, width, height)</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> is an <code>Image</code>.</span></div>
 <div class="ioitem"><code>x0</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>x0</code>, <code>y0</code> are integers giving the top-left pixel coordinate of the sub-rectangle.</span></div>
-<div class="ioitem"><code>y0</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>x0</code>, <code>y0</code> are integers giving the top-left pixel coordinate of the sub-rectangle.</span></div>
+<div class="ioitem"><code>y0</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>x0</code> above</span></div>
 <div class="ioitem"><code>width</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>width</code>/<code>height</code> are positive integers giving its size in pixels.</span></div>
-<div class="ioitem"><code>height</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>width</code>/<code>height</code> are positive integers giving its size in pixels.</span></div>
+<div class="ioitem"><code>height</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>width</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Image</span></div>
 </td><td>Returns a new <code>Image</code> of exactly <code>width</code> x <code>height</code> pixels.</td></tr>
 </table></div>
@@ -92,7 +92,7 @@ m = [<span class="n">10</span>, <span class="n">40</span>, <span class="n">250</
 gray = <span class="f">image_from_matrix</span>(m)
 <span class="f">save_image</span>(<span class="s">"/tmp/gray.bmp"</span>, gray)
 
-<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
+<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
 
 big = <span class="f">resize</span>(canvas, <span class="n">80</span>, <span class="n">60</span>, <span class="a">method</span>=<span class="s">"bilinear"</span>)
 piece = <span class="f">crop</span>(big, <span class="n">10</span>, <span class="n">10</span>, <span class="n">30</span>, <span class="n">20</span>)

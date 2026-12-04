@@ -89,9 +89,9 @@
 R = <span class="n">100</span>
 C = <span class="n">1e-6</span>
 w = <span class="n">2</span> * pi * freqs
-Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
+Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
 
-target = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>)         <span class="c"># extends past the measured band on both sides</span>
+target = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>)         <span class="c"># extends past the measured band on both sides</span>
 Z_ext = <span class="f">rlkk_extrapolate</span>(Z, freqs, target, <span class="a">lambda</span>=<span class="n">1e-4</span>)
 <span class="f">print</span>(<span class="s">"extrapolated {length(Z_ext)} points, first = {Z_ext[0]}, last = {Z_ext[9]}"</span>)
 </code></pre>

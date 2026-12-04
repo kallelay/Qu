@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = split(s, delim, [limit])</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code> and <code>delim</code> are <code>Str</code>s.</span></div>
-<div class="ioitem"><code>delim</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code> and <code>delim</code> are <code>Str</code>s.</span></div>
+<div class="ioitem"><code>delim</code> <span class="iotype">Str</span><span class="iodesc">as for <code>s</code> above</span></div>
 <div class="ioitem"><code>limit</code> <span class="iotype">number, optional</span><span class="iodesc">optional <code>limit</code> (number of pieces, default: unlimited) stops after that many pieces and leaves the remainder undivided as the last one — <code>split(line, ": ", 2)</code> takes <code>key: value with: colons</code> apart that way.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">List or Str</span></div>
 </td><td>Returns a <code>List</code> of <code>Str</code>.</td></tr>
@@ -96,9 +96,9 @@
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"  Hello, Qu World!  "</span>
 trimmed = <span class="f">trim</span>(s)
 parts = <span class="f">split</span>(trimmed, <span class="s">", "</span>)
-<span class="f">print</span>(parts)                  <span class="c"># ["Hello", "Qu World!"]</span>
-<span class="f">print</span>(<span class="f">upper</span>(parts[<span class="n">0</span>]))        <span class="c"># HELLO</span>
-<span class="f">print</span>(<span class="f">starts_with</span>(trimmed, <span class="s">"Hello"</span>))  <span class="c"># true</span>
+<span class="f">print</span>(parts)                  <span class="c"># ["Hello", "Qu World!"]</span>
+<span class="f">print</span>(<span class="f">upper</span>(parts[<span class="n">0</span>]))        <span class="c"># HELLO</span>
+<span class="f">print</span>(<span class="f">starts_with</span>(trimmed, <span class="s">"Hello"</span>))  <span class="c"># true</span>
 <span class="f">print</span>(<span class="s">"hello"</span>.<span class="f">substr</span>(<span class="n">0</span>, <span class="n">2</span>).<span class="f">replace</span>(<span class="s">"e"</span>, <span class="s">"i"</span>).<span class="f">flip</span>().<span class="f">flip</span>())
 <span class="f">print</span>(<span class="s">"hi world"</span>.<span class="f">split</span>(<span class="s">" "</span>).<span class="f">join</span>(<span class="s">", "</span>) + <span class="s">"!"</span>)
 </code></pre>

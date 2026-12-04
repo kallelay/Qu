@@ -78,23 +78,23 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = fzero(f, a, b, [tol=1e-10], [max_iter=100])</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">string or number</span><span class="iodesc"><code>f</code>: a string naming a user-defined function of one number, returning a number.</span></div>
 <div class="ioitem"><code>a</code> <span class="iotype">number</span><span class="iodesc"><code>a</code>, <code>b</code>: numbers, the bracket endpoints where <code>f</code> changes sign.</span></div>
-<div class="ioitem"><code>b</code> <span class="iotype">number</span><span class="iodesc"><code>a</code>, <code>b</code>: numbers, the bracket endpoints where <code>f</code> changes sign.</span></div>
+<div class="ioitem"><code>b</code> <span class="iotype">number</span><span class="iodesc">as for <code>a</code> above</span></div>
 <div class="ioitem"><code>tol</code> <span class="iotype">number, optional (default <code>1e-10</code>)</span><span class="iodesc"><code>tol</code>/<code>max_iter</code> (optional numbers).</span></div>
-<div class="ioitem"><code>max_iter</code> <span class="iotype">number, optional (default <code>100</code>)</span><span class="iodesc"><code>tol</code>/<code>max_iter</code> (optional numbers).</span></div>
+<div class="ioitem"><code>max_iter</code> <span class="iotype">number, optional (default <code>100</code>)</span><span class="iodesc">as for <code>tol</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
 </td><td>Returns a single number, the root. Brent's method: robust root finding given a bracket <code>[a,b]</code>, no derivative needed.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example"><pre class="hl"><code><span class="f">f</span>(x) := x^<span class="n">2</span> - <span class="n">2</span>
-root = <span class="f">fzero</span>(<span class="s">"f"</span>, <span class="n">0</span>, <span class="n">2</span>)          <span class="c"># Brent's method: needs a bracket</span>
-                                   <span class="c"># [a,b] where f changes sign, always</span>
-                                   <span class="c"># converges, no derivative needed</span>
+root = <span class="f">fzero</span>(<span class="s">"f"</span>, <span class="n">0</span>, <span class="n">2</span>)          <span class="c"># Brent's method: needs a bracket</span>
+                                   <span class="c"># [a,b] where f changes sign, always</span>
+                                   <span class="c"># converges, no derivative needed</span>
 
 <span class="f">fprime</span>(x) := <span class="n">2</span>*x
-root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s">"fprime"</span>, <span class="n">1.0</span>)  <span class="c"># Newton's method: fast (quadratic</span>
-                                      <span class="c"># convergence) when it works, but</span>
-                                      <span class="c"># needs a derivative and can diverge</span>
+root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s">"fprime"</span>, <span class="n">1.0</span>)  <span class="c"># Newton's method: fast (quadratic</span>
+                                      <span class="c"># convergence) when it works, but</span>
+                                      <span class="c"># needs a derivative and can diverge</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 </main>

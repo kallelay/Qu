@@ -77,8 +77,8 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = scaled_dot_product_attention(q, k, v, [mask=])</code></td><td><div class="ioitem"><code>q</code> <span class="iotype">matrix</span><span class="iodesc">Core attention computation: an <code>(Nq, D)</code> query matrix <code>q</code>, an <code>(Nk, D)</code> key matrix <code>k</code>, and an <code>(Nk, Dv)</code> value matrix <code>v</code> (<code>k</code> and <code>v</code> share the same row count <code>Nk</code>).</span></div>
-<div class="ioitem"><code>k</code> <span class="iotype">matrix</span><span class="iodesc">Core attention computation: an <code>(Nq, D)</code> query matrix <code>q</code>, an <code>(Nk, D)</code> key matrix <code>k</code>, and an <code>(Nk, Dv)</code> value matrix <code>v</code> (<code>k</code> and <code>v</code> share the same row count <code>Nk</code>).</span></div>
-<div class="ioitem"><code>v</code> <span class="iotype">matrix</span><span class="iodesc">Core attention computation: an <code>(Nq, D)</code> query matrix <code>q</code>, an <code>(Nk, D)</code> key matrix <code>k</code>, and an <code>(Nk, Dv)</code> value matrix <code>v</code> (<code>k</code> and <code>v</code> share the same row count <code>Nk</code>).</span></div>
+<div class="ioitem"><code>k</code> <span class="iotype">matrix</span><span class="iodesc">as for <code>q</code> above</span></div>
+<div class="ioitem"><code>v</code> <span class="iotype">matrix</span><span class="iodesc">as for <code>q</code> above</span></div>
 <div class="ioitem"><code>mask</code> <span class="iotype">matrix, optional</span><span class="iodesc">an optional <code>mask</code> matrix (same shape as the score matrix, <code>(Nq, Nk)</code>) adds large negative values to positions that should not be attended to before the softmax.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">matrix</span></div>
 </td><td>Returns an <code>(Nq, Dv)</code> matrix.</td></tr>

@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = agglomerative(X, k, [linkage="ward"])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Bottom-up hierarchical clustering of the rows of <code>X</code>, cut at <code>k</code> clusters.</span></div>
-<div class="ioitem"><code>k</code> <span class="iotype">&mdash;</span><span class="iodesc">Bottom-up hierarchical clustering of the rows of <code>X</code>, cut at <code>k</code> clusters.</span></div>
+<div class="ioitem"><code>k</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>linkage</code> <span class="iotype">optional (default <code>"ward"</code>)</span><span class="iodesc"><code>linkage</code> (third argument or <code>linkage=</code>) says how far apart two clusters are: <code>"single"</code> (closest pair), <code>"complete"</code> (farthest pair), <code>"average"</code> (mean pair distance) or <code>"ward"</code> (growth in within-cluster sum of squares), all with Euclidean distance.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td>Returns a length-<code>N</code> vector of labels <code>0 .. k-1</code>, numbered in order of first appearance. <code>O(N²)</code> time and memory, limited to 10000 rows.</td></tr>

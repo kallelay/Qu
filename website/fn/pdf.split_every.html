@@ -85,31 +85,31 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code><span class="k">import</span> pdf
 
-<span class="c"># A figure saved as a PDF to work on.</span>
+<span class="c"># A figure saved as a PDF to work on.</span>
 t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">100</span>)
 <span class="f">figure</span>()
 <span class="f">plot</span>(t, <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t))
 <span class="f">title</span>(<span class="s">"Demo signal"</span>)
 <span class="f">savefig</span>(<span class="s">"demo_figure.pdf"</span>)
 
-<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
+<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
 pdf.<span class="f">crop_to_content</span>(<span class="s">"demo_figure.pdf"</span>, <span class="a">padding</span> = <span class="n">5</span>, <span class="a">out</span> = <span class="s">"demo_tight.pdf"</span>)
 before = pdf.<span class="f">page_size</span>(<span class="s">"demo_figure.pdf"</span>, <span class="n">1</span>)
 after = pdf.<span class="f">page_size</span>(<span class="s">"demo_tight.pdf"</span>, <span class="n">1</span>)
 <span class="f">print</span>(<span class="s">"{before.width} x {before.height} pt -&gt; {after.width} x {after.height} pt"</span>)
 
-<span class="c"># Join, count, and read the text back.</span>
+<span class="c"># Join, count, and read the text back.</span>
 both = pdf.<span class="f">merge</span>([<span class="s">"demo_figure.pdf"</span>, <span class="s">"demo_tight.pdf"</span>])
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(both))
 <span class="f">print</span>(<span class="f">contains</span>(pdf.<span class="f">extract_text</span>(both, <span class="n">2</span>), <span class="s">"Demo signal"</span>))
 
-<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
+<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
 marked = pdf.<span class="f">watermark</span>(both, <span class="s">"DRAFT"</span>, <span class="a">opacity</span> = <span class="n">0.2</span>)
 parts = pdf.<span class="f">split_every</span>(marked, <span class="n">1</span>)
 small = pdf.<span class="f">compress</span>(parts[<span class="n">0</span>])
 <span class="f">bytes_write</span>(<span class="s">"demo_page1.pdf"</span>, small)
 
-<span class="c"># Protect it, and open it again.</span>
+<span class="c"># Protect it, and open it again.</span>
 locked = pdf.<span class="f">encrypt</span>(small, <span class="s">"a long passphrase"</span>, <span class="a">out</span> = <span class="s">"demo_locked.pdf"</span>)
 <span class="f">print</span>(pdf.<span class="f">info</span>(locked).encrypted)
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(pdf.<span class="f">decrypt</span>(locked, <span class="s">"a long passphrase"</span>)))

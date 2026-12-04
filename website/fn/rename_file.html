@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = rename_file(old, new, [on_exists="error"])</code></td><td><div class="ioitem"><code>old</code> <span class="iotype">Str</span><span class="iodesc">Renames <code>old</code> to <code>new</code> (both <code>Str</code>), generally within the same filesystem.</span></div>
-<div class="ioitem"><code>new</code> <span class="iotype">Str</span><span class="iodesc">Renames <code>old</code> to <code>new</code> (both <code>Str</code>), generally within the same filesystem.</span></div>
+<div class="ioitem"><code>new</code> <span class="iotype">Str</span><span class="iodesc">as for <code>old</code> above</span></div>
 <div class="ioitem"><code>on_exists</code> <span class="iotype">optional (default <code>"error"</code>)</span><span class="iodesc"><code>on_exists</code> controls what happens if <code>new</code> already exists: <code>"error"</code> (default) refuses.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
 </td><td>Returns <code>true</code> if the rename happened, <code>false</code> if skipped. Unlike <code>move_file</code>, does <strong>not</strong> fall back to copy+delete across drives — a cross-drive <code>rename_file</code> fails with a clear error instead of silently becoming a slower, different operation.</td></tr>

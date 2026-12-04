@@ -79,9 +79,9 @@
 <tr><td class="iocode"><code>docx.merge_cells(doc, table, row1, col1, row2, col2)</code></td><td><div class="ioitem"><code>doc</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>table</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>row1</code> <span class="iotype">&mdash;</span><span class="iodesc">Merges the rectangle of cells from (<code>row1</code>,<code>col1</code>) to (<code>row2</code>,<code>col2</code>), inclusive and 0-based, into one cell (a column span across, a vertical merge down).</span></div>
-<div class="ioitem"><code>col1</code> <span class="iotype">&mdash;</span><span class="iodesc">Merges the rectangle of cells from (<code>row1</code>,<code>col1</code>) to (<code>row2</code>,<code>col2</code>), inclusive and 0-based, into one cell (a column span across, a vertical merge down).</span></div>
-<div class="ioitem"><code>row2</code> <span class="iotype">&mdash;</span><span class="iodesc">Merges the rectangle of cells from (<code>row1</code>,<code>col1</code>) to (<code>row2</code>,<code>col2</code>), inclusive and 0-based, into one cell (a column span across, a vertical merge down).</span></div>
-<div class="ioitem"><code>col2</code> <span class="iotype">&mdash;</span><span class="iodesc">Merges the rectangle of cells from (<code>row1</code>,<code>col1</code>) to (<code>row2</code>,<code>col2</code>), inclusive and 0-based, into one cell (a column span across, a vertical merge down).</span></div>
+<div class="ioitem"><code>col1</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>row1</code> above</span></div>
+<div class="ioitem"><code>row2</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>row1</code> above</span></div>
+<div class="ioitem"><code>col2</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>row1</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>The top-left cell's formatting wins and the other cells' text follows it, one paragraph each (empty ones dropped). Columns are *grid* columns -- the columns <code>docx.tables</code> shows until cells are merged. A range that cuts through an existing merged cell is refused. *Added in v0.4.7*.</td></tr>
 </table></div>
 <h3>Examples</h3>

@@ -211,9 +211,9 @@ s = <span class="f">capture</span>(<span class="s">"sensor"</span>)
 <p><strong>These are drawn in data coordinates, and that has a consequence worth knowing.</strong> The outline is sampled in data space and each sample is then mapped through the axis transform — so <code>circle(0, 0, 1)</code> on a panel whose x and y scales differ draws the correct *ellipse*, not a round blob. That is geometrically right and it is what every plotting library does.</p>
 <p>To get a round circle you need the two axes at the same number of data units per pixel, and that is decided by the panel's shape as much as by its ranges. <code>axis equal</code> widens the narrower RANGE until both spans match; it does not reshape the panel, so on a panel wider than it is tall — the default — matching ranges still leave the x axis more spread out than the y, and the circle is still an ellipse. A square canvas is what actually does it, which is why the example below sets one.</p>
 <p>The alternative — emitting an SVG <code>&lt;circle&gt;</code> at a pixel radius — would be simpler and would draw the wrong shape on any panel with unequal scales, which is most of them, and something that is not an ellipse at all on a log axis.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
-<span class="c"># circle below comes out round. Without it the figure would render an</span>
-<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
+<span class="c"># circle below comes out round. Without it the figure would render an</span>
+<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
 <span class="f">figure_size</span>(<span class="n">560</span>, <span class="n">560</span>)
 <span class="f">xlim</span>(-<span class="n">2</span>, <span class="n">2</span>)
 <span class="f">ylim</span>(-<span class="n">2</span>, <span class="n">2</span>)
@@ -310,18 +310,18 @@ axis equal
 <tr><td>Channel numbers</td><td><code>color = rgb(65, 105, 225)</code> or the bare vector <code>color = [65, 105, 225]</code> (*v0.4.5*) -- 0–255 bytes; for 0–1 fractions say so: <code>rgb(0.25, 0.41, 0.88, scale = 1)</code> (or <code>scale = "normalized"</code>)</td></tr>
 </table></div>
 <p>Every one of these is resolved to <code>#rrggbb</code> at the moment the argument is read, before any renderer sees it, and a colour that does not resolve is an error naming the nearest real one:</p>
-<pre><code><span class="e">qu: runtime error: plot: color=: `royalbleu` is not a colour -- did you mean `royalblue`?</span>
+<pre><code><span class="e">qu: runtime error: plot: color=: `royalbleu` is not a colour -- did you mean `royalblue`?</span>
 </code></pre>
 <h4>Overloads: <code>rgba</code></h4>
 <p><code>rgba(r, g, b, a)</code> reads its fourth channel <code>a</code> two different ways depending on its own magnitude, so the same call can be written either the "raw byte" way or the CSS "opacity fraction" way and land on the same colour.</p>
 <h4>Case: byte alpha</h4>
 <p>Written as a whole number sharing the other three channels' 0–255 range, <code>a</code> is read as a raw alpha byte.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">128</span>))   <span class="c"># "#ff000080" -- half-transparent red, byte alpha</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">128</span>))   <span class="c"># "#ff000080" -- half-transparent red, byte alpha</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>#ff000080</pre></div></div>
 <h4>Case: fractional alpha</h4>
 <p>Written as a number 0–1 instead, <code>a</code> is read as an opacity fraction — the CSS convention — so <code>0.5</code> here lands on the exact same byte as <code>128</code> above. The boundary sits at <code>1</code>: <code>rgba(r, g, b, 1)</code> is read as the fraction (fully opaque), never as the barely-visible byte value <code>1</code>.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.5</span>))   <span class="c"># "#ff000080" -- the same colour, from the CSS-style opacity fraction</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.5</span>))   <span class="c"># "#ff000080" -- the same colour, from the CSS-style opacity fraction</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>#ff000080</pre></div></div>
 <h3>Colour spaces</h3>
@@ -371,8 +371,8 @@ axis equal
 <p><code>text</code>, <code>annotate</code>, <code>vline</code> and <code>hline</code> return a <strong>handle</strong> to what they drew. Reading a property tells you what was set; assigning one changes the drawing.</p>
 <div class="example hasout"><pre class="hl"><code>lab  = <span class="f">text</span>(<span class="n">120</span>, <span class="n">5.35</span>, <span class="s">"6 dB = 1 bit"</span>, <span class="a">color</span> = <span class="s">"#0E7C86"</span>)
 rule = <span class="f">hline</span>(<span class="n">6</span>, <span class="a">dash</span> = <span class="k">true</span>, <span class="a">width</span> = <span class="n">1.4</span>)
-rule.color = lab.color        <span class="c"># one ink, stated once</span>
-<span class="f">print</span>(rule.color)             <span class="c"># "#0e7c86" -- the rule really did pick up the label's colour</span>
+rule.color = lab.color        <span class="c"># one ink, stated once</span>
+<span class="f">print</span>(rule.color)             <span class="c"># "#0e7c86" -- the rule really did pick up the label's colour</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>#0e7c86</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -458,12 +458,12 @@ rule.color = lab.color        <span class="c"># one ink, stated once</span>
 <p>Handles are positions in the figure being built, so they stop being valid once <code>figure()</code> starts a new one.</p>
 <h2 id="s195">Example data</h2>
 <p>Every example on this page runs against this, so you can paste any of them into a file and see the figure. Nothing here needs a data file.</p>
-<div class="example"><pre class="hl"><code>t  = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">500</span>)                  <span class="c"># one second at 500 Hz</span>
+<div class="example"><pre class="hl"><code>t  = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">500</span>)                  <span class="c"># one second at 500 Hz</span>
 y  = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5</span> * t) + <span class="n">0.2</span> * <span class="f">randn</span>(<span class="n">500</span>, <span class="a">seed</span> = <span class="n">1</span>)
-mag  = <span class="f">abs</span>(<span class="f">rfft</span>(y))                       <span class="c"># 251 bins for 500 samples</span>
-f    = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">250</span>, <span class="f">len</span>(mag))         <span class="c"># the matching frequency axis</span>
-yhat = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5</span> * t)                <span class="c"># a "model" to compare against</span>
-losses = <span class="n">1</span> ./ (<span class="n">1</span> <span class="k">to</span> <span class="n">40</span>)                   <span class="c"># a decaying training curve</span>
+mag  = <span class="f">abs</span>(<span class="f">rfft</span>(y))                       <span class="c"># 251 bins for 500 samples</span>
+f    = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">250</span>, <span class="f">len</span>(mag))         <span class="c"># the matching frequency axis</span>
+yhat = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5</span> * t)                <span class="c"># a "model" to compare against</span>
+losses = <span class="n">1</span> ./ (<span class="n">1</span> <span class="k">to</span> <span class="n">40</span>)                   <span class="c"># a decaying training curve</span>
 </code></pre>
 </div>
 <h2 id="s227">Figure &amp; Axes Control</h2>
@@ -948,7 +948,7 @@ grid off
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">50</span>)
 <span class="f">plot</span>(t, <span class="f">sin</span>(t))
 grid off
-<span class="f">grid</span>()   <span class="c"># no-op -- gridlines stay off, not re-enabled</span>
+<span class="f">grid</span>()   <span class="c"># no-op -- gridlines stay off, not re-enabled</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 7 (50 points)</pre></div></div>
 <p>These figure/axes calls are meant to be composed, not used one at a time, so here is a single panel exercising most of the row above: it renames the tick positions to words instead of numbers on both axes, swaps the figure's font and background, turns on the (currently non-drawing) colormap/colorbar pair, and explicitly restates grid/box/scale even though they are already at their defaults, to show that calling them is always safe. Run it and look at the labels — <code>"start"</code>/<code>"mid"</code>/<code>"end"</code> and <code>"low"</code>/<code>"zero"</code>/<code>"high"</code> should sit exactly where <code>0, 0.5, 1</code> and <code>-1, 0, 1</code> used to, against a warm off-white page instead of pure white:</p>
@@ -1093,7 +1093,7 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <p><code>plot</code>'s three call shapes are the most common overload in this chapter, and the marker-string form genuinely changes what gets drawn — a connected line versus discrete, unconnected points — not just its color or width.</p>
 <h4>Case: y only</h4>
 <p>Called with a single Vec, <code>plot</code> treats it as <code>y</code> and fills in <code>x</code> as <code>0, 1, 2, ...</code>. Look for a jagged line with no meaningful x-axis units.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">plot</span>([<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>])   <span class="c"># x defaults to 0, 1, 2, 3, 4</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">plot</span>([<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>])   <span class="c"># x defaults to 0, 1, 2, 3, 4</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 9 (5 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -2845,7 +2845,7 @@ x = <span class="n">0</span> <span class="k">to</span> <span class="n">2</span>*
 <p>A basic plot with labels, legend, and export — the shape almost every script starts from: two series on one panel, both axes labeled, a legend to tell them apart, and a save to disk. Look for two full sine/cosine periods sharing one set of axes, colour-coded and named in the legend box:</p>
 <div class="example hasout"><pre class="hl"><code>x = <span class="n">0</span> <span class="k">to</span> <span class="n">2</span>*pi <span class="k">step</span> <span class="n">0.05</span>
 <span class="f">plot</span>(x, <span class="f">sin</span>(x), <span class="a">label</span>=<span class="s">"sin(x)"</span>)
-<span class="f">plot</span>(x, <span class="f">cos</span>(x), <span class="a">label</span>=<span class="s">"cos(x)"</span>)   <span class="c"># hold on (default) overlays on the same panel</span>
+<span class="f">plot</span>(x, <span class="f">cos</span>(x), <span class="a">label</span>=<span class="s">"cos(x)"</span>)   <span class="c"># hold on (default) overlays on the same panel</span>
 <span class="f">xlabel</span>(<span class="s">"x"</span>)
 <span class="f">ylabel</span>(<span class="s">"amplitude"</span>)
 <span class="f">title</span>(<span class="s">"Two waves"</span>)
@@ -3159,9 +3159,9 @@ show plot
 </g>
 </svg></figure></div>
 <p>A scatter with a fitted trend line, for the everyday question "is there a relationship here, and if so, roughly what shape?" <code>scatterfit</code> draws the raw points and a <code>polyfit</code> curve through them in one call instead of two. Reusing the shared noisy sine <code>t</code>/<code>y</code> here is a deliberately awkward choice to make a point: a periodic signal has no real quadratic trend, so the fitted degree-2 curve should come out nearly flat while the scatter itself keeps oscillating around it — a reminder that <code>scatterfit</code> will always draw *a* line, whether or not a polynomial is the right model for the data:</p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">500</span>)    <span class="c"># the Example data again: earlier examples reuse these names</span>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">500</span>)    <span class="c"># the Example data again: earlier examples reuse these names</span>
 y = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5</span> * t) + <span class="n">0.2</span> * <span class="f">randn</span>(<span class="n">500</span>, <span class="a">seed</span> = <span class="n">1</span>)
-<span class="f">scatterfit</span>(t, y, <span class="n">2</span>)   <span class="c"># degree-2 polynomial fit through the scatter</span>
+<span class="f">scatterfit</span>(t, y, <span class="n">2</span>)   <span class="c"># degree-2 polynomial fit through the scatter</span>
 <span class="f">xlabel</span>(<span class="s">"x"</span>)
 <span class="f">ylabel</span>(<span class="s">"y"</span>)
 </code></pre>
@@ -4218,7 +4218,7 @@ colorbar
 </svg></figure></div>
 <p>A correlation overview of a table in one call, for the first-look pass over a new dataset before anything else — <code>eda</code> puts a correlation heatmap and one histogram per numeric column on a single auto-gridded figure, which is usually enough to spot an obviously skewed column or an unexpectedly strong pairwise correlation before writing any analysis code:</p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">table</span>(<span class="a">a</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">3</span>), <span class="a">b</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">4</span>), <span class="a">c</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">5</span>))
-<span class="f">eda</span>(df)   <span class="c"># correlation heatmap + one histogram per numeric column, auto-gridded</span>
+<span class="f">eda</span>(df)   <span class="c"># correlation heatmap + one histogram per numeric column, auto-gridded</span>
 <span class="f">print</span>(<span class="s">"columns: "</span> + <span class="f">str</span>(<span class="f">cols</span>(df)))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>columns: 3</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">

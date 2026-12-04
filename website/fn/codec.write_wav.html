@@ -87,14 +87,14 @@
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> codec
 
 codec.<span class="f">write_wav</span>(<span class="s">"out.wav"</span>, x, <span class="a">depth</span> = <span class="n">16</span>)
-<span class="c"># error -- depth = 16 quantises 64-bit samples down to 16 bits, and doing</span>
-<span class="c"># that without saying how is an error: silent truncation of audio is</span>
-<span class="c"># audible. Name dither = "tpdf" or dither = "none".</span>
+<span class="c"># error -- depth = 16 quantises 64-bit samples down to 16 bits, and doing</span>
+<span class="c"># that without saying how is an error: silent truncation of audio is</span>
+<span class="c"># audible. Name dither = "tpdf" or dither = "none".</span>
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> codec
 
-a = codec.<span class="f">decode_wav</span>(<span class="s">"take.wav"</span>)            <span class="c"># a stereo file</span>
+a = codec.<span class="f">decode_wav</span>(<span class="s">"take.wav"</span>)            <span class="c"># a stereo file</span>
 codec.<span class="f">write_wav</span>(<span class="s">"take24.wav"</span>, a.channels, <span class="a">depth</span> = <span class="n">24</span>)
 codec.<span class="f">write_wav</span>(<span class="s">"take16.wav"</span>, a.channels, <span class="a">depth</span> = <span class="n">16</span>, <span class="a">dither</span> = <span class="s">"tpdf"</span>)
 </code></pre>

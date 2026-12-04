@@ -90,21 +90,21 @@
 <span class="k">for</span> f <span class="k">in</span> pdf.<span class="f">form_fields</span>(<span class="s">"form.pdf"</span>)
     <span class="f">print</span>(<span class="s">"{f.name}  duplicate={f.duplicate}"</span>)
 <span class="k">end</span>
-<span class="c"># SurName  duplicate=false</span>
-<span class="c"># GivenName  duplicate=false</span>
-<span class="c"># GivenName  duplicate=true</span>
-<span class="c"># GivenName  duplicate=true</span>
-<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># SurName  duplicate=false</span>
+<span class="c"># GivenName  duplicate=false</span>
+<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># GivenName  duplicate=true</span>
 
-<span class="c"># Version 0.4.15 filled all four GivenName boxes. Now it refuses:</span>
-pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>})   <span class="c"># error, names pdf.fix_field_names</span>
-<span class="c"># ... unless you want what a viewer does:</span>
+<span class="c"># Version 0.4.15 filled all four GivenName boxes. Now it refuses:</span>
+pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>})   <span class="c"># error, names pdf.fix_field_names</span>
+<span class="c"># ... unless you want what a viewer does:</span>
 pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>}, <span class="a">all</span> = <span class="k">true</span>)
 
-<span class="c"># The repair: every duplicate gets its own name, in reading order.</span>
+<span class="c"># The repair: every duplicate gets its own name, in reading order.</span>
 fixed = pdf.<span class="f">fix_field_names</span>(<span class="s">"form.pdf"</span>, <span class="a">out</span> = <span class="s">"form_fixed.pdf"</span>)
-<span class="c"># SurName, GivenName, GivenName_2, GivenName_3, GivenName_4</span>
-pdf.<span class="f">fill_form</span>(fixed, {<span class="a">GivenName_2</span> = <span class="s">"12345"</span>}, <span class="a">out</span> = <span class="s">"filled.pdf"</span>)  <span class="c"># one box only</span>
+<span class="c"># SurName, GivenName, GivenName_2, GivenName_3, GivenName_4</span>
+pdf.<span class="f">fill_form</span>(fixed, {<span class="a">GivenName_2</span> = <span class="s">"12345"</span>}, <span class="a">out</span> = <span class="s">"filled.pdf"</span>)  <span class="c"># one box only</span>
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
 </main>

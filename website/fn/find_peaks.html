@@ -81,13 +81,13 @@
 <div class="ioitem"><code>distance</code> <span class="iotype">number, optional</span><span class="iodesc"><code>distance</code> (optional number, samples): minimum separation, enforced greedily by height so a close cluster keeps its tallest member.</span></div>
 <div class="ioitem"><code>prominence</code> <span class="iotype">number, optional</span><span class="iodesc"><code>prominence</code> (optional number): minimum rise above surrounding terrain (the real bounding-minima computation, not just local-maxima detection).</span></div>
 <div class="ioitem"><code>width</code> <span class="iotype">number, optional</span><span class="iodesc"><code>width</code> (optional number, samples): minimum width at <code>rel_height</code> (default <code>0.5</code>, i.e.</span></div>
-<div class="ioitem"><code>rel_height</code> <span class="iotype">number, optional (default <code>0.5</code>)</span><span class="iodesc"><code>width</code> (optional number, samples): minimum width at <code>rel_height</code> (default <code>0.5</code>, i.e.</span></div>
+<div class="ioitem"><code>rel_height</code> <span class="iotype">number, optional (default <code>0.5</code>)</span><span class="iodesc">as for <code>width</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td>Returns a vector of 0-indexed integer indices into <code>x</code>, one per surviving local maximum.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>  spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">40</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)))   <span class="c"># one clear peak</span>
+<div class="example"><pre class="hl"><code>  spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">40</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)))   <span class="c"># one clear peak</span>
   peaks = <span class="f">find_peaks</span>(spectrum, <span class="a">min_height</span>=<span class="n">0.1</span>, <span class="a">min_distance</span>=<span class="n">5</span>)
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
@@ -112,7 +112,7 @@ t = n / Fs
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">80</span>*t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">300</span>*t)
 
 X = <span class="f">fftc</span>(x)
-mag = <span class="f">abs</span>(X)[<span class="n">0</span>:<span class="n">512</span>]                 <span class="c"># positive-frequency half</span>
+mag = <span class="f">abs</span>(X)[<span class="n">0</span>:<span class="n">512</span>]                 <span class="c"># positive-frequency half</span>
 freqs = <span class="f">linspace</span>(<span class="n">0</span>, Fs/<span class="n">2</span>, <span class="n">512</span>)
 peaks = <span class="f">find_peaks</span>(mag, <span class="a">min_height</span>=<span class="f">max</span>(mag)*<span class="n">0.2</span>, <span class="a">min_distance</span>=<span class="n">5</span>)
 <span class="f">print</span>(<span class="s">"tones at: {freqs[peaks]} Hz"</span>)
@@ -208,7 +208,7 @@ f_w = <span class="f">linspace</span>(<span class="n">0</span>, fs/<span class="
 peak_w = <span class="f">find_peaks</span>(psd_w, <span class="a">min_height</span>=<span class="f">max</span>(psd_w)*<span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"welch peak near {f_w[peak_w[0]]} Hz"</span>)
 
-psd_p = <span class="f">periodogram</span>(x, fs)          <span class="c"># single-segment special case of welch</span>
+psd_p = <span class="f">periodogram</span>(x, fs)          <span class="c"># single-segment special case of welch</span>
 f_p = <span class="f">linspace</span>(<span class="n">0</span>, fs/<span class="n">2</span>, <span class="f">length</span>(psd_p))
 peak_p = <span class="f">find_peaks</span>(psd_p, <span class="a">min_height</span>=<span class="f">max</span>(psd_p)*<span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"periodogram peak near {f_p[peak_p[0]]} Hz"</span>)

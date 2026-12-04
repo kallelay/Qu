@@ -89,10 +89,10 @@ e = <span class="f">eig</span>(sym)
 <span class="f">print</span>(<span class="s">"eigenvalues = {e.values}"</span>)
 <span class="f">print</span>(<span class="s">"eigenvectors = {e.vectors}"</span>)
 
-rot = [<span class="n">0</span>, -<span class="n">1</span>; <span class="n">1</span>, <span class="n">0</span>]     <span class="c"># a rotation-like matrix: eigenvalues +-i</span>
+rot = [<span class="n">0</span>, -<span class="n">1</span>; <span class="n">1</span>, <span class="n">0</span>]     <span class="c"># a rotation-like matrix: eigenvalues +-i</span>
 er = <span class="f">eig</span>(rot)
 <span class="f">print</span>(<span class="s">"complex eigenvalues = {er.values}"</span>)
-<span class="f">print</span>(<span class="s">"eigenvectors = {er.vectors}"</span>)   <span class="c"># none: rot isn't symmetric</span>
+<span class="f">print</span>(<span class="s">"eigenvectors = {er.vectors}"</span>)   <span class="c"># none: rot isn't symmetric</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>eigenvalues = [2, 3]
 eigenvectors = [1, 0; 0, 1]

@@ -84,7 +84,7 @@
 <span class="f">plot</span>([<span class="n">0</span>, <span class="n">1</span>], [<span class="n">0</span>, <span class="n">1</span>])
 show plot
 <span class="f">plot</span>([<span class="n">0</span>, <span class="n">1</span>], [<span class="n">1</span>, <span class="n">0</span>])
-show plot   <span class="c"># a second, separate figure -- NOT the first plot plus this one</span>
+show plot   <span class="c"># a second, separate figure -- NOT the first plot plus this one</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (2 points)
 · show plot
@@ -251,7 +251,7 @@ s = <span class="f">sweep</span>(<span class="n">10</span>, <span class="n">100<
 <span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#ff0000"</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)
@@ -338,7 +338,7 @@ true</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" view
 <span class="f">figure_size</span>(<span class="n">200</span>, <span class="n">150</span>, <span class="a">unit</span> = <span class="s">"mm"</span>)
 <span class="f">polygon</span>([<span class="n">2.0</span>, <span class="n">3.0</span>, <span class="n">3.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#0000ff"</span>, <span class="a">alpha</span> = <span class="n">1.0</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
+<span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: fonts render using whatever is installed on the viewer's machine (none are embedded) -- pass embed_fonts=true (fontfamily preset only) or export .tikz for guaranteed appearance

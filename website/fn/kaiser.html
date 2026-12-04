@@ -83,16 +83,16 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
-pow = <span class="f">db2pow</span>(-<span class="n">3</span>)     <span class="c"># power ratio for -3 dB</span>
+<div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
+pow = <span class="f">db2pow</span>(-<span class="n">3</span>)     <span class="c"># power ratio for -3 dB</span>
 <span class="f">print</span>(<span class="s">"db2mag(-6) = {amp}, db2pow(-3) = {pow}"</span>)
 
 w_hamming = <span class="f">hamming</span>(<span class="n">8</span>)
 w_blackman = <span class="f">blackman</span>(<span class="n">8</span>)
-w_kaiser = <span class="f">kaiser</span>(<span class="n">9</span>, <span class="n">5</span>)             <span class="c"># beta=5, odd length so there's an exact center sample</span>
+w_kaiser = <span class="f">kaiser</span>(<span class="n">9</span>, <span class="n">5</span>)             <span class="c"># beta=5, odd length so there's an exact center sample</span>
 <span class="f">print</span>(<span class="s">"hamming[0] = {w_hamming[0]}, blackman[0] = {w_blackman[0]}, kaiser center = {w_kaiser[4]}"</span>)
 
-f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">4</span>)               <span class="c"># 1, 10, 100, 1000 -- a log-spaced frequency axis</span>
+f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">4</span>)               <span class="c"># 1, 10, 100, 1000 -- a log-spaced frequency axis</span>
 <span class="f">print</span>(<span class="s">"logspace(0,3,4) = {f}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>db2mag(-6) = 0.501187, db2pow(-3) = 0.501187

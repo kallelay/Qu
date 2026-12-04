@@ -78,21 +78,21 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = mmap_read(m, start, len)</code></td><td><div class="ioitem"><code>m</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>m</code> (mmap handle, from <code>mmap_open</code>) is the mapping to read from.</span></div>
 <div class="ioitem"><code>start</code> <span class="iotype">number</span><span class="iodesc"><code>start</code> (number, byte offset from the beginning of the file) and <code>len</code> (number, byte count) select the range.</span></div>
-<div class="ioitem"><code>len</code> <span class="iotype">number</span><span class="iodesc"><code>start</code> (number, byte offset from the beginning of the file) and <code>len</code> (number, byte count) select the range.</span></div>
+<div class="ioitem"><code>len</code> <span class="iotype">number</span><span class="iodesc">as for <code>start</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec or number</span></div>
 </td><td>Returns a <code>Vec</code> of <code>len</code> numbers, each 0-255 — the same representation <code>read_bin</code> uses. A range that runs past the end of the file is a <strong>clear error</strong>, not a silent truncation (unlike <code>read_bin</code>'s "graceful partial read" — an <code>mmap</code> handle always knows its own length up front via <code>mmap_len</code>, so a past-EOF range is far more likely a caller bug than an intentional "give me whatever's left").</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The file is written here first. Mapping one the repository does not</span>
-<span class="c"># carry would make this block fail, and a block that fails is dropped</span>
-<span class="c"># from the page while the build still reports success.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># The file is written here first. Mapping one the repository does not</span>
+<span class="c"># carry would make this block fail, and a block that fails is dropped</span>
+<span class="c"># from the page while the build still reports success.</span>
 <span class="f">write_array</span>(<span class="s">"big_dataset.bin"</span>, <span class="n">0</span> <span class="k">to</span> <span class="n">511</span>, <span class="a">type</span> = <span class="s">"u8"</span>)
 
 m = <span class="f">mmap_open</span>(<span class="s">"big_dataset.bin"</span>)
 n = <span class="f">mmap_len</span>(m)
-header = <span class="f">mmap_read</span>(m, <span class="n">0</span>, <span class="n">16</span>)          <span class="c"># first 16 bytes, wherever they live</span>
-record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span class="n">64</span>, <span class="n">64</span>)    <span class="c"># the 6th fixed-width 64-byte record</span>
+header = <span class="f">mmap_read</span>(m, <span class="n">0</span>, <span class="n">16</span>)          <span class="c"># first 16 bytes, wherever they live</span>
+record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span class="n">64</span>, <span class="n">64</span>)    <span class="c"># the 6th fixed-width 64-byte record</span>
 <span class="f">print</span>(n)
 <span class="f">print</span>(header)
 <span class="f">print</span>(record5)

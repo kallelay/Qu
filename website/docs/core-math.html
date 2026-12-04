@@ -195,17 +195,17 @@ df = <span class="f">table</span>(<span class="a">price</span> = [<span class="n
 <h4>Overloads: <code>abs</code></h4>
 <h4>Case: scalar</h4>
 <p><code>x</code> a real number. Returns a <code>Num</code>, the standard real absolute value.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(-<span class="n">5</span>))   <span class="c"># 5</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(-<span class="n">5</span>))   <span class="c"># 5</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Case: vector</h4>
 <p><code>x</code> a <code>Vec</code>. Returns a <code>Vec</code> of the same length, <code>abs</code> applied elementwise.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [2, 0.5, 0.5, 2]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [2, 0.5, 0.5, 2]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[2, 0.5, 0.5, 2]</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value (the <code>i</code>/<code>j</code>-suffix literal). Returns a real <code>Num</code> — the magnitude <code>sqrt(re^2 + im^2)</code>, not either component alone — the case that most often surprises newcomers.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 5 — magnitude, not the real part</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 5 — magnitude, not the real part</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Overloads: <code>angle</code></h4>
@@ -217,45 +217,45 @@ df = <span class="f">table</span>(<span class="a">price</span> = [<span class="n
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Returns the true angle from the positive real axis, <code>atan2(im, re)</code>, in radians.</p>
 <div class="example hasout"><pre class="hl"><code>z = <span class="n">3</span> + <span class="n">4j</span>
-<span class="f">print</span>(<span class="f">angle</span>(z))   <span class="c"># 0.927295</span>
+<span class="f">print</span>(<span class="f">angle</span>(z))   <span class="c"># 0.927295</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>0.927295</pre></div></div>
 <h4>Overloads: <code>re</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>. Identity — passed through unchanged.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">5</span>))   <span class="c"># 5</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">5</span>))   <span class="c"># 5</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Returns just the real component, discarding the imaginary part.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3</pre></div></div>
 <h4>Overloads: <code>im</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>. Always <code>0</code>, since a real value has no imaginary part.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">5</span>))   <span class="c"># 0</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">5</span>))   <span class="c"># 0</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>0</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Returns just the imaginary component.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 4</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 4</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>4</pre></div></div>
 <h4>Overloads: <code>conj</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>. Identity — passed through unchanged, since conjugation is a no-op on a value with no imaginary part.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">5</span>))   <span class="c"># 5</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">5</span>))   <span class="c"># 5</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Negates the imaginary part, leaving the real part alone.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3 - 4j</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3 - 4j</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3 - 4j</pre></div></div>
 <h4><code>sign</code>'s exact-zero case</h4>
 <p><code>sign</code> has its own exact-zero edge case worth seeing separately: it returns <code>+1</code>, never <code>0</code>, per Rust's <code>f64::signum</code>.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sign</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [-1, -1, 1, 1] — sign(0) would be +1, never 0</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sign</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [-1, -1, 1, 1] — sign(0) would be +1, never 0</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[-1, -1, 1, 1]</pre></div></div>
 <p>The remaining functions in this table — the rest of the trig and inverse-trig family, the hyperbolic functions, the log family, the complex-component accessors (<code>arg</code>/<code>phase</code>/<code>re</code>/<code>im</code>/<code>conj</code>), and <code>ceil</code> — all follow the exact same elementwise pattern already shown above: one function in, one value of the same shape out, with only the domain notes already given in the table above to keep in mind. The example below runs each of them once on a scalar (or, for the complex ones, a single complex literal) so their actual return values are visible side by side.</p>
@@ -267,7 +267,7 @@ df = <span class="f">table</span>(<span class="a">price</span> = [<span class="n
 z = <span class="n">3</span> + <span class="n">4j</span>
 <span class="f">print</span>(<span class="s">"arg={arg(z)}  phase={phase(z)}  re={re(z)}  imag={imag(z)}  im={im(z)}  conj={conj(z)}"</span>)
 
-<span class="f">print</span>(<span class="f">ceil</span>(<span class="n">2.1</span>))   <span class="c"># 3</span>
+<span class="f">print</span>(<span class="f">ceil</span>(<span class="n">2.1</span>))   <span class="c"># 3</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>tan=0.546302  asin=0.523599  acos=1.047198  atan=0.463648
 sinh=0.521095  cosh=1.127626  tanh=0.462117
@@ -307,12 +307,12 @@ arg=0.927295  phase=0.927295  re=3  imag=4  im=4  conj=3 - 4j
 <h4>Overloads: <code>sum</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>. Returns a real scalar <code>Num</code>.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># 6</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># 6</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>6</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>CVec</code> or <code>CMat</code>. Returns a <code>Complex</code> scalar instead of a <code>Num</code> — the one reduction in this table that changes its own return *type* based on its input, rather than just its shape.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span> + <span class="n">2j</span>]))   <span class="c"># 3 + 3j</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span> + <span class="n">2j</span>]))   <span class="c"># 3 + 3j</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3 + 3j</pre></div></div>
 <h4>Overloads: <code>max</code></h4>
@@ -321,8 +321,8 @@ arg=0.927295  phase=0.927295  re=3  imag=4  im=4  conj=3 - 4j
 <tr><td><code>max(x)</code></td><td>Largest element of <code>x</code> (a scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>, flattened) — a single scalar <code>Num</code>.</td></tr>
 <tr><td><code>max(a, b)</code></td><td>Elementwise max of <code>a</code> and <code>b</code> (matching or broadcastable shapes) — the "clip" idiom, e.g. <code>max(x, 0)</code>. Returns the broadcast shape, not a scalar.</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 5 -- one-argument reduction</span>
-<span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>], <span class="n">4</span>))   <span class="c"># [4, 5, 4] -- two-argument elementwise clip</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 5 -- one-argument reduction</span>
+<span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>], <span class="n">4</span>))   <span class="c"># [4, 5, 4] -- two-argument elementwise clip</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>5
 [4, 5, 4]</pre></div></div>
@@ -332,8 +332,8 @@ arg=0.927295  phase=0.927295  re=3  imag=4  im=4  conj=3 - 4j
 <tr><td><code>min(x)</code></td><td>Smallest element of <code>x</code> (a scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>, flattened) — a single scalar <code>Num</code>.</td></tr>
 <tr><td><code>min(a, b)</code></td><td>Elementwise min of <code>a</code> and <code>b</code> (matching or broadcastable shapes) — the same "clip" idiom as <code>max</code>, from the other side.</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 1 -- one-argument reduction</span>
-<span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>], <span class="n">4</span>))   <span class="c"># [1, 4, 3] -- two-argument elementwise clip</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 1 -- one-argument reduction</span>
+<span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>], <span class="n">4</span>))   <span class="c"># [1, 4, 3] -- two-argument elementwise clip</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1
 [1, 4, 3]</pre></div></div>
@@ -379,10 +379,10 @@ lse=9.328591</pre></div></div>
 <tr><td><code>zeros(r, c)</code></td><td>An <code>r×c</code> <code>Mat</code> of zeros — even <code>zeros(n, 1)</code> stays a genuine oriented matrix, distinct from <code>zeros(n)</code>.</td></tr>
 <tr><td><code>zeros(filt)</code></td><td><code>filt</code> a <code>"filter"</code> model (from <code>butter</code>/<code>fir1</code>/etc.), not a count at all — dispatch here is by argument *type*, not count. Returns that filter's zeros as a <code>CVec</code>.</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">zeros</span>(<span class="n">3</span>))                              <span class="c"># [0, 0, 0]</span>
-<span class="f">print</span>(<span class="f">zeros</span>(<span class="n">2</span>, <span class="n">3</span>))                           <span class="c"># [0, 0, 0; 0, 0, 0]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">zeros</span>(<span class="n">3</span>))                              <span class="c"># [0, 0, 0]</span>
+<span class="f">print</span>(<span class="f">zeros</span>(<span class="n">2</span>, <span class="n">3</span>))                           <span class="c"># [0, 0, 0; 0, 0, 0]</span>
 filt = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, <span class="n">1000</span>)
-<span class="f">print</span>(<span class="f">zeros</span>(filt))                           <span class="c"># [-1, -1, -1, -1] -- a CVec, not a fresh zero-fill</span>
+<span class="f">print</span>(<span class="f">zeros</span>(filt))                           <span class="c"># [-1, -1, -1, -1] -- a CVec, not a fresh zero-fill</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 0, 0]
 [0, 0, 0; 0, 0, 0]
@@ -394,11 +394,11 @@ filt = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"
 <tr><td><code>reshape(x, r, c)</code> where <code>x</code> is a <code>Mat</code> with more than one row <strong>and</strong> more than one column</td><td><strong>Not a relayout.</strong> Falls through to a broadcast check instead and errors unless the two shapes are broadcast-compatible — a real, confirmed engine limitation, not a documentation simplification.</td></tr>
 </table></div>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
-<span class="f">print</span>(<span class="f">reshape</span>(v, <span class="n">2</span>, <span class="n">3</span>))        <span class="c"># [1, 3, 5; 2, 4, 6] -- vector source, real relayout</span>
+<span class="f">print</span>(<span class="f">reshape</span>(v, <span class="n">2</span>, <span class="n">3</span>))        <span class="c"># [1, 3, 5; 2, 4, 6] -- vector source, real relayout</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 3, 5; 2, 4, 6]</pre></div></div>
 <p><code>reshape(A, 3, 2)</code> on the general <code>2×3</code> matrix <code>A = [1, 2, 3; 4, 5, 6]</code> from the earlier example, by contrast, does not relayout the data — it hits the broadcast check and errors:</p>
-<pre><code><span class="e">qu: runtime error: shapes (2x3) and (3x2) do not broadcast (each axis must match or be 1)</span>
+<pre><code><span class="e">qu: runtime error: shapes (2x3) and (3x2) do not broadcast (each axis must match or be 1)</span>
 </code></pre>
 <p>The example below builds a small matrix and reads its shape back with <code>size</code>/<code>numel</code>, constructs identity matrices with both spellings (<code>eye</code>/<code>identity</code>), and shows the two <code>cat</code> orientations side by side — <code>dim=1</code> stacks the two vectors as new rows, <code>dim=2</code> lays them end to end as one longer row — the same distinction <code>vstack</code>/<code>hstack</code> make under more MATLAB-flavored names.</p>
 <div class="example hasout"><pre class="hl"><code>A = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
@@ -407,8 +407,8 @@ filt = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"
 <span class="f">print</span>(<span class="f">identity</span>(<span class="n">2</span>))
 p = [<span class="n">1</span>, <span class="n">2</span>]
 q = [<span class="n">3</span>, <span class="n">4</span>]
-<span class="f">print</span>(<span class="f">cat</span>(<span class="n">1</span>, p, q))   <span class="c"># vertical: stacks rows</span>
-<span class="f">print</span>(<span class="f">cat</span>(<span class="n">2</span>, p, q))   <span class="c"># horizontal: concatenates</span>
+<span class="f">print</span>(<span class="f">cat</span>(<span class="n">1</span>, p, q))   <span class="c"># vertical: stacks rows</span>
+<span class="f">print</span>(<span class="f">cat</span>(<span class="n">2</span>, p, q))   <span class="c"># horizontal: concatenates</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>size=[2, 3]  numel=6
 [1, 0, 0; 0, 1, 0; 0, 0, 1]
@@ -419,15 +419,15 @@ q = [<span class="n">3</span>, <span class="n">4</span>]
 <p><code>expr -&gt; (rows, cols)</code> is sugar for <code>reshape(expr, rows, cols)</code> — rewritten to that exact call at parse time (no separate evaluation path, so results are always identical to calling <code>reshape</code> directly). Scoped to the 2-argument form only (matching <code>reshape</code>'s own signature); there is no 1-argument <code>-&gt; n</code> shorthand. Because <code>reshape</code> itself only truly relays out data for a vector-like source (see the <code>reshape</code> row above), chaining two reshapes only works when the intermediate shape keeps one dimension equal to <code>1</code> — reshaping a genuinely two-dimensional intermediate result into yet another two-dimensional shape hits the same broadcast-only limitation and errors.</p>
 <p>Precedence: <code>-&gt;</code> sits *above* <code>|&gt;</code> (pipe) but *below* <code>as</code>/<code>??</code>/the ternary <code>? :</code> — it takes the <strong>entire</strong> preceding pipe/arithmetic expression as its value operand, not just the nearest operand:</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
-m = v -&gt; (<span class="n">2</span>, <span class="n">3</span>)                  <span class="c"># same as reshape(v, 2, 3)</span>
+m = v -&gt; (<span class="n">2</span>, <span class="n">3</span>)                  <span class="c"># same as reshape(v, 2, 3)</span>
 <span class="f">print</span>(m)
-mp = df.price -&gt; (n, <span class="n">1</span>)          <span class="c"># field access resolves first: (df.price) -&gt; (n, 1)</span>
+mp = df.price -&gt; (n, <span class="n">1</span>)          <span class="c"># field access resolves first: (df.price) -&gt; (n, 1)</span>
 <span class="f">print</span>(mp)
-s = a + b -&gt; (r, c)              <span class="c"># reshapes the SUM: (a + b) -&gt; (r, c)</span>
+s = a + b -&gt; (r, c)              <span class="c"># reshapes the SUM: (a + b) -&gt; (r, c)</span>
 <span class="f">print</span>(s)
-r2 = x |&gt; normalize -&gt; (r, c)    <span class="c"># reshapes the PIPED RESULT: (x |&gt; normalize) -&gt; (r, c)</span>
+r2 = x |&gt; normalize -&gt; (r, c)    <span class="c"># reshapes the PIPED RESULT: (x |&gt; normalize) -&gt; (r, c)</span>
 <span class="f">print</span>(r2)
-chained = v -&gt; (<span class="n">6</span>, <span class="n">1</span>) -&gt; (<span class="n">2</span>, <span class="n">3</span>)  <span class="c"># left-associative: reshape twice, via an intermediate column shape</span>
+chained = v -&gt; (<span class="n">6</span>, <span class="n">1</span>) -&gt; (<span class="n">2</span>, <span class="n">3</span>)  <span class="c"># left-associative: reshape twice, via an intermediate column shape</span>
 <span class="f">print</span>(chained)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 3, 5; 2, 4, 6]
@@ -457,18 +457,18 @@ mirror=[3, 2, 1]</pre></div></div>
 <h4>Overloads: <code>flip</code></h4>
 <h4>Case: Str</h4>
 <p><code>A</code> a <code>Str</code>. Every spelling (<code>flip</code>, <code>flipud</code>, <code>fliplr</code>, <code>mirror</code>) reverses character order the same way, regardless of <code>dim</code> — a string has no row/ column orientation to pick between.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>(<span class="s">"hello"</span>))   <span class="c"># olleh</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>(<span class="s">"hello"</span>))   <span class="c"># olleh</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>olleh</pre></div></div>
 <h4>Case: Vec</h4>
 <p><code>A</code> a plain <code>Vec</code>, which likewise has no row/column orientation. Both directions just reverse element order, so <code>dim</code> makes no difference here either.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [3, 2, 1]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [3, 2, 1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[3, 2, 1]</pre></div></div>
 <h4>Case: Mat</h4>
 <p><code>A</code> an <code>r×c</code> <code>Mat</code> (or <code>Image</code>). Here <code>dim</code> genuinely matters: <code>1</code> reverses row order (top-to-bottom), <code>2</code> reverses column order (left-to-right).</p>
 <div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
-<span class="f">print</span>(<span class="f">flip</span>(M, <span class="n">1</span>))   <span class="c"># [3, 4; 1, 2] -- rows reversed</span>
+<span class="f">print</span>(<span class="f">flip</span>(M, <span class="n">1</span>))   <span class="c"># [3, 4; 1, 2] -- rows reversed</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[3, 4; 1, 2]</pre></div></div>
 <h2 id="s220">Selection</h2>
@@ -485,8 +485,8 @@ mirror=[3, 2, 1]</pre></div></div>
 <tr><td><code>where(cond, a, b)</code></td><td>Elementwise selection: <code>a</code> where <code>cond</code> is true, <code>b</code> otherwise (NumPy's <code>where(cond, a, b)</code>) — the 3-argument form, returning <code>cond</code>'s shape rather than a list of indices.</td></tr>
 </table></div>
 <div class="example hasout"><pre class="hl"><code>mask = [<span class="k">true</span>, <span class="k">false</span>, <span class="k">true</span>]
-<span class="f">print</span>(<span class="f">where</span>(mask))          <span class="c"># [0, 2] -- indices, 1-argument form</span>
-<span class="f">print</span>(<span class="f">where</span>(mask, <span class="n">1</span>, <span class="n">0</span>))    <span class="c"># [1, 0, 1] -- elementwise pick, 3-argument form</span>
+<span class="f">print</span>(<span class="f">where</span>(mask))          <span class="c"># [0, 2] -- indices, 1-argument form</span>
+<span class="f">print</span>(<span class="f">where</span>(mask, <span class="n">1</span>, <span class="n">0</span>))    <span class="c"># [1, 0, 1] -- elementwise pick, 3-argument form</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 2]
 [1, 0, 1]</pre></div></div>
@@ -497,21 +497,21 @@ mirror=[3, 2, 1]</pre></div></div>
 <tr><td><code>find(collection, fnName)</code></td><td><code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate) — returns the *first element* of <code>collection</code> for which that predicate is truthy, not an index.</td></tr>
 </table></div>
 <div class="example hasout"><pre class="hl"><code>mask = [<span class="k">true</span>, <span class="k">false</span>, <span class="k">true</span>]
-<span class="f">print</span>(<span class="f">find</span>(mask))                 <span class="c"># [0, 2] -- same as where(mask)</span>
+<span class="f">print</span>(<span class="f">find</span>(mask))                 <span class="c"># [0, 2] -- same as where(mask)</span>
 
 <span class="f">is_even</span>(n) := n <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
 xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
-<span class="f">print</span>(<span class="f">find</span>(xs, <span class="s">"is_even"</span>))        <span class="c"># 4 -- first element, not an index</span>
+<span class="f">print</span>(<span class="f">find</span>(xs, <span class="s">"is_even"</span>))        <span class="c"># 4 -- first element, not an index</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 2]
 4</pre></div></div>
 <p>The example below builds a small vector, zeroes out its negative entries with a boolean-mask assignment, then uses <code>where</code> to find which (now non-negative) entries exceed a threshold and pulls just those values back out with <code>x[idx]</code> — the round trip of "get the indices, then use them to index back into the data" that <code>where</code> exists for.</p>
 <div class="example hasout"><pre class="hl"><code>x = [-<span class="n">2</span>, <span class="n">0.5</span>, <span class="n">4</span>, -<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>]
 x[x &lt; <span class="n">0</span>] = <span class="n">0</span>
-<span class="f">print</span>(x)              <span class="c"># [0, 0.5, 4, 0, 5, 2]</span>
+<span class="f">print</span>(x)              <span class="c"># [0, 0.5, 4, 0, 5, 2]</span>
 idx := where x &gt; <span class="n">3</span>
-<span class="f">print</span>(idx)             <span class="c"># [2, 4] -- 0-based positions of the entries above 3</span>
-<span class="f">print</span>(x[idx])          <span class="c"># [4, 5] -- the entries themselves</span>
+<span class="f">print</span>(idx)             <span class="c"># [2, 4] -- 0-based positions of the entries above 3</span>
+<span class="f">print</span>(x[idx])          <span class="c"># [4, 5] -- the entries themselves</span>
 <span class="f">plot</span>(x[idx], <span class="s">"x"</span>, <span class="a">color</span>=<span class="s">"red"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 0.5, 4, 0, 5, 2]
@@ -598,7 +598,7 @@ idx := where x &gt; <span class="n">3</span>
 <p><code>find</code>'s two-argument form searches by a named predicate instead of a mask — useful when the condition isn't a simple elementwise comparison but a small function of its own. The example below defines <code>is_even</code> as an ordinary one-argument Qu function, then hands its *name* (as a string) to <code>find</code> to get back the first element of <code>xs</code> that satisfies it.</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">is_even</span>(n) := n <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
 xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
-<span class="f">print</span>(<span class="f">find</span>(xs, <span class="s">"is_even"</span>))   <span class="c"># 4 -- first element for which is_even is true</span>
+<span class="f">print</span>(<span class="f">find</span>(xs, <span class="s">"is_even"</span>))   <span class="c"># 4 -- first element for which is_even is true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>4</pre></div></div>
 <h2 id="s249">Matrix Algebra &amp; Decompositions</h2>
@@ -625,13 +625,13 @@ xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</spa
 <p>One convention worth knowing before the example: a bracket literal like <code>[1, 1, 0, 0]</code> is a <strong>column</strong> vector (<code>4×1</code>) in Qu, the opposite of MATLAB's row-vector default for the same syntax — reshape with <code>-&gt; (1, n)</code> to get a row. The example below builds the row/column pair, multiplies them one way to get the <code>1×1</code> inner product (the dot product), then the other way to get the <code>4×4</code> outer product — the same progression MATLAB's own <code>mtimes</code> documentation uses, and the same two numbers it gets — before moving on to two same-shape square matrices multiplied via both names <code>matmul</code>/<code>mtimes</code> are known by.</p>
 <div class="example hasout"><pre class="hl"><code>row = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>] -&gt; (<span class="n">1</span>, <span class="n">4</span>)
 col = [<span class="n">1</span>; <span class="n">2</span>; <span class="n">3</span>; <span class="n">4</span>]
-<span class="f">print</span>(<span class="f">matmul</span>(row, col))    <span class="c"># 3 — inner product (dot product) of the two</span>
-<span class="f">print</span>(<span class="f">matmul</span>(col, row))    <span class="c"># 4x4 outer product: [1,1,0,0; 2,2,0,0; 3,3,0,0; 4,4,0,0]</span>
+<span class="f">print</span>(<span class="f">matmul</span>(row, col))    <span class="c"># 3 — inner product (dot product) of the two</span>
+<span class="f">print</span>(<span class="f">matmul</span>(col, row))    <span class="c"># 4x4 outer product: [1,1,0,0; 2,2,0,0; 3,3,0,0; 4,4,0,0]</span>
 
 A = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
 B = [<span class="n">5</span>, <span class="n">6</span>; <span class="n">7</span>, <span class="n">8</span>]
 <span class="f">print</span>(<span class="f">matmul</span>(A, B))
-<span class="f">print</span>(<span class="f">mtimes</span>(A, B))   <span class="c"># matmul and mtimes are the same builtin under two names</span>
+<span class="f">print</span>(<span class="f">mtimes</span>(A, B))   <span class="c"># matmul and mtimes are the same builtin under two names</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>3
 [1, 1, 0, 0; 2, 2, 0, 0; 3, 3, 0, 0; 4, 4, 0, 0]
@@ -641,10 +641,10 @@ B = [<span class="n">5</span>, <span class="n">6</span>; <span class="n">7</span
 <p>The next example demonstrates two of the heavier decompositions: <code>chol</code>, which factors a symmetric positive-definite matrix into a lower-triangular square root (useful for generating correlated random samples or solving normal equations efficiently), and <code>svd</code>, whose singular values summarize how well- or ill-conditioned a matrix is. Multiplying the Cholesky factor by its own conjugate transpose should reproduce the original matrix exactly, which is the cheapest possible sanity check on the factorization.</p>
 <div class="example hasout"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>; <span class="n">1</span>, <span class="n">3</span>]
 L = <span class="f">chol</span>(A)
-<span class="f">print</span>(L * L.<span class="f">ctranspose</span>())   <span class="c"># reproduces A</span>
+<span class="f">print</span>(L * L.<span class="f">ctranspose</span>())   <span class="c"># reproduces A</span>
 
 r = <span class="f">svd</span>(A)
-<span class="f">print</span>(r.s)   <span class="c"># singular values</span>
+<span class="f">print</span>(r.s)   <span class="c"># singular values</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[4, 1; 1, 3]
 [4.618034, 2.381966]</pre></div></div>
@@ -743,7 +743,7 @@ out_y = <span class="f">zeros</span>(<span class="n">200</span>)
 <p><code>A</code> a real <code>r×c</code> <code>Mat</code>. Returns a <code>Model</code> with fields <code>u</code> (<code>r×k</code> <code>Mat</code>), <code>s</code> (length-<code>k</code> <code>Vec</code> of singular values), and <code>vt</code> (<code>k×c</code> <code>Mat</code>), where <code>k = min(r,c)</code> — the full factorization, ready to reassemble <code>A</code>.</p>
 <div class="example hasout"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>; <span class="n">1</span>, <span class="n">3</span>]
 r = <span class="f">svd</span>(A)
-<span class="f">print</span>(r.s)   <span class="c"># [4.618034, 2.381966]</span>
+<span class="f">print</span>(r.s)   <span class="c"># [4.618034, 2.381966]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[4.618034, 2.381966]</pre></div></div>
 <h4>Case: complex</h4>
@@ -815,8 +815,8 @@ r = <span class="f">nnls</span>(A, b)
 nnls x=[0.090909, 0.636364]  residual=4.965068e-16</pre></div></div>
 <p>This next example covers three unrelated but frequently-needed shape utilities together: <code>meshgrid</code> builds the pair of coordinate matrices a contour or surface plot needs from two plain axis vectors, <code>ones_like</code>/ <code>zeros_like</code> stamp out a filler array that automatically matches another array's shape, and <code>row_mean</code>/<code>row_sum</code> collapse a matrix down to one number per row.</p>
 <div class="example hasout"><pre class="hl"><code>g = <span class="f">meshgrid</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="n">1</span>, <span class="n">2</span>])
-<span class="f">print</span>(g.x)   <span class="c"># x-coordinate at every grid point</span>
-<span class="f">print</span>(g.y)   <span class="c"># y-coordinate at every grid point</span>
+<span class="f">print</span>(g.x)   <span class="c"># x-coordinate at every grid point</span>
+<span class="f">print</span>(g.y)   <span class="c"># y-coordinate at every grid point</span>
 
 M = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 <span class="f">print</span>(<span class="f">ones_like</span>(M))
@@ -829,13 +829,13 @@ M = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span
 [0, 0, 0; 0, 0, 0]
 row_mean=[2; 5]  row_sum=[6; 15]</pre></div></div>
 <p>Finally, the length-unit helpers and the <code>fifo</code> occupancy checks — two unrelated conveniences that happen to round out this chapter's "more functions" table. <code>mm</code>/<code>cm</code>/<code>inch</code>/<code>pt</code> convert a physical length into the figure's internal coordinate units (used anywhere a plotting call wants an exact size, like <code>legend(fontsize = pt(7))</code>); <code>is_empty</code>/ <code>is_full</code> let a script check a <code>fifo</code> ring buffer's occupancy before deciding whether to <code>push</code> into it.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
 
 f = <span class="f">fifo</span>(<span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"is_empty={is_empty(f)}"</span>)
 <span class="f">push</span>(f, <span class="n">1</span>)
 <span class="f">push</span>(f, <span class="n">2</span>)
-<span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
+<span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>mm(10)=100  cm(1)=100  inch(1)=254
 is_empty=true
@@ -844,12 +844,12 @@ is_full=true</pre></div></div>
 <h4>Case: matrix</h4>
 <p><code>M</code> an <code>r×c</code> <code>Mat</code>. Reads the main diagonal off <code>M</code> and returns it as a length-<code>min(r,c)</code> <code>Vec</code> — extraction.</p>
 <div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
-<span class="f">print</span>(<span class="f">diag</span>(M))   <span class="c"># [1, 4]</span>
+<span class="f">print</span>(<span class="f">diag</span>(M))   <span class="c"># [1, 4]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 4]</pre></div></div>
 <h4>Case: vector</h4>
 <p><code>v</code> a length-<code>n</code> <code>Vec</code> (or scalar/other coercible value). Builds a new <code>n×n</code> <code>Mat</code> with <code>v</code>'s entries on the diagonal and zeros elsewhere — construction, the opposite direction from the matrix case.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">diag</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [1, 0, 0; 0, 2, 0; 0, 0, 3]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">diag</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [1, 0, 0; 0, 2, 0; 0, 0, 3]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 0, 0; 0, 2, 0; 0, 0, 3]</pre></div></div>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="builtin-index.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Builtin Index</span></a><a class="next" href="signal-processing.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Signal Processing</span></a></nav>

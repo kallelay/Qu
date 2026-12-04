@@ -95,7 +95,7 @@
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 iir = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 si = <span class="f">filter_init</span>(iir)
-<span class="f">print</span>(<span class="s">"IIR state shape: {shape(si.z)}"</span>)   <span class="c"># IIR state shape: [1, 2]</span>
+<span class="f">print</span>(<span class="s">"IIR state shape: {shape(si.z)}"</span>)   <span class="c"># IIR state shape: [1, 2]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>IIR state shape: [1, 2]</pre></div></div>
 
@@ -113,7 +113,7 @@ si = <span class="f">filter_init</span>(iir)
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 fir = <span class="f">fir1</span>(<span class="n">6</span>, <span class="n">100</span>, <span class="a">kind</span>=<span class="s">"low"</span>, <span class="a">fs</span>=fs)
 sf = <span class="f">filter_init</span>(fir)
-<span class="f">print</span>(<span class="s">"FIR state length: {length(sf.z)}"</span>)   <span class="c"># FIR state length: 6</span>
+<span class="f">print</span>(<span class="s">"FIR state length: {length(sf.z)}"</span>)   <span class="c"># FIR state length: 6</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>FIR state length: 6</pre></div></div>
 

@@ -82,10 +82,10 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
-<span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
-<span class="c"># so this block failed and was dropped from the page while the build</span>
-<span class="c"># reported success.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
+<span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
+<span class="c"># so this block failed and was dropped from the page while the build</span>
+<span class="c"># reported success.</span>
 w = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(w, <span class="s">"a"</span>)
 <span class="f">write_line</span>(w, <span class="s">"b"</span>)
@@ -93,12 +93,12 @@ w = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="
 <span class="f">close</span>(w)
 
 f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
-first_line = <span class="f">peek_line</span>(f)          <span class="c"># doesn't consume anything</span>
-same_line  = <span class="f">read_line</span>(f)          <span class="c"># sees first_line again</span>
-next_line  = <span class="f">read_line</span>(f)          <span class="c"># only NOW does this move on</span>
+first_line = <span class="f">peek_line</span>(f)          <span class="c"># doesn't consume anything</span>
+same_line  = <span class="f">read_line</span>(f)          <span class="c"># sees first_line again</span>
+next_line  = <span class="f">read_line</span>(f)          <span class="c"># only NOW does this move on</span>
 <span class="f">print</span>(<span class="s">"{first_line} | {same_line} | {next_line}"</span>)
 <span class="f">close</span>(f)
-<span class="c"># a | a | b</span>
+<span class="c"># a | a | b</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a | a | b</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <h2>How it works</h2>

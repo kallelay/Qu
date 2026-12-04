@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = shortest_path(g, from, to)</code></td><td><div class="ioitem"><code>g</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>g</code> is a <code>graph</code> handle.</span></div>
 <div class="ioitem"><code>from</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>from</code>/<code>to</code> are node ids.</span></div>
-<div class="ioitem"><code>to</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>from</code>/<code>to</code> are node ids.</span></div>
+<div class="ioitem"><code>to</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>from</code> above</span></div>
 </td><td><div class="ioitem"><code>number</code> <span class="iotype">&mdash;</span><span class="iodesc">the shortest total edge weight, via Dijkstra</span></div>
 </td><td>Returns a <code>number</code> (the shortest total edge weight, via Dijkstra) or <code>none</code> if <code>to</code> is unreachable from <code>from</code> — disconnected is an answer, not an error. Errors instead if <code>from</code>/<code>to</code> isn't even a node in <code>g</code>. Same free-function form as <code>.shortest_path</code>, <strong>not</strong> the sequence of node names along the route.</td></tr>
 </table></div>
@@ -90,7 +90,7 @@ g.<span class="f">add_edge</span>(<span class="s">"A"</span>, <span class="s">"C
 g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"B"</span>, <span class="a">weight</span>=<span class="n">2</span>)
 g.<span class="f">add_edge</span>(<span class="s">"B"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">5</span>)
 g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">8</span>)
-<span class="f">print</span>(g.<span class="f">shortest_path</span>(<span class="s">"A"</span>, <span class="s">"D"</span>))   <span class="c"># 8, via A -&gt; C -&gt; B -&gt; D (1 + 2 + 5)</span>
+<span class="f">print</span>(g.<span class="f">shortest_path</span>(<span class="s">"A"</span>, <span class="s">"D"</span>))   <span class="c"># 8, via A -&gt; C -&gt; B -&gt; D (1 + 2 + 5)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>8</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <h2>How it works</h2>

@@ -95,10 +95,10 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>wv = <span class="f">param</span>(<span class="n">1.0</span>)
 bound = <span class="f">sgd</span>(wv, <span class="a">lr</span> = <span class="n">0.1</span>)
-<span class="f">print</span>(<span class="s">"bound optimizer's _params: {bound._params}"</span>)   <span class="c"># [1] -- ready for optimizer_step</span>
+<span class="f">print</span>(<span class="s">"bound optimizer's _params: {bound._params}"</span>)   <span class="c"># [1] -- ready for optimizer_step</span>
 
 recipe = <span class="f">sgd</span>(<span class="a">lr</span> = <span class="n">0.1</span>)
-<span class="f">print</span>(recipe)                                          <span class="c"># model(sgd) {lr} -- no _params yet</span>
+<span class="f">print</span>(recipe)                                          <span class="c"># model(sgd) {lr} -- no _params yet</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bound optimizer's _params: [1]
 model(sgd) {lr = 0.1}</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
@@ -129,7 +129,7 @@ opt2 = <span class="f">adam</span>(<span class="f">param</span>(w2v), <span clas
 <span class="f">print</span>(<span class="s">"optimizer_step (adam): w -&gt; {round(w2v, 4)} (target 2.0)"</span>)
 <span class="f">tape_reset</span>()
 
-<span class="c"># One step each from w=1.0, grad=3.0 -- same optimizer_step(opt, grad) call.</span>
+<span class="c"># One step each from w=1.0, grad=3.0 -- same optimizer_step(opt, grad) call.</span>
 w3 = <span class="f">param</span>(<span class="n">1.0</span>)
 grad3 = [<span class="n">3.0</span>]
 r1 = <span class="f">optimizer_step</span>(<span class="f">nesterov_sgd</span>(w3, <span class="a">lr</span> = <span class="n">0.05</span>, <span class="a">momentum</span> = <span class="n">0.9</span>), grad3)
@@ -179,10 +179,10 @@ quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div><p class="fnfrom">from <a h
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>wv = <span class="f">param</span>(<span class="n">1.0</span>)
 bound = <span class="f">sgd</span>(wv, <span class="a">lr</span> = <span class="n">0.1</span>)
-<span class="f">print</span>(<span class="s">"bound optimizer's _params: {bound._params}"</span>)   <span class="c"># [1] -- ready for optimizer_step</span>
+<span class="f">print</span>(<span class="s">"bound optimizer's _params: {bound._params}"</span>)   <span class="c"># [1] -- ready for optimizer_step</span>
 
 recipe = <span class="f">sgd</span>(<span class="a">lr</span> = <span class="n">0.1</span>)
-<span class="f">print</span>(recipe)                                          <span class="c"># model(sgd) {lr} -- no _params yet</span>
+<span class="f">print</span>(recipe)                                          <span class="c"># model(sgd) {lr} -- no _params yet</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bound optimizer's _params: [1]
 model(sgd) {lr = 0.1}</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>

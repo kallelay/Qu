@@ -77,9 +77,9 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>blur_backdrop(x0, y0, x1, y1, [radius=])</code></td><td><div class="ioitem"><code>x0</code> <span class="iotype">number</span><span class="iodesc">Figure-level (not per-panel) depth-of-field effect: <code>(x0,y0)</code>–<code>(x1,y1)</code> (numbers, fractions <code>0..1</code> of the whole rendered canvas) name the rectangle that stays sharp.</span></div>
-<div class="ioitem"><code>y0</code> <span class="iotype">number</span><span class="iodesc">Figure-level (not per-panel) depth-of-field effect: <code>(x0,y0)</code>–<code>(x1,y1)</code> (numbers, fractions <code>0..1</code> of the whole rendered canvas) name the rectangle that stays sharp.</span></div>
-<div class="ioitem"><code>x1</code> <span class="iotype">number</span><span class="iodesc">Figure-level (not per-panel) depth-of-field effect: <code>(x0,y0)</code>–<code>(x1,y1)</code> (numbers, fractions <code>0..1</code> of the whole rendered canvas) name the rectangle that stays sharp.</span></div>
-<div class="ioitem"><code>y1</code> <span class="iotype">number</span><span class="iodesc">Figure-level (not per-panel) depth-of-field effect: <code>(x0,y0)</code>–<code>(x1,y1)</code> (numbers, fractions <code>0..1</code> of the whole rendered canvas) name the rectangle that stays sharp.</span></div>
+<div class="ioitem"><code>y0</code> <span class="iotype">number</span><span class="iodesc">as for <code>x0</code> above</span></div>
+<div class="ioitem"><code>x1</code> <span class="iotype">number</span><span class="iodesc">as for <code>x0</code> above</span></div>
+<div class="ioitem"><code>y1</code> <span class="iotype">number</span><span class="iodesc">as for <code>x0</code> above</span></div>
 <div class="ioitem"><code>radius</code> <span class="iotype">number, optional</span><span class="iodesc"><code>radius=</code> (number, blur strength).</span></div>
 </td><td><span class="ionone">no output</span></td><td>SVG-native (<code>&lt;feGaussianBlur&gt;</code>); the TikZ export has no filter-primitive equivalent so it degrades to an unblurred render plus an explanatory comment.</td></tr>
 </table></div>

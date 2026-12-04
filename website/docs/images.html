@@ -159,7 +159,7 @@
 <p><code>img</code> an <code>Image</code>; <code>width</code>/<code>height</code> are the absolute output size in pixels. Resamples the whole picture to that size using <code>method</code> for interpolation — the resulting figure is the same content redrawn at a new resolution, nothing about the pixels' meaning changes.</p>
 <div class="example hasout"><pre class="hl"><code>img = <span class="f">image_new</span>(<span class="n">10</span>, <span class="n">10</span>, <span class="a">r</span>=<span class="n">0</span>, <span class="a">g</span>=<span class="n">0</span>, <span class="a">b</span>=<span class="n">0</span>)
 big = <span class="f">resize</span>(img, <span class="n">20</span>, <span class="n">15</span>, <span class="a">method</span>=<span class="s">"bilinear"</span>)
-<span class="f">print</span>(big.width, big.height)   <span class="c"># 20 15</span>
+<span class="f">print</span>(big.width, big.height)   <span class="c"># 20 15</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>20 15</pre></div></div>
 <p><strong>Ask an image its dimensions with </strong><code>.width</code> and <code>.height</code>, not with a tuple.<strong> Every call in this chapter that takes a size takes it as width then height — </strong><code>image_new(width, height)</code>, <code>resize(img, width, height)</code>, <code>crop(img, x0, y0, width, height)</code> — and a named accessor cannot be read in the wrong order the way a pair can. <code>img.width</code> means the same thing however the language chooses to order a returned pair, so code written against it does not depend on remembering a convention, and does not change meaning if that convention is ever revisited.</p>
@@ -167,8 +167,8 @@ big = <span class="f">resize</span>(img, <span class="n">20</span>, <span class=
 <h4>Case: Vec</h4>
 <p><code>vec</code> a <code>Vec</code>; <code>new_length</code> is the target element count, <code>fill</code> (optional, default <code>0.0</code>) is the value used to pad new trailing slots when growing. A <code>ReDim Preserve</code>-style grow/shrink — growing keeps every existing element and appends <code>fill</code>s, shrinking truncates from the end. Nothing to do with pixels at all; same builtin name, unrelated meaning.</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]
-<span class="f">print</span>(<span class="f">resize</span>(v, <span class="n">5</span>, <span class="a">fill</span>=<span class="n">9</span>))   <span class="c"># [1, 2, 3, 9, 9] -- grown, padded with 9</span>
-<span class="f">print</span>(<span class="f">resize</span>(v, <span class="n">2</span>))           <span class="c"># [1, 2]          -- shrunk, tail dropped</span>
+<span class="f">print</span>(<span class="f">resize</span>(v, <span class="n">5</span>, <span class="a">fill</span>=<span class="n">9</span>))   <span class="c"># [1, 2, 3, 9, 9] -- grown, padded with 9</span>
+<span class="f">print</span>(<span class="f">resize</span>(v, <span class="n">2</span>))           <span class="c"># [1, 2]          -- shrunk, tail dropped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 2, 3, 9, 9]
 [1, 2]</pre></div></div>
@@ -205,7 +205,7 @@ big = <span class="f">resize</span>(img, <span class="n">20</span>, <span class=
 <div class="example hasout"><pre class="hl"><code>mb = [<span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>]
 binary_img = <span class="f">image_from_matrix</span>(mb)
 grown = <span class="f">imdilate</span>(binary_img, <span class="n">1</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(grown, <span class="a">n_bins</span>=<span class="n">4</span>))   <span class="c"># [16, 0, 0, 9] -- only the two extreme bins are ever used</span>
+<span class="f">print</span>(<span class="f">imhist</span>(grown, <span class="a">n_bins</span>=<span class="n">4</span>))   <span class="c"># [16, 0, 0, 9] -- only the two extreme bins are ever used</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[16, 0, 0, 9]</pre></div></div>
 <h4>Case: grayscale image</h4>
@@ -213,7 +213,7 @@ grown = <span class="f">imdilate</span>(binary_img, <span class="n">1</span>)
 <div class="example hasout"><pre class="hl"><code>mg = [<span class="n">10</span>, <span class="n">60</span>, <span class="n">110</span>, <span class="n">160</span>, <span class="n">210</span>; <span class="n">20</span>, <span class="n">70</span>, <span class="n">120</span>, <span class="n">170</span>, <span class="n">220</span>; <span class="n">30</span>, <span class="n">80</span>, <span class="n">130</span>, <span class="n">180</span>, <span class="n">230</span>; <span class="n">40</span>, <span class="n">90</span>, <span class="n">140</span>, <span class="n">190</span>, <span class="n">240</span>; <span class="n">50</span>, <span class="n">100</span>, <span class="n">150</span>, <span class="n">200</span>, <span class="n">250</span>]
 gray_img = <span class="f">image_from_matrix</span>(mg)
 grown = <span class="f">imdilate</span>(gray_img, <span class="n">1</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(grown, <span class="a">n_bins</span>=<span class="n">4</span>))   <span class="c"># [0, 6, 7, 12] -- three separate bins in use, no black survives at all</span>
+<span class="f">print</span>(<span class="f">imhist</span>(grown, <span class="a">n_bins</span>=<span class="n">4</span>))   <span class="c"># [0, 6, 7, 12] -- three separate bins in use, no black survives at all</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 6, 7, 12]</pre></div></div>
 <h3>Structuring elements: <code>disk</code>, <code>line</code>, <code>se=</code>, and <code>hit_miss</code></h3>
@@ -224,26 +224,26 @@ grown = <span class="f">imdilate</span>(gray_img, <span class="n">1</span>)
 <tr><td><code>line</code></td><td><code>line(length, angle_degrees)</code></td><td><code>length</code> is a positive integer, the SE's length in pixels; <code>angle_degrees</code> is a number, the line's orientation (<code>0</code> = along +x, positive = counterclockwise as displayed, same convention as <code>imrotate</code>). Builds a line-segment structuring-element mask <code>Image</code> by Bresenham-rasterizing a <code>length</code>-pixel segment centered on its own middle pixel. <code>length &lt;= 1</code> degenerates to a single center pixel. Returns a new binary <code>Image</code>, sized to the line's own bounding box. Added in v0.4.0.</td></tr>
 <tr><td><code>hit_miss</code></td><td><code>hit_miss(img, se_fg, se_bg)</code></td><td><code>img</code> is a binary <code>Image</code>; <code>se_fg</code>/<code>se_bg</code> are structuring-element mask <code>Image</code>s (from <code>disk()</code>/<code>line()</code>, or hand-built with e.g. <code>image_from_matrix</code>). The morphological hit-or-miss transform: output pixel <code>(x, y)</code> is foreground iff EVERY foreground pixel of <code>se_fg</code> (relative to its own center) lands on a foreground pixel of <code>img</code> at that offset from <code>(x, y)</code>, AND EVERY foreground pixel of <code>se_bg</code> lands on a BACKGROUND pixel — a position neither SE covers is a don't-care. Out-of-range neighbors count as background (same border convention <code>distance_transform</code>/<code>fill_holes</code> use). The standard way to isolate a specific local pattern (corners, endpoints, ...) in a binary image. Returns a new binary <code>Image</code>, same dimensions as <code>img</code>. Added in v0.4.0.</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code><span class="c"># disk(1) is a plus shape, not a 3x3 square: eroding a 1-pixel-wide plus</span>
-<span class="c"># with the radius-implied square wipes it out completely, but a disk SE</span>
-<span class="c"># of the same radius exactly matches the plus's own footprint and leaves</span>
-<span class="c"># its center pixel standing.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># disk(1) is a plus shape, not a 3x3 square: eroding a 1-pixel-wide plus</span>
+<span class="c"># with the radius-implied square wipes it out completely, but a disk SE</span>
+<span class="c"># of the same radius exactly matches the plus's own footprint and leaves</span>
+<span class="c"># its center pixel standing.</span>
 plus = <span class="f">image_from_matrix</span>([<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">0</span>,<span class="n">255</span>,<span class="n">0</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">0</span>,<span class="n">255</span>,<span class="n">0</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>])
 square_eroded = <span class="f">imerode</span>(plus, <span class="n">1</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(square_eroded, <span class="a">n_bins</span>=<span class="n">2</span>))   <span class="c"># [25, 0] -- wiped out entirely</span>
+<span class="f">print</span>(<span class="f">imhist</span>(square_eroded, <span class="a">n_bins</span>=<span class="n">2</span>))   <span class="c"># [25, 0] -- wiped out entirely</span>
 
 se = <span class="f">disk</span>(<span class="n">1</span>)
 disk_eroded = <span class="f">imerode</span>(plus, <span class="a">se</span>=se)
-<span class="f">print</span>(<span class="f">imhist</span>(disk_eroded, <span class="a">n_bins</span>=<span class="n">2</span>))     <span class="c"># [24, 1] -- only the center pixel survives</span>
+<span class="f">print</span>(<span class="f">imhist</span>(disk_eroded, <span class="a">n_bins</span>=<span class="n">2</span>))     <span class="c"># [24, 1] -- only the center pixel survives</span>
 
-<span class="c"># hit_miss isolating the top-left corner of a solid 3x3 square: fg</span>
-<span class="c"># requires self/east/south/south-east foreground, bg requires</span>
-<span class="c"># west/north/north-west background -- true only at the one corner pixel.</span>
+<span class="c"># hit_miss isolating the top-left corner of a solid 3x3 square: fg</span>
+<span class="c"># requires self/east/south/south-east foreground, bg requires</span>
+<span class="c"># west/north/north-west background -- true only at the one corner pixel.</span>
 sq = <span class="f">image_from_matrix</span>([<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">255</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>])
 fg = <span class="f">image_from_matrix</span>([<span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">255</span>,<span class="n">255</span>; <span class="n">0</span>,<span class="n">255</span>,<span class="n">255</span>])
 bg = <span class="f">image_from_matrix</span>([<span class="n">255</span>,<span class="n">255</span>,<span class="n">0</span>; <span class="n">255</span>,<span class="n">0</span>,<span class="n">0</span>; <span class="n">0</span>,<span class="n">0</span>,<span class="n">0</span>])
 corner = <span class="f">hit_miss</span>(sq, fg, bg)
-<span class="f">print</span>(<span class="f">imhist</span>(corner, <span class="a">n_bins</span>=<span class="n">2</span>))          <span class="c"># [24, 1] -- exactly one corner pixel found</span>
+<span class="f">print</span>(<span class="f">imhist</span>(corner, <span class="a">n_bins</span>=<span class="n">2</span>))          <span class="c"># [24, 1] -- exactly one corner pixel found</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[25, 0]
 [24, 1]
@@ -254,7 +254,7 @@ corner = <span class="f">hit_miss</span>(sq, fg, bg)
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">40</span>, <span class="n">42</span>, <span class="n">41</span>, <span class="n">43</span>; <span class="n">44</span>, <span class="n">40</span>, <span class="n">250</span>, <span class="n">41</span>]
 img = <span class="f">image_from_matrix</span>(m)
 fixed = <span class="f">imadjust</span>(img, <span class="a">in_low</span>=<span class="n">0.0</span>, <span class="a">in_high</span>=<span class="n">1.0</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(fixed, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [0, 7, 0, 0, 0, 0, 0, 1] -- unchanged, still clustered in one bin</span>
+<span class="f">print</span>(<span class="f">imhist</span>(fixed, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [0, 7, 0, 0, 0, 0, 0, 1] -- unchanged, still clustered in one bin</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 7, 0, 0, 0, 0, 0, 1]</pre></div></div>
 <h4>Case: auto range (both omitted)</h4>
@@ -262,7 +262,7 @@ fixed = <span class="f">imadjust</span>(img, <span class="a">in_low</span>=<span
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">40</span>, <span class="n">42</span>, <span class="n">41</span>, <span class="n">43</span>; <span class="n">44</span>, <span class="n">40</span>, <span class="n">250</span>, <span class="n">41</span>]
 img = <span class="f">image_from_matrix</span>(m)
 auto = <span class="f">imadjust</span>(img)
-<span class="f">print</span>(<span class="f">imhist</span>(auto, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [7, 0, 0, 0, 0, 0, 0, 1] -- stretched out to both ends of the range</span>
+<span class="f">print</span>(<span class="f">imhist</span>(auto, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [7, 0, 0, 0, 0, 0, 0, 1] -- stretched out to both ends of the range</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[7, 0, 0, 0, 0, 0, 0, 1]</pre></div></div>
 <h2 id="s165">Segmentation &amp; Thresholding</h2>
@@ -286,7 +286,7 @@ auto = <span class="f">imadjust</span>(img)
 img = <span class="f">image_from_matrix</span>(m)
 mask = <span class="f">threshold</span>(img, <span class="n">128</span>)
 <span class="f">imshow</span>(mask)
-<span class="f">print</span>(mask.width, mask.height)   <span class="c"># 2 2</span>
+<span class="f">print</span>(mask.width, mask.height)   <span class="c"># 2 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2 2</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -296,14 +296,14 @@ mask = <span class="f">threshold</span>(img, <span class="n">128</span>)
 <h4>Case: Signal</h4>
 <p><code>x</code> a <code>Signal</code>. Elementwise compare against <code>level</code>, but returned as a same-<code>Fs</code> <code>Signal</code> of <code>0.0</code>/<code>1.0</code> values rather than a <code>Mask</code> — so it stays a <code>Signal</code> and can keep flowing through DSP functions that expect one.</p>
 <div class="example hasout"><pre class="hl"><code>sig = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>, <span class="n">8</span>], <span class="n">100</span>)
-<span class="f">print</span>(<span class="f">threshold</span>(sig, <span class="n">4</span>))   <span class="c"># signal(Fs=100) [0, 1, 0, 1]</span>
+<span class="f">print</span>(<span class="f">threshold</span>(sig, <span class="n">4</span>))   <span class="c"># signal(Fs=100) [0, 1, 0, 1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>signal(Fs=100) [0, 1, 0, 1]</pre></div></div>
 <h4>Case: Vec or scalar</h4>
 <p><code>x</code> a <code>Vec</code> or a plain number. Identical to <code>x &gt;= level</code> — a <code>Mask</code> for a <code>Vec</code>, a plain <code>bool</code> for a scalar — reusing the exact same shared <code>compare</code> path the <code>&gt;=</code> operator itself uses, rather than any image-specific logic.</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>, <span class="n">2</span>]
-<span class="f">print</span>(<span class="f">threshold</span>(v, <span class="n">4</span>))    <span class="c"># [F, T, T, F]</span>
-<span class="f">print</span>(<span class="f">threshold</span>(<span class="n">7</span>, <span class="n">4</span>))    <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">threshold</span>(v, <span class="n">4</span>))    <span class="c"># [F, T, T, F]</span>
+<span class="f">print</span>(<span class="f">threshold</span>(<span class="n">7</span>, <span class="n">4</span>))    <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[F, T, T, F]
 true</pre></div></div>
@@ -312,7 +312,7 @@ true</pre></div></div>
 <p>The property a plain connected-component labeling (<code>bwlabel</code>) cannot give you: two circles that overlap enough to form ONE connected blob still come back as two distinct labels, with a watershed line between them, as long as <code>markers=</code> seeds one point per circle's own center.</p>
 <div class="example hasout"><pre class="hl"><code><span class="k">import</span> image
 
-<span class="c"># Two overlapping circles -- one connected blob to bwlabel.</span>
+<span class="c"># Two overlapping circles -- one connected blob to bwlabel.</span>
 w = <span class="n">21</span>
 h = <span class="n">13</span>
 mask_m = <span class="f">zeros</span>(h, w)
@@ -328,17 +328,17 @@ mask_m = <span class="f">zeros</span>(h, w)
 mask = <span class="f">image_from_matrix</span>(mask_m)
 
 n_blobs = <span class="f">bwlabel</span>(mask).count
-<span class="f">print</span>(n_blobs)   <span class="c"># 1 -- the two circles are one connected blob</span>
+<span class="f">print</span>(n_blobs)   <span class="c"># 1 -- the two circles are one connected blob</span>
 
 dt = image.<span class="f">distance_transform</span>(mask)
-surface = -dt                 <span class="c"># each circle's own center floods first</span>
+surface = -dt                 <span class="c"># each circle's own center floods first</span>
 markers = <span class="f">zeros</span>(h, w)
-markers[<span class="n">6</span>, <span class="n">6</span>] = <span class="n">1</span>              <span class="c"># circle A's own center</span>
-markers[<span class="n">6</span>, <span class="n">14</span>] = <span class="n">2</span>             <span class="c"># circle B's own center</span>
+markers[<span class="n">6</span>, <span class="n">6</span>] = <span class="n">1</span>              <span class="c"># circle A's own center</span>
+markers[<span class="n">6</span>, <span class="n">14</span>] = <span class="n">2</span>             <span class="c"># circle B's own center</span>
 labels = image.<span class="f">watershed</span>(surface, <span class="a">markers</span>=markers)
 
-<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">2</span>])    <span class="c"># 1 -- deep inside circle A only</span>
-<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">18</span>])   <span class="c"># 2 -- deep inside circle B only</span>
+<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">2</span>])    <span class="c"># 1 -- deep inside circle A only</span>
+<span class="f">print</span>(labels[<span class="n">6</span>, <span class="n">18</span>])   <span class="c"># 2 -- deep inside circle B only</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1
 1
@@ -368,7 +368,7 @@ img = <span class="f">draw_rect</span>(img, <span class="n">20</span>, <span cla
 img = <span class="f">draw_circle</span>(img, <span class="n">150</span>, <span class="n">100</span>, <span class="n">30</span>, <span class="a">color</span>=<span class="s">"magenta"</span>, <span class="a">filled</span>=<span class="k">true</span>)
 img = <span class="f">draw_arrow</span>(img, <span class="n">200</span>, <span class="n">150</span>, <span class="n">260</span>, <span class="n">180</span>, <span class="a">color</span>=<span class="s">"white"</span>, <span class="a">head_size</span>=<span class="n">12</span>)
 
-<span class="c"># A 100 px bar labeled "50 um" when pixel_size = 0.5 um/px.</span>
+<span class="c"># A 100 px bar labeled "50 um" when pixel_size = 0.5 um/px.</span>
 img = <span class="f">draw_scale_bar</span>(img, <span class="n">50</span>, <span class="a">pixel_size</span>=<span class="n">0.5</span>, <span class="a">unit</span>=<span class="s">"um"</span>, <span class="a">position</span>=<span class="s">"bottom-right"</span>, <span class="a">color</span>=<span class="s">"white"</span>)
 <span class="f">save_image</span>(<span class="s">"/tmp/annotated.bmp"</span>, img)
 </code></pre>
@@ -390,7 +390,7 @@ img = <span class="f">draw_scale_bar</span>(img, <span class="n">50</span>, <spa
 <h3>Gradient direction and a colorspace round trip</h3>
 <div class="example hasout"><pre class="hl"><code><span class="k">import</span> image
 
-<span class="c"># A vertical edge: left half dark, right half bright.</span>
+<span class="c"># A vertical edge: left half dark, right half bright.</span>
 m = <span class="f">zeros</span>(<span class="n">4</span>, <span class="n">8</span>)
 <span class="k">for</span> y <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> <span class="n">3</span>
   <span class="k">for</span> x <span class="k">in</span> <span class="n">4</span> <span class="k">to</span> <span class="n">7</span>
@@ -401,19 +401,19 @@ img = <span class="f">image_from_matrix</span>(m)
 
 gx = image.<span class="f">sobel</span>(img, <span class="a">direction</span>=<span class="s">"x"</span>)
 gy = image.<span class="f">sobel</span>(img, <span class="a">direction</span>=<span class="s">"y"</span>)
-<span class="f">print</span>(gx[<span class="n">0</span>, <span class="n">3</span>], gx[<span class="n">0</span>, <span class="n">4</span>])   <span class="c"># 1020 1020 -- the edge, straddled from both sides</span>
-<span class="f">print</span>(gy[<span class="n">0</span>, <span class="n">3</span>])             <span class="c"># 0 -- no variation along y at all</span>
+<span class="f">print</span>(gx[<span class="n">0</span>, <span class="n">3</span>], gx[<span class="n">0</span>, <span class="n">4</span>])   <span class="c"># 1020 1020 -- the edge, straddled from both sides</span>
+<span class="f">print</span>(gy[<span class="n">0</span>, <span class="n">3</span>])             <span class="c"># 0 -- no variation along y at all</span>
 
 mag = image.<span class="f">gradient_magnitude</span>(img)
-<span class="f">print</span>(mag[<span class="n">0</span>, <span class="n">3</span>] == gx[<span class="n">0</span>, <span class="n">3</span>])   <span class="c"># true -- gy is zero here, so magnitude reduces to |gx|</span>
+<span class="f">print</span>(mag[<span class="n">0</span>, <span class="n">3</span>] == gx[<span class="n">0</span>, <span class="n">3</span>])   <span class="c"># true -- gy is zero here, so magnitude reduces to |gx|</span>
 
-<span class="c"># A colorspace round trip: pure red is hue 0, full saturation, full value.</span>
+<span class="c"># A colorspace round trip: pure red is hue 0, full saturation, full value.</span>
 red = <span class="f">image_new</span>(<span class="n">2</span>, <span class="n">2</span>, <span class="a">r</span>=<span class="n">255</span>, <span class="a">g</span>=<span class="n">0</span>, <span class="a">b</span>=<span class="n">0</span>)
 hsv = image.<span class="f">rgb2hsv</span>(red)
-<span class="f">print</span>(hsv.h[<span class="n">0</span>, <span class="n">0</span>], hsv.s[<span class="n">0</span>, <span class="n">0</span>], hsv.v[<span class="n">0</span>, <span class="n">0</span>])   <span class="c"># 0 1 1</span>
+<span class="f">print</span>(hsv.h[<span class="n">0</span>, <span class="n">0</span>], hsv.s[<span class="n">0</span>, <span class="n">0</span>], hsv.v[<span class="n">0</span>, <span class="n">0</span>])   <span class="c"># 0 1 1</span>
 
 back = image.<span class="f">hsv2rgb</span>(hsv)
-<span class="f">print</span>(back.width, back.height)   <span class="c"># 2 2</span>
+<span class="f">print</span>(back.width, back.height)   <span class="c"># 2 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1020 1020
 0
@@ -451,10 +451,10 @@ shapes = [
 <span class="f">save_svg</span>(<span class="s">"drawing.svg"</span>, shapes, <span class="a">width</span> = <span class="n">320</span>, <span class="a">height</span> = <span class="n">180</span>)
 
 doc = <span class="f">load_svg</span>(<span class="s">"drawing.svg"</span>)
-<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
-<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
+<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
+<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>320
 5
@@ -463,8 +463,8 @@ circle
 <h2 id="s417">Examples</h2>
 <h3>Load, grayscale, and display</h3>
 <p><code>grayscale</code> is usually the first step in a CV pipeline that doesn't care about color: it collapses a loaded RGB image down to R=G=B luma so that every downstream filter (edge detection, thresholding, morphology) only has to reason about one intensity value per pixel instead of three. The example below loads a photo, converts it, and shows it inline — the resulting figure looks identical in shape and size to the original, but every trace of color is gone, leaving a flat grey rendition where only brightness carries information.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A gradient with a bright bar in it, so the rotation below is visible:</span>
-<span class="c"># a symmetric test image would look identical afterwards.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A gradient with a bright bar in it, so the rotation below is visible:</span>
+<span class="c"># a symmetric test image would look identical afterwards.</span>
 n = <span class="n">48</span>
 g = <span class="f">zeros</span>(n, n)
 <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
@@ -499,9 +499,9 @@ edges = <span class="f">edge_detect</span>(<span class="f">grayscale</span>(img)
 </svg></figure></div>
 <h3>Otsu thresholding and blob analysis</h3>
 <p>This is the classic segment-then-measure workflow: <code>otsu_threshold</code> picks a data-driven cutoff between foreground and background without any manual tuning, <code>threshold</code> applies it to get a binary mask, <code>bwareaopen</code> scrubs out tiny specks that are just noise, and <code>bwlabel</code>/<code>regionprops</code> turn the cleaned mask into a list of discrete objects with their own area and centroid. Viewed as an image, <code>mask</code> is stark black-and-white; <code>clean</code> is the same but with small isolated white flecks removed, leaving only the blobs large enough to be real objects (e.g. cells in a microscopy image). The printed rows give one line of measurements — label id, area in pixels, and centroid coordinates — per surviving blob.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># Three bright discs on a dark field, written out and read back. The blob</span>
-<span class="c"># count printed below is then checkable against an image the reader can</span>
-<span class="c"># see being built, rather than asserted about a file nobody has.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># Three bright discs on a dark field, written out and read back. The blob</span>
+<span class="c"># count printed below is then checkable against an image the reader can</span>
+<span class="c"># see being built, rather than asserted about a file nobody has.</span>
 n = <span class="n">60</span>
 field = <span class="f">zeros</span>(n, n)
 centres = [<span class="n">15</span>, <span class="n">15</span>; <span class="n">42</span>, <span class="n">20</span>; <span class="n">30</span>, <span class="n">45</span>]
@@ -521,11 +521,11 @@ centres = [<span class="n">15</span>, <span class="n">15</span>; <span class="n"
 img = <span class="f">load_image</span>(<span class="s">"cells.bmp"</span>)
 level = <span class="f">otsu_threshold</span>(img)
 mask = <span class="f">threshold</span>(img, level)
-clean = <span class="f">bwareaopen</span>(mask, <span class="n">20</span>)          <span class="c"># drop specks smaller than 20 px</span>
+clean = <span class="f">bwareaopen</span>(mask, <span class="n">20</span>)          <span class="c"># drop specks smaller than 20 px</span>
 <span class="f">imshow</span>(clean)
 
 labeled = <span class="f">bwlabel</span>(clean)
-<span class="f">print</span>(labeled.count)                  <span class="c"># number of detected blobs</span>
+<span class="f">print</span>(labeled.count)                  <span class="c"># number of detected blobs</span>
 
 stats = <span class="f">regionprops</span>(labeled)
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> labeled.count
@@ -545,7 +545,7 @@ stats = <span class="f">regionprops</span>(labeled)
 <p><code>imwarp</code> is the general-purpose way to move pixels: build up any combination of translation, rotation, scale, and shear as plain 3x3 matrices, multiply them together with Qu's own <code>*</code> operator, and apply the whole thing in a single resampling pass. Here a rotation and a translation are composed into one matrix and applied at once, with <code>fill=255</code> painting the newly-exposed corners white instead of the default black. The resulting figure shows the source image rotated 30 degrees and shifted down and to the right, on a larger white canvas that has grown (<code>bbox="loose"</code>) to fit the rotated content without clipping any of it.</p>
 <div class="example hasout"><pre class="hl"><code>img = <span class="f">load_image</span>(<span class="s">"sample.bmp"</span>)
 
-<span class="c"># Rotate 30 degrees about the origin, then shift right/down by (50, 20).</span>
+<span class="c"># Rotate 30 degrees about the origin, then shift right/down by (50, 20).</span>
 M = <span class="f">affine_translate</span>(<span class="n">50</span>, <span class="n">20</span>) * <span class="f">affine_rotate</span>(<span class="n">30</span>)
 out = <span class="f">imwarp</span>(img, M, <span class="a">method</span>=<span class="s">"bilinear"</span>, <span class="a">bbox</span>=<span class="s">"loose"</span>, <span class="a">fill</span>=<span class="n">255</span>)
 <span class="f">imshow</span>(out)
@@ -568,8 +568,8 @@ rotated = <span class="f">imrotate</span>(img, <span class="n">45</span>, <span 
 </svg></figure></div>
 <h3>Contrast enhancement and histogram</h3>
 <p><code>imadjust</code> fixes an image that looks washed-out or too dark by stretching its intensity range to fill 0–1 (auto-picking the 1st/99th percentile as the input range when none is given), and <code>imhist</code> turns the resulting pixel intensities into a plain count-per-bin <code>Vec</code> that <code>bar</code> can plot. Starting from a very dark, low-contrast image, <code>bright</code> looks visibly lighter and punchier after the stretch; the accompanying bar chart shows intensity counts spread out across the bin range rather than bunched up near zero the way the original dark image's histogram would be.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># Deliberately dark and low-contrast -- everything between 28 and 42 of</span>
-<span class="c"># 255 -- so there is something for `imadjust` to stretch.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># Deliberately dark and low-contrast -- everything between 28 and 42 of</span>
+<span class="c"># 255 -- so there is something for `imadjust` to stretch.</span>
 n = <span class="n">48</span>
 d = <span class="f">zeros</span>(n, n)
 <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
@@ -580,7 +580,7 @@ d = <span class="f">zeros</span>(n, n)
 <span class="f">save_image</span>(<span class="s">"dark.bmp"</span>, <span class="f">image_from_matrix</span>(d))
 
 img = <span class="f">load_image</span>(<span class="s">"dark.bmp"</span>)
-bright = <span class="f">imadjust</span>(img)                <span class="c"># auto-stretches to the 1st/99th percentile</span>
+bright = <span class="f">imadjust</span>(img)                <span class="c"># auto-stretches to the 1st/99th percentile</span>
 <span class="f">imshow</span>(bright)
 counts = <span class="f">imhist</span>(bright, <span class="a">n_bins</span>=<span class="n">64</span>)
 <span class="f">bar</span>(counts)
@@ -636,7 +636,7 @@ m = [<span class="n">10</span>, <span class="n">40</span>, <span class="n">250</
 gray = <span class="f">image_from_matrix</span>(m)
 <span class="f">save_image</span>(<span class="s">"/tmp/gray.bmp"</span>, gray)
 
-<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
+<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
 
 big = <span class="f">resize</span>(canvas, <span class="n">80</span>, <span class="n">60</span>, <span class="a">method</span>=<span class="s">"bilinear"</span>)
 piece = <span class="f">crop</span>(big, <span class="n">10</span>, <span class="n">10</span>, <span class="n">30</span>, <span class="n">20</span>)
@@ -662,7 +662,7 @@ M = <span class="f">affine_scale</span>(<span class="n">2</span>, <span class="n
 </svg></figure></div>
 <h3>Convolution filters: blur, sharpen, and a custom kernel</h3>
 <p><code>blur</code>/<code>sharpen</code> are fixed 3x3 kernels; <code>imfilter</code> takes any odd-sized kernel for cases those don't cover. The source image here is a tight stripe pattern (alternating dark and light pixels); <code>soft</code> visibly smears those stripes into softer, blended bands, <code>crisp</code> pushes the opposite way and exaggerates the contrast between adjacent stripes so the pattern looks harsher, and <code>custom</code> — built from an explicit unsharp kernel via <code>imfilter</code> — looks similar to <code>crisp</code> but demonstrates that the same effect can be hand-specified as a raw kernel matrix rather than relying on the built-in <code>sharpen</code>.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">import</span> image          <span class="c"># blur is also a core builtin, so with the module open it is called qualified</span>
+<div class="example hasout"><pre class="hl"><code><span class="k">import</span> image          <span class="c"># blur is also a core builtin, so with the module open it is called qualified</span>
 
 m = [<span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>; <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>; <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>]
 img = <span class="f">image_from_matrix</span>(m)
@@ -672,7 +672,7 @@ crisp = <span class="f">sharpen</span>(img)
 <span class="f">imshow</span>(soft)
 <span class="f">imshow</span>(crisp)
 
-kernel = [<span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>; -<span class="n">1</span>, <span class="n">5</span>, -<span class="n">1</span>; <span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>]      <span class="c"># explicit unsharp kernel</span>
+kernel = [<span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>; -<span class="n">1</span>, <span class="n">5</span>, -<span class="n">1</span>; <span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>]      <span class="c"># explicit unsharp kernel</span>
 custom = <span class="f">imfilter</span>(img, kernel)
 <span class="f">print</span>(soft.width, crisp.width, custom.width)
 </code></pre>
@@ -687,7 +687,7 @@ custom = <span class="f">imfilter</span>(img, kernel)
 img = <span class="f">image_from_matrix</span>(m)
 
 eq = <span class="f">histeq</span>(img)
-eq2 = <span class="f">imequalize</span>(img)                          <span class="c"># same result, other name</span>
+eq2 = <span class="f">imequalize</span>(img)                          <span class="c"># same result, other name</span>
 <span class="f">imshow</span>(eq)
 
 noisy_g = <span class="f">imnoise</span>(img, <span class="s">"gaussian"</span>, <span class="a">sigma</span>=<span class="n">0.05</span>, <span class="a">seed</span>=<span class="n">1</span>)
@@ -708,10 +708,10 @@ img = <span class="f">image_from_matrix</span>(m)
 
 eroded = <span class="f">imerode</span>(img, <span class="n">1</span>)
 dilated = <span class="f">imdilate</span>(img, <span class="n">1</span>)
-opened = <span class="f">imopen</span>(img, <span class="n">1</span>)                <span class="c"># drops the lone speck</span>
-closed = <span class="f">imclose</span>(img, <span class="n">1</span>)               <span class="c"># fills small gaps</span>
-bright = <span class="f">imtophat</span>(img, <span class="n">1</span>)              <span class="c"># small bright features</span>
-dark = <span class="f">imbothat</span>(img, <span class="n">1</span>)                <span class="c"># small dark features</span>
+opened = <span class="f">imopen</span>(img, <span class="n">1</span>)                <span class="c"># drops the lone speck</span>
+closed = <span class="f">imclose</span>(img, <span class="n">1</span>)               <span class="c"># fills small gaps</span>
+bright = <span class="f">imtophat</span>(img, <span class="n">1</span>)              <span class="c"># small bright features</span>
+dark = <span class="f">imbothat</span>(img, <span class="n">1</span>)                <span class="c"># small dark features</span>
 <span class="f">imshow</span>(opened)
 <span class="f">print</span>(eroded.width, dilated.width, opened.width, closed.width, bright.width, dark.width)
 </code></pre>
@@ -725,15 +725,15 @@ dark = <span class="f">imbothat</span>(img, <span class="n">1</span>)           
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">220</span>; <span class="n">15</span>, <span class="n">25</span>, <span class="n">200</span>, <span class="n">230</span>; <span class="n">120</span>, <span class="n">130</span>, <span class="n">210</span>, <span class="n">225</span>; <span class="n">125</span>, <span class="n">135</span>, <span class="n">205</span>, <span class="n">215</span>]
 img = <span class="f">image_from_matrix</span>(m)
 
-seg = <span class="f">otsu</span>(img)                             <span class="c"># compute Otsu's level and apply it</span>
+seg = <span class="f">otsu</span>(img)                             <span class="c"># compute Otsu's level and apply it</span>
 <span class="f">imshow</span>(seg)
 
-cuts = <span class="f">multi_otsu</span>(img, <span class="n">3</span>)                   <span class="c"># two cut points -&gt; three bands</span>
+cuts = <span class="f">multi_otsu</span>(img, <span class="n">3</span>)                   <span class="c"># two cut points -&gt; three bands</span>
 banded = <span class="f">multithreshold</span>(img, cuts)
 <span class="f">imshow</span>(banded)
 
-k = <span class="f">kapur_threshold</span>(img)                    <span class="c"># entropy-based single threshold</span>
-fg = <span class="f">foreground_mask</span>(img, k, <span class="a">radius</span>=<span class="n">1</span>)      <span class="c"># threshold + speck cleanup</span>
+k = <span class="f">kapur_threshold</span>(img)                    <span class="c"># entropy-based single threshold</span>
+fg = <span class="f">foreground_mask</span>(img, k, <span class="a">radius</span>=<span class="n">1</span>)      <span class="c"># threshold + speck cleanup</span>
 <span class="f">print</span>(cuts, k, seg.width, banded.width, fg.width)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[30.625, 135.46875] 130.3125 4 4 4</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -746,7 +746,7 @@ fg = <span class="f">foreground_mask</span>(img, k, <span class="a">radius</span
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">255</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">255</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">255</span>; <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="n">255</span>]
 binary = <span class="f">image_from_matrix</span>(m)
 
-cleaned = <span class="f">remove_small_blobs</span>(binary, <span class="n">3</span>)     <span class="c"># drop the two 1-pixel specks</span>
+cleaned = <span class="f">remove_small_blobs</span>(binary, <span class="n">3</span>)     <span class="c"># drop the two 1-pixel specks</span>
 <span class="f">imshow</span>(cleaned)
 labeled = <span class="f">label_blobs</span>(cleaned)
 stats = <span class="f">blob_stats</span>(labeled)

@@ -83,12 +83,12 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, nan, nan, <span class="n">30</span>]))   <span class="c"># [0, 10, 20, 30]</span>
-<span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, nan]))    <span class="c"># [0, 10, 20, 20] -- holds, does not climb</span>
-<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">method</span> = <span class="s">"previous"</span>))  <span class="c"># [1, 1, 9]</span>
-<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">value</span> = <span class="n">0</span>))            <span class="c"># [1, 0, 9]</span>
-<span class="f">print</span>(<span class="f">find_missing</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                       <span class="c"># [1]</span>
-<span class="f">print</span>(<span class="f">remove_nan</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                         <span class="c"># [1, 3]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, nan, nan, <span class="n">30</span>]))   <span class="c"># [0, 10, 20, 30]</span>
+<span class="f">print</span>(<span class="f">interpolate_nan</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, nan]))    <span class="c"># [0, 10, 20, 20] -- holds, does not climb</span>
+<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">method</span> = <span class="s">"previous"</span>))  <span class="c"># [1, 1, 9]</span>
+<span class="f">print</span>(<span class="f">fill_missing</span>([<span class="n">1</span>, nan, <span class="n">9</span>], <span class="a">value</span> = <span class="n">0</span>))            <span class="c"># [1, 0, 9]</span>
+<span class="f">print</span>(<span class="f">find_missing</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                       <span class="c"># [1]</span>
+<span class="f">print</span>(<span class="f">remove_nan</span>([<span class="n">1</span>, nan, <span class="n">3</span>]))                         <span class="c"># [1, 3]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 10, 20, 30]
 [0, 10, 20, 20]

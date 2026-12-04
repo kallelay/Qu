@@ -99,7 +99,7 @@ t = (<span class="n">0</span> <span class="k">to</span> <span class="n">19</span
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">10</span>*t)
 iir = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"low"</span>, <span class="n">20</span>, fs)
 y_iir = <span class="f">sosfilt</span>(iir, x)
-<span class="f">print</span>(<span class="s">"IIR-filtered length: {length(y_iir)}"</span>)   <span class="c"># IIR-filtered length: 20</span>
+<span class="f">print</span>(<span class="s">"IIR-filtered length: {length(y_iir)}"</span>)   <span class="c"># IIR-filtered length: 20</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>IIR-filtered length: 20</pre></div></div>
 
@@ -120,7 +120,7 @@ t = (<span class="n">0</span> <span class="k">to</span> <span class="n">19</span
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">10</span>*t)
 fir = <span class="f">fir1</span>(<span class="n">6</span>, <span class="n">20</span>, <span class="a">kind</span>=<span class="s">"low"</span>, <span class="a">fs</span>=fs)
 y_fir = <span class="f">sosfilt</span>(fir, x)
-<span class="f">print</span>(<span class="s">"FIR-filtered length: {length(y_fir)}"</span>)   <span class="c"># FIR-filtered length: 20</span>
+<span class="f">print</span>(<span class="s">"FIR-filtered length: {length(y_fir)}"</span>)   <span class="c"># FIR-filtered length: 20</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>FIR-filtered length: 20</pre></div></div>
 

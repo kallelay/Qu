@@ -82,7 +82,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># y'' + y = 0, y(0) = 0, y(pi/2) = 1 (y = sin x), as the system y' = [y1, -y0]</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># y'' + y = 0, y(0) = 0, y(pi/2) = 1 (y = sin x), as the system y' = [y1, -y0]</span>
 <span class="k">function</span> <span class="f">osc</span>(x, y)
     <span class="k">return</span> [y[<span class="n">1</span>], -y[<span class="n">0</span>]]
 <span class="k">end</span> <span class="k">function</span>
@@ -90,14 +90,14 @@
     <span class="k">return</span> [ya[<span class="n">0</span>], yb[<span class="n">0</span>] - <span class="n">1</span>]
 <span class="k">end</span> <span class="k">function</span>
 b = <span class="f">bvp</span>(osc, ends, <span class="f">linspace</span>(<span class="n">0</span>, pi/<span class="n">2</span>, <span class="n">11</span>), <span class="f">zeros</span>(<span class="n">2</span>, <span class="n">11</span>))
-<span class="f">print</span>(<span class="s">"{b.status} on {b.nodes} nodes"</span>)                  <span class="c"># converged on 41 nodes</span>
-<span class="f">print</span>(<span class="f">bvp_eval</span>(b, pi/<span class="n">4</span>)[<span class="n">0</span>] - <span class="f">sin</span>(pi/<span class="n">4</span>))                 <span class="c"># -1.83e-09</span>
+<span class="f">print</span>(<span class="s">"{b.status} on {b.nodes} nodes"</span>)                  <span class="c"># converged on 41 nodes</span>
+<span class="f">print</span>(<span class="f">bvp_eval</span>(b, pi/<span class="n">4</span>)[<span class="n">0</span>] - <span class="f">sin</span>(pi/<span class="n">4</span>))                 <span class="c"># -1.83e-09</span>
 
 c = <span class="f">chebdiff</span>(<span class="n">16</span>)
-<span class="f">print</span>(<span class="f">max</span>(<span class="f">abs</span>(c.D * <span class="f">exp</span>(c.x) - <span class="f">exp</span>(c.x))))              <span class="c"># 5.8e-14, spectral accuracy</span>
-<span class="f">print</span>(<span class="f">integral2</span>((x, y) := <span class="n">1</span>, -<span class="n">1</span>, <span class="n">1</span>, (x) := -<span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>), (x) := <span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>)))   <span class="c"># 3.141593, the unit disc</span>
+<span class="f">print</span>(<span class="f">max</span>(<span class="f">abs</span>(c.D * <span class="f">exp</span>(c.x) - <span class="f">exp</span>(c.x))))              <span class="c"># 5.8e-14, spectral accuracy</span>
+<span class="f">print</span>(<span class="f">integral2</span>((x, y) := <span class="n">1</span>, -<span class="n">1</span>, <span class="n">1</span>, (x) := -<span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>), (x) := <span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>)))   <span class="c"># 3.141593, the unit disc</span>
 r = <span class="f">fminbnd</span>((x) := <span class="f">cos</span>(x), <span class="n">3</span>, <span class="n">4</span>)
-<span class="f">print</span>(<span class="s">"{r.params} {r.converged}"</span>)                       <span class="c"># 3.141593 true</span>
+<span class="f">print</span>(<span class="s">"{r.params} {r.converged}"</span>)                       <span class="c"># 3.141593 true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>converged on 41 nodes
 -1.834181e-9

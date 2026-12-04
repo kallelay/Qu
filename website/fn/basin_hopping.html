@@ -81,19 +81,19 @@
 <div class="ioitem"><code>grad</code> <span class="iotype">string, optional</span><span class="iodesc"><code>grad</code> (optional string).</span></div>
 <div class="ioitem"><code>n_iter</code> <span class="iotype">number, optional (default <code>100</code>)</span><span class="iodesc"><code>n_iter</code> (optional number, number of hops).</span></div>
 <div class="ioitem"><code>step_size</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>step_size</code>/<code>temperature</code> (optional numbers).</span></div>
-<div class="ioitem"><code>temperature</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>step_size</code>/<code>temperature</code> (optional numbers).</span></div>
+<div class="ioitem"><code>temperature</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc">as for <code>step_size</code> above</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">number, optional</span><span class="iodesc"><code>seed</code> (optional number, RNG seed).</span></div>
 </td><td><div class="ioitem"><code>Model</code> <span class="iotype">&mdash;</span><span class="iodesc">kind <code>"minimize"</code>, same fields as <code>minimize</code></span></div>
 </td><td>Returns a <code>Model</code> (kind <code>"minimize"</code>, same fields as <code>minimize</code>). Global optimization: repeats random perturbation + local <code>minimize</code> from there, accepting a worse local minimum with Metropolis probability <code>exp(-(new-old)/temperature)</code> so the search can escape the first local minimum found.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code><span class="f">wavy</span>(p) := -<span class="n">0.5</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]+<span class="n">2</span>)^<span class="n">2</span>) - <span class="n">2</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span>/<span class="n">2</span>)  <span class="c"># shallow local</span>
-                                                            <span class="c"># min at -2,</span>
-                                                            <span class="c"># deeper global</span>
-                                                            <span class="c"># min at 3</span>
-stuck = <span class="f">minimize</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>])            <span class="c"># stays at the shallow one</span>
-found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>], <span class="a">n_iter</span>=<span class="n">60</span>, <span class="a">step_size</span>=<span class="n">3</span>)  <span class="c"># finds the deep one</span>
+<div class="example"><pre class="hl"><code><span class="f">wavy</span>(p) := -<span class="n">0.5</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]+<span class="n">2</span>)^<span class="n">2</span>) - <span class="n">2</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span>/<span class="n">2</span>)  <span class="c"># shallow local</span>
+                                                            <span class="c"># min at -2,</span>
+                                                            <span class="c"># deeper global</span>
+                                                            <span class="c"># min at 3</span>
+stuck = <span class="f">minimize</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>])            <span class="c"># stays at the shallow one</span>
+found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>], <span class="a">n_iter</span>=<span class="n">60</span>, <span class="a">step_size</span>=<span class="n">3</span>)  <span class="c"># finds the deep one</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

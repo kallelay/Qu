@@ -85,12 +85,12 @@
 <div class="example hasout"><pre class="hl"><code>x = <span class="n">1</span>:<span class="n">10</span>
 <span class="f">print</span>(<span class="s">"sum = "</span> + <span class="f">str</span>(<span class="f">sum</span>(x)))
 <span class="f">write_report</span>(<span class="s">"summary.html"</span>)
-<span class="f">print</span>(<span class="f">file_exists</span>(<span class="s">"summary.html"</span>))       <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">file_exists</span>(<span class="s">"summary.html"</span>))       <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sum = 55
 true</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">table</span>(<span class="a">a</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">3</span>), <span class="a">b</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">4</span>), <span class="a">c</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">5</span>))
-<span class="f">eda</span>(df)   <span class="c"># correlation heatmap + one histogram per numeric column, auto-gridded</span>
+<span class="f">eda</span>(df)   <span class="c"># correlation heatmap + one histogram per numeric column, auto-gridded</span>
 <span class="f">print</span>(<span class="s">"columns: "</span> + <span class="f">str</span>(<span class="f">cols</span>(df)))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>columns: 3</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -297,7 +297,7 @@ true</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file
 <span class="f">write_line</span>(f, <span class="s">"run started"</span>)
 <span class="f">write_line</span>(f, <span class="s">"value = "</span> + <span class="f">str</span>(<span class="n">42</span>))
 <span class="f">close</span>(f)
-<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"log.txt"</span>))    <span class="c"># 23 -- "run started\n" + "value = 42\n"</span>
+<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"log.txt"</span>))    <span class="c"># 23 -- "run started\n" + "value = 42\n"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>23</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>m = <span class="f">randn</span>(<span class="n">10</span>, <span class="n">10</span>, <span class="a">seed</span> = <span class="n">4</span>)

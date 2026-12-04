@@ -85,7 +85,7 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>y = [<span class="n">5</span>, <span class="n">2</span>, <span class="n">9</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">9</span>]
-<span class="f">print</span>(<span class="s">"argmin(y) = {argmin(y)}, argmax(y) = {argmax(y)}"</span>)   <span class="c"># 3, 2 (first tie wins)</span>
+<span class="f">print</span>(<span class="s">"argmin(y) = {argmin(y)}, argmax(y) = {argmax(y)}"</span>)   <span class="c"># 3, 2 (first tie wins)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>argmin(y) = 3, argmax(y) = 2</pre></div></div><p class="fnfrom">from <a href="../docs/fundamentals.html">fundamentals</a></p>
 <div class="example hasout"><pre class="hl"><code>spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(y))
@@ -104,7 +104,7 @@ rt_env = <span class="f">envelope</span>(rt_x)
 <span class="f">print</span>(<span class="s">"envelope range: {round(min(rt_env), 3)} to {round(max(rt_env), 3)}"</span>)
 
 rt_X = <span class="f">fftshift</span>(<span class="f">fft</span>(rt_x))
-rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
+rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
 <span class="f">print</span>(<span class="s">"strongest negative frequency: {rt_f[argmax(abs(rt_X[0:511]))]} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>round trip error: 0
@@ -118,11 +118,11 @@ c1y = <span class="f">normal</span>(<span class="n">4</span>, <span class="n">0.
 
 Xc0 = <span class="f">hstack</span>(<span class="f">reshape</span>(c0x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c0y, n_per_class, <span class="n">1</span>))
 Xc1 = <span class="f">hstack</span>(<span class="f">reshape</span>(c1x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c1y, n_per_class, <span class="n">1</span>))
-Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
+Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
 
 n = <span class="n">2</span> * n_per_class
 idx = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
-y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
+y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
 
 <span class="k">function</span> <span class="f">one_hot</span>(labels, rows, k)
     m = <span class="f">zeros</span>(rows, k)

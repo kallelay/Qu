@@ -83,15 +83,15 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example"><pre class="hl"><code>x = <span class="n">1</span> <span class="k">to</span> <span class="n">5</span>
 A = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
-m = <span class="f">ols_model</span>([<span class="n">1</span>;<span class="n">2</span>;<span class="n">3</span>;<span class="n">4</span>], [<span class="n">2</span>;<span class="n">4</span>;<span class="n">6</span>;<span class="n">8</span>])   <span class="c"># a fitted model round-trips too</span>
-<span class="f">save_all</span>(<span class="s">"session.json"</span>)              <span class="c"># every variable currently in scope</span>
+m = <span class="f">ols_model</span>([<span class="n">1</span>;<span class="n">2</span>;<span class="n">3</span>;<span class="n">4</span>], [<span class="n">2</span>;<span class="n">4</span>;<span class="n">6</span>;<span class="n">8</span>])   <span class="c"># a fitted model round-trips too</span>
+<span class="f">save_all</span>(<span class="s">"session.json"</span>)              <span class="c"># every variable currently in scope</span>
 
-<span class="c"># ...later, in a fresh session...</span>
-<span class="f">load</span>(<span class="s">"session.json"</span>)                  <span class="c"># restores x, A, m into the workspace</span>
-p = <span class="f">predict</span>(m, [<span class="n">5</span>])                   <span class="c"># -&gt; [10]</span>
+<span class="c"># ...later, in a fresh session...</span>
+<span class="f">load</span>(<span class="s">"session.json"</span>)                  <span class="c"># restores x, A, m into the workspace</span>
+p = <span class="f">predict</span>(m, [<span class="n">5</span>])                   <span class="c"># -&gt; [10]</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/fundamentals.html">fundamentals</a></p>
-<div class="example"><pre class="hl"><code><span class="c"># Make a small gradient picture first, so the example has a file to load.</span>
+<div class="example"><pre class="hl"><code><span class="c"># Make a small gradient picture first, so the example has a file to load.</span>
 g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">255</span>, <span class="n">32</span>)
 <span class="f">save_image</span>(<span class="s">"photo.png"</span>, <span class="f">image_from_matrix</span>(<span class="f">ones</span>(<span class="n">32</span>, <span class="n">1</span>) * <span class="f">reshape</span>(g, <span class="n">1</span>, <span class="n">32</span>)))
 

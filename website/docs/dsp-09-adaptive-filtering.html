@@ -141,12 +141,12 @@
 <p>is a stochastic gradient-descent step on the squared error \(e[n]^2\), without ever computing a derivative symbolically — \(e[n]x[n]\) is, up to sign, the direction that shrinks \(e[n]^2\) fastest, evaluated fresh at every sample instead of over a whole batch. This is the <strong>Least Mean Squares</strong> algorithm (LMS), one of the most-deployed algorithms in the history of signal processing, and it fits in one line. \(\mu\) is the step size: too large and the weights overshoot and oscillate, too small and learning crawls. The formal guarantee is a boundary, not a recommendation: LMS converges in the mean as long as \(0 &lt; \mu &lt; 2 / (N \cdot E[x^2])\), with \(N\) the number of weights — push \(\mu\) past it for a given input power and the same update that converges cleanly instead grows without bound, the same failure Lesson 8 built on purpose with a misplaced pole.</p>
 <p>Strip the problem to one hidden number to see the arithmetic in full: a single weight trying to discover a fixed gain from nothing but input/output pairs, updated one sample at a time.</p>
 <div class="example hasout"><pre class="hl"><code>mu = <span class="n">0.1</span>
-h  = <span class="n">0.5</span>                      <span class="c"># the hidden gain the filter has to discover</span>
+h  = <span class="n">0.5</span>                      <span class="c"># the hidden gain the filter has to discover</span>
 n_iters = <span class="n">50</span>
 w  = <span class="n">0</span>
 ws = <span class="f">zeros</span>(n_iters)
 <span class="k">for</span> n = <span class="n">0</span> <span class="k">to</span> n_iters - <span class="n">1</span>
-    e = h - w                 <span class="c"># error, since x[n] = 1 for every n here</span>
+    e = h - w                 <span class="c"># error, since x[n] = 1 for every n here</span>
     w = w + mu * e
     ws[n] = w
 <span class="k">end</span> <span class="k">for</span>
@@ -248,7 +248,7 @@ w after 50: 0.4974
 <p><strong>A plain check, freshly run.</strong> Qu's standard library has no <code>lms</code>, <code>rls</code>, <code>nlms</code>, or adaptive-filter builtin of any kind — probing the interpreter directly (<code>lms()</code>, <code>rls()</code>, <code>adaptive_filter()</code>, <code>nlms()</code>) returns <code>unknown function</code> for every one of them, and <a href="signal-processing.html">Signal Processing &amp; Filters</a> confirms it from the source. Qu's related estimation family — <code>kalman_init</code> and friends — tracks a *state* through noisy observations, a related but different problem from adjusting a *filter's own coefficients* against an error signal. There is no shortcut: the rest of this lesson is the classic algorithm, built from nothing but a loop and a weight vector.</p>
 <p>A single gain is the simplest possible unknown system. A real echo path is a short FIR filter — several delayed, scaled copies of what went out — so identifying it needs a weight *vector*, one entry per tap, updated by the exact same rule with <code>x[n]</code> now a sliding window of input. Drive it with white noise, because a flat spectrum excites every tap equally, and run it long enough to actually converge:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">3</span>)
-h_true = [<span class="n">0.5</span>, <span class="n">0.3</span>, -<span class="n">0.2</span>]      <span class="c"># the hidden 3-tap system to identify</span>
+h_true = [<span class="n">0.5</span>, <span class="n">0.3</span>, -<span class="n">0.2</span>]      <span class="c"># the hidden 3-tap system to identify</span>
 mu = <span class="n">0.05</span>
 n_samples = <span class="n">400</span>
 x  = <span class="f">randn</span>(n_samples)
@@ -260,7 +260,7 @@ w2 = <span class="f">zeros</span>(n_samples)
 err = <span class="f">zeros</span>(n_samples)
 
 <span class="k">for</span> n = <span class="n">0</span> <span class="k">to</span> n_samples - <span class="n">1</span>
-    hist = [x[n], hist[<span class="n">0</span>], hist[<span class="n">1</span>]]     <span class="c"># slide the new sample into the window</span>
+    hist = [x[n], hist[<span class="n">0</span>], hist[<span class="n">1</span>]]     <span class="c"># slide the new sample into the window</span>
     d = h_true[<span class="n">0</span>] * hist[<span class="n">0</span>] + h_true[<span class="n">1</span>] * hist[<span class="n">1</span>] + h_true[<span class="n">2</span>] * hist[<span class="n">2</span>]
     y = w[<span class="n">0</span>] * hist[<span class="n">0</span>] + w[<span class="n">1</span>] * hist[<span class="n">1</span>] + w[<span class="n">2</span>] * hist[<span class="n">2</span>]
     e = d - y

@@ -78,7 +78,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">import</span> image          <span class="c"># blur is also a core builtin, so with the module open it is called qualified</span>
+<div class="example hasout"><pre class="hl"><code><span class="k">import</span> image          <span class="c"># blur is also a core builtin, so with the module open it is called qualified</span>
 
 m = [<span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>; <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>; <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">10</span>]
 img = <span class="f">image_from_matrix</span>(m)
@@ -88,7 +88,7 @@ crisp = <span class="f">sharpen</span>(img)
 <span class="f">imshow</span>(soft)
 <span class="f">imshow</span>(crisp)
 
-kernel = [<span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>; -<span class="n">1</span>, <span class="n">5</span>, -<span class="n">1</span>; <span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>]      <span class="c"># explicit unsharp kernel</span>
+kernel = [<span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>; -<span class="n">1</span>, <span class="n">5</span>, -<span class="n">1</span>; <span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>]      <span class="c"># explicit unsharp kernel</span>
 custom = <span class="f">imfilter</span>(img, kernel)
 <span class="f">print</span>(soft.width, crisp.width, custom.width)
 </code></pre>

@@ -82,18 +82,18 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example norun"><pre class="hl"><code><span class="c"># main.qu</span>
+<div class="example norun"><pre class="hl"><code><span class="c"># main.qu</span>
 <span class="k">import</span> <span class="s">"geometry.qu"</span>
-<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
+<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/fundamentals.html">fundamentals</a></p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> <span class="s">"geometry.qu"</span> <span class="k">as</span> g
-<span class="f">print</span>(g.<span class="f">area</span>(<span class="n">2</span>))          <span class="c"># 12.56636</span>
-<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636 -- the bare name too</span>
-<span class="f">print</span>(PI_ISH)             <span class="c"># 3.14159</span>
+<span class="f">print</span>(g.<span class="f">area</span>(<span class="n">2</span>))          <span class="c"># 12.56636</span>
+<span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636 -- the bare name too</span>
+<span class="f">print</span>(PI_ISH)             <span class="c"># 3.14159</span>
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/fundamentals.html">fundamentals</a></p>
-<div class="example"><pre class="hl"><code><span class="c"># geometry.qu</span>
+<div class="example"><pre class="hl"><code><span class="c"># geometry.qu</span>
 PI_ISH = <span class="n">3.14159</span>
 
 <span class="k">function</span> <span class="f">area</span>(r)

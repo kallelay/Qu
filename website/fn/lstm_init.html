@@ -89,11 +89,11 @@ w = {wf=<span class="f">param</span>(raw.wf), uf=<span class="f">param</span>(ra
      wi=<span class="f">param</span>(raw.wi), ui=<span class="f">param</span>(raw.ui), bi=<span class="f">param</span>(raw.bi),
      wo=<span class="f">param</span>(raw.wo), uo=<span class="f">param</span>(raw.uo), bo=<span class="f">param</span>(raw.bo),
      wg=<span class="f">param</span>(raw.wg), ug=<span class="f">param</span>(raw.ug), bg=<span class="f">param</span>(raw.bg)}
-Xseq = [<span class="n">0.5</span>, -<span class="n">0.3</span>, <span class="n">0.8</span>; <span class="n">0.2</span>, <span class="n">0.4</span>, -<span class="n">0.1</span>]   <span class="c"># (input_size, seq_len)</span>
+Xseq = [<span class="n">0.5</span>, -<span class="n">0.3</span>, <span class="n">0.8</span>; <span class="n">0.2</span>, <span class="n">0.4</span>, -<span class="n">0.1</span>]   <span class="c"># (input_size, seq_len)</span>
 hs = <span class="f">lstm_forward</span>(Xseq, [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">0.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">0.0</span>], w)
 h_last = hs[<span class="f">length</span>(hs) - <span class="n">1</span>]
 loss = <span class="f">sum</span>(h_last .^ <span class="n">2</span>)
-g = <span class="f">grad</span>(loss, <span class="a">wrt</span> = w.wf)                <span class="c"># through time, on the same tape</span>
+g = <span class="f">grad</span>(loss, <span class="a">wrt</span> = w.wf)                <span class="c"># through time, on the same tape</span>
 <span class="f">print</span>(<span class="s">"loss: {round(loss, 4)}"</span>)
 <span class="f">print</span>(<span class="s">"dL/dwf: {round(g, 4)}"</span>)
 </code></pre>

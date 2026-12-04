@@ -91,23 +91,23 @@
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">50</span>
     s = s.<span class="f">update</span>(<span class="n">1</span>, <span class="n">0.5</span>)
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"w = {s.w[0]}"</span>)             <span class="c"># w = 0.4974231...</span>
+<span class="f">print</span>(<span class="s">"w = {s.w[0]}"</span>)             <span class="c"># w = 0.4974231...</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>w = 0.497423</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <div class="example hasout"><pre class="hl"><code>h    = [<span class="n">0.5</span>, <span class="n">0.3</span>, -<span class="n">0.2</span>]
-s    = <span class="f">lms_init</span>(<span class="n">3</span>, <span class="n">0.05</span>)          <span class="c"># mu well inside 2/(3*1) = 0.667</span>
+s    = <span class="f">lms_init</span>(<span class="n">3</span>, <span class="n">0.05</span>)          <span class="c"># mu well inside 2/(3*1) = 0.667</span>
 x    = <span class="f">randn</span>(<span class="n">1500</span>, <span class="a">seed</span> = <span class="n">7</span>)
 xm1  = <span class="n">0</span>
 xm2  = <span class="n">0</span>
 <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1499</span>
     xi = x[i]
-    d  = h[<span class="n">0</span>]*xi + h[<span class="n">1</span>]*xm1 + h[<span class="n">2</span>]*xm2      <span class="c"># the unknown system's output</span>
+    d  = h[<span class="n">0</span>]*xi + h[<span class="n">1</span>]*xm1 + h[<span class="n">2</span>]*xm2      <span class="c"># the unknown system's output</span>
     s  = s.<span class="f">update</span>(xi, d)
     xm2 = xm1
     xm1 = xi
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"w = {s.w}"</span>)                <span class="c"># w = [0.5, 0.3, -0.2] to ~2 decimals</span>
-<span class="f">print</span>(<span class="s">"residual = {s.e}"</span>)         <span class="c"># ~0 once identified</span>
+<span class="f">print</span>(<span class="s">"w = {s.w}"</span>)                <span class="c"># w = [0.5, 0.3, -0.2] to ~2 decimals</span>
+<span class="f">print</span>(<span class="s">"residual = {s.e}"</span>)         <span class="c"># ~0 once identified</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>w = [0.5, 0.3, -0.2]
 residual = 0</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>

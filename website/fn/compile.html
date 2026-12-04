@@ -111,7 +111,7 @@ opt2 = <span class="f">adam</span>(<span class="f">param</span>(w2v), <span clas
 <span class="f">print</span>(<span class="s">"optimizer_step (adam): w -&gt; {round(w2v, 4)} (target 2.0)"</span>)
 <span class="f">tape_reset</span>()
 
-<span class="c"># One step each from w=1.0, grad=3.0 -- same optimizer_step(opt, grad) call.</span>
+<span class="c"># One step each from w=1.0, grad=3.0 -- same optimizer_step(opt, grad) call.</span>
 w3 = <span class="f">param</span>(<span class="n">1.0</span>)
 grad3 = [<span class="n">3.0</span>]
 r1 = <span class="f">optimizer_step</span>(<span class="f">nesterov_sgd</span>(w3, <span class="a">lr</span> = <span class="n">0.05</span>, <span class="a">momentum</span> = <span class="n">0.9</span>), grad3)

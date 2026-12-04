@@ -90,7 +90,7 @@
 <div class="example hasout"><pre class="hl"><code>X = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>, <span class="n">8</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">4</span>, <span class="n">2</span>)
 y = [<span class="n">3.1</span>, <span class="n">5.2</span>, <span class="n">7.1</span>, <span class="n">9.3</span>]
 
-m = <span class="f">ols_model</span>(X, y)          <span class="c"># ordinary least squares, automatic intercept</span>
+m = <span class="f">ols_model</span>(X, y)          <span class="c"># ordinary least squares, automatic intercept</span>
 <span class="f">print</span>(<span class="s">"coefficients {m.coef}"</span>)
 <span class="f">print</span>(<span class="s">"intercept    {m.intercept:.4f}"</span>)
 <span class="f">print</span>(<span class="s">"R^2          {m.score(X, y):.4f}"</span>)
@@ -99,7 +99,7 @@ m = <span class="f">ols_model</span>(X, y)          <span class="c"># ordinary l
 intercept    -3.0500
 R^2          0.9993</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
 <div class="example hasout"><pre class="hl"><code>m = <span class="f">ols_model</span>(X, y)
-<span class="f">print</span>(<span class="f">round</span>(m.coef, <span class="n">3</span>))            <span class="c"># a field, not a method call</span>
+<span class="f">print</span>(<span class="f">round</span>(m.coef, <span class="n">3</span>))            <span class="c"># a field, not a method call</span>
 yhat = m.<span class="f">predict</span>(Xnew)
 <span class="f">print</span>(<span class="f">round</span>(m.<span class="f">score</span>(Xnew, ynew), <span class="n">4</span>))
 </code></pre>

@@ -139,7 +139,7 @@
 <div class="example hasout"><pre class="hl"><code>fs     = <span class="n">1000</span>
 t      = (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / fs
 signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * t) + <span class="n">0.5</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">220</span> * t) + <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">1000</span>, <span class="a">seed</span> = <span class="n">2</span>)
-lp     = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)          <span class="c"># 4th-order low-pass at 100 Hz</span>
+lp     = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)          <span class="c"># 4th-order low-pass at 100 Hz</span>
 <span class="f">print</span>(<span class="s">"signal length: {length(signal)}, lp sections: {shape(lp.sos)[0]}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>signal length: 1000, lp sections: 2</pre></div></div>
@@ -181,7 +181,7 @@ rt_env = <span class="f">envelope</span>(rt_x)
 <span class="f">print</span>(<span class="s">"envelope range: {round(min(rt_env), 3)} to {round(max(rt_env), 3)}"</span>)
 
 rt_X = <span class="f">fftshift</span>(<span class="f">fft</span>(rt_x))
-rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
+rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
 <span class="f">print</span>(<span class="s">"strongest negative frequency: {rt_f[argmax(abs(rt_X[0:511]))]} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>round trip error: 0
@@ -212,9 +212,9 @@ h = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span
 f = <span class="f">conv</span>(x, h)
 s = <span class="f">conv</span>(x, h, <span class="a">mode</span>=<span class="s">"same"</span>)
 v = <span class="f">conv</span>(x, h, <span class="a">mode</span>=<span class="s">"valid"</span>)
-<span class="f">print</span>(<span class="s">"full ({length(f)}): {f}"</span>)     <span class="c"># full (6): [1, 3, 6, 9, 7, 4]</span>
-<span class="f">print</span>(<span class="s">"same ({length(s)}): {s}"</span>)     <span class="c"># same (4): [3, 6, 9, 7]</span>
-<span class="f">print</span>(<span class="s">"valid ({length(v)}): {v}"</span>)    <span class="c"># valid (2): [6, 9]</span>
+<span class="f">print</span>(<span class="s">"full ({length(f)}): {f}"</span>)     <span class="c"># full (6): [1, 3, 6, 9, 7, 4]</span>
+<span class="f">print</span>(<span class="s">"same ({length(s)}): {s}"</span>)     <span class="c"># same (4): [3, 6, 9, 7]</span>
+<span class="f">print</span>(<span class="s">"valid ({length(v)}): {v}"</span>)    <span class="c"># valid (2): [6, 9]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>full (6): [1, 3, 6, 9, 7, 4]
 same (4): [3, 6, 9, 7]
@@ -237,7 +237,7 @@ valid (2): [6, 9]</pre></div></div>
 <tr><td><code>signal_summary</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>signal_summary(x, [fs], [n_peaks=3], [min_rel=0.05])</code></td><td>A record describing one real signal (<code>fs</code> may come from a <code>Signal</code>; at least 8 finite samples): <code>n</code>, <code>fs</code>, <code>duration</code> (<code>n/fs</code>, seconds), <code>mean</code>, <code>std</code> (as <code>std</code>), <code>rms</code>, <code>min</code>, <code>max</code>, <code>peak_to_peak</code>, <code>dominant_freqs</code> and <code>dominant_amplitudes</code>, <code>resolution</code> (<code>fs/n</code>, Hz), <code>noise_rms</code> and <code>snr_db</code>. Spectrum: the mean is removed, a periodic Hann window applied and a real FFT taken. <strong>Noise assumption:</strong> the noise is white and the signal occupies few bins, so the median bin power (DC and Nyquist excluded) divided by <code>ln 2</code> and by the summed squared window is the noise variance; <code>noise_rms</code> is its square root and <code>snr_db = 10*log10((variance of x - noise variance) / noise variance)</code>, <code>-Inf</code> when nothing exceeds the noise and <code>NaN</code> for a constant. Coloured noise, drift or a broadband signal break the assumption and the two numbers with it. A dominant frequency is a local maximum at least 25 times (14 dB) above that noise level per bin and at least <code>min_rel</code> of the strongest one's amplitude; the largest <code>n_peaks</code> are listed strongest first, at bin centres (accurate to <code>resolution</code>). Amplitudes are one-sided peak amplitudes, up to 1.4 dB low for a tone between bins. Pure noise gives an empty list.</td></tr>
 <tr><td><code>denoise</code> &lt;br&gt; *Added in v0.4.15*</td><td><code>denoise(x, [method="savgol"], [window=], [order=], [cutoff=], [fs=])</code></td><td>One of four named filters, with the output the building block gives (a <code>Signal</code> stays a <code>Signal</code>): <code>"savgol"</code> (the default) is <code>savgol(x, window, order)</code> with <code>window=11</code>, <code>order=3</code>; <code>"median"</code> is <code>medfilt(x, window)</code> with <code>window=5</code>; <code>"moving_average"</code> is <code>rolling_mean(x, window)</code> with <code>window=5</code>; <code>"lowpass"</code> is <code>filtfilt(butter(order, "low", cutoff, fs), x)</code> with <code>cutoff=</code> required, <code>fs=</code> unless <code>x</code> carries its own, and <code>order=4</code>. The default is a fixed choice, not a judgement about your data: it keeps peak height better than a moving average, and it does nothing sensible for isolated spikes (use <code>"median"</code>). Errors: an unknown method, or a keyword that belongs to another method.</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code>sum_t = (<span class="n">0</span>:<span class="n">1999</span>) / <span class="n">1000</span>                       <span class="c"># fs = 1000 Hz</span>
+<div class="example hasout"><pre class="hl"><code>sum_t = (<span class="n">0</span>:<span class="n">1999</span>) / <span class="n">1000</span>                       <span class="c"># fs = 1000 Hz</span>
 sum_clean = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">50</span>*sum_t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">120</span>*sum_t)
 sum_x = sum_clean + <span class="n">0.2</span>*<span class="f">randn</span>(<span class="n">2000</span>, <span class="a">seed</span> = <span class="n">8</span>)
 
@@ -330,16 +330,16 @@ error before 0.199, after 0.113
 <tr><td><code>crc_check</code></td><td><code>crc_check(bits, polynomial)</code></td><td><code>bits</code>: a message with its <code>crc</code> remainder already appended; <code>polynomial</code> as for <code>crc</code>. Divides the whole codeword and reports whether the remainder is all zeros. Returns a <code>Bool</code>. (Added in v0.3.0.)</td></tr>
 </table></div>
 <div class="example hasout"><pre class="hl"><code>bits = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>]
-syms = <span class="f">qam_modulate</span>(bits, <span class="n">16</span>)             <span class="c"># 2 symbols on the odd-integer grid</span>
-<span class="f">print</span>(<span class="f">qam_demodulate</span>(syms, <span class="n">16</span>))           <span class="c"># back to the same 8 bits</span>
+syms = <span class="f">qam_modulate</span>(bits, <span class="n">16</span>)             <span class="c"># 2 symbols on the odd-integer grid</span>
+<span class="f">print</span>(<span class="f">qam_demodulate</span>(syms, <span class="n">16</span>))           <span class="c"># back to the same 8 bits</span>
 
-<span class="f">print</span>(<span class="f">hamming74_encode</span>([<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]))     <span class="c"># [0, 1, 1, 0, 0, 1, 1]</span>
-r = <span class="f">hamming74_decode</span>([<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>])   <span class="c"># bit 5 flipped in transit</span>
+<span class="f">print</span>(<span class="f">hamming74_encode</span>([<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]))     <span class="c"># [0, 1, 1, 0, 0, 1, 1]</span>
+r = <span class="f">hamming74_decode</span>([<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>])   <span class="c"># bit 5 flipped in transit</span>
 <span class="f">print</span>(<span class="s">"{r.data} corrected={r.corrected} at {r.positions}"</span>)
 
 m = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>]
-<span class="f">print</span>(<span class="f">crc</span>(m, <span class="n">11</span>))                         <span class="c"># [0, 0, 1] -- x^3 + x + 1</span>
-<span class="f">print</span>(<span class="f">crc_check</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>], <span class="n">11</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">crc</span>(m, <span class="n">11</span>))                         <span class="c"># [0, 0, 1] -- x^3 + x + 1</span>
+<span class="f">print</span>(<span class="f">crc_check</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>], <span class="n">11</span>))   <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 1, 1, 0, 1, 0, 0, 1]
 [0, 1, 1, 0, 0, 1, 1]
@@ -382,8 +382,8 @@ true</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 lp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 bp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"band"</span>, [<span class="n">80</span>, <span class="n">120</span>], fs)
-<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
-<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
+<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
+<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>lowpass sections: 2
 bandpass sections: 4</pre></div></div>
@@ -397,8 +397,8 @@ bandpass sections: 4</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 lp = <span class="f">ellip</span>(<span class="n">4</span>, <span class="n">1</span>, <span class="n">40</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 bp = <span class="f">ellip</span>(<span class="n">4</span>, <span class="n">1</span>, <span class="n">40</span>, <span class="s">"band"</span>, [<span class="n">80</span>, <span class="n">120</span>], fs)
-<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
-<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
+<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
+<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>lowpass sections: 2
 bandpass sections: 4</pre></div></div>
@@ -412,8 +412,8 @@ bandpass sections: 4</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 lp = <span class="f">cheby1</span>(<span class="n">4</span>, <span class="n">1</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 bp = <span class="f">cheby1</span>(<span class="n">4</span>, <span class="n">1</span>, <span class="s">"band"</span>, [<span class="n">80</span>, <span class="n">120</span>], fs)
-<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
-<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
+<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
+<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>lowpass sections: 2
 bandpass sections: 4</pre></div></div>
@@ -427,8 +427,8 @@ bandpass sections: 4</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 lp = <span class="f">cheby2</span>(<span class="n">4</span>, <span class="n">40</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 bp = <span class="f">cheby2</span>(<span class="n">4</span>, <span class="n">40</span>, <span class="s">"band"</span>, [<span class="n">80</span>, <span class="n">120</span>], fs)
-<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
-<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
+<span class="f">print</span>(<span class="s">"lowpass sections: {shape(lp.sos)[0]}"</span>)    <span class="c"># lowpass sections: 2</span>
+<span class="f">print</span>(<span class="s">"bandpass sections: {shape(bp.sos)[0]}"</span>)   <span class="c"># bandpass sections: 4</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>lowpass sections: 2
 bandpass sections: 4</pre></div></div>
@@ -442,8 +442,8 @@ bandpass sections: 4</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 lp = <span class="f">fir1</span>(<span class="n">20</span>, <span class="n">100</span>, <span class="a">kind</span>=<span class="s">"low"</span>, <span class="a">fs</span>=fs)
 bp = <span class="f">fir1</span>(<span class="n">20</span>, [<span class="n">80</span>, <span class="n">120</span>], <span class="a">kind</span>=<span class="s">"band"</span>, <span class="a">fs</span>=fs)
-<span class="f">print</span>(<span class="s">"lowpass taps: {length(lp.b)}"</span>)    <span class="c"># lowpass taps: 21</span>
-<span class="f">print</span>(<span class="s">"bandpass taps: {length(bp.b)}"</span>)   <span class="c"># bandpass taps: 21</span>
+<span class="f">print</span>(<span class="s">"lowpass taps: {length(lp.b)}"</span>)    <span class="c"># lowpass taps: 21</span>
+<span class="f">print</span>(<span class="s">"bandpass taps: {length(bp.b)}"</span>)   <span class="c"># bandpass taps: 21</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>lowpass taps: 21
 bandpass taps: 21</pre></div></div>
@@ -465,7 +465,7 @@ bandpass taps: 21</pre></div></div>
 <p><strong>The rate of the result.</strong> If <code>f</code> returns as many samples as it was handed, a <code>Signal</code> keeps its <code>Fs</code>. If <code>f</code> reduces each block to one number — the metering case — the result is genuinely sampled at <code>Fs / block</code> and is tagged that way, so a metering series plots against the right time axis instead of the input's rate. Any other output length has no rate that can be named, so it comes back as a plain vector rather than a <code>Signal</code> carrying a guess.</p>
 <div class="example hasout"><pre class="hl"><code>s     = <span class="f">signal</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">7</span> .* ((<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)), <span class="n">1000</span>)
 level = <span class="f">block_process</span>(s, (b) := <span class="f">rms</span>(b), <span class="a">block</span> = <span class="n">250</span>)
-<span class="f">print</span>(<span class="s">"{length(level)} blocks at {level.Fs} Hz"</span>)   <span class="c"># 4 blocks at 4 Hz</span>
+<span class="f">print</span>(<span class="s">"{length(level)} blocks at {level.Fs} Hz"</span>)   <span class="c"># 4 blocks at 4 Hz</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>4 blocks at 4 Hz</pre></div></div>
 <h3>Stateful streaming: <code>processor</code> and <code>process</code></h3>
@@ -484,9 +484,9 @@ level = <span class="f">block_process</span>(s, (b) := <span class="f">rms</span
 <span class="k">end</span> <span class="k">function</span>
 
 p = <span class="f">processor</span>(<span class="s">"lp_block"</span>, <span class="a">block</span> = <span class="n">256</span>, <span class="a">state</span> = <span class="f">filter_init</span>(lp), <span class="a">rate</span> = <span class="n">1000</span>)
-y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
+y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
 
-<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
+<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>256 samples, 256 ms</pre></div></div>
 <p>Run that way, <code>y</code> equals <code>sosfilt(lp, x)</code> <strong>exactly</strong> — the biquad state crosses every block boundary. The same filter through <code>block_process</code> is off by about 1.1 on a unit-amplitude signal.</p>
@@ -497,7 +497,7 @@ y = <span class="f">process</span>(p, x)          <span class="c"># or: p.proces
     <span class="f">print</span>(<span class="f">rms</span>(b))
 <span class="k">end</span> <span class="k">for</span>
 
-<span class="k">for</span> b <span class="k">in</span> s.<span class="f">blocks</span>(<span class="n">100</span> ms)      <span class="c"># sized against s.Fs</span>
+<span class="k">for</span> b <span class="k">in</span> s.<span class="f">blocks</span>(<span class="n">100</span> ms)      <span class="c"># sized against s.Fs</span>
     <span class="f">print</span>(<span class="f">rms</span>(b))
 <span class="k">end</span> <span class="k">for</span>
 </code></pre>
@@ -524,7 +524,7 @@ t = (<span class="n">0</span> <span class="k">to</span> <span class="n">19</span
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">10</span>*t)
 iir = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"low"</span>, <span class="n">20</span>, fs)
 y_iir = <span class="f">sosfilt</span>(iir, x)
-<span class="f">print</span>(<span class="s">"IIR-filtered length: {length(y_iir)}"</span>)   <span class="c"># IIR-filtered length: 20</span>
+<span class="f">print</span>(<span class="s">"IIR-filtered length: {length(y_iir)}"</span>)   <span class="c"># IIR-filtered length: 20</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>IIR-filtered length: 20</pre></div></div>
 <h4>Case: FIR filter (<code>b</code>)</h4>
@@ -534,7 +534,7 @@ t = (<span class="n">0</span> <span class="k">to</span> <span class="n">19</span
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">10</span>*t)
 fir = <span class="f">fir1</span>(<span class="n">6</span>, <span class="n">20</span>, <span class="a">kind</span>=<span class="s">"low"</span>, <span class="a">fs</span>=fs)
 y_fir = <span class="f">sosfilt</span>(fir, x)
-<span class="f">print</span>(<span class="s">"FIR-filtered length: {length(y_fir)}"</span>)   <span class="c"># FIR-filtered length: 20</span>
+<span class="f">print</span>(<span class="s">"FIR-filtered length: {length(y_fir)}"</span>)   <span class="c"># FIR-filtered length: 20</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>FIR-filtered length: 20</pre></div></div>
 <h4>Overloads: <code>filter_init</code></h4>
@@ -543,7 +543,7 @@ y_fir = <span class="f">sosfilt</span>(fir, x)
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 iir = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 si = <span class="f">filter_init</span>(iir)
-<span class="f">print</span>(<span class="s">"IIR state shape: {shape(si.z)}"</span>)   <span class="c"># IIR state shape: [1, 2]</span>
+<span class="f">print</span>(<span class="s">"IIR state shape: {shape(si.z)}"</span>)   <span class="c"># IIR state shape: [1, 2]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>IIR state shape: [1, 2]</pre></div></div>
 <h4>Case: FIR filter (<code>b</code>)</h4>
@@ -551,7 +551,7 @@ si = <span class="f">filter_init</span>(iir)
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 fir = <span class="f">fir1</span>(<span class="n">6</span>, <span class="n">100</span>, <span class="a">kind</span>=<span class="s">"low"</span>, <span class="a">fs</span>=fs)
 sf = <span class="f">filter_init</span>(fir)
-<span class="f">print</span>(<span class="s">"FIR state length: {length(sf.z)}"</span>)   <span class="c"># FIR state length: 6</span>
+<span class="f">print</span>(<span class="s">"FIR state length: {length(sf.z)}"</span>)   <span class="c"># FIR state length: 6</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>FIR state length: 6</pre></div></div>
 <h2 id="s510">Adaptive Filters</h2>
@@ -563,19 +563,19 @@ sf = <span class="f">filter_init</span>(fir)
 <h3>Adaptive filter example: identifying an unknown FIR</h3>
 <p>The classic use is system identification: drive an unknown filter and the adaptive filter with the same input, feed the unknown filter's output in as the desired signal <code>d</code>, and the weights converge to the unknown impulse response. Here <code>h_true = [0.5, 0.3, -0.2]</code> is recovered from 1500 noise samples.</p>
 <div class="example hasout"><pre class="hl"><code>h    = [<span class="n">0.5</span>, <span class="n">0.3</span>, -<span class="n">0.2</span>]
-s    = <span class="f">lms_init</span>(<span class="n">3</span>, <span class="n">0.05</span>)          <span class="c"># mu well inside 2/(3*1) = 0.667</span>
+s    = <span class="f">lms_init</span>(<span class="n">3</span>, <span class="n">0.05</span>)          <span class="c"># mu well inside 2/(3*1) = 0.667</span>
 x    = <span class="f">randn</span>(<span class="n">1500</span>, <span class="a">seed</span> = <span class="n">7</span>)
 xm1  = <span class="n">0</span>
 xm2  = <span class="n">0</span>
 <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1499</span>
     xi = x[i]
-    d  = h[<span class="n">0</span>]*xi + h[<span class="n">1</span>]*xm1 + h[<span class="n">2</span>]*xm2      <span class="c"># the unknown system's output</span>
+    d  = h[<span class="n">0</span>]*xi + h[<span class="n">1</span>]*xm1 + h[<span class="n">2</span>]*xm2      <span class="c"># the unknown system's output</span>
     s  = s.<span class="f">update</span>(xi, d)
     xm2 = xm1
     xm1 = xi
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"w = {s.w}"</span>)                <span class="c"># w = [0.5, 0.3, -0.2] to ~2 decimals</span>
-<span class="f">print</span>(<span class="s">"residual = {s.e}"</span>)         <span class="c"># ~0 once identified</span>
+<span class="f">print</span>(<span class="s">"w = {s.w}"</span>)                <span class="c"># w = [0.5, 0.3, -0.2] to ~2 decimals</span>
+<span class="f">print</span>(<span class="s">"residual = {s.e}"</span>)         <span class="c"># ~0 once identified</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>w = [0.5, 0.3, -0.2]
 residual = 0</pre></div></div>
@@ -584,7 +584,7 @@ residual = 0</pre></div></div>
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">50</span>
     s = s.<span class="f">update</span>(<span class="n">1</span>, <span class="n">0.5</span>)
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"w = {s.w[0]}"</span>)             <span class="c"># w = 0.4974231...</span>
+<span class="f">print</span>(<span class="s">"w = {s.w[0]}"</span>)             <span class="c"># w = 0.4974231...</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>w = 0.497423</pre></div></div>
 <h2 id="s546">Control</h2>
@@ -603,19 +603,19 @@ s   = <span class="f">pid_init</span>(<span class="n">2.0</span>, <span class="n
 plant_y = <span class="n">0.0</span>
 <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="n">199</span>
     err = setpoint - plant_y
-    s   = s.<span class="f">update</span>(err)                              <span class="c"># new state, `.u` is the output</span>
-    plant_y = plant_y + (K*s.u - plant_y)/tau * dt   <span class="c"># the caller applies it</span>
+    s   = s.<span class="f">update</span>(err)                              <span class="c"># new state, `.u` is the output</span>
+    plant_y = plant_y + (K*s.u - plant_y)/tau * dt   <span class="c"># the caller applies it</span>
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"final = {plant_y}"</span>)        <span class="c"># final = 0.999975  (1.0000)</span>
-<span class="f">print</span>(<span class="s">"u = {s.u}"</span>)                <span class="c"># u = 0.499998  -- K*u = setpoint, as it must be</span>
-<span class="f">print</span>(<span class="s">"integral = {s.integral}"</span>)  <span class="c"># integral = 0.333299  -- u/Ki</span>
+<span class="f">print</span>(<span class="s">"final = {plant_y}"</span>)        <span class="c"># final = 0.999975  (1.0000)</span>
+<span class="f">print</span>(<span class="s">"u = {s.u}"</span>)                <span class="c"># u = 0.499998  -- K*u = setpoint, as it must be</span>
+<span class="f">print</span>(<span class="s">"integral = {s.integral}"</span>)  <span class="c"># integral = 0.333299  -- u/Ki</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>final = 0.999975
 u = 0.499998
 integral = 0.333299</pre></div></div>
 <p>This reaches 95.1% of the setpoint by <code>t = 1s</code> and settles at <code>1.0000</code> with no overshoot at these gains. The steady state is the useful check on any PID implementation: holding <code>y</code> at the setpoint requires <code>K*u = 1.0</code>, so <code>u</code> must converge to <code>0.5</code>, and with the error gone to zero only the integral term is left — so the accumulator must converge to <code>u/Ki = 1/3</code>.</p>
 <p>For a plant that can saturate (an actuator at its limit, a valve fully open), pass <code>integral_clamp=</code> so the accumulator cannot wind up while the output is going nowhere:</p>
-<div class="example"><pre class="hl"><code>s = <span class="f">pid_init</span>(<span class="n">2.0</span>, <span class="n">1.5</span>, <span class="n">0.1</span>, <span class="n">0.05</span>, <span class="a">integral_clamp</span> = <span class="n">2.0</span>)   <span class="c"># |integral| &lt;= 2.0</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">pid_init</span>(<span class="n">2.0</span>, <span class="n">1.5</span>, <span class="n">0.1</span>, <span class="n">0.05</span>, <span class="a">integral_clamp</span> = <span class="n">2.0</span>)   <span class="c"># |integral| &lt;= 2.0</span>
 </code></pre>
 </div>
 <div class="tablewrap"><table>
@@ -631,18 +631,18 @@ integral = 0.333299</pre></div></div>
 s  = <span class="f">smc_init</span>(<span class="n">2</span>, <span class="a">phi</span> = <span class="n">0.05</span>, <span class="a">dt</span> = dt)
 y  = <span class="n">0</span>
 <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1999</span>
-    s = s.<span class="f">update</span>(<span class="n">1</span> - y)             <span class="c"># setpoint 1</span>
+    s = s.<span class="f">update</span>(<span class="n">1</span> - y)             <span class="c"># setpoint 1</span>
     y = y + (s.u - y) * dt
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"y = {y}"</span>)                    <span class="c"># y = 0.97561  (= 40/41)</span>
+<span class="f">print</span>(<span class="s">"y = {y}"</span>)                    <span class="c"># y = 0.97561  (= 40/41)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>y = 0.97561</pre></div></div>
 <p>Setting <code>phi = 0</code> in that loop replaces <code>sat(s/phi)</code> with literal <code>sign(s)</code>: the output then swings the full <code>2K = 4</code> from one sample to the next once it reaches the surface, which is exactly the chattering the boundary layer exists to remove.</p>
 <p>The fuzzy controller runs on the same plant, and its degenerate cases are worth checking against the rule table directly:</p>
 <div class="example hasout"><pre class="hl"><code>f = <span class="f">fuzzy_pid_init</span>(<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0.01</span>)
-<span class="f">print</span>(<span class="s">"{f.update(0, error_dot = 0).u}"</span>)        <span class="c"># 0        -- centre of the table</span>
-<span class="f">print</span>(<span class="s">"{f.update(1000, error_dot = 0).u}"</span>)     <span class="c"># 0.8333   -- saturated: the COG ceiling, not 1</span>
-<span class="f">print</span>(<span class="s">"{f.update(-1000, error_dot = 1000).u}"</span>) <span class="c"># 0        -- anti-diagonal cancels</span>
+<span class="f">print</span>(<span class="s">"{f.update(0, error_dot = 0).u}"</span>)        <span class="c"># 0        -- centre of the table</span>
+<span class="f">print</span>(<span class="s">"{f.update(1000, error_dot = 0).u}"</span>)     <span class="c"># 0.8333   -- saturated: the COG ceiling, not 1</span>
+<span class="f">print</span>(<span class="s">"{f.update(-1000, error_dot = 1000).u}"</span>) <span class="c"># 0        -- anti-diagonal cancels</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>-1.644518e-17
 0.83335
@@ -675,15 +675,15 @@ y  = <span class="n">0</span>
 <tr><td><code>lti_d2c</code> &lt;br&gt; *Added in v0.4.13*</td><td><code>lti_d2c(sys, [method="zoh"])</code></td><td>Returns the continuous system that <code>lti_c2d</code> with the same <code>method</code> would turn into the discrete <code>sys</code>, in state-space form. <code>method</code>: <code>"zoh"</code> or <code>"tustin"</code>. A zero-order-hold equivalent needs a real matrix logarithm, which does not exist when the system has a pole at zero or on the negative real axis; a Tustin equivalent does not exist for a pole at <code>z = -1</code>. Both cases are errors.</td></tr>
 </table></div>
 <h3>LTI example: a loop, its margins and its step response</h3>
-<div class="example hasout"><pre class="hl"><code>plant = <span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">1</span>, <span class="n">3</span>, <span class="n">2</span>, <span class="n">0</span>])             <span class="c"># 1 / (s (s+1) (s+2))</span>
+<div class="example hasout"><pre class="hl"><code>plant = <span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">1</span>, <span class="n">3</span>, <span class="n">2</span>, <span class="n">0</span>])             <span class="c"># 1 / (s (s+1) (s+2))</span>
 m = <span class="f">lti_margin</span>(plant)
-<span class="f">print</span>(<span class="s">"{m.gm} at {m.w_gm} rad/s"</span>)             <span class="c"># 6 at 1.414214 rad/s</span>
-closed = <span class="f">lti_feedback</span>(<span class="f">lti_series</span>(<span class="n">2</span>, plant))    <span class="c"># gain 2, unity negative feedback</span>
-<span class="f">print</span>(<span class="f">lti_is_stable</span>(closed))                   <span class="c"># true</span>
+<span class="f">print</span>(<span class="s">"{m.gm} at {m.w_gm} rad/s"</span>)             <span class="c"># 6 at 1.414214 rad/s</span>
+closed = <span class="f">lti_feedback</span>(<span class="f">lti_series</span>(<span class="n">2</span>, plant))    <span class="c"># gain 2, unity negative feedback</span>
+<span class="f">print</span>(<span class="f">lti_is_stable</span>(closed))                   <span class="c"># true</span>
 r = <span class="f">lti_step</span>(closed, <span class="n">20</span>)
-<span class="f">print</span>(r.y[<span class="f">len</span>(r.y) - <span class="n">1</span>])                       <span class="c"># 1.006126</span>
-d = <span class="f">lti_c2d</span>(<span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">0.5</span>, <span class="n">1</span>]), <span class="n">0.1</span>)        <span class="c"># first-order lag, tau = 0.5</span>
-<span class="f">print</span>(d.A)                                     <span class="c"># [0.818731], exp(-0.1/0.5)</span>
+<span class="f">print</span>(r.y[<span class="f">len</span>(r.y) - <span class="n">1</span>])                       <span class="c"># 1.006126</span>
+d = <span class="f">lti_c2d</span>(<span class="f">lti_tf</span>([<span class="n">1</span>], [<span class="n">0.5</span>, <span class="n">1</span>]), <span class="n">0.1</span>)        <span class="c"># first-order lag, tau = 0.5</span>
+<span class="f">print</span>(d.A)                                     <span class="c"># [0.818731], exp(-0.1/0.5)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>6 at 1.414214 rad/s
 true
@@ -711,7 +711,7 @@ true
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 iir = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 <span class="f">print</span>(<span class="s">"IIR poles: {poles(iir)}"</span>)
-<span class="c"># IIR poles: [0.57149 + 0.293599i, 0.57149 - 0.293599i]</span>
+<span class="c"># IIR poles: [0.57149 + 0.293599i, 0.57149 - 0.293599i]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>IIR poles: [0.57149 + 0.293599j, 0.57149 - 0.293599j]</pre></div></div>
 <h4>Case: FIR filter (<code>b</code>)</h4>
@@ -719,7 +719,7 @@ iir = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"l
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 fir = <span class="f">fir1</span>(<span class="n">6</span>, <span class="n">100</span>, <span class="a">kind</span>=<span class="s">"low"</span>, <span class="a">fs</span>=fs)
 <span class="f">print</span>(<span class="s">"FIR poles: {poles(fir)}"</span>)
-<span class="c"># FIR poles: [0, 0, 0, 0, 0, 0]</span>
+<span class="c"># FIR poles: [0, 0, 0, 0, 0, 0]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>FIR poles: [0, 0, 0, 0, 0, 0]</pre></div></div>
 <h4>Overloads: <code>zeros</code></h4>
@@ -735,9 +735,9 @@ m = <span class="f">zeros</span>(<span class="n">2</span>, <span class="n">3</sp
 fs = <span class="n">1000</span>
 lp = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)
 zf = <span class="f">zeros</span>(lp)
-<span class="f">print</span>(<span class="s">"vector: {v}"</span>)             <span class="c"># vector: [0, 0, 0, 0]</span>
-<span class="f">print</span>(<span class="s">"matrix shape: {shape(m)}"</span>)  <span class="c"># matrix shape: [2, 3]</span>
-<span class="f">print</span>(<span class="s">"filter zeros: {zf}"</span>)      <span class="c"># filter zeros: [-1, -1]</span>
+<span class="f">print</span>(<span class="s">"vector: {v}"</span>)             <span class="c"># vector: [0, 0, 0, 0]</span>
+<span class="f">print</span>(<span class="s">"matrix shape: {shape(m)}"</span>)  <span class="c"># matrix shape: [2, 3]</span>
+<span class="f">print</span>(<span class="s">"filter zeros: {zf}"</span>)      <span class="c"># filter zeros: [-1, -1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>vector: [0, 0, 0, 0]
 matrix shape: [2, 3]
@@ -781,9 +781,9 @@ filter zeros: [-1, -1]</pre></div></div>
 <span class="k">end</span> <span class="k">function</span>
 
 r = <span class="f">ode45</span>(<span class="s">"vdp"</span>, [<span class="n">0</span>, <span class="n">20</span>], [<span class="n">2</span>, <span class="n">0</span>])
-<span class="f">print</span>(r.status)                 <span class="c"># ok</span>
-<span class="f">print</span>(r.y[<span class="f">length</span>(r.t) - <span class="n">1</span>, <span class="n">0</span>])  <span class="c"># position at t = 20</span>
-<span class="f">print</span>(<span class="f">quad</span>((x) := <span class="f">exp</span>(-x * x), -inf, inf))   <span class="c"># 1.7724538509 = sqrt(pi)</span>
+<span class="f">print</span>(r.status)                 <span class="c"># ok</span>
+<span class="f">print</span>(r.y[<span class="f">length</span>(r.t) - <span class="n">1</span>, <span class="n">0</span>])  <span class="c"># position at t = 20</span>
+<span class="f">print</span>(<span class="f">quad</span>((x) := <span class="f">exp</span>(-x * x), -inf, inf))   <span class="c"># 1.7724538509 = sqrt(pi)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ok
 2.008149
@@ -798,20 +798,20 @@ r = <span class="f">ode45</span>(<span class="s">"vdp"</span>, [<span class="n">
 <span class="k">end</span> <span class="k">function</span>
 
 t0 = <span class="n">0</span>
-y0 = [<span class="n">5</span>, <span class="n">0</span>]                      <span class="c"># dropped from 5 m</span>
+y0 = [<span class="n">5</span>, <span class="n">0</span>]                      <span class="c"># dropped from 5 m</span>
 <span class="k">for</span> k = <span class="n">1</span> <span class="k">to</span> <span class="n">3</span>
     r = <span class="f">ode45</span>(<span class="s">"fall"</span>, [t0, <span class="n">100</span>], y0, <span class="a">events</span>=<span class="s">"ground"</span>, <span class="a">direction</span>=-<span class="n">1</span>, <span class="a">terminal</span>=<span class="k">true</span>, <span class="a">rtol</span>=<span class="n">1e-9</span>)
     t0 = r.t_events[<span class="n">0</span>]
     v = r.y_events[<span class="n">0</span>, <span class="n">1</span>]
-    <span class="f">print</span>(<span class="s">"bounce {k} at t = {t0}"</span>)   <span class="c"># 1.009638, 2.625058, 3.917394 (analytic: t1 = sqrt(2h/g), then + 2 * 0.8^k * t1)</span>
-    y0 = [<span class="n">0</span>, -<span class="n">0.8</span> * v]           <span class="c"># restitution 0.8</span>
+    <span class="f">print</span>(<span class="s">"bounce {k} at t = {t0}"</span>)   <span class="c"># 1.009638, 2.625058, 3.917394 (analytic: t1 = sqrt(2h/g), then + 2 * 0.8^k * t1)</span>
+    y0 = [<span class="n">0</span>, -<span class="n">0.8</span> * v]           <span class="c"># restitution 0.8</span>
 <span class="k">end</span> <span class="k">for</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounce 1 at t = 1.009638
 bounce 2 at t = 2.625058
 bounce 3 at t = 3.917394</pre></div></div>
 <p>Boundary value problems, spectral differentiation, double integrals and bounded minimisation:</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># y'' + y = 0, y(0) = 0, y(pi/2) = 1 (y = sin x), as the system y' = [y1, -y0]</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># y'' + y = 0, y(0) = 0, y(pi/2) = 1 (y = sin x), as the system y' = [y1, -y0]</span>
 <span class="k">function</span> <span class="f">osc</span>(x, y)
     <span class="k">return</span> [y[<span class="n">1</span>], -y[<span class="n">0</span>]]
 <span class="k">end</span> <span class="k">function</span>
@@ -819,14 +819,14 @@ bounce 3 at t = 3.917394</pre></div></div>
     <span class="k">return</span> [ya[<span class="n">0</span>], yb[<span class="n">0</span>] - <span class="n">1</span>]
 <span class="k">end</span> <span class="k">function</span>
 b = <span class="f">bvp</span>(osc, ends, <span class="f">linspace</span>(<span class="n">0</span>, pi/<span class="n">2</span>, <span class="n">11</span>), <span class="f">zeros</span>(<span class="n">2</span>, <span class="n">11</span>))
-<span class="f">print</span>(<span class="s">"{b.status} on {b.nodes} nodes"</span>)                  <span class="c"># converged on 41 nodes</span>
-<span class="f">print</span>(<span class="f">bvp_eval</span>(b, pi/<span class="n">4</span>)[<span class="n">0</span>] - <span class="f">sin</span>(pi/<span class="n">4</span>))                 <span class="c"># -1.83e-09</span>
+<span class="f">print</span>(<span class="s">"{b.status} on {b.nodes} nodes"</span>)                  <span class="c"># converged on 41 nodes</span>
+<span class="f">print</span>(<span class="f">bvp_eval</span>(b, pi/<span class="n">4</span>)[<span class="n">0</span>] - <span class="f">sin</span>(pi/<span class="n">4</span>))                 <span class="c"># -1.83e-09</span>
 
 c = <span class="f">chebdiff</span>(<span class="n">16</span>)
-<span class="f">print</span>(<span class="f">max</span>(<span class="f">abs</span>(c.D * <span class="f">exp</span>(c.x) - <span class="f">exp</span>(c.x))))              <span class="c"># 5.8e-14, spectral accuracy</span>
-<span class="f">print</span>(<span class="f">integral2</span>((x, y) := <span class="n">1</span>, -<span class="n">1</span>, <span class="n">1</span>, (x) := -<span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>), (x) := <span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>)))   <span class="c"># 3.141593, the unit disc</span>
+<span class="f">print</span>(<span class="f">max</span>(<span class="f">abs</span>(c.D * <span class="f">exp</span>(c.x) - <span class="f">exp</span>(c.x))))              <span class="c"># 5.8e-14, spectral accuracy</span>
+<span class="f">print</span>(<span class="f">integral2</span>((x, y) := <span class="n">1</span>, -<span class="n">1</span>, <span class="n">1</span>, (x) := -<span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>), (x) := <span class="f">sqrt</span>(<span class="n">1</span> - x^<span class="n">2</span>)))   <span class="c"># 3.141593, the unit disc</span>
 r = <span class="f">fminbnd</span>((x) := <span class="f">cos</span>(x), <span class="n">3</span>, <span class="n">4</span>)
-<span class="f">print</span>(<span class="s">"{r.params} {r.converged}"</span>)                       <span class="c"># 3.141593 true</span>
+<span class="f">print</span>(<span class="s">"{r.params} {r.converged}"</span>)                       <span class="c"># 3.141593 true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>converged on 41 nodes
 -1.834181e-9
@@ -850,11 +850,11 @@ r = <span class="f">ode45</span>(<span class="s">"sho"</span>, [<span class="n">
 <span class="f">trace_save</span>(<span class="s">"reference.npz"</span>, {<span class="a">t</span> = r.t, <span class="a">y</span> = r.y[:, <span class="n">0</span>]})
 
 ref = <span class="f">trace_load</span>(<span class="s">"reference.npz"</span>)
-c = <span class="f">ode23</span>(<span class="s">"sho"</span>, [<span class="n">0</span>, <span class="n">5</span>], [<span class="n">1</span>, <span class="n">0</span>], <span class="a">t_eval</span>=te)          <span class="c"># the run under test</span>
+c = <span class="f">ode23</span>(<span class="s">"sho"</span>, [<span class="n">0</span>, <span class="n">5</span>], [<span class="n">1</span>, <span class="n">0</span>], <span class="a">t_eval</span>=te)          <span class="c"># the run under test</span>
 d = <span class="f">trace_diff</span>(ref, {<span class="a">t</span> = c.t, <span class="a">y</span> = c.y[:, <span class="n">0</span>]}, <span class="a">rtol</span>=<span class="n">1e-6</span>, <span class="a">atol</span>=<span class="n">1e-6</span>)
-<span class="f">print</span>(d.ok)                <span class="c"># false</span>
-<span class="f">print</span>(d.worst_signal)      <span class="c"># y</span>
-<span class="f">print</span>(d.max_abs)           <span class="c"># 2.652263e-6, at sample d.worst_index (32)</span>
+<span class="f">print</span>(d.ok)                <span class="c"># false</span>
+<span class="f">print</span>(d.worst_signal)      <span class="c"># y</span>
+<span class="f">print</span>(d.max_abs)           <span class="c"># 2.652263e-6, at sample d.worst_index (32)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>false
 y
@@ -878,7 +878,7 @@ y
 <p><code>signals.square(...)</code>/<code>signals.impulse(...)</code>/<code>signals.pwm(...)</code>/ <code>signals.sawtooth(...)</code>/<code>signals.triangle(...)</code> are part of the same small, closed <code>table.</code>/<code>timer.</code> "namespace-dot" alias set (§ ergonomic API layer, 2026-08-31; <code>signals.</code> added § argument-validation audit, 2026-09-01): the parser recognizes exactly those five <code>signals . method (</code> token sequences and rewrites each, at parse time, straight to the bare call of the same name (<code>signals.square(f, fs, n)</code> becomes exactly <code>square(f, fs, n)</code>) — so evaluation is byte-identical either way. Unlike <code>table.load</code>/<code>timer.start</code>, these aliases don't rename anything; the point is purely disambiguation — an unambiguous way to spell the call when <code>square</code> in particular could otherwise be misread as "x squared." <code>signals</code> is not a namespace value; it still works as an ordinary variable (<code>signals = 5; print(signals)</code>).</p>
 <p>The example below builds the same pulse train two ways — once through the bare <code>square</code> name, once through <code>signals.square</code> — and prints both to confirm the parser really does treat them as the exact same call.</p>
 <div class="example hasout"><pre class="hl"><code>a = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">20</span>, <span class="a">duty</span>=<span class="n">0.25</span>)
-b = signals.<span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">20</span>, <span class="a">duty</span>=<span class="n">0.25</span>)   <span class="c"># identical to `a`</span>
+b = signals.<span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">20</span>, <span class="a">duty</span>=<span class="n">0.25</span>)   <span class="c"># identical to `a`</span>
 <span class="f">print</span>(<span class="s">"square: {a}"</span>)
 <span class="f">print</span>(<span class="s">"signals.square matches: {max(abs(a - b)) &lt; 1e-12}"</span>)
 </code></pre>
@@ -894,11 +894,11 @@ signals.square matches: true</pre></div></div>
 <tr><td><code>interp2</code></td><td><code>interp2(x, y, Z, xq, yq, [method="bilinear"|"nearest"])</code></td><td><code>x</code>: a length-<code>ncols</code> vector, the grid's COLUMN coordinates (strictly increasing); <code>y</code>: a length-<code>nrows</code> vector, the grid's ROW coordinates (strictly increasing); <code>Z</code>: an <code>(nrows, ncols)</code> matrix with <code>Z[i,j]</code> the value at <code>(y[i], x[j])</code> — <code>Matrix::get(row, col)</code>'s own indexing convention used everywhere else in this codebase, not a swapped axis order; <code>xq</code>/<code>yq</code>: paired query coordinates, either both numbers or both length-M vectors (<code>xq[k]</code>/<code>yq[k]</code> is query point <code>k</code> — not an implied meshgrid over every combination); <code>method</code> (optional string: <code>"bilinear"</code> default or <code>"nearest"</code>). 2-D grid interpolation (MATLAB's <code>interp2</code>): a query exactly at a grid coordinate returns that exact stored value, not an approximation; extrapolation beyond the grid is always on, matching <code>interp1</code>. Returns a number (if <code>xq</code>/<code>yq</code> are numbers) or a length-M vector (if they are vectors).</td></tr>
 </table></div>
 <p><code>interp2</code> is the 2-D counterpart of <code>interp1</code> below — instead of a single <code>(x, y)</code> curve, it interpolates over a whole <code>(x, y, Z)</code> grid, the way a lookup table or a measured 2-D response surface would be sampled at an arbitrary point. The example below builds a tiny 2×3 grid, reads back an exact grid point (verifying no interpolation error is introduced there), then reads back the point exactly between all four corners (verifying the bilinear average).</p>
-<div class="example hasout"><pre class="hl"><code>x = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>]              <span class="c"># column coordinates</span>
-y = [<span class="n">0</span>, <span class="n">1</span>]                 <span class="c"># row coordinates</span>
-Z = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]     <span class="c"># Z[i,j] at (y[i], x[j])</span>
-v_grid   = <span class="f">interp2</span>(x, y, Z, <span class="n">1</span>, <span class="n">1</span>)         <span class="c"># exact grid point, no interpolation error</span>
-v_center = <span class="f">interp2</span>(x, y, Z, <span class="n">0.5</span>, <span class="n">0.5</span>)     <span class="c"># bilinear average of the 4 surrounding corners</span>
+<div class="example hasout"><pre class="hl"><code>x = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>]              <span class="c"># column coordinates</span>
+y = [<span class="n">0</span>, <span class="n">1</span>]                 <span class="c"># row coordinates</span>
+Z = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]     <span class="c"># Z[i,j] at (y[i], x[j])</span>
+v_grid   = <span class="f">interp2</span>(x, y, Z, <span class="n">1</span>, <span class="n">1</span>)         <span class="c"># exact grid point, no interpolation error</span>
+v_center = <span class="f">interp2</span>(x, y, Z, <span class="n">0.5</span>, <span class="n">0.5</span>)     <span class="c"># bilinear average of the 4 surrounding corners</span>
 <span class="f">print</span>(<span class="s">"interp2 at grid point (x=1,y=1): {v_grid}"</span>)
 <span class="f">print</span>(<span class="s">"interp2 at center (x=0.5,y=0.5): {v_center}"</span>)
 </code></pre>
@@ -923,18 +923,18 @@ y = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">4</span
 lin = <span class="f">interp1</span>(x, y, <span class="n">3.5</span>)
 sp  = <span class="f">interp1</span>(x, y, <span class="n">3.5</span>, <span class="s">"spline"</span>)
 near = <span class="f">interp1</span>(x, y, <span class="n">3.5</span>, <span class="s">"nearest"</span>)
-<span class="f">print</span>(<span class="s">"linear extrapolation at 3.5: {lin}"</span>)    <span class="c"># linear extrapolation at 3.5: 11.5</span>
-<span class="f">print</span>(<span class="s">"spline extrapolation at 3.5: {sp}"</span>)     <span class="c"># spline extrapolation at 3.5: 11.65</span>
-<span class="f">print</span>(<span class="s">"nearest extrapolation at 3.5: {near}"</span>)  <span class="c"># nearest extrapolation at 3.5: 9</span>
+<span class="f">print</span>(<span class="s">"linear extrapolation at 3.5: {lin}"</span>)    <span class="c"># linear extrapolation at 3.5: 11.5</span>
+<span class="f">print</span>(<span class="s">"spline extrapolation at 3.5: {sp}"</span>)     <span class="c"># spline extrapolation at 3.5: 11.65</span>
+<span class="f">print</span>(<span class="s">"nearest extrapolation at 3.5: {near}"</span>)  <span class="c"># nearest extrapolation at 3.5: 9</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>linear extrapolation at 3.5: 11.5
 spline extrapolation at 3.5: 11.65
 nearest extrapolation at 3.5: 9</pre></div></div>
 <p><code>interpolate_at</code> saves you from manually building a signal's time axis just to call <code>interp1</code> on it — hand it a <code>Signal</code> and a query time (or times) in seconds and it reads <code>sig.t</code>/<code>sig</code>'s samples for you. The example below queries an interior point (ordinary interpolation), a point before the first sample and one after the last (extrapolation, using the boundary segment's own slope), and a vector of query times with the <code>"nearest"</code> method, both through the free-function and the method-chain spelling.</p>
-<div class="example hasout"><pre class="hl"><code>sig = <span class="f">signal</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>], <span class="n">2</span>)     <span class="c"># samples at t = 0, 0.5, 1.0, 1.5s</span>
-mid = <span class="f">interpolate_at</span>(sig, <span class="n">0.75</span>)      <span class="c"># interior, halfway between samples 1 and 2</span>
-lo  = <span class="f">interpolate_at</span>(sig, -<span class="n">0.5</span>)      <span class="c"># extrapolated below t=0 via the boundary slope</span>
-hi  = sig.<span class="f">interpolate_at</span>(<span class="n">2.0</span>)        <span class="c"># extrapolated past the last sample</span>
+<div class="example hasout"><pre class="hl"><code>sig = <span class="f">signal</span>([<span class="n">0</span>, <span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>], <span class="n">2</span>)     <span class="c"># samples at t = 0, 0.5, 1.0, 1.5s</span>
+mid = <span class="f">interpolate_at</span>(sig, <span class="n">0.75</span>)      <span class="c"># interior, halfway between samples 1 and 2</span>
+lo  = <span class="f">interpolate_at</span>(sig, -<span class="n">0.5</span>)      <span class="c"># extrapolated below t=0 via the boundary slope</span>
+hi  = sig.<span class="f">interpolate_at</span>(<span class="n">2.0</span>)        <span class="c"># extrapolated past the last sample</span>
 qs  = sig.<span class="f">interpolate_at</span>([<span class="n">0.0</span>, <span class="n">0.5</span>, <span class="n">1.0</span>], <span class="s">"nearest"</span>)
 <span class="f">print</span>(<span class="s">"mid={mid}, lo={lo}, hi={hi}, qs={qs}"</span>)
 </code></pre>
@@ -951,15 +951,15 @@ qs  = sig.<span class="f">interpolate_at</span>([<span class="n">0.0</span>, <sp
 d  = <span class="n">0.08</span>
 th = <span class="n">30</span>
 c  = <span class="n">343</span>
-mics = [-<span class="n">2</span>, -<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>] * d            <span class="c"># positions, metres, origin-centred</span>
-taus = <span class="f">steer_delays</span>(mics, th, c)        <span class="c"># per-element delay, seconds</span>
-t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">4799</span>, <span class="n">4800</span>) / fs        <span class="c"># 0.1 s of record</span>
+mics = [-<span class="n">2</span>, -<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>] * d            <span class="c"># positions, metres, origin-centred</span>
+taus = <span class="f">steer_delays</span>(mics, th, c)        <span class="c"># per-element delay, seconds</span>
+t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">4799</span>, <span class="n">4800</span>) / fs        <span class="c"># 0.1 s of record</span>
 <span class="k">function</span> <span class="f">channel</span>(m)
     tone = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">1000</span> * (t - taus[m]))
     <span class="k">return</span> <span class="f">signal</span>(tone + <span class="n">0.8</span> * <span class="f">randn</span>(<span class="n">1</span>, <span class="n">4800</span>, <span class="a">seed</span>=m), fs)
 <span class="k">end</span> <span class="k">function</span>
 chans = [<span class="f">channel</span>(<span class="n">0</span>), <span class="f">channel</span>(<span class="n">1</span>), <span class="f">channel</span>(<span class="n">2</span>), <span class="f">channel</span>(<span class="n">3</span>), <span class="f">channel</span>(<span class="n">4</span>)]
-beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c"># c=343, method="nearest" by default</span>
+beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c"># c=343, method="nearest" by default</span>
 <span class="f">print</span>(<span class="s">"beamformed {beam.len} samples at {fs} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>beamformed 4800 samples at 48000 Hz</pre></div></div>
@@ -973,14 +973,14 @@ beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c">#
 <p><code>x</code> a bare number (or boolean). Applies <code>fnName</code> exactly once, returning a number.</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">double</span>(v) := v * <span class="n">2</span>
 n = <span class="f">apply</span>(<span class="n">5</span>, <span class="s">"double"</span>)
-<span class="f">print</span>(<span class="s">"scalar: {n}"</span>)   <span class="c"># scalar: 10</span>
+<span class="f">print</span>(<span class="s">"scalar: {n}"</span>)   <span class="c"># scalar: 10</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>scalar: 10</pre></div></div>
 <h4>Case: vector or matrix</h4>
 <p><code>x</code> a <code>Vec</code>/<code>Mat</code>. Applies <code>fnName</code> elementwise, returning the same shape.</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">double</span>(v) := v * <span class="n">2</span>
 v = <span class="f">apply</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="s">"double"</span>)
-<span class="f">print</span>(<span class="s">"vector: {v}"</span>)   <span class="c"># vector: [2, 4, 6]</span>
+<span class="f">print</span>(<span class="s">"vector: {v}"</span>)   <span class="c"># vector: [2, 4, 6]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>vector: [2, 4, 6]</pre></div></div>
 <h4>Case: Signal</h4>
@@ -988,13 +988,13 @@ v = <span class="f">apply</span>([<span class="n">1</span>, <span class="n">2</s
 <div class="example hasout"><pre class="hl"><code><span class="f">double</span>(v) := v * <span class="n">2</span>
 sig = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>], <span class="n">8</span>)
 s = sig.<span class="f">apply</span>(<span class="s">"double"</span>)
-<span class="f">print</span>(<span class="s">"signal: {s}"</span>)   <span class="c"># signal: signal(Fs=8) [2, 4, 6, 8]</span>
+<span class="f">print</span>(<span class="s">"signal: {s}"</span>)   <span class="c"># signal: signal(Fs=8) [2, 4, 6, 8]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>signal: signal(Fs=8) [2, 4, 6, 8]</pre></div></div>
 <p><code>apply</code> is the one to reach for when you have your own user-defined transform and need it applied elementwise while KEEPING whatever container you started with — a <code>Signal</code>'s sample rate in particular, which <code>map</code> would silently drop. The example below defines a trivial doubling function and applies it to a <code>Signal</code>, printing the result to show the <code>Fs</code> survives the round trip.</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">double</span>(v) := v * <span class="n">2</span>
 sig = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>], <span class="n">8</span>)
-out = sig.<span class="f">apply</span>(<span class="s">"double"</span>)     <span class="c"># same Fs, genuinely transformed</span>
+out = sig.<span class="f">apply</span>(<span class="s">"double"</span>)     <span class="c"># same Fs, genuinely transformed</span>
 <span class="f">print</span>(<span class="s">"apply(double): {out}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>apply(double): signal(Fs=8) [2, 4, 6, 8]</pre></div></div>
@@ -1008,35 +1008,35 @@ out = sig.<span class="f">apply</span>(<span class="s">"double"</span>)     <spa
 </table></div>
 <p><code>delay</code> keeps the length on purpose: that is what a fixed-size buffer does, and it is what lets <code>x + delay(x, n)</code> — a comb or a single echo, the obvious first use — line up without the caller trimming anything first.</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="s">"{delay(v, 2)}"</span>)     <span class="c"># [0, 0, 1, 2, 3]</span>
-<span class="f">print</span>(<span class="s">"{delay(v, -2)}"</span>)    <span class="c"># [3, 4, 5, 0, 0]</span>
+<span class="f">print</span>(<span class="s">"{delay(v, 2)}"</span>)     <span class="c"># [0, 0, 1, 2, 3]</span>
+<span class="f">print</span>(<span class="s">"{delay(v, -2)}"</span>)    <span class="c"># [3, 4, 5, 0, 0]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 0, 1, 2, 3]
 [3, 4, 5, 0, 0]</pre></div></div>
 <p><code>cut</code> is how you trim a <code>Signal</code> down to a time window of interest — say, the settling portion after a step, or a single cycle of a periodic waveform — without doing the sample-index arithmetic (<code>round(t*Fs)</code>) yourself. The example below trims a 10-sample, 10 Hz signal to <code>[0.5, 100.0]</code> seconds (the far end clamps to the last real sample rather than erroring), then uses the self-mutating <code>@s.cut(...)</code> form to trim <code>s</code> itself in place.</p>
-<div class="example hasout"><pre class="hl"><code>s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">9</span>, <span class="n">10</span>)          <span class="c"># 10 samples at 10 Hz, t = 0.0, 0.1, ..., 0.9s</span>
-trimmed = <span class="f">cut</span>(s, <span class="n">0.5</span>, <span class="n">100.0</span>)    <span class="c"># end clamps past the signal's duration</span>
+<div class="example hasout"><pre class="hl"><code>s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">9</span>, <span class="n">10</span>)          <span class="c"># 10 samples at 10 Hz, t = 0.0, 0.1, ..., 0.9s</span>
+trimmed = <span class="f">cut</span>(s, <span class="n">0.5</span>, <span class="n">100.0</span>)    <span class="c"># end clamps past the signal's duration</span>
 <span class="f">print</span>(<span class="s">"trimmed: {trimmed}"</span>)
-@s.<span class="f">cut</span>(<span class="n">0.2</span>, <span class="n">0.7</span>)                 <span class="c"># self-mutating form: s = cut(s, 0.2, 0.7)</span>
+@s.<span class="f">cut</span>(<span class="n">0.2</span>, <span class="n">0.7</span>)                 <span class="c"># self-mutating form: s = cut(s, 0.2, 0.7)</span>
 <span class="f">print</span>(<span class="s">"s after @cut: {s}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>trimmed: signal(Fs=10) [5, 6, 7, 8, 9]
 s after @cut: signal(Fs=10) [2, 3, 4, 5, 6, 7]</pre></div></div>
 <h3>Indexing by time and frequency</h3>
 <p>A <code>Signal</code> and a <code>spectrum</code> both carry their own axis, so both can be indexed in the axis's own units instead of in buffer positions. The unit on the index is what chooses the reading — there is no separate function to remember and no mode to set:</p>
-<div class="example"><pre class="hl"><code>s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>, <span class="n">1000</span>)     <span class="c"># 1000 samples at 1 kHz, 1 s long</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>, <span class="n">1000</span>)     <span class="c"># 1000 samples at 1 kHz, 1 s long</span>
 
-s[<span class="n">3</span>]                <span class="c"># sample 3 — a number</span>
-s[<span class="n">100</span>:<span class="n">200</span>]          <span class="c"># samples 100..=200 — a Signal at the same Fs</span>
-s[<span class="n">0.1</span> s : <span class="n">0.2</span> s]    <span class="c"># 0.1 s to 0.2 s — a Signal at the same Fs</span>
-s[<span class="n">0.5</span> s]            <span class="c"># the sample NEAREST 0.5 s — a number</span>
-s[<span class="n">100</span> ms : <span class="n">200</span> ms]  <span class="c"># identical to s[0.1 s : 0.2 s]; prefixes scale</span>
+s[<span class="n">3</span>]                <span class="c"># sample 3 — a number</span>
+s[<span class="n">100</span>:<span class="n">200</span>]          <span class="c"># samples 100..=200 — a Signal at the same Fs</span>
+s[<span class="n">0.1</span> s : <span class="n">0.2</span> s]    <span class="c"># 0.1 s to 0.2 s — a Signal at the same Fs</span>
+s[<span class="n">0.5</span> s]            <span class="c"># the sample NEAREST 0.5 s — a number</span>
+s[<span class="n">100</span> ms : <span class="n">200</span> ms]  <span class="c"># identical to s[0.1 s : 0.2 s]; prefixes scale</span>
 
 X = <span class="f">rfft</span>(s)
-X[<span class="n">3</span>]                <span class="c"># bin 3 — a complex number</span>
-X[<span class="n">440</span> Hz]           <span class="c"># the bin nearest 440 Hz — exactly spectrum_at(X, 440)</span>
-X[<span class="n">20</span> Hz : <span class="n">200</span> Hz]   <span class="c"># that band's bins — a complex vector</span>
-X[<span class="n">0.2</span> kHz]          <span class="c"># same bin as X[200 Hz]; prefixes scale here too</span>
+X[<span class="n">3</span>]                <span class="c"># bin 3 — a complex number</span>
+X[<span class="n">440</span> Hz]           <span class="c"># the bin nearest 440 Hz — exactly spectrum_at(X, 440)</span>
+X[<span class="n">20</span> Hz : <span class="n">200</span> Hz]   <span class="c"># that band's bins — a complex vector</span>
+X[<span class="n">0.2</span> kHz]          <span class="c"># same bin as X[200 Hz]; prefixes scale here too</span>
 </code></pre>
 </div>
 <p>(<code>X[20 Hz : 20 kHz]</code> is the usual audio-band spelling, but this <code>X</code> only reaches 500 Hz — its Nyquist — so the upper end would clamp there. A frequency past the last bin answers with the last bin rather than erroring, which is the convention <code>spectrum_at</code> already had.)</p>
@@ -1099,11 +1099,11 @@ sig = <span class="f">signal</span>(x, fs)
 
 X = <span class="f">fft</span>(sig)
 <span class="f">print</span>(<span class="s">"df = {X.df} Hz, Nyquist = {X.nyquist} Hz"</span>)
-<span class="f">print</span>(<span class="s">"power at 100 Hz: {band_power(X, 90, 110)}"</span>)     <span class="c"># 0.5  = 1.0^2/2</span>
-<span class="f">print</span>(<span class="s">"power at 300 Hz: {band_power(X, 290, 310)}"</span>)    <span class="c"># 0.125 = 0.5^2/2</span>
+<span class="f">print</span>(<span class="s">"power at 100 Hz: {band_power(X, 90, 110)}"</span>)     <span class="c"># 0.5  = 1.0^2/2</span>
+<span class="f">print</span>(<span class="s">"power at 300 Hz: {band_power(X, 290, 310)}"</span>)    <span class="c"># 0.125 = 0.5^2/2</span>
 
-clean = <span class="f">ifft</span>(<span class="f">band_zero</span>(X, <span class="n">250</span>, <span class="n">350</span>))                    <span class="c"># notch out the 300 Hz tone</span>
-<span class="f">print</span>(<span class="s">"residual imaginary part: {max(abs(imag(clean)))}"</span>)   <span class="c"># ~1e-16, still real</span>
+clean = <span class="f">ifft</span>(<span class="f">band_zero</span>(X, <span class="n">250</span>, <span class="n">350</span>))                    <span class="c"># notch out the 300 Hz tone</span>
+<span class="f">print</span>(<span class="s">"residual imaginary part: {max(abs(imag(clean)))}"</span>)   <span class="c"># ~1e-16, still real</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>df = 1 Hz, Nyquist = 500 Hz
 power at 100 Hz: 0.5
@@ -1129,7 +1129,7 @@ residual imaginary part: 3.079059e-16</pre></div></div>
 <p>A circuit is a value. You build it from elements, combine them in series and parallel, and ask for its impedance over a frequency sweep — instead of writing out the algebraically pre-solved closed form by hand.</p>
 <p>That hand-solving is what this replaces. A Randles circuit is usually written as <code>Rs + Rct/(1 + jwRctCdl)</code>, which is <code>Rs</code> in series with <code>Rct</code> parallel <code>Cdl</code>, with the parallel branch solved on paper. Fine for one circuit; it does not survive a library of them, and every new topology is a fresh chance to drop a factor.</p>
 <div class="example hasout"><pre class="hl"><code>randles = <span class="f">series</span>(<span class="f">resistor</span>(<span class="n">0.2</span>), <span class="f">parallel</span>(<span class="f">resistor</span>(<span class="n">0.01</span>), <span class="f">capacitor</span>(<span class="n">100e-6</span>)))
-Z = <span class="f">impedance</span>(randles, <span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">5</span>, <span class="n">200</span>))     <span class="c"># frequencies in Hz</span>
+Z = <span class="f">impedance</span>(randles, <span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">5</span>, <span class="n">200</span>))     <span class="c"># frequencies in Hz</span>
 <span class="f">nyquist</span>(Z)
 </code></pre>
 <figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -1435,7 +1435,7 @@ Z = <span class="f">impedance</span>(randles, <span class="f">logspace</span>(-<
 <p><strong>Parameters are consumed in left-to-right leaf order</strong>, and that ordering is the documented contract — it is what makes a parameter vector interchangeable with the <code>papers/ecm-pf</code> Qu and Python implementations, whose 40-topology cross-language check therefore also checks this code.</p>
 <p>A parameter vector of the wrong length is an error in <strong>both</strong> directions. Too few is obvious; too many is rejected rather than truncated, because silently ignoring the tail would fit a different circuit than the one written.</p>
 <div class="example hasout"><pre class="hl"><code>c = <span class="f">circuit</span>(<span class="s">"R-p(Q,R)-Ws"</span>, [<span class="n">0.2</span>, <span class="n">1e-5</span>, <span class="n">0.8</span>, <span class="n">0.01</span>, <span class="n">5.0</span>, <span class="n">2.0</span>])
-<span class="f">print</span>(<span class="s">"{c}"</span>)                   <span class="c"># circuit("R-p(Q,R)-Ws") [0.2, 1e-5, 0.8, 0.01, 5, 2]</span>
+<span class="f">print</span>(<span class="s">"{c}"</span>)                   <span class="c"># circuit("R-p(Q,R)-Ws") [0.2, 1e-5, 0.8, 0.01, 5, 2]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>circuit("R-p(Q,R)-Ws") [0.2, 1e-5, 0.8, 0.01, 5, 2]</pre></div></div>
 <p>Circuits compare with <code>==</code> by topology <strong>and</strong> component values. There is no order on them, so <code>&lt;</code> is an error rather than a guess.</p>
@@ -1446,13 +1446,13 @@ Z = <span class="f">impedance</span>(randles, <span class="f">logspace</span>(-<
 <tr><td><code>circuit_fit</code> &lt;br&gt; *Added in v0.3.0*</td><td><code>circuit_fit(freqs, z, model, [initial_guess=], [bounds=], [lower=], [upper=], [sigma=], [weight=], [n_starts=], [seed=], [max_iter=], [tol=])</code></td><td>Nonlinear least-squares fit of a circuit's parameters to measured impedance. <code>freqs</code> is in <strong>Hz</strong> and comes FIRST; <code>z</code> is the measured complex impedance; <code>model</code> is a spec string like <code>"R-p(R,C)"</code> or a circuit value (whose own numbers are then the starting point). Returns a model handle on the same <code>predict</code>/<code>score</code> protocol as the other <code>_model</code> builtins — see *What a fit returns* below. <code>initial_guess=</code> is a flat parameter vector in the spec's leaf order; without one, a starting point is read off the spectrum's own shape. <code>bounds=(lower, upper)</code> — or <code>lower=</code>/<code>upper=</code> separately, as <code>least_squares</code> spells it — are per-parameter boxes in linear space. <code>sigma=</code> is the per-point noise level in ohms (a number or one value per point); without it, <code>weight=</code> selects <code>"modulus"</code> (the default, residuals relative to <code>|Z|</code>) or <code>"unit"</code> (absolute). <code>n_starts=</code> (default 8) is how many starting points are tried, <code>seed=</code> makes that choice reproducible. *v0.4.4:* the fit also reports <code>t</code>, <code>p_values</code> and <code>ci</code> at <code>level=</code> (default 0.95); a magnitude parameter's interval is built in log space and mapped back, so it is asymmetric and never negative. <code>summary(fit)</code> prints the table.</td></tr>
 <tr><td><code>sysid</code> &lt;br&gt; *Added in v0.3.0*</td><td><code>sysid(freqs, z, [circuit_topology=], [criterion=], [sigma=], [weight=], [n_starts=], [seed=], [max_iter=], [tol=])</code></td><td>Model <strong>selection</strong>: fits a ladder of standard topologies and picks one by an information criterion. Arguments are <code>circuit_fit</code>'s, and with <code>circuit_topology=</code> (a spec string) it is exactly <code>circuit_fit</code> with one candidate. <code>criterion=</code> is <code>"aic"</code> (default) or <code>"bic"</code>. Returns the winning fit, with the whole comparison attached: <code>candidates</code> (the spec strings tried), <code>candidate_nparam</code>, <code>candidate_chi2</code>, <code>candidate_aic</code>, <code>candidate_bic</code> — read them, the margin between the first two is often small. The ladder is <code>R-C</code>, <code>R-p(R,C)</code>, <code>R-p(R,Q)</code>, <code>R-p(R-W,C)</code>, <code>R-p(R-W,Q)</code>, <code>R-p(R,C)-p(R,C)</code>, <code>R-p(R,Q)-p(R,Q)</code>.</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">61</span>)                              <span class="c"># 0.1 Hz .. 100 kHz</span>
+<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">61</span>)                              <span class="c"># 0.1 Hz .. 100 kHz</span>
 z = <span class="f">circuit_impedance</span>(<span class="s">"R-p(R-W,C)"</span>, f, [<span class="n">10</span>, <span class="n">100</span>, <span class="n">50</span>, <span class="n">1e-5</span>])
 m = <span class="f">circuit_fit</span>(f, z, <span class="s">"R-p(R-W,C)"</span>)
-<span class="f">print</span>(<span class="s">"Rs  = {m.R1}"</span>)                                <span class="c"># 10</span>
-<span class="f">print</span>(<span class="s">"Rct = {m.R2} +- {m.stderr[1]}"</span>)               <span class="c"># 100</span>
+<span class="f">print</span>(<span class="s">"Rs  = {m.R1}"</span>)                                <span class="c"># 10</span>
+<span class="f">print</span>(<span class="s">"Rct = {m.R2} +- {m.stderr[1]}"</span>)               <span class="c"># 100</span>
 <span class="f">print</span>(<span class="s">"{m.chi2_red}"</span>)
-zi = m.<span class="f">predict</span>(<span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">6</span>, <span class="n">200</span>))                 <span class="c"># any axis, in Hz</span>
+zi = m.<span class="f">predict</span>(<span class="f">logspace</span>(-<span class="n">2</span>, <span class="n">6</span>, <span class="n">200</span>))                 <span class="c"># any axis, in Hz</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Rs  = 10
 Rct = 100 +- 1.100815e-15
@@ -1489,15 +1489,15 @@ Rct = 100 +- 1.100815e-15
 <tr><td><code>impedance</code> (measured)</td><td><code>impedance(voltage, current, [fs], [frequencies=], [method="h1"], [nperseg=], [noverlap=], [window="hann"])</code></td><td>Returns an <code>impedance</code> model with fields <code>z</code> (a <code>CVec</code>), <code>freq</code> (the matching Hz axis), <code>method</code>, <code>fs</code>, and — on the broadband path only — <code>coherence</code> and <code>nperseg</code>. <code>voltage</code>/<code>current</code>: equal-length real vectors or <code>Signal</code>s recorded simultaneously; <code>fs</code> (Hz) may instead be carried by either. Because <code>Z = V/I</code>, this is the transfer function from <strong>current (the input) to voltage (the output)</strong> — the reverse of the argument order, which follows the way the quantity is written. That ordering is what makes <code>method="h1"</code> the right default: H1 assumes the noise is on the output, i.e. on the measured voltage, which is the <strong>galvanostatic</strong> case. A <strong>potentiostatic</strong> rig has its noise on the current and should pass <code>method="h2"</code>. With <code>frequencies=</code> (a vector of excitation frequencies in Hz) the impedance is evaluated by Goertzel at exactly those points instead, which is what a multisine or stepped sweep wants: EIS sweeps are logarithmically spaced and rarely land on FFT bin centres, and interpolating a complex spectrum across an arc is how a Nyquist plot acquires a kink that is not in the data. That path reports no <code>coherence</code> — a single-record ratio has no averaged segments for one to mean anything — and a frequency above Nyquist, at or below zero, or at which the current has no measurable content is an error rather than an alias or a division by zero. The measured form was added in v0.3.0; the forward <code>impedance(circuit, freqs)</code> form predates it.</td></tr>
 </table></div>
 <p>Read the result with <code>Z.real()</code>, <code>Z.imag()</code>, <code>Z.magnitude()</code>, <code>Z.phase()</code>, <code>Z.freq</code> and <code>Z.coherence()</code>, and plot it with <code>Z.nyquist()</code> or <code>Z.bode()</code>. The <code>freq</code> field follows the same convention as <code>Spectrum</code>'s own <code>.freq</code> — bin <code>k</code> at <code>k*fs/nperseg</code>, in Hz — so an <code>impedance</code> result hands straight to <code>rlkk_validate(Z.z, Z.freq)</code> and the rest of the rLKK family below.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A broadband (noise or multisine) excitation, galvanostatic. Here a</span>
-<span class="c"># simulated 10-ohm resistor plus measurement noise stands in for a recording.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A broadband (noise or multisine) excitation, galvanostatic. Here a</span>
+<span class="c"># simulated 10-ohm resistor plus measurement noise stands in for a recording.</span>
 i = <span class="f">randn</span>(<span class="n">4096</span>, <span class="a">seed</span> = <span class="n">2</span>)
 v = <span class="n">10</span> * i + <span class="n">0.5</span> * <span class="f">randn</span>(<span class="n">4096</span>, <span class="a">seed</span> = <span class="n">3</span>)
 Z = <span class="f">impedance</span>(v, i, <span class="n">1000</span>)
 <span class="f">print</span>(<span class="s">"coherence at bin 10: {Z.coherence()[10]}"</span>)
 Z.<span class="f">nyquist</span>()
 
-<span class="c"># A stepped/multisine sweep at known excitation frequencies.</span>
+<span class="c"># A stepped/multisine sweep at known excitation frequencies.</span>
 Z = <span class="f">impedance</span>(v, i, <span class="n">1000</span>, <span class="a">frequencies</span>=<span class="f">logspace</span>(<span class="n">0</span>, <span class="n">2</span>, <span class="n">20</span>))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>coherence at bin 10: 0.997659</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -1708,7 +1708,7 @@ t = n / Fs
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">80</span>*t) + <span class="n">0.5</span>*<span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">300</span>*t)
 
 X = <span class="f">fftc</span>(x)
-mag = <span class="f">abs</span>(X)[<span class="n">0</span>:<span class="n">512</span>]                 <span class="c"># positive-frequency half</span>
+mag = <span class="f">abs</span>(X)[<span class="n">0</span>:<span class="n">512</span>]                 <span class="c"># positive-frequency half</span>
 freqs = <span class="f">linspace</span>(<span class="n">0</span>, Fs/<span class="n">2</span>, <span class="n">512</span>)
 peaks = <span class="f">find_peaks</span>(mag, <span class="a">min_height</span>=<span class="f">max</span>(mag)*<span class="n">0.2</span>, <span class="a">min_distance</span>=<span class="n">5</span>)
 <span class="f">print</span>(<span class="s">"tones at: {freqs[peaks]} Hz"</span>)
@@ -1799,11 +1799,11 @@ peaks = <span class="f">find_peaks</span>(mag, <span class="a">min_height</span>
 <div class="example hasout"><pre class="hl"><code>fs     = <span class="n">1000</span>
 t      = (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / fs
 signal = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * t) + <span class="n">0.5</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">220</span> * t) + <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">1000</span>, <span class="a">seed</span> = <span class="n">2</span>)
-lp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)             <span class="c"># 4th-order lowpass, 100 Hz cutoff</span>
-notch = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"notch"</span>, [<span class="n">45</span>, <span class="n">55</span>], fs)   <span class="c"># removes 45-55 Hz mains hum</span>
+lp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, fs)             <span class="c"># 4th-order lowpass, 100 Hz cutoff</span>
+notch = <span class="f">butter</span>(<span class="n">2</span>, <span class="s">"notch"</span>, [<span class="n">45</span>, <span class="n">55</span>], fs)   <span class="c"># removes 45-55 Hz mains hum</span>
 
-filtered = <span class="f">sosfilt</span>(lp, signal)             <span class="c"># causal, one pass</span>
-zero_phase = <span class="f">filtfilt</span>(lp, signal)          <span class="c"># zero-phase, double effective order</span>
+filtered = <span class="f">sosfilt</span>(lp, signal)             <span class="c"># causal, one pass</span>
+zero_phase = <span class="f">filtfilt</span>(lp, signal)          <span class="c"># zero-phase, double effective order</span>
 <span class="f">print</span>(<span class="s">"lp is stable: {is_stable(lp)}, notch is stable: {is_stable(notch)}"</span>)
 
 H = <span class="f">freqz</span>(lp, <span class="n">512</span>)
@@ -1909,8 +1909,8 @@ x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">80</s
 <p><code>curve_fit</code> is for the common case where a model is nonlinear in its parameters (so ordinary least-squares regression doesn't apply) but a reasonable starting guess is available — fitting an exponential decay's rate and amplitude, a resonance's center frequency and width, and so on. The example below generates noisy samples of a known exponential decay <code>a * exp(-b * x)</code>, fits the same functional form back from a <code>[1, 1]</code> starting guess, and prints how closely the recovered <code>a</code>/<code>b</code> match the values (3, 0.7) the data was generated from.</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">model</span>(x, p) := p[<span class="n">0</span>] * <span class="f">exp</span>(-p[<span class="n">1</span>] * x)
 xdata = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">5</span>, <span class="n">50</span>)
-ydata = <span class="n">3</span> * <span class="f">exp</span>(-<span class="n">0.7</span> * xdata) + <span class="n">0.02</span> * <span class="f">randn</span>(<span class="n">50</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># noisy samples of a=3, b=0.7</span>
-fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, ydata, [<span class="n">1</span>, <span class="n">1</span>])   <span class="c"># initial guess [1, 1]</span>
+ydata = <span class="n">3</span> * <span class="f">exp</span>(-<span class="n">0.7</span> * xdata) + <span class="n">0.02</span> * <span class="f">randn</span>(<span class="n">50</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># noisy samples of a=3, b=0.7</span>
+fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, ydata, [<span class="n">1</span>, <span class="n">1</span>])   <span class="c"># initial guess [1, 1]</span>
 <span class="f">print</span>(<span class="s">"a = {fit.params[0]}, b = {fit.params[1]}, cost = {fit.cost}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a = 2.990869, b = 0.702002, cost = 0.018922</pre></div></div>
@@ -1920,9 +1920,9 @@ fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, yd
 R = <span class="n">100</span>
 C = <span class="n">1e-6</span>
 w = <span class="n">2</span> * pi * freqs
-Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
+Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
 
-fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span>=<span class="n">1e-4</span>)     <span class="c"># fit.z, fit.gamma</span>
+fit = <span class="f">rlkk_reconstruct</span>(Z, freqs, <span class="a">lambda</span>=<span class="n">1e-4</span>)     <span class="c"># fit.z, fit.gamma</span>
 v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span>=<span class="n">1e-3</span>, <span class="a">threshold</span>=<span class="n">2.0</span>)
 <span class="k">if</span> v.valid
     <span class="f">print</span>(<span class="s">"measurement is causal/linear/stable within {v.max_residual}%"</span>)
@@ -1930,7 +1930,7 @@ v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span>
     <span class="f">print</span>(<span class="s">"bad points: {where(abs(v.residuals) &gt; 2.0)}"</span>)
 <span class="k">end</span>
 
-<span class="f">nyquist</span>(Z)   <span class="c"># Re(Z) vs -Im(Z), the standard EIS view</span>
+<span class="f">nyquist</span>(Z)   <span class="c"># Re(Z) vs -Im(Z), the standard EIS view</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>measurement is causal/linear/stable within 0.013416%</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -2024,10 +2024,10 @@ X = <span class="f">fft</span>(x)
 xr = <span class="f">idft</span>(X)
 <span class="f">print</span>(<span class="s">"idft roundtrip max err: {max(abs(xr - x))}"</span>)
 
-k100 = <span class="n">100</span> * <span class="f">length</span>(x) / fs        <span class="c"># bin index equivalent to 100 Hz</span>
+k100 = <span class="n">100</span> * <span class="f">length</span>(x) / fs        <span class="c"># bin index equivalent to 100 Hz</span>
 bin100 = <span class="f">goertzel</span>(x, k100)
 <span class="f">print</span>(<span class="s">"goertzel magnitude at bin {k100}: {abs(bin100)}"</span>)
-same = <span class="f">goertzel_freq</span>(x, fs, <span class="n">100</span>)   <span class="c"># the Hz-parameterized convenience form</span>
+same = <span class="f">goertzel_freq</span>(x, fs, <span class="n">100</span>)   <span class="c"># the Hz-parameterized convenience form</span>
 <span class="f">print</span>(<span class="s">"goertzel_freq agrees: {abs(same - bin100) &lt; 1e-9}"</span>)
 
 half = <span class="f">rfft</span>(x)
@@ -2040,16 +2040,16 @@ goertzel_freq agrees: true
 rfft/irfft roundtrip max err: 3.330669e-16</pre></div></div>
 <h3>Level conversions and window functions</h3>
 <p><code>mag2db</code>/<code>db2mag</code>/<code>pow2db</code>/<code>db2pow</code> are the small conversions that come up constantly when reporting amplitudes and powers on a decibel scale, and being separate named functions (rather than one ambiguous <code>db()</code>) avoids the classic factor-of-10-vs-20 mixup between amplitude and power ratios. <code>hamming</code>/<code>blackman</code>/<code>kaiser</code> (and <code>hann</code>, not shown here) are the window generators used both standalone and internally by <code>fir1</code>/<code>welch</code>/<code>periodogram</code>. <code>logspace</code> rounds this out as the standard way to build a log-spaced frequency axis. The example below exercises one of each.</p>
-<div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
-pow = <span class="f">db2pow</span>(-<span class="n">3</span>)     <span class="c"># power ratio for -3 dB</span>
+<div class="example hasout"><pre class="hl"><code>amp = <span class="f">db2mag</span>(-<span class="n">6</span>)     <span class="c"># amplitude ratio for -6 dB</span>
+pow = <span class="f">db2pow</span>(-<span class="n">3</span>)     <span class="c"># power ratio for -3 dB</span>
 <span class="f">print</span>(<span class="s">"db2mag(-6) = {amp}, db2pow(-3) = {pow}"</span>)
 
 w_hamming = <span class="f">hamming</span>(<span class="n">8</span>)
 w_blackman = <span class="f">blackman</span>(<span class="n">8</span>)
-w_kaiser = <span class="f">kaiser</span>(<span class="n">9</span>, <span class="n">5</span>)             <span class="c"># beta=5, odd length so there's an exact center sample</span>
+w_kaiser = <span class="f">kaiser</span>(<span class="n">9</span>, <span class="n">5</span>)             <span class="c"># beta=5, odd length so there's an exact center sample</span>
 <span class="f">print</span>(<span class="s">"hamming[0] = {w_hamming[0]}, blackman[0] = {w_blackman[0]}, kaiser center = {w_kaiser[4]}"</span>)
 
-f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">4</span>)               <span class="c"># 1, 10, 100, 1000 -- a log-spaced frequency axis</span>
+f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">4</span>)               <span class="c"># 1, 10, 100, 1000 -- a log-spaced frequency axis</span>
 <span class="f">print</span>(<span class="s">"logspace(0,3,4) = {f}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>db2mag(-6) = 0.501187, db2pow(-3) = 0.501187
@@ -2067,7 +2067,7 @@ f_w = <span class="f">linspace</span>(<span class="n">0</span>, fs/<span class="
 peak_w = <span class="f">find_peaks</span>(psd_w, <span class="a">min_height</span>=<span class="f">max</span>(psd_w)*<span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"welch peak near {f_w[peak_w[0]]} Hz"</span>)
 
-psd_p = <span class="f">periodogram</span>(x, fs)          <span class="c"># single-segment special case of welch</span>
+psd_p = <span class="f">periodogram</span>(x, fs)          <span class="c"># single-segment special case of welch</span>
 f_p = <span class="f">linspace</span>(<span class="n">0</span>, fs/<span class="n">2</span>, <span class="f">length</span>(psd_p))
 peak_p = <span class="f">find_peaks</span>(psd_p, <span class="a">min_height</span>=<span class="f">max</span>(psd_p)*<span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"periodogram peak near {f_p[peak_p[0]]} Hz"</span>)
@@ -2089,18 +2089,18 @@ n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">255</span>
 t = n / fs
 x = <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">40</span>*t) + <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">300</span>*t)
 y  = <span class="f">filter_ba</span>(b, a, x)
-y2 = <span class="f">lfilter</span>(b, a, x)               <span class="c"># lfilter is the same builtin under another name</span>
+y2 = <span class="f">lfilter</span>(b, a, x)               <span class="c"># lfilter is the same builtin under another name</span>
 <span class="f">print</span>(<span class="s">"filter_ba/lfilter agree: {max(abs(y - y2)) &lt; 1e-12}"</span>)
 
-lsq = <span class="f">firls</span>(<span class="n">20</span>, [<span class="n">0</span>, <span class="n">0.2</span>, <span class="n">0.3</span>, <span class="n">1.0</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>])   <span class="c"># low-pass band edges/response</span>
+lsq = <span class="f">firls</span>(<span class="n">20</span>, [<span class="n">0</span>, <span class="n">0.2</span>, <span class="n">0.3</span>, <span class="n">1.0</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>])   <span class="c"># low-pass band edges/response</span>
 <span class="f">print</span>(<span class="s">"firls taps: {length(lsq.b)}"</span>)
 
 gd = <span class="f">group_delay</span>(fir, <span class="n">256</span>)
 <span class="f">print</span>(<span class="s">"FIR group delay (should be ~order/2=3): {gd[10]}"</span>)
 <span class="f">print</span>(<span class="s">"ellip filter has {length(poles(ep))} poles"</span>)
 
-ep.<span class="f">fvtool</span>()   <span class="c"># 2x2 magnitude/phase/group-delay/impulse-response figure</span>
-<span class="f">pzplot</span>(ep)    <span class="c"># pole-zero plot with the unit circle and stability verdict</span>
+ep.<span class="f">fvtool</span>()   <span class="c"># 2x2 magnitude/phase/group-delay/impulse-response figure</span>
+<span class="f">pzplot</span>(ep)    <span class="c"># pole-zero plot with the unit circle and stability verdict</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ellip stable: true, cheby1 stable: true, cheby2 stable: true
 filter_ba/lfilter agree: true
@@ -2404,11 +2404,11 @@ ellip filter has 4 poles</pre></div><figure class="fig"><svg xmlns="http://www.w
 <p><code>sigma_delta</code> turns a smooth signal into a 1-bit stream that still encodes the original waveform in its average behavior — the building block of 1-bit DACs and of "DIBS-ΔΣ" style excitation signals. <code>signal_slice_time</code> (the original name for <code>cut</code>, shown here for completeness) trims a <code>Signal</code> to a time window. Neither depends on the other; they're grouped here simply because both examples are short. The example below quantizes a 50 Hz tone and confirms the output only ever takes the values ±1, then slices a 10-sample signal down to <code>[0.2, 0.6)</code> seconds.</p>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 tone = <span class="f">sine</span>(<span class="n">50</span>, fs, <span class="n">20</span>)
-bits = <span class="f">sigma_delta</span>(tone)            <span class="c"># 1-bit noise-shaping quantizer</span>
+bits = <span class="f">sigma_delta</span>(tone)            <span class="c"># 1-bit noise-shaping quantizer</span>
 <span class="f">print</span>(<span class="s">"sigma_delta output range: [{min(bits)}, {max(bits)}]"</span>)
 
 s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">9</span>, <span class="n">10</span>)
-trimmed = <span class="f">signal_slice_time</span>(s, <span class="n">0.2</span>, <span class="n">0.6</span>)   <span class="c"># same operation `cut` is the friendlier name for</span>
+trimmed = <span class="f">signal_slice_time</span>(s, <span class="n">0.2</span>, <span class="n">0.6</span>)   <span class="c"># same operation `cut` is the friendlier name for</span>
 <span class="f">print</span>(<span class="s">"signal_slice_time(0.2, 0.6) -&gt; {trimmed}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sigma_delta output range: [-1, 1]
@@ -2419,9 +2419,9 @@ signal_slice_time(0.2, 0.6) -&gt; signal(Fs=10) [2, 3, 4, 5, 6]</pre></div></div
 R = <span class="n">100</span>
 C = <span class="n">1e-6</span>
 w = <span class="n">2</span> * pi * freqs
-Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
+Z = R / (<span class="n">1</span> + <span class="n">1j</span> * w * R * C)         <span class="c"># a simple RC impedance, as measured data</span>
 
-target = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>)         <span class="c"># extends past the measured band on both sides</span>
+target = <span class="f">logspace</span>(-<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>)         <span class="c"># extends past the measured band on both sides</span>
 Z_ext = <span class="f">rlkk_extrapolate</span>(Z, freqs, target, <span class="a">lambda</span>=<span class="n">1e-4</span>)
 <span class="f">print</span>(<span class="s">"extrapolated {length(Z_ext)} points, first = {Z_ext[0]}, last = {Z_ext[9]}"</span>)
 </code></pre>
@@ -2431,20 +2431,20 @@ Z_ext = <span class="f">rlkk_extrapolate</span>(Z, freqs, target, <span class="a
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">1023</span>
 t = n / fs
-f0 = <span class="n">99</span> * fs / <span class="n">1024</span>          <span class="c"># exactly 99 cycles in the record -- coherent sampling</span>
+f0 = <span class="n">99</span> * fs / <span class="n">1024</span>          <span class="c"># exactly 99 cycles in the record -- coherent sampling</span>
 clean = <span class="f">sin</span>(<span class="n">2</span>*pi*f0*t)
 x = clean + <span class="n">0.01</span> * <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">3</span>*f0*t) + <span class="n">0.001</span> * <span class="f">randn</span>(<span class="n">1024</span>, <span class="a">seed</span>=<span class="n">3</span>)
 
-r = <span class="f">sinad</span>(x)     <span class="c"># full breakdown: r.sinad, r.enob, r.snr, r.thd, r.sfdr</span>
+r = <span class="f">sinad</span>(x)     <span class="c"># full breakdown: r.sinad, r.enob, r.snr, r.thd, r.sfdr</span>
 <span class="f">print</span>(<span class="s">"THD  = {thd(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"SNR  = {snr(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"SINAD = {r.sinad} dB, ENOB = {r.enob} bits, SFDR = {sfdr(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"ENOB (from thd/sinad breakdown) = {enob(x)} bits"</span>)
 
-<span class="c"># closed-form estimates: what an ideal N-bit converter would show for a</span>
-<span class="c"># signal of a given crest factor, no record needed -- the number sinad(x)</span>
-<span class="c"># above is checked against. Signature is (bits, crest_factor).</span>
-est_sinad = <span class="f">sinad_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))    <span class="c"># 12-bit ADC, sine-wave crest factor</span>
+<span class="c"># closed-form estimates: what an ideal N-bit converter would show for a</span>
+<span class="c"># signal of a given crest factor, no record needed -- the number sinad(x)</span>
+<span class="c"># above is checked against. Signature is (bits, crest_factor).</span>
+est_sinad = <span class="f">sinad_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))    <span class="c"># 12-bit ADC, sine-wave crest factor</span>
 est_enob  = <span class="f">enob_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))
 <span class="f">print</span>(<span class="s">"ideal 12-bit ADC: SINAD = {est_sinad} dB, ENOB = {est_enob} bits"</span>)
 </code></pre>
@@ -2472,45 +2472,45 @@ h_walk = <span class="f">hurst_exponent</span>(<span class="f">cumsum</span>(<sp
 hurst (periodic+noise) = 0.71599, hurst (random walk) = 0.998318</pre></div></div>
 <h3>Periodic and calendar profiles</h3>
 <p><code>periodic_profile</code> folds a long record onto one arbitrary cycle length and summarizes each phase bin with a chosen statistic (<code>stat="mean"</code>, <code>"std"</code>, <code>"var"</code>, <code>"hurst"</code>, or <code>"sad"</code>) — the tool for asking "does this disturbance repeat on a schedule?" without a full spectral analysis. <code>minutely_profile</code>/<code>hourly_profile</code>/<code>daily_profile</code>/<code>monthly_profile</code> are fixed presets of the same fold, at the cycle lengths their names suggest (1 hour in 60 minute-of-hour bins, 1 day in 24 hour-of-day bins, 1 week in 7 day-of-week bins, 1 Julian year in 12 equal-width bins), so a caller doesn't have to spell out <code>period_seconds</code>/<code>n_bins</code> for the common calendar cases. The five examples below each construct a synthetic signal with a known repeating pattern at the relevant timescale (a periodic spike, a day/night cycle, a burst of per-hour activity, a weekday/weekend split, an annual sinusoid) and confirm the profile recovers it.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c">## periodic_profile: a burst that recurs every 2 seconds, folded onto one cycle</span>
+<div class="example hasout"><pre class="hl"><code><span class="c">## periodic_profile: a burst that recurs every 2 seconds, folded onto one cycle</span>
 fs = <span class="n">200</span>
-n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">1999</span>          <span class="c"># 10 seconds</span>
+n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">1999</span>          <span class="c"># 10 seconds</span>
 t = n / fs
 x = <span class="n">0.05</span>*<span class="f">randn</span>(<span class="n">2000</span>, <span class="a">seed</span>=<span class="n">6</span>)
-x = x + <span class="f">where</span>((t <span class="k">mod</span> <span class="n">2.0</span>) &lt; <span class="n">0.1</span>, <span class="n">1.0</span>, <span class="n">0.0</span>)   <span class="c"># a short spike once per 2s cycle</span>
+x = x + <span class="f">where</span>((t <span class="k">mod</span> <span class="n">2.0</span>) &lt; <span class="n">0.1</span>, <span class="n">1.0</span>, <span class="n">0.0</span>)   <span class="c"># a short spike once per 2s cycle</span>
 prof = <span class="f">periodic_profile</span>(x, fs, <span class="n">2.0</span>, <span class="n">20</span>, <span class="a">stat</span>=<span class="s">"mean"</span>)
 <span class="f">print</span>(<span class="s">"periodic_profile bins: {length(prof)}, spike bin mean = {max(prof)}, baseline ~ {prof[10]}"</span>)
 
-<span class="c">## hourly_profile: a day/night sinusoid, sampled once per minute over 2 days</span>
+<span class="c">## hourly_profile: a day/night sinusoid, sampled once per minute over 2 days</span>
 fs_h = <span class="n">1.0</span>/<span class="n">60.0</span>
-n_h = <span class="n">0</span>:<span class="n">1</span>:<span class="n">2879</span>        <span class="c"># 2 days at 1 sample/min</span>
+n_h = <span class="n">0</span>:<span class="n">1</span>:<span class="n">2879</span>        <span class="c"># 2 days at 1 sample/min</span>
 t_h = n_h / fs_h
 hour_of_day = (t_h/<span class="n">3600</span>) <span class="k">mod</span> <span class="n">24</span>
 xh = <span class="f">sin</span>(<span class="n">2</span>*pi*hour_of_day/<span class="n">24</span>) + <span class="n">0.1</span>*<span class="f">randn</span>(<span class="n">2880</span>, <span class="a">seed</span>=<span class="n">7</span>)
 hp = <span class="f">hourly_profile</span>(xh, fs_h, <span class="a">stat</span>=<span class="s">"mean"</span>)
 <span class="f">print</span>(<span class="s">"hourly_profile: {length(hp)} bins, quietest hour idx = {find_peaks(-hp)[0]}"</span>)
 
-<span class="c">## minutely_profile: activity concentrated in the first 5 minutes of each hour</span>
+<span class="c">## minutely_profile: activity concentrated in the first 5 minutes of each hour</span>
 fs_m = <span class="n">1.0</span>
-n_m = <span class="n">0</span>:<span class="n">1</span>:<span class="n">10799</span>       <span class="c"># 3 hours at 1 Hz</span>
+n_m = <span class="n">0</span>:<span class="n">1</span>:<span class="n">10799</span>       <span class="c"># 3 hours at 1 Hz</span>
 t_m = n_m / fs_m
 minute_of_hour = (t_m/<span class="n">60</span>) <span class="k">mod</span> <span class="n">60</span>
 xm = <span class="f">where</span>(minute_of_hour &lt; <span class="n">5</span>, <span class="n">1.0</span>, <span class="n">0.0</span>) + <span class="n">0.05</span>*<span class="f">randn</span>(<span class="n">10800</span>, <span class="a">seed</span>=<span class="n">8</span>)
 mp = <span class="f">minutely_profile</span>(xm, fs_m, <span class="a">stat</span>=<span class="s">"mean"</span>)
 <span class="f">print</span>(<span class="s">"minutely_profile: {length(mp)} bins, busiest minute idx = {find_peaks(mp)[0]}"</span>)
 
-<span class="c">## daily_profile: weekday/weekend pattern, one sample per hour over 3 weeks</span>
+<span class="c">## daily_profile: weekday/weekend pattern, one sample per hour over 3 weeks</span>
 fs_d = <span class="n">1.0</span>/<span class="n">3600.0</span>
-n_d = <span class="n">0</span>:<span class="n">1</span>:<span class="n">503</span>         <span class="c"># 21 days at 1 sample/hour</span>
+n_d = <span class="n">0</span>:<span class="n">1</span>:<span class="n">503</span>         <span class="c"># 21 days at 1 sample/hour</span>
 t_d = n_d / fs_d
 day_of_week = (t_d/<span class="n">86400</span>) <span class="k">mod</span> <span class="n">7</span>
-xd = <span class="f">where</span>(day_of_week &lt; <span class="n">5</span>, <span class="n">1.0</span>, <span class="n">0.0</span>) + <span class="n">0.05</span>*<span class="f">randn</span>(<span class="n">504</span>, <span class="a">seed</span>=<span class="n">9</span>)   <span class="c"># higher on weekdays</span>
+xd = <span class="f">where</span>(day_of_week &lt; <span class="n">5</span>, <span class="n">1.0</span>, <span class="n">0.0</span>) + <span class="n">0.05</span>*<span class="f">randn</span>(<span class="n">504</span>, <span class="a">seed</span>=<span class="n">9</span>)   <span class="c"># higher on weekdays</span>
 dp = <span class="f">daily_profile</span>(xd, fs_d, <span class="a">stat</span>=<span class="s">"mean"</span>)
 <span class="f">print</span>(<span class="s">"daily_profile: {length(dp)} bins (0=day0..6), values = {dp}"</span>)
 
-<span class="c">## monthly_profile: an annual cycle, one sample per day over ~2 years</span>
+<span class="c">## monthly_profile: an annual cycle, one sample per day over ~2 years</span>
 fs_mo = <span class="n">1.0</span>/<span class="n">86400.0</span>
-n_mo = <span class="n">0</span>:<span class="n">1</span>:<span class="n">729</span>        <span class="c"># 2 years at 1 sample/day</span>
+n_mo = <span class="n">0</span>:<span class="n">1</span>:<span class="n">729</span>        <span class="c"># 2 years at 1 sample/day</span>
 t_mo = n_mo / fs_mo
 xmo = <span class="f">sin</span>(<span class="n">2</span>*pi*t_mo/<span class="n">31557600</span>) + <span class="n">0.05</span>*<span class="f">randn</span>(<span class="n">730</span>, <span class="a">seed</span>=<span class="n">10</span>)
 mop = <span class="f">monthly_profile</span>(xmo, fs_mo, <span class="a">stat</span>=<span class="s">"mean"</span>)
@@ -2782,15 +2782,15 @@ f = <span class="f">linspace</span>(<span class="n">0</span>, fs / <span class="
 <tr><td><code>mismatch_loss</code></td><td><code>mismatch_loss(g)</code></td><td><code>g</code>: a reflection coefficient. Returns <code>-10 log10(1 - |Γ|²)</code> in dB: the incident power not delivered to the load. Zero for a perfect match.</td></tr>
 </table></div>
 <p><code>z0</code> is a <strong>real</strong> reference impedance. Complex-<code>z0</code> (power-wave) definitions exist and are not what these compute; with a real <code>z0</code> the voltage-wave and power-wave definitions coincide, which is why the simpler one is safe here.</p>
-<div class="example hasout"><pre class="hl"><code>g = <span class="f">reflection_coefficient</span>(<span class="n">100</span>)         <span class="c"># 100 ohm on a 50 ohm line</span>
-<span class="f">print</span>(<span class="s">"gamma = {g}"</span>)                     <span class="c"># 0.333333</span>
-<span class="f">print</span>(<span class="s">"VSWR  = {vswr(g)}"</span>)                <span class="c"># 2</span>
-<span class="f">print</span>(<span class="s">"RL    = {return_loss(g)} dB"</span>)      <span class="c"># 9.542425</span>
+<div class="example hasout"><pre class="hl"><code>g = <span class="f">reflection_coefficient</span>(<span class="n">100</span>)         <span class="c"># 100 ohm on a 50 ohm line</span>
+<span class="f">print</span>(<span class="s">"gamma = {g}"</span>)                     <span class="c"># 0.333333</span>
+<span class="f">print</span>(<span class="s">"VSWR  = {vswr(g)}"</span>)                <span class="c"># 2</span>
+<span class="f">print</span>(<span class="s">"RL    = {return_loss(g)} dB"</span>)      <span class="c"># 9.542425</span>
 
 swept = <span class="f">reflection_coefficient</span>([<span class="n">50</span>, <span class="n">100</span>, <span class="n">0</span>, <span class="n">25</span>])
-<span class="f">print</span>(<span class="s">"VSWR swept = {vswr(swept)}"</span>)       <span class="c"># [1, 2, inf, 2]  -- the short is inf</span>
+<span class="f">print</span>(<span class="s">"VSWR swept = {vswr(swept)}"</span>)       <span class="c"># [1, 2, inf, 2]  -- the short is inf</span>
 
-<span class="f">smith</span>([<span class="n">50</span>, <span class="n">100</span>, <span class="n">25</span>], <span class="a">z0</span>=<span class="n">50</span>)               <span class="c"># same arithmetic, drawn</span>
+<span class="f">smith</span>([<span class="n">50</span>, <span class="n">100</span>, <span class="n">25</span>], <span class="a">z0</span>=<span class="n">50</span>)               <span class="c"># same arithmetic, drawn</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>gamma = 0.333333
 VSWR  = 2

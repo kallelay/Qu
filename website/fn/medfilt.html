@@ -94,7 +94,7 @@
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">5</span>, <span class="n">3</span>, <span class="n">40</span>, <span class="n">6</span>, <span class="n">5</span>, <span class="n">4</span>, <span class="n">3</span>]
-<span class="f">print</span>(<span class="f">medfilt</span>(v, <span class="n">3</span>))   <span class="c"># [3, 5, 6, 6, 5, 4, 4] -- the spike at index 2 is gone</span>
+<span class="f">print</span>(<span class="f">medfilt</span>(v, <span class="n">3</span>))   <span class="c"># [3, 5, 6, 6, 5, 4, 4] -- the spike at index 2 is gone</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[3, 5, 6, 6, 5, 4, 4]</pre></div></div>
 
@@ -112,8 +112,8 @@
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">255</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>; <span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>,<span class="n">128</span>]
 img = <span class="f">image_from_matrix</span>(m)
 cleaned = <span class="f">medfilt</span>(img, <span class="n">3</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(img, <span class="n">4</span>))       <span class="c"># [0, 0, 24, 1] -- one bright pixel</span>
-<span class="f">print</span>(<span class="f">imhist</span>(cleaned, <span class="n">4</span>))   <span class="c"># [0, 0, 25, 0] -- gone, over a 2-D neighbourhood this time</span>
+<span class="f">print</span>(<span class="f">imhist</span>(img, <span class="n">4</span>))       <span class="c"># [0, 0, 24, 1] -- one bright pixel</span>
+<span class="f">print</span>(<span class="f">imhist</span>(cleaned, <span class="n">4</span>))   <span class="c"># [0, 0, 25, 0] -- gone, over a 2-D neighbourhood this time</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 0, 24, 1]
 [0, 0, 25, 0]</pre></div></div>
@@ -125,12 +125,12 @@ t = (<span class="n">0</span> <span class="k">to</span> n - <span class="n">1</s
 clean = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">7</span> * t)
 
 spike = <span class="n">5</span> * <span class="f">impulse</span>(n, <span class="a">index</span> = <span class="n">200</span>)
-corrupted = clean + spike + <span class="n">0.01</span> * (<span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>)   <span class="c"># a spike, plus baseline drift</span>
+corrupted = clean + spike + <span class="n">0.01</span> * (<span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>)   <span class="c"># a spike, plus baseline drift</span>
 
-fixed = <span class="f">medfilt</span>(corrupted, <span class="n">5</span>)     <span class="c"># the spike</span>
-flat = <span class="f">detrend</span>(fixed, <span class="n">1</span>)          <span class="c"># the ramp</span>
-sg = <span class="f">savgol</span>(flat, <span class="n">11</span>, <span class="n">2</span>)          <span class="c"># a final polish, shape-preserving</span>
-sm = <span class="f">smooth</span>(flat, <span class="n">11</span>)             <span class="c"># same thing, one word (default method is savgol)</span>
+fixed = <span class="f">medfilt</span>(corrupted, <span class="n">5</span>)     <span class="c"># the spike</span>
+flat = <span class="f">detrend</span>(fixed, <span class="n">1</span>)          <span class="c"># the ramp</span>
+sg = <span class="f">savgol</span>(flat, <span class="n">11</span>, <span class="n">2</span>)          <span class="c"># a final polish, shape-preserving</span>
+sm = <span class="f">smooth</span>(flat, <span class="n">11</span>)             <span class="c"># same thing, one word (default method is savgol)</span>
 <span class="f">print</span>(<span class="s">"after cleanup: {measure_snr(clean, sg):.2f} dB (savgol), {measure_snr(clean, sm):.2f} dB (smooth)"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>after cleanup: 17.81 dB (savgol), 17.81 dB (smooth)</pre></div></div>

@@ -87,9 +87,9 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = imadjust(img, [in_low=], [in_high=], [out_low=0.0], [out_high=1.0], [gamma=1.0])</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> is an <code>Image</code>.</span></div>
 <div class="ioitem"><code>in_low</code> <span class="iotype">number, optional</span><span class="iodesc"><code>in_low</code>/<code>in_high</code> given explicitly.</span></div>
-<div class="ioitem"><code>in_high</code> <span class="iotype">number, optional</span><span class="iodesc"><code>in_low</code>/<code>in_high</code> given explicitly.</span></div>
+<div class="ioitem"><code>in_high</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>in_low</code> above</span></div>
 <div class="ioitem"><code>out_low</code> <span class="iotype">number, optional (default <code>0.0</code>)</span><span class="iodesc">The stretch maps exactly that input range to <code>out_low..out_high</code> linearly — passing the image's own full byte range (<code>in_low=0.0, in_high=1.0</code>) is a no-op that leaves a low-contrast image just as flat as it started.</span></div>
-<div class="ioitem"><code>out_high</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc">The stretch maps exactly that input range to <code>out_low..out_high</code> linearly — passing the image's own full byte range (<code>in_low=0.0, in_high=1.0</code>) is a no-op that leaves a low-contrast image just as flat as it started.</span></div>
+<div class="ioitem"><code>out_high</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc">as for <code>out_low</code> above</span></div>
 <div class="ioitem"><code>gamma</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>gamma</code> is an optional named number (default 1.0) applying a power-law curve after the linear stretch.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Image</span></div>
 </td><td>&mdash;</td></tr>
@@ -99,7 +99,7 @@
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">40</span>, <span class="n">42</span>, <span class="n">41</span>, <span class="n">43</span>; <span class="n">44</span>, <span class="n">40</span>, <span class="n">250</span>, <span class="n">41</span>]
 img = <span class="f">image_from_matrix</span>(m)
 fixed = <span class="f">imadjust</span>(img, <span class="a">in_low</span>=<span class="n">0.0</span>, <span class="a">in_high</span>=<span class="n">1.0</span>)
-<span class="f">print</span>(<span class="f">imhist</span>(fixed, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [0, 7, 0, 0, 0, 0, 0, 1] -- unchanged, still clustered in one bin</span>
+<span class="f">print</span>(<span class="f">imhist</span>(fixed, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [0, 7, 0, 0, 0, 0, 0, 1] -- unchanged, still clustered in one bin</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 7, 0, 0, 0, 0, 0, 1]</pre></div></div>
 
@@ -109,9 +109,9 @@ fixed = <span class="f">imadjust</span>(img, <span class="a">in_low</span>=<span
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = imadjust(img, [in_low=], [in_high=], [out_low=0.0], [out_high=1.0], [gamma=1.0])</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> is an <code>Image</code>.</span></div>
 <div class="ioitem"><code>in_low</code> <span class="iotype">number, optional</span><span class="iodesc">When both <code>in_low</code> and <code>in_high</code> are left out, they default to the image's own 1st/99th percentile of pooled channel bytes rather than <code>0.0</code>/<code>1.0</code> — a robust, data-driven stretch (MATLAB's <code>stretchlim</code>), not a no-op.</span></div>
-<div class="ioitem"><code>in_high</code> <span class="iotype">number, optional</span><span class="iodesc">When both <code>in_low</code> and <code>in_high</code> are left out, they default to the image's own 1st/99th percentile of pooled channel bytes rather than <code>0.0</code>/<code>1.0</code> — a robust, data-driven stretch (MATLAB's <code>stretchlim</code>), not a no-op.</span></div>
+<div class="ioitem"><code>in_high</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>in_low</code> above</span></div>
 <div class="ioitem"><code>out_low</code> <span class="iotype">number, optional (default <code>0.0</code>)</span><span class="iodesc"><code>out_low</code>/<code>out_high</code> are optional named numbers in <code>[0,1]</code> (default 0.0/1.0), the output range to stretch to.</span></div>
-<div class="ioitem"><code>out_high</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>out_low</code>/<code>out_high</code> are optional named numbers in <code>[0,1]</code> (default 0.0/1.0), the output range to stretch to.</span></div>
+<div class="ioitem"><code>out_high</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc">as for <code>out_low</code> above</span></div>
 <div class="ioitem"><code>gamma</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>gamma</code> is an optional named number (default 1.0) applying a power-law curve after the linear stretch.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Image</span></div>
 </td><td>The exact same source image that stayed flat above spreads across the full range once the percentile-based stretch kicks in.</td></tr>
@@ -121,7 +121,7 @@ fixed = <span class="f">imadjust</span>(img, <span class="a">in_low</span>=<span
 <div class="example hasout"><pre class="hl"><code>m = [<span class="n">40</span>, <span class="n">42</span>, <span class="n">41</span>, <span class="n">43</span>; <span class="n">44</span>, <span class="n">40</span>, <span class="n">250</span>, <span class="n">41</span>]
 img = <span class="f">image_from_matrix</span>(m)
 auto = <span class="f">imadjust</span>(img)
-<span class="f">print</span>(<span class="f">imhist</span>(auto, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [7, 0, 0, 0, 0, 0, 0, 1] -- stretched out to both ends of the range</span>
+<span class="f">print</span>(<span class="f">imhist</span>(auto, <span class="a">n_bins</span>=<span class="n">8</span>))   <span class="c"># [7, 0, 0, 0, 0, 0, 0, 1] -- stretched out to both ends of the range</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[7, 0, 0, 0, 0, 0, 0, 1]</pre></div></div>
 

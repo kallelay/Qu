@@ -90,8 +90,8 @@
 d = <span class="f">dbscan</span>(G, <span class="n">1.5</span>, <span class="n">4</span>)
 <span class="f">print</span>(<span class="s">"dbscan labels: {distinct(d)}"</span>)
 
-proj  = <span class="f">pca</span>(G, <span class="n">2</span>)                    <span class="c"># the (n, 2) projected coordinates</span>
-comps = <span class="f">pca_components</span>(G, <span class="n">2</span>)         <span class="c"># the (2, 2) loading matrix</span>
+proj  = <span class="f">pca</span>(G, <span class="n">2</span>)                    <span class="c"># the (n, 2) projected coordinates</span>
+comps = <span class="f">pca_components</span>(G, <span class="n">2</span>)         <span class="c"># the (2, 2) loading matrix</span>
 ev    = <span class="f">pca_explained_variance</span>(G, <span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"pca projected shape: {rows(proj)} x {cols(proj)}"</span>)
 <span class="f">print</span>(<span class="s">"pca components:\n{round(comps, 3)}"</span>)

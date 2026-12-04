@@ -89,9 +89,9 @@
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/specialized.html">specialized</a></p>
 <div class="example hasout"><pre class="hl"><code>f = <span class="f">fuzzy_pid_init</span>(<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0.01</span>)
-<span class="f">print</span>(<span class="s">"{f.update(0, error_dot = 0).u}"</span>)        <span class="c"># 0        -- centre of the table</span>
-<span class="f">print</span>(<span class="s">"{f.update(1000, error_dot = 0).u}"</span>)     <span class="c"># 0.8333   -- saturated: the COG ceiling, not 1</span>
-<span class="f">print</span>(<span class="s">"{f.update(-1000, error_dot = 1000).u}"</span>) <span class="c"># 0        -- anti-diagonal cancels</span>
+<span class="f">print</span>(<span class="s">"{f.update(0, error_dot = 0).u}"</span>)        <span class="c"># 0        -- centre of the table</span>
+<span class="f">print</span>(<span class="s">"{f.update(1000, error_dot = 0).u}"</span>)     <span class="c"># 0.8333   -- saturated: the COG ceiling, not 1</span>
+<span class="f">print</span>(<span class="s">"{f.update(-1000, error_dot = 1000).u}"</span>) <span class="c"># 0        -- anti-diagonal cancels</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>-1.644518e-17
 0.83335
@@ -100,17 +100,17 @@
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">50</span>
     s = s.<span class="f">update</span>(<span class="n">1</span>, <span class="n">0.5</span>)
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"w = {s.w[0]}"</span>)             <span class="c"># w = 0.4974231...</span>
+<span class="f">print</span>(<span class="s">"w = {s.w[0]}"</span>)             <span class="c"># w = 0.4974231...</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>w = 0.497423</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <div class="example hasout"><pre class="hl"><code>dt = <span class="n">0.01</span>
 s  = <span class="f">smc_init</span>(<span class="n">2</span>, <span class="a">phi</span> = <span class="n">0.05</span>, <span class="a">dt</span> = dt)
 y  = <span class="n">0</span>
 <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1999</span>
-    s = s.<span class="f">update</span>(<span class="n">1</span> - y)             <span class="c"># setpoint 1</span>
+    s = s.<span class="f">update</span>(<span class="n">1</span> - y)             <span class="c"># setpoint 1</span>
     y = y + (s.u - y) * dt
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"y = {y}"</span>)                    <span class="c"># y = 0.97561  (= 40/41)</span>
+<span class="f">print</span>(<span class="s">"y = {y}"</span>)                    <span class="c"># y = 0.97561  (= 40/41)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>y = 0.97561</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>

@@ -81,16 +81,16 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code><span class="f">process</span>(p) := p + <span class="n">0.05</span>*<span class="f">randn</span>()                       <span class="c"># process_fn injects its</span>
-                                                        <span class="c"># own noise, like monte_carlo</span>
-<span class="f">likelihood</span>(p, z) := <span class="f">exp</span>(-(p[<span class="n">0</span>]-z[<span class="n">0</span>])^<span class="n">2</span> / (<span class="n">2</span>*<span class="n">0.25</span>))    <span class="c"># Gaussian likelihood, sigma=0.5</span>
+<div class="example"><pre class="hl"><code><span class="f">process</span>(p) := p + <span class="n">0.05</span>*<span class="f">randn</span>()                       <span class="c"># process_fn injects its</span>
+                                                        <span class="c"># own noise, like monte_carlo</span>
+<span class="f">likelihood</span>(p, z) := <span class="f">exp</span>(-(p[<span class="n">0</span>]-z[<span class="n">0</span>])^<span class="n">2</span> / (<span class="n">2</span>*<span class="n">0.25</span>))    <span class="c"># Gaussian likelihood, sigma=0.5</span>
 
-pf = <span class="f">particle_filter_init</span>([<span class="n">0</span>], <span class="n">200</span>, <span class="a">spread</span>=<span class="n">2.0</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># 200 particles around x0=0</span>
+pf = <span class="f">particle_filter_init</span>([<span class="n">0</span>], <span class="n">200</span>, <span class="a">spread</span>=<span class="n">2.0</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># 200 particles around x0=0</span>
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">10</span>
     pf = pf.<span class="f">predict</span>(<span class="s">"process"</span>)
-    pf = pf.<span class="f">update</span>(<span class="s">"likelihood"</span>, [<span class="n">2</span>])    <span class="c"># repeatedly measuring z=2</span>
+    pf = pf.<span class="f">update</span>(<span class="s">"likelihood"</span>, [<span class="n">2</span>])    <span class="c"># repeatedly measuring z=2</span>
 <span class="k">end</span> <span class="k">for</span>
-est = pf.<span class="f">estimate</span>()   <span class="c"># weighted-mean point estimate, converges toward 2</span>
+est = pf.<span class="f">estimate</span>()   <span class="c"># weighted-mean point estimate, converges toward 2</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <div class="example hasout"><pre class="hl"><code>truth = <span class="f">zeros</span>(<span class="n">60</span>)
@@ -100,7 +100,7 @@ meas = <span class="f">zeros</span>(<span class="n">60</span>)
     meas[t] = truth[t] + <span class="f">randn</span>() * <span class="n">2</span>
 <span class="k">end</span> <span class="k">for</span>
 
-F = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)     <span class="c"># column-major: rows are [1, 1] and [0, 1]</span>
+F = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)     <span class="c"># column-major: rows are [1, 1] and [0, 1]</span>
 Q = [<span class="n">0.01</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.01</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)
 H = [<span class="n">1</span>, <span class="n">0</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">2</span>)
 R = [<span class="n">4</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)

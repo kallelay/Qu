@@ -83,16 +83,16 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>bits = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>]
-syms = <span class="f">qam_modulate</span>(bits, <span class="n">16</span>)             <span class="c"># 2 symbols on the odd-integer grid</span>
-<span class="f">print</span>(<span class="f">qam_demodulate</span>(syms, <span class="n">16</span>))           <span class="c"># back to the same 8 bits</span>
+syms = <span class="f">qam_modulate</span>(bits, <span class="n">16</span>)             <span class="c"># 2 symbols on the odd-integer grid</span>
+<span class="f">print</span>(<span class="f">qam_demodulate</span>(syms, <span class="n">16</span>))           <span class="c"># back to the same 8 bits</span>
 
-<span class="f">print</span>(<span class="f">hamming74_encode</span>([<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]))     <span class="c"># [0, 1, 1, 0, 0, 1, 1]</span>
-r = <span class="f">hamming74_decode</span>([<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>])   <span class="c"># bit 5 flipped in transit</span>
+<span class="f">print</span>(<span class="f">hamming74_encode</span>([<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]))     <span class="c"># [0, 1, 1, 0, 0, 1, 1]</span>
+r = <span class="f">hamming74_decode</span>([<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>])   <span class="c"># bit 5 flipped in transit</span>
 <span class="f">print</span>(<span class="s">"{r.data} corrected={r.corrected} at {r.positions}"</span>)
 
 m = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>]
-<span class="f">print</span>(<span class="f">crc</span>(m, <span class="n">11</span>))                         <span class="c"># [0, 0, 1] -- x^3 + x + 1</span>
-<span class="f">print</span>(<span class="f">crc_check</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>], <span class="n">11</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">crc</span>(m, <span class="n">11</span>))                         <span class="c"># [0, 0, 1] -- x^3 + x + 1</span>
+<span class="f">print</span>(<span class="f">crc_check</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>], <span class="n">11</span>))   <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 1, 1, 0, 1, 0, 0, 1]
 [0, 1, 1, 0, 0, 1, 1]

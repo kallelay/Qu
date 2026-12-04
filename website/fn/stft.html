@@ -83,7 +83,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>  sig = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">1023</span>) / <span class="n">1000</span>)   <span class="c"># 1024 samples: enough for several frames</span>
+<div class="example"><pre class="hl"><code>  sig = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">1023</span>) / <span class="n">1000</span>)   <span class="c"># 1024 samples: enough for several frames</span>
   S = <span class="f">stft</span>(sig, <span class="n">256</span>, <span class="n">128</span>)
   spectrogram = <span class="f">abs</span>(S)
 </code></pre>
@@ -98,7 +98,7 @@ rt_env = <span class="f">envelope</span>(rt_x)
 <span class="f">print</span>(<span class="s">"envelope range: {round(min(rt_env), 3)} to {round(max(rt_env), 3)}"</span>)
 
 rt_X = <span class="f">fftshift</span>(<span class="f">fft</span>(rt_x))
-rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
+rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
 <span class="f">print</span>(<span class="s">"strongest negative frequency: {rt_f[argmax(abs(rt_X[0:511]))]} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>round trip error: 0

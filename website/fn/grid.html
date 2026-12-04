@@ -158,7 +158,7 @@ grid off
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">50</span>)
 <span class="f">plot</span>(t, <span class="f">sin</span>(t))
 grid off
-<span class="f">grid</span>()   <span class="c"># no-op -- gridlines stay off, not re-enabled</span>
+<span class="f">grid</span>()   <span class="c"># no-op -- gridlines stay off, not re-enabled</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 7 (50 points)</pre></div></div>
 <p>These figure/axes calls are meant to be composed, not used one at a time, so here is a single panel exercising most of the row above: it renames the tick positions to words instead of numbers on both axes, swaps the figure's font and background, turns on the (currently non-drawing) colormap/colorbar pair, and explicitly restates grid/box/scale even though they are already at their defaults, to show that calling them is always safe. Run it and look at the labels — <code>"start"</code>/<code>"mid"</code>/<code>"end"</code> and <code>"low"</code>/<code>"zero"</code>/<code>"high"</code> should sit exactly where <code>0, 0.5, 1</code> and <code>-1, 0, 1</code> used to, against a warm off-white page instead of pure white:</p>

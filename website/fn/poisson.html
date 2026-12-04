@@ -78,19 +78,19 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = poisson(lambda, [rows], [cols], [seed=])</code></td><td><div class="ioitem"><code>lambda</code> <span class="iotype">number</span><span class="iodesc"><code>lambda</code> (a positive number) is the rate, which is also the mean and the variance of the result.</span></div>
 <div class="ioitem"><code>rows</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc"><code>rows</code> and <code>cols</code> (numbers, optional) give the shape of the draw, one number for a vector and two for a matrix.</span></div>
-<div class="ioitem"><code>cols</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc"><code>rows</code> and <code>cols</code> (numbers, optional) give the shape of the draw, one number for a vector and two for a matrix.</span></div>
+<div class="ioitem"><code>cols</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc">as for <code>rows</code> above</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">number, optional</span><span class="iodesc"><code>seed=</code> (number, optional) makes the draw repeatable.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number, vector, or matrix</span></div>
 </td><td>Returns a number, vector, or <code>(rows, cols)</code> matrix of non-negative integers.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>u = <span class="f">uniform</span>(<span class="n">10</span>, <span class="n">20</span>, <span class="n">5</span>)          <span class="c"># 5 draws, continuous uniform on [10, 20)</span>
-g = <span class="f">normal</span>(<span class="n">5</span>, <span class="n">2</span>, <span class="n">1000</span>, <span class="a">seed</span>=<span class="n">1</span>)  <span class="c"># 1000 draws, mean 5, std 2 — randn is mu=0/sigma=1</span>
-d = <span class="f">randi</span>(<span class="n">1</span>, <span class="n">6</span>, <span class="n">10</span>)             <span class="c"># 10 dice rolls, inclusive both ends</span>
-k = <span class="f">poisson</span>(<span class="n">4</span>, <span class="n">500</span>)             <span class="c"># 500 draws from Poisson(lambda=4)</span>
-t = <span class="f">exponential</span>(<span class="n">2</span>, <span class="n">500</span>)         <span class="c"># 500 draws, rate=2 (mean = 1/rate = 0.5)</span>
-b = <span class="f">binomial</span>(<span class="n">20</span>, <span class="n">0.3</span>, <span class="n">500</span>)      <span class="c"># 500 draws, 20 trials at p=0.3 each</span>
+<div class="example"><pre class="hl"><code>u = <span class="f">uniform</span>(<span class="n">10</span>, <span class="n">20</span>, <span class="n">5</span>)          <span class="c"># 5 draws, continuous uniform on [10, 20)</span>
+g = <span class="f">normal</span>(<span class="n">5</span>, <span class="n">2</span>, <span class="n">1000</span>, <span class="a">seed</span>=<span class="n">1</span>)  <span class="c"># 1000 draws, mean 5, std 2 — randn is mu=0/sigma=1</span>
+d = <span class="f">randi</span>(<span class="n">1</span>, <span class="n">6</span>, <span class="n">10</span>)             <span class="c"># 10 dice rolls, inclusive both ends</span>
+k = <span class="f">poisson</span>(<span class="n">4</span>, <span class="n">500</span>)             <span class="c"># 500 draws from Poisson(lambda=4)</span>
+t = <span class="f">exponential</span>(<span class="n">2</span>, <span class="n">500</span>)         <span class="c"># 500 draws, rate=2 (mean = 1/rate = 0.5)</span>
+b = <span class="f">binomial</span>(<span class="n">20</span>, <span class="n">0.3</span>, <span class="n">500</span>)      <span class="c"># 500 draws, 20 trials at p=0.3 each</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = parse_as(s, template, [must_match=])</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code> and <code>template</code> are <code>Str</code>s.</span></div>
-<div class="ioitem"><code>template</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code> and <code>template</code> are <code>Str</code>s.</span></div>
+<div class="ioitem"><code>template</code> <span class="iotype">Str</span><span class="iodesc">as for <code>s</code> above</span></div>
 <div class="ioitem"><code>must_match</code> <span class="iotype">bool, optional</span><span class="iodesc">Optional named <code>must_match</code> (<code>bool</code>, default <code>false</code>) raises an error naming the missing part of the shape instead of returning <code>none</code> — see the limit noted below.</span></div>
 </td><td><div class="ioitem"><code>must_match</code> <span class="iotype">bool</span><span class="iodesc">default <code>false</code></span></div>
 </td><td>Returns the extracted value (a <code>number</code>, <code>Str</code>, or a <code>List</code>/tuple of them when <code>template</code> has more than one placeholder), or <code>none</code> if the line doesn't have the shape described — never numbers pulled from a different sentence. Optional named <code>must_match</code> (<code>bool</code>, default <code>false</code>) raises an error naming the missing part of the shape instead of returning <code>none</code> — see the limit noted below.</td></tr>
@@ -89,15 +89,15 @@
 <span class="k">catch</span> e
     <span class="f">print</span>(e.message)
 <span class="k">end</span> <span class="k">try</span>
-<span class="c"># scan: `%d hello world` did not match `12 goodbye world` -- expected ` hello world` after %d</span>
+<span class="c"># scan: `%d hello world` did not match `12 goodbye world` -- expected ` hello world` after %d</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>scan: `%d hello world` did not match `12 goodbye world` -- expected ` hello world` after %d</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <div class="example hasout"><pre class="hl"><code>n = <span class="f">parse_as</span>(<span class="s">"hello world 12"</span>, <span class="s">"hello world %d"</span>)
-<span class="f">print</span>(n)                          <span class="c"># 12</span>
+<span class="f">print</span>(n)                          <span class="c"># 12</span>
 reading = <span class="f">scan</span>(<span class="s">"temp = 98.6 F"</span>, <span class="s">"temp = %f %s"</span>)
-<span class="f">print</span>(reading)                    <span class="c"># (98.6, "F")</span>
-<span class="f">print</span>(<span class="f">format</span>(<span class="n">1234.5</span>, <span class="s">"#,##0.0"</span>))  <span class="c"># "1,234.5"</span>
-<span class="f">print</span>(<span class="f">format</span>(<span class="n">0.256</span>, <span class="s">"0.0%"</span>))      <span class="c"># "25.6%"</span>
+<span class="f">print</span>(reading)                    <span class="c"># (98.6, "F")</span>
+<span class="f">print</span>(<span class="f">format</span>(<span class="n">1234.5</span>, <span class="s">"#,##0.0"</span>))  <span class="c"># "1,234.5"</span>
+<span class="f">print</span>(<span class="f">format</span>(<span class="n">0.256</span>, <span class="s">"0.0%"</span>))      <span class="c"># "25.6%"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>12
 (98.6, "F")

@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = unpack(bytes, spec, [endian="little"])</code></td><td><div class="ioitem"><code>bytes</code> <span class="iotype">&mdash;</span><span class="iodesc">The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list.</span></div>
-<div class="ioitem"><code>spec</code> <span class="iotype">&mdash;</span><span class="iodesc">The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list.</span></div>
+<div class="ioitem"><code>spec</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>bytes</code> above</span></div>
 <div class="ioitem"><code>endian</code> <span class="iotype">optional (default <code>"little"</code>)</span><span class="iodesc"><code>unpack([0, 1, 255, 254], "i16,i16", endian="big")</code> is <code>[1, -2]</code>.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector or number</span></div>
 </td><td>Returns a vector of numbers, one per field. A buffer shorter than the spec needs is an error. <code>unpack([0xAA, 0x10, 0x00, 0x00, 0x00, 0xC0, 0x3F], "u8,u16,f32")</code> is <code>[170, 16, 1.5]</code>; <code>unpack([0, 1, 255, 254], "i16,i16", endian="big")</code> is <code>[1, -2]</code>.</td></tr>

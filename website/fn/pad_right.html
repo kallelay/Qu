@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = pad_right(s, width, [fill=" "])</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc">Returns a <code>Str</code> of at least <code>width</code> characters — <code>s</code> unchanged when it is already that long.</span></div>
-<div class="ioitem"><code>width</code> <span class="iotype">Str</span><span class="iodesc">Returns a <code>Str</code> of at least <code>width</code> characters — <code>s</code> unchanged when it is already that long.</span></div>
+<div class="ioitem"><code>width</code> <span class="iotype">Str</span><span class="iodesc">as for <code>s</code> above</span></div>
 <div class="ioitem"><code>fill</code> <span class="iotype">optional (default <code>" "</code>)</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Str</span></div>
 </td><td>Returns a <code>Str</code> of at least <code>width</code> characters — <code>s</code> unchanged when it is already that long.</td></tr>
@@ -85,21 +85,21 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"Hello, Qu World!"</span>
-<span class="f">print</span>(<span class="f">mid</span>(s, <span class="n">7</span>, <span class="n">2</span>))          <span class="c"># "Qu"</span>
-<span class="f">print</span>(<span class="f">left</span>(s, <span class="n">5</span>))            <span class="c"># "Hello"</span>
-<span class="f">print</span>(<span class="f">right</span>(s, <span class="n">6</span>))           <span class="c"># "World!"</span>
-<span class="f">print</span>(<span class="f">reverse</span>(<span class="s">"abc"</span>))        <span class="c"># "cba"</span>
-<span class="f">print</span>(<span class="f">lower</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
-<span class="f">print</span>(<span class="f">ucase</span>(<span class="s">"shout"</span>))        <span class="c"># "SHOUT"</span>
-<span class="f">print</span>(<span class="f">lcase</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
-<span class="f">print</span>(<span class="f">toupper</span>(<span class="s">"mix"</span>))        <span class="c"># "MIX"</span>
-<span class="f">print</span>(<span class="f">tolower</span>(<span class="s">"MIX"</span>))        <span class="c"># "mix"</span>
-<span class="f">print</span>(<span class="f">capitalize</span>(<span class="s">"ada lovelace"</span>))  <span class="c"># "Ada lovelace"</span>
-<span class="f">print</span>(<span class="f">ltrim</span>(<span class="s">"   padded"</span>))    <span class="c"># "padded"</span>
-<span class="f">print</span>(<span class="f">rtrim</span>(<span class="s">"padded   "</span>) + <span class="s">"|"</span>)   <span class="c"># "padded|"</span>
-<span class="f">print</span>(<span class="f">pad_right</span>(<span class="s">"ab"</span>, <span class="n">5</span>, <span class="s">"."</span>))    <span class="c"># "ab..."</span>
-<span class="f">print</span>(<span class="f">compare</span>(<span class="s">"apple"</span>, <span class="s">"banana"</span>)) <span class="c"># -1</span>
-<span class="f">print</span>(<span class="f">asc</span>(<span class="s">"A"</span>))              <span class="c"># 65</span>
+<span class="f">print</span>(<span class="f">mid</span>(s, <span class="n">7</span>, <span class="n">2</span>))          <span class="c"># "Qu"</span>
+<span class="f">print</span>(<span class="f">left</span>(s, <span class="n">5</span>))            <span class="c"># "Hello"</span>
+<span class="f">print</span>(<span class="f">right</span>(s, <span class="n">6</span>))           <span class="c"># "World!"</span>
+<span class="f">print</span>(<span class="f">reverse</span>(<span class="s">"abc"</span>))        <span class="c"># "cba"</span>
+<span class="f">print</span>(<span class="f">lower</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
+<span class="f">print</span>(<span class="f">ucase</span>(<span class="s">"shout"</span>))        <span class="c"># "SHOUT"</span>
+<span class="f">print</span>(<span class="f">lcase</span>(<span class="s">"SHOUT"</span>))        <span class="c"># "shout"</span>
+<span class="f">print</span>(<span class="f">toupper</span>(<span class="s">"mix"</span>))        <span class="c"># "MIX"</span>
+<span class="f">print</span>(<span class="f">tolower</span>(<span class="s">"MIX"</span>))        <span class="c"># "mix"</span>
+<span class="f">print</span>(<span class="f">capitalize</span>(<span class="s">"ada lovelace"</span>))  <span class="c"># "Ada lovelace"</span>
+<span class="f">print</span>(<span class="f">ltrim</span>(<span class="s">"   padded"</span>))    <span class="c"># "padded"</span>
+<span class="f">print</span>(<span class="f">rtrim</span>(<span class="s">"padded   "</span>) + <span class="s">"|"</span>)   <span class="c"># "padded|"</span>
+<span class="f">print</span>(<span class="f">pad_right</span>(<span class="s">"ab"</span>, <span class="n">5</span>, <span class="s">"."</span>))    <span class="c"># "ab..."</span>
+<span class="f">print</span>(<span class="f">compare</span>(<span class="s">"apple"</span>, <span class="s">"banana"</span>)) <span class="c"># -1</span>
+<span class="f">print</span>(<span class="f">asc</span>(<span class="s">"A"</span>))              <span class="c"># 65</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Qu
 Hello

@@ -86,7 +86,7 @@
 <span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#ff0000"</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)
@@ -173,7 +173,7 @@ true</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" view
 <span class="f">figure_size</span>(<span class="n">200</span>, <span class="n">150</span>, <span class="a">unit</span> = <span class="s">"mm"</span>)
 <span class="f">polygon</span>([<span class="n">2.0</span>, <span class="n">3.0</span>, <span class="n">3.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#0000ff"</span>, <span class="a">alpha</span> = <span class="n">1.0</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
+<span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: fonts render using whatever is installed on the viewer's machine (none are embedded) -- pass embed_fonts=true (fontfamily preset only) or export .tikz for guaranteed appearance
@@ -243,9 +243,9 @@ true</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" view
 <polygon points="1324.65,1363.88 1882.35,1363.88 1882.35,145.58" fill="#0000ff" stroke="none" stroke-width="1.40" opacity="1"/>
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
-<span class="c"># circle below comes out round. Without it the figure would render an</span>
-<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># A square canvas, so that equal ranges really are equal scales and the</span>
+<span class="c"># circle below comes out round. Without it the figure would render an</span>
+<span class="c"># ellipse while the paragraph above it explained how to avoid one.</span>
 <span class="f">figure_size</span>(<span class="n">560</span>, <span class="n">560</span>)
 <span class="f">xlim</span>(-<span class="n">2</span>, <span class="n">2</span>)
 <span class="f">ylim</span>(-<span class="n">2</span>, <span class="n">2</span>)

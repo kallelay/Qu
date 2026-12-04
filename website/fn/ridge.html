@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = ridge(X, y, alpha)</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix, vector, or number</span><span class="iodesc">Tikhonov-regularized (L2) least squares on an <code>N</code>-row, <code>D</code>-column feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code>, with regularization strength <code>alpha</code> (a non-negative number.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">matrix, vector, or number</span><span class="iodesc">Tikhonov-regularized (L2) least squares on an <code>N</code>-row, <code>D</code>-column feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code>, with regularization strength <code>alpha</code> (a non-negative number.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">matrix, vector, or number</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>alpha</code> <span class="iotype">&mdash;</span><span class="iodesc">plain OLS at <code>alpha = 0</code>).</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
 </td><td>Returns only the length-<code>D</code> coefficient vector, with <strong>no intercept term</strong>.</td></tr>
@@ -88,7 +88,7 @@
 beta = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
 y    = X * beta + <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">120</span>, <span class="a">seed</span> = <span class="n">4</span>)
 c = <span class="f">ridge</span>(X, y, <span class="n">0.5</span>)
-<span class="f">print</span>(<span class="s">"ridge coef: {round(c, 3)}"</span>)   <span class="c"># close to [2.0, -1.0, 0.5]</span>
+<span class="f">print</span>(<span class="s">"ridge coef: {round(c, 3)}"</span>)   <span class="c"># close to [2.0, -1.0, 0.5]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>ridge coef: [1.993, -1.002, 0.496]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 </main>

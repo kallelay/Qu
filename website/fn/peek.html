@@ -87,10 +87,10 @@
 f.<span class="f">push</span>(<span class="n">1</span>)
 f.<span class="f">push</span>(<span class="n">2</span>)
 f.<span class="f">push</span>(<span class="n">3</span>)
-f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"># evicts 1 -- buffer is now [2, 3, 4]</span>
-<span class="f">print</span>(<span class="f">peek</span>(f))       <span class="c"># 2 -- oldest element, still there</span>
-<span class="f">print</span>(f.<span class="f">pop</span>())      <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">len</span>(f))        <span class="c"># 2</span>
+f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"># evicts 1 -- buffer is now [2, 3, 4]</span>
+<span class="f">print</span>(<span class="f">peek</span>(f))       <span class="c"># 2 -- oldest element, still there</span>
+<span class="f">print</span>(f.<span class="f">pop</span>())      <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">len</span>(f))        <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 2

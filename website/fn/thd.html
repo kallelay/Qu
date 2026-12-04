@@ -93,20 +93,20 @@ soft = <span class="f">distort</span>(pure, <span class="s">"soft"</span>, <span
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">1000</span>
 n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">1023</span>
 t = n / fs
-f0 = <span class="n">99</span> * fs / <span class="n">1024</span>          <span class="c"># exactly 99 cycles in the record -- coherent sampling</span>
+f0 = <span class="n">99</span> * fs / <span class="n">1024</span>          <span class="c"># exactly 99 cycles in the record -- coherent sampling</span>
 clean = <span class="f">sin</span>(<span class="n">2</span>*pi*f0*t)
 x = clean + <span class="n">0.01</span> * <span class="f">sin</span>(<span class="n">2</span>*pi*<span class="n">3</span>*f0*t) + <span class="n">0.001</span> * <span class="f">randn</span>(<span class="n">1024</span>, <span class="a">seed</span>=<span class="n">3</span>)
 
-r = <span class="f">sinad</span>(x)     <span class="c"># full breakdown: r.sinad, r.enob, r.snr, r.thd, r.sfdr</span>
+r = <span class="f">sinad</span>(x)     <span class="c"># full breakdown: r.sinad, r.enob, r.snr, r.thd, r.sfdr</span>
 <span class="f">print</span>(<span class="s">"THD  = {thd(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"SNR  = {snr(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"SINAD = {r.sinad} dB, ENOB = {r.enob} bits, SFDR = {sfdr(x)} dB"</span>)
 <span class="f">print</span>(<span class="s">"ENOB (from thd/sinad breakdown) = {enob(x)} bits"</span>)
 
-<span class="c"># closed-form estimates: what an ideal N-bit converter would show for a</span>
-<span class="c"># signal of a given crest factor, no record needed -- the number sinad(x)</span>
-<span class="c"># above is checked against. Signature is (bits, crest_factor).</span>
-est_sinad = <span class="f">sinad_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))    <span class="c"># 12-bit ADC, sine-wave crest factor</span>
+<span class="c"># closed-form estimates: what an ideal N-bit converter would show for a</span>
+<span class="c"># signal of a given crest factor, no record needed -- the number sinad(x)</span>
+<span class="c"># above is checked against. Signature is (bits, crest_factor).</span>
+est_sinad = <span class="f">sinad_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))    <span class="c"># 12-bit ADC, sine-wave crest factor</span>
 est_enob  = <span class="f">enob_estimate</span>(<span class="n">12</span>, <span class="f">sqrt</span>(<span class="n">2</span>))
 <span class="f">print</span>(<span class="s">"ideal 12-bit ADC: SINAD = {est_sinad} dB, ENOB = {est_enob} bits"</span>)
 </code></pre>

@@ -88,17 +88,17 @@
 <span class="f">close</span>(f)
 
 g = <span class="f">fopen</span>(<span class="s">"greeting.txt"</span>, <span class="s">"r"</span>)
-first       = <span class="f">read_char</span>(g)         <span class="c"># "H"</span>
-peeked      = <span class="f">peek_char</span>(g)         <span class="c"># "e" -- cursor not moved</span>
-next        = <span class="f">read_char</span>(g)         <span class="c"># "e" again, same char peeked returned</span>
-chunk       = <span class="f">read_chars</span>(g, <span class="n">3</span>)     <span class="c"># "llo"</span>
-next_byte   = <span class="f">peek_byte</span>(g)         <span class="c"># 44, the byte for ',' -- still not consumed</span>
-before_comma = <span class="f">read_until</span>(g, <span class="s">","</span>)  <span class="c"># "" -- the comma was right there, now consumed</span>
-w_byte      = <span class="f">read_byte</span>(g)         <span class="c"># 87, the byte for 'W'</span>
-rest        = <span class="f">read_all</span>(g)          <span class="c"># "orld"</span>
+first       = <span class="f">read_char</span>(g)         <span class="c"># "H"</span>
+peeked      = <span class="f">peek_char</span>(g)         <span class="c"># "e" -- cursor not moved</span>
+next        = <span class="f">read_char</span>(g)         <span class="c"># "e" again, same char peeked returned</span>
+chunk       = <span class="f">read_chars</span>(g, <span class="n">3</span>)     <span class="c"># "llo"</span>
+next_byte   = <span class="f">peek_byte</span>(g)         <span class="c"># 44, the byte for ',' -- still not consumed</span>
+before_comma = <span class="f">read_until</span>(g, <span class="s">","</span>)  <span class="c"># "" -- the comma was right there, now consumed</span>
+w_byte      = <span class="f">read_byte</span>(g)         <span class="c"># 87, the byte for 'W'</span>
+rest        = <span class="f">read_all</span>(g)          <span class="c"># "orld"</span>
 <span class="f">close</span>(g)
 <span class="f">print</span>(<span class="s">"{first}{next}{chunk} peeked={peeked} next_byte={next_byte} before_comma=\"{before_comma}\" w_byte={w_byte} rest={rest}"</span>)
-<span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
+<span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <h2>How it works</h2>

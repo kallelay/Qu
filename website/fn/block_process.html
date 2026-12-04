@@ -85,7 +85,7 @@
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>s     = <span class="f">signal</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">7</span> .* ((<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)), <span class="n">1000</span>)
 level = <span class="f">block_process</span>(s, (b) := <span class="f">rms</span>(b), <span class="a">block</span> = <span class="n">250</span>)
-<span class="f">print</span>(<span class="s">"{length(level)} blocks at {level.Fs} Hz"</span>)   <span class="c"># 4 blocks at 4 Hz</span>
+<span class="f">print</span>(<span class="s">"{length(level)} blocks at {level.Fs} Hz"</span>)   <span class="c"># 4 blocks at 4 Hz</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>4 blocks at 4 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>

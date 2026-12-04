@@ -99,7 +99,7 @@
 img = <span class="f">image_from_matrix</span>(m)
 mask = <span class="f">threshold</span>(img, <span class="n">128</span>)
 <span class="f">imshow</span>(mask)
-<span class="f">print</span>(mask.width, mask.height)   <span class="c"># 2 2</span>
+<span class="f">print</span>(mask.width, mask.height)   <span class="c"># 2 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2 2</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -119,7 +119,7 @@ mask = <span class="f">threshold</span>(img, <span class="n">128</span>)
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
 <div class="example hasout"><pre class="hl"><code>sig = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>, <span class="n">8</span>], <span class="n">100</span>)
-<span class="f">print</span>(<span class="f">threshold</span>(sig, <span class="n">4</span>))   <span class="c"># signal(Fs=100) [0, 1, 0, 1]</span>
+<span class="f">print</span>(<span class="f">threshold</span>(sig, <span class="n">4</span>))   <span class="c"># signal(Fs=100) [0, 1, 0, 1]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>signal(Fs=100) [0, 1, 0, 1]</pre></div></div>
 
@@ -135,8 +135,8 @@ mask = <span class="f">threshold</span>(img, <span class="n">128</span>)
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
 <div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">5</span>, <span class="n">10</span>, <span class="n">2</span>]
-<span class="f">print</span>(<span class="f">threshold</span>(v, <span class="n">4</span>))    <span class="c"># [F, T, T, F]</span>
-<span class="f">print</span>(<span class="f">threshold</span>(<span class="n">7</span>, <span class="n">4</span>))    <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">threshold</span>(v, <span class="n">4</span>))    <span class="c"># [F, T, T, F]</span>
+<span class="f">print</span>(<span class="f">threshold</span>(<span class="n">7</span>, <span class="n">4</span>))    <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[F, T, T, F]
 true</pre></div></div>

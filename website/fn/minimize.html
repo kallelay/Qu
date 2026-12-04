@@ -96,16 +96,16 @@ m = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class=
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>minimum at [3, -2], value 2.029121e-19</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <div class="example"><pre class="hl"><code><span class="f">bowl_grad</span>(p) := [<span class="n">2</span>*(p[<span class="n">0</span>]-<span class="n">3</span>), <span class="n">2</span>*(p[<span class="n">1</span>]+<span class="n">2</span>)]
-m2 = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>], <span class="a">grad</span>=<span class="s">"bowl_grad"</span>)   <span class="c"># same minimum, fewer</span>
-                                                    <span class="c"># evaluations per step</span>
+m2 = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>], <span class="a">grad</span>=<span class="s">"bowl_grad"</span>)   <span class="c"># same minimum, fewer</span>
+                                                    <span class="c"># evaluations per step</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
-<div class="example"><pre class="hl"><code><span class="f">wavy</span>(p) := -<span class="n">0.5</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]+<span class="n">2</span>)^<span class="n">2</span>) - <span class="n">2</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span>/<span class="n">2</span>)  <span class="c"># shallow local</span>
-                                                            <span class="c"># min at -2,</span>
-                                                            <span class="c"># deeper global</span>
-                                                            <span class="c"># min at 3</span>
-stuck = <span class="f">minimize</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>])            <span class="c"># stays at the shallow one</span>
-found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>], <span class="a">n_iter</span>=<span class="n">60</span>, <span class="a">step_size</span>=<span class="n">3</span>)  <span class="c"># finds the deep one</span>
+<div class="example"><pre class="hl"><code><span class="f">wavy</span>(p) := -<span class="n">0.5</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]+<span class="n">2</span>)^<span class="n">2</span>) - <span class="n">2</span>*<span class="f">exp</span>(-(p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span>/<span class="n">2</span>)  <span class="c"># shallow local</span>
+                                                            <span class="c"># min at -2,</span>
+                                                            <span class="c"># deeper global</span>
+                                                            <span class="c"># min at 3</span>
+stuck = <span class="f">minimize</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>])            <span class="c"># stays at the shallow one</span>
+found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<span class="n">2</span>], <span class="a">n_iter</span>=<span class="n">60</span>, <span class="a">step_size</span>=<span class="n">3</span>)  <span class="c"># finds the deep one</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

@@ -88,7 +88,7 @@ m = [<span class="n">10</span>, <span class="n">40</span>, <span class="n">250</
 gray = <span class="f">image_from_matrix</span>(m)
 <span class="f">save_image</span>(<span class="s">"/tmp/gray.bmp"</span>, gray)
 
-<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
+<span class="f">imagesc</span>(m, <span class="a">colormap</span>=<span class="s">"viridis"</span>)          <span class="c"># false-color view of the same matrix</span>
 
 big = <span class="f">resize</span>(canvas, <span class="n">80</span>, <span class="n">60</span>, <span class="a">method</span>=<span class="s">"bilinear"</span>)
 piece = <span class="f">crop</span>(big, <span class="n">10</span>, <span class="n">10</span>, <span class="n">30</span>, <span class="n">20</span>)

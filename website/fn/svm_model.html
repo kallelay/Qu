@@ -88,12 +88,12 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = svm_model(X, y, [kernel=], [C=1.0], [gamma=], [degree=3], [coef0=1])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">vector</span><span class="iodesc">Binary-classification support-vector machine by simplified SMO on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code> that must take exactly two distinct values (no one-vs-rest wrapper).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">Binary-classification support-vector machine by simplified SMO on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code> that must take exactly two distinct values (no one-vs-rest wrapper).</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>kernel</code> <span class="iotype">string, optional</span><span class="iodesc"><code>kernel = "linear"</code> fits a straight decision boundary -- fast, but blind to a relationship that isn't linearly separable.</span></div>
 <div class="ioitem"><code>C</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>C</code> (number, default 1.0) is the regularization strength.</span></div>
 <div class="ioitem"><code>gamma</code> <span class="iotype">number, optional</span><span class="iodesc"><code>gamma</code> (number) scales the <code>"rbf"</code>/<code>"poly"</code> kernels.</span></div>
 <div class="ioitem"><code>degree</code> <span class="iotype">number, optional (default <code>3</code>)</span><span class="iodesc"><code>degree</code> (integer, default 3) and <code>coef0</code> (number, default 1) apply to <code>"poly"</code>.</span></div>
-<div class="ioitem"><code>coef0</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc"><code>degree</code> (integer, default 3) and <code>coef0</code> (number, default 1) apply to <code>"poly"</code>.</span></div>
+<div class="ioitem"><code>coef0</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">as for <code>degree</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -111,12 +111,12 @@ svl = <span class="f">svm_model</span>(Xx, Yx, <span class="a">kernel</span> = <
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = svm_model(X, y, [kernel=], [C=1.0], [gamma=], [degree=3], [coef0=1])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">vector</span><span class="iodesc">Binary-classification support-vector machine by simplified SMO on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code> that must take exactly two distinct values (no one-vs-rest wrapper).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">Binary-classification support-vector machine by simplified SMO on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code> that must take exactly two distinct values (no one-vs-rest wrapper).</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>kernel</code> <span class="iotype">string, optional</span><span class="iodesc"><code>kernel = "rbf"</code> maps into an implicit, much higher-dimensional space through a Gaussian kernel scaled by <code>gamma</code>, so it can separate a boundary no straight line can.</span></div>
 <div class="ioitem"><code>C</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>C</code> (number, default 1.0) is the regularization strength.</span></div>
-<div class="ioitem"><code>gamma</code> <span class="iotype">number, optional</span><span class="iodesc"><code>kernel = "rbf"</code> maps into an implicit, much higher-dimensional space through a Gaussian kernel scaled by <code>gamma</code>, so it can separate a boundary no straight line can.</span></div>
+<div class="ioitem"><code>gamma</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>kernel</code> above</span></div>
 <div class="ioitem"><code>degree</code> <span class="iotype">number, optional (default <code>3</code>)</span><span class="iodesc"><code>degree</code> (integer, default 3) and <code>coef0</code> (number, default 1) apply to <code>"poly"</code>.</span></div>
-<div class="ioitem"><code>coef0</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc"><code>degree</code> (integer, default 3) and <code>coef0</code> (number, default 1) apply to <code>"poly"</code>.</span></div>
+<div class="ioitem"><code>coef0</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">as for <code>degree</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -134,12 +134,12 @@ svr = <span class="f">svm_model</span>(Xx, Yx, <span class="a">kernel</span> = <
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = svm_model(X, y, [kernel=], [C=1.0], [gamma=], [degree=3], [coef0=1])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">vector</span><span class="iodesc">Binary-classification support-vector machine by simplified SMO on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code> that must take exactly two distinct values (no one-vs-rest wrapper).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">Binary-classification support-vector machine by simplified SMO on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code> that must take exactly two distinct values (no one-vs-rest wrapper).</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>kernel</code> <span class="iotype">string, optional</span><span class="iodesc"><code>kernel = "poly"</code> raises the dot product to <code>degree</code> (shifted by <code>coef0</code>) -- a middle ground between <code>"linear"</code> and <code>"rbf"</code>.</span></div>
 <div class="ioitem"><code>C</code> <span class="iotype">number, optional (default <code>1.0</code>)</span><span class="iodesc"><code>C</code> (number, default 1.0) is the regularization strength.</span></div>
 <div class="ioitem"><code>gamma</code> <span class="iotype">number, optional</span><span class="iodesc"><code>gamma</code> (number) scales the <code>"rbf"</code>/<code>"poly"</code> kernels.</span></div>
-<div class="ioitem"><code>degree</code> <span class="iotype">number, optional (default <code>3</code>)</span><span class="iodesc"><code>kernel = "poly"</code> raises the dot product to <code>degree</code> (shifted by <code>coef0</code>) -- a middle ground between <code>"linear"</code> and <code>"rbf"</code>.</span></div>
-<div class="ioitem"><code>coef0</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc"><code>kernel = "poly"</code> raises the dot product to <code>degree</code> (shifted by <code>coef0</code>) -- a middle ground between <code>"linear"</code> and <code>"rbf"</code>.</span></div>
+<div class="ioitem"><code>degree</code> <span class="iotype">number, optional (default <code>3</code>)</span><span class="iodesc">as for <code>kernel</code> above</span></div>
+<div class="ioitem"><code>coef0</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">as for <code>kernel</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>

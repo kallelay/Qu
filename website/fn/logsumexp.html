@@ -86,9 +86,9 @@
 
 xs = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]
 <span class="f">print</span>(<span class="s">"hard max = {max(xs)}"</span>)
-<span class="f">print</span>(<span class="s">"logsumexp = {logsumexp(xs):.4f}"</span>)       <span class="c"># &gt;= hard max, a proven upper bound</span>
-<span class="f">print</span>(<span class="s">"smoothmax b=50 = {smoothmax(xs, 50):.4f}"</span>)  <span class="c"># -&gt; hard max as beta grows</span>
-<span class="f">print</span>(<span class="s">"softmax = {softmax(xs)}"</span>)                <span class="c"># the gradient of logsumexp</span>
+<span class="f">print</span>(<span class="s">"logsumexp = {logsumexp(xs):.4f}"</span>)       <span class="c"># &gt;= hard max, a proven upper bound</span>
+<span class="f">print</span>(<span class="s">"smoothmax b=50 = {smoothmax(xs, 50):.4f}"</span>)  <span class="c"># -&gt; hard max as beta grows</span>
+<span class="f">print</span>(<span class="s">"softmax = {softmax(xs)}"</span>)                <span class="c"># the gradient of logsumexp</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>hard max = 3
 logsumexp = 3.4402

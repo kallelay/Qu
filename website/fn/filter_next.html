@@ -86,7 +86,7 @@
 <div class="example hasout"><pre class="hl"><code>  state = <span class="f">filter_init</span>(lp)
   <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(samples) - <span class="n">1</span>
       state = <span class="f">filter_next</span>(state, samples[i])
-      <span class="f">print</span>(state.y)         <span class="c"># this sample's filtered output, right away</span>
+      <span class="f">print</span>(state.y)         <span class="c"># this sample's filtered output, right away</span>
   <span class="k">end</span> <span class="k">for</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>0
@@ -117,9 +117,9 @@
 <span class="k">end</span> <span class="k">function</span>
 
 p = <span class="f">processor</span>(<span class="s">"lp_block"</span>, <span class="a">block</span> = <span class="n">256</span>, <span class="a">state</span> = <span class="f">filter_init</span>(lp), <span class="a">rate</span> = <span class="n">1000</span>)
-y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
+y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
 
-<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
+<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>256 samples, 256 ms</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>

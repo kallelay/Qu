@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = svg.circle(cx, cy, r, [fill="#000000"], [stroke="none"], [stroke_width=1], [opacity=1])</code></td><td><div class="ioitem"><code>cx</code> <span class="iotype">&mdash;</span><span class="iodesc">A circle of radius <code>r</code> centred on (<code>cx</code>, <code>cy</code>).</span></div>
-<div class="ioitem"><code>cy</code> <span class="iotype">&mdash;</span><span class="iodesc">A circle of radius <code>r</code> centred on (<code>cx</code>, <code>cy</code>).</span></div>
+<div class="ioitem"><code>cy</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>cx</code> above</span></div>
 <div class="ioitem"><code>r</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>r</code> must be 0 or more.</span></div>
 <div class="ioitem"><code>fill</code> <span class="iotype">optional (default <code>"#000000"</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>stroke</code> <span class="iotype">optional (default <code>"none"</code>)</span><span class="iogap">not documented yet</span></div>
@@ -100,10 +100,10 @@ shapes = [
 <span class="f">save_svg</span>(<span class="s">"drawing.svg"</span>, shapes, <span class="a">width</span> = <span class="n">320</span>, <span class="a">height</span> = <span class="n">180</span>)
 
 doc = <span class="f">load_svg</span>(<span class="s">"drawing.svg"</span>)
-<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
-<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
+<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
+<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>320
 5

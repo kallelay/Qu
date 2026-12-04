@@ -81,7 +81,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>path = <span class="f">tmp_file</span>()                 <span class="c"># a scratch file, so this runs as written</span>
+<div class="example hasout"><pre class="hl"><code>path = <span class="f">tmp_file</span>()                 <span class="c"># a scratch file, so this runs as written</span>
 <span class="f">write_text</span>(path, <span class="s">"name,score\na,1\nb,4\nc,9\n"</span>)
 txt = <span class="f">read_all_text</span>(path)
 <span class="f">print</span>(<span class="s">"chars: {len(txt)}"</span>)
@@ -91,7 +91,7 @@ txt = <span class="f">read_all_text</span>(path)
 <span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#ff0000"</span>)
 <span class="f">savefig</span>(tmp_svg)
-<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
   note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)

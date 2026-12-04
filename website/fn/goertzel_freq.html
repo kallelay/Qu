@@ -85,8 +85,8 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example"><pre class="hl"><code>  fs = <span class="n">8000</span>
-  tone_hz = <span class="n">941</span>                  <span class="c"># one DTMF tone</span>
-  samples = <span class="f">sin</span>(<span class="n">2</span> * pi * tone_hz * (<span class="n">0</span> <span class="k">to</span> <span class="n">799</span>) / fs)   <span class="c"># 0.1 s of the tone</span>
+  tone_hz = <span class="n">941</span>                  <span class="c"># one DTMF tone</span>
+  samples = <span class="f">sin</span>(<span class="n">2</span> * pi * tone_hz * (<span class="n">0</span> <span class="k">to</span> <span class="n">799</span>) / fs)   <span class="c"># 0.1 s of the tone</span>
   strength = <span class="f">abs</span>(<span class="f">goertzel_freq</span>(samples, fs, tone_hz))
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
@@ -99,10 +99,10 @@ X = <span class="f">fft</span>(x)
 xr = <span class="f">idft</span>(X)
 <span class="f">print</span>(<span class="s">"idft roundtrip max err: {max(abs(xr - x))}"</span>)
 
-k100 = <span class="n">100</span> * <span class="f">length</span>(x) / fs        <span class="c"># bin index equivalent to 100 Hz</span>
+k100 = <span class="n">100</span> * <span class="f">length</span>(x) / fs        <span class="c"># bin index equivalent to 100 Hz</span>
 bin100 = <span class="f">goertzel</span>(x, k100)
 <span class="f">print</span>(<span class="s">"goertzel magnitude at bin {k100}: {abs(bin100)}"</span>)
-same = <span class="f">goertzel_freq</span>(x, fs, <span class="n">100</span>)   <span class="c"># the Hz-parameterized convenience form</span>
+same = <span class="f">goertzel_freq</span>(x, fs, <span class="n">100</span>)   <span class="c"># the Hz-parameterized convenience form</span>
 <span class="f">print</span>(<span class="s">"goertzel_freq agrees: {abs(same - bin100) &lt; 1e-9}"</span>)
 
 half = <span class="f">rfft</span>(x)

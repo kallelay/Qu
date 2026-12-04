@@ -266,8 +266,8 @@ qu editors uninstall              # remove exactly what install wrote
 <ul>
 <li><strong></strong><code>--max-time &lt;seconds&gt;</code><strong> and </strong><code>--max-memory &lt;MB&gt;</code><strong> — hard resource caps. Exceeding either one kills the process outright (not a graceful stop — the script's own output up to that point is discarded, same as any other hard timeout/OOM kill) with a message naming which limit was hit and the actual measured value:</strong></li>
 </ul>
-<pre><code><span class="e">  qu: killed: exceeded --max-time 30s (ran 30.4s)</span>
-<span class="e">  qu: killed: exceeded --max-memory 512MB (used ~520MB)</span>
+<pre><code><span class="e">  qu: killed: exceeded --max-time 30s (ran 30.4s)</span>
+<span class="e">  qu: killed: exceeded --max-memory 512MB (used ~520MB)</span>
 </code></pre>
 <p>Enforcement is a background thread polling wall-clock time and process memory every 25ms, not a hard allocator-level ceiling or a cooperative check inside the interpreter's own loop — chosen specifically because it also catches a single slow *native* operation (a huge matrix op, say), not just a runaway Qu-level loop. That polling interval is the real precision bound: a run can overshoot either limit by up to ~25ms (and, for memory, by however much one single large allocation adds between two polls) before getting killed.</p>
 <ul>
@@ -290,11 +290,11 @@ qu editors uninstall              # remove exactly what install wrote
     data = <span class="f">read_csv</span>(path, <span class="a">headers</span>=<span class="k">true</span>)
     result = data.<span class="f">sort_by</span>(<span class="s">"value"</span>)
     <span class="f">profiling_mode</span>(<span class="k">false</span>)
-    <span class="f">print</span>(<span class="f">profile_stats</span>())     <span class="c"># a real Table: function / calls / seconds</span>
+    <span class="f">print</span>(<span class="f">profile_stats</span>())     <span class="c"># a real Table: function / calls / seconds</span>
 
     <span class="f">sandbox_mode</span>(<span class="k">true</span>)
     <span class="k">try</span>
-        <span class="f">touch</span>(<span class="s">"audit.log"</span>)     <span class="c"># denied -- sandboxed for this section only</span>
+        <span class="f">touch</span>(<span class="s">"audit.log"</span>)     <span class="c"># denied -- sandboxed for this section only</span>
     <span class="k">catch</span> err
         <span class="f">print</span>(<span class="s">"blocked: {err.message}"</span>)
     <span class="k">end</span>
@@ -377,7 +377,7 @@ b = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</s
 <span class="f">print</span>(<span class="s">"a + b = {a + b}"</span>)
 <span class="f">print</span>(<span class="s">"a .* b = {a .* b}"</span>)
 
-<span class="c"># zero-based indexing -- a MATLAB user's #1 surprise</span>
+<span class="c"># zero-based indexing -- a MATLAB user's #1 surprise</span>
 <span class="f">print</span>(<span class="s">"a[0] = {a[0]}"</span>)
 
 M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
@@ -385,7 +385,7 @@ M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span
 <span class="f">print</span>(<span class="s">"M[0,1] = {M[0,1]}"</span>)
 <span class="f">print</span>(<span class="s">"M*M = {M*M}"</span>)
 
-<span class="c"># solve A*x = b for x, using left division</span>
+<span class="c"># solve A*x = b for x, using left division</span>
 A = [<span class="n">4</span>, <span class="n">7</span>; <span class="n">2</span>, <span class="n">6</span>]
 rhs = [<span class="n">1</span>; <span class="n">1</span>]
 x = A \ rhs
@@ -619,11 +619,11 @@ c1y = <span class="f">normal</span>(<span class="n">4</span>, <span class="n">0.
 
 Xc0 = <span class="f">hstack</span>(<span class="f">reshape</span>(c0x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c0y, n_per_class, <span class="n">1</span>))
 Xc1 = <span class="f">hstack</span>(<span class="f">reshape</span>(c1x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c1y, n_per_class, <span class="n">1</span>))
-Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
+Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
 
 n = <span class="n">2</span> * n_per_class
 idx = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
-y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
+y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
 
 <span class="k">function</span> <span class="f">one_hot</span>(labels, rows, k)
     m = <span class="f">zeros</span>(rows, k)
@@ -708,7 +708,7 @@ result = <span class="f">join</span>(w)
 <p><code>r"..."</code> ends at the first <code>"</code>; <code>r"""..."""</code> (new in v0.4.8) ends at the next three quotes, so it can hold quotes, braces and backslashes. So <code>parse_json(r"""[{"a":1}]""")</code> works without escaping anything. (<code>r'...'</code> is not a raw string: after a variable <code>r</code>, <code>'</code> is the transpose.) In a run of four or more quotes the closing three are the last three, as in Python, so <code>r"""say "hi""""</code> ends in a literal <code>"</code>. A string that is never closed (either form) is an error at the line and column where it opened, not a silent swallow of the rest of the file.</p>
 <h2 id="s616">Where did my script fail?</h2>
 <p>A runtime error from <code>qu run</code> names the file and line, the function it was in and every call up to the top level:</p>
-<pre><code><span class="e">qu: runtime error: cannot apply a numeric operation to string</span>
+<pre><code><span class="e">qu: runtime error: cannot apply a numeric operation to string</span>
   at nested.qu:2 in inner()
   called from nested.qu:6 in outer()
   called from nested.qu:8 (top level)

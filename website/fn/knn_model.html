@@ -87,10 +87,10 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = knn_model(X, y, k, [metric=], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>k</code> <span class="iotype">number</span><span class="iodesc"><code>kind = "regression"</code> predicts the mean of the <code>k</code> nearest neighbours' target values -- a number that can fall between any two training targets.</span></div>
-<div class="ioitem"><code>metric</code> <span class="iotype">number, optional</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
-<div class="ioitem"><code>kind</code> <span class="iotype">number, optional</span><span class="iodesc"><code>kind = "regression"</code> predicts the mean of the <code>k</code> nearest neighbours' target values -- a number that can fall between any two training targets.</span></div>
+<div class="ioitem"><code>metric</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>k</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Model</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -100,7 +100,7 @@
 yk = [<span class="n">10.0</span>, <span class="n">12.0</span>, <span class="n">30.0</span>, <span class="n">32.0</span>]
 knr = <span class="f">knn_model</span>(Xk, yk, <span class="n">2</span>, <span class="a">kind</span> = <span class="s">"regression"</span>)
 q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)
-<span class="f">print</span>(<span class="s">"knn_model regression predict(1.5): {knr.predict(q)}"</span>)   <span class="c"># mean of the 2 nearest y's</span>
+<span class="f">print</span>(<span class="s">"knn_model regression predict(1.5): {knr.predict(q)}"</span>)   <span class="c"># mean of the 2 nearest y's</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>knn_model regression predict(1.5): [21]</pre></div></div>
 
@@ -109,10 +109,10 @@ q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matri
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = knn_model(X, y, k, [metric=], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">string</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">string</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">string</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>k</code> <span class="iotype">string</span><span class="iodesc"><code>kind = "classification"</code> predicts the majority label among the <code>k</code> nearest neighbours instead -- always one of the training labels, never an average.</span></div>
-<div class="ioitem"><code>metric</code> <span class="iotype">string, optional</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
-<div class="ioitem"><code>kind</code> <span class="iotype">string, optional</span><span class="iodesc"><code>kind = "classification"</code> predicts the majority label among the <code>k</code> nearest neighbours instead -- always one of the training labels, never an average.</span></div>
+<div class="ioitem"><code>metric</code> <span class="iotype">string, optional</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">string, optional</span><span class="iodesc">as for <code>k</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Model</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -122,7 +122,7 @@ q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matri
 ykc = [<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]
 knc = <span class="f">knn_model</span>(Xkc, ykc, <span class="n">3</span>, <span class="a">kind</span> = <span class="s">"classification"</span>)
 q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">1</span>, <span class="n">1</span>)
-<span class="f">print</span>(<span class="s">"knn_model classification predict(1.5): {knc.predict(q)}"</span>)   <span class="c"># majority vote among 3 nearest labels</span>
+<span class="f">print</span>(<span class="s">"knn_model classification predict(1.5): {knc.predict(q)}"</span>)   <span class="c"># majority vote among 3 nearest labels</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>knn_model classification predict(1.5): [0]</pre></div></div>
 

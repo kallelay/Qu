@@ -152,13 +152,13 @@
 <p><code>w</code> a <code>Worker</code> handle (from <code>spawn</code>). Blocks until that worker finishes, then returns its function's return value, or re-raises whatever error the worker's body raised.</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">heavy</span>(n) := n * n
 w = <span class="f">spawn</span>(<span class="s">"heavy"</span>, <span class="n">6</span>)
-<span class="f">print</span>(<span class="f">join</span>(w))   <span class="c"># 36</span>
+<span class="f">print</span>(<span class="f">join</span>(w))   <span class="c"># 36</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>36</pre></div></div>
 <h4>Case: list</h4>
 <p><code>list</code> a <code>List</code> of strings, with an optional <code>delimiter</code> (default <code>""</code>). The unrelated collection form — concatenates every element into one string, the inverse of <code>split</code> — selected purely because the first argument isn't a <code>Worker</code> handle.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">join</span>([<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>]))        <span class="c"># "abc"</span>
-<span class="f">print</span>(<span class="f">join</span>([<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>], <span class="s">"-"</span>))   <span class="c"># "a-b-c"</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">join</span>([<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>]))        <span class="c"># "abc"</span>
+<span class="f">print</span>(<span class="f">join</span>([<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>], <span class="s">"-"</span>))   <span class="c"># "a-b-c"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>abc
 a-b-c</pre></div></div>
@@ -176,44 +176,44 @@ a-b-c</pre></div></div>
 <div class="example hasout"><pre class="hl"><code><span class="f">running_max</span>(current) := <span class="f">max</span>(current, <span class="n">7</span>)
 
 m = <span class="f">mutex</span>(<span class="n">0</span>)
-<span class="f">mutex_set</span>(m, <span class="n">3</span>)                        <span class="c"># overwrite -- no read involved</span>
-<span class="f">mutex_update</span>(m, <span class="s">"running_max"</span>)         <span class="c"># atomic read-modify-write via a user fn</span>
-<span class="f">print</span>(<span class="f">mutex_get</span>(m))                    <span class="c"># 7</span>
+<span class="f">mutex_set</span>(m, <span class="n">3</span>)                        <span class="c"># overwrite -- no read involved</span>
+<span class="f">mutex_update</span>(m, <span class="s">"running_max"</span>)         <span class="c"># atomic read-modify-write via a user fn</span>
+<span class="f">print</span>(<span class="f">mutex_get</span>(m))                    <span class="c"># 7</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>7</pre></div></div>
 <h2 id="s62">Examples</h2>
 <p>This section walks through four of the chapter's core primitives together, each in the shape you'd actually reach for it in a real script rather than the minimal one-liners in the tables above.</p>
 <p><code>spawn</code> is for offloading one genuinely expensive call onto its own OS thread so the calling script can keep doing other work (here, polling) while it runs, then collect the result with <code>join</code> once it's ready. The example spawns a function, polls <code>worker_done</code> in a tight loop until it reports completion (a real script would normally do useful work in that loop instead of spinning), then blocks on <code>join</code> to retrieve the return value:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">heavy</span>(n) := n * n
-w = <span class="f">spawn</span>(<span class="s">"heavy"</span>, <span class="n">7</span>)                  <span class="c"># runs on its own OS thread</span>
-<span class="k">while</span> <span class="k">not</span> <span class="f">worker_done</span>(w)               <span class="c"># non-blocking poll; handle stays valid</span>
+w = <span class="f">spawn</span>(<span class="s">"heavy"</span>, <span class="n">7</span>)                  <span class="c"># runs on its own OS thread</span>
+<span class="k">while</span> <span class="k">not</span> <span class="f">worker_done</span>(w)               <span class="c"># non-blocking poll; handle stays valid</span>
 <span class="k">end</span> <span class="k">while</span>
-result = <span class="f">join</span>(w)                       <span class="c"># blocks for the result (49)</span>
-<span class="f">print</span>(result)                          <span class="c"># 49</span>
+result = <span class="f">join</span>(w)                       <span class="c"># blocks for the result (49)</span>
+<span class="f">print</span>(result)                          <span class="c"># 49</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>49</pre></div></div>
 <p><code>pmap</code> is the tool for the common case of applying the same pure function to every element of a collection and wanting the results back in a vector — feature extraction over a batch of signals, a per-row transform over a dataset — without hand-writing a <code>spawn</code>/<code>join</code> loop yourself. It applies a pure function across a vector using the same share-nothing isolation <code>spawn</code> uses, composing naturally with <code>|&gt;</code>:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">extract</span>(x) := x * x
 xs = <span class="n">0</span> <span class="k">to</span> <span class="n">9</span>
-out = xs |&gt; <span class="f">pmap</span>(<span class="s">"extract"</span>)            <span class="c"># same as pmap(xs, "extract")</span>
-<span class="f">print</span>(out)                             <span class="c"># [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</span>
+out = xs |&gt; <span class="f">pmap</span>(<span class="s">"extract"</span>)            <span class="c"># same as pmap(xs, "extract")</span>
+<span class="f">print</span>(out)                             <span class="c"># [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</pre></div></div>
 <p><code>mutex</code> is for the rarer case where parallel workers genuinely need to share one piece of mutable state rather than working on independent data — a running total, a shared cache, an accumulated log — safely, without the lost-update races that reading-then-writing an ordinary shared value from multiple threads would cause. The example runs 100 loop iterations in parallel, each incrementing a shared counter through the atomic <code>mutex_add</code>, and confirms afterward that all 100 increments were actually counted with none lost to a race:</p>
 <div class="example hasout"><pre class="hl"><code>counter = <span class="f">mutex</span>(<span class="n">0</span>)
 parallel <span class="k">for</span> i <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> <span class="n">100</span>
-    <span class="f">mutex_add</span>(counter, <span class="n">1</span>)              <span class="c"># atomic; 100 in, 100 out, no lost updates</span>
+    <span class="f">mutex_add</span>(counter, <span class="n">1</span>)              <span class="c"># atomic; 100 in, 100 out, no lost updates</span>
 <span class="k">end</span> parallel
 total = <span class="f">mutex_get</span>(counter)
-<span class="f">print</span>(total)                           <span class="c"># 100</span>
+<span class="f">print</span>(total)                           <span class="c"># 100</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>100</pre></div></div>
 <p><code>channel</code> is for handing whole values from one worker to another as they become available, rather than sharing a mutable cell — the natural fit for a producer/consumer pipeline where one side generates results and another consumes them as they arrive. The example spawns a producer that sends a single value, and the main thread's <code>channel_recv</code> blocks until that value shows up:</p>
 <div class="example hasout"><pre class="hl"><code>ch = <span class="f">channel</span>()
 <span class="f">producer</span>() := <span class="f">channel_send</span>(ch, <span class="n">42</span>)
 w = <span class="f">spawn</span>(<span class="s">"producer"</span>)
-value = <span class="f">channel_recv</span>(ch)               <span class="c"># blocks until producer sends</span>
-<span class="f">print</span>(value)                           <span class="c"># 42</span>
+value = <span class="f">channel_recv</span>(ch)               <span class="c"># blocks until producer sends</span>
+<span class="f">print</span>(value)                           <span class="c"># 42</span>
 <span class="f">join</span>(w)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>42</pre></div></div>
@@ -227,12 +227,12 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 <tr><td><code>semaphore_available</code></td><td><code>semaphore_available(s)</code></td><td>Non-blocking snapshot of how many permits are free right now on semaphore handle <code>s</code>. Returns an integer — a diagnostic, not a guarantee, since it can change the instant after it's read.</td></tr>
 </table></div>
 <p>A semaphore bounds how many workers may hold a limited resource concurrently — a hardware port, a connection pool, or just an explicit concurrency cap — by handing out a fixed number of permits that <code>semaphore_acquire</code> blocks for and <code>semaphore_release</code> gives back. The example below creates a semaphore with 2 permits, takes one, and returns it, printing <code>semaphore_available</code>'s live count at each step so the acquire/release bookkeeping is visible:</p>
-<div class="example hasout"><pre class="hl"><code>s = <span class="f">semaphore</span>(<span class="n">2</span>)                       <span class="c"># 2 permits available</span>
-<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
-<span class="f">semaphore_acquire</span>(s)                   <span class="c"># take one</span>
-<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 1</span>
-<span class="f">semaphore_release</span>(s)                   <span class="c"># give it back</span>
-<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
+<div class="example hasout"><pre class="hl"><code>s = <span class="f">semaphore</span>(<span class="n">2</span>)                       <span class="c"># 2 permits available</span>
+<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
+<span class="f">semaphore_acquire</span>(s)                   <span class="c"># take one</span>
+<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 1</span>
+<span class="f">semaphore_release</span>(s)                   <span class="c"># give it back</span>
+<span class="f">print</span>(<span class="f">semaphore_available</span>(s))          <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 1
@@ -249,11 +249,11 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 </table></div>
 <p>A channel is the message-passing counterpart to <code>mutex</code>'s shared-state model: instead of workers reading and writing one shared cell, they hand whole values to each other through a blocking FIFO queue. The example below checks an empty channel with the non-blocking <code>channel_try_recv</code> (getting <code>none</code> back), sends two values, reads the queue depth with <code>channel_len</code>, then drains one value with the blocking <code>channel_recv</code> — printing the result of each step so the FIFO ordering and the empty-queue behavior are both visible:</p>
 <div class="example hasout"><pre class="hl"><code>ch = <span class="f">channel</span>()
-<span class="f">print</span>(<span class="f">channel_try_recv</span>(ch))            <span class="c"># none -- nothing queued yet</span>
+<span class="f">print</span>(<span class="f">channel_try_recv</span>(ch))            <span class="c"># none -- nothing queued yet</span>
 <span class="f">channel_send</span>(ch, <span class="n">1</span>)
 <span class="f">channel_send</span>(ch, <span class="n">2</span>)
-<span class="f">print</span>(<span class="f">channel_len</span>(ch))                 <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">channel_recv</span>(ch))                <span class="c"># 1 (FIFO)</span>
+<span class="f">print</span>(<span class="f">channel_len</span>(ch))                 <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">channel_recv</span>(ch))                <span class="c"># 1 (FIFO)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>none
 2
@@ -276,7 +276,7 @@ pool workers <span class="k">with</span> cpu=<span class="n">2</span>
 <span class="k">end</span> pool
 q = <span class="f">queue</span>()
 q.<span class="f">push</span>(<span class="s">"square"</span>, <span class="n">3</span>)
-<span class="f">print</span>(run q on workers)   <span class="c"># (9)</span>
+<span class="f">print</span>(run q on workers)   <span class="c"># (9)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(9)</pre></div></div>
 <h4>Case: anonymous</h4>
@@ -284,7 +284,7 @@ q.<span class="f">push</span>(<span class="s">"square"</span>, <span class="n">3
 <div class="example hasout"><pre class="hl"><code><span class="f">square</span>(x) := x * x
 q = <span class="f">queue</span>()
 q.<span class="f">push</span>(<span class="s">"square"</span>, <span class="n">3</span>)
-<span class="f">print</span>(run q on <span class="f">pool</span>(<span class="n">2</span>))   <span class="c"># (9)</span>
+<span class="f">print</span>(run q on <span class="f">pool</span>(<span class="n">2</span>))   <span class="c"># (9)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(9)</pre></div></div>
 <p>A named pool is worth registering when more than one <code>run</code> call — maybe across different stages of a script — should share the same fixed set of worker threads rather than each spinning up its own. The example below defines a pure function, builds a 4-worker pool named <code>workers</code>, queues five calls to it with <code>.push</code>, then drains the whole queue at once with <code>run ... on</code>, printing the resulting list of squares in submission order:</p>
@@ -299,7 +299,7 @@ q = <span class="f">queue</span>()
 <span class="k">end</span> <span class="k">for</span>
 
 results = run q on workers
-<span class="f">print</span>(results)              <span class="c"># (0, 1, 4, 9, 16)</span>
+<span class="f">print</span>(results)              <span class="c"># (0, 1, 4, 9, 16)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(0, 1, 4, 9, 16)</pre></div></div>
 <p>The anonymous form skips the <code>pool ... end pool</code> registration entirely -- handy when nothing else needs to share the same workers, since <code>pool(n)</code> can be written directly inline as the target of <code>run ... on</code>:</p>
@@ -310,8 +310,8 @@ q = <span class="f">queue</span>()
     q.<span class="f">push</span>(<span class="s">"square"</span>, i)
 <span class="k">end</span> <span class="k">for</span>
 
-results = run q on <span class="f">pool</span>(<span class="n">2</span>)  <span class="c"># 2 local cpu workers, scoped to this one call</span>
-<span class="f">print</span>(results)              <span class="c"># (0, 1, 4, 9, 16)</span>
+results = run q on <span class="f">pool</span>(<span class="n">2</span>)  <span class="c"># 2 local cpu workers, scoped to this one call</span>
+<span class="f">print</span>(results)              <span class="c"># (0, 1, 4, 9, 16)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(0, 1, 4, 9, 16)</pre></div></div>
 <h3>Distributed pools: <code>listen_pool</code> and <code>remote=(...)</code></h3>
@@ -328,8 +328,8 @@ results = run q on <span class="f">pool</span>(<span class="n">2</span>)  <span 
     <span class="f">listen_pool</span>(<span class="n">9321</span>, <span class="a">allow</span>=(<span class="s">"square"</span>))
 <span class="k">end</span> <span class="k">function</span>
 
-w = <span class="f">spawn</span>(<span class="s">"run_listener"</span>)     <span class="c"># the "remote" side, on its own thread here</span>
-<span class="f">sleep</span>(<span class="n">300</span> ms)                 <span class="c"># give it time to bind before connecting</span>
+w = <span class="f">spawn</span>(<span class="s">"run_listener"</span>)     <span class="c"># the "remote" side, on its own thread here</span>
+<span class="f">sleep</span>(<span class="n">300</span> ms)                 <span class="c"># give it time to bind before connecting</span>
 
 pool workers <span class="k">with</span> cpu=<span class="n">1</span>, remote=(<span class="s">"127.0.0.1:9321"</span>)
 <span class="k">end</span> pool
@@ -339,8 +339,8 @@ q = <span class="f">queue</span>()
     q.<span class="f">push</span>(<span class="s">"square"</span>, i)
 <span class="k">end</span> <span class="k">for</span>
 
-results = run q on workers    <span class="c"># some local, some "remote" — one ordered List</span>
-<span class="f">print</span>(results)                <span class="c"># (0, 1, 4, 9, 16)</span>
+results = run q on workers    <span class="c"># some local, some "remote" — one ordered List</span>
+<span class="f">print</span>(results)                <span class="c"># (0, 1, 4, 9, 16)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 0.0.0.0:9321 (allow: [square])
 (0, 1, 4, 9, 16)</pre></div></div>
@@ -353,26 +353,26 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 </table></div>
 <p><code>http_get</code> is the quickest way to pull a resource off the web into a string for further processing — parsing JSON out of an API response, scraping a page's text, or just checking that a URL is reachable — without setting up a full streaming connection. The example below fetches a page and prints the length of the body it got back, so the request's success and the size of what came down the wire are both visible:</p>
 <div class="example hasout"><pre class="hl"><code>body = <span class="f">http_get</span>(<span class="s">"https://example.com/"</span>)
-<span class="f">print</span>(<span class="f">length</span>(body))            <span class="c"># e.g. 559 -- byte length of the fetched page</span>
+<span class="f">print</span>(<span class="f">length</span>(body))            <span class="c"># e.g. 559 -- byte length of the fetched page</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>577</pre></div></div>
 <p><code>StreamURL(url)</code> wraps this same request as a read-only stream object (<code>read_line</code>/<code>read_all</code>/<code>eof</code>/<code>close</code>), polymorphic with <code>StreamFile</code> — see <a href="file-io.html#polymorphic-streams-streamfile--streamurl">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></a>.</p>
 <h3>TCP sockets</h3>
 <p>Reach for raw TCP sockets when <code>http_get</code>'s one-shot GET isn't enough — talking to a non-HTTP service, holding a connection open for more than one exchange, or writing both the client and the server yourself (as the distributed-pool machinery above does internally). The demo below is a self-contained loopback echo server: <code>tcp_listen</code>/<code>tcp_accept</code> on the server side (run on its own worker via <code>spawn</code>, since <code>tcp_accept</code> blocks the calling thread until a client connects), <code>tcp_connect</code> on the client side, <code>tcp_send</code>/<code>tcp_recv</code> to exchange one message, <code>tcp_close</code> to release each connection once done. <code>tcp_listen(0)</code> asks the OS for a free ephemeral port instead of a fixed one, and <code>tcp_port</code> reports which one it actually bound so the client knows where to connect. The final <code>print</code> shows the message coming back exactly as sent, proving the round trip worked:</p>
 <div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">echo_once</span>(listener)
-    conn = <span class="f">tcp_accept</span>(listener)        <span class="c"># blocks for the one client</span>
+    conn = <span class="f">tcp_accept</span>(listener)        <span class="c"># blocks for the one client</span>
     msg = <span class="f">tcp_recv</span>(conn)
     <span class="f">tcp_send</span>(conn, msg)
     <span class="f">tcp_close</span>(conn)
 <span class="k">end</span> <span class="k">function</span>
 
-listener = <span class="f">tcp_listen</span>(<span class="n">0</span>)               <span class="c"># 0 -- let the OS pick a free port</span>
+listener = <span class="f">tcp_listen</span>(<span class="n">0</span>)               <span class="c"># 0 -- let the OS pick a free port</span>
 port = <span class="f">tcp_port</span>(listener)
 w = <span class="f">spawn</span>(<span class="s">"echo_once"</span>, listener)
 
 client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, port)
 <span class="f">tcp_send</span>(client, <span class="s">"hello"</span>)
-<span class="f">print</span>(<span class="f">tcp_recv</span>(client))                <span class="c"># "hello" -- echoed back</span>
+<span class="f">print</span>(<span class="f">tcp_recv</span>(client))                <span class="c"># "hello" -- echoed back</span>
 <span class="f">tcp_close</span>(client)
 <span class="f">join</span>(w)
 </code></pre>
@@ -390,11 +390,11 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span class="k">do</span>
     fires = fires + <span class="n">1</span>
 <span class="k">end</span>
-<span class="f">pump_watches</span>()          <span class="c"># nothing changed yet -&gt; 0 fired</span>
-<span class="f">print</span>(fires)             <span class="c"># 0</span>
+<span class="f">pump_watches</span>()          <span class="c"># nothing changed yet -&gt; 0 fired</span>
+<span class="f">print</span>(fires)             <span class="c"># 0</span>
 <span class="f">touch</span>(<span class="s">"config.txt"</span>)
-<span class="f">pump_watches</span>()          <span class="c"># real mtime change -&gt; 1 fired</span>
-<span class="f">print</span>(fires)             <span class="c"># 1</span>
+<span class="f">pump_watches</span>()          <span class="c"># real mtime change -&gt; 1 fired</span>
+<span class="f">print</span>(fires)             <span class="c"># 1</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· pump_watches(): 0 watch firing(s) across 1 registered watch(es)
 0
@@ -413,9 +413,9 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 <tr><td><code>.close()</code></td><td><code>close(conn)</code></td><td><code>conn</code> (a <code>Serial</code> handle). Releases the OS handle. Returns <code>none</code>. Idempotent, like <code>Value::File</code>'s own <code>close</code> — calling it again on an already-closed handle is a harmless no-op.</td></tr>
 </table></div>
 <p><code>serial_open</code> plus <code>.read_line()</code> is the everyday pattern for talking to a line-oriented device — a sensor board that streams one text reading per line, a modem, a microcontroller printing debug output. The example below lists whatever serial devices this machine's OS currently reports, opens the first one with a half-second read timeout, and prints whatever line (if any) arrived within that window — <code>line</code> comes back as <code>none</code>, not an error, if nothing showed up in time:</p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
+<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">500</span>)
-line = <span class="f">read_line</span>(conn)                              <span class="c"># blocks up to 500ms; `none` if nothing arrived</span>
+line = <span class="f">read_line</span>(conn)                              <span class="c"># blocks up to 500ms; `none` if nothing arrived</span>
 <span class="k">if</span> line != <span class="k">none</span>
     <span class="f">print</span>(<span class="s">"got: {line}"</span>)
 <span class="k">else</span>
@@ -428,8 +428,8 @@ line = <span class="f">read_line</span>(conn)                              <span
 <div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
-    n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
-    data = <span class="f">read_bytes</span>(conn, <span class="n">4</span>)                  <span class="c"># up to 4 bytes, short read on timeout</span>
+    n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
+    data = <span class="f">read_bytes</span>(conn, <span class="n">4</span>)                  <span class="c"># up to 4 bytes, short read on timeout</span>
     <span class="f">print</span>(<span class="s">"available={n}, got {length(data)} byte(s)"</span>)
     <span class="f">close</span>(conn)
 <span class="k">else</span>
@@ -456,9 +456,9 @@ line = <span class="f">read_line</span>(conn)                              <span
 </table></div>
 <p><code>now</code>/<code>sysinfo</code> are the two functions to reach for when a script needs to know about its own environment rather than about the concurrency machinery itself — timestamping output, or deciding how many workers a pool should use based on the machine's actual core count. The example below reads the current UTC year and prints it, then reads how many logical cores this machine reports — exactly the number you'd branch on before calling <code>pool(n)</code> with a sensible <code>n</code>:</p>
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">now</span>()
-<span class="f">print</span>(t.year)                 <span class="c"># e.g. 2026 -- UTC</span>
+<span class="f">print</span>(t.year)                 <span class="c"># e.g. 2026 -- UTC</span>
 info = <span class="f">sysinfo</span>()
-<span class="f">print</span>(info.logical_cores)     <span class="c"># e.g. 16 -- what to branch on before sizing a pool(n)</span>
+<span class="f">print</span>(info.logical_cores)     <span class="c"># e.g. 16 -- what to branch on before sizing a pool(n)</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2026
 16</pre></div></div>

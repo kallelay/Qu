@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = wrap(x, [lo=-pi], [hi=pi])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">number, vector, matrix, or Signal</span><span class="iodesc"><code>x</code>: a number, vector, matrix or <code>Signal</code>.</span></div>
 <div class="ioitem"><code>lo</code> <span class="iotype">number, optional (default <code>-pi</code>)</span><span class="iodesc"><code>lo</code>/<code>hi</code> (optional numbers, default <code>-pi</code>/<code>pi</code>): the half-open interval <code>[lo, hi)</code> to wrap into.</span></div>
-<div class="ioitem"><code>hi</code> <span class="iotype">number, optional (default <code>pi</code>)</span><span class="iodesc"><code>lo</code>/<code>hi</code> (optional numbers, default <code>-pi</code>/<code>pi</code>): the half-open interval <code>[lo, hi)</code> to wrap into.</span></div>
+<div class="ioitem"><code>hi</code> <span class="iotype">number, optional (default <code>pi</code>)</span><span class="iodesc">as for <code>lo</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
 </td><td>Returns the same shape as <code>x</code>, each value reduced modulo <code>hi - lo</code> into that range — the standard fix for angle/phase data that has accumulated past a full turn (<code>atan2</code> output, an integrated angular velocity). Defaults to <code>[-pi, pi)</code>, the convention <code>atan2</code>/<code>angle</code> already return in. Errors if <code>hi &lt;= lo</code>.</td></tr>
 </table></div>

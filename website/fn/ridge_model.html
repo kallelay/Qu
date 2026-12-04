@@ -77,16 +77,16 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = ridge_model(X, y, alpha)</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">The same fit as <code>ols_model</code> on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> <code>y</code>, but with L2 regularization strength <code>alpha</code> (a non-negative number) shrinking the coefficients toward zero.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">The same fit as <code>ols_model</code> on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> <code>y</code>, but with L2 regularization strength <code>alpha</code> (a non-negative number) shrinking the coefficients toward zero.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>alpha</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>ols_model</code> is this at <code>alpha = 0</code>.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
 </td><td>Returns a fitted model Record with the same fields as <code>ols_model</code>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>r = <span class="f">ridge_model</span>(X, y, <span class="n">0.1</span>)           <span class="c"># least squares with L2 regularization</span>
-k = <span class="f">kmeans_model</span>(X, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">42</span>)    <span class="c"># .predict assigns to the nearest centroid</span>
-p = <span class="f">pca_model</span>(X, <span class="n">1</span>)                  <span class="c"># .predict projects onto the fitted components</span>
+<div class="example hasout"><pre class="hl"><code>r = <span class="f">ridge_model</span>(X, y, <span class="n">0.1</span>)           <span class="c"># least squares with L2 regularization</span>
+k = <span class="f">kmeans_model</span>(X, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">42</span>)    <span class="c"># .predict assigns to the nearest centroid</span>
+p = <span class="f">pca_model</span>(X, <span class="n">1</span>)                  <span class="c"># .predict projects onto the fitted components</span>
 <span class="f">print</span>(<span class="s">"cluster of row 0: {k.predict(X)[0]}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>cluster of row 0: 1</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>

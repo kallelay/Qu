@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = mlp_classifier(in_dim, hidden_dims, n_classes, [seed=])</code></td><td><div class="ioitem"><code>in_dim</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>hidden_dims</code> <span class="iotype">vector</span><span class="iodesc">Shortcut that builds a <code>dense_layer(..., activation="relu")</code> for every size in <code>hidden_dims</code> (a vector of positive integers, e.g.</span></div>
 <div class="ioitem"><code>n_classes</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>[64, 32]</code>) followed by a final <code>dense_layer(..., activation="none")</code> down to <code>n_classes</code> (a positive integer) raw logits, then initializes them with <code>sequential</code> (optional integer <code>seed=</code>).</span></div>
-<div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc"><code>[64, 32]</code>) followed by a final <code>dense_layer(..., activation="none")</code> down to <code>n_classes</code> (a positive integer) raw logits, then initializes them with <code>sequential</code> (optional integer <code>seed=</code>).</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iodesc">as for <code>n_classes</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Model</span></div>
 </td><td>Returns an initialized, not-yet-fitted <code>kind="sequential"</code> Model; pair <code>.fit(X, Y, loss = "cross_entropy")</code> (one-hot <code>Y</code>) with <code>softmax_rows</code>/<code>argmax</code> on <code>.predict</code>'s output yourself.</td></tr>
 </table></div>
@@ -117,11 +117,11 @@ c1y = <span class="f">normal</span>(<span class="n">4</span>, <span class="n">0.
 
 Xc0 = <span class="f">hstack</span>(<span class="f">reshape</span>(c0x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c0y, n_per_class, <span class="n">1</span>))
 Xc1 = <span class="f">hstack</span>(<span class="f">reshape</span>(c1x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c1y, n_per_class, <span class="n">1</span>))
-Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
+Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
 
 n = <span class="n">2</span> * n_per_class
 idx = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
-y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
+y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
 
 <span class="k">function</span> <span class="f">one_hot</span>(labels, rows, k)
     m = <span class="f">zeros</span>(rows, k)

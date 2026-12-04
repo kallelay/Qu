@@ -78,8 +78,8 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>docx.add_link(doc, i, url, [on=])</code></td><td><div class="ioitem"><code>doc</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>i</code> <span class="iotype">&mdash;</span><span class="iodesc">Makes body paragraph <code>i</code> -- all of it, or the first occurrence of the text <code>on</code> (case-sensitive) -- a hyperlink to <code>url</code>.</span></div>
-<div class="ioitem"><code>url</code> <span class="iotype">&mdash;</span><span class="iodesc">Makes body paragraph <code>i</code> -- all of it, or the first occurrence of the text <code>on</code> (case-sensitive) -- a hyperlink to <code>url</code>.</span></div>
-<div class="ioitem"><code>on</code> <span class="iotype">optional</span><span class="iodesc">Makes body paragraph <code>i</code> -- all of it, or the first occurrence of the text <code>on</code> (case-sensitive) -- a hyperlink to <code>url</code>.</span></div>
+<div class="ioitem"><code>url</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>i</code> above</span></div>
+<div class="ioitem"><code>on</code> <span class="iotype">optional</span><span class="iodesc">as for <code>i</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Runs are split at the edges so the rest of the paragraph keeps its formatting; the linked text gets the document's Hyperlink character style (created if missing). *Added in v0.4.5*.</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -97,10 +97,10 @@ docx.<span class="f">add_image</span>(doc, <span class="s">"nyquist.png"</span>,
 docx.<span class="f">add_link</span>(doc, <span class="n">1</span>, <span class="s">"https://example.org/eis-primer"</span>, <span class="a">on</span> = <span class="s">"impedance"</span>)
 docx.<span class="f">add_comment</span>(doc, <span class="n">2</span>, <span class="s">"Check this value"</span>, <span class="a">on</span> = <span class="s">"42.3"</span>, <span class="a">author</span> = <span class="s">"Ahmed"</span>)
 docx.<span class="f">set_footer</span>(doc, <span class="s">"Page #page of #pages"</span>, <span class="a">align</span> = <span class="s">"center"</span>)
-docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
+docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
 docx.<span class="f">save_as</span>(doc, <span class="s">"paper_2026.docx"</span>)
-docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
-docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
+docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
+docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
 
 p = pptx.<span class="f">open</span>(<span class="s">"lecture.pptx"</span>)
 s = pptx.<span class="f">add_slide</span>(p, <span class="a">title</span> = <span class="s">"Impedance Spectroscopy"</span>, <span class="a">body</span> = [<span class="s">"Nyquist"</span>, <span class="s">"Bode"</span>])

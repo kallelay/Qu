@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>File I/O — Qu documentation</title>
-<meta name="description" content="The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…">
+<meta name="description" content="The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.">
 <link rel="canonical" href="https://qu.kallelay.com/docs/file-io.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="File I/O — Qu documentation">
-<meta property="og:description" content="The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…">
+<meta property="og:description" content="The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.">
 <meta property="og:url" content="https://qu.kallelay.com/docs/file-io.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="File I/O — Qu documentation">
-<meta name="twitter:description" content="The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…">
+<meta name="twitter:description" content="The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"File I/O","item":"https://qu.kallelay.com/docs/file-io.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"File I/O","description":"The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…","url":"https://qu.kallelay.com/docs/file-io.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"File I/O","description":"The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.","url":"https://qu.kallelay.com/docs/file-io.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -133,7 +133,8 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>File I/O</h1>
 <nav class="onthispage"><a href="#s0">Opening &amp; Closing Files</a><a href="#s45">Text I/O</a><a href="#s72">Interactive input</a><a href="#s108">Position Control &amp; Non-Advancing Peeks</a><a href="#s170">Binary I/O</a><a href="#s200">Compression &amp; Entropy Coding</a><a href="#s252">Directories &amp; Paths</a><a href="#s295">Running Other Programs</a><a href="#s337">Memory-Mapped Files</a><a href="#s376">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></a><a href="#s465">CSV</a><a href="#s488">Native Modules: <code>xlsx</code>, <code>codec</code>, <code>pdf</code>, <code>docx</code> and <code>pptx</code></a><a href="#s620">Data-Format Conversion (JSON / CSV / XML)</a><a href="#s681">Worked examples</a><a href="#s716">More functions</a></nav>
-<p>The tables below are generated from the interpreter's own builtin dispatch table (the <code>fn call_builtin</code> match statement in <code>engine/crates/qu-interp/src/lib.rs</code>), not written speculatively ahead of the implementation — every function listed here runs today.</p>
+<p>The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.</p>
+<p><strong>What reaches beyond the local disk.</strong> Qu reads and writes local paths with <code>fopen</code> and friends. <code>serial_open</code> opens a real serial port, which you then read with <code>read_line</code>/<code>read_bytes</code>, write with <code>write</code>, and <code>close</code> (see <a href="concurrency.html">Concurrency</a>, "Serial Port I/O"). Raw TCP is <code>tcp_listen</code>/<code>tcp_accept</code>/<code>tcp_connect</code>/<code>tcp_send</code>/<code>tcp_recv</code>, and <code>http_get</code> fetches over HTTP(S). There is no FTP, SFTP, SSH or SMB client, no UDP and no <code>http_post</code>. A network share the operating system has already mounted (a drive letter or a UNC path) is just a path to <code>fopen</code>; that is the OS's doing and nothing in Qu's tests covers it.</p>
 <blockquote><p><strong>Note — WASM has no filesystem at all.</strong> Qu's browser target (<code>wasm32-unknown-unknown</code>) has no native filesystem access — that's an Emscripten-target feature, not this one. Every builtin on this page that touches a PATH (<code>fopen</code>, <code>read_csv</code>, <code>write_csv</code>, ...) is native-only; a browser build can only reach files through JS-mediated mechanisms like the File System Access API or a plain <code>&lt;input type=file&gt;</code> read. See Book 3, "A hard platform boundary," for the full reasoning. The "Data-Format Conversion" builtins below (<code>jsonify</code>/<code>csvify</code>/<code>xmlify</code>/<code>parse_json</code>/ <code>parse_csv</code>/<code>parse_xml</code> and the pairwise converters) are the one exception on this page: they only ever touch in-memory strings, no path/file involved, so this platform boundary doesn't apply to them.</p></blockquote>
 <h2 id="s0">Opening &amp; Closing Files</h2>
 <p><code>fopen</code>/<code>close</code> are a general-purpose text/binary file-handling pair, returning/consuming an opaque <code>Value::File</code> handle. <code>mode</code> follows MATLAB's own <code>fopen</code> convention. Text and binary modes are treated identically at the byte level — the <code>b</code> suffix is accepted for MATLAB-familiar scripts, but <code>"r"</code> and <code>"rb"</code> behave the same way internally.</p>
@@ -179,10 +180,10 @@
 </table></div>
 <p>Three distinct peek functions — matching <code>read_line</code>/<code>read_char</code>/ <code>read_byte</code>'s own three existing granularities one-for-one — rather than a single generic <code>peek()</code>: this codebase already made that same naming choice on the read side (there is no bare <code>read()</code>), and a lone <code>peek()</code> would additionally collide with the unrelated <code>fifo</code> collection's own <code>.peek()</code> method (see <a href="collections-strings.html#data-structures">Data Structures</a>), which answers a completely different question.</p>
 <p>Reach for <code>peek_line</code> whenever a parser needs to look at the next line before deciding whether to actually consume it — a "does this file start with a header row?" check, or a loop that groups lines until it sees one that doesn't belong. The example below opens a three-line log file and shows that <code>peek_line</code> and the following <code>read_line</code> see the identical first line, and only the read cursor moves once a real <code>read_line</code> call happens:</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
-<span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
-<span class="c"># so this block failed and was dropped from the page while the build</span>
-<span class="c"># reported success.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
+<span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
+<span class="c"># so this block failed and was dropped from the page while the build</span>
+<span class="c"># reported success.</span>
 w = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(w, <span class="s">"a"</span>)
 <span class="f">write_line</span>(w, <span class="s">"b"</span>)
@@ -190,12 +191,12 @@ w = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="
 <span class="f">close</span>(w)
 
 f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
-first_line = <span class="f">peek_line</span>(f)          <span class="c"># doesn't consume anything</span>
-same_line  = <span class="f">read_line</span>(f)          <span class="c"># sees first_line again</span>
-next_line  = <span class="f">read_line</span>(f)          <span class="c"># only NOW does this move on</span>
+first_line = <span class="f">peek_line</span>(f)          <span class="c"># doesn't consume anything</span>
+same_line  = <span class="f">read_line</span>(f)          <span class="c"># sees first_line again</span>
+next_line  = <span class="f">read_line</span>(f)          <span class="c"># only NOW does this move on</span>
 <span class="f">print</span>(<span class="s">"{first_line} | {same_line} | {next_line}"</span>)
 <span class="f">close</span>(f)
-<span class="c"># a | a | b</span>
+<span class="c"># a | a | b</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a | a | b</pre></div></div>
 <p><code>peek_char</code>/<code>peek_byte</code> work the same way at their own granularity — a character peek for text decisions, a byte peek for binary ones — and both compose cleanly with <code>read_until</code>/<code>read_chars</code>/<code>read_byte</code> on the same handle, because every one of these calls shares the same underlying cursor. The example below writes <code>"Hello,World"</code> to a file with no newline, then walks it back with a mix of consuming reads and non-consuming peeks, printing every intermediate value so each call's effect (or lack of one) on the cursor is visible:</p>
@@ -204,17 +205,17 @@ next_line  = <span class="f">read_line</span>(f)          <span class="c"># only
 <span class="f">close</span>(f)
 
 g = <span class="f">fopen</span>(<span class="s">"greeting.txt"</span>, <span class="s">"r"</span>)
-first       = <span class="f">read_char</span>(g)         <span class="c"># "H"</span>
-peeked      = <span class="f">peek_char</span>(g)         <span class="c"># "e" -- cursor not moved</span>
-next        = <span class="f">read_char</span>(g)         <span class="c"># "e" again, same char peeked returned</span>
-chunk       = <span class="f">read_chars</span>(g, <span class="n">3</span>)     <span class="c"># "llo"</span>
-next_byte   = <span class="f">peek_byte</span>(g)         <span class="c"># 44, the byte for ',' -- still not consumed</span>
-before_comma = <span class="f">read_until</span>(g, <span class="s">","</span>)  <span class="c"># "" -- the comma was right there, now consumed</span>
-w_byte      = <span class="f">read_byte</span>(g)         <span class="c"># 87, the byte for 'W'</span>
-rest        = <span class="f">read_all</span>(g)          <span class="c"># "orld"</span>
+first       = <span class="f">read_char</span>(g)         <span class="c"># "H"</span>
+peeked      = <span class="f">peek_char</span>(g)         <span class="c"># "e" -- cursor not moved</span>
+next        = <span class="f">read_char</span>(g)         <span class="c"># "e" again, same char peeked returned</span>
+chunk       = <span class="f">read_chars</span>(g, <span class="n">3</span>)     <span class="c"># "llo"</span>
+next_byte   = <span class="f">peek_byte</span>(g)         <span class="c"># 44, the byte for ',' -- still not consumed</span>
+before_comma = <span class="f">read_until</span>(g, <span class="s">","</span>)  <span class="c"># "" -- the comma was right there, now consumed</span>
+w_byte      = <span class="f">read_byte</span>(g)         <span class="c"># 87, the byte for 'W'</span>
+rest        = <span class="f">read_all</span>(g)          <span class="c"># "orld"</span>
 <span class="f">close</span>(g)
 <span class="f">print</span>(<span class="s">"{first}{next}{chunk} peeked={peeked} next_byte={next_byte} before_comma=\"{before_comma}\" w_byte={w_byte} rest={rest}"</span>)
-<span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
+<span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</pre></div></div>
 <h2 id="s170">Binary I/O</h2>
@@ -252,7 +253,7 @@ rest        = <span class="f">read_all</span>(g)          <span class="c"># "orl
 <span class="f">write_bit</span>(f, <span class="n">0</span>)
 <span class="f">write_bit</span>(f, <span class="n">1</span>)
 <span class="f">write_bit</span>(f, <span class="n">1</span>)
-<span class="f">close</span>(f)                       <span class="c"># only 4 bits written -- flushed as one padded byte</span>
+<span class="f">close</span>(f)                       <span class="c"># only 4 bits written -- flushed as one padded byte</span>
 
 g = <span class="f">fopen</span>(<span class="s">"flags.bin"</span>, <span class="s">"rb"</span>)
 b0 = <span class="f">read_bit</span>(g)
@@ -260,8 +261,8 @@ b1 = <span class="f">read_bit</span>(g)
 b2 = <span class="f">read_bit</span>(g)
 b3 = <span class="f">read_bit</span>(g)
 <span class="f">close</span>(g)
-<span class="f">print</span>(<span class="s">"{b0}{b1}{b2}{b3}"</span>)      <span class="c"># 1011</span>
-<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"flags.bin"</span>))  <span class="c"># 1 -- one byte on disk for 4 bits</span>
+<span class="f">print</span>(<span class="s">"{b0}{b1}{b2}{b3}"</span>)      <span class="c"># 1011</span>
+<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"flags.bin"</span>))  <span class="c"># 1 -- one byte on disk for 4 bits</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1011
 1</pre></div></div>
@@ -279,25 +280,25 @@ b = <span class="f">read_uint16</span>(g)
 c = <span class="f">read_uint32</span>(g)
 d = <span class="f">read_double</span>(g)
 <span class="f">close</span>(g)
-<span class="f">print</span>(<span class="s">"{a} {b} {c} {d}"</span>)       <span class="c"># -5 300 70000 3.14159</span>
+<span class="f">print</span>(<span class="s">"{a} {b} {c} {d}"</span>)       <span class="c"># -5 300 70000 3.14159</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>-5 300 70000 3.14159</pre></div></div>
 <p><code>read_int64</code>/<code>write_int64</code> and their unsigned counterparts round-trip the same way, with one real caveat worth seeing rather than just stating: every <code>Value</code> here is an <code>f64</code>, exact only up to <code>2^53</code>, so a 64-bit integer past that (about 9 quadrillion) comes back rounded, not exact. <code>write_array</code>/<code>read_array</code> are the block versions of the fixed-width functions above — a whole <code>Vec</code> or <code>Mat</code> written or read in one call instead of one element at a time; a <code>Mat</code> is written in its own column-major order, so reading it back needs a <code>reshape</code>/<code>-&gt; (r, c)</code> to recover the original shape (a flat file has no shape of its own):</p>
 <div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"sample64.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_int64</span>(f, -<span class="n">123456789012</span>)
-<span class="f">write_uint64</span>(f, <span class="n">9007199254740993</span>)   <span class="c"># 1 past 2^53 -- the exact-precision edge</span>
+<span class="f">write_uint64</span>(f, <span class="n">9007199254740993</span>)   <span class="c"># 1 past 2^53 -- the exact-precision edge</span>
 <span class="f">close</span>(f)
 
 g = <span class="f">fopen</span>(<span class="s">"sample64.bin"</span>, <span class="s">"rb"</span>)
 a = <span class="f">read_int64</span>(g)
 b = <span class="f">read_uint64</span>(g)
 <span class="f">close</span>(g)
-<span class="f">print</span>(<span class="s">"{a} {b}"</span>)               <span class="c"># -123456789012 9007199254740992 -- rounded</span>
+<span class="f">print</span>(<span class="s">"{a} {b}"</span>)               <span class="c"># -123456789012 9007199254740992 -- rounded</span>
 
 M = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 <span class="f">write_array</span>(<span class="s">"matrix.bin"</span>, M, <span class="a">type</span> = <span class="s">"int32"</span>)
 back = <span class="f">read_array</span>(<span class="s">"matrix.bin"</span>, <span class="a">type</span> = <span class="s">"int32"</span>) -&gt; (<span class="n">2</span>, <span class="n">3</span>)
-<span class="f">print</span>(back)                    <span class="c"># [1, 2, 3; 4, 5, 6] -- shape recovered via reshape</span>
+<span class="f">print</span>(back)                    <span class="c"># [1, 2, 3; 4, 5, 6] -- shape recovered via reshape</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>-123456789012 9007199254740992
 [1, 2, 3; 4, 5, 6]</pre></div></div>
@@ -318,8 +319,8 @@ back = <span class="f">read_array</span>(<span class="s">"matrix.bin"</span>, <s
 <p>A round trip through any of the three coders returns exactly what went in:</p>
 <div class="example hasout"><pre class="hl"><code>s = <span class="s">"hello hello hello compression world"</span>
 enc = <span class="f">rans_encode</span>(s)
-<span class="f">print</span>(<span class="f">numel</span>(enc.bytes))                    <span class="c"># coded length, in bytes</span>
-<span class="f">print</span>(<span class="f">rans_decode</span>(enc, <span class="a">as_str</span> = <span class="k">true</span>) == s)  <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">numel</span>(enc.bytes))                    <span class="c"># coded length, in bytes</span>
+<span class="f">print</span>(<span class="f">rans_decode</span>(enc, <span class="a">as_str</span> = <span class="k">true</span>) == s)  <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>18
 true</pre></div></div>
@@ -354,10 +355,10 @@ true</pre></div></div>
 </table></div>
 <div class="example norun"><pre class="hl"><code><span class="f">file_versioning</span>(<span class="k">true</span>)
 <span class="f">write_text</span>(<span class="s">"notes.txt"</span>, <span class="s">"first draft"</span>)
-<span class="f">write_text</span>(<span class="s">"notes.txt"</span>, <span class="s">"second draft"</span>)    <span class="c"># "first draft" is kept</span>
+<span class="f">write_text</span>(<span class="s">"notes.txt"</span>, <span class="s">"second draft"</span>)    <span class="c"># "first draft" is kept</span>
 <span class="f">print</span>(<span class="f">file_history</span>(<span class="s">"notes.txt"</span>))
-<span class="f">print</span>(<span class="f">read_version</span>(<span class="s">"notes.txt"</span>, <span class="n">1</span>))        <span class="c"># first draft</span>
-<span class="f">restore_version</span>(<span class="s">"notes.txt"</span>, <span class="n">1</span>)            <span class="c"># back to the first draft</span>
+<span class="f">print</span>(<span class="f">read_version</span>(<span class="s">"notes.txt"</span>, <span class="n">1</span>))        <span class="c"># first draft</span>
+<span class="f">restore_version</span>(<span class="s">"notes.txt"</span>, <span class="n">1</span>)            <span class="c"># back to the first draft</span>
 </code></pre>
 </div>
 <p>All six above are disabled in sandboxed execution (see <code>sandbox_mode</code>), the same as <code>touch</code> and <code>write_csv</code> — each is capable of destroying or overwriting a file the script did not create, <code>recycle_bin=true</code> or not.</p>
@@ -442,15 +443,15 @@ a failure is data, not an error: success false, code 3</pre></div></div>
 <tr><td><code>mmap_read</code></td><td><code>mmap_read(m, start, len)</code></td><td>Reads a byte range out of a mapping without moving any cursor. <code>m</code> (mmap handle, from <code>mmap_open</code>) is the mapping to read from. <code>start</code> (number, byte offset from the beginning of the file) and <code>len</code> (number, byte count) select the range. Returns a <code>Vec</code> of <code>len</code> numbers, each 0-255 — the same representation <code>read_bin</code> uses. A range that runs past the end of the file is a <strong>clear error</strong>, not a silent truncation (unlike <code>read_bin</code>'s "graceful partial read" — an <code>mmap</code> handle always knows its own length up front via <code>mmap_len</code>, so a past-EOF range is far more likely a caller bug than an intentional "give me whatever's left").</td></tr>
 </table></div>
 <p>Reach for <code>mmap_open</code>/<code>mmap_read</code> instead of <code>fopen</code>/<code>seek</code>/<code>read_bin</code> when a program needs to jump around inside a large file at arbitrary offsets — a header at a known position, or one record out of a huge array of fixed-width records — without either reading the whole file up front or issuing a <code>seek</code> call for every access. The example below maps a binary file, reads its first 16 bytes as a "header," then reads 64 bytes starting at byte offset <code>5 * 64</code> as if the file were a flat array of 64-byte records, and prints both to show a single mapping serves any number of independent, arbitrary-offset reads:</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The file is written here first. Mapping one the repository does not</span>
-<span class="c"># carry would make this block fail, and a block that fails is dropped</span>
-<span class="c"># from the page while the build still reports success.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># The file is written here first. Mapping one the repository does not</span>
+<span class="c"># carry would make this block fail, and a block that fails is dropped</span>
+<span class="c"># from the page while the build still reports success.</span>
 <span class="f">write_array</span>(<span class="s">"big_dataset.bin"</span>, <span class="n">0</span> <span class="k">to</span> <span class="n">511</span>, <span class="a">type</span> = <span class="s">"u8"</span>)
 
 m = <span class="f">mmap_open</span>(<span class="s">"big_dataset.bin"</span>)
 n = <span class="f">mmap_len</span>(m)
-header = <span class="f">mmap_read</span>(m, <span class="n">0</span>, <span class="n">16</span>)          <span class="c"># first 16 bytes, wherever they live</span>
-record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span class="n">64</span>, <span class="n">64</span>)    <span class="c"># the 6th fixed-width 64-byte record</span>
+header = <span class="f">mmap_read</span>(m, <span class="n">0</span>, <span class="n">16</span>)          <span class="c"># first 16 bytes, wherever they live</span>
+record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span class="n">64</span>, <span class="n">64</span>)    <span class="c"># the 6th fixed-width 64-byte record</span>
 <span class="f">print</span>(n)
 <span class="f">print</span>(header)
 <span class="f">print</span>(record5)
@@ -486,10 +487,10 @@ record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span c
 <span class="k">end</span> <span class="k">function</span>
 
 a = <span class="f">drain</span>(<span class="f">StreamFile</span>(<span class="s">"notes.txt"</span>))
-<span class="f">print</span>(a)                                    <span class="c"># line one|line two|</span>
+<span class="f">print</span>(a)                                    <span class="c"># line one|line two|</span>
 
 b = <span class="f">drain</span>(<span class="f">StreamURL</span>(<span class="s">"https://example.com/"</span>))
-<span class="f">print</span>(<span class="f">length</span>(b) &gt; <span class="n">0</span>)                        <span class="c"># true -- some HTML came back</span>
+<span class="f">print</span>(<span class="f">length</span>(b) &gt; <span class="n">0</span>)                        <span class="c"># true -- some HTML came back</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>line one|line two|
 true</pre></div></div>
@@ -505,8 +506,8 @@ true</pre></div></div>
 <h2 id="s488">Native Modules: <code>xlsx</code>, <code>codec</code>, <code>pdf</code>, <code>docx</code> and <code>pptx</code></h2>
 <p>These are not builtins, and <code>builtins()</code> does not list them. They are modules compiled into the engine, and a program reaches them through <code>import</code>, which opens their names and leaves the qualified path available at the same time:</p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> xlsx
-names = <span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)        <span class="c"># opened by the import</span>
-names = xlsx.<span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)   <span class="c"># qualified, always available</span>
+names = <span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)        <span class="c"># opened by the import</span>
+names = xlsx.<span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)   <span class="c"># qualified, always available</span>
 </code></pre>
 </div>
 <p>Where the bare name would be ambiguous it is refused rather than guessed at. <code>xlsx</code> offers a <code>read</code> and so does the language, so a bare <code>read</code> after <code>import xlsx</code> is an error naming the fix — write <code>xlsx.read(...)</code> for the module's, or drop the import to get the builtin back. <code>import nope</code> names the modules a build actually has, which is the reliable way to find out.</p>
@@ -523,8 +524,8 @@ names = xlsx.<span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)  
 t = <span class="f">table</span>(<span class="a">city</span> = (<span class="s">"Aachen"</span>, <span class="s">"Bonn"</span>, <span class="s">"Cologne"</span>), <span class="a">pop</span> = (<span class="n">249</span>, <span class="n">331</span>, <span class="n">1087</span>))
 xlsx.<span class="f">write</span>(<span class="s">"cities.xlsx"</span>, t, <span class="a">sheet</span> = <span class="s">"Cities"</span>)
 
-<span class="f">print</span>(xlsx.<span class="f">sheets</span>(<span class="s">"cities.xlsx"</span>))          <span class="c"># ("Cities")</span>
-<span class="f">print</span>(xlsx.<span class="f">read</span>(<span class="s">"cities.xlsx"</span>))            <span class="c"># a Table, city/pop</span>
+<span class="f">print</span>(xlsx.<span class="f">sheets</span>(<span class="s">"cities.xlsx"</span>))          <span class="c"># ("Cities")</span>
+<span class="f">print</span>(xlsx.<span class="f">read</span>(<span class="s">"cities.xlsx"</span>))            <span class="c"># a Table, city/pop</span>
 <span class="f">print</span>(xlsx.<span class="f">read</span>(<span class="s">"cities.xlsx"</span>, <span class="a">headers</span> = <span class="k">false</span>))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>("Cities")
@@ -560,16 +561,16 @@ Cologne  1087</pre></div></div>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> codec
 
 codec.<span class="f">write_wav</span>(<span class="s">"out.wav"</span>, x, <span class="a">depth</span> = <span class="n">16</span>)
-<span class="c"># error -- depth = 16 quantises 64-bit samples down to 16 bits, and doing</span>
-<span class="c"># that without saying how is an error: silent truncation of audio is</span>
-<span class="c"># audible. Name dither = "tpdf" or dither = "none".</span>
+<span class="c"># error -- depth = 16 quantises 64-bit samples down to 16 bits, and doing</span>
+<span class="c"># that without saying how is an error: silent truncation of audio is</span>
+<span class="c"># audible. Name dither = "tpdf" or dither = "none".</span>
 </code></pre>
 </div>
 <p>Samples are 64-bit floats inside a <code>Signal</code>, so 16-bit is always a reduction, and it is the depth where the difference is plainly audible — rounding alone leaves harmonic distortion on fades and quiet passages. <code>"tpdf"</code> adds ±1 LSB of triangular noise, which trades that distortion for a flat noise floor uncorrelated with the signal; <code>"none"</code> is plain rounding, which is a legitimate choice as long as it is a *choice*. The dither is drawn from the interpreter's own generator, so <code>seed(n)</code> makes a dithered write reproducible.</p>
 <p><code>depth=24</code> does not require the argument (it accepts it), and <code>depth=32</code> <strong>refuses</strong> it: 32-bit float has no quantisation step, so there would be nothing for a dither to do.</p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> codec
 
-a = codec.<span class="f">decode_wav</span>(<span class="s">"take.wav"</span>)            <span class="c"># a stereo file</span>
+a = codec.<span class="f">decode_wav</span>(<span class="s">"take.wav"</span>)            <span class="c"># a stereo file</span>
 codec.<span class="f">write_wav</span>(<span class="s">"take24.wav"</span>, a.channels, <span class="a">depth</span> = <span class="n">24</span>)
 codec.<span class="f">write_wav</span>(<span class="s">"take16.wav"</span>, a.channels, <span class="a">depth</span> = <span class="n">16</span>, <span class="a">dither</span> = <span class="s">"tpdf"</span>)
 </code></pre>
@@ -623,31 +624,31 @@ a = codec.<span class="f">decode_flac</span>(<span class="s">"stereo.flac"</span
 <p>This example makes its own input, so it runs as it stands:</p>
 <div class="example hasout"><pre class="hl"><code><span class="k">import</span> pdf
 
-<span class="c"># A figure saved as a PDF to work on.</span>
+<span class="c"># A figure saved as a PDF to work on.</span>
 t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">100</span>)
 <span class="f">figure</span>()
 <span class="f">plot</span>(t, <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t))
 <span class="f">title</span>(<span class="s">"Demo signal"</span>)
 <span class="f">savefig</span>(<span class="s">"demo_figure.pdf"</span>)
 
-<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
+<span class="c"># Auto-crop to the content with a 5 pt margin, and write the result.</span>
 pdf.<span class="f">crop_to_content</span>(<span class="s">"demo_figure.pdf"</span>, <span class="a">padding</span> = <span class="n">5</span>, <span class="a">out</span> = <span class="s">"demo_tight.pdf"</span>)
 before = pdf.<span class="f">page_size</span>(<span class="s">"demo_figure.pdf"</span>, <span class="n">1</span>)
 after = pdf.<span class="f">page_size</span>(<span class="s">"demo_tight.pdf"</span>, <span class="n">1</span>)
 <span class="f">print</span>(<span class="s">"{before.width} x {before.height} pt -&gt; {after.width} x {after.height} pt"</span>)
 
-<span class="c"># Join, count, and read the text back.</span>
+<span class="c"># Join, count, and read the text back.</span>
 both = pdf.<span class="f">merge</span>([<span class="s">"demo_figure.pdf"</span>, <span class="s">"demo_tight.pdf"</span>])
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(both))
 <span class="f">print</span>(<span class="f">contains</span>(pdf.<span class="f">extract_text</span>(both, <span class="n">2</span>), <span class="s">"Demo signal"</span>))
 
-<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
+<span class="c"># Stamp it, take one page per file, compress, and save the bytes.</span>
 marked = pdf.<span class="f">watermark</span>(both, <span class="s">"DRAFT"</span>, <span class="a">opacity</span> = <span class="n">0.2</span>)
 parts = pdf.<span class="f">split_every</span>(marked, <span class="n">1</span>)
 small = pdf.<span class="f">compress</span>(parts[<span class="n">0</span>])
 <span class="f">bytes_write</span>(<span class="s">"demo_page1.pdf"</span>, small)
 
-<span class="c"># Protect it, and open it again.</span>
+<span class="c"># Protect it, and open it again.</span>
 locked = pdf.<span class="f">encrypt</span>(small, <span class="s">"a long passphrase"</span>, <span class="a">out</span> = <span class="s">"demo_locked.pdf"</span>)
 <span class="f">print</span>(pdf.<span class="f">info</span>(locked).encrypted)
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(pdf.<span class="f">decrypt</span>(locked, <span class="s">"a long passphrase"</span>)))
@@ -801,7 +802,7 @@ doc = pdf.<span class="f">merge</span>([<span class="s">"intro.pdf"</span>, <spa
 doc = pdf.<span class="f">add_bookmark</span>(doc, <span class="s">"Introduction"</span>, <span class="n">1</span>)
 doc = pdf.<span class="f">add_bookmark</span>(doc, <span class="s">"Results"</span>, <span class="n">3</span>)
 rows = pdf.<span class="f">outlines</span>(doc)
-<span class="f">print</span>(rows)  <span class="c"># index, level, parent_index, title, page_index</span>
+<span class="f">print</span>(rows)  <span class="c"># index, level, parent_index, title, page_index</span>
 
 doc = pdf.<span class="f">add_annotation</span>(doc, <span class="n">1</span>, <span class="a">type</span> = <span class="s">"Text"</span>, <span class="a">rect</span> = [<span class="n">10</span>, <span class="n">10</span>, <span class="n">200</span>, <span class="n">40</span>], <span class="a">text</span> = <span class="s">"draft"</span>)
 doc = pdf.<span class="f">add_attachment</span>(doc, <span class="s">"notes.txt"</span>, <span class="s">"notes.txt"</span>)
@@ -822,13 +823,13 @@ pdf.<span class="f">write_pages</span>(<span class="s">"with_extras.pdf"</span>,
 i = pdf.<span class="f">info</span>(<span class="s">"paper.pdf"</span>)
 <span class="f">print</span>(<span class="s">"{i.pages} pages, PDF {i.version}, produced by {i.producer}"</span>)
 
-<span class="c"># Join two files, then take one page out of the result -- no disk in</span>
-<span class="c"># between, because every function also accepts bytes.</span>
+<span class="c"># Join two files, then take one page out of the result -- no disk in</span>
+<span class="c"># between, because every function also accepts bytes.</span>
 both = pdf.<span class="f">merge</span>([<span class="s">"intro.pdf"</span>, <span class="s">"results.pdf"</span>])
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(both))
 pdf.<span class="f">write_pages</span>(<span class="s">"just_page_3.pdf"</span>, both, <span class="n">3</span>)
 
-<span class="c"># A page range. `1 to 5` is already a Vec, so it just works.</span>
+<span class="c"># A page range. `1 to 5` is already a Vec, so it just works.</span>
 pdf.<span class="f">write_pages</span>(<span class="s">"front.pdf"</span>, <span class="s">"paper.pdf"</span>, <span class="n">1</span> <span class="k">to</span> <span class="n">5</span>)
 </code></pre>
 </div>
@@ -846,9 +847,9 @@ pdf.<span class="f">write_pages</span>(<span class="s">"front.pdf"</span>, <span
 <p>Metadata write, text search, and comparing two revisions of the same document:</p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> pdf
 
-<span class="c"># Only `subject` changes; title/author/producer/... are untouched.</span>
+<span class="c"># Only `subject` changes; title/author/producer/... are untouched.</span>
 tagged = pdf.<span class="f">set_metadata</span>(<span class="s">"paper.pdf"</span>, <span class="a">subject</span> = <span class="s">"Impedance spectroscopy"</span>)
-pdf.<span class="f">write_merge</span>(<span class="s">"tagged.pdf"</span>, [tagged])  <span class="c"># or write it out any other way</span>
+pdf.<span class="f">write_merge</span>(<span class="s">"tagged.pdf"</span>, [tagged])  <span class="c"># or write it out any other way</span>
 
 hits = pdf.<span class="f">find_text</span>(<span class="s">"paper.pdf"</span>, <span class="s">"impedance"</span>, <span class="a">case_sensitive</span> = <span class="k">false</span>)
 <span class="k">for</span> h <span class="k">in</span> hits
@@ -872,21 +873,21 @@ s = pdf.<span class="f">structural_diff</span>(<span class="s">"draft_v1.pdf"</s
 <span class="k">for</span> f <span class="k">in</span> pdf.<span class="f">form_fields</span>(<span class="s">"form.pdf"</span>)
     <span class="f">print</span>(<span class="s">"{f.name}  duplicate={f.duplicate}"</span>)
 <span class="k">end</span>
-<span class="c"># SurName  duplicate=false</span>
-<span class="c"># GivenName  duplicate=false</span>
-<span class="c"># GivenName  duplicate=true</span>
-<span class="c"># GivenName  duplicate=true</span>
-<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># SurName  duplicate=false</span>
+<span class="c"># GivenName  duplicate=false</span>
+<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># GivenName  duplicate=true</span>
+<span class="c"># GivenName  duplicate=true</span>
 
-<span class="c"># Version 0.4.15 filled all four GivenName boxes. Now it refuses:</span>
-pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>})   <span class="c"># error, names pdf.fix_field_names</span>
-<span class="c"># ... unless you want what a viewer does:</span>
+<span class="c"># Version 0.4.15 filled all four GivenName boxes. Now it refuses:</span>
+pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>})   <span class="c"># error, names pdf.fix_field_names</span>
+<span class="c"># ... unless you want what a viewer does:</span>
 pdf.<span class="f">fill_form</span>(<span class="s">"form.pdf"</span>, {<span class="a">GivenName</span> = <span class="s">"12345"</span>}, <span class="a">all</span> = <span class="k">true</span>)
 
-<span class="c"># The repair: every duplicate gets its own name, in reading order.</span>
+<span class="c"># The repair: every duplicate gets its own name, in reading order.</span>
 fixed = pdf.<span class="f">fix_field_names</span>(<span class="s">"form.pdf"</span>, <span class="a">out</span> = <span class="s">"form_fixed.pdf"</span>)
-<span class="c"># SurName, GivenName, GivenName_2, GivenName_3, GivenName_4</span>
-pdf.<span class="f">fill_form</span>(fixed, {<span class="a">GivenName_2</span> = <span class="s">"12345"</span>}, <span class="a">out</span> = <span class="s">"filled.pdf"</span>)  <span class="c"># one box only</span>
+<span class="c"># SurName, GivenName, GivenName_2, GivenName_3, GivenName_4</span>
+pdf.<span class="f">fill_form</span>(fixed, {<span class="a">GivenName_2</span> = <span class="s">"12345"</span>}, <span class="a">out</span> = <span class="s">"filled.pdf"</span>)  <span class="c"># one box only</span>
 </code></pre>
 </div>
 <p><code>pdf.fix_field_names(src)</code> renames only the duplicates: the first of them (top of the page, then leftmost) keeps its name, the others get <code>_2</code>, <code>_3</code>, ... (a suffix that is already in use is skipped). Nothing but each field's own name is rewritten, so values, appearances and the form's structure stay. A form without duplicates comes back unchanged, and running it twice changes nothing the second time. Scripts inside the form, or an XFA packet, that refer to a field by its old name are not updated.</p>
@@ -920,10 +921,10 @@ docx.<span class="f">add_image</span>(doc, <span class="s">"nyquist.png"</span>,
 docx.<span class="f">add_link</span>(doc, <span class="n">1</span>, <span class="s">"https://example.org/eis-primer"</span>, <span class="a">on</span> = <span class="s">"impedance"</span>)
 docx.<span class="f">add_comment</span>(doc, <span class="n">2</span>, <span class="s">"Check this value"</span>, <span class="a">on</span> = <span class="s">"42.3"</span>, <span class="a">author</span> = <span class="s">"Ahmed"</span>)
 docx.<span class="f">set_footer</span>(doc, <span class="s">"Page #page of #pages"</span>, <span class="a">align</span> = <span class="s">"center"</span>)
-docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
+docx.<span class="f">add_toc</span>(doc, <span class="a">at</span> = <span class="n">0</span>, <span class="a">title</span> = <span class="s">"Contents"</span>)      <span class="c"># Word builds it on open</span>
 docx.<span class="f">save_as</span>(doc, <span class="s">"paper_2026.docx"</span>)
-docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
-docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
+docx.<span class="f">to_pdf</span>(doc, <span class="s">"paper_2026.pdf"</span>)          <span class="c"># needs LibreOffice</span>
+docx.<span class="f">to_latex</span>(doc, <span class="s">"latex/paper.tex"</span>)       <span class="c"># images go to latex/figures/</span>
 
 p = pptx.<span class="f">open</span>(<span class="s">"lecture.pptx"</span>)
 s = pptx.<span class="f">add_slide</span>(p, <span class="a">title</span> = <span class="s">"Impedance Spectroscopy"</span>, <span class="a">body</span> = [<span class="s">"Nyquist"</span>, <span class="s">"Bode"</span>])
@@ -1082,9 +1083,9 @@ xlsx.<span class="f">save_as</span>(wb, <span class="s">"results_new.xlsx"</span
 <p><code>str</code> carries a top-level <code>"type"</code> string field — the tag <code>jsonify</code>/<code>save</code> attach. Returns the exact typed <code>Value</code> that tag names, reconstructed in full, not a generic guess from the JSON's own shape.</p>
 <div class="example hasout"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
 back = <span class="f">parse_json</span>(env)
-<span class="f">print</span>(env)          <span class="c"># {"type":"complex","re":3.0,"im":4.0}</span>
-<span class="f">print</span>(<span class="f">type</span>(back))   <span class="c"># complex</span>
-<span class="f">print</span>(back)         <span class="c"># 3 + 4j</span>
+<span class="f">print</span>(env)          <span class="c"># {"type":"complex","re":3.0,"im":4.0}</span>
+<span class="f">print</span>(<span class="f">type</span>(back))   <span class="c"># complex</span>
+<span class="f">print</span>(back)         <span class="c"># 3 + 4j</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>{"type":"complex","re":3.0,"im":4.0}
 complex
@@ -1094,8 +1095,8 @@ complex
 <div class="example hasout"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
 plain = <span class="f">replace</span>(env, <span class="s">"\"type\":\"complex\","</span>, <span class="s">""</span>)
 v = <span class="f">parse_json</span>(plain)
-<span class="f">print</span>(plain)         <span class="c"># {"re":3.0,"im":4.0}</span>
-<span class="f">print</span>(<span class="f">type</span>(v))       <span class="c"># record</span>
+<span class="f">print</span>(plain)         <span class="c"># {"re":3.0,"im":4.0}</span>
+<span class="f">print</span>(<span class="f">type</span>(v))       <span class="c"># record</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>{"re":3.0,"im":4.0}
 record</pre></div></div>
@@ -1110,26 +1111,26 @@ record</pre></div></div>
 <p>The example below builds a small two-row <code>Table</code> from CSV text, converts it to XML with <code>xmlify</code> to show the <code>&lt;columns&gt;</code>/<code>&lt;row&gt;</code> shape described above, parses it back with <code>parse_xml</code> to confirm the round trip preserves the data, and then runs the same CSV text through <code>csv2json</code> — printed here to make the point from the table above concrete: the result is a plain array of row objects, not <code>jsonify</code>'s type-tagged envelope:</p>
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"name,age\nAlice,30\nBob,25\n"</span>)
 <span class="f">print</span>(<span class="f">xmlify</span>(t))
-<span class="c"># &lt;table&gt;</span>
-<span class="c">#   &lt;columns&gt;</span>
-<span class="c">#     &lt;column kind="str"&gt;name&lt;/column&gt;</span>
-<span class="c">#     &lt;column kind="num"&gt;age&lt;/column&gt;</span>
-<span class="c">#   &lt;/columns&gt;</span>
-<span class="c">#   &lt;row&gt;</span>
-<span class="c">#     &lt;name&gt;Alice&lt;/name&gt;</span>
-<span class="c">#     &lt;age&gt;30&lt;/age&gt;</span>
-<span class="c">#   &lt;/row&gt;</span>
-<span class="c">#   &lt;row&gt;</span>
-<span class="c">#     &lt;name&gt;Bob&lt;/name&gt;</span>
-<span class="c">#     &lt;age&gt;25&lt;/age&gt;</span>
-<span class="c">#   &lt;/row&gt;</span>
-<span class="c"># &lt;/table&gt;</span>
+<span class="c"># &lt;table&gt;</span>
+<span class="c">#   &lt;columns&gt;</span>
+<span class="c">#     &lt;column kind="str"&gt;name&lt;/column&gt;</span>
+<span class="c">#     &lt;column kind="num"&gt;age&lt;/column&gt;</span>
+<span class="c">#   &lt;/columns&gt;</span>
+<span class="c">#   &lt;row&gt;</span>
+<span class="c">#     &lt;name&gt;Alice&lt;/name&gt;</span>
+<span class="c">#     &lt;age&gt;30&lt;/age&gt;</span>
+<span class="c">#   &lt;/row&gt;</span>
+<span class="c">#   &lt;row&gt;</span>
+<span class="c">#     &lt;name&gt;Bob&lt;/name&gt;</span>
+<span class="c">#     &lt;age&gt;25&lt;/age&gt;</span>
+<span class="c">#   &lt;/row&gt;</span>
+<span class="c"># &lt;/table&gt;</span>
 
 back = <span class="f">parse_xml</span>(<span class="f">xmlify</span>(t))
-<span class="f">print</span>(back.name[<span class="n">0</span>])   <span class="c"># Alice</span>
+<span class="f">print</span>(back.name[<span class="n">0</span>])   <span class="c"># Alice</span>
 
 j = <span class="f">csv2json</span>(<span class="s">"product,price\nWidget,9.99\n"</span>)
-<span class="f">print</span>(j)               <span class="c"># [{"product":"Widget","price":9.99}]</span>
+<span class="f">print</span>(j)               <span class="c"># [{"product":"Widget","price":9.99}]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>&lt;table&gt;
   &lt;columns&gt;
@@ -1153,17 +1154,17 @@ j = <span class="f">csv2json</span>(<span class="s">"product,price\nWidget,9.99\
 csv_text = <span class="f">csvify</span>(t)
 json_text = <span class="f">jsonify</span>(t)
 
-back_from_json = <span class="f">json2csv</span>(json_text)   <span class="c"># csvify(parse_json(json_text))</span>
+back_from_json = <span class="f">json2csv</span>(json_text)   <span class="c"># csvify(parse_json(json_text))</span>
 <span class="f">print</span>(back_from_json)
 
-xml_from_csv = <span class="f">csv2xml</span>(csv_text)       <span class="c"># xmlify(parse_csv(csv_text))</span>
-csv_from_xml = <span class="f">xml2csv</span>(xml_from_csv)   <span class="c"># csvify(parse_xml(xml_from_csv))</span>
+xml_from_csv = <span class="f">csv2xml</span>(csv_text)       <span class="c"># xmlify(parse_csv(csv_text))</span>
+csv_from_xml = <span class="f">xml2csv</span>(xml_from_csv)   <span class="c"># csvify(parse_xml(xml_from_csv))</span>
 <span class="f">print</span>(csv_from_xml)
 
-xml_from_json = <span class="f">json2xml</span>(json_text)    <span class="c"># xmlify(parse_json(json_text))</span>
-json_from_xml = <span class="f">xml2json</span>(xml_from_json) <span class="c"># the row-object array, not jsonify(parse_xml(...))</span>
-parsed = <span class="f">parse_json</span>(json_from_xml)      <span class="c"># parse_json accepts that shape too -- back to a real Table</span>
-<span class="f">print</span>(<span class="f">nrow</span>(parsed))                     <span class="c"># 2</span>
+xml_from_json = <span class="f">json2xml</span>(json_text)    <span class="c"># xmlify(parse_json(json_text))</span>
+json_from_xml = <span class="f">xml2json</span>(xml_from_json) <span class="c"># the row-object array, not jsonify(parse_xml(...))</span>
+parsed = <span class="f">parse_json</span>(json_from_xml)      <span class="c"># parse_json accepts that shape too -- back to a real Table</span>
+<span class="f">print</span>(<span class="f">nrow</span>(parsed))                     <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>product,price
 Widget,9.99
@@ -1181,7 +1182,7 @@ Gadget,4.5
 <span class="f">write_line</span>(f, <span class="s">"run started"</span>)
 <span class="f">write_line</span>(f, <span class="s">"value = "</span> + <span class="f">str</span>(<span class="n">42</span>))
 <span class="f">close</span>(f)
-<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"log.txt"</span>))    <span class="c"># 23 -- "run started\n" + "value = 42\n"</span>
+<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"log.txt"</span>))    <span class="c"># 23 -- "run started\n" + "value = 42\n"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>23</pre></div></div>
 <p>Reading it back: <code>read_line</code> returns <code>Nothing</code> at EOF, but Qu today has neither a source-level <code>nothing</code> literal nor <code>==</code>/<code>!=</code> support for two <code>Str</code> operands (<code>compare</code>'s catch-all falls back to <code>as_num()</code>, which errors on a string — the same pre-existing gap noted next to <code>contains</code>/<code>indexof</code> in <a href="collections-strings.html">Collections, Strings &amp; Data Frames</a>), so an EOF-sentinel-comparison loop isn't expressible yet. For a known number of lines, a bounded loop works cleanly; for an unknown number, <code>read_all</code> is the more honest tool today:</p>
@@ -1247,8 +1248,8 @@ x = <span class="f">read_float</span>(g)
 <span class="f">write_line</span>(n, <span class="s">"line two"</span>)
 <span class="f">close</span>(n)
 <span class="f">print</span>(<span class="f">read_all_text</span>(<span class="s">"notes.txt"</span>))
-<span class="c"># line one</span>
-<span class="c"># line two</span>
+<span class="c"># line one</span>
+<span class="c"># line two</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>line one
 line two</pre></div></div>
@@ -1259,15 +1260,15 @@ line two</pre></div></div>
 <span class="f">write_double</span>(f, <span class="n">19.8</span>)
 <span class="f">close</span>(f)
 
-<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"temps.bin"</span>))            <span class="c"># 24 -- 3 doubles, 8 bytes each</span>
+<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"temps.bin"</span>))            <span class="c"># 24 -- 3 doubles, 8 bytes each</span>
 
 g = <span class="f">fopen</span>(<span class="s">"temps.bin"</span>, <span class="s">"rb"</span>)
 vals = <span class="f">read_values</span>(g, <span class="s">"f64"</span>, <span class="n">3</span>)
 <span class="f">close</span>(g)
-<span class="f">print</span>(vals)                              <span class="c"># [20.5, 21, 19.8]</span>
+<span class="f">print</span>(vals)                              <span class="c"># [20.5, 21, 19.8]</span>
 
 whole = <span class="f">read_array</span>(<span class="s">"temps.bin"</span>, <span class="a">type</span>=<span class="s">"f64"</span>)
-<span class="f">print</span>(whole)                             <span class="c"># [20.5, 21, 19.8]</span>
+<span class="f">print</span>(whole)                             <span class="c"># [20.5, 21, 19.8]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>24
 [20.5, 21, 19.8]
@@ -1285,14 +1286,14 @@ fields = [[<span class="s">"t"</span>, <span class="s">"f64"</span>], [<span cla
 g = <span class="f">fopen</span>(<span class="s">"records.bin"</span>, <span class="s">"rb"</span>)
 one = <span class="f">read_struct</span>(g, fields)
 <span class="f">close</span>(g)
-<span class="f">print</span>(one.t)                             <span class="c"># 0</span>
-<span class="f">print</span>(one.ch)                            <span class="c"># 12</span>
+<span class="f">print</span>(one.t)                             <span class="c"># 0</span>
+<span class="f">print</span>(one.ch)                            <span class="c"># 12</span>
 
 h = <span class="f">fopen</span>(<span class="s">"records.bin"</span>, <span class="s">"rb"</span>)
 tbl = <span class="f">read_structs</span>(h, fields, <span class="n">2</span>)
 <span class="f">close</span>(h)
-<span class="f">print</span>(<span class="f">nrow</span>(tbl))                         <span class="c"># 2</span>
-<span class="f">print</span>(tbl.ch)                            <span class="c"># [12, 15]</span>
+<span class="f">print</span>(<span class="f">nrow</span>(tbl))                         <span class="c"># 2</span>
+<span class="f">print</span>(tbl.ch)                            <span class="c"># [12, 15]</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>0
 12
@@ -1301,13 +1302,13 @@ tbl = <span class="f">read_structs</span>(h, fields, <span class="n">2</span>)
 <p>Interop with MATLAB doesn't require a MATLAB installation just to read data it produced: <code>read_mat(path)</code> reads a <code>.mat</code> file directly (via the <code>matfile</code> crate) and hands back every saved variable as a field on one record, named after the variable, so <code>.mat</code> files from a lab instrument or an existing MATLAB pipeline can be consumed without leaving Qu. The example below reads a <code>.mat</code> file containing a single saved variable named <code>temperature</code> and prints its values:</p>
 <p>Not run by the build, and it cannot be: Qu reads MATLAB files but has no writer for them, so this example cannot create its own input the way the CSV one above does. It needs a <code>.mat</code> produced by MATLAB or SciPy.</p>
 <div class="example norun"><pre class="hl"><code>vars = <span class="f">read_mat</span>(<span class="s">"measurements.mat"</span>)
-<span class="f">print</span>(vars.temperature)                  <span class="c"># [20.5, 21, 19.8]</span>
+<span class="f">print</span>(vars.temperature)                  <span class="c"># [20.5, 21, 19.8]</span>
 </code></pre>
 </div>
 <p><code>argv()</code> and <code>getenv(name)</code> are how a Qu script reads its own invocation context — command-line arguments and environment variables — the same information a shell script would get from <code>$1</code>/<code>$2</code> and <code>$MY_VAR</code>. Every argument after a literal <code>--</code> on the command line becomes one element of <code>argv()</code>'s list; <code>getenv</code> reads one named environment variable, coming back as <code>none</code> (Qu's absent-value marker, composing with <code>??</code>) if it isn't set. The example below assumes the script was invoked as <code>qu run analyse.qu -- data.csv 1000</code>:</p>
 <div class="example hasout"><pre class="hl"><code>args = <span class="f">argv</span>()
-<span class="f">print</span>(<span class="f">length</span>(args))                      <span class="c"># 2 -- "data.csv" and "1000"</span>
-<span class="f">print</span>(args)                              <span class="c"># ("data.csv", "1000")</span>
+<span class="f">print</span>(<span class="f">length</span>(args))                      <span class="c"># 2 -- "data.csv" and "1000"</span>
+<span class="f">print</span>(args)                              <span class="c"># ("data.csv", "1000")</span>
 
 level = <span class="f">getenv</span>(<span class="s">"QU_LOG"</span>) ?? <span class="s">"info"</span>
 <span class="f">print</span>(level)
@@ -1319,19 +1320,19 @@ info</pre></div></div>
 <div class="example hasout"><pre class="hl"><code>x = <span class="n">1</span>:<span class="n">10</span>
 <span class="f">print</span>(<span class="s">"sum = "</span> + <span class="f">str</span>(<span class="f">sum</span>(x)))
 <span class="f">write_report</span>(<span class="s">"summary.html"</span>)
-<span class="f">print</span>(<span class="f">file_exists</span>(<span class="s">"summary.html"</span>))       <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">file_exists</span>(<span class="s">"summary.html"</span>))       <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sum = 55
 true</pre></div></div>
 <p>Running another language inline is for the case where a library or routine simply has no Qu equivalent yet: <code>python_exec</code>/<code>js_exec</code>/<code>matlab_exec</code> all share one contract. <code>code</code> (string) is the guest-language source to run. <code>vars=</code> (optional, a Record/Dict) arrives as ordinary variables in the guest — built with Qu's <code>{name=value, ...}</code> record syntax, not JSON-style <code>{"name": value}</code>. An injected output-path variable (<code>_qu_output_path</code> for Python and JavaScript, <code>qu_output_path</code> for MATLAB — see the note above on why that one can't take a leading underscore) is where the guest writes a JSON result, and the call always returns a record of <code>{stdout, stderr, success, exit_code, result}</code>. The example below runs a one-line Python snippet with no injected variables, then a second Python snippet that receives <code>x</code> via <code>vars=</code> and returns a computed result, then the same pattern once in JavaScript:</p>
 <div class="example hasout"><pre class="hl"><code>py = <span class="f">python_exec</span>(<span class="s">"result = 1 + 1\nimport json\njson.dump(result, open(_qu_output_path, 'w'))"</span>)
-<span class="f">print</span>(py.result)                         <span class="c"># 2</span>
+<span class="f">print</span>(py.result)                         <span class="c"># 2</span>
 
 py2 = <span class="f">python_exec</span>(<span class="s">"import json\nresult = x * 2\njson.dump(result, open(_qu_output_path, 'w'))"</span>, <span class="a">vars</span>={<span class="a">x</span>=<span class="n">21</span>})
-<span class="f">print</span>(py2.result)                        <span class="c"># 42</span>
+<span class="f">print</span>(py2.result)                        <span class="c"># 42</span>
 
 js = <span class="f">js_exec</span>(<span class="s">"const fs = require('fs'); fs.writeFileSync(_qu_output_path, JSON.stringify(1 + 1));"</span>)
-<span class="f">print</span>(js.result)                         <span class="c"># 2</span>
+<span class="f">print</span>(js.result)                         <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 42

@@ -82,7 +82,7 @@
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">table</span>(<span class="a">a</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">3</span>), <span class="a">b</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">4</span>), <span class="a">c</span> = <span class="f">randn</span>(<span class="n">30</span>, <span class="a">seed</span> = <span class="n">5</span>))
-<span class="f">eda</span>(df)   <span class="c"># correlation heatmap + one histogram per numeric column, auto-gridded</span>
+<span class="f">eda</span>(df)   <span class="c"># correlation heatmap + one histogram per numeric column, auto-gridded</span>
 <span class="f">print</span>(<span class="s">"columns: "</span> + <span class="f">str</span>(<span class="f">cols</span>(df)))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>columns: 3</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">

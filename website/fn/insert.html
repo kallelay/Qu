@@ -78,24 +78,24 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = insert(s, i, text)</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code> and <code>text</code> are <code>Str</code>s.</span></div>
 <div class="ioitem"><code>i</code> <span class="iotype">number</span><span class="iodesc"><code>i</code> (number, 0-based character position) is where <code>text</code> is spliced in.</span></div>
-<div class="ioitem"><code>text</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code> and <code>text</code> are <code>Str</code>s.</span></div>
+<div class="ioitem"><code>text</code> <span class="iotype">Str</span><span class="iodesc">as for <code>s</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Str</span></div>
 </td><td>Returns a new <code>Str</code>; <code>s</code> itself is untouched.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example hasout"><pre class="hl"><code>path = <span class="s">"report_final_v2.txt"</span>
-<span class="f">print</span>(<span class="f">ends_with</span>(path, <span class="s">".txt"</span>))         <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">index_of</span>(path, <span class="s">"_"</span>))              <span class="c"># 6</span>
-<span class="f">print</span>(<span class="f">last_index_of</span>(path, <span class="s">"_"</span>))         <span class="c"># 12</span>
-<span class="f">print</span>(<span class="f">insert</span>(<span class="s">"helloworld"</span>, <span class="n">5</span>, <span class="s">", "</span>))    <span class="c"># "hello, world"</span>
-<span class="f">print</span>(<span class="f">remove</span>(<span class="s">"hello, world"</span>, <span class="s">", "</span>))     <span class="c"># "helloworld"</span>
+<span class="f">print</span>(<span class="f">ends_with</span>(path, <span class="s">".txt"</span>))         <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">index_of</span>(path, <span class="s">"_"</span>))              <span class="c"># 6</span>
+<span class="f">print</span>(<span class="f">last_index_of</span>(path, <span class="s">"_"</span>))         <span class="c"># 12</span>
+<span class="f">print</span>(<span class="f">insert</span>(<span class="s">"helloworld"</span>, <span class="n">5</span>, <span class="s">", "</span>))    <span class="c"># "hello, world"</span>
+<span class="f">print</span>(<span class="f">remove</span>(<span class="s">"hello, world"</span>, <span class="s">", "</span>))     <span class="c"># "helloworld"</span>
 line = <span class="s">"key: value"</span>
-<span class="f">print</span>(<span class="f">after</span>(line, <span class="s">": "</span>))                <span class="c"># "value"</span>
-<span class="f">print</span>(<span class="f">before</span>(line, <span class="s">": "</span>))               <span class="c"># "key"</span>
+<span class="f">print</span>(<span class="f">after</span>(line, <span class="s">": "</span>))                <span class="c"># "value"</span>
+<span class="f">print</span>(<span class="f">before</span>(line, <span class="s">": "</span>))               <span class="c"># "key"</span>
 full = <span class="s">"a/b/c.txt"</span>
-<span class="f">print</span>(<span class="f">after_last</span>(full, <span class="s">"/"</span>))            <span class="c"># "c.txt"</span>
-<span class="f">print</span>(<span class="f">before_last</span>(full, <span class="s">"/"</span>))           <span class="c"># "a/b"</span>
+<span class="f">print</span>(<span class="f">after_last</span>(full, <span class="s">"/"</span>))            <span class="c"># "c.txt"</span>
+<span class="f">print</span>(<span class="f">before_last</span>(full, <span class="s">"/"</span>))           <span class="c"># "a/b"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>true
 6

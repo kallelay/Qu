@@ -89,11 +89,11 @@
     data = <span class="f">read_csv</span>(path, <span class="a">headers</span>=<span class="k">true</span>)
     result = data.<span class="f">sort_by</span>(<span class="s">"value"</span>)
     <span class="f">profiling_mode</span>(<span class="k">false</span>)
-    <span class="f">print</span>(<span class="f">profile_stats</span>())     <span class="c"># a real Table: function / calls / seconds</span>
+    <span class="f">print</span>(<span class="f">profile_stats</span>())     <span class="c"># a real Table: function / calls / seconds</span>
 
     <span class="f">sandbox_mode</span>(<span class="k">true</span>)
     <span class="k">try</span>
-        <span class="f">touch</span>(<span class="s">"audit.log"</span>)     <span class="c"># denied -- sandboxed for this section only</span>
+        <span class="f">touch</span>(<span class="s">"audit.log"</span>)     <span class="c"># denied -- sandboxed for this section only</span>
     <span class="k">catch</span> err
         <span class="f">print</span>(<span class="s">"blocked: {err.message}"</span>)
     <span class="k">end</span>

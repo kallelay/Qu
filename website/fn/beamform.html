@@ -89,15 +89,15 @@
 d  = <span class="n">0.08</span>
 th = <span class="n">30</span>
 c  = <span class="n">343</span>
-mics = [-<span class="n">2</span>, -<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>] * d            <span class="c"># positions, metres, origin-centred</span>
-taus = <span class="f">steer_delays</span>(mics, th, c)        <span class="c"># per-element delay, seconds</span>
-t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">4799</span>, <span class="n">4800</span>) / fs        <span class="c"># 0.1 s of record</span>
+mics = [-<span class="n">2</span>, -<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>] * d            <span class="c"># positions, metres, origin-centred</span>
+taus = <span class="f">steer_delays</span>(mics, th, c)        <span class="c"># per-element delay, seconds</span>
+t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">4799</span>, <span class="n">4800</span>) / fs        <span class="c"># 0.1 s of record</span>
 <span class="k">function</span> <span class="f">channel</span>(m)
     tone = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">1000</span> * (t - taus[m]))
     <span class="k">return</span> <span class="f">signal</span>(tone + <span class="n">0.8</span> * <span class="f">randn</span>(<span class="n">1</span>, <span class="n">4800</span>, <span class="a">seed</span>=m), fs)
 <span class="k">end</span> <span class="k">function</span>
 chans = [<span class="f">channel</span>(<span class="n">0</span>), <span class="f">channel</span>(<span class="n">1</span>), <span class="f">channel</span>(<span class="n">2</span>), <span class="f">channel</span>(<span class="n">3</span>), <span class="f">channel</span>(<span class="n">4</span>)]
-beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c"># c=343, method="nearest" by default</span>
+beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c"># c=343, method="nearest" by default</span>
 <span class="f">print</span>(<span class="s">"beamformed {beam.len} samples at {fs} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>beamformed 4800 samples at 48000 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>

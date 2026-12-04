@@ -87,15 +87,15 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = rgb(r, g, b, [scale=])</code></td><td><div class="ioitem"><code>r</code> <span class="iotype">number</span><span class="iodesc">Builds a colour from channel numbers: <code>r</code>, <code>g</code>, <code>b</code> (and, for <code>rgba</code>, a fourth channel <code>a</code>).</span></div>
-<div class="ioitem"><code>g</code> <span class="iotype">number</span><span class="iodesc">Builds a colour from channel numbers: <code>r</code>, <code>g</code>, <code>b</code> (and, for <code>rgba</code>, a fourth channel <code>a</code>).</span></div>
-<div class="ioitem"><code>b</code> <span class="iotype">number</span><span class="iodesc">Builds a colour from channel numbers: <code>r</code>, <code>g</code>, <code>b</code> (and, for <code>rgba</code>, a fourth channel <code>a</code>).</span></div>
+<div class="ioitem"><code>g</code> <span class="iotype">number</span><span class="iodesc">as for <code>r</code> above</span></div>
+<div class="ioitem"><code>b</code> <span class="iotype">number</span><span class="iodesc">as for <code>r</code> above</span></div>
 <div class="ioitem"><code>scale</code> <span class="iotype">number, optional</span><span class="iodesc"><code>scale = 255</code> is the default spelled out.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">string</span></div>
 </td><td>Written as a whole number sharing the other three channels' 0–255 range, <code>a</code> is read as a raw alpha byte.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">128</span>))   <span class="c"># "#ff000080" -- half-transparent red, byte alpha</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">128</span>))   <span class="c"># "#ff000080" -- half-transparent red, byte alpha</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>#ff000080</pre></div></div>
 
@@ -104,15 +104,15 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = rgb(r, g, b, [scale=])</code></td><td><div class="ioitem"><code>r</code> <span class="iotype">number</span><span class="iodesc">The boundary sits at <code>1</code>: <code>rgba(r, g, b, 1)</code> is read as the fraction (fully opaque), never as the barely-visible byte value <code>1</code>.</span></div>
-<div class="ioitem"><code>g</code> <span class="iotype">number</span><span class="iodesc">The boundary sits at <code>1</code>: <code>rgba(r, g, b, 1)</code> is read as the fraction (fully opaque), never as the barely-visible byte value <code>1</code>.</span></div>
-<div class="ioitem"><code>b</code> <span class="iotype">number</span><span class="iodesc">The boundary sits at <code>1</code>: <code>rgba(r, g, b, 1)</code> is read as the fraction (fully opaque), never as the barely-visible byte value <code>1</code>.</span></div>
+<div class="ioitem"><code>g</code> <span class="iotype">number</span><span class="iodesc">as for <code>r</code> above</span></div>
+<div class="ioitem"><code>b</code> <span class="iotype">number</span><span class="iodesc">as for <code>r</code> above</span></div>
 <div class="ioitem"><code>scale</code> <span class="iotype">number, optional</span><span class="iodesc"><code>scale = 255</code> is the default spelled out.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">string</span></div>
 </td><td>Written as a number 0–1 instead, <code>a</code> is read as an opacity fraction — the CSS convention — so <code>0.5</code> here lands on the exact same byte as <code>128</code> above.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.5</span>))   <span class="c"># "#ff000080" -- the same colour, from the CSS-style opacity fraction</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">rgba</span>(<span class="n">255</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.5</span>))   <span class="c"># "#ff000080" -- the same colour, from the CSS-style opacity fraction</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>#ff000080</pre></div></div>
 

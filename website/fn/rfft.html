@@ -82,26 +82,26 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>, <span class="n">1000</span>)     <span class="c"># 1000 samples at 1 kHz, 1 s long</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">signal</span>(<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>, <span class="n">1000</span>)     <span class="c"># 1000 samples at 1 kHz, 1 s long</span>
 
-s[<span class="n">3</span>]                <span class="c"># sample 3 — a number</span>
-s[<span class="n">100</span>:<span class="n">200</span>]          <span class="c"># samples 100..=200 — a Signal at the same Fs</span>
-s[<span class="n">0.1</span> s : <span class="n">0.2</span> s]    <span class="c"># 0.1 s to 0.2 s — a Signal at the same Fs</span>
-s[<span class="n">0.5</span> s]            <span class="c"># the sample NEAREST 0.5 s — a number</span>
-s[<span class="n">100</span> ms : <span class="n">200</span> ms]  <span class="c"># identical to s[0.1 s : 0.2 s]; prefixes scale</span>
+s[<span class="n">3</span>]                <span class="c"># sample 3 — a number</span>
+s[<span class="n">100</span>:<span class="n">200</span>]          <span class="c"># samples 100..=200 — a Signal at the same Fs</span>
+s[<span class="n">0.1</span> s : <span class="n">0.2</span> s]    <span class="c"># 0.1 s to 0.2 s — a Signal at the same Fs</span>
+s[<span class="n">0.5</span> s]            <span class="c"># the sample NEAREST 0.5 s — a number</span>
+s[<span class="n">100</span> ms : <span class="n">200</span> ms]  <span class="c"># identical to s[0.1 s : 0.2 s]; prefixes scale</span>
 
 X = <span class="f">rfft</span>(s)
-X[<span class="n">3</span>]                <span class="c"># bin 3 — a complex number</span>
-X[<span class="n">440</span> Hz]           <span class="c"># the bin nearest 440 Hz — exactly spectrum_at(X, 440)</span>
-X[<span class="n">20</span> Hz : <span class="n">200</span> Hz]   <span class="c"># that band's bins — a complex vector</span>
-X[<span class="n">0.2</span> kHz]          <span class="c"># same bin as X[200 Hz]; prefixes scale here too</span>
+X[<span class="n">3</span>]                <span class="c"># bin 3 — a complex number</span>
+X[<span class="n">440</span> Hz]           <span class="c"># the bin nearest 440 Hz — exactly spectrum_at(X, 440)</span>
+X[<span class="n">20</span> Hz : <span class="n">200</span> Hz]   <span class="c"># that band's bins — a complex vector</span>
+X[<span class="n">0.2</span> kHz]          <span class="c"># same bin as X[200 Hz]; prefixes scale here too</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
-<div class="example"><pre class="hl"><code>  half = <span class="f">rfft</span>(x)               <span class="c"># length floor(N/2)+1</span>
+<div class="example"><pre class="hl"><code>  half = <span class="f">rfft</span>(x)               <span class="c"># length floor(N/2)+1</span>
   back = <span class="f">irfft</span>(half, <span class="f">length</span>(x))
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
-<div class="example"><pre class="hl"><code>  spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">40</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)))   <span class="c"># one clear peak</span>
+<div class="example"><pre class="hl"><code>  spectrum = <span class="f">abs</span>(<span class="f">rfft</span>(<span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">40</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">1000</span>)))   <span class="c"># one clear peak</span>
   peaks = <span class="f">find_peaks</span>(spectrum, <span class="a">min_height</span>=<span class="n">0.1</span>, <span class="a">min_distance</span>=<span class="n">5</span>)
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>

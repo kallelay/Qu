@@ -77,22 +77,22 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = pwm(modulator, carrier_freq, fs, [carrier=])</code></td><td><div class="ioitem"><code>modulator</code> <span class="iotype">Vec or number</span><span class="iodesc">Natural-sampling pulse-width modulation: <code>modulator</code> is a Vec of numbers (any signal, conventionally in <code>[-1, 1]</code>), <code>carrier_freq</code> and <code>fs</code> are numbers (Hz).</span></div>
-<div class="ioitem"><code>carrier_freq</code> <span class="iotype">Vec or number</span><span class="iodesc">Natural-sampling pulse-width modulation: <code>modulator</code> is a Vec of numbers (any signal, conventionally in <code>[-1, 1]</code>), <code>carrier_freq</code> and <code>fs</code> are numbers (Hz).</span></div>
-<div class="ioitem"><code>fs</code> <span class="iotype">Vec or number</span><span class="iodesc">Natural-sampling pulse-width modulation: <code>modulator</code> is a Vec of numbers (any signal, conventionally in <code>[-1, 1]</code>), <code>carrier_freq</code> and <code>fs</code> are numbers (Hz).</span></div>
+<div class="ioitem"><code>carrier_freq</code> <span class="iotype">Vec or number</span><span class="iodesc">as for <code>modulator</code> above</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">Vec or number</span><span class="iodesc">as for <code>modulator</code> above</span></div>
 <div class="ioitem"><code>carrier</code> <span class="iotype">string, optional</span><span class="iodesc"><code>carrier=</code> (string, <code>"triangle"</code> default or <code>"sawtooth"</code>/<code>"saw"</code>) picks the carrier shape.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Signal</span></div>
 </td><td>Returns a <code>Signal</code> the same length as <code>modulator</code>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
-c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
+<div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
+c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
 lc = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>, <span class="a">method</span>=<span class="s">"logarithmic"</span>)
-sq = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">1000</span>, <span class="a">duty</span>=<span class="n">0.3</span>)    <span class="c"># bipolar (+-1) pulse train</span>
-modulator = <span class="n">0.5</span> + <span class="n">0.4</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">48000</span>)   <span class="c"># slow sine, 0..1</span>
-p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span class="n">48000</span>)           <span class="c"># natural-sampling PWM against</span>
-                                           <span class="c"># a triangle carrier (duty</span>
-                                           <span class="c"># follows the modulator's value)</span>
+sq = <span class="f">square</span>(<span class="n">100</span>, <span class="n">1000</span>, <span class="n">1000</span>, <span class="a">duty</span>=<span class="n">0.3</span>)    <span class="c"># bipolar (+-1) pulse train</span>
+modulator = <span class="n">0.5</span> + <span class="n">0.4</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">50</span> * (<span class="n">0</span> <span class="k">to</span> <span class="n">999</span>) / <span class="n">48000</span>)   <span class="c"># slow sine, 0..1</span>
+p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span class="n">48000</span>)           <span class="c"># natural-sampling PWM against</span>
+                                           <span class="c"># a triangle carrier (duty</span>
+                                           <span class="c"># follows the modulator's value)</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

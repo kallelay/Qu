@@ -86,11 +86,11 @@ c1y = <span class="f">normal</span>(<span class="n">4</span>, <span class="n">0.
 
 Xc0 = <span class="f">hstack</span>(<span class="f">reshape</span>(c0x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c0y, n_per_class, <span class="n">1</span>))
 Xc1 = <span class="f">hstack</span>(<span class="f">reshape</span>(c1x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c1y, n_per_class, <span class="n">1</span>))
-Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
+Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
 
 n = <span class="n">2</span> * n_per_class
 idx = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
-y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
+y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
 
 <span class="k">function</span> <span class="f">one_hot</span>(labels, rows, k)
     m = <span class="f">zeros</span>(rows, k)

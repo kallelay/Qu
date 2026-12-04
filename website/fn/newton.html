@@ -77,24 +77,24 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = newton(f, fprime, x0, [tol=1e-12], [max_iter=100])</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">string or number</span><span class="iodesc"><code>f</code>, <code>fprime</code>: strings naming user-defined functions of one number (the function and its derivative).</span></div>
-<div class="ioitem"><code>fprime</code> <span class="iotype">string or number</span><span class="iodesc"><code>f</code>, <code>fprime</code>: strings naming user-defined functions of one number (the function and its derivative).</span></div>
+<div class="ioitem"><code>fprime</code> <span class="iotype">string or number</span><span class="iodesc">as for <code>f</code> above</span></div>
 <div class="ioitem"><code>x0</code> <span class="iotype">number</span><span class="iodesc"><code>x0</code>: number, the starting guess.</span></div>
 <div class="ioitem"><code>tol</code> <span class="iotype">number, optional (default <code>1e-12</code>)</span><span class="iodesc"><code>tol</code>/<code>max_iter</code> (optional numbers).</span></div>
-<div class="ioitem"><code>max_iter</code> <span class="iotype">number, optional (default <code>100</code>)</span><span class="iodesc"><code>tol</code>/<code>max_iter</code> (optional numbers).</span></div>
+<div class="ioitem"><code>max_iter</code> <span class="iotype">number, optional (default <code>100</code>)</span><span class="iodesc">as for <code>tol</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
 </td><td>Returns a single number, the root. Newton's method: fast (quadratic convergence) when it works, but needs a derivative and can diverge from a poor starting guess, unlike <code>fzero</code>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
 <div class="example"><pre class="hl"><code><span class="f">f</span>(x) := x^<span class="n">2</span> - <span class="n">2</span>
-root = <span class="f">fzero</span>(<span class="s">"f"</span>, <span class="n">0</span>, <span class="n">2</span>)          <span class="c"># Brent's method: needs a bracket</span>
-                                   <span class="c"># [a,b] where f changes sign, always</span>
-                                   <span class="c"># converges, no derivative needed</span>
+root = <span class="f">fzero</span>(<span class="s">"f"</span>, <span class="n">0</span>, <span class="n">2</span>)          <span class="c"># Brent's method: needs a bracket</span>
+                                   <span class="c"># [a,b] where f changes sign, always</span>
+                                   <span class="c"># converges, no derivative needed</span>
 
 <span class="f">fprime</span>(x) := <span class="n">2</span>*x
-root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s">"fprime"</span>, <span class="n">1.0</span>)  <span class="c"># Newton's method: fast (quadratic</span>
-                                      <span class="c"># convergence) when it works, but</span>
-                                      <span class="c"># needs a derivative and can diverge</span>
+root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s">"fprime"</span>, <span class="n">1.0</span>)  <span class="c"># Newton's method: fast (quadratic</span>
+                                      <span class="c"># convergence) when it works, but</span>
+                                      <span class="c"># needs a derivative and can diverge</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

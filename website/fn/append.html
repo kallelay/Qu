@@ -87,8 +87,8 @@
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">6</span>
     acc = <span class="f">append</span>(acc, i * i)
 <span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(acc)          <span class="c"># (1, 4, 9, 16, 25, 36)</span>
-<span class="f">print</span>(<span class="f">len</span>(acc))     <span class="c"># 6</span>
+<span class="f">print</span>(acc)          <span class="c"># (1, 4, 9, 16, 25, 36)</span>
+<span class="f">print</span>(<span class="f">len</span>(acc))     <span class="c"># 6</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(1, 4, 9, 16, 25, 36)
 6</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
@@ -103,7 +103,7 @@ times = []
     dt = <span class="f">toc</span>()
     times = <span class="f">append</span>(times, dt)
 <span class="k">end</span>
-label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
+label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
 <span class="f">print</span>(<span class="s">"estimated complexity label = {label}"</span>)
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
@@ -120,9 +120,9 @@ label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="
 <span class="k">end</span> <span class="k">function</span>
 
 p = <span class="f">processor</span>(<span class="s">"lp_block"</span>, <span class="a">block</span> = <span class="n">256</span>, <span class="a">state</span> = <span class="f">filter_init</span>(lp), <span class="a">rate</span> = <span class="n">1000</span>)
-y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
+y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
 
-<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
+<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>256 samples, 256 ms</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>

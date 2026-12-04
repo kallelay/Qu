@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = csd(x, y, fs, [nperseg=min(256,len(x),len(y))], [noverlap=nperseg/2], [window="hann"])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector</span><span class="iodesc"><code>x</code>/<code>y</code>: equal-length real vectors.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc"><code>x</code>/<code>y</code>: equal-length real vectors.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">as for <code>x</code> above</span></div>
 <div class="ioitem"><code>fs</code> <span class="iotype">number</span><span class="iodesc"><code>fs</code> (number, Hz).</span></div>
 <div class="ioitem"><code>nperseg</code> <span class="iotype">vector or CVec, optional (default <code>min(256,len(x),len(y))</code>)</span><span class="iodesc">Returns a length-<code>nperseg/2 + 1</code> complex vector (<code>CVec</code>), the one-sided cross-spectral density <code>Pxy</code> — Welch's method, sharing <code>welch</code>'s own framing/windowing/averaging exactly, so it lines up bin-for-bin with <code>welch(x, ...)</code>/<code>welch(y, ...)</code>.</span></div>
 <div class="ioitem"><code>noverlap</code> <span class="iotype">optional (default <code>nperseg/2</code>)</span><span class="iogap">not documented yet</span></div>

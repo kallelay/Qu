@@ -77,9 +77,9 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>write_int(f, value, [bytes=4], [signed=true], [endian="little"])</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">number</span><span class="iodesc">The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (file handle, opened writable/appendable) in the given width and byte order.</span></div>
-<div class="ioitem"><code>value</code> <span class="iotype">number</span><span class="iodesc">The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (file handle, opened writable/appendable) in the given width and byte order.</span></div>
+<div class="ioitem"><code>value</code> <span class="iotype">number</span><span class="iodesc">as for <code>f</code> above</span></div>
 <div class="ioitem"><code>bytes</code> <span class="iotype">optional (default <code>4</code>)</span><span class="iodesc"><strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function.</span></div>
-<div class="ioitem"><code>signed</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iodesc"><strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function.</span></div>
+<div class="ioitem"><code>signed</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iodesc">as for <code>bytes</code> above</span></div>
 <div class="ioitem"><code>endian</code> <span class="iotype">optional (default <code>"little"</code>)</span><span class="iogap">not documented yet</span></div>
 </td><td><span class="ionone">no output</span></td><td>&mdash;</td></tr>
 </table></div>

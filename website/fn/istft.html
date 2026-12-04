@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>istft(S, [hop=nfft/2], [length=])</code></td><td><div class="ioitem"><code>S</code> <span class="iotype">matrix</span><span class="iodesc">The inverse of <code>stft</code>: rebuilds the real signal from the complex <code>nfft</code>×<code>frames</code> matrix <code>S</code>, given the same <code>hop</code> (positional, default <code>nfft/2</code>).</span></div>
-<div class="ioitem"><code>hop</code> <span class="iotype">matrix, optional (default <code>nfft/2</code>)</span><span class="iodesc">The inverse of <code>stft</code>: rebuilds the real signal from the complex <code>nfft</code>×<code>frames</code> matrix <code>S</code>, given the same <code>hop</code> (positional, default <code>nfft/2</code>).</span></div>
+<div class="ioitem"><code>hop</code> <span class="iotype">matrix, optional (default <code>nfft/2</code>)</span><span class="iodesc">as for <code>S</code> above</span></div>
 <div class="ioitem"><code>length</code> <span class="iotype">optional</span><span class="iodesc"><code>length=</code> cuts or zero-pads to a given count.</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Sample 0 is seen only through the zero first point of the window and is returned as 0. Only the real part of each inverse frame is used.</td></tr>
 </table></div>
@@ -93,7 +93,7 @@ rt_env = <span class="f">envelope</span>(rt_x)
 <span class="f">print</span>(<span class="s">"envelope range: {round(min(rt_env), 3)} to {round(max(rt_env), 3)}"</span>)
 
 rt_X = <span class="f">fftshift</span>(<span class="f">fft</span>(rt_x))
-rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
+rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n">512</span>) * <span class="n">1000</span> / <span class="n">1024</span>        <span class="c"># fs = 1000 Hz</span>
 <span class="f">print</span>(<span class="s">"strongest negative frequency: {rt_f[argmax(abs(rt_X[0:511]))]} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>round trip error: 0

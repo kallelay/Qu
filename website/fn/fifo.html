@@ -86,21 +86,21 @@
 f.<span class="f">push</span>(<span class="n">1</span>)
 f.<span class="f">push</span>(<span class="n">2</span>)
 f.<span class="f">push</span>(<span class="n">3</span>)
-f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"># evicts 1 -- buffer is now [2, 3, 4]</span>
-<span class="f">print</span>(<span class="f">peek</span>(f))       <span class="c"># 2 -- oldest element, still there</span>
-<span class="f">print</span>(f.<span class="f">pop</span>())      <span class="c"># 2</span>
-<span class="f">print</span>(<span class="f">len</span>(f))        <span class="c"># 2</span>
+f.<span class="f">push</span>(<span class="n">4</span>)          <span class="c"># evicts 1 -- buffer is now [2, 3, 4]</span>
+<span class="f">print</span>(<span class="f">peek</span>(f))       <span class="c"># 2 -- oldest element, still there</span>
+<span class="f">print</span>(f.<span class="f">pop</span>())      <span class="c"># 2</span>
+<span class="f">print</span>(<span class="f">len</span>(f))        <span class="c"># 2</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>2
 2
 2</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
 
 f = <span class="f">fifo</span>(<span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"is_empty={is_empty(f)}"</span>)
 <span class="f">push</span>(f, <span class="n">1</span>)
 <span class="f">push</span>(f, <span class="n">2</span>)
-<span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
+<span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>mm(10)=100  cm(1)=100  inch(1)=254
 is_empty=true

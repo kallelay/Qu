@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = regex_replace(s, pattern, repl, [count], [keep=])</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc"><code>s</code>, <code>pattern</code> and <code>repl</code> are <code>Str</code>s.</span></div>
 <div class="ioitem"><code>pattern</code> <span class="iotype">&mdash;</span><span class="iodesc">Replaces every match of the regular expression <code>pattern</code> in <code>s</code> with <code>repl</code>.</span></div>
-<div class="ioitem"><code>repl</code> <span class="iotype">&mdash;</span><span class="iodesc">Replaces every match of the regular expression <code>pattern</code> in <code>s</code> with <code>repl</code>.</span></div>
+<div class="ioitem"><code>repl</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>pattern</code> above</span></div>
 <div class="ioitem"><code>count</code> <span class="iotype">number, optional</span><span class="iodesc">optional <code>count</code> (number, default: all occurrences) caps how many replacements are made.</span></div>
 <div class="ioitem"><code>keep</code> <span class="iotype">List, optional</span><span class="iodesc">Optional <code>keep=</code> (a regex, or a <code>List</code> of them) leaves alone any match that falls inside text it matches -- the stand-in for lookahead, which Qu's regex engine does not have.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Str</span></div>
@@ -86,10 +86,10 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_find_all</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))                                          <span class="c"># ("1", "22", "333")</span>
-<span class="f">print</span>(<span class="f">regex_replace</span>(<span class="s">"2026-09-07"</span>, <span class="s">"([0-9]+)-([0-9]+)-([0-9]+)"</span>, <span class="s">"$3/$2/$1"</span>))          <span class="c"># "07/09/2026"</span>
-<span class="f">print</span>(<span class="f">regex_groups</span>(<span class="s">"v1.2.3"</span>, <span class="s">"v([0-9]+)\.([0-9]+)"</span>))                                  <span class="c"># ("1", "2")</span>
-<span class="f">print</span>(<span class="f">like</span>(<span class="s">"hello.txt"</span>, <span class="s">"*.txt"</span>))                                                      <span class="c"># true</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_find_all</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))                                          <span class="c"># ("1", "22", "333")</span>
+<span class="f">print</span>(<span class="f">regex_replace</span>(<span class="s">"2026-09-07"</span>, <span class="s">"([0-9]+)-([0-9]+)-([0-9]+)"</span>, <span class="s">"$3/$2/$1"</span>))          <span class="c"># "07/09/2026"</span>
+<span class="f">print</span>(<span class="f">regex_groups</span>(<span class="s">"v1.2.3"</span>, <span class="s">"v([0-9]+)\.([0-9]+)"</span>))                                  <span class="c"># ("1", "2")</span>
+<span class="f">print</span>(<span class="f">like</span>(<span class="s">"hello.txt"</span>, <span class="s">"*.txt"</span>))                                                      <span class="c"># true</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>("1", "22", "333")
 07/09/2026

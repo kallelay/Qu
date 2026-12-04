@@ -78,7 +78,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = band_power(X, f0, f1)</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>X</code>: a <code>raw_transform</code>-scaled <code>spectrum</code>.</span></div>
 <div class="ioitem"><code>f0</code> <span class="iotype">number</span><span class="iodesc"><code>f0</code>, <code>f1</code>: numbers (Hz, <code>f1 &gt;= f0</code>).</span></div>
-<div class="ioitem"><code>f1</code> <span class="iotype">number</span><span class="iodesc"><code>f0</code>, <code>f1</code>: numbers (Hz, <code>f1 &gt;= f0</code>).</span></div>
+<div class="ioitem"><code>f1</code> <span class="iotype">number</span><span class="iodesc">as for <code>f0</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
 </td><td>Returns the power in that frequency band by Parseval, normalised by <code>N^2</code> so a tone of amplitude <code>A</code> reads <code>A^2/2</code>. On a full spectrum each conjugate pair is counted once, since the pair is one physical tone. Refuses an <code>"amplitude"</code>/<code>"rms"</code>-scaled <code>X</code> today — call <code>spectrum_unnormalize(X)</code> first.</td></tr>
 </table></div>
@@ -91,11 +91,11 @@ sig = <span class="f">signal</span>(x, fs)
 
 X = <span class="f">fft</span>(sig)
 <span class="f">print</span>(<span class="s">"df = {X.df} Hz, Nyquist = {X.nyquist} Hz"</span>)
-<span class="f">print</span>(<span class="s">"power at 100 Hz: {band_power(X, 90, 110)}"</span>)     <span class="c"># 0.5  = 1.0^2/2</span>
-<span class="f">print</span>(<span class="s">"power at 300 Hz: {band_power(X, 290, 310)}"</span>)    <span class="c"># 0.125 = 0.5^2/2</span>
+<span class="f">print</span>(<span class="s">"power at 100 Hz: {band_power(X, 90, 110)}"</span>)     <span class="c"># 0.5  = 1.0^2/2</span>
+<span class="f">print</span>(<span class="s">"power at 300 Hz: {band_power(X, 290, 310)}"</span>)    <span class="c"># 0.125 = 0.5^2/2</span>
 
-clean = <span class="f">ifft</span>(<span class="f">band_zero</span>(X, <span class="n">250</span>, <span class="n">350</span>))                    <span class="c"># notch out the 300 Hz tone</span>
-<span class="f">print</span>(<span class="s">"residual imaginary part: {max(abs(imag(clean)))}"</span>)   <span class="c"># ~1e-16, still real</span>
+clean = <span class="f">ifft</span>(<span class="f">band_zero</span>(X, <span class="n">250</span>, <span class="n">350</span>))                    <span class="c"># notch out the 300 Hz tone</span>
+<span class="f">print</span>(<span class="s">"residual imaginary part: {max(abs(imag(clean)))}"</span>)   <span class="c"># ~1e-16, still real</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>df = 1 Hz, Nyquist = 500 Hz
 power at 100 Hz: 0.5

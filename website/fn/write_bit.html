@@ -87,7 +87,7 @@
 <span class="f">write_bit</span>(f, <span class="n">0</span>)
 <span class="f">write_bit</span>(f, <span class="n">1</span>)
 <span class="f">write_bit</span>(f, <span class="n">1</span>)
-<span class="f">close</span>(f)                       <span class="c"># only 4 bits written -- flushed as one padded byte</span>
+<span class="f">close</span>(f)                       <span class="c"># only 4 bits written -- flushed as one padded byte</span>
 
 g = <span class="f">fopen</span>(<span class="s">"flags.bin"</span>, <span class="s">"rb"</span>)
 b0 = <span class="f">read_bit</span>(g)
@@ -95,8 +95,8 @@ b1 = <span class="f">read_bit</span>(g)
 b2 = <span class="f">read_bit</span>(g)
 b3 = <span class="f">read_bit</span>(g)
 <span class="f">close</span>(g)
-<span class="f">print</span>(<span class="s">"{b0}{b1}{b2}{b3}"</span>)      <span class="c"># 1011</span>
-<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"flags.bin"</span>))  <span class="c"># 1 -- one byte on disk for 4 bits</span>
+<span class="f">print</span>(<span class="s">"{b0}{b1}{b2}{b3}"</span>)      <span class="c"># 1011</span>
+<span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"flags.bin"</span>))  <span class="c"># 1 -- one byte on disk for 4 bits</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1011
 1</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>

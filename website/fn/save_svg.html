@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>save_svg(path, shapes, [width=800], [height=600])</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">string</span><span class="iodesc"><code>path</code> is a string destination.</span></div>
 <div class="ioitem"><code>shapes</code> <span class="iotype">List</span><span class="iodesc"><code>shapes</code> is a <code>List</code> of shape records (a single record on its own is also accepted).</span></div>
 <div class="ioitem"><code>width</code> <span class="iotype">optional (default <code>800</code>)</span><span class="iodesc">Writes a standalone SVG document with an XML declaration, the SVG namespace, and both <code>width</code>/<code>height</code> and a matching <code>viewBox</code> — a <code>viewBox</code> alone renders at the container's size rather than the file's own.</span></div>
-<div class="ioitem"><code>height</code> <span class="iotype">optional (default <code>600</code>)</span><span class="iodesc">Writes a standalone SVG document with an XML declaration, the SVG namespace, and both <code>width</code>/<code>height</code> and a matching <code>viewBox</code> — a <code>viewBox</code> alone renders at the container's size rather than the file's own.</span></div>
+<div class="ioitem"><code>height</code> <span class="iotype">optional (default <code>600</code>)</span><span class="iodesc">as for <code>width</code> above</span></div>
 </td><td><span class="ionone">no output</span></td><td>&mdash;</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -96,10 +96,10 @@ shapes = [
 <span class="f">save_svg</span>(<span class="s">"drawing.svg"</span>, shapes, <span class="a">width</span> = <span class="n">320</span>, <span class="a">height</span> = <span class="n">180</span>)
 
 doc = <span class="f">load_svg</span>(<span class="s">"drawing.svg"</span>)
-<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
-<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
-<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
+<span class="f">print</span>(doc.width)             <span class="c"># 320</span>
+<span class="f">print</span>(<span class="f">len</span>(doc.shapes))       <span class="c"># 5</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].kind)    <span class="c"># circle</span>
+<span class="f">print</span>(doc.shapes[<span class="n">1</span>].r)       <span class="c"># 40</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>320
 5

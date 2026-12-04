@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = multisine(freqs, amps, fs, n, [phases=])</code></td><td><div class="ioitem"><code>freqs</code> <span class="iotype">vector</span><span class="iodesc"><code>freqs</code>, <code>amps</code>: length-K vectors (Hz, amplitude per tone).</span></div>
-<div class="ioitem"><code>amps</code> <span class="iotype">vector</span><span class="iodesc"><code>freqs</code>, <code>amps</code>: length-K vectors (Hz, amplitude per tone).</span></div>
+<div class="ioitem"><code>amps</code> <span class="iotype">vector</span><span class="iodesc">as for <code>freqs</code> above</span></div>
 <div class="ioitem"><code>fs</code> <span class="iotype">number</span><span class="iodesc"><code>fs</code>: number (Hz).</span></div>
 <div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iodesc"><code>n</code>: number (integer sample count).</span></div>
 <div class="ioitem"><code>phases</code> <span class="iotype">vector, optional</span><span class="iodesc"><code>phases</code> (optional length-K vector, radians).</span></div>
@@ -91,11 +91,11 @@
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <div class="example"><pre class="hl"><code>signum_chirp = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">4800</span>) |&gt; sign
 
-<span class="c"># DIBS (Discrete-Interval Binary Sequence): a multisine tuned to</span>
-<span class="c"># concentrate power at chosen frequencies, then binarized</span>
+<span class="c"># DIBS (Discrete-Interval Binary Sequence): a multisine tuned to</span>
+<span class="c"># concentrate power at chosen frequencies, then binarized</span>
 excitation = <span class="f">multisine</span>([<span class="n">50</span>, <span class="n">150</span>, <span class="n">400</span>], [<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>], <span class="n">1000</span>, <span class="n">4000</span>)
-dibs_signum = excitation |&gt; sign            <span class="c"># simple thresholding</span>
-dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fidelity, more switching</span>
+dibs_signum = excitation |&gt; sign            <span class="c"># simple thresholding</span>
+dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fidelity, more switching</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <h2>How it works</h2>

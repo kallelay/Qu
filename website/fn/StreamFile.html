@@ -98,10 +98,10 @@
 <span class="k">end</span> <span class="k">function</span>
 
 a = <span class="f">drain</span>(<span class="f">StreamFile</span>(<span class="s">"notes.txt"</span>))
-<span class="f">print</span>(a)                                    <span class="c"># line one|line two|</span>
+<span class="f">print</span>(a)                                    <span class="c"># line one|line two|</span>
 
 b = <span class="f">drain</span>(<span class="f">StreamURL</span>(<span class="s">"https://example.com/"</span>))
-<span class="f">print</span>(<span class="f">length</span>(b) &gt; <span class="n">0</span>)                        <span class="c"># true -- some HTML came back</span>
+<span class="f">print</span>(<span class="f">length</span>(b) &gt; <span class="n">0</span>)                        <span class="c"># true -- some HTML came back</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>line one|line two|
 true</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>

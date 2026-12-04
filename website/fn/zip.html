@@ -77,7 +77,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = zip(a, b, ...)</code></td><td><div class="ioitem"><code>a</code> <span class="iotype">&mdash;</span><span class="iodesc">Each of <code>a</code>, <code>b</code>, ..</span></div>
-<div class="ioitem"><code>b</code> <span class="iotype">&mdash;</span><span class="iodesc">Each of <code>a</code>, <code>b</code>, ..</span></div>
+<div class="ioitem"><code>b</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>a</code> above</span></div>
 <div class="ioitem"><code>...</code> <span class="iotype">repeatable</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">List</span></div>
 </td><td>Returns a <code>List</code> of tuples, pairing up the collections element by element, stopping at the shortest.</td></tr>
@@ -97,20 +97,20 @@
 <span class="k">end</span> <span class="k">function</span>
 
 xs = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>]
-<span class="f">print</span>(<span class="f">all</span>(xs, is_even))           <span class="c"># false</span>
-<span class="f">print</span>(<span class="f">any</span>(xs, is_even))           <span class="c"># true</span>
-<span class="f">print</span>(<span class="f">first</span>(xs))                 <span class="c"># 1</span>
-<span class="f">print</span>(<span class="f">last</span>(xs))                  <span class="c"># 5</span>
-<span class="f">print</span>(<span class="f">take</span>(xs, <span class="n">3</span>))                <span class="c"># (1, 2, 3)</span>
-<span class="f">print</span>(<span class="f">distinct</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">3</span>])) <span class="c"># (1, 2, 3) -- first-seen order</span>
-<span class="f">print</span>(<span class="f">flatten</span>([[<span class="n">1</span>, <span class="n">2</span>], [<span class="n">3</span>, <span class="n">4</span>]]))  <span class="c"># (1, 2, 3, 4)</span>
-<span class="f">print</span>(<span class="f">fold</span>(xs, add2, <span class="n">0</span>))          <span class="c"># 15 -- with an initial value</span>
-<span class="f">print</span>(<span class="f">reduce</span>(xs, add2))           <span class="c"># 15 -- without one</span>
-<span class="f">print</span>(<span class="f">map</span>(xs, double))            <span class="c"># (2, 4, 6, 8, 10) -- collection first</span>
-<span class="f">print</span>(<span class="f">map</span>(xs, (x) := x * <span class="n">10</span>))     <span class="c"># (10, 20, 30, 40, 50) -- or write it inline</span>
-<span class="f">print</span>(<span class="f">map</span>(xs, <span class="s">"double"</span>))          <span class="c"># (2, 4, 6, 8, 10) -- the name as a string still works</span>
-<span class="f">print</span>(xs.<span class="f">map</span>(double))             <span class="c"># (2, 4, 6, 8, 10) -- and so the method form works</span>
-<span class="f">print</span>(<span class="f">zip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>]))  <span class="c"># ((1, "a"), (2, "b"), (3, "c"))</span>
+<span class="f">print</span>(<span class="f">all</span>(xs, is_even))           <span class="c"># false</span>
+<span class="f">print</span>(<span class="f">any</span>(xs, is_even))           <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">first</span>(xs))                 <span class="c"># 1</span>
+<span class="f">print</span>(<span class="f">last</span>(xs))                  <span class="c"># 5</span>
+<span class="f">print</span>(<span class="f">take</span>(xs, <span class="n">3</span>))                <span class="c"># (1, 2, 3)</span>
+<span class="f">print</span>(<span class="f">distinct</span>([<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">3</span>])) <span class="c"># (1, 2, 3) -- first-seen order</span>
+<span class="f">print</span>(<span class="f">flatten</span>([[<span class="n">1</span>, <span class="n">2</span>], [<span class="n">3</span>, <span class="n">4</span>]]))  <span class="c"># (1, 2, 3, 4)</span>
+<span class="f">print</span>(<span class="f">fold</span>(xs, add2, <span class="n">0</span>))          <span class="c"># 15 -- with an initial value</span>
+<span class="f">print</span>(<span class="f">reduce</span>(xs, add2))           <span class="c"># 15 -- without one</span>
+<span class="f">print</span>(<span class="f">map</span>(xs, double))            <span class="c"># (2, 4, 6, 8, 10) -- collection first</span>
+<span class="f">print</span>(<span class="f">map</span>(xs, (x) := x * <span class="n">10</span>))     <span class="c"># (10, 20, 30, 40, 50) -- or write it inline</span>
+<span class="f">print</span>(<span class="f">map</span>(xs, <span class="s">"double"</span>))          <span class="c"># (2, 4, 6, 8, 10) -- the name as a string still works</span>
+<span class="f">print</span>(xs.<span class="f">map</span>(double))             <span class="c"># (2, 4, 6, 8, 10) -- and so the method form works</span>
+<span class="f">print</span>(<span class="f">zip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>]))  <span class="c"># ((1, "a"), (2, "b"), (3, "c"))</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>false
 true

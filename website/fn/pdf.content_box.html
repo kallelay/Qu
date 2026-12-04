@@ -80,7 +80,7 @@
 <div class="ioitem"><code>page</code> <span class="iotype">Record</span><span class="iodesc">The tight box of what a page visibly shows (*Added in v0.4.15*), as a <code>Record</code> <code>{x0, y0, x1, y1}</code> in the space of <code>pdf.crop_box</code>, or <code>none</code> for a page that shows nothing.</span></div>
 <div class="ioitem"><code>method</code> <span class="iotype">optional (default <code>"objects"</code>)</span><span class="iodesc"><code>method="render"</code> renders the page with PDFium (as <code>pdf.render</code>) at <code>dpi=</code> and bounds the pixels having a colour channel below <code>threshold * 255</code>: pixel-tight, to within one pixel (<code>72 / dpi</code> points), and the method for a page that is one picture, such as a scan.</span></div>
 <div class="ioitem"><code>dpi</code> <span class="iotype">optional (default <code>150</code>)</span><span class="iodesc"><code>dpi=</code> and <code>threshold=</code> are errors with <code>method="objects"</code>.</span></div>
-<div class="ioitem"><code>threshold</code> <span class="iotype">optional (default <code>0.99</code>)</span><span class="iodesc"><code>method="render"</code> renders the page with PDFium (as <code>pdf.render</code>) at <code>dpi=</code> and bounds the pixels having a colour channel below <code>threshold * 255</code>: pixel-tight, to within one pixel (<code>72 / dpi</code> points), and the method for a page that is one picture, such as a scan.</span></div>
+<div class="ioitem"><code>threshold</code> <span class="iotype">optional (default <code>0.99</code>)</span><span class="iodesc">as for <code>method</code> above</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
 </table></div>
 <h3>Examples</h3>
