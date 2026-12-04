@@ -87,6 +87,7 @@ const META: Record<string, Meta> = {
   qu_compressed_sensing: { title: 'Compressed sensing', category: 'Signal processing' },
   qu_starry_night: { title: 'Starry Night, animated', category: 'Language & UI' },
   qu_sea_waves: { title: 'A sea, from the wave equation', category: 'Simulation' },
+  qu_cart_pendulum: { title: 'One cart, four pendulums', category: 'Simulation' },
   qu_signal_explorer: { title: 'Signal explorer (sliders)', category: 'Signal processing' },
   qu_layers_schematic: { title: 'Layers: a rig schematic', category: 'Language & UI' },
   qu_noise_and_removal: { title: 'Noise, in and out', category: 'Signal processing' },

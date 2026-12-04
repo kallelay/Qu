@@ -44,6 +44,8 @@ pub mod geometry;
 pub mod linalg;
 pub mod lse;
 pub mod lti;
+/// Continuous algebraic Riccati equation and the LQR gain (v0.4.17).
+pub mod control;
 /// SINAD/SNR/THD/SFDR/ENOB from a sampled record — the bridge from a
 /// crest factor to the converter resolution it costs.
 pub mod sinad;

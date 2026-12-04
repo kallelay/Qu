@@ -1,0 +1,986 @@
+# qu_cart_pendulum.qu -- can one cart balance four stacked pendulums?
+#
+# A cart on a frictionless track carries a chain of four rigid rods, each
+# hinged to the tip of the one below. Upright is an equilibrium and a very
+# unstable one (the fastest open-loop pole is at +24 /s, so a disturbance
+# doubles in about 30 ms). The only actuator is a horizontal force on the
+# cart, limited to +-50 N. A linear-quadratic regulator keeps the whole chain
+# up.
+#
+# WHAT IS REAL HERE, AND WHAT IS NOT
+#
+#   * The plant is the full NONLINEAR chain. Its equations of motion are
+#     assembled from the Lagrangian (derivation below), the mass matrix is
+#     rebuilt and solved at every right-hand-side call, and ode45 integrates
+#     it. Nothing in the simulation is linearised.
+#   * The controller is linear: the plant is linearised about upright once,
+#     and `lqr` (new in v0.4.17) solves the Riccati equation for the gain.
+#     The saturation at +-50 N is applied to the controller's output inside
+#     the integration, so when it bites you see the nonlinear plant react.
+#   * No random numbers: every run of this script gives the same bytes.
+#   * Qu cannot run inside a browser. The animated page is written by this
+#     script as plain HTML with the simulated numbers embedded; the page only
+#     PLAYS them (it does no physics). Open cart_pendulum.html to watch.
+#   * Interactive (controller on/off, push, tilt): run with
+#     QU_PENDULUM_SERVE=1 and this same script serves the page and steps the
+#     plant itself on request (bottom of file); the page only draws. The
+#     exported cart_pendulum.html has no Live tab, only recorded runs.
+#
+# THE MODEL
+#
+# Generalised coordinates q = [x, th1, th2, th3, th4], th measured from
+# vertical, link i of mass m_i, length l_i, centre of mass l_i/2 from its
+# own hinge. With c[i][j] the lever arm of link i's centre on joint j
+# (l_j for a lower joint, l_i/2 for its own),
+#
+#   B_j  = sum_{i>=j} m_i c[i][j]
+#   A_jk = sum_{i>=max(j,k)} m_i c[i][j] c[i][k]  (+ I_j on the diagonal)
+#
+# the kinetic energy is
+#
+#   T = 1/2 Mxx xd^2 + xd sum_j B_j cos(th_j) thd_j
+#       + 1/2 sum_jk A_jk cos(th_j - th_k) thd_j thd_k
+#
+# and the potential energy is V = g sum_j B_j cos(th_j). Lagrange's equations
+# give M(q) qdd = rhs with
+#
+#   M[0][0]   = Mxx,   M[0][j] = B_j cos(th_j),   M[j][k] = A_jk cos(th_j - th_k)
+#   rhs[0]    = F + sum_j B_j sin(th_j) thd_j^2
+#   rhs[j]    = g B_j sin(th_j) - sum_k A_jk sin(th_j - th_k) thd_k^2
+#
+# Check: with one link this is the textbook cart-pole.
+#
+# Exercises: lqr, ode45 with t_eval, solve, clamp, subplot/hline, write_text.
+
+backend auto
+
+#%% Parameters
+N = 4
+G = 9.81
+M_CART = 2.0                        # kg
+LEN = [0.30, 0.30, 0.30, 0.30]      # m
+MASS = [0.10, 0.10, 0.10, 0.10]     # kg
+ICOM = MASS .* LEN .^ 2 / 12        # uniform rod about its centre
+F_MAX = 50.0                        # N, the motor limit
+T_END = 8.0                         # s
+FS_OUT = 120                        # recorded samples per second
+TH0 = [0.016, -0.008, 0.008, 0.0]   # rad: a ~0.9 degree disturbance of the chain
+
+# LQR weights: states [x, th1..th4, xd, thd1..thd4], one input.
+Q_X = 100.0
+Q_TH = 100.0
+Q_V = 10.0
+Q_W = 1.0
+R_F = 3.0
+
+#%% Mass-matrix pieces
+CC = zeros(N, N)
+for i = 0 to N - 1
+    for j = 0 to i
+        CC[i, j] = (j < i) ? LEN[j] : LEN[i] / 2
+    end for
+end for
+BJ = zeros(N)
+for j = 0 to N - 1
+    s = 0
+    for i = j to N - 1
+        s = s + MASS[i] * CC[i, j]
+    end for
+    BJ[j] = s
+end for
+AJ = zeros(N, N)
+for j = 0 to N - 1
+    for k = 0 to N - 1
+        s = 0
+        for i = max(j, k) to N - 1
+            s = s + MASS[i] * CC[i, j] * CC[i, k]
+        end for
+        AJ[j, k] = s + ((j == k) ? ICOM[j] : 0)
+    end for
+end for
+MXX = M_CART + sum(MASS)
+
+function mass_matrix(th)
+    Mm = zeros(N + 1, N + 1)
+    Mm[0, 0] = MXX
+    for j = 0 to N - 1
+        Mm[0, j + 1] = BJ[j] * cos(th[j])
+        Mm[j + 1, 0] = Mm[0, j + 1]
+        for k = 0 to N - 1
+            Mm[j + 1, k + 1] = AJ[j, k] * cos(th[j] - th[k])
+        end for
+    end for
+    return Mm
+end function
+
+# Accelerations [xdd, th1dd .. th4dd] for state y = [q, qd] and cart force F.
+function accel(y, F)
+    th = y[1:N]
+    thd = y[(N + 2):(2 * N + 1)]
+    rhs = zeros(N + 1)
+    rhs[0] = F
+    for j = 0 to N - 1
+        rhs[0] = rhs[0] + BJ[j] * sin(th[j]) * thd[j] ^ 2
+        r = G * BJ[j] * sin(th[j])
+        for k = 0 to N - 1
+            r = r - AJ[j, k] * sin(th[j] - th[k]) * thd[k] ^ 2
+        end for
+        rhs[j + 1] = r
+    end for
+    return solve(mass_matrix(th), rhs)
+end function
+
+# Energy relative to the chain standing upright and at rest.
+function energies(y)
+    th = y[1:N]
+    qd = y[(N + 1):(2 * N + 1)]
+    ke = 0.5 * sum(qd .* (mass_matrix(th) * qd))
+    pe = 0
+    for j = 0 to N - 1
+        pe = pe + G * BJ[j] * (cos(th[j]) - 1)
+    end for
+    return [ke, pe, ke + pe]
+end function
+
+#%% Linearise about upright and design the controller
+# At th = 0 every sin(th) -> th and every cos -> 1 and the velocity terms are
+# second order, so  M0 qdd = [F; g B_j th_j].
+M0 = zeros(N + 1, N + 1)
+M0[0, 0] = MXX
+for j = 0 to N - 1
+    M0[0, j + 1] = BJ[j]
+    M0[j + 1, 0] = BJ[j]
+    for k = 0 to N - 1
+        M0[j + 1, k + 1] = AJ[j, k]
+    end for
+end for
+GM = zeros(N + 1, N + 1)
+for j = 0 to N - 1
+    GM[j + 1, j + 1] = G * BJ[j]
+end for
+EF = zeros(N + 1, 1)
+EF[0, 0] = 1
+MG = solve(M0, GM)
+ME = solve(M0, EF)
+A_LIN = zeros(2 * N + 2, 2 * N + 2)
+B_LIN = zeros(2 * N + 2, 1)
+for i = 0 to N
+    A_LIN[i, N + 1 + i] = 1
+    for j = 0 to N
+        A_LIN[N + 1 + i, j] = MG[i, j]
+    end for
+    B_LIN[N + 1 + i, 0] = ME[i, 0]
+end for
+
+open_loop = eig(A_LIN).values
+print("open-loop poles: fastest unstable at +{max(real(open_loop)):.2f} /s")
+
+Q_LIN = diag([Q_X, Q_TH, Q_TH, Q_TH, Q_TH, Q_V, Q_W, Q_W, Q_W, Q_W])
+sol = lqr(A_LIN, B_LIN, Q_LIN, R_F)
+KG = sol.K
+print("lqr: slowest closed-loop pole at {max(real(sol.poles)):.2f} /s, fastest at {min(real(sol.poles)):.1f} /s")
+
+#%% Simulate the nonlinear plant, saturated
+# Switches the interactive server flips (the recorded run leaves them as they are).
+CTL = true          # controller on?
+PUSHF = 0.0         # external horizontal force on the cart, N
+
+# What the controller asks for. Joint angles are read modulo a full turn, like
+# an encoder would; inside the basin of attraction this changes nothing.
+function demand_of(y)
+    if max(abs(y[1:N])) <= pi
+        return -(KG * y)
+    end if
+    yc = y
+    for j = 1 to N
+        yc[j] = y[j] - 2 * pi * round(y[j] / (2 * pi))
+    end for
+    return -(KG * yc)
+end function
+
+# What the motor delivers: nothing when the controller is off, else the
+# demand held to the +-50 N limit.
+function motor_of(y)
+    if not CTL
+        return 0.0
+    end if
+    return clamp(demand_of(y), -F_MAX, F_MAX)
+end function
+
+function rhs_cl(t, y)
+    a = accel(y, motor_of(y) + PUSHF)
+    return [y[N + 1], y[N + 2], y[N + 3], y[N + 4], y[N + 5], a[0], a[1], a[2], a[3], a[4]]
+end function
+
+NS = round(T_END * FS_OUT) + 1
+tg = linspace(0, T_END, NS)
+y0 = [0, TH0[0], TH0[1], TH0[2], TH0[3], 0, 0, 0, 0, 0]
+tic()
+sim = ode45("rhs_cl", tg, y0, rtol = 1e-8, atol = 1e-10, max_step = 0.004)
+print("ode45: {sim.status}, {sim.steps} steps, {sim.nfev} evaluations, {toc():.2f} s wall")
+
+#%% Recorded channels and what they say
+xs = sim.y[:, 0]
+ths = sim.y[:, 1:4]
+force = zeros(NS)
+demand = zeros(NS)
+ke = zeros(NS)
+pe = zeros(NS)
+et = zeros(NS)
+for i = 0 to NS - 1
+    yi = sim.y[i, :]
+    demand[i] = demand_of(yi)
+    force[i] = motor_of(yi)
+    en = energies(yi)
+    ke[i] = en[0]
+    pe[i] = en[1]
+    et[i] = en[2]
+end for
+
+peak_force = max(abs(force))
+peak_demand = max(abs(demand))
+at_limit = sum(abs(demand) >= F_MAX) / FS_OUT
+th_peak = 0
+t_settle = 0
+for i = 0 to NS - 1
+    am = max([abs(ths[i, 0]), abs(ths[i, 1]), abs(ths[i, 2]), abs(ths[i, 3])])
+    th_peak = max(th_peak, am)
+    if am > 0.5 * pi / 180
+        t_settle = tg[i]
+    end if
+end for
+print("start: th = {TH0[0] * 180 / pi:.2f}, {TH0[1] * 180 / pi:.2f}, {TH0[2] * 180 / pi:.2f}, {TH0[3] * 180 / pi:.2f} degrees")
+print("largest link angle {th_peak * 180 / pi:.1f} degrees")
+print("force: peak {peak_force:.1f} N applied, {peak_demand:.1f} N demanded, at the +-{F_MAX:.0f} N limit for {at_limit * 1000:.0f} ms")
+print("settled (every link within 0.5 degrees from then on): {t_settle:.2f} s")
+print("cart: peak excursion {max(abs(xs)):.3f} m, final {xs[NS - 1]:.4f} m")
+print("energy: starts {et[0] * 1000:.3f} mJ, peaks at {max(et) * 1000:.0f} mJ (the controller swings the cart), ends {et[NS - 1] * 1000:.5f} mJ -- relative to upright rest")
+print("final link angles: {abs(ths[NS - 1, 0]) * 180 / pi:.4f}, {abs(ths[NS - 1, 3]) * 180 / pi:.4f} degrees (links 1 and 4)")
+
+#%% A still picture: the same three panels, as a figure
+figure_size(900, 780)
+subplot(3, 1, 1)
+plot(tg, ke * 1000, label = "kinetic", color = "teal")
+plot(tg, pe * 1000, label = "potential", color = "orange")
+plot(tg, et * 1000, label = "total", color = "black")
+ylabel("Energy (mJ)")
+title("Energy relative to upright rest")
+legend()
+subplot(3, 1, 2)
+plot(tg, ths[:, 0] * 180 / pi, label = "th1", color = "blue")
+plot(tg, ths[:, 1] * 180 / pi, label = "th2", color = "green")
+plot(tg, ths[:, 2] * 180 / pi, label = "th3", color = "orange")
+plot(tg, ths[:, 3] * 180 / pi, label = "th4", color = "magenta")
+ylabel("Link angle (deg)")
+title("Link angles from vertical")
+legend()
+subplot(3, 1, 3)
+plot(tg, force, color = "blue", label = "motor force")
+hline(F_MAX, color = "red", dash = true)
+hline(-F_MAX, color = "red", dash = true)
+xlabel("Time (s)")
+ylabel("Force (N)")
+title("Motor force, limited to +-{F_MAX:.0f} N")
+show plot
+savefig("cart_pendulum.svg")
+
+#%% The same plant with the controller off
+# A second recorded branch, computed by the same ode45 and the same rhs_cl as
+# the run above with the CTL switch flipped: the chain falls.
+T_OFF = 2.0
+NO = round(T_OFF * FS_OUT) + 1
+CTL = false
+sim_off = ode45("rhs_cl", linspace(0, T_OFF, NO), y0, rtol = 1e-8, atol = 1e-10, max_step = 0.004)
+CTL = true
+xo = sim_off.y[:, 0]
+tho = sim_off.y[:, 1:4]
+keo = zeros(NO)
+peo = zeros(NO)
+eto = zeros(NO)
+for i = 0 to NO - 1
+    eni = energies(sim_off.y[i, :])
+    keo[i] = eni[0]
+    peo[i] = eni[1]
+    eto[i] = eni[2]
+end for
+print("controller off: link 1 is {abs(tho[NO - 1, 0]) * 180 / pi:.0f} degrees from upright after {T_OFF:.1f} s")
+
+#%% How much of a disturbance can it take?
+# The saturated nonlinear loop has a finite basin of attraction -- that is
+# the point of the +-50 N limit. Scale the starting disturbance and see.
+# A link more than 1 rad (57 degrees) from upright counts as fallen; the
+# integration stops there instead of following the wreck.
+function fallen(t, y)
+    return max(abs(y[1:N])) - 1.0
+end function
+
+function recovers(scale)
+    y0s = [0, TH0[0] * scale, TH0[1] * scale, TH0[2] * scale, TH0[3] * scale, 0, 0, 0, 0, 0]
+    rs = ode45("rhs_cl", [0, T_END], y0s, rtol = 1e-7, atol = 1e-9, max_step = 0.005, events = "fallen", terminal = true)
+    last = rs.y[len(rs.t) - 1, :]
+    ok = rs.status == "ok" and max(abs(last[1:4])) < 0.5 * pi / 180 and abs(last[0]) < 1
+    return ok
+end function
+print("disturbance margin (multiples of the start above):")
+for sc = (1.0, 1.25, 1.5, 2.0)
+    verdict = recovers(sc) ? "recovers" : "falls"
+    print("  x{sc}: {verdict}")
+end for
+
+#%% The animated page
+# The numbers the page plays: 1/120 s apart, energy in millijoules. They are
+# sent as integers in the units a pixel can resolve (angles and positions in
+# 1e-5, energy in 1e-3 mJ, force in 0.01 N); `sc` tells the page the scales.
+function jarr(v, scale)
+    parts = ()
+    for i = 0 to len(v) - 1
+        parts = append(parts, sprintf("%d", round(v[i] * scale)))
+    end for
+    return "[" + join(parts, ",") + "]"
+end function
+
+lens = ()
+for j = 0 to N - 1
+    lens = append(lens, sprintf("%.3f", LEN[j]))
+end for
+data = r"{n:" + sprintf("%d", NS) + r",dt:" + sprintf("%.8f", 1 / FS_OUT) + r",fmax:" + sprintf("%.1f", F_MAX) + r",sc:{x:100000,th:100000,f:100,ke:1000,pe:1000,e:1000},len:[" + join(lens, ",") + "],"
+data = data + "x:" + jarr(xs, 100000) + ","
+data = data + "th:[" + jarr(ths[:, 0], 100000) + "," + jarr(ths[:, 1], 100000) + "," + jarr(ths[:, 2], 100000) + "," + jarr(ths[:, 3], 100000) + "],"
+data = data + "f:" + jarr(force, 100) + ","
+data = data + "ke:" + jarr(ke * 1000, 1000) + ",pe:" + jarr(pe * 1000, 1000) + ",e:" + jarr(et * 1000, 1000) + ","
+data = data + r"off:{n:" + sprintf("%d", NO) + ",x:" + jarr(xo, 100000) + ","
+data = data + "th:[" + jarr(tho[:, 0], 100000) + "," + jarr(tho[:, 1], 100000) + "," + jarr(tho[:, 2], 100000) + "," + jarr(tho[:, 3], 100000) + "],"
+data = data + "f:" + jarr(zeros(NO), 100) + ","
+data = data + "ke:" + jarr(keo * 1000, 1000) + ",pe:" + jarr(peo * 1000, 1000) + ",e:" + jarr(eto * 1000, 1000) + r"},"
+
+
+#%% The page: stylesheet, player and document, kept as raw strings
+# (no interpolation, no escapes) and joined to the data above.
+PAGE_CSS = r":root{--bg:#f6f7f9;--panel:#ffffff;--ink:#1b2430;--mute:#5d6b7c;--grid:#e3e7ec;--axis:#9aa6b4;--accent:#2f6fed;--warn:#d9381e;--rail:#cfd6de;
+--l1:#2f6fed;--l2:#0f9d8a;--l3:#d98a0b;--l4:#c2399b;--cart:#26303d;--ghost:.22}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1319;--panel:#151c25;--ink:#e6ebf1;--mute:#93a1b3;--grid:#222c38;--axis:#566377;--accent:#6ea0ff;--warn:#ff6b50;--rail:#2a3543;
+--l1:#6ea0ff;--l2:#3fd0b8;--l3:#f2b441;--l4:#f07acb;--cart:#c9d3df;--ghost:.28}}
+:root[data-theme=dark]{--bg:#0e1319;--panel:#151c25;--ink:#e6ebf1;--mute:#93a1b3;--grid:#222c38;--axis:#566377;--accent:#6ea0ff;--warn:#ff6b50;--rail:#2a3543;
+--l1:#6ea0ff;--l2:#3fd0b8;--l3:#f2b441;--l4:#f07acb;--cart:#c9d3df;--ghost:.28}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 36px}
+h1{font-size:clamp(1.3rem,2.6vw,1.8rem);margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 16px;color:var(--mute);max-width:70ch}
+.stage{background:var(--panel);border:1px solid var(--grid);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05)}
+canvas{display:block;width:100%;touch-action:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:12px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:7px 14px;cursor:pointer;transition:border-color .15s,transform .15s}
+button:hover,select:hover{border-color:var(--axis)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;min-width:84px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1 1 220px;accent-color:var(--accent);height:28px;min-width:160px}
+output{font-variant-numeric:tabular-nums;color:var(--mute);min-width:9.5em;text-align:right}
+label{color:var(--mute);display:flex;gap:6px;align-items:center}
+.note{color:var(--mute);font-size:.86rem;margin:14px 0 0;max-width:80ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){button,select{transition:none}}
+.seg{display:inline-flex;border:1px solid var(--grid);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--panel)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+[hidden]{display:none!important}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+#livebar input[type=range]{flex:0 1 140px;min-width:100px}
+#livebar output{min-width:8em;text-align:left}
+"
+
+PAGE_JS = r"(function () {
+  'use strict';
+  var DREC = __DATA__;
+  (function (d) {   // the engine sends integers in fixed units; restore them
+    function fix(o) {
+      ['x', 'f', 'ke', 'pe', 'e'].forEach(function (k) { for (var i = 0; i < o[k].length; i++) o[k][i] /= d.sc[k]; });
+      o.th.forEach(function (a) { for (var i = 0; i < a.length; i++) a[i] /= d.sc.th; });
+    }
+    fix(d); if (d.off) fix(d.off);
+  })(DREC);
+  var D = DREC, liveMode = false;
+  var n = D.n, dt = D.dt, T = (n - 1) * dt, NL = D.len.length;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var elPlay = document.getElementById('play'), elRestart = document.getElementById('restart');
+  var elScrub = document.getElementById('scrub'), elClock = document.getElementById('clock');
+  var elSpeed = document.getElementById('speed');
+  var elNote = document.getElementById('note');
+
+  // ---- data helpers: Catmull-Rom for smooth channels, linear for the force ----
+  function cr(a, f) {
+    var i = Math.max(0, Math.min(n - 2, Math.floor(f))), u = f - i;
+    var p0 = a[Math.max(0, i - 1)], p1 = a[i], p2 = a[i + 1], p3 = a[Math.min(n - 1, i + 2)];
+    return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+  }
+  function lin(a, f) {
+    var i = Math.max(0, Math.min(n - 2, Math.floor(f))), u = f - i;
+    return a[i] + (a[i + 1] - a[i]) * u;
+  }
+  function range(arrs, pad) {
+    var lo = Infinity, hi = -Infinity;
+    arrs.forEach(function (a) { for (var i = 0; i < a.length; i++) { if (a[i] < lo) lo = a[i]; if (a[i] > hi) hi = a[i]; } });
+    var s = (hi - lo) || 1;
+    return [lo - s * pad, hi + s * pad];
+  }
+  function niceStep(span, target) {
+    var raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+  }
+
+  // Camera: a critically damped follower of the cart, computed once over the
+  // whole record so that scrubbing is deterministic.
+  var w0 = 5;
+  var camS = { c1: 0, c2: 0, v1: 0, v2: 0 };
+  function camStep(xv) {
+    var a1 = w0 * w0 * (xv - camS.c1) - 2 * w0 * camS.v1; camS.v1 += a1 * dt; camS.c1 += camS.v1 * dt;
+    var a2 = w0 * w0 * (camS.c1 - camS.c2) - 2 * w0 * camS.v2; camS.v2 += a2 * dt; camS.c2 += camS.v2 * dt;
+    return camS.c2;
+  }
+  var camRec = new Array(n);
+  (function () {
+    camS.c1 = camS.c2 = D.x[0];
+    for (var i = 0; i < n; i++) camRec[i] = camStep(D.x[i]);
+  })();
+  var cam = camRec;
+
+  // ---- theme ----
+  var P = {};
+  function readTheme() {
+    var cs = getComputedStyle(document.documentElement);
+    ['--panel', '--ink', '--mute', '--grid', '--axis', '--accent', '--warn', '--rail', '--l1', '--l2', '--l3', '--l4', '--cart', '--ghost']
+      .forEach(function (k) { P[k.slice(2)] = cs.getPropertyValue(k).trim(); });
+    P.ghost = parseFloat(P.ghost);
+    P.links = [P.l1, P.l2, P.l3, P.l4];
+  }
+  readTheme();
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', function () { readTheme(); dirty = true; kick(); });
+
+  // ---- layout ----
+  var W = 0, H = 0, dpr = 1, R = {};
+  function layout() {
+    var rect = cv.getBoundingClientRect();
+    W = Math.max(300, Math.round(rect.width));
+    H = Math.round(Math.max(520, Math.min(W * 0.98, window.innerHeight - 170)));
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.style.height = H + 'px';
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var m = W < 560 ? 12 : 18, gap = 10, hE = H * 0.19, hF = H * 0.19;
+    R.e = { x: m, y: m, w: W - 2 * m, h: hE };
+    R.f = { x: m, y: H - m - hF, w: W - 2 * m, h: hF };
+    R.m = { x: m, y: R.e.y + hE + gap, w: W - 2 * m, h: R.f.y - gap - (R.e.y + hE + gap) };
+    dirty = true;
+  }
+
+  // ---- drawing ----
+  function font(sz, wt, mono) {
+    return (wt || 400) + ' ' + sz + 'px ' + (mono ? 'ui-monospace,SFMono-Regular,Consolas,monospace' : 'system-ui,-apple-system,Segoe UI,Roboto,sans-serif');
+  }
+  function txt(s, x, y, col, sz, al, wt, mono) {
+    ctx.font = font(sz, wt, mono); ctx.fillStyle = col; ctx.textAlign = al || 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(s, x, y);
+  }
+  function panelBox(r) {
+    ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(r.x, r.y + r.h + 0.5); ctx.lineTo(r.x + r.w, r.y + r.h + 0.5); ctx.stroke();
+  }
+  function line(a, f0, f1, X, Y, col, lw, interp) {
+    // polyline of channel a between fractional indices f0..f1
+    ctx.beginPath();
+    var i0 = Math.ceil(f0), i1 = Math.floor(f1), started = false;
+    if (f0 < i0 - 1e-9) { ctx.moveTo(X(f0 * dt), Y(interp(a, f0))); started = true; }
+    for (var i = i0; i <= i1; i++) { var px = X(i * dt), py = Y(a[i]); if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py); }
+    if (f1 > i1 + 1e-9) ctx.lineTo(X(f1 * dt), Y(interp(a, f1)));
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+  }
+  function seriesPanel(r, o, t) {
+    var f = t / dt, xl = r.x + 46, xr = r.x + r.w - 8, yt = r.y + 20, yb = r.y + r.h - 16;
+    function X(s) { return xl + (xr - xl) * s / T; }
+    var lo = o.lo, hi = o.hi;
+    function Y(v) { return yb - (yb - yt) * (v - lo) / (hi - lo); }
+    // grid + y ticks
+    var st = niceStep(hi - lo, 3), v0 = Math.ceil(lo / st) * st;
+    ctx.lineWidth = 1;
+    for (var v = v0; v <= hi + 1e-9; v += st) {
+      var yy = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = Math.abs(v) < st * 1e-6 ? P.axis : P.grid;
+      ctx.beginPath(); ctx.moveTo(xl, yy); ctx.lineTo(xr, yy); ctx.stroke();
+      txt((Math.abs(v) < 1e-9 ? 0 : v).toFixed(st < 1 ? 1 : 0), xl - 7, yy + 4, P.mute, 11, 'right', 400, true);
+    }
+    var xs = niceStep(T, 6);
+    for (var s = 0; s <= T + 1e-9; s += xs) {
+      var xx = Math.round(X(s)) + 0.5;
+      ctx.strokeStyle = P.grid; ctx.beginPath(); ctx.moveTo(xx, yt); ctx.lineTo(xx, yb); ctx.stroke();
+      if (o.xlabels) txt((liveMode ? (s - T).toFixed(xs < 1 ? 1 : 0) : s.toFixed(xs < 1 ? 1 : 0)) + ' s', xx, yb + 13, P.mute, 11, 'center', 400, true);
+    }
+    // limit lines
+    (o.hlines || []).forEach(function (h) {
+      var yy = Math.round(Y(h.y)) + 0.5;
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = h.col; ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.moveTo(xl, yy); ctx.lineTo(xr, yy); ctx.stroke(); ctx.restore();
+      txt(h.label, xr - 2, yy + (h.y > 0 ? 12 : -4), h.col, 11, 'right', 600);
+    });
+    // ghost of the whole record, then the played part
+    ctx.save(); ctx.beginPath(); ctx.rect(xl, yt - 4, xr - xl, yb - yt + 8); ctx.clip();
+    if (!liveMode) o.series.forEach(function (sr) {
+      ctx.globalAlpha = P.ghost; line(sr.a, 0, n - 1, X, Y, sr.col, 1.25, sr.lin ? lin : cr); ctx.globalAlpha = 1;
+    });
+    o.series.forEach(function (sr) {
+      line(sr.a, 0, f, X, Y, sr.col, sr.w || 2, sr.lin ? lin : cr);
+      if (sr.mark) {  // saturated stretches in the warning colour
+        var run = false; ctx.strokeStyle = P.warn; ctx.lineWidth = (sr.w || 2) + 0.6; ctx.beginPath();
+        for (var i = 0; i <= Math.floor(f); i++) {
+          if (Math.abs(sr.a[i]) >= sr.mark) { if (!run) { ctx.moveTo(X(i * dt), Y(sr.a[i])); run = true; } else ctx.lineTo(X(i * dt), Y(sr.a[i])); }
+          else run = false;
+        }
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+    // playhead
+    var px = X(t);
+    ctx.strokeStyle = P.ink; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(Math.round(px) + 0.5, yt); ctx.lineTo(Math.round(px) + 0.5, yb); ctx.stroke(); ctx.globalAlpha = 1;
+    o.series.forEach(function (sr) {
+      var val = (sr.lin ? lin : cr)(sr.a, f);
+      ctx.beginPath(); ctx.arc(px, Y(val), 3.6, 0, 6.2832); ctx.fillStyle = P.panel; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = sr.col; ctx.stroke();
+    });
+    // title + live legend
+    txt(o.title, r.x + 2, r.y + 11, P.ink, 12, 'left', 650);
+    var lx = r.x + 2 + ctx.measureText(o.title).width + 16;
+    o.series.forEach(function (sr) {
+      var val = (sr.lin ? lin : cr)(sr.a, f), s = sr.label + ' ' + (val >= 0 ? '+' : '-') + Math.abs(val).toFixed(o.dec);
+      ctx.font = font(11, 400, true);
+      var right = r.x + r.w;
+      if (lx + 13 + ctx.measureText(s).width > right) s = sr.label;                // too narrow: name only
+      if (lx + 13 + ctx.measureText(s).width > right) return;                      // still too narrow: skip
+      ctx.fillStyle = sr.col; ctx.fillRect(lx, r.y + 4, 9, 3);
+      txt(s, lx + 13, r.y + 11, P.mute, 11, 'left', 400, true);
+      lx += 13 + ctx.measureText(s).width + 14;
+    });
+  }
+
+  function mid(r, t) {
+    var f = t / dt, X0 = cr(D.x, f), cx = lin(cam, f);
+    var th = []; for (var j = 0; j < NL; j++) th.push(cr(D.th[j], f));
+    var totalL = D.len.reduce(function (a, b) { return a + b; }, 0);
+    var s = Math.min(r.h * 0.74 / (totalL + 0.12), r.w / 3.2);
+    var gy = r.y + r.h - 22, midx = r.x + r.w / 2;
+    function SX(wx) { return midx + (wx - cx) * s; }
+    function SY(wy) { return gy - wy * s; }
+    ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    // ground with scrolling ticks
+    ctx.strokeStyle = P.rail; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r.x, gy + 0.5); ctx.lineTo(r.x + r.w, gy + 0.5); ctx.stroke();
+    var tick = 0.25, k0 = Math.floor((cx - r.w / 2 / s) / tick), k1 = Math.ceil((cx + r.w / 2 / s) / tick);
+    ctx.lineWidth = 1;
+    for (var k = k0; k <= k1; k++) {
+      var tx = Math.round(SX(k * tick)) + 0.5, major = (k % 4 === 0);
+      ctx.strokeStyle = major ? P.axis : P.grid;
+      ctx.beginPath(); ctx.moveTo(tx, gy + 5); ctx.lineTo(tx, gy + (major ? 13 : 9)); ctx.stroke();
+      if (major) txt((k * tick).toFixed(0) + ' m', tx, gy + 22 - 0, P.mute, 10, 'center', 400, true);
+    }
+    // tip trail (world coordinates, fading)
+    var TR = 1.4, seg = 36, tipx = [], tipy = [];
+    function tip(tt) {
+      var ff = Math.max(0, tt) / dt, xx = cr(D.x, ff), yy = 0;
+      for (var j = 0; j < NL; j++) { var a = cr(D.th[j], ff); xx += D.len[j] * Math.sin(a); yy += D.len[j] * Math.cos(a); }
+      return [xx, yy];
+    }
+    var prev = tip(t - TR);
+    for (var q = 1; q <= seg; q++) {
+      var tt = t - TR + TR * q / seg; if (tt < 0) { prev = tip(0); continue; }
+      var cur = tip(tt), u = q / seg;
+      ctx.beginPath(); ctx.moveTo(SX(prev[0]), SY(prev[1])); ctx.lineTo(SX(cur[0]), SY(cur[1]));
+      ctx.strokeStyle = P.l4; ctx.globalAlpha = u * u * 0.85; ctx.lineWidth = 0.8 + 2.4 * u; ctx.lineCap = 'round'; ctx.stroke();
+      prev = cur;
+    }
+    ctx.globalAlpha = 1;
+    // cart
+    var cw = 0.26, ch = 0.10, cxs = SX(X0), top = SY(0.05 + ch);
+    ctx.fillStyle = P.cart; roundRect(cxs - cw * s / 2, top, cw * s, ch * s, 6); ctx.fill();
+    ctx.fillStyle = P.panel; ctx.strokeStyle = P.cart; ctx.lineWidth = 2.5;
+    [-0.085, 0.085].forEach(function (dx) { ctx.beginPath(); ctx.arc(SX(X0 + dx), SY(0.025), 0.025 * s, 0, 6.2832); ctx.fill(); ctx.stroke(); });
+    // force arrow
+    var F = lin(D.f, f), fl = F / D.fmax * 0.28 * s, sat = Math.abs(F) >= D.fmax * 0.999;
+    if (Math.abs(fl) > 2) {
+      var ay = SY(0.05 + ch / 2), ax0 = cxs + Math.sign(F) * cw * s / 2, ax1 = ax0 + fl;
+      ctx.strokeStyle = sat ? P.warn : P.accent; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ax0, ay); ctx.lineTo(ax1, ay); ctx.stroke();
+      var d = Math.sign(F) * 7; ctx.beginPath(); ctx.moveTo(ax1 + d, ay); ctx.lineTo(ax1, ay - 5); ctx.lineTo(ax1, ay + 5); ctx.closePath(); ctx.fill();
+    }
+    // links
+    var jx = X0, jy = 0.05 + ch, pts = [[jx, jy]];
+    for (var j = 0; j < NL; j++) { jx += D.len[j] * Math.sin(th[j]); jy += D.len[j] * Math.cos(th[j]); pts.push([jx, jy]); }
+    for (var j2 = 0; j2 < NL; j2++) {
+      ctx.beginPath(); ctx.moveTo(SX(pts[j2][0]), SY(pts[j2][1])); ctx.lineTo(SX(pts[j2 + 1][0]), SY(pts[j2 + 1][1]));
+      ctx.strokeStyle = P.links[j2]; ctx.lineWidth = Math.max(4, 0.022 * s); ctx.lineCap = 'round'; ctx.stroke();
+    }
+    for (var j3 = 0; j3 <= NL; j3++) {
+      ctx.beginPath(); ctx.arc(SX(pts[j3][0]), SY(pts[j3][1]), j3 === NL ? 5 : 4, 0, 6.2832);
+      ctx.fillStyle = P.panel; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = j3 === NL ? P.l4 : P.ink; ctx.stroke();
+    }
+    ctx.restore();
+    // readout
+    var rx = r.x + 2, ry = r.y + 12;
+    txt('Cart and links', rx, ry, P.ink, 12, 'left', 650);
+    var cols = W < 560 ? 2 : 4, cwid = Math.min(150, (r.w - 4) / cols);
+    for (var j4 = 0; j4 < NL; j4++) {
+      var deg = th[j4] * 180 / Math.PI; deg -= 360 * Math.round(deg / 360); var cxx0 = 0, cxx = rx + (j4 % cols) * cwid, cyy = ry + 20 + Math.floor(j4 / cols) * 17;
+      ctx.fillStyle = P.links[j4]; ctx.fillRect(cxx, cyy - 8, 9, 3);
+      txt('th' + (j4 + 1) + ' ' + (deg >= 0 ? '+' : '-') + Math.abs(deg).toFixed(2) + ' deg', cxx + 13, cyy, P.mute, 11, 'left', 400, true);
+    }
+    var info = 'x ' + (X0 >= 0 ? '+' : '-') + Math.abs(X0).toFixed(3) + ' m   F ' + (F >= 0 ? '+' : '-') + Math.abs(F).toFixed(1) + ' N' + (sat ? '  (limit)' : '');
+    txt(info, r.x + r.w - 2, ry, sat ? P.warn : P.mute, 11, 'right', sat ? 700 : 400, true);
+  }
+  function roundRect(x, y, w, h, rad) {
+    ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.lineTo(x + w - rad, y); ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad); ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h); ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad); ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y); ctx.closePath();
+  }
+
+  var eRec = range([DREC.ke, DREC.pe, DREC.e], 0.08), eR = eRec, fR = [-D.fmax * 1.12, D.fmax * 1.12];
+  var eSmooth = null;
+  function draw() {
+    if (liveMode) {   // autoscale the energy axis, eased so it does not jump
+      var tgt = range([D.ke, D.pe, D.e], 0.08);
+      if (!eSmooth) eSmooth = tgt.slice();
+      var up = 0.25;
+      eSmooth[0] += (tgt[0] - eSmooth[0]) * (tgt[0] < eSmooth[0] ? 0.5 : 0.02);
+      eSmooth[1] += (tgt[1] - eSmooth[1]) * (tgt[1] > eSmooth[1] ? 0.5 : 0.02);
+      eR = [Math.min(eSmooth[0], -1), Math.max(eSmooth[1], 1)];
+    } else eR = eRec;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = P.panel; ctx.fillRect(0, 0, W, H);
+    seriesPanel(R.e, { title: 'Energy (mJ, relative to upright rest)', lo: eR[0], hi: eR[1], dec: 2, series: [
+      { a: D.ke, col: P.l2, label: 'kinetic', w: 1.8 }, { a: D.pe, col: P.l3, label: 'potential', w: 1.8 }, { a: D.e, col: P.ink, label: 'total', w: 2.2 }] }, t);
+    panelBox(R.e);
+    mid(R.m, t);
+    panelBox(R.m);
+    seriesPanel(R.f, { title: 'Motor force (N)', lo: fR[0], hi: fR[1], dec: 1, xlabels: true,
+      hlines: [{ y: D.fmax, col: P.warn, label: '+' + D.fmax + ' N limit' }, { y: -D.fmax, col: P.warn, label: '-' + D.fmax + ' N limit' }],
+      series: [{ a: D.f, col: P.accent, label: 'motor', w: 2, lin: true, mark: D.fmax * 0.999 }].concat(
+        liveMode ? [{ a: D.push, col: P.l3, label: 'push', w: 1.6, lin: true }] : []) }, t);
+    if (liveMode) {
+      var msg = ctl ? 'controller ON' : 'controller OFF - motor idle';
+      txt(msg, W / 2, R.m.y + 12, ctl ? P.l2 : P.warn, 12, 'center', 700);
+    }
+    if (showStats && stats.n > 2) {
+      var s = 'frames ' + stats.n + '  mean ' + stats.mean.toFixed(2) + ' ms  max ' + stats.max.toFixed(1) + ' ms  late>20ms ' + stats.late + '  draw ' + (stats.drawSum / Math.max(1, stats.drawN)).toFixed(2) + ' ms (max ' + stats.drawMax.toFixed(1) + ')';
+      txt(s, W - 10, H - 4, P.mute, 10, 'right', 400, true);
+    }
+  }
+
+  // ---- live mode: the Qu engine steps the plant, this page only draws ----
+  // There is no copy of the dynamics here. The page asks the Qu process that served it
+  // for the next samples (GET /step) and passes along the controller switch, the push
+  // and the tilt; the engine applies them to its own state and answers with the new
+  // samples. Without that server (the exported file) the Live tab is hidden.
+  var NLIVE = DREC.n, SERVER = !!DREC.server, ctl = true, pushSize = 15, tilt = 1, acc = 0, dts = dt;
+  var LD = null, camLive = [], inflight = false, pendingPush = 0, pendingReset = true, serverDown = false;
+  var net = { requests: 0, samples: 0, rttSum: 0, rttMax: 0 };
+  window.__quNet = net;
+  function liveInit() {
+    n = NLIVE; T = (n - 1) * dt;
+    LD = { n: n, dt: dt, fmax: DREC.fmax, len: DREC.len, x: [], th: [[], [], [], []], f: [], push: [], ke: [], pe: [], e: [] };
+    camLive = []; camS.c1 = camS.c2 = 0; camS.v1 = camS.v2 = 0; acc = 0;
+    var i, j; for (i = 0; i < n; i++) {
+      LD.x.push(0); LD.f.push(0); LD.push.push(0); LD.ke.push(0); LD.pe.push(0); LD.e.push(0); camLive.push(0);
+      for (j = 0; j < NL; j++) LD.th[j].push(DREC.th[j][0] * tilt);
+    }
+    pendingReset = true; pendingPush = 0;
+  }
+  function put(s) {
+    var a = LD, j;
+    a.x.shift(); a.f.shift(); a.push.shift(); a.ke.shift(); a.pe.shift(); a.e.shift(); camLive.shift();
+    for (j = 0; j < NL; j++) a.th[j].shift();
+    a.x.push(s[0]); for (j = 0; j < NL; j++) a.th[j].push(s[1 + j]);
+    a.f.push(s[5]); a.push.push(s[6]); a.ke.push(s[7]); a.pe.push(s[8]); a.e.push(s[9]);
+    camLive.push(camStep(s[0]));
+  }
+  function request() {
+    if (inflight || serverDown) return;
+    var k = Math.min(24, Math.floor(acc / dts)); if (k < 1) return;
+    var url = '/step?n=' + k + '&ctl=' + (ctl ? 1 : 0) + '&push=' + pendingPush + '&tilt=' + tilt + '&reset=' + (pendingReset ? 1 : 0);
+    var wasReset = pendingReset; pendingPush = 0; pendingReset = false; inflight = true;
+    var t0 = performance.now();
+    fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var rtt = performance.now() - t0; net.requests++; net.rttSum += rtt; if (rtt > net.rttMax) net.rttMax = rtt;
+      if (wasReset) { var first = j.s[0], q; camS.c1 = camS.c2 = first[0]; camS.v1 = camS.v2 = 0; for (q = 0; q < camLive.length; q++) camLive[q] = first[0]; }
+      j.s.forEach(function (s) { put(s); net.samples++; });
+      acc -= j.s.length * dts; if (acc < 0) acc = 0;
+      inflight = false; dirty = true; kick();
+    }).catch(function () {
+      inflight = false; serverDown = true;
+      elNote.textContent = 'The Qu server is not reachable. Start it with: QU_PENDULUM_SERVE=1 qu run catalog/qu_cart_pendulum.qu';
+      dirty = true; kick();
+    });
+  }
+  function liveAdvance(sec) { acc = Math.min(acc + sec, 0.25); request(); }
+
+  function setMode(live) {
+    if (live && !SERVER) return;
+    liveMode = live;
+    document.getElementById('livebar').hidden = !live;
+    document.getElementById('recbar').hidden = live;
+    document.getElementById('modeRec').setAttribute('aria-pressed', live ? 'false' : 'true');
+    document.getElementById('modeLive').setAttribute('aria-pressed', live ? 'true' : 'false');
+    if (live) {
+      serverDown = false; liveInit(); D = LD; cam = camLive; t = T; eSmooth = null; wantPlay = false; playing = false;
+      elNote.textContent = 'Live: the Qu engine that served this page integrates the plant (the same ode45 and the same rhs as the recorded run); this page only draws what it sends. Switch the controller off and the links fall; push the cart; change the tilt. C toggles the controller, A and D push, R resets. A 50 ms push of 30 N is recovered, 45 N is not (measured, controller on, pushed at 1 s).';
+      play();
+    } else {
+      useRun(curRun); wantPlay = false; playing = false; setNote();
+    }
+    dirty = true; kick();
+  }
+  if (!SERVER) document.getElementById('modeLive').hidden = true;
+
+  // ---- recorded runs: engine-computed branches, replayed ----
+  var RUNS = [DREC].concat(DREC.off ? [DREC.off] : []), curRun = 0, camRuns = [camRec];
+  function camFor(d) { var arr = new Array(d.n), i; camS.c1 = camS.c2 = d.x[0]; camS.v1 = camS.v2 = 0; for (i = 0; i < d.n; i++) arr[i] = camStep(d.x[i]); return arr; }
+  RUNS.forEach(function (r, i) { if (i > 0) { r.dt = dt; r.fmax = DREC.fmax; r.len = DREC.len; camRuns.push(camFor(r)); } });
+  var eRuns = RUNS.map(function (r) { return range([r.ke, r.pe, r.e], 0.08); });
+  function useRun(i) {
+    curRun = i; D = RUNS[i]; n = D.n; T = (n - 1) * dt; cam = camRuns[i]; eRec = eRuns[i]; eR = eRec;
+    t = 0; rate = 0; dirty = true;
+  }
+
+  // ---- playback clock ----
+  var t = 0, playing = false, wantPlay = false, rate = 0, speed = 1, last = 0, dirty = true, raf = 0, showStats = false;
+  var stats = { n: 0, sum: 0, mean: 0, max: 0, late: 0, drawSum: 0, drawN: 0, drawMax: 0 };
+  window.__quStats = stats;
+  function ui() {
+    if (!liveMode) {
+      elScrub.value = Math.round(1000 * t / T);
+      elClock.textContent = t.toFixed(2) + ' / ' + T.toFixed(2) + ' s';
+      elScrub.setAttribute('aria-valuetext', t.toFixed(2) + ' seconds');
+    }
+    elPlay.textContent = wantPlay ? 'Pause' : (!liveMode && t >= T - 1e-9 ? 'Replay' : 'Play');
+    elPlay.setAttribute('aria-pressed', wantPlay ? 'true' : 'false');
+  }
+  function frame(now) {
+    raf = 0;
+    var dtr = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+    if (playing) {
+      if (dtr > 0) { stats.n++; var ms = dtr * 1000; stats.sum += ms; stats.mean = stats.sum / stats.n; if (ms > stats.max) stats.max = ms; if (ms > 20) stats.late++; }
+      var target = wantPlay ? speed : 0;
+      rate = reduce ? target : rate + (target - rate) * (1 - Math.exp(-dtr * 10));
+      if (liveMode) liveAdvance(rate * dtr);
+      else t += rate * dtr;
+      if (!liveMode && t >= T) { t = T; wantPlay = false; rate = 0; }
+      if (!wantPlay && rate < 0.002) { playing = false; rate = 0; }
+      dirty = true;
+    }
+    if (dirty) { var d0 = performance.now(); draw(); ui(); dirty = false; var dm = performance.now() - d0; stats.drawSum += dm; stats.drawN++; if (dm > stats.drawMax) stats.drawMax = dm; }
+    if (playing) raf = requestAnimationFrame(frame); else last = 0;
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+  function play() {
+    if (!liveMode && t >= T - 1e-9) { t = 0; stats.n = 0; stats.sum = 0; stats.max = 0; stats.late = 0; stats.drawSum = 0; stats.drawN = 0; stats.drawMax = 0; }
+    wantPlay = true; playing = true; if (reduce) rate = speed; last = 0; kick();
+  }
+  function pause() { wantPlay = false; if (reduce) { playing = false; rate = 0; } kick(); }
+  function seek(s) { t = Math.max(0, Math.min(T, s)); rate = 0; dirty = true; kick(); }
+  function pushNow(dir) { pendingPush = dir * pushSize; if (!playing || !wantPlay) play(); dirty = true; kick(); }
+  var elCtl = document.getElementById('ctl'), elPushSize = document.getElementById('pushsize'), elTilt = document.getElementById('tilt');
+  function setCtl(on) { ctl = on; elCtl.checked = on; dirty = true; kick(); }
+  elCtl.addEventListener('change', function () { setCtl(elCtl.checked); });
+  document.getElementById('pushL').addEventListener('click', function () { pushNow(-1); });
+  document.getElementById('pushR').addEventListener('click', function () { pushNow(1); });
+  document.getElementById('reset').addEventListener('click', function () { liveInit(); eSmooth = null; if (!wantPlay) play(); dirty = true; kick(); });
+  elPushSize.addEventListener('input', function () { pushSize = parseFloat(elPushSize.value); document.getElementById('pushout').textContent = pushSize.toFixed(0) + ' N for 50 ms'; });
+  elTilt.addEventListener('input', function () { tilt = parseFloat(elTilt.value); document.getElementById('tiltout').textContent = 'x' + tilt.toFixed(2); liveInit(); eSmooth = null; dirty = true; kick(); });
+  var elRun = document.getElementById('runsel');
+  if (RUNS.length < 2) elRun.hidden = true;
+  elRun.addEventListener('change', function () { wantPlay = false; playing = false; useRun(parseInt(elRun.value, 10)); kick(); });
+  document.getElementById('modeRec').addEventListener('click', function () { if (liveMode) setMode(false); });
+  document.getElementById('modeLive').addEventListener('click', function () { if (!liveMode) setMode(true); });
+  elPlay.addEventListener('click', function () { wantPlay ? pause() : play(); ui(); });
+  elRestart.addEventListener('click', function () { seek(0); });
+  elScrub.addEventListener('input', function () { wantPlay = false; playing = false; seek(T * elScrub.value / 1000); });
+  elSpeed.addEventListener('change', function () { speed = parseFloat(elSpeed.value); });
+  document.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'SELECT')) return;
+    var k = e.key;
+    if (k === ' ' && (e.target === elScrub || e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT')) return;
+    if (liveMode) {
+      if (k === 'c') { setCtl(!ctl); return; }
+      if (k === 'a') { pushNow(-1); return; }
+      if (k === 'd') { pushNow(1); return; }
+      if (k === 'r') { document.getElementById('reset').click(); return; }
+    }
+    if (k === ' ' || k === 'k') { e.preventDefault(); wantPlay ? pause() : play(); ui(); }
+    else if (liveMode && (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'Home')) { return; }
+    else if (k === 'ArrowRight') { seek(t + (e.shiftKey ? 0.1 : 0.5)); }
+    else if (k === 'ArrowLeft') { seek(t - (e.shiftKey ? 0.1 : 0.5)); }
+    else if (k === 'Home') { seek(0); }
+    else if (k === 'f') { showStats = !showStats; dirty = true; kick(); }
+  });
+  if (window.ResizeObserver) new ResizeObserver(function () { layout(); kick(); }).observe(cv.parentElement);
+  window.addEventListener('resize', function () { layout(); kick(); });
+  layout();
+  function setNote() {
+    elNote.textContent = reduce
+      ? 'Reduced motion is on: the animation does not start by itself. Press Play or drag the slider. Recorded run: the curves are the Qu simulation, sampled at ' + (1 / dt).toFixed(0) + ' Hz. The Live tab re-integrates the same equations in this page.'
+      : 'Recorded run: Space plays or pauses, the arrow keys step, Home restarts, F shows measured frame times. The curves are the Qu simulation, sampled at ' + (1 / dt).toFixed(0) + ' Hz and interpolated for display. The Live tab re-integrates the same equations in this page, so you can switch the controller off and push the cart.';
+  }
+  setNote();
+  dirty = true; draw(); ui();
+  if (!reduce) { setTimeout(play, 350); }
+})();
+"
+
+PAGE_HTML = r"<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<meta name='color-scheme' content='light dark'>
+<title>One cart, four pendulums</title>
+<style>
+__CSS__
+</style>
+</head>
+<body>
+<main>
+<h1>One cart, four pendulums</h1>
+<p class='sub'>A cart with a four-link inverted pendulum, held upright by an LQR controller whose only output is a motor force limited to +-50 N. The nonlinear equations of motion were integrated with Qu (<code>lqr</code>, <code>ode45</code>); the Recorded tab replays engine-computed runs; when the page is served by Qu itself (see the script header) a Live tab steps the same plant in the engine so you can switch the controller off or push the cart.</p>
+<div class='stage'><canvas id='c' role='img' aria-label='Animated plot with three panels: energy against time, the cart with its four balanced links and their angles, and the motor force against time with its plus and minus 50 newton limits.'></canvas></div>
+<div class='bar'>
+<span class='seg' role='group' aria-label='Mode'><button id='modeRec' type='button' aria-pressed='true'>Recorded run</button><button id='modeLive' type='button' aria-pressed='false'>Live</button></span>
+<button id='play' class='primary' type='button' aria-pressed='false'>Play</button>
+<label>Speed
+<select id='speed' aria-label='Playback speed'>
+<option value='0.25'>0.25x</option>
+<option value='0.5'>0.5x</option>
+<option value='1' selected>1x</option>
+<option value='2'>2x</option>
+</select>
+</label>
+</div>
+<div class='bar' id='recbar'>
+<select id='runsel' aria-label='Which recorded run'><option value='0'>Controller on: balances</option><option value='1'>Controller off: falls</option></select>
+<button id='restart' type='button'>Restart</button>
+<input id='scrub' type='range' min='0' max='1000' value='0' step='1' aria-label='Time'>
+<output id='clock' for='scrub'>0.00 s</output>
+</div>
+<div class='bar' id='livebar' hidden>
+<label><input id='ctl' type='checkbox' checked> Controller</label>
+<button id='pushL' type='button'>Push left</button>
+<button id='pushR' type='button'>Push right</button>
+<label>Push <input id='pushsize' type='range' min='5' max='60' step='1' value='15' aria-label='Push force in newtons'></label>
+<output id='pushout'>15 N for 50 ms</output>
+<label>Tilt <input id='tilt' type='range' min='0' max='3' step='0.05' value='1' aria-label='Initial tilt, multiple of the recorded start'></label>
+<output id='tiltout'>x1.00</output>
+<button id='reset' type='button'>Reset</button>
+</div>
+<p class='note' id='note'></p>
+<noscript><p class='note'>This page needs JavaScript to play the recording. The same three panels as a still figure are in cart_pendulum.svg.</p></noscript>
+</main>
+<script>
+__JS__
+</script>
+</body>
+</html>
+"
+
+function build_page(server_flag)
+    js = replace(PAGE_JS, "__DATA__", data + "server:" + server_flag + r"}")
+    pg = replace(PAGE_HTML, "__CSS__", PAGE_CSS)
+    return replace(pg, "__JS__", js)
+end function
+
+page = build_page("false")
+write_text("cart_pendulum.html", page)
+print("cart_pendulum.html: {len(page) / 1024:.0f} KiB, {NS} samples at {FS_OUT} Hz ({T_END:.1f} s) plus a {T_OFF:.0f} s controller-off branch, static figure cart_pendulum.svg")
+print("open cart_pendulum.html in a browser: Space plays and pauses, arrow keys step, F shows measured frame times")
+
+#%% Live: Qu as the simulation server
+# QU_PENDULUM_SERVE=1 qu run catalog/qu_cart_pendulum.qu
+# serves this page on http://127.0.0.1:8788/ (QU_PENDULUM_PORT changes the
+# port) and then stays in the loop below until you stop it. The page's Live tab
+# asks /step for the next samples; THIS script applies the controller switch,
+# push and tilt to its own state and answers. The equations exist once, above.
+#
+# Qu's tcp_listen binds every network interface, so while this runs the page
+# and the step endpoint are reachable from your network, not just this machine
+# (the endpoint only takes the four numbers below and nothing else).
+LY = y0
+PUSH_LEFT = 0.0
+PUSH_VAL = 0.0
+DTS = 1 / FS_OUT
+
+function live_step(count, ctl_on, push, tilt, reset)
+    global LY, PUSH_LEFT, PUSH_VAL, CTL, PUSHF
+    if reset
+        LY = [0, TH0[0] * tilt, TH0[1] * tilt, TH0[2] * tilt, TH0[3] * tilt, 0, 0, 0, 0, 0]
+        PUSH_LEFT = 0.0
+    end if
+    CTL = ctl_on
+    if push != 0
+        PUSH_VAL = push
+        PUSH_LEFT = 0.05
+    end if
+    rows = ()
+    for k = 1 to count
+        PUSHF = (PUSH_LEFT > 0) ? PUSH_VAL : 0.0
+        r = ode45("rhs_cl", [0, DTS], LY, rtol = 1e-8, atol = 1e-10, max_step = 0.004)
+        LY = r.y[len(r.t) - 1, :]
+        PUSH_LEFT = PUSH_LEFT - DTS
+        en = energies(LY)
+        cells = (sprintf("%.5f", LY[0]), sprintf("%.5f", LY[1]), sprintf("%.5f", LY[2]), sprintf("%.5f", LY[3]), sprintf("%.5f", LY[4]), sprintf("%.2f", motor_of(LY)), sprintf("%.2f", PUSHF), sprintf("%.3f", en[0] * 1000), sprintf("%.3f", en[1] * 1000), sprintf("%.3f", en[2] * 1000))
+        rows = append(rows, "[" + join(cells, ",") + "]")
+    end for
+    PUSHF = 0.0
+    return r"{" + "\"s\":[" + join(rows, ",") + r"]}"
+end function
+
+function qparam(query, key, fallback)
+    for kv in split(query, "&")
+        pair = split(kv, "=")
+        if len(pair) == 2 and pair[0] == key
+            return to_float(pair[1])
+        end if
+    end for
+    return fallback
+end function
+
+function http_reply(conn, status, ctype, body)
+    head = "HTTP/1.1 " + status + "\r\nContent-Type: " + ctype + "\r\nContent-Length: " + sprintf("%d", len(body)) + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+    tcp_send(conn, head + body)
+    tcp_close(conn)
+end function
+
+SERVE = getenv("QU_PENDULUM_SERVE") ?? ""
+if SERVE != ""
+    port = to_float(getenv("QU_PENDULUM_PORT") ?? "8788")
+    live_page = build_page("true")
+    listener = tcp_listen(port)
+    print("serving http://127.0.0.1:{tcp_port(listener)}/ -- the Live tab is driven by this process; stop with Ctrl+C")
+    served = 0
+    while true
+        conn = tcp_accept(listener)
+        req = tcp_recv(conn, max_bytes = 8192)
+        first = split(req, "\r\n")[0]
+        parts = split(first, " ")
+        target = len(parts) > 1 ? parts[1] : "/"
+        halves = split(target, "?")
+        route = halves[0]
+        query = len(halves) > 1 ? halves[1] : ""
+        if route == "/step"
+            count = max(1, min(24, round(qparam(query, "n", 1))))
+            body = live_step(count, qparam(query, "ctl", 1) != 0, clamp(qparam(query, "push", 0), -200, 200), clamp(qparam(query, "tilt", 1), 0, 3), qparam(query, "reset", 0) != 0)
+            http_reply(conn, "200 OK", "application/json", body)
+            served = served + 1
+        elseif route == "/" or route == "/index.html"
+            http_reply(conn, "200 OK", "text/html; charset=utf-8", live_page)
+        else
+            http_reply(conn, "404 Not Found", "text/plain", "not found")
+        end if
+    end while
+end if

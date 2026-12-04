@@ -19,6 +19,8 @@ use qu_core::Complex64;
 use std::sync::Arc;
 
 pub const NAMES: &[&str] = &[
+    "care",
+    "lqr",
     "lti_bode",
     "lti_c2d",
     "lti_d2c",
@@ -313,6 +315,49 @@ fn input_index(f: &str, style: &[(String, Value)]) -> R<usize> {
 
 pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     match f {
+        "lqr" | "care" => {
+            let sig = if f == "lqr" { "lqr(A, B, Q, R)" } else { "care(A, B, Q, R)" };
+            let a = match shape_of(f, "A", need(f, sig, args, 0)?)? {
+                Shape::Mat(m) => m,
+                Shape::Flat(v) if v.len() == 1 => column(v),
+                Shape::Flat(v) => {
+                    return fail(f, format!("A must be a square matrix, found a vector of {} elements (write [a, b; c, d])", v.len()));
+                }
+            };
+            let n = a.r;
+            let b = match shape_of(f, "B", need(f, sig, args, 1)?)? {
+                Shape::Mat(m) => m,
+                Shape::Flat(v) if n == 1 && v.len() != 1 => row(v),
+                Shape::Flat(v) => column(v),
+            };
+            let q = match shape_of(f, "Q", need(f, sig, args, 2)?)? {
+                Shape::Mat(m) => m,
+                Shape::Flat(v) if v.len() == 1 => column(v),
+                Shape::Flat(v) => {
+                    return fail(f, format!("Q must be an {n}x{n} matrix, found a vector of {} elements (use diag(...) for a diagonal weight)", v.len()));
+                }
+            };
+            let r = match shape_of(f, "R", need(f, sig, args, 3)?)? {
+                Shape::Mat(m) => m,
+                Shape::Flat(v) if v.len() == 1 => column(v),
+                Shape::Flat(v) => {
+                    return fail(f, format!("R must be a {0}x{0} matrix, found a vector of {1} elements (use diag(...) for a diagonal weight)", b.c, v.len()));
+                }
+            };
+            let sol = lift(f, qu_core::control::care(&a, &b, &q, &r))?;
+            if f == "care" {
+                Ok(mat(&sol.s))
+            } else {
+                let ac = a.sub(&b.mul(&sol.k));
+                let poles = lift(
+                    f,
+                    qu_core::linalg::eig(&ac.to_matrix())
+                        .map(|r| r.values_re.iter().zip(&r.values_im).map(|(&re, &im)| Complex64::new(re, im)).collect::<Vec<_>>())
+                        .map_err(|e| e.to_string()),
+                )?;
+                Ok(record(vec![("K", mat(&sol.k)), ("S", mat(&sol.s)), ("poles", cvec(poles))]))
+            }
+        }
         "lti_ss" => {
             let sig = "lti_ss(A, B, C, D, [dt])";
             let a = match shape_of(f, "A", need(f, sig, args, 0)?)? {

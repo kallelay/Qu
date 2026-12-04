@@ -106,6 +106,7 @@ After those six, pick whatever below matches what you actually want to do.
 | [`qu_image_blobs.qu`](qu_image_blobs.qu) | Morphological cleanup and blob labelling. |
 | [`qu_starry_night.qu`](qu_starry_night.qu) | An animated Starry Night, drawn entirely in Qu. |
 | [`qu_sea_waves.qu`](qu_sea_waves.qu) | An animated sea, from the wave equation. |
+| [`qu_cart_pendulum.qu`](qu_cart_pendulum.qu) | A cart balancing a four-link inverted pendulum: nonlinear plant, `lqr` gain, a +-50 N force limit, and an animated HTML page with play, pause and scrub. With `QU_PENDULUM_SERVE=1` the script serves the page and the Live tab (controller on/off, push, tilt) is stepped by the engine. |
 
 ## The language itself
 

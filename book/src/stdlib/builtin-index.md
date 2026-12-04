@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1377 builtins, 1292 described.** The rest are
+**1379 builtins, 1294 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -164,6 +164,7 @@ program, and a misspelled call suggests the nearest match.
 | [`capacitor`](../fn/capacitor.html) | `1/(jwC)` | [Signal processing](signal-processing.md) |
 | [`capitalize`](../fn/capitalize.html) | Uppercases the first character, leaves the rest untouched | [Collections & strings](collections-strings.md) |
 | [`capture`](../fn/capture.html) | Runs the named drawing function `"fn"` (string, a function you defined) into a scratch panel, passing along any further positional `args...`, and keeps what it drew as a value (a "layer") | [Plotting](plotting.md) |
+| [`care`](../fn/care.html) | Returns `S`, the stabilising solution of the continuous algebraic Riccati equation `A'S + SA - S B R^-1 B' S + Q = 0`, with the arguments, method and errors of `lqr` | [Signal processing](signal-processing.md) |
 | [`cast`](../fn/cast.html) | Returns a value of that kind. A conversion that is not defined is an error, not a best effort | [Collections & strings](collections-strings.md) |
 | [`cat`](../fn/cat.html) | MATLAB-style concatenation: `dim` (a scalar, `1` or `2`) selects the axis, then the 2+ remaining arguments (same shape rules as `hstack`/`vstack`) are joined along it — `dim=1` vertical.. | [Core maths](core-math.md) |
 | [`cbrt`](../fn/cbrt.html) | Real cube root, elementwise — unlike `x^(1/3)`, correctly handles a negative `x` (`cbrt(-8) = -2`, not `NaN`) | [Core maths](core-math.md) |
@@ -387,7 +388,7 @@ program, and a misspelled call suggests the nearest match.
 | [`fftr`](../fn/fftr.html) | Deprecated — use `irfft`. The same function under a name that reads as `rfft`'s forward partner; it is actually `rfft`'s inverse, so the pair reads backwards | [Signal processing](signal-processing.md) |
 | [`fftshift`](../fn/fftshift.html) | Moves the zero-frequency bin to the middle: element 0 of a length-`n` axis goes to index `floor(n/2)` (circular shift) | [Signal processing](signal-processing.md) |
 | [`fifo`](../fn/fifo.html) | Returns a `fifo` handle: a new, empty ring buffer | [Collections & strings](collections-strings.md) |
-| [`figure`](../fn/figure.html) | Clears/resets the whole figure (all panels), starting a fresh one | [Plotting](plotting.md) |
+| [`figure`](../fn/figure.html) | Clears the whole figure (all panels) and starts a fresh one | [Plotting](plotting.md) |
 | [`figure_background`](../fn/figure_background.html) | Sets the current figure's SVG background fill to `color` (string: `"#rrggbb"` hex or a CSS named colour; default `"#ffffff"`), passed straight through, unparsed | [Plotting](plotting.md) |
 | [`figure_size`](../fn/figure_size.html) | Sets canvas size either from `w`, `h` (numbers, raw units) or from a named journal-column preset string (e.g. `"ieee1"`) | [Plotting](plotting.md) |
 | [`file_exists`](../fn/file_exists.html) | Whether `path` (a `Str`) exists and is a regular file / a directory | [File I/O](file-io.md) |
@@ -683,9 +684,9 @@ program, and a misspelled call suggests the nearest match.
 | [`lms_init`](../fn/lms_init.html) | The least-mean-squares (LMS) adaptive FIR filter's initial state | [Signal processing](signal-processing.md) |
 | [`ln`](../fn/ln.html) | Natural logarithm, elementwise (`log` is an alias for `ln` — it is not base-10; see `log10` for that) | [Core maths](core-math.md) |
 | [`load`](../fn/load.html) | Restores every variable a `save`/`save_all` call wrote | [File I/O](file-io.md) |
+| [`load_figure`](../fn/load_figure.html) | Reopens a figure saved with `savefig("name.qufig")` (*Added in v0.4.16*): `path` (string, a filesystem path) replaces the live figure with the saved one, so `title`, `legend`, `theme`,.. | [Plotting](plotting.md) |
 | [`load_image`](../fn/load_image.html) | Reads the file from disk and decodes it — PNG, BMP, JPEG and TIFF | [Images](images.md) |
 | [`load_library`](../fn/load_library.html) | Loads a native shared library (`.dll` on Windows, `.so` on Linux, `.dylib` on macOS) so its C functions can be called with `native_call` | [File I/O](file-io.md) |
-| [`load_figure`](../fn/load_figure.html) | Reopens a figure saved with `savefig("name.qufig")` (*Added in v0.4.16*): `path` (string, a filesystem path) replaces the live figure with the saved one, so `title`, `legend`, `theme`,.. | [Plotting](plotting.md) |
 | [`load_model`](../fn/load_model.html) | Reads a model previously written by `save_model` back from the HDF5 file at the string `path` | [Statistics & ML](statistics-ml.md) |
 | [`load_svg`](../fn/load_svg.html) | Reads an SVG file back. Returns a `Record` with fields `width`, `height` (from the `width`/`height` attributes, falling back to the `viewBox` when those are absent or a percentage; absolute.. | [Images](images.md) |
 | [`log`](../fn/log.html) | Natural logarithm, elementwise (`log` is an alias for `ln` — it is not base-10; see `log10` for that) | [Core maths](core-math.md) |
@@ -706,6 +707,7 @@ program, and a misspelled call suggests the nearest match.
 | [`logsumexp`](../fn/logsumexp.html) | Numerically stable `log(sum(exp(x)))`, via the usual max-shift so a large input can't overflow `exp` | [Core maths](core-math.md) |
 | [`low_time`](../fn/low_time.html) | Returns a single number: the sum of the widths of every complete pulse above (`high_time`) or below (`low_time`) the threshold, in seconds for a `Signal` and samples otherwise | [Signal processing](signal-processing.md) |
 | [`lower`](../fn/lower.html) | Unicode-aware lowercase conversion | [Collections & strings](collections-strings.md) |
+| [`lqr`](../fn/lqr.html) | Returns a record `{K, S, poles}` for the continuous-time linear-quadratic regulator of `x' = A x + B u` that minimises the integral of `x'Qx + u'Ru` | [Signal processing](signal-processing.md) |
 | [`lr_adaptive`](../fn/lr_adaptive.html) | Learning-rate controllers that wrap a base optimizer rather than replacing it: `lr=` the starting learning rate (number), `patience` an integer number of epochs to wait for improvement.. | [Statistics & ML](statistics-ml.md) |
 | [`lr_plateau`](../fn/lr_plateau.html) | Learning-rate controllers that wrap a base optimizer rather than replacing it: `lr=` the starting learning rate (number), `patience` an integer number of epochs to wait for improvement.. | [Statistics & ML](statistics-ml.md) |
 | [`lse`](../fn/lse.html) | Numerically stable `log(sum(exp(x)))`, via the usual max-shift so a large input can't overflow `exp` | [Core maths](core-math.md) |
