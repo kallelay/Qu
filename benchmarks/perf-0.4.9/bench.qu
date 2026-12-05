@@ -141,7 +141,7 @@ c = sin(a) .* cos(b2) + exp(-a .* a) - sqrt(abs(b2))
 rep("elementwise_chain_4e6", toc())
 M = randn(2000, 2000)
 r = randn(1, 2000)
-cc = randn(2000, 1)
+cc = randn(2000, 1).T      # a real (2000,1) column: randn(2000, 1) is a plain vector
 tic()
 Z = M + r + cc
 rep("broadcast_2000x2000", toc())

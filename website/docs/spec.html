@@ -478,8 +478,8 @@ matrix(M, N)        two-dimensional matrix
 tensor(D0, D1, ...) N-dimensional tensor
 </code></pre>
 <p>Array literals:</p>
-<div class="example"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]       <span class="c"># row vector</span>
-c = [<span class="n">1</span>; <span class="n">2</span>; <span class="n">3</span>; <span class="n">4</span>]       <span class="c"># column vector</span>
+<div class="example"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]       <span class="c"># plain vector: a row next to a matrix in elementwise ops</span>
+c = [<span class="n">1</span>; <span class="n">2</span>; <span class="n">3</span>; <span class="n">4</span>]       <span class="c"># also a plain vector, not a 4x1 matrix; a column is [1, 2, 3, 4].T</span>
 M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]       <span class="c"># 2x2 matrix</span>
 </code></pre>
 </div>
@@ -646,6 +646,9 @@ phase = <span class="n">2</span>*pi*f*t
 </code></pre>
 </div>
 <p><code>phase</code> has shape <code>matrix(K, N)</code>.</p>
+<p><strong>A plain vector next to a matrix (v0.4.22).</strong> A plain <code>vector(N)</code> (a <code>[a, b, c]</code> or <code>[a; b; c]</code> literal, which carry no orientation, see §9) takes the orientation of the operator it meets. In an *elementwise* operator (<code>+ - .* ./ .^ mod</code>, the comparisons, and the two-argument builtins <code>max</code>, <code>min</code>, <code>clip</code>, <code>atan2</code>, <code>hypot</code>, <code>rem</code>) it is a <strong>row</strong>, as in MATLAB and NumPy: <code>[1,2;3,4] + [10,20]</code> is <code>[11,22; 13,24]</code>. For a matrix of <code>r</code> rows and <code>c</code> columns and a plain vector of length <code>n</code>:</p>
+<p>1. <code>n == c</code>: the vector is a row, applied along the rows. When the matrix is square this differs from the reading before v0.4.22 (a column), so the run prints a warning once. 2. <code>n == r</code> and <code>n != c</code>, with <code>c &gt; 1</code>: a row is impossible; the vector is read as a column, as before v0.4.22, and the run prints a warning once. 3. <code>n == r</code> and <code>c == 1</code> (the matrix is itself a column, as every matrix product with a plain vector is: <code>X*beta + noise</code>, <code>A*x - b</code>): the vector is read as a column and the result is <code>(n,1)</code>, as before, with no warning. NumPy and MATLAB would expand this to <code>(n,n)</code>; write the vector as a row (<code>v.T.T</code>) to get that. 4. Neither: an error naming both shapes and the fix.</p>
+<p>An explicit matrix is never reinterpreted: <code>[10,20].T</code> is a <code>(2,1)</code> column and broadcasts down the columns; a <code>(1,N)</code> row broadcasts along the rows; <code>(N,1) + (1,M)</code> expands to <code>(N,M)</code>. None of these warns. The warning is named <code>broadcast</code>; <code>ignore warning broadcast</code> silences it. Linear algebra (<code>A * v</code>, <code>A \ b</code>, <code>solve</code>, <code>lstsq</code>) is unchanged: there a plain vector is a column.</p>
 <p>Broadcast-to contract:</p>
 <div class="example"><pre class="hl"><code>Mt := t <span class="k">as</span> <span class="f">matrix</span>(K, N)
 </code></pre>
@@ -2884,7 +2887,7 @@ ze
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.22 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

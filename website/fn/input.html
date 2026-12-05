@@ -156,8 +156,8 @@ nq = <span class="f">length</span>(quick.loss_history)
 optimizer_step (adam): w -&gt; 1.7775 (target 2.0)
 nesterov_sgd -&gt; 0.715, adamw -&gt; 0.9495, nadam -&gt; 0.9263
 adamax -&gt; 0.95, rmsprop -&gt; 0.8419, adagrad -&gt; 0.95, adadelta -&gt; 0.9996
-compile + fit(lr_plateau): loss 3.3387 -&gt; 0.0341
-compile + fit(lr_adaptive): loss 0.3897 -&gt; 0.0002
+compile + fit(lr_plateau): loss 3.3387 -&gt; 0.0201
+compile + fit(lr_adaptive): loss 0.3219 -&gt; 0.0002
 quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p>style ergonomics over the raw <code>param</code>/<code>dense</code>/<code>relu</code>/<code>grad</code> primitives above, WITHOUT the spec's (§38.4) unbuilt <code>model ... end model</code> / <code>layer ... end layer</code> grammar. Every piece here is an ordinary function returning <code>Value::Record</code> (an unfitted layer spec) or <code>Value::Model</code> (an initialized network) — the same "fit-style API via existing value shapes, no new syntax" convention <code>kmeans_model</code>/<code>fit_scaler</code>/ <code>gru_init</code> already established. See <code>sequential_forward</code>'s own doc comment for how a spec+params pair actually runs. <code>input(n)</code> — starts a Tier-2 pipeline (Sequential pipeline API, 2026-08-26): a lightweight <code>Value::Record</code> tagged <code>kind = "pipeline_input"</code> tracking just the running output shape (<code>out_dim</code>, starting at <code>n</code>) and the layer-spec list built so far (empty here). Every <code>dense(...)</code> pipeline stage (see that builtin arm's own doc comment) reads and extends this same shape via <code>eval_pipe</code>'s "piped value becomes the first argument" rule, and <code>compile(...)</code> turns the finished Record into a real <code>sequential(...)</code> model. Deliberately a DIFFERENT Record shape from <code>dense_layer</code>'s own pipe-chain accumulation just below (<code>kind="dense"|"dropout"</code>, checked by <code>is_layer_spec</code>) — two independent, non-colliding pipe-based ways to build a layer list, not one competing with the other.</p>
@@ -173,7 +173,7 @@ quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div><p class="fnfrom">from <a h
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.22 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

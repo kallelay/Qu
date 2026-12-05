@@ -590,8 +590,8 @@ tensor(D0, D1, ...) N-dimensional tensor
 Array literals:
 
 ```qu
-v = [1, 2, 3, 4]       # row vector
-c = [1; 2; 3; 4]       # column vector
+v = [1, 2, 3, 4]       # plain vector: a row next to a matrix in elementwise ops
+c = [1; 2; 3; 4]       # also a plain vector, not a 4x1 matrix; a column is [1, 2, 3, 4].T
 M = [1, 2; 3, 4]       # 2x2 matrix
 ```
 
@@ -866,6 +866,15 @@ phase = 2*pi*f*t
 ```
 
 `phase` has shape `matrix(K, N)`.
+
+**A plain vector next to a matrix (v0.4.22).** A plain `vector(N)` (a `[a, b, c]` or `[a; b; c]` literal, which carry no orientation, see §9) takes the orientation of the operator it meets. In an *elementwise* operator (`+ - .* ./ .^ mod`, the comparisons, and the two-argument builtins `max`, `min`, `clip`, `atan2`, `hypot`, `rem`) it is a **row**, as in MATLAB and NumPy: `[1,2;3,4] + [10,20]` is `[11,22; 13,24]`. For a matrix of `r` rows and `c` columns and a plain vector of length `n`:
+
+1. `n == c`: the vector is a row, applied along the rows. When the matrix is square this differs from the reading before v0.4.22 (a column), so the run prints a warning once.
+2. `n == r` and `n != c`, with `c > 1`: a row is impossible; the vector is read as a column, as before v0.4.22, and the run prints a warning once.
+3. `n == r` and `c == 1` (the matrix is itself a column, as every matrix product with a plain vector is: `X*beta + noise`, `A*x - b`): the vector is read as a column and the result is `(n,1)`, as before, with no warning. NumPy and MATLAB would expand this to `(n,n)`; write the vector as a row (`v.T.T`) to get that.
+4. Neither: an error naming both shapes and the fix.
+
+An explicit matrix is never reinterpreted: `[10,20].T` is a `(2,1)` column and broadcasts down the columns; a `(1,N)` row broadcasts along the rows; `(N,1) + (1,M)` expands to `(N,M)`. None of these warns. The warning is named `broadcast`; `ignore warning broadcast` silences it. Linear algebra (`A * v`, `A \ b`, `solve`, `lstsq`) is unchanged: there a plain vector is a column.
 
 Broadcast-to contract:
 

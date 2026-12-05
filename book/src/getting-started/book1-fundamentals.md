@@ -270,12 +270,41 @@ identity.
 ### Orientation-free vectors vs. explicit shape
 
 A bare `Vec` like `a = [1, 2, 3]` has **no** orientation — it's neither a row
-nor a column, and elementwise ops don't care. It only gains an orientation
-when it meets a matrix boundary, and the rule there is: **default to a
-column**. This is why `M * a` treats `a` as a `(3,1)` column automatically,
-but two orientation-free vectors multiplied together at a `*` boundary can
-give a shape-mismatch error if that default guess doesn't fit your intent —
-fix it with an explicit contract:
+nor a column, and two vectors in an elementwise op don't care. It only gains an
+orientation when it meets a matrix, and the rule depends on what kind of
+operator it meets:
+
+- **Elementwise operators** (`+ - .* ./ .^ mod`, the comparisons, and the
+  two-argument builtins `max`, `min`, `clip`, `atan2`, `hypot`, `rem`) read it
+  as a **row**, as MATLAB and NumPy do. *Changed in v0.4.22.*
+- **Linear algebra** (`M * a`, `M \ a`, `solve`, `lstsq`) reads it as a
+  **column**, so `M * a` is a matrix-vector product with a `(3,1)` column.
+
+```qu
+Mb = [1, 2; 3, 4]
+rowwise = Mb + [10, 20]          # the vector is a row: [11, 22; 13, 24]
+colwise = Mb + [10, 20].T        # `.T` makes a (2,1) column: [11, 12; 23, 24]
+print(rowwise)
+print(colwise)
+print(Mb * [10, 20])             # matrix product, column reading: [50; 110]
+```
+
+Before v0.4.22 a plain vector next to a *square* matrix in an elementwise
+operator was read as a column, so `Mb + [10, 20]` answered `[11, 12; 23, 24]`.
+It now answers `[11, 22; 13, 24]` and says so once per run (`ignore warning
+broadcast` silences the note). A vector whose length matches the matrix's
+*rows* but not its columns (`[1,2,3;4,5,6] + [10,20]`) cannot be a row; it is
+still read as a column, as before, and warns. When the matrix is itself a single
+column (`X*beta + noise`, `A*x - b`) the vector is read as a column too, with no
+warning, and the result stays `(n,1)`; NumPy and MATLAB would give `(n,n)` there,
+which you spell with a row: `c + v.T.T`. A plain vector that matches
+neither is an error that names both shapes. The literal `[1; 2; 3]` is a plain
+vector too, not a `(3,1)` matrix — write a column as `[1, 2, 3].T` or
+`u as vector(3, 1)`.
+
+Two orientation-free vectors multiplied together at a `*` boundary can give a
+shape-mismatch error if the column default doesn't fit your intent — fix it
+with an explicit contract:
 
 ```qu
 u = [1, 2, 3]
@@ -706,9 +735,12 @@ the builtins.
 - **Assignment has value semantics.** `b = a` does not alias `a`; mutating one
   never mutates the other. This is closer to how you'd *want* NumPy to behave
   than how it actually behaves (NumPy slices are views by default).
-- **A bare 1-D vector has no orientation** until it meets a matrix boundary,
-  where it defaults to a column. If your outer product or matmul isn't doing
-  what you expect, add an explicit `as vector(r, c)` contract.
+- **A bare 1-D vector has no orientation** until it meets a matrix. In an
+  elementwise operator (`M + v`, `M .* v`, `max(M, v)`) it is a **row**; in
+  linear algebra (`M * v`, `M \ v`) it is a **column** (*the elementwise rule
+  changed in v0.4.22*). If an outer product or matmul isn't doing what you
+  expect, add an explicit `as vector(r, c)` contract, or write a column as
+  `[a, b].T`.
 - **Complex values don't silently demote to real** even when their imaginary
   part is exactly zero — call `real(...)` explicitly.
 

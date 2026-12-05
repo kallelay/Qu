@@ -10,6 +10,18 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.22]
+
+Broadcasting a plain vector against a matrix now follows MATLAB and NumPy. Changes numbers on purpose; the warning says so.
+
+- Changed (changes numbers): **a plain vector next to a matrix in an elementwise operator is a row.** `[1,2;3,4] + [10,20]` was `[11,12; 23,24]` (the vector read as a column) and is now `[11,22; 13,24]`. It applies to `+ - .* ./ .\ .^ mod`, the comparisons, and the two-argument builtins that share the helper (`max`, `min`, `clip`, `atan2`, `hypot`, `rem`, `maximum`, `minimum`), in either operand order, and to the gradient of a vector added to a square matrix (`param`/`grad`). Only the square case changed: a vector whose length equals the column count of a non-square matrix was already a row. The run prints a warning once (`ignore warning broadcast` silences it) that says the vector is now a row and how to get a column. (*Changed in v0.4.22*)
+- Fixed (changes numbers): **`dense(x, w, b)` added the bias along the wrong axis when the batch size equalled the output size.** With 2 samples and 2 outputs the bias `b = [0.1, -0.1]` went to sample 0 and sample 1 instead of output 0 and output 1 (so the Book's `dense` example printed `relu: [1, 1.4; 0, 1.25]`; it is `[1, 1.2; 0.15, 1.25]`), and the gradients followed the same wrong axis. The bias is one value per output channel in every case now. `dense` does not print the broadcast warning for this: it never asked for a column. A bias whose length is the batch size rather than the output size still reads as a column and warns. (*Changed in v0.4.22*)
+- Changed (new warning, same result): **a plain vector whose length matches the matrix's rows but not its columns** (`[1,2,3;4,5,6] + [10,20]`) cannot be a row; it is still read as a column, as before, and now says so once per run instead of doing it in silence. A matrix that is itself one column (`X*beta + noise`, `A*x - b`) is exempt: the vector is read as a column and the result stays `(n,1)`, with no warning. NumPy and MATLAB would give `(n,n)` there; write the vector as a row (`v.T.T`) for that. (*Changed in v0.4.22*)
+- Changed: **a failed elementwise broadcast against a plain vector explains itself.** `[1,2,3;4,5,6] + [1,2,3,4]` still reports `shapes (2x3) and (4x1) do not broadcast`, and now adds that a plain vector is read as a row (so it needs 3 elements here) and that `[a, b].T` is the column spelling. (*Changed in v0.4.22*)
+- Unchanged, now pinned by tests: matrix products and solves (`A * v`, `A \ b`, `solve`, `lstsq`) read a plain vector as a column; scalars; explicit `(n,1)`/`(1,n)` matrices (`[a,b].T` is a column; `(N,1) + (1,M)` expands to `(N,M)`).
+- Docs: the language reference (§9, §14) and Book 1 no longer say a plain vector "defaults to a column" at a matrix boundary, and no longer call the literal `[1; 2; 3]` a column vector: it is a plain vector, exactly like `[1, 2, 3]`; a column is `[1, 2, 3].T` or `u as vector(3, 1)`.
+- Catalog and examples: `qu_battery_sim`, `qu_crest_reduction`, `qu_multisine_clean`, `qu_multisine_optimizer_app` and the four `private/qu_crest_*.qu` scripts now declare their phase/frequency vector `as vector(K, 1)`, as the other multisine scripts already did. Their output is unchanged; without it they would have warned. `benchmarks/perf-0.4.9/bench.qu`'s `M + r + cc` used `randn(1, n)` and `randn(n, 1)`, which are both plain vectors (only `zeros`/`ones` keep a `(n,1)` shape), so its "row plus column" was two columns before and two rows now; `cc` is now `randn(2000, 1).T`, a real column.
+
 ## [0.4.21] - 2026-12-05
 
 Qu returning plausible wrong answers without a word: the cases found by the domain audit. Several change numbers or output on purpose; each is listed.

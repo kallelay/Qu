@@ -42,6 +42,8 @@ pub mod builtin_docs;
 mod builtin_docs_check;
 #[cfg(test)]
 mod lane_b_tests;
+#[cfg(test)]
+mod bcast_tests;
 pub mod plotting;
 /// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
 pub mod qufig;
@@ -2352,6 +2354,11 @@ impl Value {
     /// Promote a real value to a matrix: `Num`/`Bool` â†’ `(1,1)`, `Vec` â†’ column
     /// `(k,1)`, `Mat` â†’ itself. Used for matrix-boundary operators (`*`, `\`,
     /// broadcasting).
+    ///
+    /// Since v0.4.22 ELEMENTWISE broadcasting no longer uses the column
+    /// default for a plain vector -- there it is a row
+    /// (`orient_vec_for_broadcast`). Linear algebra (`A * v`, `A \ b`,
+    /// `solve`, `lstsq`) keeps the column reading.
     fn to_matrix(&self) -> Result<Matrix, String> {
         match self {
             Value::Tensor(t) => t.value.to_matrix(),
@@ -2490,7 +2497,11 @@ fn unbroadcast(grad: &Value, target: &Value) -> R<Value> {
     // bias) as if it had been a column — silently wrong gradients, not an
     // error, since the shapes still happen to broadcast some other way.
     let (grows, gcols) = shape_of(grad);
-    if let (Value::Mat(gm), Ok(tm)) = (grad, orient_vec_for_broadcast(target.clone(), grows, gcols)) {
+    // Backprop re-derives the forward op's orientation; any `broadcast` note
+    // it would leave was already left (or deliberately dropped) by the
+    // forward op, so it must not warn a second time from a `grad` line.
+    let oriented = quiet_broadcast(|| orient_vec_for_broadcast(target.clone(), grows, gcols));
+    if let (Value::Mat(gm), Ok(tm)) = (grad, oriented) {
         let (trows, tcols) = tm.shape();
         if (grows, gcols) == (trows, tcols) {
             return Ok(grad.clone());
@@ -7418,7 +7429,14 @@ impl Interp {
             // statement. The `return`/loop-signal checks below still run.
             match s {
                 Stmt::SourceLine(n) => self.current_line = *n,
-                _ => self.exec(s)?,
+                _ => {
+                    let r = self.exec(s);
+                    // v0.4.22: an elementwise matrix op may have left a
+                    // `broadcast` note (see `BroadcastNote`); say it now, even
+                    // if the statement went on to fail.
+                    self.drain_broadcast_note();
+                    r?
+                }
             }
             if self.ret.is_some() {
                 break; // a `return` unwinds the enclosing function body
@@ -13057,11 +13075,12 @@ impl Interp {
             // Vec next to a Mat" ambiguity `+`/`-` do.
             let (b_rows, b_cols) = shape_of(&b);
             let (a_rows, a_cols) = shape_of(&a);
+            let hint = plain_vec_hint(&a, &b);
             let am = orient_vec_for_broadcast(a, b_rows, b_cols).map_err(|m| EvalError { msg: m })?;
             let bm = orient_vec_for_broadcast(b, a_rows, a_cols).map_err(|m| EvalError { msg: m })?;
-            let out = am.broadcast(&bm, f).map_err(|se| EvalError {
-                msg: se.to_string(),
-            })?;
+            let out = am
+                .broadcast(&bm, f)
+                .map_err(|se| ew_shape_error(se.to_string(), hint))?;
             Ok(mat_value(out))
         } else {
             map2(a, b, f)
@@ -18166,6 +18185,34 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         self.warn_once(name, &msg);
     }
 
+    /// v0.4.22: turns a note left by `orient_vec_for_broadcast` into the
+    /// once-per-run `broadcast` warning (`ignore warning broadcast`
+    /// silences it, through the same set `warn_once` checks).
+    fn drain_broadcast_note(&mut self) {
+        let Some(note) = BROADCAST_NOTE.with(|c| c.take()) else { return };
+        let msg = match note {
+            BroadcastNote::SquareNowRow { n } => format!(
+                "warning: elementwise matrix op: a plain vector of length {n} next to a {n}x{n} matrix is read as a ROW (the MATLAB/NumPy convention), so it is applied along the rows; before v0.4.22 it was read as a column. \
+                 For a column write it as [a, b].T (an Nx1 matrix), or write `ignore warning broadcast` to silence this"
+            ),
+            BroadcastNote::ColumnKept { n, rows, cols } => format!(
+                "warning: elementwise matrix op: a plain vector of length {n} next to a {rows}x{cols} matrix cannot be a row (a row would need {cols} elements), so it is read as a COLUMN, as before v0.4.22. \
+                 A plain vector is otherwise read as a ROW; write [a, b].T to say \"column\" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this"
+            ),
+        };
+        // Two situations, each said once per run (so a script that hit the
+        // first does not hide the second behind it). `ignore warning
+        // broadcast` records the bare name, which silences both.
+        if self.warned_deprecated.contains("broadcast") {
+            return;
+        }
+        let key = match note {
+            BroadcastNote::SquareNowRow { .. } => "broadcast:row",
+            BroadcastNote::ColumnKept { .. } => "broadcast:column",
+        };
+        self.warn_once(key, &msg);
+    }
+
     /// Say something at most once per run, keyed by `key`.
     ///
     /// Split out of `warn_deprecated` so the other "this still works, but
@@ -20208,11 +20255,13 @@ self.eval_grad(loss, wrt)
                 };
                 if arg_all(&args).len() > 2 {
                     let b = arg_all(&args)[2].clone();
-                    if matches!(zw, Value::Tensor(_)) || matches!(b, Value::Tensor(_)) {
-                        self.tensor_binop("+", zw, b)
-                    } else {
-                        self.binop("+", zw, b)
-                    }
+                    with_row_bias(|| {
+                        if matches!(zw, Value::Tensor(_)) || matches!(b, Value::Tensor(_)) {
+                            self.tensor_binop("+", zw, b)
+                        } else {
+                            self.binop("+", zw, b)
+                        }
+                    })
                 } else {
                     Ok(zw)
                 }
@@ -50025,6 +50074,7 @@ fn ew_borrow_enabled() -> bool {
 
 fn matrix_ew(a: Value, b: Value, f: fn(f64, f64) -> f64) -> R<Value> {
     let _dp = dprof::region(dprof::p::EW_OTHER);
+    let hint = plain_vec_hint(&a, &b);
     let (b_rows, b_cols) = shape_of(&b);
     let (a_rows, a_cols) = shape_of(&a);
     if ew_borrow_enabled() {
@@ -50054,7 +50104,7 @@ fn matrix_ew(a: Value, b: Value, f: fn(f64, f64) -> f64) -> R<Value> {
             let _dp = dprof::region(dprof::p::EW_KERNEL);
             am.broadcast(&bm, f)
         }
-        .map_err(|se| EvalError { msg: se.to_string() })?;
+        .map_err(|se| ew_shape_error(se.to_string(), hint))?;
         let _dp_wrap = dprof::region(dprof::p::EW_WRAP);
         return Ok(mat_value(out));
     }
@@ -50072,33 +50122,149 @@ fn matrix_ew(a: Value, b: Value, f: fn(f64, f64) -> f64) -> R<Value> {
         let _dp = dprof::region(dprof::p::EW_KERNEL);
         am.broadcast(&bm, f)
     }
-    .map_err(|se| EvalError {
-        msg: se.to_string(),
-    })?;
+    .map_err(|se| ew_shape_error(se.to_string(), hint))?;
     let _dp_wrap = dprof::region(dprof::p::EW_WRAP);
     Ok(mat_value(out))
 }
 
+/// `(length, shape of the other operand)` when one side of an elementwise
+/// matrix op is a plain vector -- the one case where "shapes (3x2) and (2x1)
+/// do not broadcast" names a shape the user never wrote (a plain vector is
+/// not a 2x1 matrix, it is read as a row), so the error needs the extra line
+/// `ew_shape_error` gives it.
+fn plain_vec_hint(a: &Value, b: &Value) -> Option<(usize, (usize, usize))> {
+    match (a, b) {
+        (Value::Vec(xs), other) => Some((xs.len(), shape_of(other))),
+        (other, Value::Vec(xs)) => Some((xs.len(), shape_of(other))),
+        _ => None,
+    }
+}
+
+/// v0.4.22: a failed elementwise broadcast. Same message as before
+/// (`Matrix::broadcast`'s, which names both shapes), plus -- when one side was
+/// a plain vector -- how a plain vector is read next to a matrix and how to
+/// spell the other reading.
+fn ew_shape_error(se: String, hint: Option<(usize, (usize, usize))>) -> EvalError {
+    let msg = match hint {
+        Some((n, (r, c))) => format!(
+            "{se}. A plain vector next to a matrix is read as a ROW, so next to this {r}x{c} matrix it needs {c} elements (it has {n}); \
+             write it as [a, b].T for an Nx1 column"
+        ),
+        None => se,
+    };
+    EvalError { msg }
+}
+
+/// What `orient_vec_for_broadcast` noticed about a plain vector next to a
+/// matrix, left for the interpreter to turn into the `broadcast` warning
+/// (v0.4.22). `orient_vec_for_broadcast` is a free function with no access to
+/// the interpreter and the elementwise helpers above it are `&self`-free too,
+/// so the note travels out through this thread-local and
+/// `Interp::drain_broadcast_note` picks it up after the statement that
+/// produced it. Only the first note per statement is kept; the warning is
+/// once per run anyway.
+#[derive(Clone, Copy)]
+enum BroadcastNote {
+    /// Length `n` vector, `n x n` matrix: read as a ROW; before v0.4.22 a column.
+    SquareNowRow { n: usize },
+    /// Length `n` vector, `n x c` matrix with `c != n`: no row reading exists, so the
+    /// pre-v0.4.22 column reading is kept, with a warning.
+    ColumnKept { n: usize, rows: usize, cols: usize },
+}
+
+thread_local! {
+    static BROADCAST_NOTE: std::cell::Cell<Option<BroadcastNote>> = const { std::cell::Cell::new(None) };
+}
+
+fn note_broadcast(n: BroadcastNote) {
+    BROADCAST_NOTE.with(|c| {
+        if c.get().is_none() {
+            c.set(Some(n));
+        }
+    });
+}
+
+/// Runs `f` and leaves the pending `broadcast` note exactly as it found it
+/// (used by backprop's re-derivation of an orientation).
+fn quiet_broadcast<T>(f: impl FnOnce() -> T) -> T {
+    let before = BROADCAST_NOTE.with(|c| c.take());
+    let out = f();
+    BROADCAST_NOTE.with(|c| c.set(before));
+    out
+}
+
+/// Runs `f`, an operation whose plain-vector operand is a ROW by definition
+/// (`dense`'s bias: one value per output channel), and drops the "square, now
+/// read as a row" note it would leave. That warning exists for a user who
+/// wrote `M + v` and may have meant the old column; `dense(x, w, b)` never
+/// meant a column, so the warning would describe an operation the user did
+/// not write. The result is still the row reading (v0.4.22: with a batch
+/// equal to the output size, `dense` used to add the bias per sample instead
+/// of per output channel -- see the CHANGELOG). A note from anywhere else in
+/// the same statement, and the "column kept" note (a bias whose length is the
+/// batch size, not the output size, is probably a mistake), are left alone.
+fn with_row_bias<T>(f: impl FnOnce() -> T) -> T {
+    let before = BROADCAST_NOTE.with(|c| c.take());
+    let out = f();
+    BROADCAST_NOTE.with(|c| {
+        let after = c.take();
+        let keep = match after {
+            Some(BroadcastNote::SquareNowRow { .. }) | None => before,
+            Some(other) => before.or(Some(other)),
+        };
+        c.set(keep);
+    });
+    out
+}
+
 /// Promotes `v` to a `Matrix` for *elementwise broadcasting* specifically
-/// (`matrix_ew`'s own callers: `+`/`-`/`.*`/`./`/`.^`/`mod` at the matrix
-/// boundary) — not for matmul, which keeps `to_matrix`'s ordinary
+/// (`matrix_ew`'s own callers: `+`/`-`/`.*`/`./`/`.^`/`mod`/comparisons, and
+/// `min`/`max`/`clip`/`atan2`-style two-argument builtins, at the matrix
+/// boundary) — not for matmul or solves, which keep `to_matrix`'s ordinary
 /// column-default untouched (see `outer_product_row_times_column_needs_
 /// explicit_orientation`, a deliberately load-bearing test for that
-/// convention). Found via the autodiff benchmark (2026-08-24): a bare
-/// `Value::Vec` always defaulting to a column silently broke the single
-/// most common real use of "matrix plus vector" — `X*W + b`, adding a
-/// per-output-channel bias row — either erroring outright (bias length
-/// isn't the row count) or, worse, broadcasting against the *wrong* axis
-/// when the bias length happened to equal `X*W`'s row count too. So here
-/// specifically: a `Vec` whose length matches `other`'s column count (and
-/// not, ambiguously, *also* its row count) orients as a row instead;
-/// everywhere else — length matches rows, an ambiguous square match, or
-/// `v` isn't a bare `Vec` at all — keeps the unchanged column default, so
-/// this never touches a case that worked before.
+/// convention: linear algebra reads a plain vector as a column).
+///
+/// v0.4.22: for elementwise operators a plain vector is a ROW (MATLAB and
+/// NumPy: `[1,2;3,4] + [10,20]` is `[11,22;13,24]`). Rules, for a plain
+/// `Vec` of length `n` next to an `r x c` operand:
+///   * `n == c` -> a `1 x n` row, whatever `r` is. This used to apply only
+///     when `n != r` (found via the autodiff benchmark, 2026-08-24: `X*W + b`
+///     with a bias row broadcast against the wrong axis when the bias length
+///     happened to equal the row count too); the square case read as a column
+///     and now reads as a row, which is a change of result, so it is noted
+///     (`BroadcastNote::SquareNowRow`) and the interpreter warns once.
+///   * `n == r`, `n != c`, `c > 1` -> no row reading exists (it would need `c`
+///     elements); the pre-v0.4.22 column reading is kept so scripts that
+///     worked still work, and it is noted (`BroadcastNote::ColumnKept`) so it
+///     is never silent. With `c == 1` the same column reading is kept
+///     silently (see the comment at the note).
+///   * anything else, or `v` not a bare `Vec` (a `Mat` such as `[a,b].T` is a
+///     real column and is left alone) -> unchanged; a mismatch is reported by
+///     `Matrix::broadcast` naming both shapes.
 fn orient_vec_for_broadcast(v: Value, other_rows: usize, other_cols: usize) -> Result<Matrix, String> {
     if let Value::Vec(xs) = &v {
         let len = xs.len();
-        if len == other_cols && len != other_rows {
+        if len > 1 {
+            if len == other_cols {
+                if len == other_rows {
+                    note_broadcast(BroadcastNote::SquareNowRow { n: len });
+                }
+                return Matrix::from_rows(&[xs.as_ref().clone()]).map_err(|se| se.to_string());
+            }
+            // `other_cols == 1`: the matrix is itself a single column
+            // (`X*beta + noise`, `A*x - b`: a matmul result is always an
+            // `n x 1` matrix here), so the vector adopting that orientation
+            // is the unambiguous reading and the answer is `n x 1`, as it
+            // always was. Warning there would fire on the most common
+            // linear-model idiom (found by the blast-radius run: the book's
+            // regression and ODE examples and four catalog scripts). The
+            // price: NumPy/MATLAB would expand `(n,1) + (n,)` to `n x n`;
+            // that is documented, and `v.T.T` spells it.
+            if len == other_rows && other_cols != 1 {
+                note_broadcast(BroadcastNote::ColumnKept { n: len, rows: other_rows, cols: other_cols });
+            }
+        } else if len == other_cols && len != other_rows {
             return Matrix::from_rows(&[xs.as_ref().clone()]).map_err(|se| se.to_string());
         }
     }

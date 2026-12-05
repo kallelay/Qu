@@ -1339,9 +1339,9 @@ kept = <span class="f">dropout</span>(<span class="f">ones</span>(<span class="n
 <span class="f">print</span>(<span class="s">"dropout output: {kept}"</span>)
 <span class="f">print</span>(<span class="s">"survivors:      {sum(kept &gt; 0)} of 8, each scaled by 1/(1-rate)"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>relu:    [1, 1.4; 0, 1.25]
-sigmoid: [0.7311, 0.8022; 0.5, 0.7773]
-dL/dw:   [0.2875, 0.12; 0.5749, 0.9128]
+<div class="out"><span class="lbl">output</span><pre>relu:    [1, 1.2; 0.15, 1.25]
+sigmoid: [0.7311, 0.7685; 0.5374, 0.7773]
+dL/dw:   [0.1539, 0.1389; 0.9758, 0.9505]
 softmax row 0: [0.659, 0.2424, 0.0986]
 dropout output: [2, 2, 0, 0, 2, 0, 2, 0]
 survivors:      4 of 8, each scaled by 1/(1-rate)</pre></div></div>
@@ -1486,8 +1486,8 @@ nq = <span class="f">length</span>(quick.loss_history)
 optimizer_step (adam): w -&gt; 1.7775 (target 2.0)
 nesterov_sgd -&gt; 0.715, adamw -&gt; 0.9495, nadam -&gt; 0.9263
 adamax -&gt; 0.95, rmsprop -&gt; 0.8419, adagrad -&gt; 0.95, adadelta -&gt; 0.9996
-compile + fit(lr_plateau): loss 3.3387 -&gt; 0.0341
-compile + fit(lr_adaptive): loss 0.3897 -&gt; 0.0002
+compile + fit(lr_plateau): loss 3.3387 -&gt; 0.0201
+compile + fit(lr_adaptive): loss 0.3219 -&gt; 0.0002
 quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div>
 <h4>Overloads: <code>sgd</code></h4>
 <div class="tablewrap"><table>
@@ -1538,6 +1538,7 @@ preds = mc.<span class="f">predict</span>(Xxor)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>layer count: 3
 sequential + dropout_layer: loss 3.0224 -&gt; 0.5
+warning: elementwise matrix op: a plain vector of length 4 next to a 4x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
 mlp_classifier: loss 0.7146 -&gt; 0.6938
 mlp_classifier raw logits shape: 4 x 2</pre></div></div>
 <h2 id="s592">Ready-made architectures</h2>
@@ -2519,7 +2520,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.22 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

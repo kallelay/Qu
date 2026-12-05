@@ -104,9 +104,9 @@ kept = <span class="f">dropout</span>(<span class="f">ones</span>(<span class="n
 <span class="f">print</span>(<span class="s">"dropout output: {kept}"</span>)
 <span class="f">print</span>(<span class="s">"survivors:      {sum(kept &gt; 0)} of 8, each scaled by 1/(1-rate)"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>relu:    [1, 1.4; 0, 1.25]
-sigmoid: [0.7311, 0.8022; 0.5, 0.7773]
-dL/dw:   [0.2875, 0.12; 0.5749, 0.9128]
+<div class="out"><span class="lbl">output</span><pre>relu:    [1, 1.2; 0.15, 1.25]
+sigmoid: [0.7311, 0.7685; 0.5374, 0.7773]
+dL/dw:   [0.1539, 0.1389; 0.9758, 0.9505]
 softmax row 0: [0.659, 0.2424, 0.0986]
 dropout output: [2, 2, 0, 0, 2, 0, 2, 0]
 survivors:      4 of 8, each scaled by 1/(1-rate)</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
@@ -124,7 +124,7 @@ survivors:      4 of 8, each scaled by 1/(1-rate)</pre></div></div><p class="fnf
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.22 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
