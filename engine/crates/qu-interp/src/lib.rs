@@ -190,6 +190,7 @@ pub(crate) mod fit_stats;
 pub mod multivariate;
 pub mod native_ops;
 pub mod sparse_ops;
+pub mod interp_ops;
 pub mod lti_ops;
 mod basics_ops;
 mod linalg_ops;
@@ -1201,15 +1202,92 @@ const NAMED_DIMS: &[(&str, Dim)] = &[
     ("C", Dim([1, 0, 0, 1, 0, 0, 0])),
 ];
 
+/// One unit spelling a unit domain adds: `spelling` is what the script
+/// writes (`kN`), `family` the canonical family it belongs to (`N`, a key of
+/// the domain's `dims`), `scale` the factor to the SI base.
+pub struct DomainUnit {
+    pub spelling: &'static str,
+    pub family: &'static str,
+    pub scale: f64,
+}
+
+/// A unit domain, declared with the `units("name")` builtin (v0.4.19).
+///
+/// The extension point for thermal, optical, ... later: add one entry to
+/// `UNIT_DOMAINS` (its extra spellings, the dimensions it can name, and what
+/// bare `m` means in it). Nothing else in the interpreter is per-domain.
+pub struct UnitDomain {
+    pub name: &'static str,
+    /// Bare `m` reads as metre (`true`) or milli (`false`).
+    pub m_is_metre: bool,
+    /// Spellings available only while this domain is active.
+    pub units: &'static [DomainUnit],
+    /// Dimensions this domain names. Looked up always by `dim_for_name` (a
+    /// family must resolve whenever it is used) but used to NAME a derived
+    /// dimension (`kg*m/s^2` prints as `N`) only while the domain is active,
+    /// so a script that never declares it prints exactly what it always did.
+    pub dims: &'static [(&'static str, Dim)],
+}
+
+const MECH_UNITS: &[DomainUnit] = &[
+    DomainUnit { spelling: "kg", family: "kg", scale: 1.0 },
+    DomainUnit { spelling: "N", family: "N", scale: 1.0 },
+    DomainUnit { spelling: "kN", family: "N", scale: 1e3 },
+    DomainUnit { spelling: "mN", family: "N", scale: 1e-3 },
+    DomainUnit { spelling: "Pa", family: "Pa", scale: 1.0 },
+    DomainUnit { spelling: "kPa", family: "Pa", scale: 1e3 },
+    DomainUnit { spelling: "MPa", family: "Pa", scale: 1e6 },
+    DomainUnit { spelling: "GPa", family: "Pa", scale: 1e9 },
+    DomainUnit { spelling: "K", family: "K", scale: 1.0 },
+    DomainUnit { spelling: "T", family: "T", scale: 1.0 },
+    DomainUnit { spelling: "mT", family: "T", scale: 1e-3 },
+    DomainUnit { spelling: "uT", family: "T", scale: 1e-6 },
+];
+
+// Dimension order: [s, m, kg, A, K, mol, cd].
+const MECH_DIMS: &[(&str, Dim)] = &[
+    ("kg", Dim([0, 0, 1, 0, 0, 0, 0])),
+    ("N", Dim([-2, 1, 1, 0, 0, 0, 0])),
+    ("Pa", Dim([-2, -1, 1, 0, 0, 0, 0])),
+    ("K", Dim([0, 0, 0, 0, 1, 0, 0])),
+    ("T", Dim([-2, 0, 1, -1, 0, 0, 0])),
+];
+
+/// The domains `units(...)` accepts. `electrical` is today's behaviour and
+/// the default of a script that declares nothing.
+pub const UNIT_DOMAINS: &[UnitDomain] = &[
+    UnitDomain { name: "electrical", m_is_metre: false, units: &[], dims: &[] },
+    UnitDomain { name: "mechanical", m_is_metre: true, units: MECH_UNITS, dims: MECH_DIMS },
+];
+
+thread_local! {
+    /// The active unit domain, for `name_for_dim` (a free function with no
+    /// `&Interp`). Kept in step with `Interp::unit_domain` by
+    /// `Interp::set_unit_domain`; `None` = nothing declared.
+    static ACTIVE_UNIT_DOMAIN: std::cell::Cell<Option<&'static str>> = std::cell::Cell::new(None);
+}
+
+fn unit_domain_def(name: &str) -> Option<&'static UnitDomain> {
+    UNIT_DOMAINS.iter().find(|d| d.name == name)
+}
+
 /// Canonical family name -> its dimension.
 pub fn dim_for_name(name: &str) -> Option<Dim> {
-    NAMED_DIMS.iter().find(|(n, _)| *n == name).map(|(_, d)| *d)
+    NAMED_DIMS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .or_else(|| UNIT_DOMAINS.iter().flat_map(|d| d.dims.iter()).find(|(n, _)| *n == name))
+        .map(|(_, d)| *d)
 }
 
 /// Dimension -> the preferred name for it, if any. `None` means "this
 /// dimension has no name in this language" and the caller should compose.
+/// The names a unit domain adds only count while that domain is active.
 pub fn name_for_dim(d: Dim) -> Option<&'static str> {
-    NAMED_DIMS.iter().find(|(_, dd)| *dd == d).map(|(n, _)| *n)
+    NAMED_DIMS.iter().find(|(_, dd)| *dd == d).map(|(n, _)| *n).or_else(|| {
+        let active = ACTIVE_UNIT_DOMAIN.with(|c| c.get())?;
+        unit_domain_def(active)?.dims.iter().find(|(_, dd)| *dd == d).map(|(n, _)| *n)
+    })
 }
 
 /// See `Value::Unit`'s doc comment.
@@ -4158,6 +4236,10 @@ pub struct Interp {
     /// `m means meter` / `m means milli` sets it and silences the warning
     /// -- declaring the default is a legitimate way to say "I know".
     meter_mode: Option<bool>,
+    /// The unit domain `units("...")` declared (`UNIT_DOMAINS`), or `None`
+    /// when the script declared nothing -- which behaves as `electrical`
+    /// (today's behaviour, including the warning on bare `m`).
+    unit_domain: Option<&'static str>,
     /// Per-name dispatch-plan cache (§7): `DispatchPlan::Trivial(idx)` once
     /// `methods[name]` is known to be a single, fully-untyped entry (the
     /// common case) — computed once and reused, exactly like
@@ -6461,6 +6543,9 @@ impl Default for Interp {
 
 impl Interp {
     pub fn new() -> Self {
+        // A fresh interpreter has declared no unit domain; the thread-local
+        // mirror must not carry over from an earlier one on this thread.
+        ACTIVE_UNIT_DOMAIN.with(|c| c.set(None));
         let mut env = VarMap::default();
         env.insert("pi".into(), Value::Num(std::f64::consts::PI));
         env.insert("tau".into(), Value::Num(std::f64::consts::TAU));
@@ -6509,6 +6594,7 @@ impl Interp {
             bundle_root: None,
             open_modules: Vec::new(),
             meter_mode: None,
+            unit_domain: None,
             warned_deprecated: std::collections::HashSet::new(),
             import_dirs: Vec::new(),
             frame_refs: Vec::new(),
@@ -9614,6 +9700,14 @@ impl Interp {
                         Ok(Value::Num(*v * 1e-3))
                     }
                 },
+                // A spelling the active `units("...")` domain adds (`kN`
+                // in `mechanical`). Checked after `m` and the temperature
+                // spellings, before the built-in table: no built-in
+                // spelling is in any domain, so nothing existing moves.
+                _ if self.domain_unit(u).is_some() => {
+                    let (fam, scale, _) = self.domain_unit(u).expect("checked just above");
+                    Ok(Value::Unit(*v * scale, UnitTag::family(fam)))
+                }
                 _ => match unit_family(u) {
                     Some(fam) => Ok(Value::Unit(self.unit_scale(*v, u)?, UnitTag::family(fam))),
                     None => Ok(Value::Num(self.unit_scale(*v, u)?)),
@@ -14042,6 +14136,148 @@ impl Interp {
         Ok(mat_value(j))
     }
 
+    /// `linearize(f, x0, [u0=], [step=])`: the state-space linearisation of
+    /// `x' = f(x)` or `x' = f(x, u)` about the operating point `(x0, u0)`.
+    ///
+    /// Returns `{A, B, f0}` (`{A, f0}` when no `u0=` is given): `A = df/dx`
+    /// (`n x n`), `B = df/du` (`n x m`), `f0 = f(x0, u0)` (the residual; zero
+    /// at an equilibrium). Central differences with a per-coordinate step
+    /// `step * max(|v|, 1)`, so a linear `f` comes back exact to rounding.
+    fn eval_linearize(&mut self, f: &Value, x0: &Value, u0: Option<&Value>, step: f64) -> R<Value> {
+        let who = "linearize";
+        if !(step.is_finite() && step > 0.0) {
+            return e(format!("{who}: step must be a positive finite number, found {step}"));
+        }
+        if !matches!(x0, Value::Num(_) | Value::Vec(_)) {
+            return e(format!("{who}: x0 must be a number or a vector, found {}", x0.type_name()));
+        }
+        if let Some(u) = u0 {
+            if !matches!(u, Value::Num(_) | Value::Vec(_)) {
+                return e(format!("{who}: u0 must be a number or a vector, found {}", u.type_name()));
+            }
+        }
+        let x_flat = optimizer_param_flat(x0)?.to_vec();
+        let u_flat = match u0 {
+            Some(u) => Some(optimizer_param_flat(u)?.to_vec()),
+            None => None,
+        };
+        let n = x_flat.len();
+        if n == 0 {
+            return e(format!("{who}: x0 is empty"));
+        }
+        if x_flat.iter().any(|v| !v.is_finite()) || u_flat.as_ref().is_some_and(|u| u.iter().any(|v| !v.is_finite())) {
+            return e(format!("{who}: the operating point must be finite"));
+        }
+        // One evaluation of f at (x, u), flattened and checked.
+        let mut eval_at = |this: &mut Self, xf: &[f64], uf: Option<&[f64]>, what: &str| -> R<Vec<f64>> {
+            let xv = flat_to_value(x0, xf)?;
+            let mut argv = vec![xv];
+            if let (Some(u), Some(uf)) = (u0, uf) {
+                argv.push(flat_to_value(u, uf)?);
+            }
+            let out = this.call_fn_args(f, argv)?;
+            let out = untensor(out).0;
+            let flat = match &out {
+                Value::Num(_) | Value::Vec(_) | Value::Mat(_) => optimizer_param_flat(&out)?.to_vec(),
+                other => {
+                    return e(format!(
+                        "{who}: f must return a number or a vector (the state derivative), found {} {what}",
+                        other.type_name()
+                    ))
+                }
+            };
+            if let Some(bad) = flat.iter().position(|v| !v.is_finite()) {
+                return e(format!(
+                    "{who}: f returned a non-finite value ({}) in component {bad} {what} -- the operating point \
+                     (or the step) is outside where f is defined",
+                    flat[bad]
+                ));
+            }
+            Ok(flat)
+        };
+        let uf0 = u_flat.as_deref();
+        let f0 = eval_at(self, &x_flat, uf0, "at the operating point")?;
+        if f0.len() != n {
+            return e(format!(
+                "{who}: f returned {} component(s) but x0 has {n} -- a state-space linearisation needs \
+                 f(x) to be the state derivative, the same length as x (so that A is square and can feed `lqr`)",
+                f0.len()
+            ));
+        }
+        let central = |this: &mut Self,
+                       eval_at: &mut dyn FnMut(&mut Self, &[f64], Option<&[f64]>, &str) -> R<Vec<f64>>,
+                       base: &[f64],
+                       j: usize,
+                       vary_x: bool|
+         -> R<Vec<f64>> {
+            let h = step * base[j].abs().max(1.0);
+            let mut plus = base.to_vec();
+            plus[j] += h;
+            let mut minus = base.to_vec();
+            minus[j] -= h;
+            let (fp, fm) = if vary_x {
+                (
+                    eval_at(this, &plus, uf0, "at a perturbed state")?,
+                    eval_at(this, &minus, uf0, "at a perturbed state")?,
+                )
+            } else {
+                (
+                    eval_at(this, &x_flat, Some(&plus), "at a perturbed input")?,
+                    eval_at(this, &x_flat, Some(&minus), "at a perturbed input")?,
+                )
+            };
+            if fp.len() != n || fm.len() != n {
+                return e(format!("{who}: f changed its output length between evaluations"));
+            }
+            Ok(fp.iter().zip(fm.iter()).map(|(a, b)| (a - b) / (2.0 * h)).collect())
+        };
+        let mut a = Matrix::zeros(n, n);
+        for j in 0..n {
+            let col = central(self, &mut eval_at, &x_flat, j, true)?;
+            for (r, v) in col.iter().enumerate() {
+                a.set(r, j, *v).map_err(|err| EvalError { msg: format!("{who}: {err}") })?;
+            }
+        }
+        let mut fields = vec![("A".to_string(), mat_value(a))];
+        if let Some(uf) = &u_flat {
+            let m = uf.len();
+            if m == 0 {
+                return e(format!("{who}: u0 is empty"));
+            }
+            let mut b = Matrix::zeros(n, m);
+            for k in 0..m {
+                let col = central(self, &mut eval_at, uf, k, false)?;
+                for (r, v) in col.iter().enumerate() {
+                    b.set(r, k, *v).map_err(|err| EvalError { msg: format!("{who}: {err}") })?;
+                }
+            }
+            fields.push(("B".to_string(), mat_value(b)));
+        }
+        fields.push(("f0".to_string(), Value::Vec(Arc::new(f0))));
+        Ok(Value::Record(Arc::new(fields)))
+    }
+
+    /// Call a function value (lambda, named reference, or the name of a
+    /// user function as a string) with any number of arguments.
+    fn call_fn_args(&mut self, f: &Value, argv: Vec<Value>) -> R<Value> {
+        match f {
+            Value::Func(fv) => {
+                let fv = Arc::clone(fv);
+                self.call_func_value(&fv, argv)
+            }
+            Value::Str(name) => {
+                if !self.has_user_fn(name) {
+                    return e(format!("no user function named `{name}` (only functions you defined can be called this way, not builtins)"));
+                }
+                self.apply(name, argv, Vec::new())
+            }
+            other => e(format!(
+                "expected a function -- one written in place, a name, or the name of one you defined as a string -- found {}",
+                other.type_name()
+            )),
+        }
+    }
+
     /// The exact reverse-mode gradient of scalar-valued `f` at the point
     /// `flat` (laid out like `template`), flattened. Shared by `hessian`
     /// and `check_grads`.
@@ -16451,8 +16687,19 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     self.file_tags.push(display);
                     let tag = self.file_tags.len() as u32;
                     self.import_dirs.push(dir);
+                    // A module that calls `units("...")` must not change what
+                    // the importer's `5 m` means behind its back (the
+                    // "a line at the top of another file changes my program"
+                    // rule `open_module_name` states): the domain, and the
+                    // reading of bare `m` it set, are put back when the
+                    // import ends. Only when the module changed the domain,
+                    // so `m means ...` in a module keeps its old reach.
+                    let domain_before = (self.unit_domain, self.meter_mode);
                     let ran = self.run_tagged(&src, tag);
                     self.import_dirs.pop();
+                    if self.unit_domain != domain_before.0 {
+                        self.set_unit_domain(domain_before.0, domain_before.1);
+                    }
                     ran?;
                     if let Some(ns) = alias {
                         let added: Vec<String> = self
@@ -17949,6 +18196,27 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     /// unit's own scale factor (the inverse of what `apply_unit` did going
     /// in) to get the number in the target unit, tagged with the target
     /// as its new preferred display spelling.
+    /// The spelling `u` in the ACTIVE unit domain, if the domain adds it:
+    /// `(family, scale to SI, spelling)`. `None` when no domain is active
+    /// (or `electrical`, which adds nothing) -- so nothing changes for a
+    /// script that declares no domain.
+    fn domain_unit(&self, u: &str) -> Option<(&'static str, f64, &'static str)> {
+        let dom = unit_domain_def(self.unit_domain?)?;
+        dom.units.iter().find(|d| d.spelling == u).map(|d| (d.family, d.scale, d.spelling))
+    }
+
+    /// Make `name` (a key of `UNIT_DOMAINS`) the active unit domain, and
+    /// with it the reading of bare `m`. Declaring settles the `m` question,
+    /// so the one-time warning has nothing left to say (as `m means ...`).
+    fn set_unit_domain(&mut self, name: Option<&'static str>, m_mode: Option<bool>) {
+        self.unit_domain = name;
+        self.meter_mode = m_mode;
+        ACTIVE_UNIT_DOMAIN.with(|c| c.set(name));
+        if name.is_some() {
+            self.warned_deprecated.insert("unit:m".to_string());
+        }
+    }
+
     fn eval_in_unit(&self, v: Value, unit: &str) -> R<Value> {
         match unit {
             // Affine temperatures are not part of the `Dim` exponent-vector
@@ -17970,19 +18238,47 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 )),
             },
             _ => {
-                let fam = unit_family(unit).ok_or_else(|| EvalError {
-                    msg: format!(
-                        "cannot convert to `{unit}` -- it does not name a physical-unit \
-                         dimension (see docs/design/physical-units.md §8)."
-                    ),
+                // (family, scale to SI, display spelling). A spelling of
+                // the active unit domain, or bare `m` once it means metre,
+                // before the built-in table.
+                let resolved: Option<(&'static str, f64, Option<&'static str>)> = self
+                    .domain_unit(unit)
+                    .map(|(f, s, sp)| (f, s, Some(sp)))
+                    .or_else(|| {
+                        if unit == "m" && self.meter_mode == Some(true) {
+                            Some(("m", 1.0, Some("m")))
+                        } else {
+                            None
+                        }
+                    })
+                    .or_else(|| {
+                        unit_family(unit).map(|f| {
+                            (
+                                f,
+                                apply_unit(1.0, unit)
+                                    .expect("unit_family(unit).is_some() implies apply_unit(unit) is too"),
+                                qu_lexer::UNITS.iter().find(|&&u| u == unit).copied(),
+                            )
+                        })
+                    });
+                let (fam, scale, spelling) = resolved.ok_or_else(|| EvalError {
+                    msg: if qu_lexer::is_domain_unit(unit) {
+                        format!(
+                            "cannot convert to `{unit}` -- that unit belongs to a unit domain that is not \
+                             active here (units() is \"{}\"); declare it first, e.g. units(\"mechanical\")",
+                            self.unit_domain.unwrap_or("electrical")
+                        )
+                    } else {
+                        format!(
+                            "cannot convert to `{unit}` -- it does not name a physical-unit \
+                             dimension (see docs/design/physical-units.md §8)."
+                        )
+                    },
                 })?;
                 let target_dim = dim_for_name(fam)
                     .unwrap_or_else(|| panic!("no SI dimension recorded for unit family `{fam}`"));
                 match v {
                     Value::Unit(n, UnitTag::Dim(d, _)) if d == target_dim => {
-                        let scale = apply_unit(1.0, unit)
-                            .expect("unit_family(unit).is_some() implies apply_unit(unit) is too");
-                        let spelling = qu_lexer::UNITS.iter().find(|&&u| u == unit).copied();
                         Ok(Value::Unit(n / scale, UnitTag::Dim(target_dim, spelling)))
                     }
                     Value::Unit(_, UnitTag::Dim(d, _)) => e(format!(
@@ -18361,6 +18657,51 @@ self.eval_grad(loss, wrt)
                     msg: "jacobian(f, x) needs the point to evaluate at".into(),
                 })?;
                 self.eval_jacobian(&f, &untensor(x).0)
+            }
+            // `linearize(f, x0, [u0=], [step=])` (v0.4.19). Central finite
+            // differences of `f` itself, NOT the tape: a plant written the
+            // natural way (`x[0]`, `x[1]`, ... then a list) is exactly what
+            // `jacobian` cannot follow ("cannot index a tensor").
+            "linearize" => {
+                let f = arg0(&args)?.clone();
+                let x0 = arg_get(&args, 1).cloned().ok_or_else(|| EvalError {
+                    msg: "linearize(f, x0, [u0=], [step=]) needs the operating point x0".into(),
+                })?;
+                if arg_all(&args).len() > 2 {
+                    return e("linearize(f, x0, [u0=], [step=]): the input operating point is the keyword `u0=`, not a third positional argument".to_string());
+                }
+                let u0 = style_entry(&style, "u0").map(|(_, v)| v.clone());
+                let step = match style_entry(&style, "step") {
+                    None => 1e-5,
+                    Some((_, v)) => v.as_num().map_err(|_| EvalError {
+                        msg: format!("linearize: step must be a number, found {}", v.type_name()),
+                    })?,
+                };
+                self.eval_linearize(&f, &x0, u0.as_ref(), step)
+            }
+            // `units()` / `units("domain")` (v0.4.19): declare which family
+            // of physical units this run speaks. See `UNIT_DOMAINS`.
+            "units" => {
+                if arg_all(&args).len() > 1 {
+                    return e("units([domain]) takes at most one argument".to_string());
+                }
+                let valid = || UNIT_DOMAINS.iter().map(|d| d.name).collect::<Vec<_>>().join(", ");
+                match arg_get(&args, 0) {
+                    // Nothing declared reads as the default, `electrical`.
+                    None => Ok(Value::Str(self.unit_domain.unwrap_or("electrical").to_string())),
+                    Some(Value::Str(name)) => match unit_domain_def(name) {
+                        Some(dom) => {
+                            self.set_unit_domain(Some(dom.name), Some(dom.m_is_metre));
+                            Ok(Value::Str(dom.name.to_string()))
+                        }
+                        None => e(format!("units: unknown domain \"{name}\" -- the valid domains are: {}", valid())),
+                    },
+                    Some(other) => e(format!(
+                        "units: the domain must be a string naming one of: {} (found {})",
+                        valid(),
+                        other.type_name()
+                    )),
+                }
             }
             "hessian" => {
                 let f = arg0(&args)?.clone();
@@ -24026,6 +24367,23 @@ self.eval_grad(loss, wrt)
                     .cloned()
                     .unwrap_or(Value::Num(f64::NEG_INFINITY));
                 let hi = arg_get(&args, 2).cloned().unwrap_or(Value::Num(f64::INFINITY));
+                // Three quantities (`clamp(70 N, -50 N, 50 N)`, v0.4.19): the
+                // dimensions must agree and the result keeps its unit. The
+                // plain-number path below would hand back the bare SI
+                // magnitude, which then reads as a number that has lost its N.
+                if let (Value::Unit(x, UnitTag::Dim(dx, sx)), Value::Unit(l, UnitTag::Dim(dl, _)), Value::Unit(h, UnitTag::Dim(dh, _))) =
+                    (arg0(&args)?, &lo, &hi)
+                {
+                    if dx != dl || dx != dh {
+                        return e(format!(
+                            "clamp: the value and both limits must have the same dimension, found {}, {} and {}",
+                            dx.compose(),
+                            dl.compose(),
+                            dh.compose()
+                        ));
+                    }
+                    return Ok(Value::Unit(x.max(*l).min(*h), UnitTag::Dim(*dx, *sx)));
+                }
                 let low = self.binop_ew_named(f64::max, arg0(&args)?.clone(), lo)?;
                 self.binop_ew_named(f64::min, low, hi)
             }
@@ -35703,6 +36061,7 @@ self.eval_grad(loss, wrt)
             // lti_ss/lti_tf/lti_zpk and the rest of the `lti_` family: linear
             // time-invariant system objects -- see `lti_ops.rs`.
             f if lti_ops::NAMES.contains(&f) => lti_ops::call(f, &args, &style),
+            f if interp_ops::NAMES.contains(&f) => interp_ops::call(f, &args, &style),
             f if trace_ops::NAMES.contains(&f) => trace_ops::call(f, &args, &style),
             f if num_ops::NAMES.contains(&f) => num_ops::call(f, &args),
             // learning_curve is below, next to cross_val; the other ML / data-prep
@@ -47696,7 +48055,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "conv2d", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
     "crc_check", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
-    "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose",
+    "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
     "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
     "daily_profile", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
     "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "deconv", "dedent", "delay",
@@ -47741,7 +48100,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "imfilter", "imhist", "imnoise", "imopen", "impedance", "impedance_from_reflection", "impulse",
     "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "indent",
     "index", "index_of", "indexof", "inductor", "input", "insert", "insert_column", "insert_row", "integral2",
-    "interp1", "interp2", "interpolate_at", "interpolate_nan", "inv", "inverse_transform", "invert",
+    "interp1", "interp2", "interp_eval", "interpolate_at", "interpolate_nan", "inv", "inverse_transform", "invert",
     "invhilb", "iqr", "irfft", "is_clipped", "is_empty", "is_full", "is_readonly", "is_stable", "isbanded",
     "isdiag", "isfinite", "isinf", "isnan", "isolation_forest", "isposdef", "isprime", "issymmetric",
     "istft", "istril", "istriu", "items", "jacobian", "join", "js_exec",
@@ -47752,7 +48111,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levenshtein",
     "lfilter",
     "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
-    "line_range", "line_set", "lines", "linked_list", "linprog",
+    "line_range", "line_set", "linearize", "lines", "linked_list", "linprog",
     "linspace", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
     "load_model", "load_sim", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
@@ -47780,7 +48139,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "particle_filter",
     "particle_filter_init", "path_absolute", "path_extension", "path_join", "path_name",
     "path_normalize", "path_parent", "path_relative_to", "path_stem", "pause", "pca",
-    "pca_components", "pca_explained_variance", "pca_model", "peak", "peek", "peek_byte",
+    "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
     "permutation_importance", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
@@ -47843,7 +48202,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "trnd", "tsne", "tstat", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
-    "unique", "unit_scale", "unpack", "unsetenv", "update", "upper", "upsample", "val",
+    "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "upper", "upsample", "val",
     "value_and_grad", "values", "vander", "vanicek", "var", "verify_signal", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
@@ -62844,6 +63203,33 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
             "or" => Ok(Value::Bool(n != 0.0 || y != 0.0)),
             _ => e(format!("operator `{op}` is not supported in M2")),
             }
+        }
+        // A temperature shifted by a kelvin DIFFERENCE (`20 degC + 5 K`,
+        // `mechanical` domain, where `K` exists): the result is a
+        // temperature on the same scale. A Celsius degree is a kelvin; a
+        // Fahrenheit degree is 5/9 of one, so the delta is scaled to the
+        // temperature's own scale. Anything else between a temperature and
+        // a kelvin quantity is as meaningless as it was between two
+        // temperatures, and says so.
+        (Value::Unit(x, tag @ UnitTag::Temp(sc)), Value::Unit(y, UnitTag::Dim(d, _))) if Some(d) == dim_for_name("K") => {
+            let delta = match sc {
+                TempScale::Celsius => y,
+                TempScale::Fahrenheit => y * 9.0 / 5.0,
+            };
+            match op {
+                "+" => Ok(Value::Unit(x + delta, tag)),
+                "-" => Ok(Value::Unit(x - delta, tag)),
+                _ => e(format!(
+                    "operator `{op}` is not defined between a temperature and a kelvin quantity -- only `+` and `-` (shifting a temperature by a difference) are"
+                )),
+            }
+        }
+        (Value::Unit(y, UnitTag::Dim(d, _)), Value::Unit(x, tag @ UnitTag::Temp(sc))) if Some(d) == dim_for_name("K") && op == "+" => {
+            let delta = match sc {
+                TempScale::Celsius => y,
+                TempScale::Fahrenheit => y * 9.0 / 5.0,
+            };
+            Ok(Value::Unit(x + delta, tag))
         }
         (a, b) => e(format!(
             "operator `{op}` cannot combine a {} and a {}",

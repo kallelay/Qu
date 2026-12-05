@@ -372,6 +372,8 @@
   <url><loc>https://qu.kallelay.com/fn/csv2xml.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/csvify.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ctranspose.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cubic_hermite.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cubic_spline.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cumprod.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cumsum.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cumtrapz.html</loc></url>
@@ -776,6 +778,7 @@
   <url><loc>https://qu.kallelay.com/fn/integral2.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/interp1.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/interp2.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/interp_eval.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/interpolate_at.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/interpolate_nan.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/inv.html</loc></url>
@@ -857,6 +860,7 @@
   <url><loc>https://qu.kallelay.com/fn/line_insert.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/line_range.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/line_set.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/linearize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/lines.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/linked_list.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/linprog.html</loc></url>
@@ -1060,6 +1064,7 @@
   <url><loc>https://qu.kallelay.com/fn/pca_components.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pca_explained_variance.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pca_model.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/pchip.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.add_annotation.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.add_attachment.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.add_bookmark.html</loc></url>
@@ -1633,6 +1638,7 @@
   <url><loc>https://qu.kallelay.com/fn/unifstat.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unique.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unit_scale.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/units.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unpack.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unsetenv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/update.html</loc></url>

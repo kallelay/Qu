@@ -274,6 +274,48 @@ table that `5 <name>` literal adjacency, ordinary `*` arithmetic, and
 |---|---|---|
 | `unit_scale` | `unit_scale(name)` | `name`: a string. Returns the scale factor a `unit name = ...` declaration registered, or errors naming `name` if nothing was ever declared under it. |
 
+
+### Unit domains: `units("mechanical")`
+
+Some unit spellings mean different things to different fields. Bare `m` is
+the clearest case: milli to an electrical engineer (`5 m` is 0.005), metre to
+anyone doing mechanics. Rather than guess, a script declares its domain with
+the `units` function. A script that declares nothing behaves exactly as it
+always did.
+
+| Function | Signature | Description |
+|---|---|---|
+| `units` <br> *Added in v0.4.19* | `units([domain])` | With no argument, returns the active domain as a string (`"electrical"` when nothing was declared). With a string, makes that the active domain and returns its name. The domains are `"electrical"` (today's behaviour: bare `m` means milli, no extra units) and `"mechanical"` (bare `m` means metre, and the units below exist). Any other name is an error that lists the valid ones; so is a non-string or a second argument. The setting is one per run, read when a unit literal is evaluated, so call it before the literals it should govern. An `import`ed file that calls `units(...)` does not change the importing script: the domain, and the reading of bare `m` it set, are put back when the import ends. A function defined in the module but called later reads units in the caller's domain. `m means meter` / `m means milli` still work and are independent of the domain (the last one executed wins for bare `m`). |
+
+The `mechanical` domain adds these spellings (they are an "unknown unit"
+error under `electrical`, as before):
+
+| Spelling | Meaning | SI dimension |
+|---|---|---|
+| `kg` | kilogram | mass |
+| `N`, `kN`, `mN` | newton and prefixes | `kg m s^-2` |
+| `Pa`, `kPa`, `MPa`, `GPa` | pascal and prefixes | `N m^-2` |
+| `K` | kelvin (a temperature *difference* or absolute kelvin quantity, not an affine scale) | temperature |
+| `T`, `mT`, `uT` | tesla and prefixes | `kg s^-2 A^-1` |
+
+Derived dimensions are checked, not just named: `3 kg * 2 m / (1 s * 1 s)`
+equals `6 N`; `5 N * 2 m` equals `10 J`; `10 J / 2 s` equals `5 W`;
+`10 N / (2 m * 1 m)` equals `5 Pa`. `3 N + 2 kg` is an error naming both
+dimensions. `clamp(70 N, -50 N, 50 N)` is `50 N` (value and limits must share a
+dimension). `x in kN` converts, as for other units, and under `electrical` it
+is an error saying which domain to declare. A derived dimension prints with
+its name (`N`, `Pa`) only while the domain that names it is active; otherwise
+it prints as before (`kg m s^-2`). A temperature can be shifted by a kelvin
+difference (`20 degC + 5 K` is `25 degC`; a Fahrenheit temperature is shifted
+by 9/5 of it); `degC * 2 K` and the like stay errors. The `degC - degC`
+result is still the plain number it has always been, not a `K` quantity.
+
+Not in this version: `^` on a quantity (`(1 m)^2` is an error, so write
+`1 m * 1 m`), the grams (`g`, `mg`), and the thermal and optical domains. Add a
+domain by adding one entry to `UNIT_DOMAINS` in the interpreter (its spellings,
+the dimensions it names, what `m` means) and the spellings to
+`qu_lexer::DOMAIN_UNITS`; a test fails if the two lists drift apart.
+
 ## LaTeX Formatting
 
 General LaTeX-formatting of any value — distinct from the plotting

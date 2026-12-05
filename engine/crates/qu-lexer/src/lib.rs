@@ -134,6 +134,21 @@ pub fn is_unit(s: &str) -> bool {
     UNITS.contains(&s)
 }
 
+/// Unit spellings that exist only while a `units("...")` domain is active
+/// (v0.4.19; the interpreter's `UNIT_DOMAINS` owns what they mean, and a
+/// test there keeps this list in step with it). They are NOT in `UNITS`: a
+/// number followed by one is parsed as a unit literal either way, and
+/// whether it resolves is a run-time question. This list only lets the
+/// parser accept `x in kN`, where it would otherwise have to guess whether
+/// an identifier after `in` is a unit. `x in N` was a parse error before
+/// (nothing else consumes an `in` after an expression), so accepting it
+/// moves no program that used to parse.
+pub const DOMAIN_UNITS: &[&str] = &["kg", "N", "kN", "mN", "Pa", "kPa", "MPa", "GPa", "K", "T", "mT", "uT"];
+
+pub fn is_domain_unit(s: &str) -> bool {
+    DOMAIN_UNITS.contains(&s)
+}
+
 fn keyword(s: &str) -> Option<&'static str> {
     KEYWORDS.iter().find(|k| **k == s).copied()
 }

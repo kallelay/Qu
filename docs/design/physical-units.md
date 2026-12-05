@@ -446,3 +446,33 @@ fires the first time two temperatures are wrongly combined, at low risk
 (narrowly audited, two unit spellings, one with zero prior repo usage),
 and is the natural place to stop and reassess before committing to
 phase 2's materially larger "track every EE unit" scope.
+
+## 9. Unit domains (v0.4.19)
+
+Phases 1-4 above are the one units mechanism. Domains add no second one: a
+domain is a set of EXTRA spellings plus a reading of bare `m`, declared by the
+`units("name")` builtin (`UNIT_DOMAINS` in `qu-interp`). Each extra spelling
+resolves to a family whose `Dim` is in the domain's `dims`, so a `5 kN` is the
+same `Value::Unit(5000, Dim(N))` the phase-3 algebra already handles. Rules
+chosen, and why:
+
+- **Default unchanged.** Nothing declared behaves as `electrical`, including the
+  one-time warning on bare `m`; `units("electrical")` is that behaviour without
+  the warning (like `m means milli`). Spellings of a domain are checked after
+  `m` and `degC`/`degF` and before the built-in table, and none collides with a
+  built-in (a test enforces it).
+- **Scope: one setting per run**, read when a literal is evaluated. An `import`ed
+  file that changes the domain is undone when the import ends, so a module cannot
+  change what the importer's `5 m` means; this is the rule `open_module_name`
+  already states for bare names. A function defined in a module and called later
+  reads units in the caller's domain. (`m means ...` keeps its older, leaking
+  reach; it is not touched.)
+- **Names are domain-gated.** `kg m s^-2` prints `N` only while `mechanical` is
+  active (`ACTIVE_UNIT_DOMAIN`, a thread-local mirror because `name_for_dim` has
+  no interpreter), so `m means meter` scripts print what they printed before.
+- **`K` is a kelvin quantity, not an affine scale.** `degC`/`degF` stay `Temp`;
+  a temperature can be shifted by a `K` difference. `degC - degC` still returns a
+  plain number.
+- **Parser.** `x in kN` needs the parser to accept a domain spelling after `in`;
+  `qu_lexer::DOMAIN_UNITS` lists them (nothing that parsed before changes: `x in N`
+  was a parse error). The list and `UNIT_DOMAINS` are tied by a test.

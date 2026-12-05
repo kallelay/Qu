@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Interactive Simulations — Qu documentation</title>
+<meta name="description" content="import sim is a module written in Qu and shipped inside the binary. You supply a model, a few named controls and a description of what to draw. You get…">
+<link rel="canonical" href="https://qu.kallelay.com/docs/sim.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Interactive Simulations — Qu documentation">
+<meta property="og:description" content="import sim is a module written in Qu and shipped inside the binary. You supply a model, a few named controls and a description of what to draw. You get…">
+<meta property="og:url" content="https://qu.kallelay.com/docs/sim.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Interactive Simulations — Qu documentation">
+<meta name="twitter:description" content="import sim is a module written in Qu and shipped inside the binary. You supply a model, a few named controls and a description of what to draw. You get…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Interactive Simulations","item":"https://qu.kallelay.com/docs/sim.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Interactive Simulations","description":"import sim is a module written in Qu and shipped inside the binary. You supply a model, a few named controls and a description of what to draw. You get…","url":"https://qu.kallelay.com/docs/sim.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<div class="doclayout">
+<nav class="side">
+<p class="sidegroup">Getting started</p>
+<ul>
+<li><a href="start-here.html">Start Here</a></li>
+<li><a href="from-zero.html">From Zero</a></li>
+<li><a href="quickstart.html">Quickstart</a></li>
+<li><a href="fundamentals.html">Fundamentals</a></li>
+<li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
+<li><a href="specialized.html">Specialized Domains</a></li>
+</ul>
+<p class="sidegroup">Standard library</p>
+<ul>
+<li><a href="stdlib-overview.html">Standard Library</a></li>
+<li><a href="builtin-index.html">Builtin Index</a></li>
+<li><a href="core-math.html">Core Maths & Linear Algebra</a></li>
+<li><a href="signal-processing.html">Signal Processing</a></li>
+<li><a href="compressed-sensing.html">Compressed Sensing</a></li>
+<li><a href="noise.html">Noise & Distortion</a></li>
+<li><a href="statistics-ml.html">Statistics & ML</a></li>
+<li><a href="plotting.html">Plotting</a></li>
+<li><a href="images.html">Images</a></li>
+<li><a href="collections-strings.html">Collections & Strings</a></li>
+<li><a href="file-io.html">File I/O</a></li>
+<li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="sim.html" class="here">Interactive Simulations</a></li>
+<li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
+</ul>
+<p class="sidegroup">Performance</p>
+<ul>
+<li><a href="performance.html">Performance & Optimization</a></li>
+</ul>
+<p class="sidegroup">Reference</p>
+<ul>
+<li><a href="agent-guide.html">Agent Guide</a></li>
+<li><a href="tour.html">Language Tour</a></li>
+<li><a href="spec.html">Language Specification</a></li>
+</ul>
+<p class="sidegroup">DSP course</p>
+<ul>
+<li><a href="dsp-00-overview.html">Overview</a></li>
+<li><a href="dsp-01-signal-classification.html">Signal Classification</a></li>
+<li><a href="dsp-02-lti-convolution.html">LTI Systems and Convolution</a></li>
+<li><a href="dsp-03-sampling-quantization.html">Sampling and Quantization</a></li>
+<li><a href="dsp-04-fourier-dft-fft.html">Fourier, DFT & FFT</a></li>
+<li><a href="dsp-05-laplace-z-transforms.html">Laplace & Z-Transforms</a></li>
+<li><a href="dsp-06-time-frequency-wavelets.html">Time-Frequency & Wavelets</a></li>
+<li><a href="dsp-07-analog-digital-filters.html">Analog and Digital Filters</a></li>
+<li><a href="dsp-08-fir-iir-design.html">FIR and IIR Design</a></li>
+<li><a href="dsp-09-adaptive-filtering.html">Adaptive Filtering</a></li>
+<li><a href="dsp-10-random-processes-psd.html">Random Processes & PSD</a></li>
+<li><a href="dsp-11-detection-estimation.html">Detection & Estimation</a></li>
+<li><a href="dsp-12-wiener-kalman-filters.html">Wiener & Kalman Filters</a></li>
+<li><a href="dsp-13-modulation-demodulation.html">Modulation and Demodulation</a></li>
+<li><a href="dsp-14-channels-equalization.html">Channels and Equalization</a></li>
+<li><a href="dsp-15-coding-compression.html">Coding and Compression</a></li>
+<li><a href="dsp-16-image-video-processing.html">Image & Video Processing</a></li>
+<li><a href="dsp-17-speech-audio-processing.html">Speech & Audio Processing</a></li>
+<li><a href="dsp-18-array-spatial-processing.html">Array & Spatial Processing</a></li>
+<li><a href="dsp-19-multirate-filter-banks.html">Multirate DSP and Filter Banks</a></li>
+<li><a href="dsp-20-sparse-compressed-sensing.html">Sparse and Compressed Sensing</a></li>
+<li><a href="dsp-21-ml-for-signals.html">Machine Learning for Signals</a></li>
+<li><a href="dsp-22-dsp-hardware-fixed-point.html">DSP Hardware and Fixed Point</a></li>
+<li><a href="dsp-23-realtime-embedded-dsp.html">Real-Time Embedded DSP</a></li>
+<li><a href="dsp-24-radar-biomedical-control.html">Radar, Biomedical, and Control</a></li>
+</ul>
+</nav>
+
+<main class="docmain">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
+<h1>Interactive Simulations</h1>
+<nav class="onthispage"><a href="#s0">What it does</a><a href="#s30">What it does not do</a><a href="#s68">The API</a><a href="#s94">Input devices (Live tab)</a><a href="#s137">Files</a><a href="#s162">A model of your own</a></nav>
+<p>*Added in v0.4.18.*</p>
+<p><code>import sim</code> is a module written in Qu and shipped inside the binary. You supply a model, a few named controls and a description of what to draw. You get recorded runs, one self-contained animated HTML page, a <code>.qusim</code> file that reopens the simulation, and, if you ask, a live page driven by your running Qu process. Five worked examples use nothing else: <code>catalog/qu_cart_pendulum.qu</code> (a cart with four inverted pendulums, an LQR controller and a force limit), <code>catalog/qu_mass_spring.qu</code> (a mass, a spring and a switchable damper), <code>catalog/qu_rlc_switch.qu</code> (a series RLC circuit with a switch and a live damping ratio), <code>catalog/qu_quarter_car.qu</code> (a quarter-car suspension over a bump and a pothole) and <code>catalog/qu_bicycle.qu</code> (a kinematic bicycle model you steer and throttle). Studio's Loop tab ships its own ready-made environments (<code>qu-studio-tauri/src/loopEnvironments.ts</code>); they are a different object (fixed linear state-space plants in the Loop tab's step-function contract, for a controller to drive) and share no definitions with these.</p>
+<h2 id="s0">What it does</h2>
+<ul>
+<li><strong>Records runs.</strong> <code>sim_record</code> integrates your right-hand side with <code>ode45</code> at a fixed output step and stores every signal and every scene coordinate of every sample. Same script, same bytes.</li>
+<li><strong>Writes an animated page.</strong> <code>sim_export_html</code> writes one <code>.html</code> file: a canvas with an optional mechanism drawing and one time-series panel per <code>sim_panel</code>, play/pause, speed, scrub, a run selector, keyboard control, light and dark themes, <code>prefers-reduced-motion</code>. The page contains numbers your Qu code computed (integers in fixed units, so it is small) and a player. <strong>It contains no model: no equations and no integrator.</strong> The page has to be opened in a browser; Qu does not run in one.</li>
+<li><strong>Saves the simulation.</strong> <code>sim_save</code> writes a <code>.qusim</code> (a versioned JSON, the counterpart of <code>.qufig</code>) and <code>sim_load</code> reads it back. The file holds title, text, parameters, controls, signal names, panel layout, scene shapes, the initial state and all recorded runs. Unknown versions, unknown or missing fields and inconsistent files are errors that name the problem; <code>NaN</code> and infinities survive; a save, load, save cycle gives the same bytes, and a loaded simulation exports the same page as the original.</li>
+<li><strong>Serves a live page.</strong> <code>sim_serve(s, port, max_requests)</code> turns your script into a small HTTP server for the page. The Live tab asks it for the next samples; <strong>your process</strong> applies the control values, integrates with the same <code>ode45</code> and the same right-hand side, and answers. The page only draws. Toggles, sliders, impulses and start values reach your model through <code>sim_u(name)</code>.</li>
+</ul>
+<h2 id="s30">What it does not do</h2>
+<ul>
+<li><strong>A saved file holds no functions.</strong> A Qu function value has no text form the engine can restore. <code>sim_load</code> returns the data; to re-run, bind your functions to it with <code>sim_attach(s, rhs, sigfn, scenefn, startfn)</code> and call <code>sim_record</code> again (the test suite checks this reproduces the same file byte for byte, given the same functions). The file does not remember which script it came from; there is no "open this file and re-run it by itself".</li>
+<li><strong>The exported </strong><code>.html</code> has no Live tab.<strong> Live needs the Qu process; without it the page can only replay the recorded runs.</strong></li>
+<li><strong></strong><code>sim_serve</code> is not a production server.<strong> It handles one request at a time, keeps one shared model state (two browser tabs fight over it), and </strong><code>tcp_listen</code> binds every network interface, so the page and <code>/step</code> are reachable from your network while it runs. <code>qu run --sandbox</code> refuses it.</li>
+<li><strong>Impulses are live-only.</strong> In a recorded run an impulse control is 0 unless you override it, and an override is held for the whole run.</li>
+<li><strong>One time step for everything.</strong> All runs share <code>dt</code>. There is no event handling, no stiff solver choice, no stochastic model, no 3-D scene and no user-written JavaScript.</li>
+<li><strong>Measured speed is for the engine, not for the page.</strong> The live step costs about 3 ms per request on the development machine; the page's frame rate was not measured (see the example's notes).</li>
+</ul>
+<h2 id="s68">The API</h2>
+<p>All names start <code>sim_</code>; a Qu module's names are not namespaced. The model <code>s</code> is an ordinary dict returned by each call; use the functions, not <code>set</code>.</p>
+<pre><code>s = sim_new(title, rhs, y0, dt, t_end)       rhs(t, y) -&gt; dy ; dt = output step
+s = sim_about(s, text)                       the paragraph under the title
+s = sim_param(s, name, value)                a number saved in the file
+s = sim_bind(s, control_name, bindings)      input devices, see below
+s = sim_control(s, kind, name, label, value, lo, hi, step)
+s = sim_signals(s, fn, names, labels)        fn(t, y) -&gt; vector, one per name
+s = sim_panel(s, title, names, limits, dec)  limits: ((y, "label"), ...) dashed lines
+s = sim_scene(s, fn, view, follow)           fn(y) -&gt; list of shapes; see below
+s = sim_start(s, fn)                         fn() -&gt; initial state, may read "start" controls
+s = sim_tolerance(s, rtol, atol, max_step)   defaults 1e-8, 1e-10, dt/2
+s = sim_record(s, run_name, overrides, t_end)   overrides: (("ctl", 0), ...)
+    sim_export_html(s, path)
+    sim_save(s, path)        s = sim_load(path)       s = sim_attach(...)
+    sim_serve(s, port, max_requests)             max_requests 0 = until Ctrl+C
+    sim_u(name)                                  current value of a control
+</code></pre>
+<p><strong>Controls.</strong> <code>kind</code> is one of</p>
+<div class="tablewrap"><table>
+<tr><td>kind</td><td>what the page shows</td><td>what <code>sim_u(name)</code> returns</td></tr>
+<tr><td><code>"toggle"</code></td><td>a checkbox (<code>value</code> 1 = on)</td><td>1 or 0</td></tr>
+<tr><td><code>"slider"</code></td><td>a slider between <code>lo</code> and <code>hi</code>; live, changes apply at once</td><td>its value</td></tr>
+<tr><td><code>"impulse"</code></td><td>two buttons (left, right) and a size slider</td><td>during the 0.05 s after a click: <code>±</code> size; otherwise 0</td></tr>
+<tr><td><code>"start"</code></td><td>a slider read when the model is reset; moving it resets</td><td>its value (use it in the function given to <code>sim_start</code>)</td></tr>
+</table></div>
+<p><strong>Shapes</strong> are tuples <code>("kind", colour, numbers...)</code>, colour a whole number 0 to 5, and the list must hold the same shapes in the same order on every call. <code>("line", c, x1, y1, x2, y2)</code>, <code>("poly", c, x1, y1, x2, y2, ...)</code>, <code>("chain", c, x0, y0, x1, y1, ...)</code> (segments in successive colours, with joints), <code>("circle", c, x, y, radius)</code>, <code>("rect", c, x, y, w, h)</code> (x, y the lower left corner), <code>("trace", c, x, y)</code> (a fading trail of where that point has been). Units are yours; <code>view</code> is <code>[xmin, xmax, ymin, ymax]</code> of the window. <code>follow</code> names a signal whose value pans the window horizontally (<code>""</code> for a fixed window).</p>
+<h2 id="s94">Input devices (Live tab)</h2>
+<p><code>sim_bind(s, control_name, ("device:input[:modifier]", ...))</code> maps devices to a control. The page has one input layer for all models; there is no per-model event code. Bindings are saved in the <code>.qusim</code> file and checked by <code>sim_bind</code>'s grammar again in <code>save_sim</code>.</p>
+<div class="tablewrap"><table>
+<tr><td>device</td><td>binding</td><td>toggle</td><td>impulse</td><td>slider</td></tr>
+<tr><td>keyboard</td><td><code>key:&lt;Key&gt;[:+1|-1][:spring]</code> (<code>&lt;Key&gt;</code> is a <code>KeyboardEvent.key</code>: <code>ArrowLeft</code>, <code>a</code>, <code>Space</code>)</td><td>press flips</td><td><code>:+1</code>/<code>:-1</code> = right/left push</td><td>held key ramps the value at half its range per second in that direction; <code>:spring</code> returns it to its default when released</td></tr>
+<tr><td>pointer: mouse, touch, pen</td><td><code>pointer:tap</code> / <code>pointer:tap-side</code> / <code>pointer:drag-x</code> / <code>pointer:drag-y</code> / <code>pointer:wheel</code>, with <code>:inv</code>, <code>:spring</code></td><td>tap flips</td><td>tap pushes left or right by the half tapped</td><td>drag sets the value from the position on the canvas; each pointer claims the first free drag binding (two thumbs, two controls); <code>:spring</code> returns it on release; the wheel adjusts by <code>deltaY * range / 800</code> (a touchpad's two-finger scroll arrives as wheel events)</td></tr>
+<tr><td>gamepad (Gamepad API, polled once per frame)</td><td><code>pad:button&lt;N&gt;</code> / <code>pad:axis&lt;N&gt;[:inv]</code></td><td>rising edge flips</td><td>rising edge pushes (<code>:+1</code>/<code>:-1</code>)</td><td>the axis maps <code>-1..1</code> to the range after a 0.15 dead zone</td></tr>
+</table></div>
+<p><code>start</code> controls cannot be bound (moving one resets the model). Losing focus (window blur, hidden tab) releases every held key, a cancelled pointer is released like a lifted one, and a gamepad that is unplugged mid-run is ignored. A bound key takes the place of the page's built-in use of it.</p>
+<p><strong>What was tested, and how.</strong> The binding layer is tested with *synthetic* events and synthetic gamepad snapshots fed to the page's own handlers (a Node harness with a stubbed DOM; 'passed' counts are in the report of the release that added it). No real keyboard layout, touchscreen, touchpad or gamepad was used, so nothing here is hardware-verified; browser differences in gamepad button numbering (the standard mapping puts the d-pad on buttons 12 to 15) are not covered.</p>
+<h2 id="s137">Files</h2>
+<p><code>save_sim(path, data)</code> and <code>load_sim(path)</code> are the builtins under the module's <code>sim_save</code> and <code>sim_load</code>; their rows are in the <a href="file-io.html">file I/O chapter</a>. The format is <code>{"qusim":1,"sim":{title, about, dt, t_end, y0, params, controls, signals, panels, scene, runs, source}}</code>; every object rejects unknown keys.</p>
+<h2 id="s162">A model of your own</h2>
+<div class="example hasout"><pre class="hl"><code><span class="k">import</span> sim
+
+<span class="k">function</span> <span class="f">rhs</span>(t, y)                         <span class="c"># a damped oscillator</span>
+    <span class="k">return</span> [y[<span class="n">1</span>], -<span class="f">sim_u</span>(<span class="s">"k"</span>) * y[<span class="n">0</span>] - <span class="n">0.4</span> * y[<span class="n">1</span>]]
+<span class="k">end</span> <span class="k">function</span>
+<span class="k">function</span> <span class="f">sigs</span>(t, y)
+    <span class="k">return</span> [y[<span class="n">0</span>], y[<span class="n">1</span>]]
+<span class="k">end</span> <span class="k">function</span>
+<span class="k">function</span> <span class="f">scene</span>(y)
+    <span class="k">return</span> ((<span class="s">"circle"</span>, <span class="n">0</span>, y[<span class="n">0</span>], <span class="n">0.0</span>, <span class="n">0.1</span>),)
+<span class="k">end</span> <span class="k">function</span>
+
+s = <span class="f">sim_new</span>(<span class="s">"Oscillator"</span>, rhs, [<span class="n">1</span>, <span class="n">0</span>], <span class="n">1</span> / <span class="n">60</span>, <span class="n">10</span>)
+s = <span class="f">sim_control</span>(s, <span class="s">"slider"</span>, <span class="s">"k"</span>, <span class="s">"Stiffness"</span>, <span class="n">9</span>, <span class="n">1</span>, <span class="n">30</span>, <span class="n">1</span>)
+s = <span class="f">sim_signals</span>(s, sigs, (<span class="s">"x"</span>, <span class="s">"v"</span>), (<span class="s">"x"</span>, <span class="s">"v"</span>))
+s = <span class="f">sim_panel</span>(s, <span class="s">"State"</span>, (<span class="s">"x"</span>, <span class="s">"v"</span>), (), <span class="n">2</span>)
+s = <span class="f">sim_scene</span>(s, scene, [-<span class="n">1.5</span>, <span class="n">1.5</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>], <span class="s">""</span>)
+s = <span class="f">sim_record</span>(s, <span class="s">"free"</span>, (), <span class="n">10</span>)
+<span class="f">sim_export_html</span>(s, <span class="s">"oscillator.html"</span>)
+<span class="f">sim_save</span>(s, <span class="s">"oscillator.qusim"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>oscillator.html: 45 KiB, 1 recorded run(s), engine-computed data only</pre></div></div>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="concurrency.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Concurrency</span></a><a class="next" href="repl-diagnostics.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">REPL &amp; Diagnostics</span></a></nav>
+</main>
+</div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.19 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

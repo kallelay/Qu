@@ -325,6 +325,23 @@ y = <span class="n">5</span> ppm               <span class="c"># 5e-6 -- literal
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>unit_scale</code></td><td><code>unit_scale(name)</code></td><td><code>name</code>: a string. Returns the scale factor a <code>unit name = ...</code> declaration registered, or errors naming <code>name</code> if nothing was ever declared under it.</td></tr>
 </table></div>
+<h3>Unit domains: <code>units("mechanical")</code></h3>
+<p>Some unit spellings mean different things to different fields. Bare <code>m</code> is the clearest case: milli to an electrical engineer (<code>5 m</code> is 0.005), metre to anyone doing mechanics. Rather than guess, a script declares its domain with the <code>units</code> function. A script that declares nothing behaves exactly as it always did.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>units</code> &lt;br&gt; *Added in v0.4.19*</td><td><code>units([domain])</code></td><td>With no argument, returns the active domain as a string (<code>"electrical"</code> when nothing was declared). With a string, makes that the active domain and returns its name. The domains are <code>"electrical"</code> (today's behaviour: bare <code>m</code> means milli, no extra units) and <code>"mechanical"</code> (bare <code>m</code> means metre, and the units below exist). Any other name is an error that lists the valid ones; so is a non-string or a second argument. The setting is one per run, read when a unit literal is evaluated, so call it before the literals it should govern. An <code>import</code>ed file that calls <code>units(...)</code> does not change the importing script: the domain, and the reading of bare <code>m</code> it set, are put back when the import ends. A function defined in the module but called later reads units in the caller's domain. <code>m means meter</code> / <code>m means milli</code> still work and are independent of the domain (the last one executed wins for bare <code>m</code>).</td></tr>
+</table></div>
+<p>The <code>mechanical</code> domain adds these spellings (they are an "unknown unit" error under <code>electrical</code>, as before):</p>
+<div class="tablewrap"><table>
+<tr><td>Spelling</td><td>Meaning</td><td>SI dimension</td></tr>
+<tr><td><code>kg</code></td><td>kilogram</td><td>mass</td></tr>
+<tr><td><code>N</code>, <code>kN</code>, <code>mN</code></td><td>newton and prefixes</td><td><code>kg m s^-2</code></td></tr>
+<tr><td><code>Pa</code>, <code>kPa</code>, <code>MPa</code>, <code>GPa</code></td><td>pascal and prefixes</td><td><code>N m^-2</code></td></tr>
+<tr><td><code>K</code></td><td>kelvin (a temperature *difference* or absolute kelvin quantity, not an affine scale)</td><td>temperature</td></tr>
+<tr><td><code>T</code>, <code>mT</code>, <code>uT</code></td><td>tesla and prefixes</td><td><code>kg s^-2 A^-1</code></td></tr>
+</table></div>
+<p>Derived dimensions are checked, not just named: <code>3 kg * 2 m / (1 s * 1 s)</code> equals <code>6 N</code>; <code>5 N * 2 m</code> equals <code>10 J</code>; <code>10 J / 2 s</code> equals <code>5 W</code>; <code>10 N / (2 m * 1 m)</code> equals <code>5 Pa</code>. <code>3 N + 2 kg</code> is an error naming both dimensions. <code>clamp(70 N, -50 N, 50 N)</code> is <code>50 N</code> (value and limits must share a dimension). <code>x in kN</code> converts, as for other units, and under <code>electrical</code> it is an error saying which domain to declare. A derived dimension prints with its name (<code>N</code>, <code>Pa</code>) only while the domain that names it is active; otherwise it prints as before (<code>kg m s^-2</code>). A temperature can be shifted by a kelvin difference (<code>20 degC + 5 K</code> is <code>25 degC</code>; a Fahrenheit temperature is shifted by 9/5 of it); <code>degC * 2 K</code> and the like stay errors. The <code>degC - degC</code> result is still the plain number it has always been, not a <code>K</code> quantity.</p>
+<p>Not in this version: <code>^</code> on a quantity (<code>(1 m)^2</code> is an error, so write <code>1 m * 1 m</code>), the grams (<code>g</code>, <code>mg</code>), and the thermal and optical domains. Add a domain by adding one entry to <code>UNIT_DOMAINS</code> in the interpreter (its spellings, the dimensions it names, what <code>m</code> means) and the spellings to <code>qu_lexer::DOMAIN_UNITS</code>; a test fails if the two lists drift apart.</p>
 <h2 id="s179">LaTeX Formatting</h2>
 <p>General LaTeX-formatting of any value — distinct from the plotting subsystem's own figure-export formats. <code>tex</code> mirrors <code>str</code>; <code>printtex</code> mirrors <code>print</code>.</p>
 <div class="tablewrap"><table>
@@ -358,7 +375,7 @@ y = <span class="n">5</span> ppm               <span class="c"># 5e-6 -- literal
 elapsed_s = <span class="f">toc</span>()
 <span class="f">print</span>(<span class="s">"took {elapsed_s:.4f}s"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>took 0.0071s</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>took 0.0069s</pre></div></div>
 <p><code>track</code> and <code>grad</code> are the entry points to Qu's reverse-mode autodiff tape: wrap the inputs you want a derivative with respect to in <code>track</code> (or its alias <code>param</code>), build an ordinary arithmetic expression from them, and then call <code>grad</code> on the result to walk the tape backwards. Here <code>x</code> is tracked, <code>y = x^2 + 2x</code> is computed from it, and <code>grad</code> returns <code>dy/dx</code> evaluated at <code>x = 3</code> (analytically <code>2x + 2 = 8</code>), which is then printed:</p>
 <div class="example"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
 y = x * x + <span class="n">2</span> * x
@@ -491,7 +508,7 @@ p = <span class="f">gpu_probe_info</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.18 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.19 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

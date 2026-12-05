@@ -2995,7 +2995,7 @@ impl Parser {
         if self.at_kw("in") {
             // only treat as unit-conversion if followed by a unit name ident
             if let Tok::Ident(u) = self.peek_at(1).clone() {
-                if qu_lexer::is_unit(&u) {
+                if qu_lexer::is_unit(&u) || qu_lexer::is_domain_unit(&u) {
                     self.bump(); // in
                     self.bump(); // unit
                     return Ok(Expr::InUnit {

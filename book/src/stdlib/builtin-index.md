@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1381 builtins, 1296 described.** The rest are
+**1387 builtins, 1302 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -247,6 +247,8 @@ program, and a misspelled call suggests the nearest match.
 | [`csv2xml`](../fn/csv2xml.html) | `str` (string, CSV text) is converted to XML: exactly `xmlify(parse_csv(str))`. Returns a string | [File I/O](file-io.md) |
 | [`csvify`](../fn/csvify.html) | Converts `table` (Table) to CSV text — exactly `write_csv`'s own formatting (`Table::to_csv`), just returned as a string instead of written to a file | [File I/O](file-io.md) |
 | [`ctranspose`](../fn/ctranspose.html) | Conjugate transpose (Hermitian): transpose plus elementwise complex conjugation | [Core maths](core-math.md) |
+| [`cubic_hermite`](../fn/cubic_hermite.html) | Returns a callable (see `pchip`): the piecewise cubic that passes through `(x, y)` with the slope `dydx` at every point, all three vectors the same length | [Signal processing](signal-processing.md) |
+| [`cubic_spline`](../fn/cubic_spline.html) | Returns a callable (see `pchip`): the cubic spline through the points with continuous value, slope and curvature | [Signal processing](signal-processing.md) |
 | [`cumprod`](../fn/cumprod.html) | Running product, same type/length as `x` (`cumprod([1, 2, 3, 4])` is `[1, 2, 6, 24]`); a `Signal` stays a `Signal`; a `Mat` is read column-major and comes back as a `Vec`, exactly like.. | [Core maths](core-math.md) |
 | [`cumsum`](../fn/cumsum.html) | Returns the running sum, same type/length as `x`; a `Signal` input stays a `Signal` with the same `Fs` | [Collections & strings](collections-strings.md) |
 | [`cumtrapz`](../fn/cumtrapz.html) | Running trapezoid integral: the result has the shape of `y`, starts at 0, and its last element equals `trapz` | [Signal processing](signal-processing.md) |
@@ -591,6 +593,7 @@ program, and a misspelled call suggests the nearest match.
 | [`integral2`](../fn/integral2.html) | Adaptive double integral of `f(x, y)` over the region `xa <= x <= xb`, `ya(x) <= y <= yb(x)` | [Signal processing](signal-processing.md) |
 | [`interp1`](../fn/interp1.html) | 1-D interpolation through `(x, y)` (MATLAB's `interp1`) | [Signal processing](signal-processing.md) |
 | [`interp2`](../fn/interp2.html) | 2-D grid interpolation (MATLAB's `interp2`): a query exactly at a grid coordinate returns that exact stored value, not an approximation; extrapolation beyond the grid is always on, matching.. | [Signal processing](signal-processing.md) |
+| [`interp_eval`](../fn/interp_eval.html) | Evaluates an interpolant made by `pchip`, `cubic_hermite` or `cubic_spline` (this is what calling it does) at a number or vector `xq` | [Signal processing](signal-processing.md) |
 | [`interpolate_at`](../fn/interpolate_at.html) | A `Signal`-aware `interp1`: instead of an explicit `x`, the signal's OWN implicit time axis (`sig.t`, i.e. `i/Fs`) is used as `x` and `sig`'s samples as `y` | [Signal processing](signal-processing.md) |
 | [`interpolate_nan`](../fn/interpolate_nan.html) | Exactly `fill_missing(x, method="linear")` — the same engine, not a second implementation — kept under its own name because that is the operation people go looking for by name | [Noise](noise.md) |
 | [`inv`](../fn/inv.html) | True inverse of `A` (a square `Mat` or `CMat`); requires full rank, errors otherwise | [Core maths](core-math.md) |
@@ -672,6 +675,7 @@ program, and a misspelled call suggests the nearest match.
 | [`lgamma`](../fn/lgamma.html) | The gamma function (`gamma(n) = (n-1)!` for a positive integer `n`) and its natural log (`lgamma(x) = ln\|gamma(x)\|`) | [Core maths](core-math.md) |
 | [`like`](../fn/like.html) | BASIC's wildcard match, anchored at both ends: `*` any run, `?` any one character, `#` any digit, `[abc]`/`[!abc]` a set | [Collections & strings](collections-strings.md) |
 | [`line`](../fn/line.html) | Builds a line-segment structuring-element mask `Image` by Bresenham-rasterizing a `length`-pixel segment centered on its own middle pixel | [Images](images.md) |
+| [`linearize`](../fn/linearize.html) | Returns the linearisation of the dynamics `x' = f(x)` (or `x' = f(x, u)` when `u0=` is given) about the operating point `x0` (and `u0`) as a record `{A, B, f0}`: `A = df/dx` (`n x n`), `B =.. | [Signal processing](signal-processing.md) |
 | [`lines`](../fn/lines.html) | Splits on either line ending, with no spurious empty last element when the text ends in a newline | [Collections & strings](collections-strings.md) |
 | [`linked_list`](../fn/linked_list.html) | Returns a `linked_list` handle: a new, empty double-ended list | [Collections & strings](collections-strings.md) |
 | [`linprog`](../fn/linprog.html) | Linear programming: minimises `c'x` subject to `A x <= b`, `Aeq x = beq` and `lb <= x <= ub` | [Signal processing](signal-processing.md) |
@@ -884,6 +888,7 @@ program, and a misspelled call suggests the nearest match.
 | [`pca_components`](../fn/pca_components.html) | Fits the same PCA as `pca` on `X` and `k`, returning the `(k, D)` loading matrix instead — each row is a unit-length direction in the original `D`-dimensional feature space | [Statistics & ML](statistics-ml.md) |
 | [`pca_explained_variance`](../fn/pca_explained_variance.html) | Fits the same PCA as `pca` on `X` and `k`, returning a length-`k` vector giving the fraction of the total variance in `X` that each kept component carries, in decreasing order | [Statistics & ML](statistics-ml.md) |
 | [`pca_model`](../fn/pca_model.html) | PCA as a reusable handle: fits the top `k` principal components on an `N`-row, `D`-column matrix `X`, so `.predict(Xnew)` projects new rows onto the same fitted components instead of.. | [Statistics & ML](statistics-ml.md) |
+| [`pchip`](../fn/pchip.html) | Returns a FUNCTION (call it: `p = pchip(x, y)`, then `p(0.5)` or `p([0.1, 0.2])`) that is the shape-preserving piecewise cubic Hermite interpolant (Fritsch-Carlson, SciPy's end formula).. | [Signal processing](signal-processing.md) |
 | [`peak`](../fn/peak.html) | `max(abs(x))` over every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`, flattened | [Core maths](core-math.md) |
 | [`peek`](../fn/peek.html) | On a `fifo` handle `q`: `push(q, x)` adds `x` at the back (returns `Nothing`); `pop(q)` removes and returns the front element; `peek(q)` looks at it without removing | [Collections & strings](collections-strings.md) |
 | [`peek_byte`](../fn/peek_byte.html) | Looks at the next raw byte of `f` (file handle, opened readable) without consuming it | [File I/O](file-io.md) |
@@ -1330,6 +1335,7 @@ program, and a misspelled call suggests the nearest match.
 | [`unifstat`](../fn/unifstat.html) | Mean and variance of the continuous uniform distribution with these parameters, as a result with fields `.mean` and `.var` | [Statistics & ML](statistics-ml.md) |
 | [`unique`](../fn/unique.html) | Returns a `Vec`: a sorted, de-duplicated copy | [Collections & strings](collections-strings.md) |
 | [`unit_scale`](../fn/unit_scale.html) | Returns the scale factor a `unit name = ...` declaration registered, or errors naming `name` if nothing was ever declared under it | [REPL & diagnostics](repl-diagnostics.md) |
+| [`units`](../fn/units.html) | With no argument, returns the active domain as a string (`"electrical"` when nothing was declared) | [REPL & diagnostics](repl-diagnostics.md) |
 | [`unpack`](../fn/unpack.html) | The inverse of `pack`: `bytes` is a byte buffer, `spec` the same field list | [Collections & strings](collections-strings.md) |
 | [`update`](../fn/update.html) | Estimation-family only: the measurement-update half of a filter, called on a state Record `state` with filter-specific arguments (an observation matrix/function, a measurement vector, and a.. | [Statistics & ML](statistics-ml.md) |
 | [`upper`](../fn/upper.html) | Unicode-aware uppercase conversion | [Collections & strings](collections-strings.md) |
