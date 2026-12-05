@@ -114,7 +114,7 @@ fn endian_big(style: &[(String, Value)], who: &str) -> R<bool> {
 
 fn bytes_read(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    let all = std::fs::read(&path).map_err(|err| EvalError {
+    let all = crate::qfs::read(&path).map_err(|err| EvalError {
         msg: format!("bytes_read: could not read `{path}`: {err}"),
     })?;
     let from = style_num(style, "from").unwrap_or(0.0);
@@ -151,7 +151,7 @@ fn bytes_read(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 fn bytes_write(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
     let b = bytes_arg(args, 1, "bytes_write")?;
-    std::fs::write(&path, &b).map_err(|err| EvalError {
+    crate::qfs::write(&path, &b).map_err(|err| EvalError {
         msg: format!("bytes_write: could not write `{path}`: {err}"),
     })?;
     Ok(Value::Num(b.len() as f64))

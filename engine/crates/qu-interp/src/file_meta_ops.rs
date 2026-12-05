@@ -43,7 +43,7 @@ fn epoch_secs(t: std::time::SystemTime) -> f64 {
 }
 
 fn metadata_of(path: &str) -> R<std::fs::Metadata> {
-    std::fs::metadata(path).map_err(|err| EvalError {
+    crate::qfs::metadata(path).map_err(|err| EvalError {
         msg: format!("`{path}`: could not read metadata: {err}"),
     })
 }

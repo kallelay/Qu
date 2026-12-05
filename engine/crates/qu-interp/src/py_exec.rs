@@ -308,7 +308,7 @@ fn python_exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             let text = serde_json::to_string(&serde_json::Value::Object(obj)).map_err(|err| EvalError {
                 msg: format!("python_exec: could not serialize vars=: {err}"),
             })?;
-            std::fs::write(&vp, text).map_err(|err| EvalError {
+            crate::qfs::write(&vp, text).map_err(|err| EvalError {
                 msg: format!("python_exec: could not write vars temp file `{}`: {err}", vp.display()),
             })?;
             preamble.push_str(&format!(
@@ -327,7 +327,7 @@ fn python_exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     };
 
     let full_script = format!("{preamble}\n{code}\n");
-    std::fs::write(&script_path, &full_script).map_err(|err| EvalError {
+    crate::qfs::write(&script_path, &full_script).map_err(|err| EvalError {
         msg: format!("python_exec: could not write temp script `{}`: {err}", script_path.display()),
     })?;
 
@@ -335,16 +335,16 @@ fn python_exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 
     // Best-effort cleanup regardless of outcome — a leftover temp file on a
     // failed run isn't worth erroring over, but isn't worth keeping either.
-    let _ = std::fs::remove_file(&script_path);
+    let _ = crate::qfs::remove_file(&script_path);
     if let Some(vp) = &vars_path {
-        let _ = std::fs::remove_file(vp);
+        let _ = crate::qfs::remove_file(vp);
     }
 
     let run = run_result?;
 
     let result_val = if output_path.exists() {
-        let text = std::fs::read_to_string(&output_path).unwrap_or_default();
-        let _ = std::fs::remove_file(&output_path);
+        let text = crate::qfs::read_to_string(&output_path).unwrap_or_default();
+        let _ = crate::qfs::remove_file(&output_path);
         if text.trim().is_empty() {
             Value::Nothing
         } else {

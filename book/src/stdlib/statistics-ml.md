@@ -974,6 +974,14 @@ preds = mc.predict(Xxor)
 print("mlp_classifier raw logits shape: {rows(preds)} x {cols(preds)}")
 ```
 
+With `loss = "cross_entropy"`, `Y` can be either a plain vector of 0-based
+class indices (as above, `[0, 1, 1, 0]`) or explicit one-hot rows (an
+`n` x `n_classes` matrix, `[1,0; 0,1; 0,1; 1,0]`); the two give the same
+fit (here `0.7699 -> 0.6288`). A label that is not an integer in
+`0 .. n_classes-1` is an error that names the range. *(Index vectors are
+accepted from v0.4.25; before that they trained against the wrong loss and
+stuck at `ln(n_classes)`.)*
+
 ## Ready-made architectures
 
 One call each fits a whole network, for when the question is about your

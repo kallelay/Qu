@@ -132,7 +132,7 @@ fn coverage_stays_high() {
 #[test]
 fn table_has_an_entry_for_every_documented_builtin() {
     let chapters = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../book/src/stdlib");
-    let Ok(entries) = std::fs::read_dir(&chapters) else {
+    let Ok(entries) = crate::qfs::read_dir(&chapters) else {
         // Not a failure: the crate is buildable from a packaged source
         // tree without the book beside it.
         eprintln!("skipping: no book at {}", chapters.display());
@@ -145,7 +145,7 @@ fn table_has_an_entry_for_every_documented_builtin() {
         if path.extension().and_then(|e| e.to_str()) != Some("md") {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let Ok(text) = crate::qfs::read_to_string(&path) else { continue };
         for line in text.lines() {
             let line = line.trim();
             if !line.starts_with("| `") {

@@ -212,7 +212,7 @@ fn cell_text(v: &Value) -> String {
 
 fn read_bytes(v: &Value, f: &str) -> R<Vec<u8>> {
     match v {
-        Value::Str(path) => std::fs::read(path).map_err(|err| EvalError { msg: format!("{f}: could not read `{path}`: {err}") }),
+        Value::Str(path) => crate::qfs::read(path).map_err(|err| EvalError { msg: format!("{f}: could not read `{path}`: {err}") }),
         Value::Vec(xs) => xs.iter().map(|&b| if (0.0..=255.0).contains(&b) && b.fract() == 0.0 { Ok(b as u8) } else { e(format!("{f}: a byte vector holds whole numbers 0-255, found {b}")) }).collect(),
         other => e(format!("{f}: expected an image path or bytes, found {}", other.type_name())),
     }
@@ -221,7 +221,7 @@ fn read_bytes(v: &Value, f: &str) -> R<Vec<u8>> {
 fn write_pdf(bytes: &[u8], ext: &str, out: &str, style: &[(String, Value)], f: &str) -> R<Value> {
     let timeout = style_num(style, "timeout").unwrap_or(300.0);
     let pdf = qu_ooxml::convert_with_office(bytes, ext, "pdf", timeout.max(1.0) as u64).map_err(|msg| EvalError { msg: format!("{f}: {msg}") })?;
-    std::fs::write(out, &pdf).map_err(|err| EvalError { msg: format!("{f}: could not write `{out}`: {err}") })?;
+    crate::qfs::write(out, &pdf).map_err(|err| EvalError { msg: format!("{f}: could not write `{out}`: {err}") })?;
     Ok(Value::Num(pdf.len() as f64))
 }
 
@@ -291,7 +291,7 @@ impl Interp {
             "new" => Ok(self.office_store("docx", Document::new(), "")),
             "open" => {
                 let path = text_arg(args, 0)?;
-                let d = Document::open(&path).map_err(err)?;
+                let d = Document::open(&*crate::qfs::normalize_os_path(&path)).map_err(err)?;
                 Ok(self.office_store("docx", d, &path))
             }
             _ => {
@@ -310,7 +310,7 @@ impl Interp {
                 };
                 match name {
                     "save_as" => {
-                        d.save(&text_arg(args, 1)?).map_err(err)?;
+                        d.save(&*crate::qfs::normalize_os_path(&text_arg(args, 1)?)).map_err(err)?;
                         Ok(Value::Nothing)
                     }
                     "full_text" => Ok(Value::Str(d.text().into())),
@@ -400,11 +400,11 @@ impl Interp {
                             for (rel, bytes) in &files {
                                 let target = dir.join(rel);
                                 if let Some(p) = target.parent() {
-                                    std::fs::create_dir_all(p).map_err(|er| err(format!("could not create `{}`: {er}", p.display())))?;
+                                    crate::qfs::create_dir_all(p).map_err(|er| err(format!("could not create `{}`: {er}", p.display())))?;
                                 }
-                                std::fs::write(&target, bytes).map_err(|er| err(format!("could not write `{}`: {er}", target.display())))?;
+                                crate::qfs::write(&target, bytes).map_err(|er| err(format!("could not write `{}`: {er}", target.display())))?;
                             }
-                            std::fs::write(&path, &tex).map_err(|er| err(format!("could not write `{path}`: {er}")))?;
+                            crate::qfs::write(&path, &tex).map_err(|er| err(format!("could not write `{path}`: {er}")))?;
                         }
                         Ok(Value::Str(tex.into()))
                     }
@@ -639,7 +639,7 @@ impl Interp {
             "new" => Ok(self.office_store("pptx", Presentation::new(), "")),
             "open" => {
                 let path = text_arg(args, 0)?;
-                let p = Presentation::open(&path).map_err(err)?;
+                let p = Presentation::open(&*crate::qfs::normalize_os_path(&path)).map_err(err)?;
                 Ok(self.office_store("pptx", p, &path))
             }
             _ => {
@@ -655,7 +655,7 @@ impl Interp {
                 let slide = |i: usize| index_arg(args, i, f, "slide index");
                 match name {
                     "save_as" => {
-                        p.save(&text_arg(args, 1)?).map_err(err)?;
+                        p.save(&*crate::qfs::normalize_os_path(&text_arg(args, 1)?)).map_err(err)?;
                         Ok(Value::Nothing)
                     }
                     "info" => Ok(record(p.info().map_err(err)?)),
@@ -979,7 +979,7 @@ impl Interp {
             "new" => Ok(self.office_store("xlsx", Workbook::new(), "")),
             "open" => {
                 let path = text_arg(args, 0)?;
-                let w = Workbook::open(&path).map_err(err)?;
+                let w = Workbook::open(&*crate::qfs::normalize_os_path(&path)).map_err(err)?;
                 Ok(self.office_store("xlsx", w, &path))
             }
             _ => {
@@ -1014,7 +1014,7 @@ impl Interp {
                 };
                 match name {
                     "save_as" => {
-                        wb.save(&text_arg(args, 1)?).map_err(err)?;
+                        wb.save(&*crate::qfs::normalize_os_path(&text_arg(args, 1)?)).map_err(err)?;
                         Ok(Value::Nothing)
                     }
                     "get_cell" => {

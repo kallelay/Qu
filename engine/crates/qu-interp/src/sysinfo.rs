@@ -61,7 +61,7 @@ fn env(name: &str) -> Option<String> {
 /// Read a `key: value` field out of a `/proc` file.
 #[cfg(target_os = "linux")]
 fn proc_field(path: &str, key: &str) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = crate::qfs::read_to_string(path).ok()?;
     text.lines()
         .find(|l| l.starts_with(key))
         .and_then(|l| l.split_once(':'))
@@ -79,14 +79,14 @@ fn platform(info: &mut SysInfo) {
             .map(|kb| kb * 1024)
     });
     info.hostname = env("HOSTNAME").or_else(|| {
-        std::fs::read_to_string("/etc/hostname")
+        crate::qfs::read_to_string("/etc/hostname")
             .ok()
             .map(|h| h.trim().to_string())
             .filter(|h| !h.is_empty())
     });
     // Distinct physical ids x cores per socket. Counting "core id" lines
     // would count each hyperthread.
-    if let Ok(text) = std::fs::read_to_string("/proc/cpuinfo") {
+    if let Ok(text) = crate::qfs::read_to_string("/proc/cpuinfo") {
         let per_socket: Option<usize> = text
             .lines()
             .find(|l| l.starts_with("cpu cores"))

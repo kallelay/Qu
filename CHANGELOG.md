@@ -10,6 +10,30 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.25]
+
+### Fixed
+
+- **`fit(..., loss="cross_entropy")` with a plain label vector**: `mlp_classifier(2, [8], 2).fit(X, [0, 1, 1, 0], loss="cross_entropy")` silently trained against the wrong loss. The loss expects one-hot rows, and a length-`n` label vector was broadcast down the rows of the `n x n_classes` log-probabilities, so the loss sat at `ln(n_classes)` (0.6938 for two classes) and nothing was learned. `fit` now converts a vector (or `n x 1` column) of 0-based class indices to one-hot rows, using the last dense layer's width as `n_classes`; explicit one-hot rows work as before and give identical results. A label that is not an integer in `0 .. n_classes-1` is an error naming the range. The XOR example in the book now goes `0.7699 -> 0.6288`. (The matrix-vector `broadcast` warning is deliberately untouched; it is what exposed this.) (*Fixed in v0.4.25*)
+
+## [0.4.24]
+
+Paths and plain-text files: Git-Bash paths work on Windows, text files say what encoding they are.
+
+### Added
+
+- **`/c/Users/me`, `/cygdrive/c/Users/me` and `//c/Users/me` are paths on Windows.** Every builtin that opens, writes, lists, globs, copies, moves or checks a file understands them (`savefig`, `read_csv`, `read_all_text`, `write_text`, `list_dir`, `glob`, `copy_file`, `mkdir`, `exists`, ...); a Qu script no longer fails with "the system cannot find the path specified" when the path came from a Git-Bash session. Relative paths, `C:/...`, `C:\...` and `\server\share` are used as written; `/cx/y` is a folder, not a drive; other operating systems are unchanged. The translation happens when the OS is asked, so the string a script holds and prints is what it typed. `/tmp` and `/mnt/c/...` are deliberately not translated (the file-io chapter says why). All file access in the interpreter now goes through one wrapper, `qfs`, so the next path convention is one edit. (*Added in v0.4.24*)
+- **`exists(path)`**: true for a file or a directory. (*Added in v0.4.24*)
+- **`path_is_absolute(path)`** and **`path_split_ext(path)`** (returns `(root, ext)`, extension without its dot). The rest of the path family already existed (`path_name`, `path_stem`, `path_extension`, `path_parent`, `path_join`, `path_normalize`, `path_absolute`, `path_relative_to`); the Python and MATLAB spellings (`basename`, `dirname`, `splitext`, `relpath`, `fileparts`, ...) now answer with a hint naming the Qu function. (*Added in v0.4.24*)
+- **`write_atomic(path, s)`**: writes a temporary file in the same folder and renames it over `path`, so a reader or a crash sees the old content or the new content, never half of each. (*Added in v0.4.24*)
+- **`splitlines(s, [keepends=false])`**: splits on `\n`, `\r\n` and `\r`; `keepends=true` keeps the terminators so the pieces join back to the original. (*Added in v0.4.24*)
+- **`encoding=` and `errors=` on `read_all_text`, `write_text`, `append_text`, `append_all` and `write_atomic`**: `"utf-8"`, `"utf-8-sig"`, `"utf-16le"`, `"utf-16be"`, `"utf-16"` and `"latin-1"`; `errors="replace"` substitutes instead of failing. (*Added in v0.4.24*)
+
+### Changed
+
+- **`read_all_text` no longer turns bad bytes into U+FFFD silently, and honours a byte-order mark.** A UTF-8 or UTF-16 BOM is removed (before, a UTF-8 BOM stayed in the text as U+FEFF and broke `starts_with` and CSV header matching, and a UTF-16 file read as garbage). Bytes that are not valid UTF-8 are an error naming the byte offset and suggesting `encoding="latin-1"` or `errors="replace"`. A script that relied on the old lossy reading adds `errors="replace"`. A non-string path is now an error instead of being read as the text of the value. `fopen` in text mode is unchanged. (*Changed in v0.4.24*)
+- `write_text` / `append_text` return the number of bytes actually written (BOM and encoding included; for plain UTF-8 text the same number as before). (*Changed in v0.4.24*)
+
 ## [0.4.23]
 
 Combinatorics and functional basics, in the flat builtin namespace.

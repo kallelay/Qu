@@ -221,6 +221,8 @@ pub mod fs_ops;
 pub mod file_history;
 pub mod json_ops;
 pub mod path_ops;
+pub mod qfs;
+pub mod text_file_ops;
 
 /// § process execution (2026-09-09) — `exec(program, [args])` runs a
 /// program and hands back what it printed; `shell(command, [style])` hands
@@ -1540,7 +1542,7 @@ fn as_timer(v: &Value) -> R<&Arc<StdMutex<TimerState>>> {
 ///
 /// Read side (`"r"`/`"rb"`): § REAL STREAMING READS (2026-08-31) — this
 /// used to load the whole file into a `Vec<u8>` up front, at `fopen` time
-/// (`std::fs::read(&path)`), defeating the entire point of a "stream"-
+/// (`crate::qfs::read(&path)`), defeating the entire point of a "stream"-
 /// shaped API (`read_line`/`read_all`/`seek`/`read_bin` all already existed
 /// and operate on this handle incrementally) for a large file: opening a
 /// multi-GB file for `"r"` used to eagerly pull all of it into process
@@ -1684,7 +1686,7 @@ fn open_file_handle(label: &str, args: &[Value], style: &[(String, Value)]) -> R
         _ => unreachable!(),
     };
     let (reader, file_len, writer) = if readable {
-        let file = std::fs::File::open(&path).map_err(|err| EvalError {
+        let file = crate::qfs::file_open(&path).map_err(|err| EvalError {
             msg: format!("{label}: could not read `{path}`: {err}"),
         })?;
         let len = file
@@ -1695,12 +1697,12 @@ fn open_file_handle(label: &str, args: &[Value], style: &[(String, Value)]) -> R
             .len() as usize;
         (Some(std::io::BufReader::new(file)), len, None)
     } else if base == "w" {
-        let file = std::fs::File::create(&path).map_err(|err| EvalError {
+        let file = crate::qfs::file_create(&path).map_err(|err| EvalError {
             msg: format!("{label}: could not write `{path}`: {err}"),
         })?;
         (None, 0, Some(file))
     } else {
-        let file = std::fs::OpenOptions::new()
+        let file = crate::qfs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(&path)
@@ -4832,7 +4834,7 @@ enum WatchKind {
 /// success/failure of). Same `filetime` crate `fs_ops::touch` already uses
 /// for real mtime handling.
 fn file_mtime(path: &str) -> Option<filetime::FileTime> {
-    std::fs::metadata(path).and_then(|m| m.modified()).ok().map(filetime::FileTime::from_system_time)
+    crate::qfs::metadata(path).and_then(|m| m.modified()).ok().map(filetime::FileTime::from_system_time)
 }
 
 #[derive(Debug)]
@@ -9382,7 +9384,7 @@ impl Interp {
                         self.show_page_counter += 1;
                         let path = std::env::temp_dir()
                             .join(format!("qu_show_{}_{}.html", std::process::id(), self.show_page_counter));
-                        match std::fs::write(&path, plotting::render_html_many(&svgs)) {
+                        match crate::qfs::write(&path, plotting::render_html_many(&svgs)) {
                             Ok(()) => {
                                 let p = path.to_string_lossy().to_string();
                                 let _ = writeln!(self.out, "  show: wrote {p}");
@@ -9598,7 +9600,7 @@ impl Interp {
                 ))
             }
         };
-        std::fs::write(path, &bytes).map_err(|err| EvalError {
+        crate::qfs::write(path, &bytes).map_err(|err| EvalError {
             msg: format!("savefig: could not write `{path}`: {err}"),
         })?;
         self.figures += 1;
@@ -15027,7 +15029,7 @@ impl Interp {
 
         match path {
             Some(p) => {
-                std::fs::write(&p, &bytes).map_err(|err| EvalError {
+                crate::qfs::write(&p, &bytes).map_err(|err| EvalError {
                     msg: format!("{short}: could not write `{p}`: {err}"),
                 })?;
                 Ok(Value::Nothing)
@@ -15089,7 +15091,7 @@ impl Interp {
     fn codec_bytes(&mut self, src: &Value, f: &str) -> R<Vec<u8>> {
         let short = f.rsplit("::").next().unwrap_or(f);
         match src {
-            Value::Str(path) => std::fs::read(path).map_err(|err| EvalError {
+            Value::Str(path) => crate::qfs::read(path).map_err(|err| EvalError {
                 msg: format!("{short}: could not read `{path}`: {err}"),
             }),
             Value::Vec(xs) => xs
@@ -15972,7 +15974,7 @@ impl Interp {
     fn pdf_deliver(&mut self, bytes: Vec<u8>, dest: Option<String>, short: &str) -> R<Value> {
         match dest {
             Some(p) => {
-                std::fs::write(&p, &bytes).map_err(|err| EvalError {
+                crate::qfs::write(&p, &bytes).map_err(|err| EvalError {
                     msg: format!("{short}: could not write `{p}`: {err}"),
                 })?;
                 Ok(Value::Nothing)
@@ -15989,7 +15991,7 @@ impl Interp {
     #[cfg(feature = "pdf")]
     fn pdf_bytes(&mut self, src: Option<&Value>, short: &str) -> R<Vec<u8>> {
         match src {
-            Some(Value::Str(path)) => std::fs::read(path).map_err(|err| EvalError {
+            Some(Value::Str(path)) => crate::qfs::read(path).map_err(|err| EvalError {
                 msg: format!("{short}: could not read `{path}`: {err}"),
             }),
             Some(Value::Vec(xs)) => xs
@@ -16155,7 +16157,7 @@ impl Interp {
         // avoid.
         if f == "image::load" {
             let path = text_arg(args, 0)?;
-            let bytes = std::fs::read(&path)
+            let bytes = crate::qfs::read(&path)
                 .map_err(|err| EvalError { msg: format!("image.load: could not read `{path}`: {err}") })?;
             let img = image::decode(&bytes).map_err(|msg| EvalError { msg: format!("image.load: `{path}`: {msg}") })?;
             return Ok(Value::Image(Arc::new(img)));
@@ -16693,7 +16695,8 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             }
             ImportSource::File(path) => {
                 // Against the importing file's directory when there is one.
-                let asked = std::path::Path::new(path);
+                let asked_buf = crate::qfs::path(path);
+                let asked = asked_buf.as_path();
                 let resolved = match self.import_dirs.last() {
                     Some(dir) if asked.is_relative() => dir.join(asked),
                     _ => asked.to_path_buf(),
@@ -16725,7 +16728,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 if !already {
                     let src = match &bundled {
                         Some(k) => self.bundled_sources[k].clone(),
-                        None => std::fs::read_to_string(full).map_err(|err| EvalError {
+                        None => crate::qfs::read_to_string(full).map_err(|err| EvalError {
                             // Name what was written AND where it was looked
                             // for: with file-relative resolution those differ,
                             // and the difference is the whole answer.
@@ -22633,7 +22636,7 @@ self.eval_grad(loss, wrt)
                          .md, .tex and .html are implemented; .docx is not"
                     ));
                 };
-                std::fs::write(&path, text)
+                crate::qfs::write(&path, text)
                     .map_err(|err| EvalError { msg: format!("flush: could not write `{path}`: {err}") })?;
                 Ok(Value::Nothing)
             }
@@ -22663,7 +22666,7 @@ self.eval_grad(loss, wrt)
                     profile_html.as_deref(),
                     None,
                 );
-                std::fs::write(&path, html)
+                crate::qfs::write(&path, html)
                     .map_err(|e| EvalError { msg: format!("write_report: cannot write `{path}`: {e}") })?;
                 Ok(Value::Nothing)
             }
@@ -30807,23 +30810,17 @@ self.eval_grad(loss, wrt)
             // `append_text` is already in scripts.
             "write_text" | "append_text" | "append_all" => {
                 self.check_sandbox(f, &args)?;
-                let path = str_arg(&args, 0)?;
-                let body = str_arg(&args, 1)?;
-                let res = if f == "write_text" {
-                    std::fs::write(&path, body.as_bytes())
-                } else {
-                    use std::io::Write as _;
-                    std::fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(&path)
-                        .and_then(|mut h| h.write_all(body.as_bytes()))
-                };
-                match res {
-                    Ok(()) => Ok(Value::Num(body.len() as f64)),
-                    Err(err) => e(format!("{f}: could not write `{path}`: {err}")),
-                }
+                // `encoding=` / `errors=` (v0.4.24) live in `text_file_ops`.
+                text_file_ops::write_or_append(f, &args, &style)
             }
+            // `write_atomic(path, s)` (v0.4.24): temp file in the same
+            // folder, then rename over `path`; never a half-written file.
+            "write_atomic" => {
+                self.check_sandbox(f, &args)?;
+                text_file_ops::write_atomic(&args, &style)
+            }
+            // `splitlines(s, [keepends=false])` (v0.4.24).
+            "splitlines" => text_file_ops::splitlines(&args, &style),
             // `replace(s, old, new)` — every occurrence of `old` replaced
             // by `new` (literal substring match, not regex).
             "replace" => {
@@ -37876,7 +37873,7 @@ self.eval_grad(loss, wrt)
             // `write`/`write_line`/etc. below for the full read/write set,
             // and `close(f)` to release it.
             // § real streaming reads (2026-08-31): the read side used to
-            // eagerly `std::fs::read(&path)` the ENTIRE file into memory
+            // eagerly `crate::qfs::read(&path)` the ENTIRE file into memory
             // right here, before any read builtin was ever called — see
             // `FileHandleState`'s own doc comment for the full story. Now
             // just opens the file and records its length; not a single
@@ -38051,14 +38048,11 @@ self.eval_grad(loss, wrt)
             // lossy UTF-8 decoding, same "could not read" error wording —
             // just fewer moving parts for a case with nothing to configure
             // (no mode, no binary option: text is the whole point).
-            "read_all_text" => {
-                let path = text_arg(&args, 0)?;
-                std::fs::read(&path)
-                    .map(|bytes| Value::Str(String::from_utf8_lossy(&bytes).into_owned().into()))
-                    .map_err(|err| EvalError {
-                        msg: format!("read_all_text: could not read `{path}`: {err}"),
-                    })
-            }
+            //
+            // v0.4.24: a UTF-8/UTF-16 BOM is honoured and removed, bad
+            // bytes are an ERROR (not a silent U+FFFD), and `encoding=` /
+            // `errors=` choose another reading -- see `text_file_ops`.
+            "read_all_text" => text_file_ops::read_text(&args, &style),
             // `read_until(f, delimiter)` — reads up to (and consuming) the
             // next occurrence of `delimiter`; if `delimiter` never appears
             // before EOF, returns everything remaining (not an error —
@@ -38447,7 +38441,7 @@ self.eval_grad(loss, wrt)
             // why there's no implicit per-field decimal auto-detection.
             "read_csv" => {
                 let path = text_arg(&args, 0)?;
-                let text = std::fs::read_to_string(&path).map_err(|err| EvalError {
+                let text = crate::qfs::read_to_string(&path).map_err(|err| EvalError {
                     msg: format!("read_csv: could not read `{path}`: {err}"),
                 })?;
                 let headers = style_entry(&style, "headers")
@@ -38486,7 +38480,7 @@ self.eval_grad(loss, wrt)
             // the port depend on the language it is supposed to replace.
             "read_mat" => {
                 let path = text_arg(&args, 0)?;
-                let bytes = std::fs::read(&path).map_err(|err| EvalError {
+                let bytes = crate::qfs::read(&path).map_err(|err| EvalError {
                     msg: format!("read_mat: could not read `{path}`: {err}"),
                 })?;
                 // v7.3 files are HDF5 containers: read them through the
@@ -38510,7 +38504,7 @@ self.eval_grad(loss, wrt)
                     return e("write_csv(table, path) needs a table as its first argument");
                 };
                 let path = text_arg(&args, 1)?;
-                std::fs::write(&path, t.to_csv()).map_err(|err| EvalError {
+                crate::qfs::write(&path, t.to_csv()).map_err(|err| EvalError {
                     msg: format!("write_csv: could not write `{path}`: {err}"),
                 })?;
                 Ok(Value::Nothing)
@@ -39634,7 +39628,7 @@ self.eval_grad(loss, wrt)
             // `read_csv`/`write_csv`.
             "load_image" => {
                 let path = text_arg(&args, 0)?;
-                let bytes = std::fs::read(&path)
+                let bytes = crate::qfs::read(&path)
                     .map_err(|err| EvalError { msg: format!("load_image: could not read `{path}`: {err}") })?;
                 // `decode` sniffs the magic bytes rather than trusting the
                 // extension: a `.png` that is really a BMP is a thing that
@@ -39689,7 +39683,7 @@ self.eval_grad(loss, wrt)
                         .map_err(|msg| EvalError { msg: format!("save_image: `{path}`: {msg}") })?,
                     _ => image::encode_bmp(img.width, img.height, &img.pixels),
                 };
-                std::fs::write(&path, bytes).map_err(|err| EvalError { msg: format!("save_image: could not write `{path}`: {err}") })?;
+                crate::qfs::write(&path, bytes).map_err(|err| EvalError { msg: format!("save_image: could not write `{path}`: {err}") })?;
                 Ok(Value::Nothing)
             }
             // `save_svg(path, shapes, [width=], [height=])` /
@@ -42904,7 +42898,7 @@ self.eval_grad(loss, wrt)
                 }
                 out.push_str("</svg>\n");
 
-                match std::fs::write(&path, out.as_bytes()) {
+                match crate::qfs::write(&path, out.as_bytes()) {
                     Ok(()) => {
                         let _ = writeln!(
                             self.out,
@@ -43091,7 +43085,7 @@ self.eval_grad(loss, wrt)
                      </script>\n</body>\n</html>\n",
                 );
 
-                match std::fs::write(&path, page.as_bytes()) {
+                match crate::qfs::write(&path, page.as_bytes()) {
                     Ok(()) => {
                         let _ = writeln!(
                             self.out,
@@ -43296,14 +43290,14 @@ self.eval_grad(loss, wrt)
                 };
                 let m = qusim::from_value(v).map_err(|err| EvalError { msg: format!("save_sim: {err}") })?;
                 let text = qusim::to_string(&m).map_err(|err| EvalError { msg: format!("save_sim: {err}") })?;
-                std::fs::write(&path, text).map_err(|err| EvalError {
+                crate::qfs::write(&path, text).map_err(|err| EvalError {
                     msg: format!("save_sim: could not write `{path}`: {err}"),
                 })?;
                 Ok(Value::Nothing)
             }
             "load_sim" => {
                 let path = text_arg(&args, 0)?;
-                let text = std::fs::read_to_string(&path).map_err(|err| EvalError {
+                let text = crate::qfs::read_to_string(&path).map_err(|err| EvalError {
                     msg: format!("load_sim: could not read `{path}`: {err}"),
                 })?;
                 let m = qusim::from_str(&text).map_err(|err| EvalError {
@@ -43322,7 +43316,7 @@ self.eval_grad(loss, wrt)
             // writing half (`savefig`) is denied there.
             "load_figure" => {
                 let path = text_arg(&args, 0)?;
-                let text = std::fs::read_to_string(&path).map_err(|err| EvalError {
+                let text = crate::qfs::read_to_string(&path).map_err(|err| EvalError {
                     msg: format!("load_figure: could not read `{path}`: {err}"),
                 })?;
                 let fig = qufig::from_str(&text).map_err(|err| EvalError {
@@ -43374,7 +43368,7 @@ self.eval_grad(loss, wrt)
                 }
                 let text = serde_json::to_string_pretty(&serde_json::Value::Object(obj))
                     .map_err(|err| EvalError { msg: format!("save: {err}") })?;
-                std::fs::write(&path, text)
+                crate::qfs::write(&path, text)
                     .map_err(|err| EvalError { msg: format!("save: couldn't write `{path}`: {err}") })?;
                 Ok(Value::Nothing)
             }
@@ -43385,7 +43379,7 @@ self.eval_grad(loss, wrt)
             // `load` has).
             "load" => {
                 let path = text_arg(&args, 0)?;
-                let text = std::fs::read_to_string(&path)
+                let text = crate::qfs::read_to_string(&path)
                     .map_err(|err| EvalError { msg: format!("load: couldn't read `{path}`: {err}") })?;
                 let json: serde_json::Value = serde_json::from_str(&text)
                     .map_err(|err| EvalError { msg: format!("load: `{path}` isn't valid JSON: {err}") })?;
@@ -43816,7 +43810,7 @@ self.eval_grad(loss, wrt)
             // another pass concurrently edits this same file. See
             // `fs_ops::call`'s own doc comment for what each name does.
             "seek" | "tell" | "rewind" | "eof" | "read_int" | "write_int" | "read_bin" | "write_bin"
-            | "cd" | "pwd" | "file_exists" | "dir_exists" | "mkdir" | "make_file" | "tmp_file" | "list_dir"
+            | "cd" | "pwd" | "exists" | "file_exists" | "dir_exists" | "mkdir" | "make_file" | "tmp_file" | "list_dir"
             | "to_int" | "to_float" | "to_bool"
             // `touch(path)` (§ file I/O extensions, 2026-08-31) and
             // `mmap_open`/`mmap_read`/`mmap_len` (§ memory-mapped file
@@ -43842,7 +43836,8 @@ self.eval_grad(loss, wrt)
             // module's own doc comment for the design (plain strings, not
             // a new `Value` type; always `/`-separated regardless of OS).
             "path_name" | "path_stem" | "path_extension" | "path_parent" | "path_join"
-            | "path_normalize" | "path_absolute" | "path_relative_to" => {
+            | "path_normalize" | "path_absolute" | "path_relative_to" | "path_is_absolute"
+            | "path_split_ext" => {
                 path_ops::call(f, arg_all(&args), &style)
             }
 
@@ -48283,7 +48278,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "energy",
     "enob", "enob_estimate", "entropy", "enum_values", "envelope", "eof", "eps", "erf", "erfc", "erfcinv", "erfinv",
     "error", "errorbar",
-    "estimate", "estimate_complexity", "estimate_frequency", "evaluate", "exec", "exit", "exp", "exp2",
+    "estimate", "estimate_complexity", "estimate_frequency", "evaluate", "exec", "exists", "exit", "exp", "exp2",
     "expcdf", "expfit", "expint", "expinv", "explain", "explore", "expm", "expm1", "exponential",
     "exppdf",
     "exprnd", "expstat", "extend", "eye", "f1", "factor", "factorial", "fall_time", "falling_edges",
@@ -48351,8 +48346,8 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "ones_like", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
     "overshoot", "pack", "pad_bytes", "pad_left", "pad_right", "palette", "panel", "parallel",
     "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "partial", "particle_filter",
-    "particle_filter_init", "path_absolute", "path_extension", "path_join", "path_name",
-    "path_normalize", "path_parent", "path_relative_to", "path_stem", "pause", "pca",
+    "particle_filter_init", "path_absolute", "path_extension", "path_is_absolute", "path_join", "path_name",
+    "path_normalize", "path_parent", "path_relative_to", "path_split_ext", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
     "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
@@ -48398,7 +48393,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "sns_scatter", "softmax", "softmax_rows", "solve", "sort", "sort_by", "sortperm", "sosfilt", "spawn",
     "spectral_coherence", "spectral_entropy", "spectrogram", "spectrum", "spectrum_at",
     "spectrum_normalize", "spectrum_unnormalize", "spiderplot", "spl", "splice", "splineplot",
-    "split", "split_time", "sprintf", "sqrt", "sqrtm", "square", "stackbar", "stair", "stamp",
+    "split", "split_time", "splitlines", "sprintf", "sqrt", "sqrtm", "square", "stackbar", "stair", "stamp",
     "standardize",
     "start", "start_time", "starts_with", "stationary", "std", "ste", "steer_delays", "stem",
     "step", "step_info", "stepz", "stft", "stop", "stop_grad", "str", "stratified_split",
@@ -48420,7 +48415,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "value_and_grad", "values", "vander", "vanicek", "var", "verify_signal", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
-    "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array",
+    "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
     "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_double",
     "write_float", "write_int", "write_int16", "write_int32", "write_int64", "write_line",
     "write_npy", "write_npz", "write_report", "write_text", "write_uint16", "write_uint32",
@@ -57874,6 +57869,46 @@ fn plateau_step(loss: f64, best: &mut f64, bad_epochs: &mut usize, patience: usi
     }
 }
 
+/// `fit(..., loss="cross_entropy")` helper: turn a plain label vector (or an
+/// n x 1 label column) of 0-based class indices into the n x n_classes
+/// one-hot rows `sequential_loss` needs; `n_classes` is the last dense
+/// layer's `out_dim`. Anything else (already one-hot rows, a one-output
+/// net) passes through untouched. Labels that are not integers in
+/// `0..n_classes` are an error naming the range, never a silent clamp.
+fn sequential_labels_to_one_hot(spec: &ModelHandle, x: &Value, y: Value) -> R<Value> {
+    let n_rows = match x {
+        Value::Mat(m) => m.rows(),
+        _ => return Ok(y),
+    };
+    let labels: Vec<f64> = match &y {
+        Value::Vec(v) if v.len() == n_rows => v.as_ref().clone(),
+        Value::Mat(m) if m.cols() == 1 && m.rows() == n_rows => m.as_slice().to_vec(),
+        _ => return Ok(y),
+    };
+    let n_classes = match spec.field("layers") {
+        Some(Value::List(l)) => l.iter().rev()
+            .find_map(|layer| seq_field(layer, "out_dim").ok().and_then(|d| d.as_index().ok())),
+        _ => None,
+    };
+    let n_classes = match n_classes {
+        Some(n) if n >= 2 => n,
+        _ => return Ok(y),
+    };
+    let mut rows = Vec::with_capacity(n_rows);
+    for (i, &l) in labels.iter().enumerate() {
+        if l.fract() != 0.0 || l < 0.0 || l >= n_classes as f64 {
+            return e(format!(
+                "fit: with loss=\"cross_entropy\", Y holds class indices 0..{} (or n x {} one-hot rows); Y[{}] = {}",
+                n_classes - 1, n_classes, i + 1, l
+            ));
+        }
+        let mut r = vec![0.0; n_classes];
+        r[l as usize] = 1.0;
+        rows.push(r);
+    }
+    Ok(mat_value(Matrix::from_rows(&rows).map_err(|se| EvalError { msg: se.to_string() })?))
+}
+
 /// `net.fit(X, Y, [epochs=100], [lr=0.1], [loss="mse"|"cross_entropy"],
 /// [optimizer=sgd(...)|adam(...)|rmsprop(...)|adamax(...)|lr_adaptive(...)|
 /// lr_plateau(...)])` — `rmsprop`/`adamax` (2026-08-26) are plain base
@@ -57989,6 +58024,15 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     if loss_kind != "mse" && loss_kind != "cross_entropy" {
         return e(format!("fit: loss must be \"mse\" or \"cross_entropy\", got \"{loss_kind}\""));
     }
+    // `loss="cross_entropy"` wants one-hot ROWS, but every other classifier
+    // takes a plain vector of 0-based class indices. Accept that spelling
+    // here too (otherwise the vector broadcasts down the rows of the
+    // n x n_classes log-prob matrix and the loss silently sticks at ln(n)).
+    let y_val = if loss_kind == "cross_entropy" {
+        sequential_labels_to_one_hot(spec, &x_val, y_val)?
+    } else {
+        y_val
+    };
     // `backend="native"|"pytorch"` (§ Python interop, 2026-08-26 — Ahmed:
     // "Model.run(backend=PyTorch (QuTorch, Native))"). A DIFFERENT knob from
     // `engine="native"|"torch"` just below (that one is `compile(...)`-time,
@@ -92187,6 +92231,32 @@ sb = size(b)");
         let first = it.get("first_loss").and_then(|v| v.as_num().ok()).unwrap();
         let last = it.get("last_loss").and_then(|v| v.as_num().ok()).unwrap();
         assert!(last < first, "lr_plateau should reduce loss end to end: {first} -> {last}");
+    }
+
+    #[test]
+    fn cross_entropy_fit_accepts_a_plain_class_index_vector_and_learns() {
+        // Regression: a plain label vector used to broadcast down the rows
+        // of the n x n_classes log-prob matrix, sticking the loss at ln(2).
+        let it = run(
+            "Xxor = [0.0, 0.0; 0.0, 1.0; 1.0, 0.0; 1.0, 1.0]
+             a = mlp_classifier(2, [8], 2, seed=3).fit(Xxor, [0, 1, 1, 0], epochs=60, loss=\"cross_entropy\")
+             b = mlp_classifier(2, [8], 2, seed=3).fit(Xxor, [1,0; 0,1; 0,1; 1,0], epochs=60, loss=\"cross_entropy\")
+             a_first = a.loss_history[0]
+             a_last = a.loss_history[59]
+             b_last = b.loss_history[59]",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("a_last") < n("a_first") - 0.05, "index-vector labels must train: {} -> {}", n("a_first"), n("a_last"));
+        assert!((n("a_last") - n("b_last")).abs() < 1e-12, "index vector must equal explicit one-hot rows");
+    }
+
+    #[test]
+    fn cross_entropy_fit_rejects_out_of_range_class_index() {
+        let err = run_err(
+            "Xxor = [0.0, 0.0; 0.0, 1.0; 1.0, 0.0; 1.0, 1.0]
+             a = mlp_classifier(2, [8], 2, seed=3).fit(Xxor, [0, 1, 2, 0], epochs=5, loss=\"cross_entropy\")",
+        );
+        assert!(err.msg.contains("class indices 0..1"), "got: {}", err.msg);
     }
 
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----

@@ -183,7 +183,7 @@ fn exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     };
 
     if let Some(dir) = style_str(style, "cwd") {
-        if !std::path::Path::new(&dir).is_dir() {
+        if !crate::qfs::is_dir(&dir) {
             return e(format!("exec: cwd=`{dir}` does not exist or is not a directory"));
         }
         cmd.current_dir(dir);
@@ -733,7 +733,7 @@ fn process_spawn(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     }
 
     if let Some(dir) = style_str(style, "cwd") {
-        if !std::path::Path::new(&dir).is_dir() {
+        if !crate::qfs::is_dir(&dir) {
             return e(format!("process_spawn: cwd=`{dir}` does not exist or is not a directory"));
         }
         cmd.current_dir(dir);

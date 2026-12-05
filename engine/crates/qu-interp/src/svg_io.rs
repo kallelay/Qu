@@ -708,7 +708,7 @@ pub fn save_svg(path: &str, shapes_arg: &Value, style: &[(String, Value)]) -> R<
         return e(format!("save_svg: width and height must be positive finite numbers, got {width} and {height}"));
     }
     let doc = render(&shapes, width, height)?;
-    std::fs::write(path, doc.as_bytes())
+    crate::qfs::write(path, doc.as_bytes())
         .map_err(|err| EvalError { msg: format!("save_svg: could not write `{path}`: {err}") })?;
     Ok(Value::Nothing)
 }
@@ -739,7 +739,7 @@ pub fn save_svg(path: &str, shapes_arg: &Value, style: &[(String, Value)]) -> R<
 /// A round trip of a file THIS module wrote is exact; that is the case it
 /// is built for, and `usvg`/`resvg` is the right answer for the rest.
 pub fn load_svg(path: &str) -> R<Value> {
-    let src = std::fs::read_to_string(path)
+    let src = crate::qfs::read_to_string(path)
         .map_err(|err| EvalError { msg: format!("load_svg: could not read `{path}`: {err}") })?;
     parse(&src).map_err(|err| EvalError { msg: format!("load_svg: `{path}`: {}", err.msg) })
 }

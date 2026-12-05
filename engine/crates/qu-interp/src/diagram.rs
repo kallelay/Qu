@@ -761,5 +761,5 @@ pub(crate) fn write_diagram_file(svg: &str, path: &str) -> R<()> {
     } else {
         return e(format!("diagram file=: unsupported extension in `{path}` -- write .svg or .html"));
     };
-    std::fs::write(path, text).map_err(|err| EvalError { msg: format!("diagram file=: couldn't write `{path}`: {err}") })
+    crate::qfs::write(path, text).map_err(|err| EvalError { msg: format!("diagram file=: couldn't write `{path}`: {err}") })
 }

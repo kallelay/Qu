@@ -79,6 +79,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         // `cur_dir` says what it gives back; `pwd` is what a shell user
         // will type first. Both, rather than a rename that breaks scripts.
         "pwd" | "cur_dir" => pwd(),
+        "exists" => exists(args),
         "file_exists" => file_exists(args),
         "dir_exists" => dir_exists(args),
         "mkdir" => mkdir(args),
@@ -137,14 +138,14 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
 /// real `touch`'s own default behavior with no `-m`/`-a` flag).
 fn touch(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    let p = std::path::Path::new(&path);
+    let p = crate::qfs::path(&path);
     if !p.exists() {
-        std::fs::File::create(p).map_err(|err| EvalError {
+        crate::qfs::file_create(&p).map_err(|err| EvalError {
             msg: format!("touch: could not create `{path}`: {err}"),
         })?;
     }
     let now = filetime::FileTime::now();
-    filetime::set_file_times(p, now, now).map_err(|err| EvalError {
+    filetime::set_file_times(&p, now, now).map_err(|err| EvalError {
         msg: format!("touch: could not update the modification time of `{path}`: {err}"),
     })?;
     Ok(Value::Nothing)
@@ -170,7 +171,7 @@ fn touch(args: &[Value]) -> R<Value> {
 /// whatever raw OS error that produces).
 fn mmap_open(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    let file = std::fs::File::open(&path).map_err(|err| EvalError {
+    let file = crate::qfs::file_open(&path).map_err(|err| EvalError {
         msg: format!("mmap_open: could not open `{path}`: {err}"),
     })?;
     let len = file
@@ -731,7 +732,7 @@ fn write_bin(args: &[Value]) -> R<Value> {
 /// error) if `path` doesn't exist or isn't a directory.
 fn cd(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    let p = std::path::Path::new(&path);
+    let p = crate::qfs::path(&path);
     if !p.is_dir() {
         return e(format!("cd: `{path}` does not exist or is not a directory"));
     }
@@ -755,13 +756,20 @@ fn pwd() -> R<Value> {
 /// checks behave (the absence itself is the answer, not exceptional).
 fn file_exists(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    Ok(Value::Bool(std::path::Path::new(&path).is_file()))
+    Ok(Value::Bool(crate::qfs::is_file(&path)))
+}
+
+/// `exists(path)` -- `true` iff `path` is a file OR a directory (v0.4.24).
+/// `/c/...` spellings are understood on Windows, see `qfs`.
+fn exists(args: &[Value]) -> R<Value> {
+    let path = crate::str_arg(args, 0)?;
+    Ok(Value::Bool(crate::qfs::exists(&path)))
 }
 
 /// `dir_exists(path)` — `true` iff `path` exists AND is a directory.
 fn dir_exists(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    Ok(Value::Bool(std::path::Path::new(&path).is_dir()))
+    Ok(Value::Bool(crate::qfs::is_dir(&path)))
 }
 
 /// `mkdir(path)` — creates the directory, including any missing parent
@@ -772,7 +780,7 @@ fn dir_exists(args: &[Value]) -> R<Value> {
 /// distinction most script authors don't actually want.
 fn mkdir(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    std::fs::create_dir_all(&path).map_err(|err| EvalError {
+    crate::qfs::create_dir_all(&path).map_err(|err| EvalError {
         msg: format!("mkdir: could not create `{path}`: {err}"),
     })?;
     Ok(Value::Nothing)
@@ -786,7 +794,7 @@ fn mkdir(args: &[Value]) -> R<Value> {
 /// the one other place this codebase already makes that same promise.
 fn make_file(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    std::fs::File::create(&path).map_err(|err| EvalError {
+    crate::qfs::file_create(&path).map_err(|err| EvalError {
         msg: format!("make_file: could not create `{path}`: {err}"),
     })?;
     Ok(Value::Nothing)
@@ -812,7 +820,7 @@ fn on_exists_policy(style: &[(String, Value)], caller: &str) -> R<String> {
 /// target exists and the policy is `"error"` (the default: a collision is
 /// a mistake to surface, not a mistake to paper over silently).
 fn check_collision(target: &str, policy: &str, caller: &str) -> R<bool> {
-    if !std::path::Path::new(target).exists() {
+    if !crate::qfs::exists(target) {
         return Ok(true);
     }
     match policy {
@@ -852,19 +860,19 @@ pub(crate) fn remove_is_permanent(style: &[(String, Value)]) -> R<bool> {
 /// `permanent=true`, never a silent fall back to a permanent delete.
 fn remove_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    if !std::path::Path::new(&path).is_file() {
+    if !crate::qfs::is_file(&path) {
         return e(format!("remove_file: `{path}` does not exist or is not a file"));
     }
     let recycle = !remove_is_permanent(style).map_err(|m| EvalError { msg: format!("remove_file: {}", m.msg) })?;
     if recycle {
-        trash::delete(&path).map_err(|err| EvalError {
+        trash::delete(crate::qfs::path(&path)).map_err(|err| EvalError {
             msg: format!(
                 "remove_file: could not send `{path}` to the Recycle Bin: {err} -- nothing was deleted; \
                  pass permanent=true to delete it outright"
             ),
         })?;
     } else {
-        std::fs::remove_file(&path).map_err(|err| EvalError {
+        crate::qfs::remove_file(&path).map_err(|err| EvalError {
             msg: format!("remove_file: could not delete `{path}`: {err}"),
         })?;
     }
@@ -882,7 +890,7 @@ fn remove_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 /// which is what `recursive` answers.
 fn remove_dir(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    if !std::path::Path::new(&path).is_dir() {
+    if !crate::qfs::is_dir(&path) {
         return e(format!("remove_dir: `{path}` does not exist or is not a directory"));
     }
     let recursive = style_entry(style, "recursive")
@@ -890,7 +898,7 @@ fn remove_dir(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         .unwrap_or(false);
     let recycle = !remove_is_permanent(style).map_err(|m| EvalError { msg: format!("remove_dir: {}", m.msg) })?;
     if !recursive {
-        let non_empty = std::fs::read_dir(&path)
+        let non_empty = crate::qfs::read_dir(&path)
             .map_err(|err| EvalError {
                 msg: format!("remove_dir: could not inspect `{path}`: {err}"),
             })?
@@ -903,18 +911,18 @@ fn remove_dir(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         }
     }
     if recycle {
-        trash::delete(&path).map_err(|err| EvalError {
+        trash::delete(crate::qfs::path(&path)).map_err(|err| EvalError {
             msg: format!(
                 "remove_dir: could not send `{path}` to the Recycle Bin: {err} -- nothing was deleted; \
                  pass permanent=true to delete it outright"
             ),
         })?;
     } else if recursive {
-        std::fs::remove_dir_all(&path).map_err(|err| EvalError {
+        crate::qfs::remove_dir_all(&path).map_err(|err| EvalError {
             msg: format!("remove_dir: could not delete `{path}`: {err}"),
         })?;
     } else {
-        std::fs::remove_dir(&path).map_err(|err| EvalError {
+        crate::qfs::remove_dir(&path).map_err(|err| EvalError {
             msg: format!("remove_dir: could not delete `{path}`: {err}"),
         })?;
     }
@@ -932,14 +940,14 @@ fn remove_dir(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 fn rename_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let old = text_arg(args, 0)?;
     let new = text_arg(args, 1)?;
-    if !std::path::Path::new(&old).exists() {
+    if !crate::qfs::exists(&old) {
         return e(format!("rename_file: `{old}` does not exist"));
     }
     let policy = on_exists_policy(style, "rename_file")?;
     if !check_collision(&new, &policy, "rename_file")? {
         return Ok(Value::Bool(false));
     }
-    std::fs::rename(&old, &new).map_err(|err| EvalError {
+    crate::qfs::rename(&old, &new).map_err(|err| EvalError {
         msg: format!("rename_file: could not rename `{old}` to `{new}`: {err}"),
     })?;
     Ok(Value::Bool(true))
@@ -958,18 +966,18 @@ fn rename_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 fn move_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let src = text_arg(args, 0)?;
     let dst = text_arg(args, 1)?;
-    if !std::path::Path::new(&src).is_file() {
+    if !crate::qfs::is_file(&src) {
         return e(format!("move_file: `{src}` does not exist or is not a file"));
     }
     let policy = on_exists_policy(style, "move_file")?;
     if !check_collision(&dst, &policy, "move_file")? {
         return Ok(Value::Bool(false));
     }
-    if std::fs::rename(&src, &dst).is_err() {
-        std::fs::copy(&src, &dst).map_err(|err| EvalError {
+    if crate::qfs::rename(&src, &dst).is_err() {
+        crate::qfs::copy(&src, &dst).map_err(|err| EvalError {
             msg: format!("move_file: could not copy `{src}` to `{dst}`: {err}"),
         })?;
-        std::fs::remove_file(&src).map_err(|err| EvalError {
+        crate::qfs::remove_file(&src).map_err(|err| EvalError {
             msg: format!(
                 "move_file: copied `{src}` to `{dst}` but could not remove the original: {err}"
             ),
@@ -986,14 +994,14 @@ fn move_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 fn copy_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let src = text_arg(args, 0)?;
     let dst = text_arg(args, 1)?;
-    if !std::path::Path::new(&src).is_file() {
+    if !crate::qfs::is_file(&src) {
         return e(format!("copy_file: `{src}` does not exist or is not a file"));
     }
     let policy = on_exists_policy(style, "copy_file")?;
     if !check_collision(&dst, &policy, "copy_file")? {
         return Ok(Value::Bool(false));
     }
-    std::fs::copy(&src, &dst).map_err(|err| EvalError {
+    crate::qfs::copy(&src, &dst).map_err(|err| EvalError {
         msg: format!("copy_file: could not copy `{src}` to `{dst}`: {err}"),
     })?;
     Ok(Value::Bool(true))
@@ -1012,7 +1020,7 @@ fn create_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     if !check_collision(&path, &policy, "create_file")? {
         return Ok(Value::Bool(false));
     }
-    std::fs::File::create(&path).map_err(|err| EvalError {
+    crate::qfs::file_create(&path).map_err(|err| EvalError {
         msg: format!("create_file: could not create `{path}`: {err}"),
     })?;
     Ok(Value::Bool(true))
@@ -1042,7 +1050,7 @@ fn tmp_file() -> R<Value> {
         .unwrap_or(0);
     let name = format!("qu_tmp_{pid}_{nanos}_{counter}.tmp");
     let path = std::env::temp_dir().join(name);
-    std::fs::File::create(&path).map_err(|err| EvalError {
+    crate::qfs::file_create(&path).map_err(|err| EvalError {
         msg: format!("tmp_file: could not create a temp file at `{}`: {err}", path.display()),
     })?;
     Ok(Value::Str(path.display().to_string().into()))
@@ -1169,7 +1177,7 @@ fn list_files(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 
     let mut found = walk_pattern(&pattern);
     if let Some(pred) = &size {
-        found.retain(|p| match std::fs::metadata(p) {
+        found.retain(|p| match crate::qfs::metadata(p) {
             Ok(m) => pred.holds(m.len()),
             // A file that vanished between the walk and the stat is not
             // an answer to the query.
@@ -1178,7 +1186,7 @@ fn list_files(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     }
     if let Some(needle) = &contains {
         let needle = needle.as_bytes();
-        found.retain(|p| match std::fs::read(p) {
+        found.retain(|p| match crate::qfs::read(p) {
             Ok(bytes) => bytes
                 .windows(needle.len().max(1))
                 .any(|w| w == needle)
@@ -1278,6 +1286,8 @@ fn size_pred(spec: &str) -> R<SizePred> {
 /// `size=`/`contains=` filtering another; `glob(pattern)` is this and
 /// nothing else.
 fn walk_pattern(pattern: &str) -> Vec<String> {
+    // `/c/data/*.csv` (Git-Bash spelling) -> `C:/data/*.csv` on Windows; see `qfs`.
+    let pattern = &*crate::qfs::normalize_os_path(pattern);
     let segs: Vec<&str> = pattern.split(['/', '\\']).collect();
 
     // The literal prefix is WALKED, not matched. `C:\Users\*\x` and
@@ -1369,7 +1379,7 @@ fn glob_walk(at: &std::path::Path, segs: &[&str], strip_dot: bool, out: &mut Vec
         glob_walk(at, rest, strip_dot, out);
     }
 
-    let Ok(entries) = std::fs::read_dir(at) else {
+    let Ok(entries) = crate::qfs::read_dir(at) else {
         return;
     };
     for entry in entries.flatten() {
@@ -1403,7 +1413,7 @@ fn glob_walk(at: &std::path::Path, segs: &[&str], strip_dot: bool, out: &mut Vec
 /// Directories are descended into but never reported, the same "files
 /// only" rule the rest of the walk follows.
 fn collect_tree(at: &std::path::Path, strip_dot: bool, out: &mut Vec<String>) {
-    let Ok(entries) = std::fs::read_dir(at) else {
+    let Ok(entries) = crate::qfs::read_dir(at) else {
         return;
     };
     for entry in entries.flatten() {
@@ -1499,7 +1509,7 @@ pub(crate) fn glob_match(pattern: &str, text: &str) -> bool {
 fn list_dir(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
     let pattern = args.get(1).map(display_value);
-    let entries = std::fs::read_dir(&path).map_err(|err| EvalError {
+    let entries = crate::qfs::read_dir(&path).map_err(|err| EvalError {
         msg: format!("list_dir: could not read `{path}`: {err}"),
     })?;
     let mut names: Vec<String> = Vec::new();
@@ -1614,7 +1624,7 @@ fn to_bool(args: &[Value]) -> R<Value> {
 /// to find that out costs the read. `list_dir` gives names only.
 fn file_size(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
-    let meta = std::fs::metadata(&path).map_err(|err| EvalError {
+    let meta = crate::qfs::metadata(&path).map_err(|err| EvalError {
         msg: format!("file_size: could not stat `{path}`: {err}"),
     })?;
     Ok(Value::Num(meta.len() as f64))
@@ -1657,7 +1667,7 @@ fn read_array(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     // One shared table with `read_values` and the struct reads, so a type
     // cannot mean 8 bytes in one of them and 4 in another.
     let width = crate::binary_type_width(&ty)?;
-    let bytes = std::fs::read(&path).map_err(|err| EvalError {
+    let bytes = crate::qfs::read(&path).map_err(|err| EvalError {
         msg: format!("read_array: could not read `{path}`: {err}"),
     })?;
     if bytes.len() % width != 0 {
@@ -1715,7 +1725,7 @@ fn write_array(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     for v in &values {
         bytes.extend(crate::encode_binary_value(&ty, *v, little));
     }
-    std::fs::write(&path, &bytes).map_err(|err| EvalError {
+    crate::qfs::write(&path, &bytes).map_err(|err| EvalError {
         msg: format!("write_array: could not write `{path}`: {err}"),
     })?;
     Ok(Value::Nothing)

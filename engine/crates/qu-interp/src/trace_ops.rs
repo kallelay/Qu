@@ -404,7 +404,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
             let format = format_of(f, &path).map_err(|msg| EvalError { msg })?;
             let signals = named_signals(f, "trace", v)?;
             let bytes = encode(f, &signals, format).map_err(|msg| EvalError { msg })?;
-            std::fs::write(&*path, bytes).map_err(|err| EvalError { msg: format!("{f}: could not write `{path}`: {err}") })?;
+            crate::qfs::write(&*path, bytes).map_err(|err| EvalError { msg: format!("{f}: could not write `{path}`: {err}") })?;
             Ok(Value::Nothing)
         }
         "trace_load" => {
@@ -414,7 +414,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
                 None => return fail("trace_load(path) needs the path of a trace written by trace_save".to_string()),
             };
             let format = format_of(f, &path).map_err(|msg| EvalError { msg })?;
-            let bytes = std::fs::read(&*path).map_err(|err| EvalError { msg: format!("{f}: could not read `{path}`: {err}") })?;
+            let bytes = crate::qfs::read(&*path).map_err(|err| EvalError { msg: format!("{f}: could not read `{path}`: {err}") })?;
             let signals = decode(f, &path, &bytes, format).map_err(|msg| EvalError { msg })?;
             Ok(Value::Record(Arc::new(signals.into_iter().map(|(k, v)| (k, Value::Vec(Arc::new(v)))).collect())))
         }

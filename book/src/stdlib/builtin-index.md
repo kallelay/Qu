@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1399 builtins, 1314 described.** The rest are
+**1404 builtins, 1327 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -364,6 +364,7 @@ program, and a misspelled call suggests the nearest match.
 | [`estimate_frequency`](../fn/estimate_frequency.html) | Returns a single number: the frequency of the largest non-DC bin in `x`'s one-sided spectrum, accurate to the bin's own resolution `fs/N` | [Signal processing](signal-processing.md) |
 | [`evaluate`](../fn/evaluate.html) | The whole metric record for a set of predictions, as a classification or a regression | [Statistics & ML](statistics-ml.md) |
 | [`exec`](../fn/exec.html) | Runs `program` (a `Str`) and waits, capturing what it printed | [File I/O](file-io.md) |
+| [`exists`](../fn/exists.html) | Whether `path` (a `Str`, anything else is an error) exists as a file or a directory; a path that is not there is `false` | [File I/O](file-io.md) |
 | [`exp`](../fn/exp.html) | Returns exactly the same type and shape as `x` | [Core maths](core-math.md) |
 | [`exp2`](../fn/exp2.html) | Returns exactly the same type and shape as `x` | [Core maths](core-math.md) |
 | [`expcdf`](../fn/expcdf.html) | Exponential cumulative distribution with mean `mu` (MATLAB's convention; note `exponential(rate)` draws take a rate) | [Statistics & ML](statistics-ml.md) |
@@ -893,6 +894,16 @@ program, and a misspelled call suggests the nearest match.
 | [`partial`](../fn/partial.html) | Returns a function value with the leading arguments fixed: `partial((a, b) := a - b, 10)(3)` is 7 | [Collections & strings](collections-strings.md) |
 | [`particle_filter`](../fn/particle_filter.html) | The specialized constant-velocity tracker: `n_particles` (integer), `initial_state` (a length-`D` position/velocity vector), `process_noise`/`obs_noise` (numbers, the built-in noise levels.. | [Statistics & ML](statistics-ml.md) |
 | [`particle_filter_init`](../fn/particle_filter_init.html) | Generic particle filter state: `x0` a length-`D` centre vector, `n` (integer) the particle count scattered around it with spread `spread` (a number, default 1.0), and an optional integer.. | [Statistics & ML](statistics-ml.md) |
+| [`path_absolute`](../fn/path_absolute.html) | `path` made absolute against the current directory and normalized | [File I/O](file-io.md) |
+| [`path_extension`](../fn/path_extension.html) | The last extension without its dot: `"gz"` for `x.tar.gz`, `""` when there is none | [File I/O](file-io.md) |
+| [`path_is_absolute`](../fn/path_is_absolute.html) | Whether `path` (a `Str`, anything else is an error) names a location from its root: `/x`, `\x`, `\server\share` and `C:/x` are, while `x/y`, `C:` and `C:x` (the current directory of drive.. | [File I/O](file-io.md) |
+| [`path_join`](../fn/path_join.html) | Joins with one `/` between pieces; a later absolute piece replaces everything before it, as `os.path.join` does | [File I/O](file-io.md) |
+| [`path_name`](../fn/path_name.html) | The last component of `path`, extension included: `path_name("a/b/c.txt")` is `"c.txt"` | [File I/O](file-io.md) |
+| [`path_normalize`](../fn/path_normalize.html) | Resolves `.` and `..` and repeated separators lexically (the disk is not consulted, so symlinks are not followed and the path need not exist) | [File I/O](file-io.md) |
+| [`path_parent`](../fn/path_parent.html) | Everything before the last component (`"a/b"` for `a/b/c.txt`, `"/"` for `/etc`, `""` for a bare name) | [File I/O](file-io.md) |
+| [`path_relative_to`](../fn/path_relative_to.html) | The relative path from `base` to `path`, e.g. `../b/x.txt`; `.` for the same location | [File I/O](file-io.md) |
+| [`path_split_ext`](../fn/path_split_ext.html) | `(root, ext)` as a two-element `List`: the path without its last extension and that extension without its dot, so `path_split_ext("dir/c.tar.gz")` is `("dir/c.tar", "gz")` | [File I/O](file-io.md) |
+| [`path_stem`](../fn/path_stem.html) | The last component without its extension: `"c"` for `a/b/c.txt`; a leading dot is not an extension (`.gitignore` stays whole) | [File I/O](file-io.md) |
 | [`pause`](../fn/pause.html) | Freezes the count, keeping the accumulated total so `start` resumes from where it left off | [REPL & diagnostics](repl-diagnostics.md) |
 | [`pca`](../fn/pca.html) | Projects an `N`-row, `D`-column matrix `X` onto its top `k` principal components (columns mean-centered first) | [Statistics & ML](statistics-ml.md) |
 | [`pca_components`](../fn/pca_components.html) | Fits the same PCA as `pca` on `X` and `k`, returning the `(k, D)` loading matrix instead — each row is a unit-length direction in the original `D`-dimensional feature space | [Statistics & ML](statistics-ml.md) |
@@ -1208,6 +1219,7 @@ program, and a misspelled call suggests the nearest match.
 | [`spl`](../fn/spl.html) | Added in v0.2.4. Sound pressure level of a calibrated `Signal`: `20*log10(rms/reference)` using the calibration's own reference (20 µPa for pressure), AC-coupled | [Signal processing](signal-processing.md) |
 | [`splineplot`](../fn/splineplot.html) | Natural cubic spline through the control points `(x[i], y[i])` (equal-length numeric Vecs), resampled onto 200 points for a smooth line | [Plotting](plotting.md) |
 | [`split`](../fn/split.html) | `s` and `delim` are `Str`s; optional `limit` (number of pieces, default: unlimited) stops after that many pieces and leaves the remainder undivided as the last one — `split(line, ": ", 2)`.. | [Collections & strings](collections-strings.md) |
+| [`splitlines`](../fn/splitlines.html) | Splits on `\n`, `\r\n` and a lone `\r`, so a file from any system gives the same lines | [Collections & strings](collections-strings.md) |
 | [`sprintf`](../fn/sprintf.html) | C/MATLAB-style formatting: `fmt` is a `Str` with conversions `%d %i %u` (integers), `%f` `%e` `%E` `%g` `%G` (reals), `%s` (any value as text), `%c`, `%x` `%X` `%o` and `%%`, each with.. | [Collections & strings](collections-strings.md) |
 | [`sqrt`](../fn/sqrt.html) | Elementwise square root. `x` is a scalar, `Vec`, or `Mat`/`Signal`; a negative element gives `NaN` (there is no automatic promotion to a complex result) | [Core maths](core-math.md) |
 | [`sqrtm`](../fn/sqrtm.html) | Principal square root of a dense real square matrix (the root whose eigenvalues have non-negative real part), by the Bjorck-Hammarling recurrence on the complex Schur form:.. | [Core maths](core-math.md) |
@@ -1396,6 +1408,7 @@ program, and a misspelled call suggests the nearest match.
 | [`wrap`](../fn/wrap.html) | Returns the same shape as `x`, each value reduced modulo `hi - lo` into that range — the standard fix for angle/phase data that has accumulated past a full turn (`atan2` output, an.. | [Signal processing](signal-processing.md) |
 | [`write`](../fn/write.html) | Dispatches on the type of the first argument | [REPL & diagnostics](repl-diagnostics.md) |
 | [`write_array`](../fn/write_array.html) | Writes a whole `Vec`/`Mat`/`Signal` (or a bare number/`bool`) to a binary file in one call, without an explicit `fopen` — the write-side counterpart `read_array` never had | [File I/O](file-io.md) |
+| [`write_atomic`](../fn/write_atomic.html) | Like `write_text`, but the file is never left half-written: the text goes to a temporary file in the same folder and is then renamed over `path`, so a reader (or a crash, or a full disk).. | [Collections & strings](collections-strings.md) |
 | [`write_bin`](../fn/write_bin.html) | The inverse of `read_bin`: writes raw bytes to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
 | [`write_bit`](../fn/write_bit.html) | Writes one bit to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
 | [`write_byte`](../fn/write_byte.html) | Writes one raw byte to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
@@ -1411,7 +1424,7 @@ program, and a misspelled call suggests the nearest match.
 | [`write_npy`](../fn/write_npy.html) | Writes a number, bool, vector, matrix or complex form of those as a version-1 `.npy` file NumPy can load: `float64`, `bool` or `complex128`, C order, bit-exact (NaN, infinities and `-0.0`.. | [File I/O](file-io.md) |
 | [`write_npz`](../fn/write_npz.html) | Writes the fields of a record as an uncompressed `.npz` (what `numpy.savez` makes); each field is stored as `write_npy` would store it | [File I/O](file-io.md) |
 | [`write_report`](../fn/write_report.html) | Writes a standalone HTML report to `path` (string) — every figure, table, and printed line the script has produced up to this point in execution, bundled into one file with nothing linked.. | [File I/O](file-io.md) |
-| [`write_text`](../fn/write_text.html) | Writes the whole string to a file, overwriting it | [Collections & strings](collections-strings.md) |
+| [`write_text`](../fn/write_text.html) | Writes the whole string to a file, overwriting it, as UTF-8 with no byte-order mark | [Collections & strings](collections-strings.md) |
 | [`write_uint16`](../fn/write_uint16.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 16-bit integer | [File I/O](file-io.md) |
 | [`write_uint32`](../fn/write_uint32.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 32-bit integer | [File I/O](file-io.md) |
 | [`write_uint64`](../fn/write_uint64.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 64-bit integer | [File I/O](file-io.md) |
@@ -1745,11 +1758,7 @@ backlog rather than a statement about the language.
 [`line_delete`](../fn/line_delete.html) [`line_insert`](../fn/line_insert.html)
 [`line_range`](../fn/line_range.html) [`line_set`](../fn/line_set.html)
 [`modified_at`](../fn/modified_at.html) [`nbytes`](../fn/nbytes.html)
-[`pad_bytes`](../fn/pad_bytes.html) [`path_absolute`](../fn/path_absolute.html)
-[`path_extension`](../fn/path_extension.html) [`path_join`](../fn/path_join.html)
-[`path_name`](../fn/path_name.html) [`path_normalize`](../fn/path_normalize.html)
-[`path_parent`](../fn/path_parent.html) [`path_relative_to`](../fn/path_relative_to.html)
-[`path_stem`](../fn/path_stem.html) [`pos_of`](../fn/pos_of.html) [`preciseTimer`](../fn/preciseTimer.html)
+[`pad_bytes`](../fn/pad_bytes.html) [`pos_of`](../fn/pos_of.html) [`preciseTimer`](../fn/preciseTimer.html)
 [`printf`](../fn/printf.html) [`process_is_running`](../fn/process_is_running.html)
 [`process_kill`](../fn/process_kill.html) [`process_pid`](../fn/process_pid.html)
 [`process_poll`](../fn/process_poll.html) [`process_read`](../fn/process_read.html)

@@ -105,7 +105,7 @@ impl Interp {
                 eprintln!("dry-run: skipped writing {path} ({short}, out=)");
             } else {
                 let bytes = self.pdf_bytes(Some(&value), short)?;
-                std::fs::write(&*path, bytes).map_err(|err| EvalError {
+                crate::qfs::write(&*path, bytes).map_err(|err| EvalError {
                     msg: format!("{short}: could not write `{path}`: {err}"),
                 })?;
             }

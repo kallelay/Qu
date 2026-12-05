@@ -25,7 +25,7 @@ fn path_arg<'a>(f: &str, args: &'a [Value], i: usize) -> R<&'a str> {
 }
 
 fn read_file(f: &str, path: &str) -> R<Vec<u8>> {
-    if let Ok(md) = std::fs::metadata(path) {
+    if let Ok(md) = crate::qfs::metadata(path) {
         if md.len() > npy::MAX_INPUT_FILE_BYTES {
             return Err(format!(
                 "{f}: `{path}` is {} bytes; files over {} GiB are refused",
@@ -34,7 +34,7 @@ fn read_file(f: &str, path: &str) -> R<Vec<u8>> {
             ));
         }
     }
-    std::fs::read(path).map_err(|e| format!("{f}: could not read `{path}`: {e}"))
+    crate::qfs::read(path).map_err(|e| format!("{f}: could not read `{path}`: {e}"))
 }
 
 /// Row-major (C order) -> column-major, for a 2-d array.
@@ -163,7 +163,7 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
             let path = path_arg(f, args, 0)?;
             let v = crate::arg_get(args, 1).ok_or("write_npy(path, x) needs the value to write")?;
             let bytes = npy::write_npy(&from_value(v, f)?);
-            std::fs::write(path, bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
+            crate::qfs::write(path, bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
             Ok(Value::Nothing)
         }
         "write_npz" => {
@@ -179,7 +179,7 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
                 arrays.push((k.clone(), from_value(v, &format!("write_npz: field `{k}`"))?));
             }
             let bytes = npy::write_npz(&arrays).map_err(|e| format!("{f}: {e}"))?;
-            std::fs::write(path, bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
+            crate::qfs::write(path, bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
             Ok(Value::Nothing)
         }
         "h5read" => {

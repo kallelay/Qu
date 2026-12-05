@@ -201,7 +201,7 @@ pub fn save_model(m: &ModelHandle, path: &str) -> Result<(), String> {
         return Err("save_model: layers/params length mismatch (corrupt model)".to_string());
     }
 
-    let file = hdf5::File::create(path)
+    let file = hdf5::File::create(&*crate::qfs::normalize_os_path(path))
         .map_err(|err| format!("save_model: couldn't create \"{path}\": {err}"))?;
 
     let mut arch_layers = Vec::with_capacity(layers.len());
@@ -349,7 +349,7 @@ pub fn save_model(m: &ModelHandle, path: &str) -> Result<(), String> {
 /// exactly like a freshly built `sequential(...)`/`compile(...)` model.
 pub fn load_model(path: &str) -> Result<ModelHandle, String> {
     let file =
-        hdf5::File::open(path).map_err(|err| format!("load_model: couldn't open \"{path}\": {err}"))?;
+        hdf5::File::open(&*crate::qfs::normalize_os_path(path)).map_err(|err| format!("load_model: couldn't open \"{path}\": {err}"))?;
 
     let format = read_str_attr(&file, "qu_format").map_err(|_| {
         format!("load_model: \"{path}\" doesn't look like a Qu model file (missing `qu_format` attribute)")

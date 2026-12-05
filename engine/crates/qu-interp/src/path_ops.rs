@@ -40,6 +40,8 @@ pub fn call(f: &str, args: &[Value], _style: &[(String, Value)]) -> R<Value> {
         "path_normalize" => path_normalize(args),
         "path_absolute" => path_absolute(args),
         "path_relative_to" => path_relative_to(args),
+        "path_is_absolute" => path_is_absolute(args),
+        "path_split_ext" => path_split_ext(args),
         other => e(format!("path: unknown function `{other}`")),
     }
 }
@@ -213,6 +215,37 @@ fn path_absolute(args: &[Value]) -> R<Value> {
     })?;
     let joined = path_join(&[Value::Str(cwd.display().to_string().into()), Value::Str(p.into())])?;
     path_normalize(&[joined])
+}
+
+/// `path_is_absolute(path)` -- whether `path` names a location from the root
+/// down: it starts with `/` or `\` (which includes a UNC `\server\share`),
+/// or with a drive and a separator (`C:/x`, `c:\x`). A bare drive (`C:`) or a
+/// drive-relative path (`C:x`) is NOT absolute -- it depends on the current
+/// directory of that drive. Pure string test, no disk access. Strict about its
+/// argument: a number or a list is an error, not the text "5".
+fn path_is_absolute(args: &[Value]) -> R<Value> {
+    let p = normalize_seps(&crate::str_arg(args, 0)?);
+    let b = p.as_bytes();
+    let abs = p.starts_with('/') || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/');
+    Ok(Value::Bool(abs))
+}
+
+/// `path_split_ext(path)` -- `(root, ext)` as a two-element list, where
+/// `root` is the path without the final extension and `ext` is that
+/// extension WITHOUT its dot, like `path_extension` (`""` when there is
+/// none; a leading dot on the file name, as in `.gitignore`, is not an
+/// extension). `root + "." + ext` is the (separator-normalized) path again
+/// whenever `ext` is not empty. Only the LAST extension is split off:
+/// `"a/b.tar.gz"` gives `("a/b.tar", "gz")`.
+fn path_split_ext(args: &[Value]) -> R<Value> {
+    let p = normalize_seps(&crate::str_arg(args, 0)?);
+    let name = p.rsplit('/').next().unwrap_or("");
+    let ext = split_ext(name).1;
+    let root = if ext.is_empty() { p.as_str() } else { &p[..p.len() - ext.len() - 1] };
+    Ok(Value::List(std::sync::Arc::new(vec![
+        Value::Str(root.to_string().into()),
+        Value::Str(ext.to_string().into()),
+    ])))
 }
 
 /// `path_relative_to(path, base)` — the relative path FROM `base` TO

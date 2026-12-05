@@ -346,6 +346,17 @@ entry and decide.
 | `list_dir`, `listdir`, `dir` | `list_dir(path, [pattern])` | The bare names inside `path` (a `Str`), sorted — `"a.qu"`, not `"tools/a.qu"`. Files **and** subdirectories both; filter them apart with `file_exists`/`dir_exists` per entry. `pattern` (an optional `Str`) keeps only the names matching a `*`/`?` wildcard, e.g. `"*.csv"`. `listdir` and `dir` are the same builtin under the names other languages and shells use. Returns a `List` of `Str`. |
 | `list_files`, `glob` | `list_files([dir], [pattern], [filter=], [contains=], [size=], [recursive=])` | Every **file** matching a whole-path wildcard, as full paths, sorted — never a directory, which is what makes the content and size filters mean something on every entry. `dir` is a directory to search and `pattern` a wildcard to match (`*` and `?` stay inside one path segment, `**` crosses them); a single argument is read as a pattern when it holds a wildcard and as a directory when it does not. `filter=` is the keyword spelling of the pattern; `contains=` keeps only files whose bytes hold that text; `size=` compares against the byte size (`">2MB"`, `"<=100KB"`, `"=0"`, with 1024-based units); `recursive=` searches subdirectories without writing `**` yourself. `glob` is the same search with no filters, under the name most other languages give it. Returns a `List` of `Str`, empty when nothing matched. |
 | `file_exists`, `dir_exists` | `file_exists(path)` / `dir_exists(path)` | Whether `path` (a `Str`) exists **and** is a regular file / a directory. A path that is not there at all is `false`, not an error — its absence is the answer you asked for. Returns a `Bool`. |
+| `exists` <br> *Added in v0.4.24* | `exists(path)` | Whether `path` (a `Str`, anything else is an error) exists as a file **or** a directory; a path that is not there is `false`. On Windows `/c/Users/me` and `/cygdrive/c/Users/me` are understood (see *Windows paths* below). Returns a `Bool`. `file_exists`/`dir_exists` ask for one kind only. |
+| `path_name` | `path_name(path)` | The last component of `path`, extension included: `path_name("a/b/c.txt")` is `"c.txt"`. Pure string work, no disk access; `\` and `/` both separate, results use `/`. |
+| `path_stem` | `path_stem(path)` | The last component without its extension: `"c"` for `a/b/c.txt`; a leading dot is not an extension (`.gitignore` stays whole). |
+| `path_extension` | `path_extension(path)` | The last extension without its dot: `"gz"` for `x.tar.gz`, `""` when there is none. |
+| `path_split_ext` <br> *Added in v0.4.24* | `path_split_ext(path)` | `(root, ext)` as a two-element `List`: the path without its last extension and that extension without its dot, so `path_split_ext("dir/c.tar.gz")` is `("dir/c.tar", "gz")`. No extension gives `ext = ""` and `root` unchanged. The Python name is `os.path.splitext`; here the dot is not part of `ext`, as in `path_extension`. |
+| `path_parent` | `path_parent(path)` | Everything before the last component (`"a/b"` for `a/b/c.txt`, `"/"` for `/etc`, `""` for a bare name). |
+| `path_join` | `path_join(a, b, ...)` | Joins with one `/` between pieces; a later absolute piece replaces everything before it, as `os.path.join` does. |
+| `path_normalize` | `path_normalize(path)` | Resolves `.` and `..` and repeated separators lexically (the disk is not consulted, so symlinks are not followed and the path need not exist). |
+| `path_absolute` | `path_absolute(path)` | `path` made absolute against the current directory and normalized. |
+| `path_relative_to` | `path_relative_to(path, base)` | The relative path from `base` to `path`, e.g. `../b/x.txt`; `.` for the same location. |
+| `path_is_absolute` <br> *Added in v0.4.24* | `path_is_absolute(path)` | Whether `path` (a `Str`, anything else is an error) names a location from its root: `/x`, `\x`, `\server\share` and `C:/x` are, while `x/y`, `C:` and `C:x` (the current directory of drive C) are not. Pure string test, no disk access. Returns a `Bool`. |
 | `mkdir` | `mkdir(path)` | Creates the directory `path` (a `Str`), **including any missing parents** — `mkdir -p`, not bare `mkdir`. Idempotent: a directory that already exists is success, not an error, because "make sure this exists" is what callers actually want. Returns `Nothing`. |
 | `make_file` | `make_file(path)` | Creates an empty file at `path` (a `Str`), **truncating it if it is already there** — the same promise `fopen(path, "w")` makes, so the two agree. Returns `Nothing`. |
 | `tmp_file` | `tmp_file()` | Takes no arguments. Creates a new empty file under the OS temp directory with a name nothing else will collide with (process id, nanosecond clock, and a counter — any one alone has a plausible collision window). Returns a `Str`: its path, not an open handle, so it composes with `fopen` like any other path. |
@@ -355,6 +366,42 @@ entry and decide.
 | `move_file` | `move_file(src, dst, [on_exists="error"])` | Moves `src` to `dst`, falling back to copy-then-remove-the-original when a plain rename fails (e.g. across drives) — the `on_exists` collision check happens first either way, so the fallback can never overwrite something the fast path would have refused. Same `on_exists` values and return convention as `rename_file`. |
 | `copy_file` | `copy_file(src, dst, [on_exists="error"])` | Copies `src` to `dst`, leaving the original in place. Same `on_exists` values and return convention as `rename_file`/`move_file`. |
 | `create_file` | `create_file(path, [on_exists="error"])` | `make_file` with a collision policy: `"error"` (default) refuses if `path` already exists, `"overwrite"` truncates it like `make_file` does unconditionally, `"skip"` does nothing and returns `false`. `make_file` itself is unchanged — this is the builtin for callers who need to say what should happen on collision, not a replacement for it. |
+
+### Windows paths: `/c/Users/me` works too *(Added in v0.4.24)*
+
+On Windows a path typed the way Git-Bash and Cygwin spell it is understood
+everywhere Qu touches a file (`read_all_text`, `write_text`, `savefig`,
+`read_csv`, `list_dir`, `glob`, `copy_file`, `mkdir`, `exists`, ...). The
+drive is one letter after a leading slash:
+
+```text
+you write                 Windows is asked for
+/c/Users/me/data.csv      C:/Users/me/data.csv
+/C/Users/me               C:/Users/me
+/cygdrive/c/Users/me      C:/Users/me
+//c/Users/me              C:/Users/me
+/c   or   /c/             C:/
+```
+
+Nothing else changes. `C:/x`, `C:\x`, relative paths and `\server\share`
+are used exactly as written; `/cx/y` is an ordinary folder called `cx`, not a
+drive; and on Linux and macOS no path is touched at all.
+
+The translation happens at the moment a path is handed to the operating
+system, never in the value your script holds: `p = "/c/Users/me"` then
+`print(p)` still shows `/c/Users/me`. A listing that comes back from the
+disk (`glob`, `list_files`) gives the paths the way Windows spells them,
+`C:\Users\me\...`.
+
+Two spellings are deliberately **not** translated:
+
+- `/tmp` (and `/usr`, `/home`, ...). In Git-Bash `/tmp` is a folder inside the
+  MSYS installation, in Cygwin another one, in WSL a Linux directory, and to
+  Windows itself it is `\tmp` on the current drive: four tools, four answers,
+  so any guess would quietly write the file somewhere you are not looking.
+  Use `getenv("TEMP")` or a relative path for scratch files.
+- `/mnt/c/...`. That is WSL's mount point; a Qu running inside WSL is the Linux
+  build, where `/mnt/c` is already real.
 
 ### File history
 
@@ -1750,7 +1797,7 @@ failure follows.
 | `save_all` | `save_all(path)` | Saves literally every current binding — every user variable plus Qu's own built-in constants (`pi`, `e`, `tau`, `none`, the `Qu*` escape-character constants, ...) — to `path` (string). Returns `Nothing`. There is no "scratch" filtering; use `save` with an explicit name list to save only specific variables. |
 | `save_sim` <br> *Added in v0.4.18* | `save_sim(path, sim)` | Writes the data of an interactive simulation (the dict `sim_data(s)` of the `sim` module, see [Interactive simulations](sim.md)) to `path` as a `.qusim` file: a versioned JSON (`{"qusim":1,"sim":{...}}`) holding title, parameters, controls, signal names, panel layout, scene shapes, the initial state and every recorded run. The dict is checked first (names unique and resolvable, array lengths, shape sizes, finite step); an inconsistent one is an error and no file is written. `NaN` and the infinities are stored as the strings `"NaN"`, `"inf"`, `"-inf"`; finite numbers survive a save/load cycle bit for bit. Functions cannot be saved. A script run with `qu run --sandbox` cannot write it. Returns nothing. |
 | `load_sim` <br> *Added in v0.4.18* | `load_sim(path)` | Reads a `.qusim` file back into the same dict `save_sim` was given. An unknown format version, an unknown or missing field, damaged JSON and an inconsistent file are each an error that names the path; nothing is loaded partially. The `sim` module's `sim_load` wraps it. Reading is allowed under `--sandbox`. |
-| `read_all_text` | `read_all_text(path)` | Reads `path` (string) in full. Returns the whole file's content as one string. For splitting it into lines, open a handle with `fopen` and loop over `read_line`; for a file that isn't text, read it as raw bytes instead — `read_bin(f, n)` on a handle opened in binary mode, or `read_array`/`mmap_read` for typed/binary data. |
+| `read_all_text` | `read_all_text(path, [encoding=], [errors=])` | Reads `path` (string) in full. Returns the whole file's content as one string. *Changed in v0.4.24:* a UTF-8 or UTF-16 byte-order mark at the start of the file is honoured and removed (the text starts after it), and bytes that are not valid text are an **error** that names the byte offset and what to try, where they used to turn into U+FFFD silently. `encoding=` (a plain string, *added in v0.4.24*) reads a specific encoding instead: `"utf-8"` (strict, a BOM is kept as U+FEFF), `"utf-8-sig"` (BOM removed if present), `"utf-16le"`, `"utf-16be"`, `"utf-16"` (needs a BOM) or `"latin-1"`. `errors="replace"` (*added in v0.4.24*) substitutes U+FFFD for undecodable input instead of failing. A non-string `path` is an error. Files with a UTF-32 BOM are refused.  To split it into lines use `splitlines(read_all_text(path))`; for a file too big to hold in memory open a handle with `fopen` and loop over `read_line`; for a file that isn't text, read it as raw bytes instead — `read_bin(f, n)` on a handle opened in binary mode, or `read_array`/`mmap_read` for typed/binary data. |
 | `read_values` | `read_values(f, type, n)` | Reads `n` (number, count) typed values from an already-open handle. `f` (file handle, opened readable, positioned wherever the caller left it) is the source. `type` (string, one of `f64`/`f32`/`i64`/`u64`/`i32`/`u32`/`i16`/`u16`/`i8`/`u8`/`byte`, with the aliases `double`, `float`, `int64`, `uint64`, `int32`, `uint32`, `int16`, `uint16` for the first eight respectively) is the element type. Returns a `Vec` of up to `n` numbers (fewer if the file runs out first). Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use `read_array` instead. |
 | `read_array` | `read_array(path, [type="f64"], [endian="little"])` | Reads a whole binary file as one typed array, without an explicit `fopen`. `path` (string) is the file. `type` (string, optional, default `"f64"`, same type names as `read_values`) is the element type. `endian` (string, optional, default `"little"`, or `"big"`) is the byte order. Returns a `Vec` of numbers — one per element in the file. Errors if the file's byte length isn't a whole multiple of the element width, rather than silently truncating a partial trailing element. |
 | `write_array` | `write_array(path, data, [type="f64"], [endian="little"])` | Writes a whole `Vec`/`Mat`/`Signal` (or a bare number/`bool`) to a binary file in one call, without an explicit `fopen` — the write-side counterpart `read_array` never had. `path` (string) is the destination, overwritten if it exists. `data` is the value to write; a `Mat` is flattened in its own column-major storage order (the same order `A -> (r, c)` fills), not row-major — reading it back with `read_array` and reshaping recovers the original matrix, since a flat binary file carries no shape of its own. `type`/`endian` as in `read_array`. Returns `Nothing`. |

@@ -65,6 +65,18 @@ pub const HINTS: &[Hint] = hints! {
     "rfftfreq" => ["rfft"] "build the `rfft` bin frequencies as `(0:floor(n/2)) * fs / n`";
     "concatenate" => ["hstack", "vstack"] "use `hstack(a, b)` or `vstack(a, b)`";
 
+    // ---- file paths (os.path / pathlib / MATLAB fileparts) ----
+    "basename" => ["path_name"] "use `path_name(p)`; `path_stem(p)` drops the extension too";
+    "dirname" => ["path_parent"] "use `path_parent(p)`";
+    "splitext" => ["path_split_ext"] "use `path_split_ext(p)`, which returns `(root, ext)`; the extension has no leading dot";
+    "isabs" => ["path_is_absolute"] "use `path_is_absolute(p)`";
+    "is_absolute" => ["path_is_absolute"] "use `path_is_absolute(p)`";
+    "abspath" => ["path_absolute"] "use `path_absolute(p)`";
+    "normpath" => ["path_normalize"] "use `path_normalize(p)`";
+    "normalize_path" => ["path_normalize"] "use `path_normalize(p)`";
+    "relpath" => ["path_relative_to"] "use `path_relative_to(p, base)`";
+    "fileparts" => ["path_parent", "path_stem", "path_extension"] "use `path_parent(p)`, `path_stem(p)` and `path_extension(p)`, or `path_split_ext(p)`";
+
     "analyze" => ["signal_summary"] "use `signal_summary(x, fs)` for a one-call description of a signal";
     "clean" => ["denoise"] "use `denoise(x, [method=\"savgol\"])` to remove noise";
 

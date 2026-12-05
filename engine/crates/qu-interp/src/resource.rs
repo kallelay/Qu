@@ -63,7 +63,7 @@ pub fn current_rss_bytes() -> Option<u64> {
 
 #[cfg(all(unix, target_os = "linux"))]
 pub fn current_rss_bytes() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let status = crate::qfs::read_to_string("/proc/self/status").ok()?;
     for line in status.lines() {
         if let Some(rest) = line.strip_prefix("VmRSS:") {
             let kb_str = rest.trim().trim_end_matches("kB").trim();

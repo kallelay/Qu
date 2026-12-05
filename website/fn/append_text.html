@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>append_text — Qu function reference</title>
-<meta name="description" content="append_text(path, s) / append_all(path, s) in the Qu programming language. path / s are Str s. Appends s to the end of the file at path, creating it if…">
+<meta name="description" content="append_text(path, s, [encoding=], [errors=]) / append_all(path, s,...) in the Qu programming language. path / s are Str s. Appends s to the end of the file…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/append_text.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="append_text — Qu function reference">
-<meta property="og:description" content="append_text(path, s) / append_all(path, s) in the Qu programming language. path / s are Str s. Appends s to the end of the file at path, creating it if…">
+<meta property="og:description" content="append_text(path, s, [encoding=], [errors=]) / append_all(path, s,...) in the Qu programming language. path / s are Str s. Appends s to the end of the file…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/append_text.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="append_text — Qu function reference">
-<meta name="twitter:description" content="append_text(path, s) / append_all(path, s) in the Qu programming language. path / s are Str s. Appends s to the end of the file at path, creating it if…">
+<meta name="twitter:description" content="append_text(path, s, [encoding=], [errors=]) / append_all(path, s,...) in the Qu programming language. path / s are Str s. Appends s to the end of the file…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"append_text","item":"https://qu.kallelay.com/fn/append_text.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"append_text","description":"append_text(path, s) / append_all(path, s) in the Qu programming language. path / s are Str s. Appends s to the end of the file at path, creating it if…","url":"https://qu.kallelay.com/fn/append_text.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"append_text","description":"append_text(path, s, [encoding=], [errors=]) / append_all(path, s,...) in the Qu programming language. path / s are Str s. Appends s to the end of the file…","url":"https://qu.kallelay.com/fn/append_text.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,18 @@
 <h1>append_text</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/collections-strings.html">Collections & strings</a></p>
-<pre class="fnsig">result = <code>append_text(path, s)</code> / <code>append_all(path, s)</code></pre>
-<p class="fnnote">Input: path, s &middot; Output: result</p>
+<pre class="fnsig">result = <code>append_text(path, s, [encoding=], [errors=])</code> / <code>append_all(path, s, ...)</code></pre>
+<p class="fnnote">Input: path, s, encoding, errors &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>path</code>/<code>s</code> are <code>Str</code>s. Appends <code>s</code> to the end of the file at <code>path</code>, creating it if absent. <code>write_text</code> replaces the whole file instead. <code>append_all</code> is the same builtin under the name that pairs with <code>read_all_text</code> — whole file in, whole string out, no handle in either direction — and both spellings stay, since <code>append_text</code> is already in scripts.</p>
+<p><code>path</code>/<code>s</code> are <code>Str</code>s. Appends <code>s</code> to the end of the file at <code>path</code>, creating it if absent. <code>encoding=</code> and <code>errors=</code> (*added in v0.4.24*) are those of <code>write_text</code>; a byte-order mark (<code>"utf-8-sig"</code>, <code>"utf-16"</code>) is written only when the append starts a new or empty file, so repeated appends never put a BOM in the middle. <code>write_text</code> replaces the whole file instead. <code>append_all</code> is the same builtin under the name that pairs with <code>read_all_text</code> — whole file in, whole string out, no handle in either direction — and both spellings stay, since <code>append_text</code> is already in scripts.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = append_text(path, s) / append_all(path, s)</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">Str</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = append_text(path, s, [encoding=], [errors=]) / append_all(path, s, ...)</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">Str</span><span class="iodesc"><code>path</code>/<code>s</code> are <code>Str</code>s.</span></div>
+<div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc">as for <code>path</code> above</span></div>
+<div class="ioitem"><code>encoding</code> <span class="iotype">optional</span><span class="iodesc"><code>encoding=</code> and <code>errors=</code> (*added in v0.4.24*) are those of <code>write_text</code>.</span></div>
+<div class="ioitem"><code>errors</code> <span class="iotype">optional</span><span class="iodesc">as for <code>encoding</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
 </td><td>Returns a <code>number</code>: the bytes written.</td></tr>
 </table></div>
@@ -105,7 +107,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.23 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.24 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -41,6 +41,7 @@ pub const WRITERS: &[(&str, usize)] = &[
     ("write_all", 0),
     ("append_text", 0),
     ("append_all", 0),
+    ("write_atomic", 0),
     ("write_csv", 1),
     ("save", 0),
     ("save_all", 0),
@@ -127,7 +128,8 @@ fn versions_dir(path: &Path) -> Option<PathBuf> {
 /// folder has nothing to keep and is `Ok(None)`; `Ok(Some(msg))` is a
 /// one-off note (a file too large to version) for the caller to print.
 pub fn snapshot(path: &str) -> std::io::Result<Option<String>> {
-    let p = Path::new(path);
+    let p_buf = crate::qfs::path(path);
+    let p = p_buf.as_path();
     if !p.is_file() || p.components().any(|c| c.as_os_str() == HISTORY_DIR) {
         return Ok(None);
     }
@@ -140,7 +142,7 @@ pub fn snapshot(path: &str) -> std::io::Result<Option<String>> {
         )));
     }
     let Some(dir) = versions_dir(p) else { return Ok(None) };
-    std::fs::create_dir_all(&dir)?;
+    crate::qfs::create_dir_all(&dir)?;
     // Nanoseconds, bumped past any name already there: two writes in the
     // same clock tick must not overwrite each other's snapshot (Studio's
     // own store learnt this from a test that counted survivors).
@@ -151,7 +153,7 @@ pub fn snapshot(path: &str) -> std::io::Result<Option<String>> {
     while dir.join(format!("{stamp}.qu")).exists() {
         stamp += 1;
     }
-    std::fs::copy(p, dir.join(format!("{stamp}.qu")))?;
+    crate::qfs::copy(p, dir.join(format!("{stamp}.qu")))?;
     prune(&dir)?;
     Ok(None)
 }
@@ -161,7 +163,7 @@ fn prune(dir: &Path) -> std::io::Result<()> {
     if v.len() > MAX_VERSIONS {
         v.sort_by_key(|(n, _)| *n);
         for (_, stale) in &v[..v.len() - MAX_VERSIONS] {
-            let _ = std::fs::remove_file(stale);
+            let _ = crate::qfs::remove_file(stale);
         }
     }
     Ok(())
@@ -173,7 +175,7 @@ fn list(dir: &Path) -> std::io::Result<Vec<(u64, PathBuf)>> {
     if !dir.is_dir() {
         return Ok(out);
     }
-    for entry in std::fs::read_dir(dir)? {
+    for entry in crate::qfs::read_dir(dir)? {
         let entry = entry?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
@@ -186,7 +188,7 @@ fn list(dir: &Path) -> std::io::Result<Vec<(u64, PathBuf)>> {
 
 /// Newest first.
 fn versions_of(path: &str) -> R<Vec<(u64, PathBuf)>> {
-    let Some(dir) = versions_dir(Path::new(path)) else { return Ok(Vec::new()) };
+    let Some(dir) = versions_dir(&crate::qfs::path(path)) else { return Ok(Vec::new()) };
     let mut v = list(&dir).map_err(|err| EvalError { msg: format!("file_history: cannot read `{}`: {err}", dir.display()) })?;
     v.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
     Ok(v)
@@ -254,7 +256,7 @@ pub fn call(f: &str, args: &[Value], enabled: &mut bool) -> R<Value> {
             let path = text_arg(args, 0)?;
             let which = args.get(1).ok_or_else(|| EvalError { msg: "read_version(path, version) needs a version".into() })?;
             let snap = pick(f, &path, which)?;
-            let bytes = std::fs::read(&snap).map_err(|err| EvalError { msg: format!("read_version: {err}") })?;
+            let bytes = crate::qfs::read(&snap).map_err(|err| EvalError { msg: format!("read_version: {err}") })?;
             Ok(Value::Str(String::from_utf8_lossy(&bytes).into_owned().into()))
         }
         "restore_version" => {
@@ -263,10 +265,10 @@ pub fn call(f: &str, args: &[Value], enabled: &mut bool) -> R<Value> {
             let snap = pick(f, &path, which)?;
             // Read before snapshotting: version 1 is about to stop being
             // the newest, and its file must not be pruned under us.
-            let bytes = std::fs::read(&snap).map_err(|err| EvalError { msg: format!("restore_version: {err}") })?;
+            let bytes = crate::qfs::read(&snap).map_err(|err| EvalError { msg: format!("restore_version: {err}") })?;
             // Always undoable, history on or not.
             snapshot(&path).map_err(|err| EvalError { msg: format!("restore_version: could not keep the current version: {err}") })?;
-            std::fs::write(&path, bytes).map_err(|err| EvalError { msg: format!("restore_version: could not write `{path}`: {err}") })?;
+            crate::qfs::write(&path, bytes).map_err(|err| EvalError { msg: format!("restore_version: could not write `{path}`: {err}") })?;
             Ok(Value::Nothing)
         }
         _ => {

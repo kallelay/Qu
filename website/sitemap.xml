@@ -539,6 +539,7 @@
   <url><loc>https://qu.kallelay.com/fn/estimate_frequency.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/evaluate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/exec.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/exists.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/exit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/exp.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/exp2.html</loc></url>
@@ -1063,11 +1064,13 @@
   <url><loc>https://qu.kallelay.com/fn/particle_filter_init.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_absolute.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_extension.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/path_is_absolute.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_join.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_name.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_normalize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_parent.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_relative_to.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/path_split_ext.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_stem.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pause.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pca.html</loc></url>
@@ -1512,6 +1515,7 @@
   <url><loc>https://qu.kallelay.com/fn/splineplot.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/split.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/split_time.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/splitlines.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sprintf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sqrt.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sqrtm.html</loc></url>
@@ -1691,6 +1695,7 @@
   <url><loc>https://qu.kallelay.com/fn/wrap.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_array.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/write_atomic.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_bin.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_bit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_byte.html</loc></url>

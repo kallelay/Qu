@@ -60,7 +60,7 @@ fn load(args: &[Value]) -> R<Value> {
     // SAFETY: loading runs the library's initialisers. That is the whole
     // point of the builtin and is documented as unsafe at the top of this
     // module; the sandbox refuses it.
-    let lib = unsafe { libloading::Library::new(&*path) }
+    let lib = unsafe { libloading::Library::new(&*crate::qfs::normalize_os_path(&path)) }
         .map_err(|err| EvalError { msg: format!("load_library: could not load `{path}`: {err}") })?;
     let mut libs = LIBRARIES.lock().unwrap();
     libs.push(Arc::new(lib));
