@@ -204,6 +204,7 @@ mod matfun_ops;
 mod ml_extra;
 mod ml_prep;
 mod name_hints;
+mod algo_ops;
 mod num_ops;
 mod numerics4_ops;
 mod sig_ops;
@@ -4251,6 +4252,12 @@ pub struct Interp {
     /// the same place in the source but capturing different values stay
     /// separate callables.
     lambda_seq: usize,
+    /// Functions made by `compose`/`partial`/`memoize` (algo_ops.rs): they have
+    /// no source body, so they are answered before dispatch like `lambdas`.
+    native_fns: FastMap<String, algo_ops::NativeFn>,
+    /// Default result-count limit of the combinatorics builtins
+    /// (`combinatorics_limit(n)`); a per-call `max=` overrides it.
+    comb_limit: u128,
     /// Files already brought in by `import`, canonicalised. A file runs
     /// once per session -- see `exec_import`.
     imported: std::collections::HashSet<String>,
@@ -6653,6 +6660,8 @@ impl Interp {
             methods: FastMap::default(),
             lambdas: FastMap::default(),
             lambda_seq: 0,
+            native_fns: FastMap::default(),
+            comb_limit: algo_ops::DEFAULT_LIMIT,
             dispatch_cache: FastMap::default(),
             enums: HashMap::new(),
             compiled_funcs: FastMap::default(),
@@ -14765,7 +14774,9 @@ impl Interp {
     /// exist under this name," not which overload would actually be
     /// picked for particular arguments.
     fn has_user_fn(&self, name: &str) -> bool {
-        self.methods.get(name).is_some_and(|v| !v.is_empty()) || self.lambdas.contains_key(name)
+        self.methods.get(name).is_some_and(|v| !v.is_empty())
+            || self.lambdas.contains_key(name)
+            || self.native_fns.contains_key(name)
     }
 
     /// Give a function value a name that `has_user_fn`/`apply` can resolve,
@@ -16907,6 +16918,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             let lam = Arc::clone(lam);
             reject_named_args_for_user_fn(f, &style)?;
             return self.run_lambda(&lam, argv);
+        }
+        if self.native_fns.contains_key(f) {
+            reject_named_args_for_user_fn(f, &style)?;
+            return algo_ops::run_native(self, f, argv);
         }
         match self.resolve_method(f, &argv) {
             Some(Ok(entry)) => {
@@ -36202,6 +36217,7 @@ self.eval_grad(loss, wrt)
             f if interp_ops::NAMES.contains(&f) => interp_ops::call(f, &args, &style),
             f if trace_ops::NAMES.contains(&f) => trace_ops::call(f, &args, &style),
             f if num_ops::NAMES.contains(&f) => num_ops::call(f, &args),
+            f if algo_ops::NAMES.contains(&f) => algo_ops::call(self, f, &args, &style),
             // learning_curve is below, next to cross_val; the other ML / data-prep
             // builtins (silhouette, one_hot, fillna, impute, sortperm, ...) are
             // pure functions -- see `ml_prep.rs`.
@@ -48242,13 +48258,13 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "binopdf", "binornd", "binostat", "bitand", "bitcmp", "bitor", "bitshift", "bitxor", "blackman",
     "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
     "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
-    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "bytes_read", "bytes_write", "calibrate", "capacitor",
-    "capitalize", "capture", "care", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
+    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "capacitor",
+    "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
     "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
     "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
-    "coherence", "colorbar", "colormap", "cols", "compare", "compile", "complex", "cond",
+    "coherence", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
     "conv2d", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
@@ -48277,7 +48293,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "filter_info", "filter_init", "filter_next", "filtfilt", "find", "find_clipping", "find_edges",
     "find_hex", "find_missing", "find_outliers", "find_peaks", "find_pulses", "find_trigger",
     "find_zero_crossings", "findpeaks", "finv", "fir1", "firls", "firpm", "first", "fit",
-    "fit_scaler", "fix", "flatten", "flip", "fliplr", "flipud", "floor", "fminbnd", "fold", "fontfamily",
+    "fit_scaler", "fix", "flat_map", "flatten", "flip", "fliplr", "flipud", "floor", "fminbnd", "fold", "fontfamily",
     "fontsize", "fopen", "foreground_mask", "format", "forward", "fpdf", "freqz", "frnd", "fsolve",
     "fstat",
     "fuzzy_pid_init", "fvtool", "fzero", "gain", "gamcdf", "gamfit", "gaminv", "gamma", "gammainc",
@@ -48322,27 +48338,27 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "make_file",
     "map", "markers", "markov_chain", "matlab_exec", "matmul", "max", "maximum", "maxpool2d",
     "md2html", "mean", "mean_shift", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
-    "mel_spectrogram", "mem_usage", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
+    "mel_spectrogram", "mem_usage", "memoize", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
     "minutely_profile", "mirror", "mismatch_loss", "mkdir", "mlp_classifier", "mm", "mmap_len",
     "mmap_open", "mmap_read", "mod", "mode", "modified_at", "monte_carlo", "monthly_profile",
     "move", "move_file", "mse", "mtimes", "mul", "multi_head_attention", "multi_otsu", "multisine",
     "multithreshold", "mutex", "mutex_add", "mutex_get", "mutex_set", "mutex_update",
-    "mutual_info_classif", "mvnpdf", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
+    "mutual_info_classif", "mvnpdf", "n_permutations", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
     "nbinfit", "nbininv", "nbinpdf", "nbinrnd", "nbinstat", "nbytes", "nchoosek", "ncol",
     "neighbors", "nesterov_sgd", "newton", "nmf", "nnls", "nnz", "nor", "norm", "normal",
     "normalize", "normcdf", "normfit", "norminv", "normpdf", "normrnd", "normstat", "notch", "now",
     "nrow", "null", "numel", "nyquist", "ode23", "ode45", "ode_stiff", "ols_model", "one_hot", "ones",
     "ones_like", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
     "overshoot", "pack", "pad_bytes", "pad_left", "pad_right", "palette", "panel", "parallel",
-    "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "particle_filter",
+    "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "partial", "particle_filter",
     "particle_filter_init", "path_absolute", "path_extension", "path_join", "path_name",
     "path_normalize", "path_parent", "path_relative_to", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
-    "permutation_importance", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
+    "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
-    "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "pow", "pow2db", "pr_curve",
+    "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "pow", "pow2db", "powerset", "pr_curve",
     "preciseTimer", "precision", "predict", "primes", "print", "printf", "printtex", "process",
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
     "process_read_stderr", "process_spawn", "process_wait", "processor", "prod", "profile_end",

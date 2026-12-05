@@ -43,7 +43,7 @@
                 'frame hold collect method signal spectrum cases otherwise unit repeat ' +
                 'loop elsewhere optional pure elemental swap fit use inline project ' +
                 'parallel restore every after spawn async await run simd sketch window ' +
-                'circuit compose distributed schedule stencil flag mesh scene3d set ' +
+                'circuit distributed schedule stencil flag mesh scene3d set ' +
                 'simulate view watch base class compile finetune implements inherits ' +
                 'interface override property tune vectorize node reserve release',
             type:

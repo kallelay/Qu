@@ -264,7 +264,7 @@ const QU_LANGUAGE_CONFIG = {
     'otherwise', 'unit', 'unsafe', 'repeat', 'loop', 'elsewhere', 'optional', 'pure',
     'elemental', 'swap', 'fit', 'use', 'inline', 'project', 'parallel',
     'restore', 'every', 'after', 'spawn', 'async', 'await', 'run', 'simd',
-    'sketch', 'window', 'circuit', 'compose', 'distributed', 'schedule',
+    'sketch', 'window', 'circuit', 'distributed', 'schedule',
     'stencil', 'flag', 'mesh', 'scene3d', 'set', 'simulate', 'view', 'watch',
     'base', 'class', 'compile', 'finetune', 'implements', 'inherits',
     'interface', 'override', 'property', 'tune', 'vectorize', 'node',

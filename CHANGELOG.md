@@ -10,6 +10,18 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.23]
+
+Combinatorics and functional basics, in the flat builtin namespace.
+
+### Added
+
+- **`permutations(xs, [k])`, `combinations(xs, k)`, `powerset(xs)`, `cartesian(a, b, ...)`**: every ordering, subset, subset-of-any-size and product, as a list of rows in lexicographic order of input position. Elements are told apart by position, not value (`permutations([1, 1])` has two results). A numeric vector gives vector rows; anything else gives list rows with the elements untouched. `k > length(xs)` is an error, as in `nchoosek`. Options: `first=n` (only the first `n` results, instant even when the whole answer is huge) and `max=` (raise the explosion guard). A result over 10 million rows is refused before anything is generated, with the count in the message. (*Added in v0.4.23*)
+- **`n_permutations(n, [k])`** counts ordered selections exactly (error above `2^53`, like `nchoosek`), and **`combinatorics_limit([n])`** reads or sets the script-level default for the guard (returns the previous value). (*Added in v0.4.23*)
+- **`flat_map(xs, f)`**: map then concatenate one level; a function result that is not a list or vector is an error naming the element. (*Added in v0.4.23*)
+- **`compose(f, g, ...)`** (right to left, as in maths), **`partial(f, a, ...)`** and **`memoize(f)`** return function values that work anywhere a function is accepted, and take lambdas, user functions and builtin names alike. `cache_info(g)` and `cache_clear(g)` inspect and reset a memoized function. `product` is unchanged. (*Added in v0.4.23*)
+- Demo: `catalog/qu_combinatorics.qu`.
+
 ## [0.4.22]
 
 Broadcasting a plain vector against a matrix now follows MATLAB and NumPy. Changes numbers on purpose; the warning says so.
@@ -20,7 +32,7 @@ Broadcasting a plain vector against a matrix now follows MATLAB and NumPy. Chang
 - Changed: **a failed elementwise broadcast against a plain vector explains itself.** `[1,2,3;4,5,6] + [1,2,3,4]` still reports `shapes (2x3) and (4x1) do not broadcast`, and now adds that a plain vector is read as a row (so it needs 3 elements here) and that `[a, b].T` is the column spelling. (*Changed in v0.4.22*)
 - Unchanged, now pinned by tests: matrix products and solves (`A * v`, `A \ b`, `solve`, `lstsq`) read a plain vector as a column; scalars; explicit `(n,1)`/`(1,n)` matrices (`[a,b].T` is a column; `(N,1) + (1,M)` expands to `(N,M)`).
 - Docs: the language reference (§9, §14) and Book 1 no longer say a plain vector "defaults to a column" at a matrix boundary, and no longer call the literal `[1; 2; 3]` a column vector: it is a plain vector, exactly like `[1, 2, 3]`; a column is `[1, 2, 3].T` or `u as vector(3, 1)`.
-- Catalog and examples: `qu_battery_sim`, `qu_crest_reduction`, `qu_multisine_clean`, `qu_multisine_optimizer_app` and the four `private/qu_crest_*.qu` scripts now declare their phase/frequency vector `as vector(K, 1)`, as the other multisine scripts already did. Their output is unchanged; without it they would have warned. `benchmarks/perf-0.4.9/bench.qu`'s `M + r + cc` used `randn(1, n)` and `randn(n, 1)`, which are both plain vectors (only `zeros`/`ones` keep a `(n,1)` shape), so its "row plus column" was two columns before and two rows now; `cc` is now `randn(2000, 1).T`, a real column.
+- Catalog and examples: scripts that built a phase or frequency vector now declare it `as vector(K, 1)`, as the others already did. Their output is unchanged; without it they would have warned. `benchmarks/perf-0.4.9/bench.qu`'s `M + r + cc` used `randn(1, n)` and `randn(n, 1)`, which are both plain vectors (only `zeros`/`ones` keep a `(n,1)` shape), so its "row plus column" was two columns before and two rows now; `cc` is now `randn(2000, 1).T`, a real column.
 
 ## [0.4.21] - 2026-12-05
 

@@ -108,6 +108,7 @@ const META: Record<string, Meta> = {
   qu_gridworld_rl: { title: 'Reinforcement learning', category: 'Machine learning' },
   qu_pca_projection: { title: 'PCA projection', category: 'Machine learning' },
   qu_curve_fit: { title: 'Curve fitting', category: 'Machine learning' },
+  qu_combinatorics: { title: 'Combinatorics: orderings, subsets, knapsack', category: 'Math & linear algebra' },
   qu_ar_model_forecast: { title: 'AR model forecast', category: 'Machine learning' },
 
   qu_kalman_tracking: { title: 'Kalman tracking', category: 'Statistics & estimation' },

@@ -58,7 +58,7 @@ pub(crate) fn callable_arg(interp: &Interp, args: &[Value], idx: usize, who: &st
 /// a function that exists. That is what keeps `map(names, "upper")`
 /// (a list of strings and a builtin's name) from being read as a
 /// collection of one string mapped over a list.
-fn is_callable_arg(interp: &Interp, v: Option<&Value>) -> bool {
+pub(crate) fn is_callable_arg(interp: &Interp, v: Option<&Value>) -> bool {
     match v {
         Some(Value::Func(_)) => true,
         Some(Value::Str(s)) => interp.has_user_fn(s),

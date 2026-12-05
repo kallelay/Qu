@@ -272,11 +272,14 @@
   <url><loc>https://qu.kallelay.com/fn/bwlabel.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bytes_read.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bytes_write.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cache_clear.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cache_info.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/calibrate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/capacitor.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/capitalize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/capture.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/care.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cartesian.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/casefold.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cast.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cat.html</loc></url>
@@ -327,9 +330,12 @@
   <url><loc>https://qu.kallelay.com/fn/colorbar.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/colormap.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cols.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/combinations.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/combinatorics_limit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/compare.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/compile.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/complex.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/compose.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cond.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/conformal.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/confusion_matrix.html</loc></url>
@@ -600,6 +606,7 @@
   <url><loc>https://qu.kallelay.com/fn/fit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/fit_scaler.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/fix.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/flat_map.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/flatten.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/flip.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/fliplr.html</loc></url>
@@ -951,6 +958,7 @@
   <url><loc>https://qu.kallelay.com/fn/median_filter.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/mel_spectrogram.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/mem_usage.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/memoize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/meshgrid.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/metadata.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/mid.html</loc></url>
@@ -987,6 +995,7 @@
   <url><loc>https://qu.kallelay.com/fn/mutex_update.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/mutual_info_classif.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/mvnpdf.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/n_permutations.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nadam.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/naive_bayes_model.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nand.html</loc></url>
@@ -1049,6 +1058,7 @@
   <url><loc>https://qu.kallelay.com/fn/parse_csv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/parse_json.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/parse_xml.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/partial.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/particle_filter.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/particle_filter_init.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/path_absolute.html</loc></url>
@@ -1125,6 +1135,7 @@
   <url><loc>https://qu.kallelay.com/fn/periodic_profile.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/periodogram.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/permutation_importance.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/permutations.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/phase.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/phase_delay.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pid_init.html</loc></url>
@@ -1159,6 +1170,7 @@
   <url><loc>https://qu.kallelay.com/fn/pos_of.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pow.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pow2db.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/powerset.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pptx.add_chart.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pptx.add_image.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pptx.add_nyquist_chart.html</loc></url>
