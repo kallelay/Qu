@@ -77,8 +77,8 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = ones(n) / ones(r, c)</code></td><td><div class="ioitem"><code>n</code> <span class="iotype">vector or matrix</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec or Mat</span></div>
-</td><td>Returns a length-<code>n</code> <code>Vec</code> for <code>ones(n)</code>, or an <code>r×c</code> <code>Mat</code> for <code>ones(r, c)</code>.</td></tr>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec, Mat, matrix, or vector</span></div>
+</td><td>Returns a length-<code>n</code> <code>Vec</code> for <code>ones(n)</code>, or an <code>r×c</code> <code>Mat</code> for <code>ones(r, c)</code>. <strong>N-d arrays are an error (v0.4.21):</strong> <code>zeros(2, 3, 4)</code> or <code>zeros([2, 3, 4])</code> used to return a 2x3 matrix, silently dropping the third size; Qu has vectors and 2-D matrices only, so more than two sizes now stops with "N-d arrays are not supported". Keep a list of matrices for a stack.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -160,7 +160,7 @@ y = <span class="f">sin</span>(x / <span class="n">2</span>)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -151,7 +151,9 @@ trained = net.<span class="f">fit</span>(Xc, Y, <span class="a">epochs</span>=<s
 acc = <span class="f">accuracy</span>(trained, Xc, Y, n)
 <span class="f">print</span>(<span class="s">"training accuracy = {acc:.4f}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
+<div class="out"><span class="lbl">output</span><pre>warning: function `one_hot` replaces the builtin `one_hot`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning one_hot` before it if the override is deliberate
+warning: function `accuracy` replaces the builtin `accuracy`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning accuracy` before it if the override is deliberate
+training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
 <h2>How it works</h2>
 <p>Index of the extremum WITHIN the row or column, which is what "argmax along an axis" means everywhere else -- <code>on_invalid="ignore"</code> must still land on a position in the ORIGINAL row/column, not a filtered one, same reasoning as <code>arg_extremum_on_invalid</code>'s flat-array version. <code>propagate</code> (the default) is untouched from before this feature existed, including its pre-existing quirk: unlike the flat <code>arg_extremum</code>, this inline per-axis scan does NOT skip a leading NaN, so a NaN at the start of a row/column can pin the result to index 0 -- that is "exactly today's behavior", which is what <code>propagate</code> promises to preserve.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -168,7 +170,7 @@ acc = <span class="f">accuracy</span>(trained, Xc, Y, n)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

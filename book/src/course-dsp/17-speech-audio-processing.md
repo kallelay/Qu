@@ -28,7 +28,7 @@ n = 0 to N - 1
 t = n / Fs
 x1 = sin(2*pi*300*t[0:999])
 x2 = sin(2*pi*900*t[1000:1999])
-x = cat(1, x1, x2)
+x = cat(2, x1, x2)
 
 X = rfft(x)
 mag = abs(X)

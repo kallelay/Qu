@@ -47,6 +47,8 @@ H = 10.0
 GRID = 12
 lattice = randn(GRID * GRID, seed = SEED)
 
+# `smooth` is also a builtin: this script means to replace it, so say so.
+ignore warning smooth
 function smooth(t)
     # The smoothstep polynomial. Linear interpolation between lattice
     # points leaves visible creases along the grid lines; this has zero

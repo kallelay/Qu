@@ -99,7 +99,8 @@ chans = [<span class="f">channel</span>(<span class="n">0</span>), <span class="
 beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c"># c=343, method="nearest" by default</span>
 <span class="f">print</span>(<span class="s">"beamformed {beam.len} samples at {fs} Hz"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>beamformed 4800 samples at 48000 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
+<div class="out"><span class="lbl">output</span><pre>warning: function `channel` replaces the builtin `channel`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning channel` before it if the override is deliberate
+beamformed 4800 samples at 48000 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>
 <p><code>steer_delays(positions, angle_degrees, [c=343])</code> (§ signal builtins, v0.3.0) — the geometry half of delay-and-sum, on its own: the per-element delays <code>x_m * sin(theta) / c</code> that steer an array towards <code>theta</code>. Returned as a plain <code>Vec</code> (seconds) so it composes directly with the EXISTING <code>interpolate_at(sig, t + delay, method)</code> — that hand-rolled spelling is what <code>beamform</code> below was factored out of, and it stays a first-class way to do it when the caller wants a non-uniform per-channel treatment (different methods, per-channel weights/shading, a subset of elements) that a single <code>beamform</code> call cannot express.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -114,7 +115,7 @@ beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c">#
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

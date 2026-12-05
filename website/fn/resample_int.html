@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>resample_int — Qu function reference</title>
-<meta name="description" content="resample_int(x, L, M, [order=60], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers ≥ 1, the interpolation and…">
+<meta name="description" content="resample_int(x, L, M, [order=], [window=], [fir=], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers &gt;= 1, the…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/resample_int.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="resample_int — Qu function reference">
-<meta property="og:description" content="resample_int(x, L, M, [order=60], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers ≥ 1, the interpolation and…">
+<meta property="og:description" content="resample_int(x, L, M, [order=], [window=], [fir=], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers &gt;= 1, the…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/resample_int.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="resample_int — Qu function reference">
-<meta name="twitter:description" content="resample_int(x, L, M, [order=60], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers ≥ 1, the interpolation and…">
+<meta name="twitter:description" content="resample_int(x, L, M, [order=], [window=], [fir=], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers &gt;= 1, the…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"resample_int","item":"https://qu.kallelay.com/fn/resample_int.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"resample_int","description":"resample_int(x, L, M, [order=60], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers ≥ 1, the interpolation and…","url":"https://qu.kallelay.com/fn/resample_int.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"resample_int","description":"resample_int(x, L, M, [order=], [window=], [fir=], [fs=]) in the Qu programming language. x: a length-N vector or Signal; L, M: whole numbers >= 1, the…","url":"https://qu.kallelay.com/fn/resample_int.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,21 +68,23 @@
 <h1>resample_int</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/signal-processing.html">Signal processing</a></p>
-<pre class="fnsig">result = <code>resample_int(x, L, M, [order=60], [fs=])</code></pre>
-<p class="fnnote">Input: x, L, M, order, fs &middot; Output: result</p>
+<pre class="fnsig">result = <code>resample_int(x, L, M, [order=], [window=], [fir=], [fs=])</code></pre>
+<p class="fnnote">Input: x, L, M, order, window, fir, fs &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>x</code>: a length-N vector or <code>Signal</code>; <code>L</code>, <code>M</code>: whole numbers ≥ 1, the interpolation and decimation factors; <code>order</code> (optional, even, default 60); <code>fs</code> (optional), as for <code>upsample</code>. Rational rate change by <code>L/M</code> in a single pass: zero-stuff by <code>L</code>, filter <strong>once</strong>, decimate by <code>M</code>.</p>
+<p><code>x</code>: a length-N vector or <code>Signal</code>; <code>L</code>, <code>M</code>: whole numbers &gt;= 1, the interpolation and decimation factors (reduced by their gcd first, so <code>441, 480</code> and <code>147, 160</code> are the same conversion); <code>order</code> (optional, even): the FIR order at the *upsampled* rate (taps = order + 1); by default the filter is sized from the conversion ratio, half-length <code>10*max(L, M)</code> (what <code>scipy.signal.resample_poly</code> does), so large ratios such as 147/160 get a long enough filter; <code>window</code> (optional): <code>"kaiser"</code> (default, beta 5), <code>"hamming"</code>, <code>"hann"</code> or <code>"blackman"</code>; <code>fir</code> (optional): your own lowpass as a vector of taps (odd length, unity DC gain, designed at the upsampled rate with its cutoff at <code>1/max(L, M)</code> of that Nyquist), used as given apart from the interpolation gain <code>L</code> -- <code>fir=</code> cannot be combined with <code>order=</code>; <code>fs</code> (optional): the input sample rate, defaulting to the <code>Signal</code>'s own <code>Fs</code> or 1.0 for a plain vector. Rational rate change by <code>L/M</code> in a single pass with one shared filter (cutoff <code>1/max(L, M)</code> of the intermediate Nyquist, gain <code>L</code>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = resample_int(x, L, M, [order=60], [fs=])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector or Signal</span><span class="iodesc"><code>x</code>: a length-N vector or <code>Signal</code>.</span></div>
-<div class="ioitem"><code>L</code> <span class="iotype">number</span><span class="iodesc"><code>L</code>, <code>M</code>: whole numbers ≥ 1, the interpolation and decimation factors.</span></div>
+<tr><td class="iocode"><code>result = resample_int(x, L, M, [order=], [window=], [fir=], [fs=])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector or Signal</span><span class="iodesc"><code>x</code>: a length-N vector or <code>Signal</code>.</span></div>
+<div class="ioitem"><code>L</code> <span class="iotype">number</span><span class="iodesc"><code>L</code>, <code>M</code>: whole numbers &gt;= 1, the interpolation and decimation factors (reduced by their gcd first, so <code>441, 480</code> and <code>147, 160</code> are the same conversion).</span></div>
 <div class="ioitem"><code>M</code> <span class="iotype">number</span><span class="iodesc">as for <code>L</code> above</span></div>
-<div class="ioitem"><code>order</code> <span class="iotype">optional (default <code>60</code>)</span><span class="iodesc"><code>order</code> (optional, even, default 60).</span></div>
-<div class="ioitem"><code>fs</code> <span class="iotype">optional</span><span class="iodesc"><code>fs</code> (optional), as for <code>upsample</code>.</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
-</td><td>Returns <code>ceil(N*L/M)</code> samples at <code>Fs = fs*L/M</code>. Prefer this to <code>x.upsample(L).downsample(M)</code>: that runs two filters in series at the same intermediate rate, doubling both the transition-band loss and the group delay for no benefit. The single shared filter's cutoff is <code>min(fs/2, fs*L/(2*M))</code> — the interpolation limit when <code>L &gt;= M</code>, the anti-alias limit when <code>M &gt; L</code> — with gain <code>L</code>. Causal, so the output is <strong>delayed by </strong><code>order/2</code> samples at the intermediate rate <code>fs*L</code><strong> (</strong><code>order/(2*fs*L)</code> seconds), half what the two-step form costs. Added in v0.3.0.</td></tr>
+<div class="ioitem"><code>order</code> <span class="iotype">optional</span><span class="iodesc"><code>order</code> (optional, even): the FIR order at the *upsampled* rate (taps = order + 1).</span></div>
+<div class="ioitem"><code>window</code> <span class="iotype">optional</span><span class="iodesc"><code>window</code> (optional): <code>"kaiser"</code> (default, beta 5), <code>"hamming"</code>, <code>"hann"</code> or <code>"blackman"</code>.</span></div>
+<div class="ioitem"><code>fir</code> <span class="iotype">vector, optional</span><span class="iodesc"><code>fir</code> (optional): your own lowpass as a vector of taps (odd length, unity DC gain, designed at the upsampled rate with its cutoff at <code>1/max(L, M)</code> of that Nyquist), used as given apart from the interpolation gain <code>L</code> -- <code>fir=</code> cannot be combined with <code>order=</code>.</span></div>
+<div class="ioitem"><code>fs</code> <span class="iotype">Signal or vector, optional</span><span class="iodesc"><code>fs</code> (optional): the input sample rate, defaulting to the <code>Signal</code>'s own <code>Fs</code> or 1.0 for a plain vector.</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
+</td><td>Returns <code>ceil(N*L/M)</code> samples at <code>Fs = fs*L/M</code>. Prefer this to <code>x.upsample(L).downsample(M)</code>: that runs two filters in series. Added in v0.3.0. <strong>Rewritten in v0.4.21</strong> (the numbers changed on purpose): all four resamplers share one polyphase implementation, so the unity passband gain holds at any ratio (before, <code>resample_int(x, 147, 160)</code> returned a unit tone with peak 4.5 because the fixed order-60 filter let the images through), the output is time-aligned with the input (before, it was delayed by <code>order/2</code> samples), and memory is proportional to the input and output length (before, the whole zero-stuffed signal was built: 10 minutes of 48 kHz audio at 147/160 asked for 33.8 GB and aborted the process). Example: <code>y = resample_int(x, 147, 160)</code> takes 48 kHz audio to 44.1 kHz; <code>resample_int(x, 147, 160, order=600)</code> and <code>fir=my_taps</code> override the default filter.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/signal-processing.html">Signal processing</a> chapter is where one belongs.</p>
@@ -100,7 +102,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -514,11 +514,11 @@ softmax = [0.032059, 0.087144, 0.236883, 0.643914]
 <p><code>logsumexp(x) = (1/beta) * log(sum(exp(beta*x)))</code> is a smooth, convex upper bound on <code>max(x)</code>, with an explicit, tight error bound of <code>log(n)/beta</code>. <code>softmax</code> is its gradient — a probability distribution over the input that concentrates on the largest elements as <code>beta</code> grows.</p>
 <h3>5.1. Hoist what does not depend on the variable</h3>
 <p>A <code>:=</code> function called inside an optimizer loop usually mixes two kinds of work: the part that changes with its parameter, and the part that does not. Only the first has to be inside.</p>
-<div class="example"><pre class="hl"><code><span class="c"># `grid` does not depend on `p`, so building it per call is waste.</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># `grid` does not depend on `p`, so building it per call is waste.</span>
 grid   = <span class="f">outer</span>(f, t)            <span class="c"># K x N, built ONCE</span>
 <span class="f">shape</span>(p) := <span class="f">sum</span>(A .* <span class="f">cos</span>(grid + p), <span class="a">axis</span> = <span class="n">0</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `shape` replaces the builtin `shape`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning shape` before it if the override is deliberate</pre></div></div>
 <p>Qu's tree-walking interpreter has no optimizing pass between the parser and evaluation, so it will not notice for you: a loop-invariant expression left inside a hot function body is re-evaluated every call. Hoisting it by hand is the same move you would make with a <code>for</code> loop, and on a <code>K x N</code> grid called a few hundred times it is worth more than any other single change.</p>
 <h2 id="s276">6. Spectrograms: watching frequency change over time</h2>
 <p><code>fft(x)</code> collapses a whole signal into one spectrum — fine when the content is stationary, useless the moment a signal's frequency *changes* partway through (a chirp, a word, a musical note). <code>spectrogram</code> slides a window across <code>x</code> (the same short-time Fourier transform behind <code>stft</code>), takes the magnitude of each windowed frame, and renders the whole time-frequency grid as a heatmap in one call — no separate <code>stft</code> + <code>abs</code> + <code>heatmap</code> assembly required:</p>
@@ -601,7 +601,7 @@ s = <span class="f">kalman_init</span>([<span class="n">2</span>], [<span class=
 <div class="out"><span class="lbl">output</span><pre>x = [2.994821]</pre></div></div>
 <p><code>method="ukf"</code> takes its own optional <code>alpha=</code>/<code>beta=</code>/<code>kappa=</code> (defaults <code>1e-3</code>/<code>2.0</code>/<code>0.0</code>, the standard scaled-sigma-point parameters) instead of <code>jac=</code> — giving both together is a clear error, since the unscented filter never linearizes anything. For a genuinely *linear* <code>process_fn</code>/ <code>observation_fn</code>, UKF and the plain linear Kalman filter agree exactly: propagating sigma points through a linear map and recombining reproduces <code>F*x</code>/<code>F*P*F^T</code> to floating-point precision, the standard sanity check that sigma points are a generalization of the linear math, not an approximation of it.</p>
 <p><strong>The particle filter</strong> — for everything none of the three above can handle: strongly nonlinear models, non-Gaussian noise, multimodal beliefs. Instead of tracking a mean and covariance analytically, it represents the belief as a weighted set of sample states ("particles"). <code>process_fn</code>/<code>likelihood_fn</code> are ordinary user-defined Qu functions — the same "by name" convention <code>minimize</code>/<code>curve_fit</code> use — since a particle filter has no closed form to fall back to. <code>predict</code>/<code>update</code> dispatch to it the same way, by the state's own kind; <code>estimate()</code> (the particle filter's own third verb — the linear/EKF/UKF states don't need it, since their point estimate is just <code>state.x</code>) reads off the weighted-mean point estimate:</p>
-<div class="example"><pre class="hl"><code><span class="f">process</span>(p) := p + <span class="n">0.05</span>*<span class="f">randn</span>()                       <span class="c"># process_fn injects its</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">process</span>(p) := p + <span class="n">0.05</span>*<span class="f">randn</span>()                       <span class="c"># process_fn injects its</span>
                                                         <span class="c"># own noise, like monte_carlo</span>
 <span class="f">likelihood</span>(p, z) := <span class="f">exp</span>(-(p[<span class="n">0</span>]-z[<span class="n">0</span>])^<span class="n">2</span> / (<span class="n">2</span>*<span class="n">0.25</span>))    <span class="c"># Gaussian likelihood, sigma=0.5</span>
 
@@ -612,7 +612,7 @@ pf = <span class="f">particle_filter_init</span>([<span class="n">0</span>], <sp
 <span class="k">end</span> <span class="k">for</span>
 est = pf.<span class="f">estimate</span>()   <span class="c"># weighted-mean point estimate, converges toward 2</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `process` replaces the builtin `process`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning process` before it if the override is deliberate</pre></div></div>
 <p><code>update</code> reweights every particle by <code>likelihood_fn</code>, renormalizes, then automatically resamples (systematic resampling) once the effective sample size drops below <code>resample_threshold * n</code> (default <code>0.5</code>) — the standard guard against *degeneracy*, where almost all weight collapses onto a handful of particles after a few steps. The returned state's <code>neff</code> field is that effective sample size (before any resampling), and <code>resampled</code> says whether this call triggered it.</p>
 <h2 id="s488">9. Numerical optimization: root-finding, curve fitting, minimization</h2>
 <p>Every optimization builtin below takes the target as a <strong>function name</strong> (a string), the same "by name" convention <code>pmap</code>/<code>spawn</code> already use — only a function *you defined* can be the target, not a builtin.</p>
@@ -703,7 +703,7 @@ smoothed = spectrum_mag |&gt; dct |&gt; idct
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

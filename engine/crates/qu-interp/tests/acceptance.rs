@@ -4559,7 +4559,8 @@ fn overloaded_function_dispatches_on_argument_type() {
     // run the body whose parameter tag matches its actual argument type
     // (§3 of the design doc).
     let it = run(
-        "function describe(x: vec)\n\
+        "ignore warning describe\n\
+         function describe(x: vec)\n\
          \x20   print \"vec:\" + str(length(x))\n\
          end function\n\
          function describe(x: mat)\n\
@@ -4754,7 +4755,8 @@ fn record_tag_refinement_dispatches_via_the_dunder_type_field_convention() {
     // function (`Circle(r) := {__type = "Circle", radius = r}`) -- no new
     // literal syntax, no new `Value::Record` storage.
     let it = run(
-        "Circle(r) := {__type = \"Circle\", radius = r}\n\
+        "ignore warning area\n\
+         Circle(r) := {__type = \"Circle\", radius = r}\n\
          Square(s) := {__type = \"Square\", side = s}\n\
          function area(shape: record<Circle>)\n\
          \x20   print \"circle:\" + str(shape.radius)\n\
@@ -4773,7 +4775,8 @@ fn record_tag_refinement_that_matches_no_overload_is_a_clear_error() {
     let mut it = Interp::new();
     let err = it
         .run(
-            "Circle(r) := {__type = \"Circle\", radius = r}\n\
+            "ignore warning area\n\
+         Circle(r) := {__type = \"Circle\", radius = r}\n\
              function area(shape: record<Square>)\n\
              \x20   print \"square\"\n\
              end function\n\
@@ -4790,7 +4793,8 @@ fn record_without_a_dunder_type_field_never_matches_a_record_tag_refinement() {
     // accidentally satisfy a `record<Tag>` refinement for any `Tag` --
     // only the bare `record` tag (or untyped) can match it.
     let it = run(
-        "function area(shape: record)\n\
+        "ignore warning area\n\
+         function area(shape: record)\n\
          \x20   print \"generic-record\"\n\
          end function\n\
          function area(shape: record<Circle>)\n\

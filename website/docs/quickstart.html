@@ -348,6 +348,7 @@ k = 4
 k = 5
 total = 10
 total is big
+warning: function `square` replaces the builtin `square`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning square` before it if the override is deliberate
 square(6) = 36
 hello, Qu
 r = [0, 2, 4, 6, 8, 10]</pre></div></div>
@@ -653,7 +654,9 @@ trained = net.<span class="f">fit</span>(Xc, Y, <span class="a">epochs</span>=<s
 acc = <span class="f">accuracy</span>(trained, Xc, Y, n)
 <span class="f">print</span>(<span class="s">"training accuracy = {acc:.4f}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>training accuracy = 1.0000</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `one_hot` replaces the builtin `one_hot`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning one_hot` before it if the override is deliberate
+warning: function `accuracy` replaces the builtin `accuracy`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning accuracy` before it if the override is deliberate
+training accuracy = 1.0000</pre></div></div>
 <pre><code>training accuracy = 1.0000
 </code></pre>
 <p><code>mlp_classifier(in_dim, hidden_dims, n_classes, <a href="statistics-ml.html">seed=])</code> builds a dense+ReLU stack ending in raw ("softmax-ready") logits; <code>.fit(X, Y, epochs=, lr=, loss="cross_entropy")</code> trains it with one-hot <code>Y</code>, and <code>.predict(X)</code> runs inference (dropout off, untracked). Two classes drawn from well-separated Gaussian blobs is an easy problem — 100% training accuracy just confirms the whole pipeline actually works end to end, not that the model is magic. For classical (non-neural) ML with the same <code>fit</code>/<code>predict</code>/<code>score</code> protocol, see <code>kmeans_model</code>, <code>ols_model</code>, <code>tree_model</code>, <code>knn_model</code>, and the rest of [Statistics &amp; Machine Learning</a>; Book 3 §2 covers the model-zoo and pipeline story in more depth.</p>
@@ -739,7 +742,7 @@ result = <span class="f">join</span>(w)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

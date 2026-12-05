@@ -93,7 +93,8 @@
 z = <span class="f">normalize</span>(y)
 <span class="f">print</span>(<span class="s">"normalized: mean {mean(z):.2e}, std {std(z):.4f}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>normalized: mean 7.31e-18, std 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/from-zero.html">from-zero</a></p>
+<div class="out"><span class="lbl">output</span><pre>warning: function `normalize` replaces the builtin `normalize`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning normalize` before it if the override is deliberate
+normalized: mean 7.31e-18, std 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/from-zero.html">from-zero</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="f">sample</span>() := <span class="f">randn</span>()
 draws = <span class="f">monte_carlo</span>(<span class="s">"sample"</span>, <span class="n">10000</span>, <span class="a">seed</span>=<span class="n">1</span>)
 <span class="f">print</span>(<span class="s">"mean = {mean(draws)}, std = {std(draws)}"</span>)
@@ -131,7 +132,7 @@ rowsum = [6, 15]</pre></div></div><p class="fnfrom">from <a href="../docs/fundam
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

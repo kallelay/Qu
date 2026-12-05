@@ -119,7 +119,9 @@ trained = net.<span class="f">fit</span>(Xc, Y, <span class="a">epochs</span>=<s
 acc = <span class="f">accuracy</span>(trained, Xc, Y, n)
 <span class="f">print</span>(<span class="s">"training accuracy = {acc:.4f}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
+<div class="out"><span class="lbl">output</span><pre>warning: function `one_hot` replaces the builtin `one_hot`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning one_hot` before it if the override is deliberate
+warning: function `accuracy` replaces the builtin `accuracy`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning accuracy` before it if the override is deliberate
+training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
 <div class="example hasout"><pre class="hl"><code>Xc = <span class="f">randn</span>(<span class="n">200</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">41</span>)
 yc = <span class="f">zeros</span>(<span class="n">200</span>)
 <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> <span class="n">199</span>
@@ -152,7 +154,8 @@ scores = (
 <span class="f">ylabel</span>(<span class="s">"test accuracy"</span>)
 <span class="f">title</span>(<span class="s">"held-out accuracy, same split"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>knn: 0.983
+<div class="out"><span class="lbl">output</span><pre>warning: function `accuracy` replaces the builtin `accuracy`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning accuracy` before it if the override is deliberate
+knn: 0.983
 tree: 0.95
 forest: 0.967
 bayes: 0.917
@@ -232,7 +235,7 @@ bayes: 0.917
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

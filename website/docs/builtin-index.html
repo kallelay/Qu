@@ -1159,7 +1159,7 @@
 <tr><td><a href="../fn/replace.html"><code>replace</code></a></td><td>Every literal (non-regex) occurrence of <code>old</code> in <code>s</code> is replaced by <code>new</code></td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/replace_outliers.html"><code>replace_outliers</code></a></td><td>The same criterion, with the flagged samples patched in place</td><td><a href="noise.html">Noise</a></td></tr>
 <tr><td><a href="../fn/repmat.html"><code>repmat</code></a></td><td>Tiles <code>A</code> <code>m</code> times down and <code>n</code> times across: <code>repmat([1, 2; 3, 4], 2, 3)</code> is <code>4×6</code></td><td><a href="core-math.html">Core maths</a></td></tr>
-<tr><td><a href="../fn/resample_int.html"><code>resample_int</code></a></td><td>Rational rate change by <code>L/M</code> in a single pass: zero-stuff by <code>L</code>, filter once, decimate by <code>M</code></td><td><a href="signal-processing.html">Signal processing</a></td></tr>
+<tr><td><a href="../fn/resample_int.html"><code>resample_int</code></a></td><td>Rational rate change by <code>L/M</code> in a single pass with one shared filter (cutoff <code>1/max(L, M)</code> of the intermediate Nyquist, gain <code>L</code>)</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/resample_to.html"><code>resample_to</code></a></td><td>Returns a new <code>Signal</code> at <code>Fs=new_fs</code>, whose length is whatever it takes to span the *same* start/end time as the input (generally not N)</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/reset.html"><code>reset</code></a></td><td>Returns the environment <code>env</code>'s starting state — a plain integer state index</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/reshape.html"><code>reshape</code></a></td><td>Reinterprets a value as a matrix of a given shape</td><td><a href="core-math.html">Core maths</a></td></tr>
@@ -1439,7 +1439,7 @@
 <tr><td><a href="../fn/unpack.html"><code>unpack</code></a></td><td>The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/update.html"><code>update</code></a></td><td>Estimation-family only: the measurement-update half of a filter, called on a state Record <code>state</code> with filter-specific arguments (an observation matrix/function, a measurement vector, and a..</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/upper.html"><code>upper</code></a></td><td>Unicode-aware uppercase conversion</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
-<tr><td><a href="../fn/upsample.html"><code>upsample</code></a></td><td>Raises the sample rate by an integer factor: inserts <code>L-1</code> zeros between samples, then interpolates with a lowpass at the original Nyquist (<code>fs/2</code>), scaled by <code>L</code> to preserve amplitude</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
+<tr><td><a href="../fn/upsample.html"><code>upsample</code></a></td><td>Raises the sample rate by an integer factor: conceptually inserts <code>L-1</code> zeros between samples, then interpolates with a lowpass at the original Nyquist (<code>fs/2</code>) scaled by <code>L</code> to preserve..</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 </table></div>
 <h2 id="s434">V</h2>
 <div class="tablewrap"><table>
@@ -1810,7 +1810,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

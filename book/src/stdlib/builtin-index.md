@@ -1056,7 +1056,7 @@ program, and a misspelled call suggests the nearest match.
 | [`replace`](../fn/replace.html) | Every literal (non-regex) occurrence of `old` in `s` is replaced by `new` | [Collections & strings](collections-strings.md) |
 | [`replace_outliers`](../fn/replace_outliers.html) | The same criterion, with the flagged samples patched in place | [Noise](noise.md) |
 | [`repmat`](../fn/repmat.html) | Tiles `A` `m` times down and `n` times across: `repmat([1, 2; 3, 4], 2, 3)` is `4×6` | [Core maths](core-math.md) |
-| [`resample_int`](../fn/resample_int.html) | Rational rate change by `L/M` in a single pass: zero-stuff by `L`, filter once, decimate by `M` | [Signal processing](signal-processing.md) |
+| [`resample_int`](../fn/resample_int.html) | Rational rate change by `L/M` in a single pass with one shared filter (cutoff `1/max(L, M)` of the intermediate Nyquist, gain `L`) | [Signal processing](signal-processing.md) |
 | [`resample_to`](../fn/resample_to.html) | Returns a new `Signal` at `Fs=new_fs`, whose length is whatever it takes to span the *same* start/end time as the input (generally not N) | [Signal processing](signal-processing.md) |
 | [`reset`](../fn/reset.html) | Returns the environment `env`'s starting state — a plain integer state index | [Statistics & ML](statistics-ml.md) |
 | [`reshape`](../fn/reshape.html) | Reinterprets a value as a matrix of a given shape | [Core maths](core-math.md) |
@@ -1339,7 +1339,7 @@ program, and a misspelled call suggests the nearest match.
 | [`unpack`](../fn/unpack.html) | The inverse of `pack`: `bytes` is a byte buffer, `spec` the same field list | [Collections & strings](collections-strings.md) |
 | [`update`](../fn/update.html) | Estimation-family only: the measurement-update half of a filter, called on a state Record `state` with filter-specific arguments (an observation matrix/function, a measurement vector, and a.. | [Statistics & ML](statistics-ml.md) |
 | [`upper`](../fn/upper.html) | Unicode-aware uppercase conversion | [Collections & strings](collections-strings.md) |
-| [`upsample`](../fn/upsample.html) | Raises the sample rate by an integer factor: inserts `L-1` zeros between samples, then interpolates with a lowpass at the original Nyquist (`fs/2`), scaled by `L` to preserve amplitude | [Signal processing](signal-processing.md) |
+| [`upsample`](../fn/upsample.html) | Raises the sample rate by an integer factor: conceptually inserts `L-1` zeros between samples, then interpolates with a lowpass at the original Nyquist (`fs/2`) scaled by `L` to preserve.. | [Signal processing](signal-processing.md) |
 
 ## V
 

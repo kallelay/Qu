@@ -50,6 +50,8 @@ function amplifier()
     plot([0.55, 0.95], [0, 0], color = INK, width = 1.2)
 end function
 
+# `adc` is also a builtin: this script means to replace it, so say so.
+ignore warning adc
 function adc()
     rect(-0.5, -0.4, 0.5, 0.4, color = INK)
     plot([-0.9, -0.5], [0, 0], color = INK, width = 1.2)

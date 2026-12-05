@@ -40,6 +40,8 @@ pub mod pdf_font;
 pub mod builtin_docs;
 #[cfg(test)]
 mod builtin_docs_check;
+#[cfg(test)]
+mod lane_b_tests;
 pub mod plotting;
 /// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
 pub mod qufig;
@@ -3583,7 +3585,15 @@ fn display_value_inline(v: &Value) -> String {
 }
 
 fn fmt_num(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
+    // v0.4.21: magnitudes of 1e16 and above print in exponent form with the
+    // shortest digits that round-trip (`1e+25`), as Python's repr does.
+    // Before, `print(1e25)` spelled out 10000000000000000905969664 -- the
+    // exact binary value, with digits the number never had. Integers below
+    // 1e16 print as before.
+    if n.is_finite() && n.abs() >= 1e16 {
+        return pyish_exponent(&format!("{n:e}")); // shortest round-trip
+    }
+    if n.fract() == 0.0 && n.abs() < 1e16 {
         format!("{}", n as i64)
     } else if n != 0.0 && n.abs() < 1e-4 {
         // fixed `.6` formatting would round tiny magnitudes (e.g. picofarads,
@@ -3592,12 +3602,25 @@ fn fmt_num(n: f64) -> String {
         // trim trailing zeros in the mantissa: "1.000000e-11" -> "1e-11"
         let (mantissa, exp) = s.split_once('e').unwrap_or((&s, ""));
         let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
-        format!("{mantissa}e{exp}")
+        pyish_exponent(&format!("{mantissa}e{exp}"))
     } else {
         let s = format!("{n:.6}");
         let s = s.trim_end_matches('0').trim_end_matches('.');
         s.to_string()
     }
+}
+
+/// `1e25` -> `1e+25`, `1.5e-7` -> `1.5e-07`: signed exponent of at least two
+/// digits (Python's and C's spelling).
+fn pyish_exponent(s: &str) -> String {
+    let Some((mant, exp)) = s.split_once('e') else {
+        return s.to_string();
+    };
+    let (sign, digits) = match exp.strip_prefix('-') {
+        Some(d) => ('-', d),
+        None => ('+', exp.strip_prefix('+').unwrap_or(exp)),
+    };
+    format!("{mant}e{sign}{digits:0>2}")
 }
 
 // `j`, not `i` -- Ahmed's ruling, 2026-09-16 ("2+14j is what we usually
@@ -3619,12 +3642,26 @@ fn fmt_complex(c: Complex64) -> String {
 }
 
 // ---- LaTeX rendering (`tex`/`printtex`) ----
+/// `1e+25` -> `1e25`, `1.5e-07` -> `1.5e-7`: LaTeX wants no `+` and no
+/// leading zeros in the exponent.
+fn unpad_exponent(s: &str) -> String {
+    let Some((mant, exp)) = s.split_once('e') else {
+        return s.to_string();
+    };
+    let (neg, digits) = match exp.strip_prefix('-') {
+        Some(d) => (true, d),
+        None => (false, exp.trim_start_matches('+')),
+    };
+    let digits = digits.trim_start_matches('0');
+    format!("{mant}e{}{}", if neg { "-" } else { "" }, if digits.is_empty() { "0" } else { digits })
+}
+
 
 /// `fmt_num`'s scientific-notation form (`"1.23e-4"`) isn't valid LaTeX —
 /// converts the `e`-exponent to `\times 10^{n}`; every other case (plain
 /// integers, fixed-point decimals) is already valid LaTeX as-is.
 fn fmt_num_tex(n: f64) -> String {
-    let s = fmt_num(n);
+    let s = unpad_exponent(&fmt_num(n));
     match s.split_once('e') {
         Some((mantissa, exp)) => format!("{mantissa} \\times 10^{{{}}}", exp.trim_start_matches('+')),
         None => s,
@@ -8925,6 +8962,7 @@ impl Interp {
                 Ok(())
             }
             Stmt::DefFn { name, params, body } => {
+                self.warn_if_shadows_builtin(name);
                 // §2: appends a new overload, or replaces in place if an
                 // identical `(arity, param types)` signature already
                 // exists — see `upsert_method`'s own doc comment.
@@ -8935,6 +8973,7 @@ impl Interp {
                 Ok(())
             }
             Stmt::Function { name, params, body, memoize } => {
+                self.warn_if_shadows_builtin(name);
                 self.upsert_method(
                     name,
                     MethodEntry { params: Arc::new(params.clone()), body: Arc::new(MethodBody::Block(body.clone())), memoize: *memoize },
@@ -14515,6 +14554,7 @@ impl Interp {
     /// the shared `qu_core` kernel so native and WASM agree.
     fn eval_fft(&mut self, args: &[Value], inverse: bool, style: &[(String, Value)]) -> R<Value> {
         let src = arg0(args)?;
+        reject_matrix_input(if inverse { "ifft" } else { "fft" }, src)?;
         if inverse {
             reject_scaled_spectrum("ifft", src)?;
         }
@@ -17673,6 +17713,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // a fresh reproducible local stream; otherwise the persistent stream
             // advances so successive draws differ.
             "randn" | "rand" => {
+                reject_nd_shape(f, &args)?;
                 let (rows, cols) = shape_args(&args);
                 let rows = rows.max(1);
                 let cols = cols.unwrap_or(1).max(1);
@@ -18105,6 +18146,24 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         };
         let msg = format!("warning: `{f}` is deprecated -- use `{better}`: {why}");
         self.warn_once(f, &msg);
+    }
+
+    /// v0.4.21: defining a function whose name is a builtin's replaces the
+    /// builtin for the rest of the script (a user function always wins), and
+    /// until now said nothing -- `function rms(x) return 42 end function`
+    /// made every later `rms(...)` answer 42. Which one wins is unchanged
+    /// (existing scripts rely on it); this only says so, once per name.
+    /// `ignore warning rms` before the definition silences it for a
+    /// deliberate override. Names with a `.` (module members) cannot collide.
+    fn warn_if_shadows_builtin(&mut self, name: &str) {
+        if name.contains('.') || !BUILTIN_NAMES.contains(&name) {
+            return;
+        }
+        let msg = format!(
+            "warning: function `{name}` replaces the builtin `{name}`; the builtin is no longer reachable by this name in this script. \
+             Rename your function, or write `ignore warning {name}` before it if the override is deliberate"
+        );
+        self.warn_once(name, &msg);
     }
 
     /// Say something at most once per run, keyed by `key`.
@@ -18594,7 +18653,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "cos" => map1_complex(arg0(&args)?.clone(), f64::cos, Complex64::cos),
             "tan" => map1_complex(arg0(&args)?.clone(), f64::tan, Complex64::tan),
             "exp" => map1_complex(arg0(&args)?.clone(), f64::exp, Complex64::exp),
-            "ones" => Ok(make_filled(&args, 1.0)),
+            "ones" => {
+                reject_nd_shape("ones", &args)?;
+                Ok(make_filled(&args, 1.0))
+            }
             "upper" | "ucase" | "toupper" => Ok(Value::Str(str_arg(&args, 0)?.to_uppercase().into())),
             "lower" | "lcase" | "tolower" => Ok(Value::Str(str_arg(&args, 0)?.to_lowercase().into())),
             // `param(v)`/`track(v)` (§38 autodiff): wraps a plain `Num`/
@@ -25597,7 +25659,10 @@ self.eval_grad(loss, wrt)
                     let repr = filter_repr_from_model(m)?;
                     Ok(Value::CVec(Arc::new(repr_zeros(&repr)?)))
                 }
-                _ => Ok(make_filled(&args, 0.0)),
+                _ => {
+                    reject_nd_shape("zeros", &args)?;
+                    Ok(make_filled(&args, 0.0))
+                }
             },
             "eye" | "identity" => {
                 let n = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
@@ -26191,8 +26256,7 @@ self.eval_grad(loss, wrt)
                         "spectral_coherence: noverlap ({noverlap}) must be less than nperseg ({nperseg})"
                     ));
                 }
-                let window_name = style_str(&style, "window").unwrap_or_else(|| "hann".to_string());
-                let window = periodic_analysis_window(f, &window_name, nperseg, &style)?;
+                let window = analysis_window_arg(f, nperseg, &style)?;
                 numeric::transforms::coherence(&xs, &ys, fs, nperseg, noverlap, &window)
                     .map(|v| Value::Vec(Arc::new(v)))
                     .map_err(|ne| EvalError { msg: format!("spectral_coherence: {ne}") })
@@ -28595,6 +28659,7 @@ self.eval_grad(loss, wrt)
             // scaling on plain numbers is refused rather than silently
             // dropped.
             "rfft" => {
+                reject_matrix_input("rfft", arg0(&args)?)?;
                 // §41.2, as in `eval_fft`: a `Signal` input carries `Fs`, so
                 // the half-spectrum can carry the frequency axis with it. The
                 // stored length is the TIME-domain `n`, not the returned
@@ -28795,6 +28860,10 @@ self.eval_grad(loss, wrt)
             // usual choice for filtering in place), `"valid"` (only where
             // `h` fully overlaps `x`).
             "conv" => {
+                reject_matrix_input("conv", arg0(&args)?)?;
+                if let Some(h) = arg_get(&args, 1) {
+                    reject_matrix_input("conv", h)?;
+                }
                 let x = to_vec(arg0(&args)?)?;
                 let h = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "conv(x, h) needs at least 2 arguments".into(),
@@ -33170,7 +33239,7 @@ self.eval_grad(loss, wrt)
                 }
                 let max_iter = style_num(&style, "max_iter").unwrap_or(200.0) as usize;
                 let tol = style_num(&style, "tol").unwrap_or(1e-8);
-                let grad_name = style_str(&style, "grad");
+                let grad_name = grad_name_arg(&style)?;
                 if let Some(name) = &grad_name {
                     if !self.has_user_fn(name) {
                         return e(format!("minimize: no user function named `{name}` (grad=)"));
@@ -33361,7 +33430,7 @@ self.eval_grad(loss, wrt)
                 let step_size = style_num(&style, "step_size").unwrap_or(1.0);
                 let temperature = style_num(&style, "temperature").unwrap_or(1.0);
                 let seed_val = style_num(&style, "seed").map(|s| s as u64).unwrap_or_else(|| self.rng.next_u64());
-                let grad_name = style_str(&style, "grad");
+                let grad_name = grad_name_arg(&style)?;
                 if let Some(name) = &grad_name {
                     if !self.has_user_fn(name) {
                         return e(format!("basin_hopping: no user function named `{name}` (grad=)"));
@@ -33419,10 +33488,12 @@ self.eval_grad(loss, wrt)
             // `scipy.fft.dct(norm='ortho')` convention) -- round-trips exactly
             // since the basis is orthonormal.
             "dct" => {
+                reject_matrix_input("dct", arg0(&args)?)?;
                 let xs = to_cow(arg0(&args)?)?;
                 Ok(Value::Vec(Arc::new(numeric::transforms::dct(&xs))))
             }
             "idct" => {
+                reject_matrix_input("idct", arg0(&args)?)?;
                 let xs = to_cow(arg0(&args)?)?;
                 Ok(Value::Vec(Arc::new(numeric::transforms::idct(&xs))))
             }
@@ -33955,8 +34026,7 @@ self.eval_grad(loss, wrt)
                         "welch: noverlap ({noverlap}) must be less than nperseg ({nperseg})"
                     ));
                 }
-                let window_name = style_str(&style, "window").unwrap_or_else(|| "hann".to_string());
-                let window = periodic_analysis_window(f, &window_name, nperseg, &style)?;
+                let window = analysis_window_arg(f, nperseg, &style)?;
                 numeric::transforms::welch(&xs, fs, nperseg, noverlap, &window)
                     .map(|v| density_spectrum(v, fs, nperseg))
                     .map_err(|ne| EvalError { msg: format!("welch: {ne}") })
@@ -33978,8 +34048,7 @@ self.eval_grad(loss, wrt)
                 if xs.is_empty() {
                     return e("periodogram: input signal is empty");
                 }
-                let window_name = style_str(&style, "window").unwrap_or_else(|| "hann".to_string());
-                let window = periodic_analysis_window(f, &window_name, xs.len(), &style)?;
+                let window = analysis_window_arg(f, xs.len(), &style)?;
                 numeric::transforms::periodogram(&xs, fs, &window)
                     .map(|v| density_spectrum(v, fs, xs.len()))
                     .map_err(|ne| EvalError { msg: format!("periodogram: {ne}") })
@@ -34170,8 +34239,7 @@ self.eval_grad(loss, wrt)
                          leaving no advance between segments"
                     ));
                 }
-                let window_name = style_str(&style, "window").unwrap_or_else(|| "hann".to_string());
-                let window = periodic_analysis_window(f, &window_name, nperseg, &style)?;
+                let window = analysis_window_arg(f, nperseg, &style)?;
                 numeric::transforms::welch(&xs, fs, nperseg, noverlap, &window)
                     .map(|v| density_spectrum(v, fs, nperseg))
                     .map_err(|ne| EvalError { msg: format!("psd: {ne}") })
@@ -34217,8 +34285,7 @@ self.eval_grad(loss, wrt)
                         "csd: noverlap ({noverlap}) must be less than nperseg ({nperseg})"
                     ));
                 }
-                let window_name = style_str(&style, "window").unwrap_or_else(|| "hann".to_string());
-                let window = periodic_analysis_window(f, &window_name, nperseg, &style)?;
+                let window = analysis_window_arg(f, nperseg, &style)?;
                 numeric::transforms::csd(&xs, &ys, fs, nperseg, noverlap, &window)
                     .map(|v| Value::CVec(Arc::new(v)))
                     .map_err(|ne| EvalError { msg: format!("csd: {ne}") })
@@ -35126,10 +35193,19 @@ self.eval_grad(loss, wrt)
             // convention, not NumPy's half-open `randint`).
             "randi" => {
                 if arg_get(&args, 0).is_none() || arg_get(&args, 1).is_none() {
-                    return e("randi: requires lo and hi");
+                    return e("randi: needs lo and hi -- randi(1, 6) is one die roll, randi(1, 6, 10) is ten of them (MATLAB's randi(6) is randi(1, 6) here)");
                 }
                 let lo = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0) as i64;
                 let hi = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as i64;
+                // v0.4.21: a reversed range used to return `lo` silently, so
+                // MATLAB's `randi(10, 5)` ("five integers up to 10") gave the
+                // number 10 and nothing else.
+                if lo > hi {
+                    return e(format!(
+                        "randi(lo, hi, ...): lo ({lo}) is larger than hi ({hi}). The range comes first, both ends included: \
+                         {hi} integers up to {lo} would be randi(1, {lo}, {hi}), and a number between {hi} and {lo} is randi({hi}, {lo})"
+                    ));
+                }
                 let rows = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
                 let cols = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
                 let n = rows.max(1) * cols.max(1);
@@ -36209,22 +36285,18 @@ self.eval_grad(loss, wrt)
             // by design** (QuMaster's ruling: correct beats silently
             // aliased). Two specific differences, neither hidden:
             //
-            //  1. The result is delayed by the filter's group delay,
-            //     `order/2` samples at the ORIGINAL rate — the filter is
-            //     causal, exactly as `sosfilt` is. With the default order 60
-            //     that is 30 input samples, i.e. `30/fs` seconds. Nothing
-            //     here compensates it; if you need the old sample-for-sample
-            //     time alignment, drop the first `30/fs` seconds yourself,
-            //     or use `interp1` directly to opt out of anti-aliasing
-            //     entirely and accept the aliasing that comes with it.
-            //  2. The first and last ~`order/2` samples are filter startup/
-            //     run-out transient rather than signal.
+            //  1. (v0.4.21: no longer true.) The result used to be delayed by
+            //     the filter's group delay; the filter is now centred, so the
+            //     output is aligned with the input in time.
+            //  2. The first and last ~`10*fs/new_fs` samples see the filter
+            //     run off the end of the signal (zeros beyond it) and are
+            //     attenuated rather than signal.
             //
-            // The order is reduced for short inputs (`multirate_effective_
-            // order`) and filtering is skipped entirely below 5 samples,
-            // where no filter of useful length exists. Upsampling
-            // (`new_fs >= fs`) is untouched — it cannot alias, so it gets no
-            // filter, no delay and byte-identical results to before.
+            // v0.4.21: the filter length follows `fs/new_fs`, `order=`,
+            // `window=` and `fir=` work as for `resample_int`, and the
+            // interpolation is direct-index (it used to be quadratic: 24 s for
+            // 10 s of audio). Upsampling (`new_fs >= fs`) is untouched — it
+            // cannot alias, so it gets no filter and no delay.
             "resample_to" => {
                 let (xs, fs) = match arg0(&args)? {
                     Value::Signal(xs, fs, _) => (xs.clone(), *fs),
@@ -36241,6 +36313,7 @@ self.eval_grad(loss, wrt)
                 if !(new_fs > 0.0) {
                     return e(format!("resample_to: new_fs must be positive, got {new_fs}"));
                 }
+                let filt = multirate_filter_args(&style, "resample_to")?;
                 let n = xs.len();
                 if n == 0 {
                     return Ok(Value::Signal(Arc::new(Vec::new()), new_fs, SigMeta::none()));
@@ -36253,20 +36326,29 @@ self.eval_grad(loss, wrt)
                 }
                 let duration = (n - 1) as f64 / fs;
                 let new_n = (duration * new_fs).round() as usize + 1;
-                let orig_t: Vec<f64> = (0..n).map(|i| i as f64 / fs).collect();
                 // Anti-alias BEFORE the grid change, at the original rate,
-                // and only when the grid is getting sparser. See the arm's
-                // own doc comment above for the group delay this introduces.
+                // and only when the grid is getting sparser. The filter is
+                // centred (no group delay) and `fs/new_fs` taps wide per
+                // unit of 10, so its cost does not depend on the signal.
                 let filtered;
                 let src: &[f64] = if new_fs < fs {
-                    let order = multirate_effective_order(MULTIRATE_FIR_ORDER, n);
-                    filtered = multirate_lowpass(order, new_fs / 2.0, fs, xs.as_slice())?;
+                    let ratio = fs / new_fs;
+                    let h = multirate_taps(ratio, &filt);
+                    filtered = polyphase_resample(xs.as_slice(), 1, 1, &h);
                     &filtered
                 } else {
                     xs.as_slice()
                 };
+                // Linear interpolation on the uniform input grid, by direct
+                // index (the previous `interp1_linear` call searched the
+                // grid from the start for every output sample: quadratic).
                 let new_y: Vec<f64> = (0..new_n)
-                    .map(|j| interp1_linear(&orig_t, src, j as f64 / new_fs))
+                    .map(|j| {
+                        let p = j as f64 / new_fs * fs;
+                        let i = (p.floor().max(0.0) as usize).min(n - 2);
+                        let t = p - i as f64;
+                        src[i] + t * (src[i + 1] - src[i])
+                    })
                     .collect();
                 Ok(Value::Signal(new_y.into(), new_fs, SigMeta::none()))
             }
@@ -36284,11 +36366,12 @@ self.eval_grad(loss, wrt)
             // operations a polyphase implementation is built out of, and the
             // ones a ported MATLAB/scipy script is written in terms of.
             //
-            // Every one of them is causal and therefore DELAYED by its
-            // filter's group delay (`order/2` samples at the rate the filter
-            // runs at). That is stated in each doc row and in the tests,
-            // which align by the known delay before comparing rather than
-            // pretending it isn't there.
+            // v0.4.21: all of them run on `polyphase_resample` with a filter
+            // sized by the conversion ratio, unity passband gain and NO group
+            // delay (the output is time-aligned with the input). The older
+            // per-arm comments below describe the previous causal, order-60
+            // implementation; where they mention a delay, it no longer exists.
+            // Options: `order=`, `window=`, `fir=` (see `multirate_filter_args`).
 
             // `upsample(x, L, [order=], [fs=])` — zero-stuff by `L`, then
             // interpolate with a lowpass at the ORIGINAL Nyquist (`fs/2`)
@@ -36307,31 +36390,14 @@ self.eval_grad(loss, wrt)
                 let was_signal = matches!(x_arg, Value::Signal(..));
                 let x = to_vec(x_arg)?;
                 let l = multirate_factor_arg(&args, 1, "upsample", "L")?;
-                let order = multirate_order_arg(&style, "upsample")?;
+                let filt = multirate_filter_args(&style, "upsample")?;
                 let fs_old = multirate_fs_arg(&style, x_arg, "upsample")?;
                 let fs_new = fs_old * l as f64;
-                if x.is_empty() {
-                    return Ok(signal_or_vec(Vec::new(), was_signal, fs_new));
-                }
-                if l == 1 {
-                    // Nothing to insert and nothing to alias: the identity,
-                    // with no filter and therefore no delay. (The general
-                    // path would also produce x unchanged — a cutoff exactly
-                    // at Nyquist designs a unit impulse — but saying so
-                    // explicitly is cheaper and clearer than relying on it.)
+                if x.is_empty() || l == 1 {
                     return Ok(signal_or_vec(x, was_signal, fs_new));
                 }
-                let mut up = vec![0.0; x.len() * l];
-                for (i, &v) in x.iter().enumerate() {
-                    up[i * l] = v;
-                }
-                let order = multirate_effective_order(order, up.len());
-                let mut y = multirate_lowpass(order, fs_old / 2.0, fs_new, &up)?;
-                let gain = l as f64;
-                for v in y.iter_mut() {
-                    *v *= gain;
-                }
-                Ok(signal_or_vec(y, was_signal, fs_new))
+                let h: Vec<f64> = multirate_taps(l as f64, &filt).iter().map(|t| t * l as f64).collect();
+                Ok(signal_or_vec(polyphase_resample(&x, l, 1, &h), was_signal, fs_new))
             }
 
             // `downsample(x, M, [order=], [fs=])` — anti-alias FIRST with a
@@ -36353,19 +36419,14 @@ self.eval_grad(loss, wrt)
                 let was_signal = matches!(x_arg, Value::Signal(..));
                 let x = to_vec(x_arg)?;
                 let m = multirate_factor_arg(&args, 1, "downsample", "M")?;
-                let order = multirate_order_arg(&style, "downsample")?;
+                let filt = multirate_filter_args(&style, "downsample")?;
                 let fs_old = multirate_fs_arg(&style, x_arg, "downsample")?;
                 let fs_new = fs_old / m as f64;
-                if x.is_empty() {
-                    return Ok(signal_or_vec(Vec::new(), was_signal, fs_new));
-                }
-                if m == 1 {
+                if x.is_empty() || m == 1 {
                     return Ok(signal_or_vec(x, was_signal, fs_new));
                 }
-                let order = multirate_effective_order(order, x.len());
-                let filtered = multirate_lowpass(order, fs_old / (2.0 * m as f64), fs_old, &x)?;
-                let y: Vec<f64> = filtered.iter().step_by(m).copied().collect();
-                Ok(signal_or_vec(y, was_signal, fs_new))
+                let h = multirate_taps(m as f64, &filt);
+                Ok(signal_or_vec(polyphase_resample(&x, 1, m, &h), was_signal, fs_new))
             }
 
             // `resample_int(x, L, M, [order=], [fs=])` — rational rate
@@ -36393,29 +36454,19 @@ self.eval_grad(loss, wrt)
                 let x = to_vec(x_arg)?;
                 let l = multirate_factor_arg(&args, 1, "resample_int", "L")?;
                 let m = multirate_factor_arg(&args, 2, "resample_int", "M")?;
-                let order = multirate_order_arg(&style, "resample_int")?;
+                let filt = multirate_filter_args(&style, "resample_int")?;
                 let fs_old = multirate_fs_arg(&style, x_arg, "resample_int")?;
-                let fs_up = fs_old * l as f64;
-                let fs_new = fs_up / m as f64;
-                if x.is_empty() {
-                    return Ok(signal_or_vec(Vec::new(), was_signal, fs_new));
-                }
-                if l == 1 && m == 1 {
+                let fs_new = fs_old * l as f64 / m as f64;
+                // 147/160 and 441/480 are the same conversion: reduce first,
+                // so the filter is sized by the ratio that really applies.
+                let g = gcd_usize(l, m);
+                let (up, down) = (l / g, m / g);
+                if x.is_empty() || (up == 1 && down == 1) {
                     return Ok(signal_or_vec(x, was_signal, fs_new));
                 }
-                let mut up = vec![0.0; x.len() * l];
-                for (i, &v) in x.iter().enumerate() {
-                    up[i * l] = v;
-                }
-                let order = multirate_effective_order(order, up.len());
-                let cutoff = (fs_old / 2.0) * (l as f64 / m as f64).min(1.0);
-                let mut filtered = multirate_lowpass(order, cutoff, fs_up, &up)?;
-                let gain = l as f64;
-                for v in filtered.iter_mut() {
-                    *v *= gain;
-                }
-                let y: Vec<f64> = filtered.iter().step_by(m).copied().collect();
-                Ok(signal_or_vec(y, was_signal, fs_new))
+                let h: Vec<f64> =
+                    multirate_taps(up.max(down) as f64, &filt).iter().map(|t| t * up as f64).collect();
+                Ok(signal_or_vec(polyphase_resample(&x, up, down, &h), was_signal, fs_new))
             }
 
             // `cast(value, tag)` — explicit type conversion between real
@@ -44166,6 +44217,19 @@ self.eval_grad(loss, wrt)
                     return e("unterminated `{` in string interpolation");
                 }
                 let inner: String = chars[i + 1..j].iter().collect();
+                // v0.4.21: a brace group that is ONLY a regex repeat count
+                // (`{3}`, `{2,}`, `{2,5}`) is kept as written. Interpolating a
+                // bare number literal is pointless, and expanding it silently
+                // turned `"^\d{3}$"` into `^\d3$` (a pattern that never
+                // matches). Write `{{3}}` for the same text in any other
+                // position; `{x}` and `{3 + 1}` still interpolate.
+                if is_regex_quantifier(&inner) {
+                    out.push('{');
+                    out.push_str(&inner);
+                    out.push('}');
+                    i = j + 1;
+                    continue;
+                }
                 out.push_str(&self.format_interp(&inner)?);
                 i = j + 1;
                 continue;
@@ -47344,6 +47408,55 @@ const PDF_DEFAULT_PAGE_WIDTH: f64 = 595.0;
 #[cfg(feature = "pdf")]
 const PDF_DEFAULT_PAGE_HEIGHT: f64 = 842.0;
 
+/// `grad=` of `minimize`/`basin_hopping`: the gradient function itself
+/// (`grad=g`) or, as before, its name as a string (`grad="g"`) -- the same two
+/// spellings the first argument has always accepted.
+fn grad_name_arg(style: &[(String, Value)]) -> R<Option<String>> {
+    match style_entry(style, "grad") {
+        None => Ok(None),
+        Some((_, Value::Func(f))) => match f.call_name() {
+            Some(n) => Ok(Some(n.to_string())),
+            None => e("grad= is a function with no name to call it by -- give it a name with `function g(p) ... end function`"),
+        },
+        Some(_) => Ok(style_str(style, "grad")),
+    }
+}
+
+/// `fft`/`dct`/`conv`/... take vectors. A true matrix (both dimensions above
+/// one) used to be flattened column by column and transformed as ONE long
+/// signal, which looks like an answer. Say what to do instead.
+fn reject_matrix_input(f: &str, v: &Value) -> R<()> {
+    let dims = match v {
+        Value::Mat(m) => Some((m.rows(), m.cols())),
+        Value::CMat(m) => Some((m.rows(), m.cols())),
+        _ => None,
+    };
+    if let Some((r, c)) = dims {
+        if r > 1 && c > 1 {
+            return e(format!(
+                "{f}: matrix input ({r}x{c}) is not supported yet -- it would be flattened into one long signal. \
+                 Apply {f} to one column at a time (a loop over A[:, k]), or flatten on purpose with reshape(A, 1, {})",
+                r * c
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `zeros(2, 3, 4)` and friends: Qu has vectors and 2-D matrices only.
+/// More than two size arguments used to be accepted and the third dropped.
+fn reject_nd_shape(f: &str, args: &[Value]) -> R<()> {
+    let too_many_args = args.len() > 2 && args.iter().all(|a| matches!(a, Value::Num(_)));
+    let long_shape = matches!(args, [Value::Vec(v)] if v.len() > 2);
+    if too_many_args || long_shape {
+        return e(format!(
+            "{f}: N-d arrays are not supported -- Qu has vectors and 2-D matrices ({f}(rows, cols)). \
+             For a stack of matrices keep a list of them, e.g. (({f}(2, 3)), ({f}(2, 3)))"
+        ));
+    }
+    Ok(())
+}
+
 fn text_arg(args: &[Value], idx: usize) -> R<String> {
     mark_arg_read(idx);
     match args.get(idx) {
@@ -49174,6 +49287,24 @@ fn kaiser_window(n: usize, beta: f64) -> Vec<f64> {
 /// the setting that makes the result agree bin-for-bin with a plain
 /// `rfft(sig, scaling=)` -- i.e. the check that the windowing plumbing
 /// does not quietly alter a spectrum nobody asked to have tapered.
+/// `window=` of `welch`/`periodogram`: a window NAME ("hann" by default) or,
+/// since v0.4.21, a vector of `n` window samples of the caller's own making
+/// (e.g. `window=hann(256)`, or any custom taper). A vector of the wrong
+/// length is an error, not a silent resample.
+fn analysis_window_arg(who: &str, n: usize, style: &[(String, Value)]) -> R<Vec<f64>> {
+    if let Some((_, Value::Vec(w))) = style_entry(style, "window") {
+        if w.len() != n {
+            return e(format!(
+                "{who}: window= has {} samples but the segment is {n} long -- they must match (build it with e.g. hann({n}))",
+                w.len()
+            ));
+        }
+        return Ok(w.to_vec());
+    }
+    let name = style_str(style, "window").unwrap_or_else(|| "hann".to_string());
+    periodic_analysis_window(who, &name, n, style)
+}
+
 fn periodic_analysis_window(
     who: &str,
     name: &str,
@@ -54439,94 +54570,181 @@ fn repr_filt(repr: &FilterRepr, x: &[f64]) -> R<Vec<f64>> {
     }
 }
 
-// ---- shared multirate (sample-rate conversion) filter machinery ----
+// ---- shared multirate (sample-rate conversion) machinery ----
 //
-// `resample_to`, `upsample`, `downsample` and `resample_int` all need the
-// same thing: one Hamming-windowed linear-phase FIR lowpass, designed and
-// applied causally. They go through the two helpers below rather than each
-// growing its own copy, so there is exactly ONE place where the window, the
-// design call and the application live — and it is the same
-// `numeric::filter::fir1` + `numeric::filter::fir_filt` pair the `fir1(...)`
-// and `sosfilt(...)` builtins themselves dispatch to, not a parallel
-// implementation that could drift from them.
+// `resample_to`, `upsample`, `downsample` and `resample_int` all go through
+// ONE polyphase resampler (`polyphase_resample`) and ONE filter designer
+// (`multirate_taps`), so there is exactly one place where the window, the
+// filter length, the gain and the delay compensation live.
+//
+// v0.4.21 rewrite. Before it, each builtin zero-stuffed the WHOLE signal
+// (memory O(len*L): 10 min of 48 kHz audio at 147/160 asked for 33.8 GB and
+// aborted the process), filtered it with a fixed order-60 FIR (far too short
+// once L or M is large: 147/160 passed images with a peak of 4.5 instead of
+// 1.0), and returned the result delayed by the filter's group delay. Now:
+// the filter length follows the ratio (half-length `10*max(L, M)`, the rule
+// `scipy.signal.resample_poly` uses), the passband gain is exactly 1, the
+// group delay is compensated (output sample k sits at input time k*M/L,
+// zero shift), and nothing bigger than the input and output is allocated.
 
-/// Default FIR order for every multirate builtin's anti-alias/interpolation
-/// filter. 60 is long enough for a genuinely useful stopband at the ratios
-/// people actually resample by, and it keeps the group delay an exact whole
-/// number of samples (`order/2 == 30`).
-const MULTIRATE_FIR_ORDER: usize = 60;
+/// Half-length of the default FIR, in taps at the UPSAMPLED rate, per unit
+/// of `max(L, M)`: the filter has `2*10*max(L, M) + 1` taps.
+const MULTIRATE_HALF_LEN_PER_RATIO: usize = 10;
 
-/// The order actually used for a length-`n` input.
-///
-/// An FIR filter longer than the signal it is applied to produces nothing
-/// but its own startup transient, so a requested order is reduced to the
-/// largest EVEN order that still fits (`n - 1` or one less). Even, because
-/// an even order has an odd tap count and therefore an exact whole-sample
-/// group delay of `order/2` — which is the number every one of these
-/// builtins documents and every delay-aligned test subtracts. Returns `0`
-/// when the signal is too short for any filter worth designing (`n < 5`),
-/// which the callers read as "pass the samples through unfiltered": below
-/// about five samples there is no band to protect and no filter that would
-/// leave anything but transient behind.
-fn multirate_effective_order(requested: usize, n: usize) -> usize {
-    if n < 5 {
-        return 0;
-    }
-    let fits = requested.min(n - 1);
-    let even = fits - (fits % 2);
-    if even < 2 {
-        0
-    } else {
-        even
-    }
+/// Kaiser `beta` of the default window (scipy's `resample_poly` default).
+const MULTIRATE_KAISER_BETA: f64 = 5.0;
+
+/// How a multirate builtin's anti-alias/interpolation FIR is chosen.
+struct MultirateFilter {
+    /// `order=`: FIR order at the upsampled rate (taps = order + 1).
+    /// `None` means "derive it from the ratio".
+    order: Option<usize>,
+    /// `window=`: "kaiser" (default), "hamming", "hann" or "blackman".
+    window: String,
+    /// `fir=`: the caller's own lowpass (odd length, unity DC gain, designed
+    /// at the upsampled rate with cutoff `1/max(L, M)` of its Nyquist). Used
+    /// as given -- only the interpolation gain `L` is applied.
+    fir: Option<Vec<f64>>,
 }
 
-/// Design a Hamming-windowed FIR lowpass of order `order` with the -6 dB
-/// cutoff at `cutoff_hz` for a sample rate of `fs_hz`, and apply it
-/// causally — exactly what `sosfilt(fir1(order, cutoff_hz, kind="low",
-/// fs=fs_hz), x)` does at Qu level, called directly from Rust.
-///
-/// **Causal, so the result is delayed by `order/2` samples** (linear phase,
-/// constant across frequency, by construction of a symmetric FIR). That
-/// delay is deliberate and is documented at each call site rather than
-/// cancelled here: `fir_filtfilt` would remove it, but at the cost of
-/// squaring the magnitude response (double the attenuation, a different
-/// filter than the one the caller asked for) and of smearing transients
-/// backwards in time, which is not a thing a resampler should do silently.
-fn multirate_lowpass(order: usize, cutoff_hz: f64, fs_hz: f64, x: &[f64]) -> R<Vec<f64>> {
-    if order == 0 || x.is_empty() {
-        return Ok(x.to_vec());
+/// Read the shared `order=`, `window=` and `fir=` keyword arguments.
+fn multirate_filter_args(style: &[(String, Value)], f: &str) -> R<MultirateFilter> {
+    let order = match style_entry(style, "order") {
+        None => None,
+        Some((_, v)) => {
+            let v = v.as_num().map_err(|_| EvalError {
+                msg: format!("{f}: order must be a number, found {}", v.type_name()),
+            })?;
+            if !v.is_finite() || v < 2.0 || v.fract() != 0.0 {
+                return e(format!("{f}: order= must be an even integer of at least 2, got {}", fmt_num(v)));
+            }
+            let n = v as usize;
+            if n % 2 != 0 {
+                return e(format!(
+                    "{f}: order= must be even (for an exact whole-sample group delay of order/2), got {n} -- use {} or {}",
+                    n - 1,
+                    n + 1
+                ));
+            }
+            Some(n)
+        }
+    };
+    let window = match style_entry(style, "window") {
+        None => "kaiser".to_string(),
+        Some((_, Value::Str(s))) => {
+            let s = s.to_string();
+            if !matches!(s.as_str(), "kaiser" | "hamming" | "hann" | "blackman") {
+                return e(format!(
+                    "{f}: unknown window `{s}` -- use \"kaiser\" (the default), \"hamming\", \"hann\" or \"blackman\", or pass your own filter with fir="
+                ));
+            }
+            s
+        }
+        Some((_, v)) => {
+            return e(format!(
+                "{f}: window= must be a window name (\"kaiser\", \"hamming\", \"hann\", \"blackman\"), found {} -- to use your own filter pass fir=",
+                v.type_name()
+            ))
+        }
+    };
+    let fir = match style_entry(style, "fir") {
+        None => None,
+        Some((_, v)) => {
+            let taps = to_vec(v).map_err(|_| EvalError {
+                msg: format!("{f}: fir= must be a vector of filter taps, found {}", v.type_name()),
+            })?;
+            if taps.is_empty() || taps.len() % 2 == 0 {
+                return e(format!(
+                    "{f}: fir= needs an odd number of taps (a symmetric filter with a whole-sample centre, so the output is not shifted), got {}",
+                    taps.len()
+                ));
+            }
+            if taps.iter().any(|t| !t.is_finite()) {
+                return e(format!("{f}: fir= contains a non-finite tap"));
+            }
+            Some(taps)
+        }
+    };
+    if fir.is_some() && order.is_some() {
+        return e(format!("{f}: give either order= (design the filter for me) or fir= (use mine), not both"));
     }
-    let window = raised_cosine_window(order + 1, 0.54, 0.46, 0.0);
-    let b = numeric::filter::fir1(order, numeric::filter::FilterKind::Low, &[cutoff_hz], fs_hz, &window)
-        .map_err(|ne| EvalError { msg: ne.to_string() })?;
-    numeric::filter::fir_filt(&b, x).map_err(|ne| EvalError { msg: ne.to_string() })
+    Ok(MultirateFilter { order, window, fir })
 }
 
-/// Read the shared `order=` keyword argument. Must be a positive EVEN
-/// integer, for the whole-sample group delay reason in
-/// `multirate_effective_order`'s own comment — an odd order is rejected
-/// with a message that says which even orders bracket it, rather than
-/// silently rounded (a silently-changed filter order is exactly the kind of
-/// "it ran, so it must have done what I asked" outcome these builtins exist
-/// to remove from `resample_to`).
-fn multirate_order_arg(style: &[(String, Value)], f: &str) -> R<usize> {
-    // `style_num_checked`, not `style_num`: the latter maps a wrong-typed
-    // value to `None`, which would silently fall back to the default order
-    // when someone writes `order="60"`.
-    let v = style_num_checked(style, "order", MULTIRATE_FIR_ORDER as f64, f)?;
-    if !v.is_finite() || v < 2.0 || v.fract() != 0.0 {
-        return e(format!("{f}: order= must be an even integer of at least 2, got {}", fmt_num(v)));
+/// The lowpass for an `up`/`down` conversion (or any real `ratio >= 1` for
+/// `resample_to`): windowed sinc, cutoff at `1/ratio` of the (upsampled)
+/// Nyquist, `2*half + 1` taps, normalised to EXACTLY unity gain at DC.
+/// `half` defaults to `10 * ceil(ratio)`.
+fn multirate_taps(ratio: f64, filt: &MultirateFilter) -> Vec<f64> {
+    if let Some(h) = &filt.fir {
+        return h.clone();
     }
-    let n = v as usize;
-    if n % 2 != 0 {
-        return e(format!(
-            "{f}: order= must be even (for an exact whole-sample group delay of order/2), got {n} — use {} or {}",
-            n - 1,
-            n + 1
-        ));
+    let half = match filt.order {
+        Some(o) => o / 2,
+        None => MULTIRATE_HALF_LEN_PER_RATIO * ratio.ceil().max(1.0) as usize,
+    };
+    let len = 2 * half + 1;
+    let w = match filt.window.as_str() {
+        "hamming" => raised_cosine_window(len, 0.54, 0.46, 0.0),
+        "hann" => raised_cosine_window(len, 0.5, 0.5, 0.0),
+        "blackman" => raised_cosine_window(len, 0.42, 0.5, 0.08),
+        _ => kaiser_window(len, MULTIRATE_KAISER_BETA),
+    };
+    let fc = 1.0 / ratio.max(1.0);
+    let mut h: Vec<f64> = (0..len)
+        .map(|k| {
+            let t = fc * (k as f64 - half as f64);
+            let s = if t == 0.0 { 1.0 } else { (std::f64::consts::PI * t).sin() / (std::f64::consts::PI * t) };
+            fc * s * w[k]
+        })
+        .collect();
+    let sum: f64 = h.iter().sum();
+    if sum != 0.0 {
+        for v in h.iter_mut() {
+            *v /= sum;
+        }
     }
-    Ok(n)
+    h
+}
+
+/// Rational resampling by `up/down` WITHOUT building the upsampled signal.
+///
+/// `h` is the FIR at the upsampled rate (odd length, gain already scaled by
+/// `up`). Output sample `k` is the filtered upsampled signal at index
+/// `k*down`, with the filter's centre aligned to it -- so there is no group
+/// delay -- and only the `ceil(len(h)/up)` input samples under the filter are
+/// touched. Memory is `len(x) + len(y)`; work is `len(y) * len(h)/up`.
+/// Output length is `ceil(len(x)*up/down)`. Samples beyond either end of the
+/// input count as zero.
+fn polyphase_resample(x: &[f64], up: usize, down: usize, h: &[f64]) -> Vec<f64> {
+    let n = x.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let n_out = (n * up).div_ceil(down);
+    let centre = (h.len() - 1) / 2;
+    let mut y = Vec::with_capacity(n_out);
+    for k in 0..n_out {
+        let m = k * down + centre; // upsampled-domain index under the filter's far end
+        // x[i] sits at upsampled index i*up and meets tap h[m - i*up].
+        let i_hi = (m / up).min(n - 1);
+        let i_lo = if m + 1 > h.len() { (m + 1 - h.len()).div_ceil(up) } else { 0 };
+        let mut acc = 0.0;
+        if i_lo <= i_hi {
+            for i in i_lo..=i_hi {
+                acc += x[i] * h[m - i * up];
+            }
+        }
+        y.push(acc);
+    }
+    y
+}
+
+fn gcd_usize(mut a: usize, mut b: usize) -> usize {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a.max(1)
 }
 
 /// Read the shared `fs=` keyword argument, falling back to the input's own
@@ -63972,6 +64190,16 @@ fn unit_family(u: &str) -> Option<&'static str> {
     }
 }
 
+/// `3`, `2,` or `2,5`: the inside of a regex `{n}`, `{n,}` or `{n,m}`.
+fn is_regex_quantifier(inner: &str) -> bool {
+    let (lo, hi) = match inner.split_once(',') {
+        Some((lo, hi)) => (lo, Some(hi)),
+        None => (inner, None),
+    };
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    digits(lo) && hi.is_none_or(|h| h.is_empty() || digits(h))
+}
+
 fn split_spec(inner: &str) -> (String, Option<String>) {
     let chars: Vec<char> = inner.chars().collect();
     let mut depth = 0i32;
@@ -64049,10 +64277,43 @@ fn format_g(x: f64, prec: usize) -> String {
     }
 }
 
+/// Insert `sep` every three digits into the integer part of an already
+/// formatted number (`1234567.891` -> `1,234,567.891`); sign, a decimal part
+/// and an exponent are left alone.
+fn group_thousands(num: &str, sep: char) -> String {
+    let (sign, rest) = match num.strip_prefix('-') {
+        Some(r) => ("-", r),
+        None => ("", num),
+    };
+    let int_end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let (int, tail) = rest.split_at(int_end);
+    if int.is_empty() {
+        return num.to_string();
+    }
+    let mut grouped = String::new();
+    for (i, ch) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            grouped.push(sep);
+        }
+        grouped.push(ch);
+    }
+    format!("{sign}{grouped}{tail}")
+}
+
 fn format_spec(v: &Value, spec: Option<&str>) -> String {
     let Some(spec) = spec else {
         return display_value(v);
     };
+    // v0.4.21: a leading `,` (or `_`) groups the integer digits in threes:
+    // `{x:,.2f}` -> `1,234,567.89`, `{n:_d}` -> `1_234_567`. It used to be
+    // dropped without a word. Anything else after the flag is the spec it
+    // always was.
+    if let Some(sep) = spec.chars().next().filter(|c| matches!(c, ',' | '_')) {
+        if v.as_num().is_ok() {
+            let plain = format_spec(v, Some(&spec[1..]));
+            return group_thousands(&plain, sep);
+        }
+    }
     // supported: .Nf  .Ne  .NE  .Ng  .Nsci  .Ntex  d  s
     let num = v.as_num();
     // Typeset scientific notation: `{x:.2sci}` -> `1.23 × 10⁻⁴⁵` (Unicode
@@ -76762,18 +77023,15 @@ end for");
         );
         let y = vec_of(&it, "y");
         assert_eq!(y.len(), 5);
-        // The delay is exact and checkable, which is the useful assertion
-        // here: a linear-phase FIR passes a straight line through as a pure
-        // delay once it has filled, so the last output sample (t = 2s) is
-        // the ramp's value one group delay earlier -- 4 input samples at
-        // 4 Hz = 1s back, i.e. the ramp at t = 1s, which is 10.0. Measured,
-        // not assumed: the whole output is
-        // [0, -0.0567, 0.5150, 4.9433, 10.0].
-        assert!((y[0] - 0.0).abs() < 1e-9, "got {y:?}");
-        assert!(
-            (y[4] - 10.0).abs() < 1e-9,
-            "group delay is not the documented order/2 = 4 input samples: {y:?}"
-        );
+        // v0.4.21: the filter is CENTRED, so there is no group delay: the
+        // output sample at t = 1s is the ramp's value there (about 10), not
+        // the value one group delay earlier. (Before, y[4] was 10.0 -- the
+        // delayed ramp; now y[2] is ~10 and y[4] is edge-attenuated.) The
+        // ends are filter run-out against zeros beyond the 9 samples, so only
+        // the middle is asserted, and loosely: a 9-sample ramp is almost all
+        // edge.
+        assert!((y[2] - 10.0).abs() < 1.0, "centre of the ramp is shifted: {y:?}");
+        assert!((y[1] - 5.0).abs() < 1.0, "got {y:?}");
         // And it is NOT the old sample-for-sample answer -- if this ever
         // starts passing, the anti-alias filter has been lost again.
         assert!(
@@ -76909,13 +77167,9 @@ end for");
     }
 
     #[test]
-    fn upsample_then_downsample_round_trips_once_delay_aligned() {
-        // Up by 3 then down by 3 on 200 samples. Two order-60 filters, each
-        // contributing 30 samples of group delay at the 3x rate, so the
-        // result is x delayed by 60/3 = 20 samples. Aligned by that known
-        // delay, the round trip is accurate to a few parts in a thousand --
-        // the delay is real and documented, not something the comparison
-        // gets to pretend away.
+    fn upsample_then_downsample_round_trips_in_place() {
+        // Up by 3 then down by 3 on 200 samples. v0.4.21: both stages are
+        // zero-delay, so the round trip lines up with the input directly.
         let it = run(
             "t = linspace(0, 1.99, 200)\n\
              x = sin(2*pi*2*t) + 0.5*sin(2*pi*5*t)\n\
@@ -76924,13 +77178,13 @@ end for");
         let x = vec_of(&it, "x");
         let y = vec_of(&it, "y");
         assert_eq!(y.len(), 200);
-        const DELAY: usize = 20;
-        // Compare only where both the input and the delayed output are
-        // past their transients.
-        let n = 200 - 2 * DELAY;
-        let err: f64 = (0..n).map(|k| (y[k + DELAY] - x[k]).powi(2)).sum::<f64>() / n as f64;
+        // v0.4.21: zero delay now (it was 20 samples), so compare in place.
+        // Only the ends (filter run-out) are left out.
+        const EDGE: usize = 20;
+        let n = 200 - 2 * EDGE;
+        let err: f64 = (0..n).map(|k| (y[k + EDGE] - x[k + EDGE]).powi(2)).sum::<f64>() / n as f64;
         let rmse = err.sqrt();
-        assert!(rmse < 0.01, "round-trip rmse {rmse} (measured 0.0023 when written)");
+        assert!(rmse < 0.01, "round-trip rmse {rmse}");
     }
 
     #[test]
@@ -82376,7 +82630,7 @@ end for");
     }
 
     #[test]
-    fn randi_with_hi_at_or_below_lo_returns_constant_lo() {
+    fn randi_with_hi_equal_to_lo_is_constant_and_reversed_is_an_error() {
         // Not new behavior -- pinning the existing `Rng::randi` contract
         // (`if hi <= lo { return lo }`) so a future change to it is a
         // deliberate decision, not an accident.
@@ -82384,9 +82638,13 @@ end for");
         let xs = vec_of(&it, "x");
         assert!(xs.iter().all(|&v| v == 5.0));
 
-        let it = run("x = randi(5, 2, 20)");
-        let xs = vec_of(&it, "x");
-        assert!(xs.iter().all(|&v| v == 5.0));
+        // v0.4.21: a REVERSED range (`hi < lo`) is no longer a constant
+        // `lo`: it is an error naming the right spelling (the audit's
+        // `randi(10, 5)` returned the number 10 for MATLAB users who meant
+        // "five integers up to 10"). `hi == lo` stays a constant.
+        let mut it = Interp::new();
+        let err = it.run("x = randi(5, 2, 20)").unwrap_err();
+        assert!(err.msg.contains("larger than hi"), "got: {}", err.msg);
     }
 
     #[test]

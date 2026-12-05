@@ -253,6 +253,8 @@ end function
 # / "Constructs" list is pulled out separately -- it reads as a list, not a
 # paragraph, and it is the part that says what to LEARN from the demo.
 
+# `describe` is also a builtin: this script means to replace it, so say so.
+ignore warning describe
 function describe(src)
     prose = ()
     uses = ()

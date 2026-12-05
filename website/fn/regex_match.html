@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = regex_match(s, pattern)</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>pattern</code> <span class="iotype">Str</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">bool or string</span></div>
-</td><td>Returns a <code>bool</code>: whether the pattern occurs anywhere in <code>s</code>. Anchor it with <code>^</code>/<code>$</code> to test the whole string.</td></tr>
+</td><td>Returns a <code>bool</code>: whether the pattern occurs anywhere in <code>s</code>. Anchor it with <code>^</code>/<code>$</code> to test the whole string. <strong>v0.4.21:</strong> a brace group that is only a repeat count (<code>{3}</code>, <code>{2,}</code>, <code>{2,5}</code>) is no longer interpolated in a plain string, so <code>regex_match("123", "^\d{3}$")</code> is true; <code>r"..."</code> strings never interpolated. Write <code>{{3}}</code> to get <code>{3}</code> in any other position.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -114,7 +114,7 @@ true</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

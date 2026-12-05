@@ -354,7 +354,8 @@ odd
 v = <span class="n">1</span> <span class="k">to</span> <span class="n">5</span>
 <span class="f">print</span>(<span class="s">"square(v) = {square(v)}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>square(5) = 25
+<div class="out"><span class="lbl">output</span><pre>warning: function `square` replaces the builtin `square`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning square` before it if the override is deliberate
+square(5) = 25
 square(v) = [1, 4, 9, 16, 25]</pre></div></div>
 <pre><code>square(5) = 25
 square(v) = [1, 4, 9, 16, 25]
@@ -650,14 +651,14 @@ axis origin   <span class="c"># spines cross at (0,0) instead of boxing the pane
 </svg></figure></div>
 <h2 id="s696">14. Splitting a program across files</h2>
 <p>Once a program is more than one screen, or once two programs want the same helper, put the helper in its own file and <code>import</code> it.</p>
-<div class="example"><pre class="hl"><code><span class="c"># geometry.qu</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># geometry.qu</span>
 PI_ISH = <span class="n">3.14159</span>
 
 <span class="k">function</span> <span class="f">area</span>(r)
     <span class="k">return</span> PI_ISH * r * r
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `area` replaces the builtin `area`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning area` before it if the override is deliberate</pre></div></div>
 <div class="example norun"><pre class="hl"><code><span class="c"># main.qu</span>
 <span class="k">import</span> <span class="s">"geometry.qu"</span>
 <span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
@@ -761,7 +762,7 @@ drop the import to get the builtin back
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

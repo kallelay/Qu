@@ -233,6 +233,32 @@ fn shortest_path(args: &[Value]) -> R<Value> {
 /// these six names collide with any existing builtin, so every arm here is
 /// unconditional.
 pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
+    // An extra positional argument used to be dropped without a word:
+    // `add_edge(g, a, b, 5)` built an edge of weight 1. Every builtin here
+    // takes a fixed number of positional arguments, so say so.
+    let (max_positional, sig) = match f {
+        "graph" => (0, "graph([directed=false])"),
+        "add_node" => (2, "add_node(g, id)"),
+        "add_edge" => (3, "add_edge(g, a, b, [weight=])"),
+        "neighbors" => (2, "neighbors(g, id)"),
+        "has_edge" => (3, "has_edge(g, a, b)"),
+        "shortest_path" => (3, "shortest_path(g, source, target)"),
+        _ => (usize::MAX, ""),
+    };
+    if args.len() > max_positional {
+        let hint = if f == "add_edge" {
+            " -- the weight is a named option: add_edge(g, a, b, weight=5)"
+        } else if f == "graph" {
+            " -- directedness is a named option: graph(directed=true)"
+        } else {
+            ""
+        };
+        return e(format!(
+            "{f}: {sig} takes {max_positional} positional argument{}, but {} were given{hint}",
+            if max_positional == 1 { "" } else { "s" },
+            args.len()
+        ));
+    }
     match f {
         "graph" => new(style),
         "add_node" => add_node(args),

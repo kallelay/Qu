@@ -706,12 +706,14 @@ idx2  = where x &gt; <span class="n">2</span>                  <span class="c">#
 </div>
 <h2 id="s741">15.A. Expression Functions</h2>
 <p>One-line functions are defined with <code>:=</code> — "is defined as" (§41.1). When the left side is <code>name(args)</code> it is a function; when it is a bare <code>name</code> it is a deferred value (§11). One operator, one mental model (FORTRAN <code>ELEMENTAL</code>, so it maps over arrays with broadcasting):</p>
-<div class="example"><pre class="hl"><code><span class="f">magnitude</span>(x) := <span class="f">sqrt</span>(x.real^<span class="n">2</span> + x.imag^<span class="n">2</span>)
+<div class="example hasout"><pre class="hl"><code><span class="f">magnitude</span>(x) := <span class="f">sqrt</span>(x.real^<span class="n">2</span> + x.imag^<span class="n">2</span>)
 <span class="f">normalize</span>(x) := (x - <span class="f">mean</span>(x)) / <span class="f">std</span>(x)
 <span class="f">f</span>(x, y)      := x^<span class="n">2</span> + y^<span class="n">2</span>
 <span class="f">db</span>(gain)     := <span class="n">20</span> * <span class="f">log10</span>(gain)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `magnitude` replaces the builtin `magnitude`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning magnitude` before it if the override is deliberate
+warning: function `normalize` replaces the builtin `normalize`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning normalize` before it if the override is deliberate
+warning: function `db` replaces the builtin `db`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning db` before it if the override is deliberate</pre></div></div>
 <p>Constraints: the right side is a single expression — no assignments, control flow, or multiple statements (use <code>function … end function</code>, §15.B/§17, for those), and the one-line form is non-recursive. Expression functions are inlined when possible; the backend may lift them to regular functions.</p>
 <blockquote><p>The legacy spelling <code>def fn name(args) = expr</code> is retained as an accepted alias so existing scripts keep working, but <code>:=</code> is the canonical, taught form. Declaration is never required — <code>name(args) := expr</code> both introduces and defines the function in one line; the same is true of values, where <code>x = …</code> needs no prior declaration and <code>x as shape = …</code> declares and initializes together (§14).</p></blockquote>
 <h2 id="s787">15.B. Sub Procedures</h2>
@@ -2552,7 +2554,8 @@ elsewhere
 <div class="example hasout"><pre class="hl"><code><span class="f">square</span>(x) := x^<span class="n">2</span>
 <span class="f">print</span>(<span class="f">square</span>(<span class="n">5</span>))   <span class="c"># 25</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>25</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `square` replaces the builtin `square`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning square` before it if the override is deliberate
+25</pre></div></div>
 <p>This already works exactly like a lambda assigned to a name — it just requires a name, there is no anonymous form. <code>map</code>/<code>reduce</code>/<code>filter</code> take the function's name <strong>as a string</strong> (<code>map("square", xs)</code>, not <code>map(square, xs)</code> — matches the same by-name convention the job-queue system's <code>q.push("fnName", ...)</code> uses, §15 of <code>docs/qu-language-tour.md</code>), and only a function YOU defined, not a builtin:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">square</span>(x) := x^<span class="n">2</span>
 <span class="f">print</span>(<span class="f">map</span>(<span class="s">"square"</span>, [<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>]))   <span class="c"># (1, 4, 9, 16)</span>
@@ -2816,11 +2819,11 @@ show plot
 <p>Layer 3 can optimize or constrain a Layer 1 program, but cannot silently change its numerical meaning. A tutorial must not require Layer 3 syntax merely to load, filter, transform, fit, plot, or export data.</p>
 <h3>58.3 Functions: familiar default, mathematical options</h3>
 <p>The introductory form is the explicit block:</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">crest_factor</span>(x)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">crest_factor</span>(x)
     <span class="k">return</span> <span class="f">max</span>(<span class="f">abs</span>(x)) / <span class="f">rms</span>(x)
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `crest_factor` replaces the builtin `crest_factor`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning crest_factor` before it if the override is deliberate</pre></div></div>
 <p>After ordinary functions are understood, <code>crest_factor(x) := ...</code> introduces a one-expression mathematical definition (§41.1). These are the only two function forms; a third "mapping form" (<code>g: x -&gt; y … end</code>) was documented at 0.8 but never implemented, and is dropped (§34.C.2). Formatters never rewrite one function form into another.</p>
 <h3>58.4 One call grammar</h3>
 <p>Ordinary functions always use parentheses: <code>plot(x, y)</code>, <code>text(x, y, label)</code>, and <code>filter(x, cutoff=1 kHz)</code>. The proposed general command-call form <code>plot x, y</code> is rejected (Appendix X.7): it creates a second grammar for calls and becomes harder to scan when expressions or keyword arguments grow.</p>
@@ -2881,7 +2884,7 @@ ze
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

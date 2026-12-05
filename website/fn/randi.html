@@ -81,8 +81,8 @@
 <div class="ioitem"><code>rows</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc"><code>rows</code> and <code>cols</code> (numbers, optional) give the shape of the draw, one number for a vector and two for a matrix.</span></div>
 <div class="ioitem"><code>cols</code> <span class="iotype">number, vector, or matrix, optional</span><span class="iodesc">as for <code>rows</code> above</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">number, optional</span><span class="iodesc"><code>seed=</code> (number, optional) makes the draw repeatable.</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">number, vector, or matrix</span></div>
-</td><td>Returns a number, vector, or <code>(rows, cols)</code> matrix.</td></tr>
+</td><td><div class="ioitem"><code>randi(6)</code> <span class="iotype">&mdash;</span><span class="iodesc">one argument</span></div>
+</td><td>Returns a number, vector, or <code>(rows, cols)</code> matrix. <strong>v0.4.21:</strong> a range with <code>lo &gt; hi</code> is an error. <code>randi(10, 5)</code> used to return the number 10 (MATLAB users read it as five integers up to 10); it now stops and names the spelling: <code>randi(1, 10, 5)</code>. <code>randi(6)</code> (one argument) likewise points to <code>randi(1, 6)</code>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -108,7 +108,7 @@ b = <span class="f">binomial</span>(<span class="n">20</span>, <span class="n">0
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.20 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.21 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

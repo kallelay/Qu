@@ -425,6 +425,28 @@ This is the `§7.C` format-spec form the reference scripts in `catalog/`
 already use. A bare `{expr}` uses the default representation
 for the value's type.
 
+**Thousands separators (v0.4.21).** A leading `,` (or `_`) in a numeric spec
+groups the integer digits in threes, whatever follows it: `{x:,.2f}` prints
+`1,234,567.89`, `{n:,d}` prints `1,234,567` and `{n:_d}` prints `1_234_567`.
+(Before v0.4.21 the flag was dropped silently.)
+
+**Literal braces and regex repeat counts (v0.4.21).** `{{` and `}}` write a
+literal `{` and `}`. In addition, a brace group whose whole content is a regex
+repeat count (digits, digits and a comma, or two numbers: `{3}`, `{2,}`,
+`{2,5}`) is kept as written instead of being interpolated, so
+`regex_match("123", "^\d{3}$")` works. This is a behaviour change: `"{3}"`
+used to print `3` (interpolating a bare number literal), it now prints `{3}`.
+`"{x}"` and `"{3 + 1}"` still interpolate; `r"..."` strings never interpolate.
+
+**Printing very large and very small numbers (v0.4.21).** Whole numbers below
+`1e16` print as digits (`print(1000000)` is `1000000`). From `1e16` up, and
+below `1e-4`, a number prints in exponent form with a signed exponent of at
+least two digits and the shortest digits that round-trip, as Python does:
+`print(1e25)` is `1e+25` and `print(1.5e-7)` is `1.5e-07`. Before v0.4.21
+`print(1e25)` spelled out `10000000000000000905969664`, digits the number never
+had. `print`, `str`, `disp` and a bare `{x}` all use the same form; an explicit
+spec such as `{x:.2f}` is never changed.
+
 Built-in constants:
 
 ```text
@@ -1178,6 +1200,20 @@ function mymax(...args)
     return max(args)
 end function
 ```
+
+### 17.0.1 A function named like a builtin (v0.4.21)
+
+A user function always wins over a builtin of the same name, for the rest of
+the script. That has not changed, but it is no longer silent: defining one
+prints, once per name,
+
+```text
+warning: function `rms` replaces the builtin `rms`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning rms` before it if the override is deliberate
+```
+
+A deliberate override says so with `ignore warning rms` before the definition
+(the same switch that silences the bare-`m` unit warning). Names with a dot
+(module members) are not affected.
 
 ### 17.1 The mapping form (removed)
 

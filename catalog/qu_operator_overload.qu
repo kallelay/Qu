@@ -30,6 +30,8 @@ function -(a: record<Vec2>)
     return Vec2(-a.x, -a.y)
 end function
 
+# `describe` is also a builtin: this script means to replace it, so say so.
+ignore warning describe
 function describe(v: record<Vec2>)
     print "Vec2({v.x}, {v.y})"
 end function

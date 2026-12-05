@@ -19,7 +19,7 @@ axis.
 fs = 100
 N = 200
 t = (0 to N - 1) / fs
-low_then_high = cat(1, cos(2 * pi * 4 * t[0:99]), cos(2 * pi * 18 * t[100:199]))
+low_then_high = cat(2, cos(2 * pi * 4 * t[0:99]), cos(2 * pi * 18 * t[100:199]))
 figure()
 subplot(1, 2, 1)
 plot(t, low_then_high)
