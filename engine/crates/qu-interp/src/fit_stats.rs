@@ -248,7 +248,7 @@ pub(crate) fn uncertainty(
         ("correlation".to_string(), mat(p, p, corr)),
         ("rank".to_string(), Value::Num(rank)),
         ("at_bound".to_string(), Value::List(Arc::new(at_bound.into_iter().map(Value::Bool).collect()))),
-        ("note".to_string(), Value::Str(notes.join("; "))),
+        ("note".to_string(), Value::Str(notes.join("; ").into())),
     ];
     Uncertainty { fields, residual, rss }
 }

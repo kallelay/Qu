@@ -1227,8 +1227,8 @@ impl Interp {
                     ("iterations".into(), Value::Num(r.iterations as f64)),
                     ("residual".into(), Value::Num(r.residual)),
                     ("converged".into(), Value::Bool(r.converged)),
-                    ("status".into(), Value::Str(r.status)),
-                    ("method".into(), Value::Str(method)),
+                    ("status".into(), Value::Str(r.status.into())),
+                    ("method".into(), Value::Str(method.into())),
                 ])))
             }
             // `sparse.diffmat` / `sparse.laplacian`: finite-difference operators for
@@ -1310,7 +1310,7 @@ impl Interp {
                     ("iterations".into(), Value::Num(r.iterations as f64)),
                     ("residual".into(), Value::Num(r.residual)),
                     ("converged".into(), Value::Bool(r.converged)),
-                    ("status".into(), Value::Str(r.status)),
+                    ("status".into(), Value::Str(r.status.into())),
                 ])))
             }
             other => e(format!("sparse: unknown function `{other}`")),

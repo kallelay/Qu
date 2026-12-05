@@ -26,6 +26,8 @@ use std::io::Read as _;
 use std::io::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex as StdMutex};
+pub mod text;
+pub use text::Text;
 
 /// SFNT parsing for the PDF backend's font embedding (`pdf_font::parse`).
 pub mod circuit_spec;
@@ -161,7 +163,7 @@ fn mat_to_value(v: &matfile::MatValue) -> Value {
                 _ => Value::CVec(Arc::new(z)),
             }
         }
-        M::Str(t) => Value::Str(t.clone()),
+        M::Str(t) => Value::Str(t.clone().into()),
         M::Struct(fields) => Value::Record(Arc::new(
             fields.iter().map(|(k, fv)| (k.clone(), mat_to_value(fv))).collect(),
         )),
@@ -171,7 +173,7 @@ fn mat_to_value(v: &matfile::MatValue) -> Value {
         // A field this reader cannot decode reads as text saying so,
         // rather than vanishing: a script that touches it then fails with
         // something legible instead of a missing-field error.
-        M::Unsupported(kind) => Value::Str(format!("<unsupported .mat {kind}>")),
+        M::Unsupported(kind) => Value::Str(format!("<unsupported .mat {kind}>").into()),
     }
 }
 
@@ -518,7 +520,7 @@ impl SpectrumNorm {
 pub enum Value {
     Num(f64),
     Bool(bool),
-    Str(String),
+    Str(Text),
     /// `Arc`-wrapped for cheap (O(1)) reads: every variable *read* used to
     /// deep-clone the whole backing `Vec` (`env.get(n).cloned()`), which for
     /// large arrays dominates runtime in array-heavy scripts — the exact
@@ -3230,7 +3232,7 @@ pub fn display_value(v: &Value) -> String {
             None => "report".to_string(),
         },
         Value::Bool(b) => b.to_string(),
-        Value::Str(s) => s.clone(),
+        Value::Str(s) => s.to_string(),
         Value::Nothing => "none".to_string(),
         Value::Complex(c) => fmt_complex(*c),
         Value::CVec(xs) => {
@@ -6060,7 +6062,7 @@ fn memo_key_for(v: &Value) -> Option<MemoKey> {
     match v {
         Value::Num(n) => Some(MemoKey::Num(n.to_bits())),
         Value::Bool(b) => Some(MemoKey::Bool(*b)),
-        Value::Str(s) => Some(MemoKey::Str(s.clone())),
+        Value::Str(s) => Some(MemoKey::Str(s.to_string())),
         _ => None,
     }
 }
@@ -6816,7 +6818,7 @@ impl Interp {
                 }
                 // Reuses the existing `http_get` builtin — never a second
                 // HTTP-fetch implementation.
-                let fetched = self.call_builtin("http_get", vec![Value::Str(url.clone())], None, Vec::new())?;
+                let fetched = self.call_builtin("http_get", vec![Value::Str(url.clone().into())], None, Vec::new())?;
                 let now_body = display_value(&fetched);
                 let changed = now_body != last_body;
                 if let WatchKind::Url { last_body: slot, last_checked: lc, .. } = &mut self.watches[i].kind {
@@ -8158,18 +8160,18 @@ impl Interp {
                         let record = ModelHandle::new(
                             "exception",
                             vec![
-                                ("message".to_string(), Value::Str(err.msg.clone())),
-                                ("type".to_string(), Value::Str(classify_error_kind(&err.msg).to_string())),
-                                ("class".to_string(), Value::Str("error".to_string())),
+                                ("message".to_string(), Value::Str(err.msg.clone().into())),
+                                ("type".to_string(), Value::Str(classify_error_kind(&err.msg).to_string().into())),
+                                ("class".to_string(), Value::Str("error".to_string().into())),
                                 ("line".to_string(), Value::Num((self.current_line & LINE_MASK) as f64)),
-                                ("file".to_string(), Value::Str(self.file_of(self.current_line))),
-                                ("trace".to_string(), Value::Str(trace_text.clone())),
+                                ("file".to_string(), Value::Str(self.file_of(self.current_line).into())),
+                                ("trace".to_string(), Value::Str(trace_text.clone().into())),
                                 (
                                     "stack".to_string(),
                                     Value::Str(if stack.is_empty() {
-                                        "(no function call involved)".to_string()
+                                        "(no function call involved)".to_string().into()
                                     } else {
-                                        stack.join(" > ")
+                                        stack.join(" > ").into()
                                     }),
                                 ),
                             ],
@@ -8914,7 +8916,7 @@ impl Interp {
                         // second HTTP-fetch implementation) for the baseline
                         // fetch, exactly as `pump_watches` does for every
                         // later check.
-                        let fetched = self.call_builtin("http_get", vec![Value::Str(url.clone())], None, Vec::new())?;
+                        let fetched = self.call_builtin("http_get", vec![Value::Str(url.clone().into())], None, Vec::new())?;
                         let last_body = display_value(&fetched);
                         WatchKind::Url { url, interval_s, last_body, last_checked: std::time::Instant::now() }
                     }
@@ -9661,13 +9663,21 @@ impl Interp {
             Expr::Int(n) => Ok(Value::Num(*n as f64)),
             Expr::Float(f) => Ok(Value::Num(*f)),
             Expr::Imag(f) => Ok(Value::Complex(Complex64::new(0.0, *f))),
-            Expr::Str(s) => Ok(Value::Str(self.interpolate(s)?)),
+            Expr::Str(s) => {
+                // A literal with nothing to expand (see `interpolate`'s own
+                // fast path) is built straight from the borrowed text: one
+                // allocation, no intermediate `String`.
+                if !s.bytes().any(|b| matches!(b, b'\\' | b'$' | b'{' | b'}')) {
+                    return Ok(Value::Str(s.as_str().into()));
+                }
+                Ok(Value::Str(self.interpolate(s)?.into()))
+            }
             // The whole point of `r"..."`: no `interpolate` call at all.
             // Backslashes stay backslashes, so `r"C:\temp\new"` is a path
             // rather than a tab and a newline, and braces stay braces
             // wherever the `takes_group` rule in `interpolate` would not
             // have reached (outside a `$...$` span there is no such rule).
-            Expr::RawStr(s) => Ok(Value::Str(s.clone())),
+            Expr::RawStr(s) => Ok(Value::Str(s.as_str().into())),
             // `degC`/`degF` are affine, not linear, scales (design doc
             // `docs/design/physical-units.md` §2) — routed to a tracked
             // `Value::Unit` instead of `apply_unit`'s plain-`Num` collapse,
@@ -10529,7 +10539,7 @@ impl Interp {
                 Ok(Value::Num(signal_meta::duration_of(xs.len(), *fs)))
             }
             (Value::Signal(_, _, m), "unit") => Ok(match &m.unit {
-                Some(u) => Value::Str(u.clone()),
+                Some(u) => Value::Str(u.clone().into()),
                 None => Value::Nothing,
             }),
             (Value::Signal(_, _, m), "calibrated") => Ok(Value::Bool(m.cal.is_some())),
@@ -10542,7 +10552,7 @@ impl Interp {
             (Value::Spectrum(xs, _, _, _), "bins") => Ok(Value::Num(xs.len() as f64)),
             // What the producer did to these bins. Readable so a script can
             // SAY which convention it is working in; never settable.
-            (Value::Spectrum(_, _, _, norm), "norm") => Ok(Value::Str(norm.name().to_string())),
+            (Value::Spectrum(_, _, _, norm), "norm") => Ok(Value::Str(norm.name().to_string().into())),
             (Value::Spectrum(_, _, n, _), "df") if *n == 0 => {
                 e("df is undefined on an empty spectrum (transform length 0)".to_string())
             }
@@ -10567,7 +10577,7 @@ impl Interp {
             (Value::Table(t), _) => match t.col(name) {
                 Some(Column::Num(v)) => Ok(Value::Vec(Arc::new(v.to_vec()))),
                 Some(Column::Str(v)) => {
-                    Ok(Value::List(Arc::new(v.iter().cloned().map(Value::Str).collect())))
+                    Ok(Value::List(Arc::new(v.iter().cloned().map(|arg0: std::string::String| Value::Str(arg0.into())).collect())))
                 }
                 // `df.nrows`/`df.ncols` — property-style row/column count
                 // (§ ergonomic API layer, 2026-08-31), same values as
@@ -12503,7 +12513,7 @@ impl Interp {
                         let col_name = col_name.to_string();
                         let cell = match &key {
                             Value::Num(n) => Cell::Num(*n),
-                            Value::Str(s) => Cell::Str(s.clone()),
+                            Value::Str(s) => Cell::Str(s.to_string()),
                             other => {
                                 return e(format!(
                                     "table index must be a number or a string label, found {} \
@@ -12570,7 +12580,7 @@ impl Interp {
                 };
                 let key = match self.eval(ex)? {
                     Value::Str(s) => s,
-                    Value::Num(n) => fmt_num(n),
+                    Value::Num(n) => fmt_num(n).into(),
                     other => {
                         return e(format!("a dict is indexed by a string or number key, found {}", other.type_name()))
                     }
@@ -12886,7 +12896,7 @@ impl Interp {
         // the numeric `map2` path below (which would reject a `Str` operand
         // outright). Lets loop bodies build labels like `"s" + str(i+1)`.
         if op == "+" && (matches!(a, Value::Str(_)) || matches!(b, Value::Str(_))) {
-            return Ok(Value::Str(format!("{}{}", display_value(&a), display_value(&b))));
+            return Ok(Value::Str(format!("{}{}", display_value(&a), display_value(&b)).into()));
         }
         // String repetition: `"-" * 40` is a rule, `"ab" * 3` is "ababab".
         // Either order, because `3 * "ab"` reads fine too and refusing it
@@ -12913,7 +12923,7 @@ impl Interp {
                         s.len()
                     ));
                 }
-                return Ok(Value::Str(s.repeat(n)));
+                return Ok(Value::Str(s.repeat(n).into()));
             }
         }
         // Unit-tracked quantities (design doc `docs/design/physical-units.md`
@@ -15040,7 +15050,7 @@ impl Interp {
             "xlsx::sheets" => {
                 let names = qu_xlsx::sheet_names(&path).map_err(|msg| EvalError { msg })?;
                 Ok(Value::List(Arc::new(
-                    names.into_iter().map(Value::Str).collect(),
+                    names.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect(),
                 )))
             }
             "xlsx::read" => {
@@ -15135,7 +15145,7 @@ impl Interp {
                 // are different facts, the same call `codec.flac_info`
                 // makes for an undeclared frame count.
                 let text = |s: Option<String>| match s {
-                    Some(s) => Value::Str(s),
+                    Some(s) => Value::Str(s.into()),
                     None => Value::Nothing,
                 };
                 Ok(Value::Record(Arc::new(vec![
@@ -15149,7 +15159,7 @@ impl Interp {
                             Value::Num(info.page_count as f64)
                         },
                     ),
-                    ("version".into(), Value::Str(info.version)),
+                    ("version".into(), Value::Str(info.version.into())),
                     ("title".into(), text(info.title)),
                     ("author".into(), text(info.author)),
                     ("subject".into(), text(info.subject)),
@@ -15211,14 +15221,14 @@ impl Interp {
                         if normalize {
                             texts = qu_pdf::normalize_lines(texts);
                         }
-                        out.extend(texts.into_iter().map(Value::Str));
+                        out.extend(texts.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())));
                         i = j;
                     }
                     return Ok(Value::List(Arc::new(out)));
                 }
                 let text = qu_pdf::extract_text(&bytes, pages.as_deref())
                     .map_err(|msg| EvalError { msg })?;
-                Ok(Value::Str(if normalize { qu_pdf::normalize_text(&text) } else { text }))
+                Ok(Value::Str(if normalize { qu_pdf::normalize_text(&text).into() } else { text.into() }))
             }
             // `pdf.images(src, [pages])` -- the embedded image XObjects.
             "pdf::images" => {
@@ -15237,12 +15247,12 @@ impl Interp {
                             Value::Record(Arc::new(vec![
                                 ("page".into(), Value::Num(r.page as f64)),
                                 ("index".into(), Value::Num(r.index as f64)),
-                                ("name".into(), Value::Str(r.name)),
+                                ("name".into(), Value::Str(r.name.into())),
                                 ("width".into(), Value::Num(r.width as f64)),
                                 ("height".into(), Value::Num(r.height as f64)),
                                 ("bits".into(), Value::Num(r.bits as f64)),
-                                ("colorspace".into(), Value::Str(r.colorspace)),
-                                ("filter".into(), Value::Str(r.filter)),
+                                ("colorspace".into(), Value::Str(r.colorspace.into())),
+                                ("filter".into(), Value::Str(r.filter.into())),
                                 ("bytes".into(), Value::Num(r.bytes as f64)),
                             ]))
                         })
@@ -15294,7 +15304,7 @@ impl Interp {
                 let with_images = pdf_bool_kw(style, "images", short)?;
                 let html = qu_pdf::to_html(&bytes, pages.as_deref(), with_images)
                     .map_err(|msg| EvalError { msg })?;
-                Ok(Value::Str(html))
+                Ok(Value::Str(html.into()))
             }
             "pdf::extract_pages" | "pdf::write_pages" => {
                 let to_file = f == "pdf::write_pages";
@@ -15355,7 +15365,7 @@ impl Interp {
                 let str_kw = |style: &[(String, Value)], key: &str| -> R<Option<String>> {
                     match style_entry(style, key) {
                         None => Ok(None),
-                        Some((_, Value::Str(s))) => Ok(Some(s.clone())),
+                        Some((_, Value::Str(s))) => Ok(Some(s.to_string())),
                         Some((_, other)) => e(format!(
                             "{short}: {key}= is text, found {}",
                             other.type_name()
@@ -15423,8 +15433,8 @@ impl Interp {
                         qu_pdf::DiffLine::Removed(t) => ("removed", t),
                     };
                     Value::Record(Arc::new(vec![
-                        ("kind".into(), Value::Str(kind.to_string())),
-                        ("text".into(), Value::Str(text)),
+                        ("kind".into(), Value::Str(kind.to_string().into())),
+                        ("text".into(), Value::Str(text.into())),
                     ]))
                 };
                 let pages = diff
@@ -15524,12 +15534,12 @@ impl Interp {
                     .map(|a| {
                         Value::Record(Arc::new(vec![
                             ("index".into(), Value::Num(a.index as f64)),
-                            ("type".into(), Value::Str(a.subtype)),
+                            ("type".into(), Value::Str(a.subtype.into())),
                             ("rect".into(), Value::Vec(Arc::new(a.rect.to_vec()))),
                             (
                                 "text".into(),
                                 match a.contents {
-                                    Some(s) => Value::Str(s),
+                                    Some(s) => Value::Str(s.into()),
                                     None => Value::Nothing,
                                 },
                             ),
@@ -15725,7 +15735,7 @@ impl Interp {
                     .into_iter()
                     .map(|a| {
                         Value::Record(Arc::new(vec![
-                            ("filename".into(), Value::Str(a.filename)),
+                            ("filename".into(), Value::Str(a.filename.into())),
                             ("size".into(), Value::Num(a.size as f64)),
                         ]))
                     })
@@ -17634,7 +17644,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         {
             match (f, args.len()) {
                 ("length" | "numel" | "len", 1) => return Ok(Value::Num(value_len(&args[0]) as f64)),
-                ("str", 1) => return Ok(Value::Str(display_value(&args[0]))),
+                ("str", 1) => return Ok(Value::Str(display_value(&args[0]).into())),
                 // These two read their arguments through `arg0`, which
                 // records the read in the innermost argument tracker -- so
                 // give them a tracker of their own, as the general path
@@ -18579,14 +18589,14 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "sqrt" => map1_complex(arg0(&args)?.clone(), f64::sqrt, Complex64::sqrt),
             "floor" => e1(f64::floor, arg0(&args)?),
             "ceil" => e1(f64::ceil, arg0(&args)?),
-            "str" => Ok(Value::Str(display_value(arg0(&args)?))),
+            "str" => Ok(Value::Str(display_value(arg0(&args)?).into())),
             "sin" => map1_complex(arg0(&args)?.clone(), f64::sin, Complex64::sin),
             "cos" => map1_complex(arg0(&args)?.clone(), f64::cos, Complex64::cos),
             "tan" => map1_complex(arg0(&args)?.clone(), f64::tan, Complex64::tan),
             "exp" => map1_complex(arg0(&args)?.clone(), f64::exp, Complex64::exp),
             "ones" => Ok(make_filled(&args, 1.0)),
-            "upper" | "ucase" | "toupper" => Ok(Value::Str(str_arg(&args, 0)?.to_uppercase())),
-            "lower" | "lcase" | "tolower" => Ok(Value::Str(str_arg(&args, 0)?.to_lowercase())),
+            "upper" | "ucase" | "toupper" => Ok(Value::Str(str_arg(&args, 0)?.to_uppercase().into())),
+            "lower" | "lcase" | "tolower" => Ok(Value::Str(str_arg(&args, 0)?.to_lowercase().into())),
             // `param(v)`/`track(v)` (§38 autodiff): wraps a plain `Num`/
             // `Mat` (or promotes a `Vec`, matching `to_matrix`'s own
             // Vec-as-column convention, so a param's shape is always
@@ -18688,11 +18698,11 @@ self.eval_grad(loss, wrt)
                 let valid = || UNIT_DOMAINS.iter().map(|d| d.name).collect::<Vec<_>>().join(", ");
                 match arg_get(&args, 0) {
                     // Nothing declared reads as the default, `electrical`.
-                    None => Ok(Value::Str(self.unit_domain.unwrap_or("electrical").to_string())),
+                    None => Ok(Value::Str(self.unit_domain.unwrap_or("electrical").to_string().into())),
                     Some(Value::Str(name)) => match unit_domain_def(name) {
                         Some(dom) => {
                             self.set_unit_domain(Some(dom.name), Some(dom.m_is_metre));
-                            Ok(Value::Str(dom.name.to_string()))
+                            Ok(Value::Str(dom.name.to_string().into()))
                         }
                         None => e(format!("units: unknown domain \"{name}\" -- the valid domains are: {}", valid())),
                     },
@@ -18814,7 +18824,7 @@ self.eval_grad(loss, wrt)
                         ("params".to_string(), p.clone()),
                         ("lr".to_string(), Value::Num(lr)),
                         ("_params".to_string(), Value::Vec(params_flat)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -18905,7 +18915,7 @@ self.eval_grad(loss, wrt)
                         ("beta1".to_string(), Value::Num(beta1)),
                         ("beta2".to_string(), Value::Num(beta2)),
                         ("eps".to_string(), Value::Num(eps)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -18961,7 +18971,7 @@ self.eval_grad(loss, wrt)
                         ("v".to_string(), Value::Vec(zeros)),
                         ("decay".to_string(), Value::Num(decay)),
                         ("eps".to_string(), Value::Num(eps)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19022,7 +19032,7 @@ self.eval_grad(loss, wrt)
                         ("beta1".to_string(), Value::Num(beta1)),
                         ("beta2".to_string(), Value::Num(beta2)),
                         ("eps".to_string(), Value::Num(eps)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19079,7 +19089,7 @@ self.eval_grad(loss, wrt)
                         ("_params".to_string(), Value::Vec(params_flat)),
                         ("velocity".to_string(), Value::Vec(zeros)),
                         ("momentum".to_string(), Value::Num(momentum)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19129,7 +19139,7 @@ self.eval_grad(loss, wrt)
                         ("_params".to_string(), Value::Vec(params_flat)),
                         ("g_sq".to_string(), Value::Vec(zeros)),
                         ("eps".to_string(), Value::Num(eps)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19192,7 +19202,7 @@ self.eval_grad(loss, wrt)
                         ("beta1".to_string(), Value::Num(beta1)),
                         ("beta2".to_string(), Value::Num(beta2)),
                         ("eps".to_string(), Value::Num(eps)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19262,7 +19272,7 @@ self.eval_grad(loss, wrt)
                         ("beta2".to_string(), Value::Num(beta2)),
                         ("eps".to_string(), Value::Num(eps)),
                         ("weight_decay".to_string(), Value::Num(weight_decay)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19312,7 +19322,7 @@ self.eval_grad(loss, wrt)
                         ("edx2".to_string(), Value::Vec(zeros)),
                         ("rho".to_string(), Value::Num(rho)),
                         ("eps".to_string(), Value::Num(eps)),
-                        ("_shape".to_string(), Value::Str(shape_kind)),
+                        ("_shape".to_string(), Value::Str(shape_kind.into())),
                         ("_param_node".to_string(), Value::Num(p_node_id as f64)),
                     ],
                 ))))
@@ -19377,7 +19387,7 @@ self.eval_grad(loss, wrt)
                         ("patience".to_string(), Value::Num(patience)),
                         ("factor".to_string(), Value::Num(factor)),
                         ("min_lr".to_string(), Value::Num(min_lr)),
-                        ("base".to_string(), Value::Str(base)),
+                        ("base".to_string(), Value::Str(base.into())),
                     ],
                 ))))
             }
@@ -19869,7 +19879,7 @@ self.eval_grad(loss, wrt)
                 } else { 100 };
                 let opt_name = style_entry(&style, "optimizer")
                     .and_then(|(_, v)| match v { Value::Str(s) => Some(s.clone()), _ => None })
-                    .unwrap_or_else(|| "optimizer".to_string());
+                    .unwrap_or_else(|| "optimizer".to_string().into());
                 let mut opt = match self.var_get(&opt_name).cloned() {
                     Some(Value::Model(m)) => m,
                     Some(other) => return e(format!("train_loop: optimizer `{opt_name}` is not a model ({})", other.type_name())),
@@ -20114,12 +20124,12 @@ self.eval_grad(loss, wrt)
                     "dense_layer",
                     vec![Value::Num(prev_out as f64), Value::Num(out_dim as f64)],
                     None,
-                    vec![("activation".to_string(), Value::Str(activation))],
+                    vec![("activation".to_string(), Value::Str(activation.into()))],
                 )?;
                 let mut new_layers: Vec<Value> = prev_layers.iter().cloned().collect();
                 new_layers.push(spec);
                 Ok(Value::Record(Arc::new(vec![
-                    ("kind".to_string(), Value::Str("pipeline_input".to_string())),
+                    ("kind".to_string(), Value::Str("pipeline_input".to_string().into())),
                     ("out_dim".to_string(), Value::Num(out_dim as f64)),
                     ("layers".to_string(), Value::List(Arc::new(new_layers))),
                 ])))
@@ -20260,7 +20270,7 @@ self.eval_grad(loss, wrt)
                     return e("input: dimension must be at least 1");
                 }
                 Ok(Value::Record(Arc::new(vec![
-                    ("kind".to_string(), Value::Str("pipeline_input".to_string())),
+                    ("kind".to_string(), Value::Str("pipeline_input".to_string().into())),
                     ("out_dim".to_string(), Value::Num(n as f64)),
                     ("layers".to_string(), Value::List(Arc::new(Vec::new()))),
                 ])))
@@ -20320,10 +20330,10 @@ self.eval_grad(loss, wrt)
                     ));
                 }
                 let spec = Value::Record(Arc::new(vec![
-                    ("kind".to_string(), Value::Str("dense".to_string())),
+                    ("kind".to_string(), Value::Str("dense".to_string().into())),
                     ("in_dim".to_string(), Value::Num(in_dim as f64)),
                     ("out_dim".to_string(), Value::Num(out_dim as f64)),
-                    ("activation".to_string(), Value::Str(activation)),
+                    ("activation".to_string(), Value::Str(activation.into())),
                 ]));
                 match chain {
                     Some(mut layers) => {
@@ -20347,7 +20357,7 @@ self.eval_grad(loss, wrt)
                     return e("dropout_layer: rate must be in [0, 1)");
                 }
                 Ok(Value::Record(Arc::new(vec![
-                    ("kind".to_string(), Value::Str("dropout".to_string())),
+                    ("kind".to_string(), Value::Str("dropout".to_string().into())),
                     ("rate".to_string(), Value::Num(rate)),
                 ])))
             }
@@ -20501,9 +20511,9 @@ self.eval_grad(loss, wrt)
                 };
                 let mut new_fields = m.fields.clone();
                 new_fields.push(("optimizer".to_string(), optimizer));
-                new_fields.push(("loss".to_string(), Value::Str(loss_kind)));
-                new_fields.push(("_engine".to_string(), Value::Str(engine)));
-                new_fields.push(("_device".to_string(), Value::Str(device)));
+                new_fields.push(("loss".to_string(), Value::Str(loss_kind.into())));
+                new_fields.push(("_engine".to_string(), Value::Str(engine.into())));
+                new_fields.push(("_device".to_string(), Value::Str(device.into())));
                 Ok(Value::Model(Arc::new(ModelHandle::new("sequential", new_fields))))
             }
             // `forward(net, x)` — callable as `net.forward(x)`. Runs `x`
@@ -20605,7 +20615,7 @@ self.eval_grad(loss, wrt)
                         "dense_layer",
                         vec![Value::Num(prev as f64), Value::Num(hd as f64)],
                         None,
-                        vec![("activation".to_string(), Value::Str("relu".to_string()))],
+                        vec![("activation".to_string(), Value::Str("relu".to_string().into()))],
                     )?);
                     prev = hd;
                 }
@@ -20613,7 +20623,7 @@ self.eval_grad(loss, wrt)
                     "dense_layer",
                     vec![Value::Num(prev as f64), Value::Num(n_classes as f64)],
                     None,
-                    vec![("activation".to_string(), Value::Str("none".to_string()))],
+                    vec![("activation".to_string(), Value::Str("none".to_string().into()))],
                 )?);
                 self.call_builtin("sequential", vec![Value::List(Arc::new(layer_specs))], seed, Vec::new())
             }
@@ -20675,13 +20685,13 @@ self.eval_grad(loss, wrt)
                     "dense_layer",
                     vec![Value::Num(in_dim as f64), Value::Num(hidden as f64)],
                     None,
-                    vec![("activation".to_string(), Value::Str("relu".to_string()))],
+                    vec![("activation".to_string(), Value::Str("relu".to_string().into()))],
                 )?;
                 let dl2 = self.call_builtin(
                     "dense_layer",
                     vec![Value::Num(hidden as f64), Value::Num(n_classes as f64)],
                     None,
-                    vec![("activation".to_string(), Value::Str("none".to_string()))],
+                    vec![("activation".to_string(), Value::Str("none".to_string().into()))],
                 )?;
                 let model = self.call_builtin(
                     "sequential",
@@ -20694,7 +20704,7 @@ self.eval_grad(loss, wrt)
                 let epochs = style_num(&style, "epochs").unwrap_or(200.0);
                 self.call_builtin("fit", vec![model, x_val, y_val], None, vec![
                     ("epochs".to_string(), Value::Num(epochs)),
-                    ("loss".to_string(), Value::Str(loss_kind.to_string())),
+                    ("loss".to_string(), Value::Str(loss_kind.to_string().into())),
                     ("optimizer".to_string(), opt),
                 ])
             }
@@ -20749,8 +20759,8 @@ self.eval_grad(loss, wrt)
                 }
                 let handle = simple_cnn_init(self, h, w, n_classes, 3, 2)?;
                 let mut fields = handle.fields.clone();
-                fields.push(("_engine".to_string(), Value::Str(engine)));
-                fields.push(("_device".to_string(), Value::Str(device)));
+                fields.push(("_engine".to_string(), Value::Str(engine.into())));
+                fields.push(("_device".to_string(), Value::Str(device.into())));
                 Ok(Value::Model(Arc::new(ModelHandle::new("simple_cnn", fields))))
             }
             // `simple_rnn_classifier(input_size, hidden_size, n_classes,
@@ -20811,8 +20821,8 @@ self.eval_grad(loss, wrt)
                         ("input_size".to_string(), Value::Num(input_size as f64)),
                         ("hidden_size".to_string(), Value::Num(hidden_size as f64)),
                         ("n_classes".to_string(), Value::Num(n_classes as f64)),
-                        ("_engine".to_string(), Value::Str(engine)),
-                        ("_device".to_string(), Value::Str(device)),
+                        ("_engine".to_string(), Value::Str(engine.into())),
+                        ("_device".to_string(), Value::Str(device.into())),
                     ],
                 ))))
             }
@@ -20904,12 +20914,12 @@ self.eval_grad(loss, wrt)
                 } else { 1 };
                 let padding = if let Some(p) = arg_get(&args, 3) {
                     match p {
-                        Value::Str(s) => s.clone(),
+                        Value::Str(s) => s.to_string(),
                         other => return e(format!("conv2d: padding must be a string, found {}", other.type_name())),
                     }
                 } else if let Some((_, p)) = style_entry(&style, "padding") {
                     match p {
-                        Value::Str(s) => s.clone(),
+                        Value::Str(s) => s.to_string(),
                         other => return e(format!("conv2d: padding must be a string, found {}", other.type_name())),
                     }
                 } else { "valid".to_string() };
@@ -21592,7 +21602,7 @@ self.eval_grad(loss, wrt)
             // gap -- reusing `type_name` rather than inventing a second
             // vocabulary means what a script reads and what an error
             // message says can never drift apart.
-            "type" => Ok(Value::Str(arg0(&args)?.type_name().to_string())),
+            "type" => Ok(Value::Str(arg0(&args)?.type_name().to_string().into())),
             // --- finding things ---------------------------------------
             //
             // Qu has 650 builtins and, until these, no index from inside
@@ -21601,7 +21611,7 @@ self.eval_grad(loss, wrt)
             //
             // `builtins()` -- every name, sorted.
             "builtins" => Ok(Value::List(Arc::new(
-                BUILTIN_NAMES.iter().map(|n| Value::Str((*n).to_string())).collect(),
+                BUILTIN_NAMES.iter().map(|n| Value::Str((*n).to_string().into())).collect(),
             ))),
             // `apropos("fit")` -- every name containing the word. Returns a
             // list rather than printing, so a script can use it too:
@@ -21611,7 +21621,7 @@ self.eval_grad(loss, wrt)
                 let mut hits: Vec<Value> = BUILTIN_NAMES
                     .iter()
                     .filter(|n| n.contains(&needle))
-                    .map(|n| Value::Str((*n).to_string()))
+                    .map(|n| Value::Str((*n).to_string().into()))
                     .collect();
                 // Command verbs too (§ help for commands, 2026-09-09).
                 // Searching for `hold` and being told nothing exists is
@@ -21621,7 +21631,7 @@ self.eval_grad(loss, wrt)
                 // a reader can see which ones take parentheses.
                 for v in qu_syntax::COMMAND_VERBS {
                     if v.contains(&needle) && !BUILTIN_NAMES.contains(v) {
-                        hits.push(Value::Str(format!("{v} (command)")));
+                        hits.push(Value::Str(format!("{v} (command)").into()));
                     }
                 }
                 Ok(Value::List(Arc::new(hits)))
@@ -21645,7 +21655,7 @@ self.eval_grad(loss, wrt)
                 };
                 let name = match topic {
                     Value::Str(s) => s.clone(),
-                    other => other.type_name().to_string(),
+                    other => other.type_name().to_string().into(),
                 };
                 // A verb first, because a name can be BOTH -- `split`,
                 // `close`, `box`, `grid`, `legend` and `colorbar` are
@@ -21766,7 +21776,7 @@ self.eval_grad(loss, wrt)
             // A list of strings, empty when nothing was passed, so a
             // script can branch on `length(argv())` without a guard.
             "argv" => Ok(Value::List(Arc::new(
-                self.script_args.iter().cloned().map(Value::Str).collect(),
+                self.script_args.iter().cloned().map(|arg0: std::string::String| Value::Str(arg0.into())).collect(),
             ))),
             // `getenv(name)` -- `Nothing` when unset rather than "", so an
             // unset variable and one set to the empty string stay
@@ -21775,7 +21785,7 @@ self.eval_grad(loss, wrt)
             "getenv" => {
                 let name = text_arg(&args, 0)?;
                 Ok(match std::env::var(&name) {
-                    Ok(v) => Value::Str(v),
+                    Ok(v) => Value::Str(v.into()),
                     Err(_) => Value::Nothing,
                 })
             }
@@ -21819,7 +21829,7 @@ self.eval_grad(loss, wrt)
                     ("unix".into(), Value::Num(secs as f64)),
                     (
                         "iso".into(),
-                        Value::Str(format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")),
+                        Value::Str(format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z").into()),
                     ),
                 ])))
             }
@@ -21907,7 +21917,7 @@ self.eval_grad(loss, wrt)
                 let raw = arg_get(&args, 1).ok_or_else(|| EvalError { msg: "ui_select(label, options, [default]) needs an options list".into() })?;
                 let options: Vec<String> = match raw {
                     Value::List(items) => items.iter().map(display_value).collect(),
-                    Value::Str(s) => vec![s.clone()],
+                    Value::Str(s) => vec![s.to_string()],
                     other => return e(format!("ui_select: options must be a list, found {}", other.type_name())),
                 };
                 if options.is_empty() {
@@ -21932,7 +21942,7 @@ self.eval_grad(loss, wrt)
                     Some(v) if options.contains(&v) => v,
                     _ => default,
                 };
-                Ok(Value::Str(current))
+                Ok(Value::Str(current.into()))
             }
             // `ui_text(label, [default], [id=])`
             "ui_text" => {
@@ -21946,7 +21956,7 @@ self.eval_grad(loss, wrt)
                     options: Vec::new(), default: default.clone(),
                 });
                 let current = self.ui_values.get(&id).map(display_value).unwrap_or(default);
-                Ok(Value::Str(current))
+                Ok(Value::Str(current.into()))
             }
             // `ui_button(label, [id=])` -- true only on the run the host
             // reports it as pressed, so `if ui_button("Reset") ... end` reads
@@ -22049,7 +22059,7 @@ self.eval_grad(loss, wrt)
                 // screen before the program waits for an answer.
                 self.drain_out(true);
                 if let Some(cb) = self.on_input.as_mut() {
-                    Ok(Value::Str(cb(&prompt)))
+                    Ok(Value::Str(cb(&prompt).into()))
                 } else {
                     if !prompt.is_empty() {
                         print!("{prompt}");
@@ -22065,7 +22075,7 @@ self.eval_grad(loss, wrt)
                             line.pop();
                         }
                     }
-                    Ok(Value::Str(line))
+                    Ok(Value::Str(line.into()))
                 }
             }
             // `error(msg)` raises — an ordinary `EvalError`, catchable by an
@@ -22085,7 +22095,7 @@ self.eval_grad(loss, wrt)
             "explain" => {
                 let name = text_arg(&args, 0)?;
                 if !self.has_user_fn(&name) {
-                    return Ok(Value::Str(format!("`{name}`: no user-defined function with this name")));
+                    return Ok(Value::Str(format!("`{name}`: no user-defined function with this name").into()));
                 }
                 // § multiple dispatch phase 1, 2026-08-27: soft-compile
                 // transparency only means anything for a single, untyped
@@ -22099,7 +22109,7 @@ self.eval_grad(loss, wrt)
                         "`{name}`: {n} overload(s) defined -- soft-compile transparency only applies \
                          to a single untyped overload; an overloaded name always runs through the \
                          ordinary dispatch + interpreter path"
-                    )));
+                    ).into()));
                 }
                 if !self.compiled_funcs.contains_key(&name) {
                     let compiled = match self.methods.get(&name).and_then(|v| v.first()) {
@@ -22125,7 +22135,7 @@ self.eval_grad(loss, wrt)
                          (a call to another user function, a loop, indexing, or a non-numeric value)"
                     ),
                 };
-                Ok(Value::Str(msg))
+                Ok(Value::Str(msg.into()))
             }
             // `tic()`/`toc()` (MATLAB-style) — real wall-clock timing.
             // `toc()` doesn't clear the start, so repeated calls measure from
@@ -22689,7 +22699,7 @@ self.eval_grad(loss, wrt)
                         if sub.is_empty() {
                             return e("remove: the text to remove is empty");
                         }
-                        return Ok(Value::Str(s.replace(sub.as_str(), "")));
+                        return Ok(Value::Str(s.replace(sub.as_str(), "").into()));
                     }
                     let start = index_arg(&args, 1, "remove")?;
                     let chars: Vec<char> = s.chars().collect();
@@ -22706,7 +22716,7 @@ self.eval_grad(loss, wrt)
                     let end = (start + count).min(chars.len());
                     let mut out: String = chars[..start].iter().collect();
                     out.extend(chars[end..].iter());
-                    Ok(Value::Str(out))
+                    Ok(Value::Str(out.into()))
                 }
                 Value::Timer(_) => {
                     let t = as_timer(arg0(&args)?)?;
@@ -22762,7 +22772,7 @@ self.eval_grad(loss, wrt)
                     let mut out: String = chars[..idx].iter().collect();
                     out.push_str(&text);
                     out.extend(chars[idx..].iter());
-                    return Ok(Value::Str(out));
+                    return Ok(Value::Str(out.into()));
                 }
                 let idx = index_arg(&args, 1, "insert")?;
                 match arg0(&args)? {
@@ -23394,7 +23404,7 @@ self.eval_grad(loss, wrt)
                             }
                         }
                     }
-                    Ok(Value::Str(parts.join(&delim)))
+                    Ok(Value::Str(parts.join(&delim).into()))
                 }
                 other => e(format!(
                     "join: expected a worker handle or a list of strings, found {}",
@@ -23862,7 +23872,7 @@ self.eval_grad(loss, wrt)
                     return Ok(Value::Nothing);
                 }
                 buf.truncate(n);
-                Ok(Value::Str(String::from_utf8_lossy(&buf).into_owned()))
+                Ok(Value::Str(String::from_utf8_lossy(&buf).into_owned().into()))
             }
             // `tcp_close(conn)` shuts down both directions and releases
             // the socket; closing an already-closed connection is a
@@ -23917,7 +23927,7 @@ self.eval_grad(loss, wrt)
                 }
                 let (label, r2, coeff) = best_complexity_fit(&sizes, &times);
                 let _ = writeln!(self.out, "· estimated complexity: {label} (R^2 = {r2:.4}, coefficient = {coeff:.3e})");
-                Ok(Value::Str(label))
+                Ok(Value::Str(label.into()))
             }
             // `sin`/`cos`/`tan`/`asin`/`acos`/`atan`/`sinh`/`cosh` are
             // complex-aware, on the same route as `tanh`/`exp`/`log`/`sqrt`
@@ -24459,7 +24469,7 @@ self.eval_grad(loss, wrt)
                     .map(|col| scaler::fit_column(&method, col))
                     .collect::<R<Vec<ColumnParams>>>()?;
                 let actual_method = scaler::method_name(&fitted[0]).to_string();
-                let mut fields = vec![("method".to_string(), Value::Str(actual_method))];
+                let mut fields = vec![("method".to_string(), Value::Str(actual_method.into()))];
                 match &fitted[0] {
                     ColumnParams::Standard { .. } => {
                         let mean: Vec<f64> = fitted.iter().map(|p| match p { ColumnParams::Standard { mean, .. } => *mean, _ => unreachable!() }).collect();
@@ -24620,7 +24630,7 @@ self.eval_grad(loss, wrt)
                 let (xs, fs, m) = signal_meta::as_signal("signal_unit", v)?;
                 match arg_get(&args, 1) {
                     None => Ok(match &m.unit {
-                        Some(u) => Value::Str(u.clone()),
+                        Some(u) => Value::Str(u.clone().into()),
                         None => Value::Nothing,
                     }),
                     Some(_) => {
@@ -25115,7 +25125,7 @@ self.eval_grad(loss, wrt)
                     (
                         "unit".into(),
                         match &m.unit {
-                            Some(u) => Value::Str(u.clone()),
+                            Some(u) => Value::Str(u.clone().into()),
                             None => Value::Nothing,
                         },
                     ),
@@ -25235,7 +25245,7 @@ self.eval_grad(loss, wrt)
                         .map(|k| {
                             Value::Record(Arc::new(vec![
                                 ("time".into(), Value::Num(k.time)),
-                                ("label".into(), Value::Str(k.label.clone())),
+                                ("label".into(), Value::Str(k.label.clone().into())),
                             ]))
                         })
                         .collect(),
@@ -25283,7 +25293,7 @@ self.eval_grad(loss, wrt)
                             Value::Record(Arc::new(vec![
                                 ("start".into(), Value::Num(r.start)),
                                 ("end".into(), Value::Num(r.end)),
-                                ("label".into(), Value::Str(r.label.clone())),
+                                ("label".into(), Value::Str(r.label.clone().into())),
                             ]))
                         })
                         .collect(),
@@ -25463,7 +25473,7 @@ self.eval_grad(loss, wrt)
                 let xs = to_cow(v)?;
                 let r = numeric::diagnostics::verify(&xs);
                 let mut issues: Vec<Value> =
-                    r.issues.iter().map(|s| Value::Str(s.clone())).collect();
+                    r.issues.iter().map(|s| Value::Str(s.clone().into())).collect();
                 let mut fields: Vec<(String, Value)> = vec![
                     ("n".into(), Value::Num(r.n as f64)),
                     ("nan".into(), Value::Num(r.nan as f64)),
@@ -25476,7 +25486,7 @@ self.eval_grad(loss, wrt)
                         issues.push(Value::Str(format!(
                             "the sample rate is {rate} -- every frequency axis derived from this \
                              signal is meaningless"
-                        )));
+                        ).into()));
                     }
                     fields.push(("rate".into(), Value::Num(*rate)));
                     fields.push((
@@ -26095,7 +26105,7 @@ self.eval_grad(loss, wrt)
                         ("residual".into(), Value::Num(r.residual)),
                         ("iterations".into(), Value::Num(r.iterations as f64)),
                         ("converged".into(), Value::Bool(r.converged)),
-                        ("method".into(), Value::Str(method)),
+                        ("method".into(), Value::Str(method.into())),
                     ]))
                 })
                 .map_err(|err| EvalError { msg: err.to_string() })
@@ -26296,7 +26306,7 @@ self.eval_grad(loss, wrt)
                     .map_err(|err| EvalError { msg: format!("adc: {err}") })
             }
             "add_noise" => {
-                let kind = str_arg(&args, 1).unwrap_or_else(|_| "gaussian".to_string());
+                let kind = str_arg(&args, 1).unwrap_or_else(|_| "gaussian".into());
                 let seed = style_num(&style, "seed").map(|v| v as u64).unwrap_or(seed.unwrap_or(1));
                 let level = match (style_num(&style, "snr"), style_num(&style, "amplitude")) {
                     (Some(_), Some(_)) => {
@@ -27607,7 +27617,7 @@ self.eval_grad(loss, wrt)
                     ("l".to_string(), Value::Mat(Arc::new(l))),
                     ("alpha".to_string(), Value::Vec(Arc::new(alpha))),
                     ("y_mean".to_string(), Value::Num(y_mean)),
-                    ("kernel".to_string(), Value::Str(kernel)),
+                    ("kernel".to_string(), Value::Str(kernel.into())),
                     ("length_scale".to_string(), Value::Num(length_scale)),
                     ("sigma_f".to_string(), Value::Num(sigma_f)),
                     ("noise".to_string(), Value::Num(used_noise)),
@@ -28375,7 +28385,7 @@ self.eval_grad(loss, wrt)
                 let mut stages = Vec::with_capacity(arg_all(&args).len());
                 for a in &args {
                     match a {
-                        Value::Str(s) => stages.push(s.clone()),
+                        Value::Str(s) => stages.push(s.to_string()),
                         other => return e(format!(
                             "pipeline: every stage must be a function name (a string), found {}",
                             other.type_name()
@@ -30350,7 +30360,7 @@ self.eval_grad(loss, wrt)
                     .map(|n| Value::Num(n as f64))
                     .map_err(|_| EvalError { msg: format!("hex2dec: not a hex string: {s:?}") })
             }
-            "dec2hex" => Ok(Value::Str(format!("{:X}", int_arg(&args, 0)?))),
+            "dec2hex" => Ok(Value::Str(format!("{:X}", int_arg(&args, 0)?).into())),
             // ── general-purpose compression (2026-09-09) ─────────────────
             //
             // Three real, from-scratch entropy coders, each in its own
@@ -30462,7 +30472,7 @@ self.eval_grad(loss, wrt)
                     .map(|n| Value::Num(n as f64))
                     .map_err(|_| EvalError { msg: format!("bin2dec: not a binary string: {s:?}") })
             }
-            "dec2bin" => Ok(Value::Str(format!("{:b}", int_arg(&args, 0)?))),
+            "dec2bin" => Ok(Value::Str(format!("{:b}", int_arg(&args, 0)?).into())),
             // `str(x)` — render any value the same way `print`/`disp` would,
             // as a string. Exists mainly so loop bodies can build per-iteration
             // labels (`"s" + str(i+1)`) — see the `+` string-concat case in
@@ -30494,15 +30504,19 @@ self.eval_grad(loss, wrt)
                     Some(v) => Some(v.as_index().map_err(|m| EvalError { msg: m })?),
                     None => None,
                 };
-                let chars: Vec<char> = s.chars().collect();
-                if start > chars.len() {
-                    return e(format!("{f}: start index {start} out of bounds (len {})", chars.len()));
+                // No `Vec<char>` copy of the whole string: on a long text a
+                // per-character loop of `substr` calls was quadratic (about
+                // 1.6 ms a call on 1.3 M characters). ASCII text slices by
+                // byte; other text is walked only up to the slice.
+                let total = str_char_len(&s);
+                if start > total {
+                    return e(format!("{f}: start index {start} out of bounds (len {total})"));
                 }
                 let end = match length {
-                    Some(len) => (start + len).min(chars.len()),
-                    None => chars.len(),
+                    Some(len) => start.saturating_add(len).min(total),
+                    None => total,
                 };
-                Ok(Value::Str(chars[start..end].iter().collect()))
+                Ok(Value::Str(str_char_slice(&s, start, end).to_string().into()))
             }
             // `left(s, n)` / `right(s, n)` — first/last `n` characters;
             // `n` beyond the string's length is clamped (the whole string
@@ -30511,16 +30525,15 @@ self.eval_grad(loss, wrt)
             "left" => {
                 let s = str_arg(&args, 0)?;
                 let n = index_arg(&args, 1, "left")?;
-                let chars: Vec<char> = s.chars().collect();
-                let end = n.min(chars.len());
-                Ok(Value::Str(chars[..end].iter().collect()))
+                let end = n.min(str_char_len(&s));
+                Ok(Value::Str(str_char_slice(&s, 0, end).to_string().into()))
             }
             "right" => {
                 let s = str_arg(&args, 0)?;
                 let n = index_arg(&args, 1, "right")?;
-                let chars: Vec<char> = s.chars().collect();
-                let start = chars.len().saturating_sub(n);
-                Ok(Value::Str(chars[start..].iter().collect()))
+                let total = str_char_len(&s);
+                let start = total.saturating_sub(n);
+                Ok(Value::Str(str_char_slice(&s, start, total).to_string().into()))
             }
             // `split(s, delimiter)` — returns a `Value::List` of the
             // resulting string pieces (this is exactly why `List` needed
@@ -30542,12 +30555,12 @@ self.eval_grad(loss, wrt)
                     None => None,
                 };
                 let parts: Vec<Value> = if delim.is_empty() {
-                    s.chars().map(|c| Value::Str(c.to_string())).collect()
+                    s.chars().map(|c| Value::Str(Text::from(c.encode_utf8(&mut [0u8; 4]) as &str))).collect()
                 } else {
                     match limit {
                         Some(0) => Vec::new(),
-                        Some(n) => s.splitn(n, delim.as_str()).map(|p| Value::Str(p.to_string())).collect(),
-                        None => s.split(delim.as_str()).map(|p| Value::Str(p.to_string())).collect(),
+                        Some(n) => s.splitn(n, delim.as_str()).map(|p| Value::Str(p.into())).collect(),
+                        None => s.split(delim.as_str()).map(|p| Value::Str(p.into())).collect(),
                     }
                 };
                 Ok(Value::List(Arc::new(parts)))
@@ -30589,7 +30602,7 @@ self.eval_grad(loss, wrt)
                 }
                 let cp = n as u32;
                 match char::from_u32(cp) {
-                    Some(ch) => Ok(Value::Str(ch.to_string())),
+                    Some(ch) => Ok(Value::Str(ch.to_string().into())),
                     // Surrogates (0xD800..=0xDFFF) and anything above
                     // 0x10FFFF are not Unicode scalar values; naming the
                     // range beats "invalid argument".
@@ -30628,7 +30641,7 @@ self.eval_grad(loss, wrt)
                         }
                     }
                 };
-                Ok(Value::Str(out.to_string()))
+                Ok(Value::Str(out.to_string().into()))
             }
             // `ucase`/`lcase` are BASIC's names and `toupper`/`tolower` are
             // C's. Both are what a hand reaches for before it reaches for
@@ -30739,7 +30752,7 @@ self.eval_grad(loss, wrt)
                 let spans = keep_spans(&s, &keep);
                 match kind {
                     PatternKind::Literal if keep.is_empty() => {
-                        Ok(Value::Str(replace_with_case(&s, &old, &new, count, skip, mode)))
+                        Ok(Value::Str(replace_with_case(&s, &old, &new, count, skip, mode).into()))
                     }
                     kind => {
                         let re = search_regex(&old, kind, mode, f)?;
@@ -30777,12 +30790,12 @@ self.eval_grad(loss, wrt)
                             at = m.end();
                         }
                         out.push_str(&s[at..]);
-                        Ok(Value::Str(out))
+                        Ok(Value::Str(out.into()))
                     }
                 }
             }
-            "starts_with" => Ok(Value::Bool(str_arg(&args, 0)?.starts_with(&str_arg(&args, 1)?))),
-            "ends_with" => Ok(Value::Bool(str_arg(&args, 0)?.ends_with(&str_arg(&args, 1)?))),
+            "starts_with" => Ok(Value::Bool(str_arg(&args, 0)?.starts_with(str_arg(&args, 1)?.as_str()))),
+            "ends_with" => Ok(Value::Bool(str_arg(&args, 0)?.ends_with(str_arg(&args, 1)?.as_str()))),
 
             // ── the rest of the everyday string surface ─────────────────
             //
@@ -30821,14 +30834,14 @@ self.eval_grad(loss, wrt)
                     // matches, so "matched empty" and "did not match" stay
                     // distinguishable — `index_of`'s own convention.
                     "regex_find" => Ok(match re.find(&s) {
-                        Some(m) => Value::Str(m.as_str().to_string()),
+                        Some(m) => Value::Str(m.as_str().into()),
                         None => Value::Nothing,
                     }),
                     "regex_find_all" => Ok(Value::List(Arc::new(
-                        re.find_iter(&s).map(|m| Value::Str(m.as_str().to_string())).collect(),
+                        re.find_iter(&s).map(|m| Value::Str(m.as_str().into())).collect(),
                     ))),
                     "regex_split" => Ok(Value::List(Arc::new(
-                        re.split(&s).map(|p| Value::Str(p.to_string())).collect(),
+                        re.split(&s).map(|p| Value::Str(p.into())).collect(),
                     ))),
                     // The capture groups of the FIRST match, group 1
                     // onward — group 0 is the whole match, which
@@ -30838,7 +30851,7 @@ self.eval_grad(loss, wrt)
                         Some(c) => Value::List(Arc::new(
                             c.iter()
                                 .skip(1)
-                                .map(|g| Value::Str(g.map_or(String::new(), |m| m.as_str().to_string())))
+                                .map(|g| Value::Str(g.map_or(String::new().into(), |m| m.as_str().to_string()).into()))
                                 .collect(),
                         )),
                         None => Value::Nothing,
@@ -30860,8 +30873,8 @@ self.eval_grad(loss, wrt)
                 let keep = keep_arg(&style, f, |p| compile_regex(p, f))?;
                 if keep.is_empty() {
                     return Ok(Value::Str(match count {
-                        Some(n) => re.replacen(&s, n, rep.as_str()).into_owned(),
-                        None => re.replace_all(&s, rep.as_str()).into_owned(),
+                        Some(n) => re.replacen(&s, n, rep.as_str()).into_owned().into(),
+                        None => re.replace_all(&s, rep.as_str()).into_owned().into(),
                     }));
                 }
                 let spans = keep_spans(&s, &keep);
@@ -30881,7 +30894,7 @@ self.eval_grad(loss, wrt)
                     at = m.end();
                 }
                 out.push_str(&s[at..]);
-                Ok(Value::Str(out))
+                Ok(Value::Str(out.into()))
             }
             // `like(s, pattern)` — BASIC's wildcard match, which is what
             // most "does this look like that" questions actually want and
@@ -30934,7 +30947,7 @@ self.eval_grad(loss, wrt)
                     r.round() as u8,
                     g.round() as u8,
                     b.round() as u8,
-                )))
+                ).into()))
             }
             "lab" => {
                 let n = |i: usize| -> R<f64> {
@@ -30947,7 +30960,7 @@ self.eval_grad(loss, wrt)
                     r.round() as u8,
                     g.round() as u8,
                     b.round() as u8,
-                )))
+                ).into()))
             }
             "cmyk" => {
                 let n = |i: usize| -> R<f64> {
@@ -30962,7 +30975,7 @@ self.eval_grad(loss, wrt)
                     r.round() as u8,
                     g.round() as u8,
                     b.round() as u8,
-                )))
+                ).into()))
             }
             // `to_hsv(color)` and friends: the same journey back. Take any
             // colour the language accepts -- a name, a hex, an rgb() -- and
@@ -31029,7 +31042,7 @@ self.eval_grad(loss, wrt)
                             r.round() as u8,
                             g.round() as u8,
                             b.round() as u8,
-                        ))
+                        ).into())
                     })
                     .collect();
                 Ok(Value::List(Arc::new(colors)))
@@ -31077,13 +31090,13 @@ self.eval_grad(loss, wrt)
                     chan[i] = scaled.round() as u8;
                 }
                 Ok(Value::Str(if want == 3 {
-                    color::from_rgb(chan[0], chan[1], chan[2])
+                    color::from_rgb(chan[0], chan[1], chan[2]).into()
                 } else {
-                    color::from_rgba(chan[0], chan[1], chan[2], chan[3])
+                    color::from_rgba(chan[0], chan[1], chan[2], chan[3]).into()
                 }))
             }
-            "md2html" => Ok(Value::Str(markdown::md_to_html(&str_arg(&args, 0)?))),
-            "html2md" => Ok(Value::Str(markdown::html_to_md(&str_arg(&args, 0)?))),
+            "md2html" => Ok(Value::Str(markdown::md_to_html(&str_arg(&args, 0)?).into())),
+            "html2md" => Ok(Value::Str(markdown::html_to_md(&str_arg(&args, 0)?).into())),
             // `after(s, mark)` / `before(s, mark)` — the piece past, or up
             // to, a marker. Written as a pair because they chain:
             // `s.after("BEGIN").before("END")` is the whole idiom, and it
@@ -31101,14 +31114,14 @@ self.eval_grad(loss, wrt)
                     return e(format!("{f}: the marker is empty"));
                 }
                 let last = f.ends_with("_last");
-                let at = if last { s.rfind(&mark) } else { s.find(&mark) };
+                let at = if last { s.rfind(mark.as_str()) } else { s.find(mark.as_str()) };
                 Ok(Value::Str(match at {
-                    None => s,
+                    None => s.into(),
                     Some(byte) => {
                         if f.starts_with("after") {
-                            s[byte + mark.len()..].to_string()
+                            s[byte + mark.len()..].to_string().into()
                         } else {
-                            s[..byte].to_string()
+                            s[..byte].to_string().into()
                         }
                     }
                 }))
@@ -31126,7 +31139,7 @@ self.eval_grad(loss, wrt)
                 Ok(Value::List(Arc::new(
                     s.lines()
                         .filter(|l| re.is_match(l) != invert)
-                        .map(|l| Value::Str(l.to_string()))
+                        .map(|l| Value::Str(l.to_string().into()))
                         .collect(),
                 )))
             }
@@ -31197,7 +31210,7 @@ self.eval_grad(loss, wrt)
                     let text = caps.get(i + 1).map_or("", |m| m.as_str());
                     out.push(match kind {
                         'd' | 'f' => Value::Num(text.parse().unwrap_or(f64::NAN)),
-                        _ => Value::Str(text.to_string()),
+                        _ => Value::Str(text.to_string().into()),
                     });
                 }
                 // One placeholder yields the value itself. Unwrapping a
@@ -31220,17 +31233,17 @@ self.eval_grad(loss, wrt)
             "format" => {
                 let x = arg0(&args)?.as_num().map_err(|m| EvalError { msg: m })?;
                 let pat = str_arg(&args, 1)?;
-                Ok(Value::Str(format_number(x, &pat)?))
+                Ok(Value::Str(format_number(x, &pat)?.into()))
             }
             // `as_text(v)` — the elements as strings, so a numeric vector can
             // be joined: `[1, 2, 3].as_text().join(", ")`. `str` renders the
             // whole value as one string, which is a different question.
             "as_text" => {
                 let items: Vec<Value> = match arg0(&args)? {
-                    Value::Vec(xs) => xs.iter().map(|x| Value::Str(fmt_num(*x))).collect(),
-                    Value::List(l) => l.iter().map(|v| Value::Str(display_value(v))).collect(),
-                    Value::Mask(m) => m.iter().map(|b| Value::Str(b.to_string())).collect(),
-                    other => vec![Value::Str(display_value(other))],
+                    Value::Vec(xs) => xs.iter().map(|x| Value::Str(fmt_num(*x).into())).collect(),
+                    Value::List(l) => l.iter().map(|v| Value::Str(display_value(v).into())).collect(),
+                    Value::Mask(m) => m.iter().map(|b| Value::Str(b.to_string().into())).collect(),
+                    other => vec![Value::Str(display_value(other).into())],
                 };
                 Ok(Value::List(Arc::new(items)))
             }
@@ -31248,7 +31261,7 @@ self.eval_grad(loss, wrt)
                 if sub.is_empty() {
                     return e("count: the substring to count is empty");
                 }
-                Ok(Value::Num(s.matches(&sub).count() as f64))
+                Ok(Value::Num(s.matches(sub.as_str()).count() as f64))
             }
             // `last_index_of(s, sub)` — like `index_of` from the other end,
             // and like it returns `none` rather than -1 when absent, so a
@@ -31256,7 +31269,7 @@ self.eval_grad(loss, wrt)
             "last_index_of" => {
                 let s = str_arg(&args, 0)?;
                 let sub = str_arg(&args, 1)?;
-                match s.rfind(&sub) {
+                match s.rfind(sub.as_str()) {
                     Some(byte) => Ok(Value::Num(s[..byte].chars().count() as f64)),
                     None => Ok(Value::Nothing),
                 }
@@ -31271,7 +31284,7 @@ self.eval_grad(loss, wrt)
                 let width = index_arg(&args, 1, f)?;
                 let fill = match arg_get(&args, 2) {
                     Some(_) => str_arg(&args, 2)?,
-                    None => " ".to_string(),
+                    None => " ".into(),
                 };
                 let fill_ch = match fill.chars().next() {
                     Some(c) if fill.chars().count() == 1 => c,
@@ -31279,10 +31292,10 @@ self.eval_grad(loss, wrt)
                 };
                 let have = s.chars().count();
                 if have >= width {
-                    return Ok(Value::Str(s));
+                    return Ok(Value::Str(s.into()));
                 }
                 let pad: String = std::iter::repeat(fill_ch).take(width - have).collect();
-                Ok(Value::Str(if f == "pad_left" { pad + &s } else { s + &pad }))
+                Ok(Value::Str(if f == "pad_left" { (pad + &s).into() } else { (s.to_string() + &pad).into() }))
             }
             // `capitalize(s)` — first character upper, rest untouched.
             // `proper(s)` — every word's first character, VB's
@@ -31293,8 +31306,8 @@ self.eval_grad(loss, wrt)
                 let s = str_arg(&args, 0)?;
                 let mut cs = s.chars();
                 Ok(Value::Str(match cs.next() {
-                    Some(first) => first.to_uppercase().collect::<String>() + cs.as_str(),
-                    None => String::new(),
+                    Some(first) => (first.to_uppercase().collect::<String>() + cs.as_str()).into(),
+                    None => String::new().into(),
                 }))
             }
             "proper" => {
@@ -31309,7 +31322,7 @@ self.eval_grad(loss, wrt)
                     }
                     at_word_start = !ch.is_alphanumeric() && ch != '\'';
                 }
-                Ok(Value::Str(out))
+                Ok(Value::Str(out.into()))
             }
             // `lines(s)` — split into lines, tolerating either line ending,
             // and WITHOUT a spurious empty last line when the text ends in a
@@ -31318,7 +31331,7 @@ self.eval_grad(loss, wrt)
             "lines" => {
                 let s = str_arg(&args, 0)?;
                 Ok(Value::List(Arc::new(
-                    s.lines().map(|l| Value::Str(l.to_string())).collect(),
+                    s.lines().map(|l| Value::Str(l.to_string().into())).collect(),
                 )))
             }
             // `chars(s)` — the characters, one string each. `split(s, "")`
@@ -31327,7 +31340,7 @@ self.eval_grad(loss, wrt)
             "chars" => {
                 let s = str_arg(&args, 0)?;
                 Ok(Value::List(Arc::new(
-                    s.chars().map(|c| Value::Str(c.to_string())).collect(),
+                    s.chars().map(|c| Value::Str(Text::from(c.encode_utf8(&mut [0u8; 4]) as &str))).collect(),
                 )))
             }
             // `repeat_str(s, n)` — `n` copies. `"ab" * 3` is the shorter
@@ -31342,7 +31355,7 @@ self.eval_grad(loss, wrt)
                         s.len()
                     ));
                 }
-                Ok(Value::Str(s.repeat(n)))
+                Ok(Value::Str(s.repeat(n).into()))
             }
             // `r.tex("chi^2 = 1.4")` — display math appended to a report
             // (see `report_builder`'s own module note: math is stored
@@ -31370,7 +31383,7 @@ self.eval_grad(loss, wrt)
             // `$...$` anyway. `tex` returns the string (pairs with `str`
             // the same way `printtex` pairs with `print`); `printtex`
             // prints it directly.
-            "tex" => Ok(Value::Str(display_value_tex(arg0(&args)?)?)),
+            "tex" => Ok(Value::Str(display_value_tex(arg0(&args)?)?.into())),
             "printtex" => {
                 let s = display_value_tex(arg0(&args)?)?;
                 let _ = writeln!(self.out, "{s}");
@@ -31799,7 +31812,7 @@ self.eval_grad(loss, wrt)
                 Ok(Value::Record(Arc::new(vec![
                     ("order".to_string(), Value::Num(est.order as f64)),
                     ("wn".to_string(), cutoff_value(&est.wn)),
-                    ("kind".to_string(), Value::Str(filter_kind_name(est.kind).to_string())),
+                    ("kind".to_string(), Value::Str(filter_kind_name(est.kind).to_string().into())),
                 ])))
             }
             // `kaiserord(freqs, amps, dev, [fs=2])` -- Kaiser's estimate of
@@ -31818,7 +31831,7 @@ self.eval_grad(loss, wrt)
                     ("order".to_string(), Value::Num(est.order as f64)),
                     ("beta".to_string(), Value::Num(est.beta)),
                     ("wn".to_string(), cutoff_value(&est.wn)),
-                    ("kind".to_string(), Value::Str(filter_kind_name(est.kind).to_string())),
+                    ("kind".to_string(), Value::Str(filter_kind_name(est.kind).to_string().into())),
                 ])))
             }
             // `remez(order, bands, desired, [weights], [fs=2])` (alias
@@ -32631,7 +32644,7 @@ self.eval_grad(loss, wrt)
                     .map(|(_, v)| v.clone())
                     .unwrap_or(Value::Num(0.0));
                 let mut fields: Vec<(String, Value)> = vec![
-                    ("fn".to_string(), Value::Str(fn_name)),
+                    ("fn".to_string(), Value::Str(fn_name.into())),
                     ("block".to_string(), Value::Num(block as f64)),
                     // The algorithmic latency of block buffering: a block
                     // cannot be emitted until its last sample has arrived.
@@ -33102,7 +33115,7 @@ self.eval_grad(loss, wrt)
                     ("params".to_string(), Value::Vec(Arc::new(result.params.clone()))),
                     ("cost".to_string(), Value::Num(result.cost)),
                     ("converged".to_string(), Value::Bool(result.converged)),
-                    ("method".to_string(), Value::Str(method.name().to_string())),
+                    ("method".to_string(), Value::Str(method.name().to_string().into())),
                     ("iterations".to_string(), Value::Num(result.iterations as f64)),
                     ("r_squared".to_string(), Value::Num(r_squared)),
                 ];
@@ -33291,7 +33304,7 @@ self.eval_grad(loss, wrt)
                     ("cost".to_string(), Value::Num(r.cost)),
                     ("iterations".to_string(), Value::Num(r.iterations as f64)),
                     ("converged".to_string(), Value::Bool(r.converged)),
-                    ("method".to_string(), Value::Str(method.name().to_string())),
+                    ("method".to_string(), Value::Str(method.name().to_string().into())),
                 ];
                 fields.extend(unc.fields);
                 if n_boot > 0 {
@@ -33320,7 +33333,7 @@ self.eval_grad(loss, wrt)
             "summary" => {
                 let m = as_model(arg0(&args)?)?;
                 match m.kind.as_str() {
-                    "curve_fit" | "least_squares" | "circuit_fit" => fit_stats::summary_text(&m).map(Value::Str),
+                    "curve_fit" | "least_squares" | "circuit_fit" => fit_stats::summary_text(&m).map(|arg0: std::string::String| Value::Str(arg0.into())),
                     other => e(format!(
                         "summary: no parameter table for a `{other}` model -- summary() covers curve_fit, least_squares and circuit_fit fits"
                     )),
@@ -33709,7 +33722,7 @@ self.eval_grad(loss, wrt)
                     ("freq".to_string(), Value::Vec(Arc::new(w.freqs))),
                     ("scale".to_string(), Value::Vec(Arc::new(w.scales))),
                     ("time".to_string(), Value::Vec(Arc::new(time))),
-                    ("wavelet".to_string(), Value::Str(name)),
+                    ("wavelet".to_string(), Value::Str(name.into())),
                 ])))
             }
 
@@ -34260,7 +34273,7 @@ self.eval_grad(loss, wrt)
                         ("h".to_string(), Value::CVec(Arc::new(h))),
                         ("freq".to_string(), Value::Vec(Arc::new(freq))),
                         ("coherence".to_string(), Value::Vec(Arc::new(coh))),
-                        ("method".to_string(), Value::Str(method)),
+                        ("method".to_string(), Value::Str(method.into())),
                         ("fs".to_string(), Value::Num(fs)),
                         ("nperseg".to_string(), Value::Num(nperseg as f64)),
                     ],
@@ -34957,7 +34970,7 @@ self.eval_grad(loss, wrt)
                             vec![
                                 ("z".to_string(), Value::CVec(Arc::new(z))),
                                 ("freq".to_string(), Value::Vec(Arc::new(freqs))),
-                                ("method".to_string(), Value::Str("goertzel".to_string())),
+                                ("method".to_string(), Value::Str("goertzel".to_string().into())),
                                 ("fs".to_string(), Value::Num(fs)),
                             ],
                         ))));
@@ -34981,7 +34994,7 @@ self.eval_grad(loss, wrt)
                             ("z".to_string(), Value::CVec(Arc::new(h))),
                             ("freq".to_string(), Value::Vec(Arc::new(freq))),
                             ("coherence".to_string(), Value::Vec(Arc::new(coh))),
-                            ("method".to_string(), Value::Str(method)),
+                            ("method".to_string(), Value::Str(method.into())),
                             ("fs".to_string(), Value::Num(fs)),
                             ("nperseg".to_string(), Value::Num(nperseg as f64)),
                         ],
@@ -35502,7 +35515,7 @@ self.eval_grad(loss, wrt)
                         (
                             "surface".to_string(),
                             Value::Str(
-                                if lambda.is_some() { "e_dot+lambda*e" } else { "e" }.to_string(),
+                                if lambda.is_some() { "e_dot+lambda*e" } else { "e" }.to_string().into(),
                             ),
                         ),
                         ("e".to_string(), Value::Num(0.0)),
@@ -36027,7 +36040,7 @@ self.eval_grad(loss, wrt)
                         let mut names: Vec<String> = items
                             .iter()
                             .map(|v| match v {
-                                Value::Str(t) => t.clone(),
+                                Value::Str(t) => t.to_string(),
                                 _ => unreachable!("checked above"),
                             })
                             .collect();
@@ -36036,7 +36049,7 @@ self.eval_grad(loss, wrt)
                             names.reverse();
                         }
                         return Ok(Value::List(Arc::new(
-                            names.into_iter().map(Value::Str).collect(),
+                            names.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect(),
                         )));
                     }
                 }
@@ -36439,10 +36452,10 @@ self.eval_grad(loss, wrt)
                     // number-strings) — `fmt_num` is the SAME formatter
                     // `print`/`disp`/`Vec` display already use, so this is
                     // consistent with how numbers already print elsewhere.
-                    (Value::Num(n), "str") => Ok(Value::Str(fmt_num(*n))),
-                    (Value::Bool(_), "str") => Ok(Value::Str(display_value(v))),
+                    (Value::Num(n), "str") => Ok(Value::Str(fmt_num(*n).into())),
+                    (Value::Bool(_), "str") => Ok(Value::Str(display_value(v).into())),
                     (Value::Vec(xs), "str") | (Value::Signal(xs, _, _), "str") => Ok(Value::List(Arc::new(
-                        xs.iter().map(|x| Value::Str(fmt_num(*x))).collect(),
+                        xs.iter().map(|x| Value::Str(fmt_num(*x).into())).collect(),
                     ))),
 
                     // ---- -> num: parse a single string, or a whole
@@ -37687,7 +37700,7 @@ self.eval_grad(loss, wrt)
                 let mut specs = Vec::with_capacity(style.len());
                 for (name, value) in &style {
                     let spec = match value {
-                        Value::Str(s) => Spec::Str(s.clone()),
+                        Value::Str(s) => Spec::Str(s.to_string()),
                         // A bracket literal of strings (`name=["Alice",
                         // "Bob"]`) evaluates to a `Value::List`, not a
                         // `Value::Vec` — Qu's `Vec` is homogeneous f64 — so
@@ -37702,7 +37715,7 @@ self.eval_grad(loss, wrt)
                                 items
                                     .iter()
                                     .map(|v| match v {
-                                        Value::Str(s) => s.clone(),
+                                        Value::Str(s) => s.to_string(),
                                         _ => unreachable!("guarded by the `all` above"),
                                     })
                                     .collect(),
@@ -37858,7 +37871,7 @@ self.eval_grad(loss, wrt)
                     line_bytes.pop();
                 }
                 let line = String::from_utf8_lossy(&line_bytes).into_owned();
-                Ok(Value::Str(line))
+                Ok(Value::Str(line.into()))
             }
             // `read_all(f)` — the remaining content (possibly empty at EOF —
             // an empty read is a legitimate, non-exceptional result here,
@@ -37903,7 +37916,7 @@ self.eval_grad(loss, wrt)
                 if st.binary {
                     Ok(Value::Vec(Arc::new(rest.into_iter().map(|b| b as f64).collect())))
                 } else {
-                    Ok(Value::Str(String::from_utf8_lossy(&rest).into_owned()))
+                    Ok(Value::Str(String::from_utf8_lossy(&rest).into_owned().into()))
                 }
             }
             // `read_all_text(path)` (§ wait until / sleep, scoped
@@ -37925,7 +37938,7 @@ self.eval_grad(loss, wrt)
             "read_all_text" => {
                 let path = text_arg(&args, 0)?;
                 std::fs::read(&path)
-                    .map(|bytes| Value::Str(String::from_utf8_lossy(&bytes).into_owned()))
+                    .map(|bytes| Value::Str(String::from_utf8_lossy(&bytes).into_owned().into()))
                     .map_err(|err| EvalError {
                         msg: format!("read_all_text: could not read `{path}`: {err}"),
                     })
@@ -37969,7 +37982,7 @@ self.eval_grad(loss, wrt)
                     }
                 }
                 let text = String::from_utf8_lossy(&acc).into_owned();
-                Ok(Value::Str(text))
+                Ok(Value::Str(text.into()))
             }
             // `read_chars(f, n)` — exactly `n` characters, UTF-8 aware (not
             // a naive byte slice — decodes forward from the current byte
@@ -38000,7 +38013,7 @@ self.eval_grad(loss, wrt)
                         None => break,
                     }
                 }
-                Ok(Value::Str(s))
+                Ok(Value::Str(s.into()))
             }
             // `read_char(f)` — one character (UTF-8 aware), or `Nothing` at EOF.
             "read_char" => {
@@ -38012,7 +38025,7 @@ self.eval_grad(loss, wrt)
                     return Ok(Value::Nothing);
                 }
                 match file_read_char_lossy(&mut st) {
-                    Some(c) => Ok(Value::Str(c.to_string())),
+                    Some(c) => Ok(Value::Str(Text::from(c.encode_utf8(&mut [0u8; 4]) as &str))),
                     None => Ok(Value::Nothing),
                 }
             }
@@ -38677,7 +38690,7 @@ self.eval_grad(loss, wrt)
                         let mut strs = Vec::with_capacity(items.len());
                         for it in items.iter() {
                             match it {
-                                Value::Str(s) => strs.push(s.clone()),
+                                Value::Str(s) => strs.push(s.to_string()),
                                 other => {
                                     return e(format!(
                                         "insert_column: list values must all be strings, found {}",
@@ -38724,7 +38737,7 @@ self.eval_grad(loss, wrt)
                 for (k, v) in fields.iter() {
                     let cell = match v {
                         Value::Num(n) => Cell::Num(*n),
-                        Value::Str(s) => Cell::Str(s.clone()),
+                        Value::Str(s) => Cell::Str(s.to_string()),
                         other => {
                             return e(format!(
                                 "insert_row: field `{k}` must be a number or a string, found {}",
@@ -38779,7 +38792,7 @@ self.eval_grad(loss, wrt)
                 }
                 let x = Matrix::from_col_major(nrows, names.len(), data);
                 let corr = corrcoef_matrix(&x).map_err(|msg| EvalError { msg })?;
-                let labels = Value::List(Arc::new(names.into_iter().map(Value::Str).collect()));
+                let labels = Value::List(Arc::new(names.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect()));
                 Ok(Value::Model(Arc::new(ModelHandle::new(
                     "corrmat",
                     vec![("matrix".to_string(), mat_value(corr)), ("labels".to_string(), labels)],
@@ -39265,7 +39278,7 @@ self.eval_grad(loss, wrt)
             "sysinfo" => {
                 let info = sysinfo::collect();
                 match arg_get(&args, 0).map(display_value).as_deref() {
-                    Some("text") => return Ok(Value::Str(info.report())),
+                    Some("text") => return Ok(Value::Str(info.report().into())),
                     // `sysinfo("publication", cpu=..., memory=..., ...)`
                     // -- the methods-section one-liner. Anything passed as
                     // a keyword replaces what was detected, because the
@@ -39280,19 +39293,19 @@ self.eval_grad(loss, wrt)
                             .iter()
                             .map(|(k, v)| (k.clone(), display_value(v)))
                             .collect();
-                        return Ok(Value::Str(sysinfo::publication_line(&info, &over)));
+                        return Ok(Value::Str(sysinfo::publication_line(&info, &over).into()));
                     }
                     _ => {}
                 }
                 let opt_str = |v: &Option<String>| {
-                    v.clone().map(Value::Str).unwrap_or(Value::Nothing)
+                    v.clone().map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing)
                 };
                 let opt_num = |v: Option<u64>| {
                     v.map(|n| Value::Num(n as f64)).unwrap_or(Value::Nothing)
                 };
                 Ok(Value::Record(Arc::new(vec![
-                    ("os".into(), Value::Str(info.os.clone())),
-                    ("arch".into(), Value::Str(info.arch.clone())),
+                    ("os".into(), Value::Str(info.os.clone().into())),
+                    ("arch".into(), Value::Str(info.arch.clone().into())),
                     ("hostname".into(), opt_str(&info.hostname)),
                     ("cpu".into(), opt_str(&info.cpu)),
                     ("logical_cores".into(), opt_num(info.logical_cores.map(|n| n as u64))),
@@ -39300,8 +39313,8 @@ self.eval_grad(loss, wrt)
                     ("total_memory".into(), opt_num(info.total_memory)),
                     ("gpu".into(), opt_str(&info.gpu)),
                     ("gpu_reason".into(), opt_str(&info.gpu_reason)),
-                    ("qu_version".into(), Value::Str(info.qu_version.clone())),
-                    ("build".into(), Value::Str(info.build.to_string())),
+                    ("qu_version".into(), Value::Str(info.qu_version.clone().into())),
+                    ("build".into(), Value::Str(info.build.to_string().into())),
                 ])))
             }
             // `mem_usage()` -- this process's resident-set size right now,
@@ -41309,7 +41322,7 @@ self.eval_grad(loss, wrt)
                     ("scores".to_string(), Value::Vec(Arc::new(means))),
                     ("results".to_string(), Value::List(Arc::new(rows))),
                     ("folds".to_string(), Value::Num(k as f64)),
-                    ("metric".to_string(), Value::Str(metric_label(&metric))),
+                    ("metric".to_string(), Value::Str(metric_label(&metric).into())),
                 ])))
             }
             // `roc_curve(actual, score)` / `pr_curve(actual, score)` -- the curves
@@ -43071,7 +43084,7 @@ self.eval_grad(loss, wrt)
                 if let Some(path) = style_str(&style, "file") {
                     diagram::write_diagram_file(&svg, &path)?;
                 }
-                Ok(Value::Str(svg))
+                Ok(Value::Str(svg.into()))
             }
             // `diagram_pipeline(fn, [file=])` (2026-09-18) — a left-to-right
             // box diagram of a `|>` pipe chain, one box per stage. Unlike
@@ -43131,7 +43144,7 @@ self.eval_grad(loss, wrt)
                 if let Some(path) = style_str(&style, "file") {
                     diagram::write_diagram_file(&svg, &path)?;
                 }
-                Ok(Value::Str(svg))
+                Ok(Value::Str(svg.into()))
             }
             "savefig" => {
                 let path = text_arg(&args, 0)?;
@@ -43228,7 +43241,7 @@ self.eval_grad(loss, wrt)
                     arg_all(&args)[1..]
                         .iter()
                         .map(|v| match v {
-                            Value::Str(s) => Ok(s.clone()),
+                            Value::Str(s) => Ok(s.to_string()),
                             other => e(format!(
                                 "save: expected a variable name (a string), found {}",
                                 other.type_name()
@@ -43287,24 +43300,24 @@ self.eval_grad(loss, wrt)
             // mapping (see that module's own doc comment for the full
             // design — the one genuinely new piece here, everything else is
             // "expose what already exists").
-            "jsonify" => do_jsonify(arg0(&args)?).map(Value::Str),
+            "jsonify" => do_jsonify(arg0(&args)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "parse_json" => do_parse_json(&text_arg(&args, 0)?),
-            "csvify" => do_csvify(arg0(&args)?).map(Value::Str),
+            "csvify" => do_csvify(arg0(&args)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "parse_csv" => do_parse_csv(&text_arg(&args, 0)?),
-            "xmlify" => xml_ops::xmlify(arg0(&args)?).map(Value::Str),
+            "xmlify" => xml_ops::xmlify(arg0(&args)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "parse_xml" => xml_ops::parse_xml(&text_arg(&args, 0)?),
             // Pairwise converters — literally `csvify(parse_json(s))` etc.,
             // one line each. A shape that can't cross formats (e.g. a JSON
             // array of bare scalars has no table shape) surfaces whichever
             // clear error `csvify`/`parse_json`/etc. themselves already
             // produce for that case — not a bespoke message here.
-            "json2csv" => do_csvify(&do_parse_json(&text_arg(&args, 0)?)?).map(Value::Str),
+            "json2csv" => do_csvify(&do_parse_json(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             // Row objects, not the save envelope -- see `do_json_rows`.
-            "csv2json" => do_json_rows(&do_parse_csv(&text_arg(&args, 0)?)?).map(Value::Str),
-            "xml2json" => do_json_rows(&xml_ops::parse_xml(&text_arg(&args, 0)?)?).map(Value::Str),
-            "json2xml" => xml_ops::xmlify(&do_parse_json(&text_arg(&args, 0)?)?).map(Value::Str),
-            "xml2csv" => do_csvify(&xml_ops::parse_xml(&text_arg(&args, 0)?)?).map(Value::Str),
-            "csv2xml" => xml_ops::xmlify(&do_parse_csv(&text_arg(&args, 0)?)?).map(Value::Str),
+            "csv2json" => do_json_rows(&do_parse_csv(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "xml2json" => do_json_rows(&xml_ops::parse_xml(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "json2xml" => xml_ops::xmlify(&do_parse_json(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "xml2csv" => do_csvify(&xml_ops::parse_xml(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "csv2xml" => xml_ops::xmlify(&do_parse_csv(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
 
             // `save_model(net, path)` / `load_model(path)` — the
             // docs/qu-language-spec.md §38.4 API, for `kind="sequential"`
@@ -43420,8 +43433,8 @@ self.eval_grad(loss, wrt)
                     ("x".to_string(), Value::Mat(Arc::new(x))),
                     ("y".to_string(), Value::Vec(Arc::new(y))),
                     ("k".to_string(), Value::Num(k as f64)),
-                    ("metric".to_string(), Value::Str(metric)),
-                    ("kind".to_string(), Value::Str(kind)),
+                    ("metric".to_string(), Value::Str(metric.into())),
+                    ("kind".to_string(), Value::Str(kind.into())),
                 ];
                 Ok(Value::Model(Arc::new(ModelHandle::new("knn", fields))))
             }
@@ -44198,7 +44211,7 @@ self.eval_grad(loss, wrt)
 fn cell_to_value(c: Cell) -> Value {
     match c {
         Cell::Num(n) => Value::Num(n),
-        Cell::Str(s) => Value::Str(s),
+        Cell::Str(s) => Value::Str(s.into()),
     }
 }
 
@@ -44661,11 +44674,11 @@ fn keep_arg(
 ) -> R<Vec<regex::Regex>> {
     let items: Vec<String> = match style_entry(style, "keep") {
         None => return Ok(Vec::new()),
-        Some((_, Value::Str(s))) => vec![s.clone()],
+        Some((_, Value::Str(s))) => vec![s.to_string()],
         Some((_, Value::List(xs))) => xs
             .iter()
             .map(|v| match v {
-                Value::Str(s) => Ok(s.clone()),
+                Value::Str(s) => Ok(s.to_string()),
                 other => e(format!("{fname}: `keep=` takes strings, found {} in the list", other.type_name())),
             })
             .collect::<R<_>>()?,
@@ -44747,6 +44760,29 @@ fn eq_ignore_case(a: char, b: char) -> bool {
 /// the caller does not have. Quadratic in the worst case -- the fast
 /// substring primitive is the perf lane's, and this is the surface it will
 /// slot underneath.
+/// Length of `s` in characters (not bytes). ASCII text answers from the byte
+/// length; `is_ascii` runs at memory speed.
+fn str_char_len(s: &str) -> usize {
+    if s.is_ascii() { s.len() } else { s.chars().count() }
+}
+
+/// Byte offset of the `n`-th character of `s` (or `s.len()` past the end).
+fn str_byte_offset(s: &str, n: usize) -> usize {
+    if s.is_ascii() {
+        n.min(s.len())
+    } else {
+        s.char_indices().nth(n).map(|(b, _)| b).unwrap_or(s.len())
+    }
+}
+
+/// The characters `[start, end)` of `s` as a slice, with no copy of the
+/// string. `start <= end <= str_char_len(s)` is the caller's to ensure.
+fn str_char_slice(s: &str, start: usize, end: usize) -> &str {
+    let b0 = str_byte_offset(s, start);
+    let b1 = b0 + str_byte_offset(&s[b0..], end - start);
+    &s[b0..b1]
+}
+
 fn find_ignore_case(hay: &str, needle: &str, from: usize) -> Option<(usize, usize)> {
     if needle.is_empty() {
         return None;
@@ -44984,7 +45020,7 @@ fn scan_mismatch_reason(literals: &[(Option<char>, String)], input: &str) -> Str
         .to_string()
 }
 
-fn str_arg(args: &[Value], idx: usize) -> R<String> {
+fn str_arg(args: &[Value], idx: usize) -> R<Text> {
     mark_arg_read(idx);
     match args.get(idx) {
         Some(Value::Str(s)) => Ok(s.clone()),
@@ -45861,7 +45897,7 @@ impl I2cTxn {
                 ("read".to_string(), Value::Bool(self.read)),
                 (
                     "direction".to_string(),
-                    Value::Str(if self.read { "read".to_string() } else { "write".to_string() }),
+                    Value::Str(if self.read { "read".to_string().into() } else { "write".to_string().into() }),
                 ),
                 ("ten_bit".to_string(), Value::Bool(self.ten_bit)),
                 ("address_complete".to_string(), Value::Bool(self.address_complete)),
@@ -45871,7 +45907,7 @@ impl I2cTxn {
                 ("acks".to_string(), Value::Vec(Arc::new(self.acks))),
                 ("byte_count".to_string(), Value::Num(byte_count)),
                 ("repeated_start".to_string(), Value::Bool(self.repeated_start)),
-                ("terminator".to_string(), Value::Str(terminator.to_string())),
+                ("terminator".to_string(), Value::Str(terminator.to_string().into())),
                 ("partial_bits".to_string(), Value::Num(self.nbits as f64)),
                 ("start_index".to_string(), Value::Num(self.start_index as f64)),
                 ("stop_index".to_string(), Value::Num(end_index as f64)),
@@ -46465,7 +46501,7 @@ fn bytes_arg(args: &[Value], idx: usize) -> R<Vec<u8>> {
 /// case of round-tripping text without a separate conversion call.
 fn bytes_to_value(bytes: Vec<u8>, as_str: bool) -> Value {
     if as_str {
-        Value::Str(String::from_utf8_lossy(&bytes).into_owned())
+        Value::Str(String::from_utf8_lossy(&bytes).into_owned().into())
     } else {
         Value::Vec(Arc::new(bytes.iter().map(|&b| b as f64).collect()))
     }
@@ -46711,7 +46747,7 @@ fn histogram_bins(samples: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
 fn plot_marker_hint(args: &[Value]) -> Option<String> {
     mark_all_args_read();
     args.iter().find_map(|v| match v {
-        Value::Str(s) => Some(s.clone()),
+        Value::Str(s) => Some(s.to_string()),
         _ => None,
     })
 }
@@ -46778,7 +46814,7 @@ fn style_str(style: &[(String, Value)], key: &str) -> Option<String> {
                             slot.get_or_insert(format!("{key}=: {msg}"));
                         }
                     });
-                    Some(raw.clone())
+                    Some(raw.to_string())
                 }
             };
         }
@@ -47025,7 +47061,7 @@ fn style_vec(style: &[(String, Value)], key: &str) -> Option<R<Vec<f64>>> {
 /// papercut, both spellings are accepted directly.
 fn value_to_string_list(v: &Value, what: &str) -> R<Vec<String>> {
     if let Value::Str(s) = v {
-        return Ok(vec![s.clone()]);
+        return Ok(vec![s.to_string()]);
     }
     let Value::List(items) = v else {
         return e(format!(
@@ -47036,7 +47072,7 @@ fn value_to_string_list(v: &Value, what: &str) -> R<Vec<String>> {
     items
         .iter()
         .map(|item| match item {
-            Value::Str(s) => Ok(s.clone()),
+            Value::Str(s) => Ok(s.to_string()),
             other => e(format!(
                 "{what}: expected every element to be a string, found {}",
                 other.type_name()
@@ -47291,7 +47327,7 @@ fn pdf_bool_kw(style: &[(String, Value)], key: &str, short: &str) -> R<bool> {
 #[cfg(feature = "pdf")]
 fn pdf_value_str(v: &Value, short: &str, what: &str) -> R<String> {
     match v {
-        Value::Str(s) => Ok(s.clone()),
+        Value::Str(s) => Ok(s.to_string()),
         other => e(format!("{short}: {what} is a string, found {}", other.type_name())),
     }
 }
@@ -49448,7 +49484,7 @@ fn cv_summary(scores: &[f64], folds: usize, metric: &str) -> Value {
         ("mean".to_string(), Value::Num(mean)),
         ("std".to_string(), Value::Num(std)),
         ("folds".to_string(), Value::Num(folds as f64)),
-        ("metric".to_string(), Value::Str(metric_label(metric))),
+        ("metric".to_string(), Value::Str(metric_label(metric).into())),
     ]))
 }
 
@@ -54820,7 +54856,7 @@ fn value_to_json(v: &Value) -> R<serde_json::Value> {
         }
         Value::Num(n) => json!({"type": "num", "v": f64_to_json(*n)}),
         Value::Bool(b) => json!({"type": "bool", "v": b}),
-        Value::Str(s) => json!({"type": "str", "v": s}),
+        Value::Str(s) => json!({"type": "str", "v": **s}),
         Value::Vec(xs) => json!({"type": "vec", "v": f64_vec_to_json(xs)}),
         Value::Mat(m) => {
             let (rows, cols) = m.shape();
@@ -55041,7 +55077,7 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
         "num" => Value::Num(as_f64(field(j, "v")?)?),
         "bool" => Value::Bool(field(j, "v")?.as_bool().ok_or_else(|| EvalError { msg: "load: malformed bool".into() })?),
         "str" => Value::Str(
-            field(j, "v")?.as_str().ok_or_else(|| EvalError { msg: "load: malformed str".into() })?.to_string(),
+            field(j, "v")?.as_str().ok_or_else(|| EvalError { msg: "load: malformed str".into() })?.to_string().into(),
         ),
         "vec" => Value::Vec(Arc::new(as_f64_vec(field(j, "v")?)?)),
         "mat" => {
@@ -56664,7 +56700,7 @@ fn sequential_init_layer(interp: &mut Interp, layer: &Value) -> R<Value> {
             let out_dim = seq_field(layer, "out_dim")?.as_index().map_err(|msg| EvalError { msg })?;
             let activation = match seq_field(layer, "activation") {
                 Ok(Value::Str(s)) => s,
-                _ => "none".to_string(),
+                _ => "none".to_string().into(),
             };
             let std = if activation == "relu" {
                 (2.0 / in_dim as f64).sqrt()
@@ -56732,7 +56768,7 @@ fn sequential_forward(
                 h = interp.call_builtin("dense", vec![h, w, b], None, Vec::new())?;
                 let activation = match seq_field(layer, "activation") {
                     Ok(Value::Str(s)) => s,
-                    _ => "none".to_string(),
+                    _ => "none".to_string().into(),
                 };
                 if activation == "relu" {
                     h = interp.call_builtin("relu", vec![h], None, Vec::new())?;
@@ -56936,7 +56972,7 @@ impl<'a> TensorBackend for NativeBackend<'a> {
     fn conv2d(&mut self, x: &Value, kernel: &Value, stride: usize, padding: &str) -> R<Value> {
         self.interp.call_builtin(
             "conv2d",
-            vec![x.clone(), kernel.clone(), Value::Num(stride as f64), Value::Str(padding.to_string())],
+            vec![x.clone(), kernel.clone(), Value::Num(stride as f64), Value::Str(padding.to_string().into())],
             None,
             Vec::new(),
         )
@@ -57546,7 +57582,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     }
     let loss_kind = style_str(style, "loss")
         .or_else(|| match spec.field("loss") {
-            Some(Value::Str(s)) => Some(s.clone()),
+            Some(Value::Str(s)) => Some(s.to_string()),
             _ => None,
         })
         .unwrap_or_else(|| "mse".to_string());
@@ -58077,7 +58113,7 @@ fn sequential_fit_pytorch(
         let out_dim = seq_field(layer, "out_dim")?.as_index().map_err(|msg| EvalError { msg })?;
         let activation = match seq_field(layer, "activation") {
             Ok(Value::Str(s)) => s,
-            _ => "none".to_string(),
+            _ => "none".to_string().into(),
         };
         let w_mat = seq_field(p, "w")?.to_matrix().map_err(|msg| EvalError { msg })?;
         let (wr, wc) = w_mat.shape();
@@ -58105,8 +58141,8 @@ fn sequential_fit_pytorch(
         ("beta1".to_string(), Value::Num(beta1)),
         ("beta2".to_string(), Value::Num(beta2)),
         ("eps".to_string(), Value::Num(eps)),
-        ("loss_kind".to_string(), Value::Str(loss_kind.to_string())),
-        ("optimizer".to_string(), Value::Str(opt_name)),
+        ("loss_kind".to_string(), Value::Str(loss_kind.to_string().into())),
+        ("optimizer".to_string(), Value::Str(opt_name.into())),
         ("layers".to_string(), Value::List(Arc::new(layer_specs))),
         ("init_w".to_string(), Value::List(Arc::new(init_w))),
         ("init_b".to_string(), Value::List(Arc::new(init_b))),
@@ -58114,7 +58150,7 @@ fn sequential_fit_pytorch(
 
     let pyexec_out = interp.call_builtin(
         "python_exec",
-        vec![Value::Str(PYTORCH_FIT_SCRIPT.to_string())],
+        vec![Value::Str(PYTORCH_FIT_SCRIPT.to_string().into())],
         None,
         vec![("vars".to_string(), Value::Record(Arc::new(vars_fields)))],
     )?;
@@ -58125,7 +58161,7 @@ fn sequential_fit_pytorch(
     if !matches!(top_get("success"), Some(Value::Bool(true))) {
         let stderr = match top_get("stderr") {
             Some(Value::Str(s)) => s,
-            _ => String::new(),
+            _ => String::new().into(),
         };
         return e(format!(
             "fit: backend=\"pytorch\" training script failed — is Python + PyTorch installed? \
@@ -60005,7 +60041,7 @@ fn svm_fit_model(
         ("support_vectors".to_string(), Value::Mat(Arc::new(support_vectors))),
         ("dual_coef".to_string(), Value::Vec(Arc::new(dual_coef))),
         ("bias".to_string(), Value::Num(b)),
-        ("kernel".to_string(), Value::Str(kernel.to_string())),
+        ("kernel".to_string(), Value::Str(kernel.to_string().into())),
         ("gamma".to_string(), Value::Num(gamma)),
         ("degree".to_string(), Value::Num(degree)),
         ("coef0".to_string(), Value::Num(coef0)),
@@ -60057,7 +60093,7 @@ fn svm_fit_multiclass(
     let fields = vec![
         ("classes".to_string(), Value::Vec(Arc::new(classes.to_vec()))),
         ("models".to_string(), Value::List(Arc::new(models))),
-        ("kernel".to_string(), Value::Str(kernel.to_string())),
+        ("kernel".to_string(), Value::Str(kernel.to_string().into())),
     ];
     Ok(Value::Model(Arc::new(ModelHandle::new("svm_multiclass", fields))))
 }
@@ -60646,13 +60682,13 @@ fn circuit_fit_model(
         .unwrap_or_else(|_| template.clone());
     let spec = circuit_spec::to_spec(template);
     let mut fields: Vec<(String, Value)> = vec![
-        ("spec".to_string(), Value::Str(spec.clone())),
+        ("spec".to_string(), Value::Str(spec.clone().into())),
         ("circuit".to_string(), Value::Circuit(Arc::new(fitted))),
         ("params".to_string(), Value::Vec(Arc::new(r.params.clone()))),
         (
             "param_names".to_string(),
             Value::List(Arc::new(
-                names.iter().map(|n| Value::Str(n.clone())).collect(),
+                names.iter().map(|n| Value::Str(n.clone().into())).collect(),
             )),
         ),
         ("stderr".to_string(), Value::Vec(Arc::new(r.stderr.clone()))),
@@ -60662,7 +60698,7 @@ fn circuit_fit_model(
         ("p_values".to_string(), Value::Vec(Arc::new(p_values))),
         ("ci".to_string(), Value::Mat(Arc::new(numeric::matrix::Matrix::from_col_major(np, 2, ci)))),
         ("at_bound".to_string(), at_bound),
-        ("note".to_string(), Value::Str(notes.join("; "))),
+        ("note".to_string(), Value::Str(notes.join("; ").into())),
         ("residual".to_string(), Value::Vec(Arc::new(r.residual))),
         ("chi2".to_string(), Value::Num(r.chi2)),
         ("chi2_red".to_string(), Value::Num(r.chi2_red)),
@@ -60679,12 +60715,12 @@ fn circuit_fit_model(
         fields.push((name.clone(), Value::Num(r.params[i])));
     }
     if let Some((criterion, rows)) = sysid {
-        fields.push(("criterion".to_string(), Value::Str(criterion)));
-        fields.push(("selected".to_string(), Value::Str(spec)));
+        fields.push(("criterion".to_string(), Value::Str(criterion.into())));
+        fields.push(("selected".to_string(), Value::Str(spec.into())));
         fields.push((
             "candidates".to_string(),
             Value::List(Arc::new(
-                rows.iter().map(|r| Value::Str(r.0.clone())).collect(),
+                rows.iter().map(|r| Value::Str(r.0.clone().into())).collect(),
             )),
         ));
         fields.push((
@@ -60957,7 +60993,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let bias = m.field("bias").expect("svm model always has bias").as_num().unwrap_or(0.0);
             let kernel = match m.field("kernel") {
                 Some(Value::Str(s)) => s.clone(),
-                _ => "linear".to_string(),
+                _ => "linear".to_string().into(),
             };
             let gamma = m.field("gamma").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
             let degree = m.field("degree").and_then(|v| v.as_num().ok()).unwrap_or(3.0);
@@ -61006,7 +61042,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
                 let bias = sm.field("bias").expect("svm sub-model always has bias").as_num().unwrap_or(0.0);
                 let kernel = match sm.field("kernel") {
                     Some(Value::Str(s)) => s.clone(),
-                    _ => "linear".to_string(),
+                    _ => "linear".to_string().into(),
                 };
                 let gamma = sm.field("gamma").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
                 let degree = sm.field("degree").and_then(|v| v.as_num().ok()).unwrap_or(3.0);
@@ -63424,7 +63460,7 @@ fn artist_get(fig: &plotting::Figure, a: plotting::ArtistRef, field: &str) -> R<
         .get(a.panel)
         .ok_or_else(|| EvalError { msg: "this handle belongs to a figure that is gone".into() })?;
     let opt_str = |o: &Option<String>| match o {
-        Some(v) => Value::Str(v.clone()),
+        Some(v) => Value::Str(v.clone().into()),
         None => Value::Nothing,
     };
     let opt_num = |o: Option<f64>| match o {
@@ -63438,7 +63474,7 @@ fn artist_get(fig: &plotting::Figure, a: plotting::ArtistRef, field: &str) -> R<
             })?;
             Ok(match field {
                 "color" => opt_str(&c.color),
-                "text" => Value::Str(c.text.clone()),
+                "text" => Value::Str(c.text.clone().into()),
                 "x" => Value::Num(c.x),
                 "y" => Value::Num(c.y),
                 "size" => opt_num(c.size),
@@ -65551,9 +65587,9 @@ id = o.id"#);
         it.var_set(
             "items",
             Value::List(Arc::new(vec![
-                Value::Str("a".to_string()),
+                Value::Str("a".to_string().into()),
                 Value::Num(2.0),
-                Value::Str("c".to_string()),
+                Value::Str("c".to_string().into()),
             ])),
         );
         it.run("out = \"\"\nn = 0\nfor x in items\n out = out + x\n n += 1\nend for")
@@ -70650,7 +70686,7 @@ out = both.x");
 
     fn f_str(m: &ModelHandle, field: &str) -> String {
         match m.field(field) {
-            Some(Value::Str(v)) => v.clone(),
+            Some(Value::Str(v)) => v.to_string(),
             other => panic!("field {field} is not a string: {other:?}"),
         }
     }
@@ -75929,7 +75965,7 @@ c = rgba(255, 0, 0, 128)");
         let labels: Vec<String> = labels
             .iter()
             .map(|v| match v {
-                Value::Str(s) => s.clone(),
+                Value::Str(s) => s.to_string(),
                 other => panic!("expected Value::Str, got {other:?}"),
             })
             .collect();
@@ -76471,7 +76507,7 @@ end for");
         match it.get("ys") {
             Some(Value::List(items)) => {
                 let strs: Vec<String> = items.iter().map(|v| match v {
-                    Value::Str(s) => s.clone(),
+                    Value::Str(s) => s.to_string(),
                     other => panic!("expected a string element, got {other:?}"),
                 }).collect();
                 assert_eq!(strs, vec!["1", "2.5", "-3"]);
@@ -85763,7 +85799,7 @@ end for");
                 let got: Vec<String> = items
                     .iter()
                     .map(|v| match v {
-                        Value::Str(s) => s.clone(),
+                        Value::Str(s) => s.to_string(),
                         other => panic!("expected a Str key, got {other:?}"),
                     })
                     .collect();
@@ -87660,9 +87696,9 @@ sb = size(b)");
         assert!(matches!(it.get("a_exists"), Some(Value::Bool(true))));
         assert!(matches!(it.get("b_exists"), Some(Value::Bool(true))));
         assert_ne!(a, b, "two tmp_file() calls must not collide");
-        assert_eq!(std::fs::read(&a).unwrap().len(), 0, "tmp_file() must create an EMPTY file");
-        let _ = std::fs::remove_file(&a);
-        let _ = std::fs::remove_file(&b);
+        assert_eq!(std::fs::read(&*a).unwrap().len(), 0, "tmp_file() must create an EMPTY file");
+        let _ = std::fs::remove_file(&*a);
+        let _ = std::fs::remove_file(&*b);
     }
 
     // ===== § OS surface (2026-09-09): list_files / exec / shell =====
@@ -89571,10 +89607,10 @@ sb = size(b)");
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
 
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -89622,7 +89658,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -89654,10 +89690,10 @@ sb = size(b)");
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
 
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -89696,7 +89732,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -89727,10 +89763,10 @@ sb = size(b)");
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
 
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -89771,7 +89807,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -89799,10 +89835,10 @@ sb = size(b)");
         let x = mat_value(Matrix::from_col_major(1, 1, vec![2.0]));
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -89826,10 +89862,10 @@ sb = size(b)");
     /// "real thing" half of each hand-computed-match test below.
     fn run_one_epoch_fit(it: &mut Interp, w0: f64, b0: f64, x: Value, y: Value, opt: Value) -> (f64, f64) {
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -89848,7 +89884,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -90114,7 +90150,7 @@ sb = size(b)");
         it.var_set("optimizer", opt);
         let losses = it.call_builtin(
             "train_loop",
-            vec![Value::Str("two_param_loss".to_string()), Value::Num(0.0), Value::Num(3.0)],
+            vec![Value::Str("two_param_loss".to_string().into()), Value::Num(0.0), Value::Num(3.0)],
             None,
             Vec::new(),
         ).unwrap();
@@ -91347,10 +91383,10 @@ sb = size(b)");
         let x = mat_value(Matrix::from_col_major(1, 1, vec![x_in]));
         let y = mat_value(Matrix::from_col_major(1, 1, vec![y_target]));
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -91374,7 +91410,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -91409,10 +91445,10 @@ sb = size(b)");
         let x = mat_value(Matrix::from_col_major(1, 1, vec![2.0]));
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -91453,7 +91489,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -91493,10 +91529,10 @@ sb = size(b)");
         let x = mat_value(Matrix::from_col_major(1, 1, vec![x_in]));
         let y = mat_value(Matrix::from_col_major(1, 1, vec![y_target]));
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -91521,7 +91557,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(7.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -91547,10 +91583,10 @@ sb = size(b)");
         let x = mat_value(Matrix::from_col_major(1, 1, vec![2.0]));
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -91586,7 +91622,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();
@@ -91615,10 +91651,10 @@ sb = size(b)");
         let x = mat_value(Matrix::from_col_major(1, 1, vec![2.0]));
         let y = mat_value(Matrix::from_col_major(1, 1, vec![0.5]));
         let make_layer = || Value::Record(Arc::new(vec![
-            ("kind".to_string(), Value::Str("dense".to_string())),
+            ("kind".to_string(), Value::Str("dense".to_string().into())),
             ("in_dim".to_string(), Value::Num(1.0)),
             ("out_dim".to_string(), Value::Num(1.0)),
-            ("activation".to_string(), Value::Str("none".to_string())),
+            ("activation".to_string(), Value::Str("none".to_string().into())),
         ]));
         let make_params = || Value::Record(Arc::new(vec![
             ("w".to_string(), mat_value(Matrix::from_col_major(1, 1, vec![w0]))),
@@ -91654,7 +91690,7 @@ sb = size(b)");
         let opt = it.call_builtin("lr_plateau", Vec::new(), None, vec![
             ("lr".to_string(), Value::Num(lr)),
             ("patience".to_string(), Value::Num(1000.0)),
-            ("base".to_string(), Value::Str("adam".to_string())),
+            ("base".to_string(), Value::Str("adam".to_string().into())),
         ]).unwrap();
         let fitted = it.call_builtin(
             "fit",
@@ -91662,7 +91698,7 @@ sb = size(b)");
             None,
             vec![
                 ("epochs".to_string(), Value::Num(1.0)),
-                ("loss".to_string(), Value::Str("mse".to_string())),
+                ("loss".to_string(), Value::Str("mse".to_string().into())),
                 ("optimizer".to_string(), opt),
             ],
         ).unwrap();

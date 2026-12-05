@@ -155,7 +155,7 @@ fn status_fields(x: Vec<f64>, fval: f64, status: &str, iterations: usize) -> Vec
     vec![
         ("x".to_string(), vec_val(x)),
         ("fval".to_string(), Value::Num(fval)),
-        ("status".to_string(), Value::Str(status.to_string())),
+        ("status".to_string(), Value::Str(status.to_string().into())),
         ("iterations".to_string(), Value::Num(iterations as f64)),
     ]
 }
@@ -238,7 +238,7 @@ impl Interp {
         let max_iter = pos_int("fsolve", "max_iter", 200, style)?;
         let jac_name = match style_entry(style, "jac") {
             None => None,
-            Some((_, Value::Str(s))) => Some(s.clone()),
+            Some((_, Value::Str(s))) => Some(s.to_string()),
             Some((_, Value::Func(fv))) => match fv.call_name() {
                 Some(n) => Some(n.to_string()),
                 None => return e("fsolve: jac= is a function with no name to call it by; define it with `function` or pass its name"),

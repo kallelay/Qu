@@ -131,7 +131,7 @@ fn record_field<'a>(fields: &'a [(String, Value)], name: &str) -> Option<&'a Val
 
 fn record_str(fields: &[(String, Value)], name: &str) -> Option<String> {
     match record_field(fields, name) {
-        Some(Value::Str(s)) => Some(s.clone()),
+        Some(Value::Str(s)) => Some(s.to_string()),
         _ => None,
     }
 }
@@ -329,7 +329,7 @@ pub fn save_model(m: &ModelHandle, path: &str) -> Result<(), String> {
         root.insert("optimizer".to_string(), serde_json::Value::Object(o));
     }
     if let Some(Value::Str(loss)) = m.field("loss") {
-        root.insert("loss".to_string(), serde_json::Value::String(loss.clone()));
+        root.insert("loss".to_string(), serde_json::Value::String(loss.to_string()));
     }
 
     let arch_json = serde_json::to_string(&serde_json::Value::Object(root))
@@ -432,10 +432,10 @@ pub fn load_model(path: &str) -> Result<ModelHandle, String> {
                 }
 
                 layers.push(Value::Record(Arc::new(vec![
-                    ("kind".to_string(), Value::Str("dense".to_string())),
+                    ("kind".to_string(), Value::Str("dense".to_string().into())),
                     ("in_dim".to_string(), Value::Num(in_dim as f64)),
                     ("out_dim".to_string(), Value::Num(out_dim as f64)),
-                    ("activation".to_string(), Value::Str(activation)),
+                    ("activation".to_string(), Value::Str(activation.into())),
                 ])));
                 params.push(Value::Record(Arc::new(vec![
                     ("w".to_string(), Value::Mat(Arc::new(w))),
@@ -445,7 +445,7 @@ pub fn load_model(path: &str) -> Result<ModelHandle, String> {
             "dropout" => {
                 let rate = lj.get("rate").and_then(|v| v.as_f64()).unwrap_or(0.5);
                 layers.push(Value::Record(Arc::new(vec![
-                    ("kind".to_string(), Value::Str("dropout".to_string())),
+                    ("kind".to_string(), Value::Str("dropout".to_string().into())),
                     ("rate".to_string(), Value::Num(rate)),
                 ])));
                 params.push(Value::Record(Arc::new(Vec::new())));
@@ -481,7 +481,7 @@ pub fn load_model(path: &str) -> Result<ModelHandle, String> {
         fields.push(("optimizer".to_string(), Value::Model(Arc::new(ModelHandle::new(kind, opt_fields)))));
     }
     if let Some(loss) = arch.get("loss").and_then(|v| v.as_str()) {
-        fields.push(("loss".to_string(), Value::Str(loss.to_string())));
+        fields.push(("loss".to_string(), Value::Str(loss.to_string().into())));
     }
 
     Ok(ModelHandle::new("sequential", fields))

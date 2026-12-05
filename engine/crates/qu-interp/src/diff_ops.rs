@@ -29,7 +29,7 @@ fn text_lines_arg(v: &Value, f: &str, which: &str) -> R<Vec<String>> {
             .iter()
             .enumerate()
             .map(|it| match it.1 {
-                Value::Str(s) => Ok(s.clone()),
+                Value::Str(s) => Ok(s.to_string()),
                 other => e(format!(
                     "{f}: the {which} list must hold only strings; element {} is {}",
                     it.0,
@@ -64,10 +64,10 @@ pub fn call(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             Op::Insert => ("insert", Value::Nothing, Value::Num((j + 1) as f64), &b[j]),
         };
         out.push(Value::Record(Arc::new(vec![
-            ("op".to_string(), Value::Str(name.to_string())),
+            ("op".to_string(), Value::Str(name.to_string().into())),
             ("old".to_string(), old),
             ("new".to_string(), new),
-            ("text".to_string(), Value::Str(text.clone())),
+            ("text".to_string(), Value::Str(text.clone().into())),
         ])));
     }
     Ok(Value::List(Arc::new(out)))

@@ -37,7 +37,7 @@ fn strs(it: &Interp, n: &str) -> Vec<String> {
         Some(Value::List(l)) => l
             .iter()
             .map(|v| match v {
-                Value::Str(s) => s.clone(),
+                Value::Str(s) => s.to_string(),
                 other => panic!("`{n}` holds {other:?}"),
             })
             .collect(),

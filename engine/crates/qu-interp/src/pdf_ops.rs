@@ -34,7 +34,7 @@ fn pdf_fill_value(v: &Value, field: &str, short: &str) -> R<qu_pdf::FillValue> {
         e(format!("{short}: field \"{field}\" takes text, a number, true/false or a list of text, found {found}"))
     };
     match v {
-        Value::Str(s) => Ok(qu_pdf::FillValue::Text(s.clone())),
+        Value::Str(s) => Ok(qu_pdf::FillValue::Text(s.to_string())),
         Value::Num(_) => Ok(qu_pdf::FillValue::Text(display_value(v))),
         Value::Bool(b) => Ok(qu_pdf::FillValue::Bool(*b)),
         // `[]` clears a multiple selection.
@@ -43,7 +43,7 @@ fn pdf_fill_value(v: &Value, field: &str, short: &str) -> R<qu_pdf::FillValue> {
             let mut out = Vec::with_capacity(items.len());
             for item in items.iter() {
                 match item {
-                    Value::Str(s) => out.push(s.clone()),
+                    Value::Str(s) => out.push(s.to_string()),
                     other => return wrong(&format!("a list holding {}", other.type_name())),
                 }
             }
@@ -105,7 +105,7 @@ impl Interp {
                 eprintln!("dry-run: skipped writing {path} ({short}, out=)");
             } else {
                 let bytes = self.pdf_bytes(Some(&value), short)?;
-                std::fs::write(&path, bytes).map_err(|err| EvalError {
+                std::fs::write(&*path, bytes).map_err(|err| EvalError {
                     msg: format!("{short}: could not write `{path}`: {err}"),
                 })?;
             }
@@ -128,9 +128,9 @@ impl Interp {
                 let size = |n: Option<i64>| optional(n, |n| Value::Num(n as f64));
                 let text = o.text.into_iter().map(|t| {
                     record(vec![
-                        ("text", Value::Str(t.text)),
+                        ("text", Value::Str(t.text.into())),
                         ("bbox", numbers(&t.bbox)),
-                        ("font", Value::Str(t.font)),
+                        ("font", Value::Str(t.font.into())),
                         ("size", Value::Num(t.size)),
                         ("visible", Value::Bool(t.visible)),
                     ])
@@ -204,8 +204,8 @@ impl Interp {
                     rows.into_iter()
                         .map(|r| {
                             record(vec![
-                                ("name", Value::Str(r.name)),
-                                ("type", Value::Str(r.kind)),
+                                ("name", Value::Str(r.name.into())),
+                                ("type", Value::Str(r.kind.into())),
                                 ("embedded", Value::Bool(r.embedded)),
                             ])
                         })
@@ -269,20 +269,20 @@ impl Interp {
             "form_fields" => {
                 let bytes = self.pdf_bytes(arg_get(args, 0), short)?;
                 let fields = qu_pdf::form_fields(&bytes).map_err(fail)?;
-                let strings = |v: Vec<String>| list(v.into_iter().map(Value::Str).collect());
+                let strings = |v: Vec<String>| list(v.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect());
                 Ok(list(
                     fields
                         .into_iter()
                         .map(|f| {
                             let value = match f.value {
                                 qu_pdf::FormValue::Empty => Value::Nothing,
-                                qu_pdf::FormValue::Text(s) => Value::Str(s),
+                                qu_pdf::FormValue::Text(s) => Value::Str(s.into()),
                                 qu_pdf::FormValue::Checked(b) => Value::Bool(b),
                                 qu_pdf::FormValue::Many(v) => strings(v),
                             };
                             record(vec![
-                                ("name", Value::Str(f.name)),
-                                ("type", Value::Str(f.kind.to_string())),
+                                ("name", Value::Str(f.name.into())),
+                                ("type", Value::Str(f.kind.to_string().into())),
                                 ("value", value),
                                 ("options", strings(f.options)),
                                 ("duplicate", Value::Bool(f.duplicate)),
@@ -323,7 +323,7 @@ impl Interp {
                         let mut out = Vec::with_capacity(items.len());
                         for item in items.iter() {
                             match item {
-                                Value::Str(s) => out.push(s.clone()),
+                                Value::Str(s) => out.push(s.to_string()),
                                 other => {
                                     return e(format!("{short}: names= is a list of text, found a list holding {}", other.type_name()))
                                 }

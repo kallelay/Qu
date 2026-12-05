@@ -48,7 +48,7 @@ pub fn llm_load(interp: &mut crate::Interp, name_or_path: &str) -> R<Value> {
     interp.llm_models.insert(id, Arc::new(model));
     Ok(Value::Model(Arc::new(ModelHandle::new(
         "llm",
-        vec![("id".to_string(), Value::Num(id as f64)), ("name".to_string(), Value::Str(name))],
+        vec![("id".to_string(), Value::Num(id as f64)), ("name".to_string(), Value::Str(name.into()))],
     ))))
 }
 
@@ -71,5 +71,5 @@ pub fn generate(interp: &crate::Interp, model: &ModelHandle, prompt: &str, max_t
         msg: "generate: this llm model handle is no longer valid (from a different Interp?)".into(),
     })?;
     let text = handle.generate(prompt, max_tokens).map_err(|msg| EvalError { msg })?;
-    Ok(Value::Str(text))
+    Ok(Value::Str(text.into()))
 }

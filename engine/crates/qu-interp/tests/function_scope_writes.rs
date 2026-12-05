@@ -27,7 +27,7 @@ fn num_of(it: &Interp, n: &str) -> f64 {
 
 fn str_of(it: &Interp, n: &str) -> String {
     match it.get(n) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("`{n}` is {other:?}"),
     }
 }

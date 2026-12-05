@@ -279,11 +279,11 @@ fn exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     Ok(Value::Record(Arc::new(vec![
         (
             "stdout".to_string(),
-            Value::Str(String::from_utf8_lossy(&out.stdout).into_owned()),
+            Value::Str(String::from_utf8_lossy(&out.stdout).into_owned().into()),
         ),
         (
             "stderr".to_string(),
-            Value::Str(String::from_utf8_lossy(&out.stderr).into_owned()),
+            Value::Str(String::from_utf8_lossy(&out.stderr).into_owned().into()),
         ),
         ("success".to_string(), Value::Bool(out.status.success())),
         (
@@ -709,8 +709,8 @@ fn spawn_reader(mut src: impl std::io::Read + Send + 'static, buf: Arc<StdMutex<
 /// so a reader who already knows one shape doesn't have to learn a second.
 fn exit_record(stdout: String, stderr: String, exit_code: Value, success: bool, timed_out: bool) -> Value {
     Value::Record(Arc::new(vec![
-        ("stdout".to_string(), Value::Str(stdout)),
-        ("stderr".to_string(), Value::Str(stderr)),
+        ("stdout".to_string(), Value::Str(stdout.into())),
+        ("stderr".to_string(), Value::Str(stderr.into())),
         ("success".to_string(), Value::Bool(success)),
         ("exit_code".to_string(), exit_code),
         ("timed_out".to_string(), Value::Bool(timed_out)),
@@ -858,7 +858,7 @@ fn process_wait(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 fn process_read(args: &[Value]) -> R<Value> {
     let ph = as_process(arg0(args)?)?;
     let mut st = ph.lock().unwrap();
-    Ok(Value::Str(st.read_new_stdout()))
+    Ok(Value::Str(st.read_new_stdout().into()))
 }
 
 /// `process_read_stderr(handle)` -- `process_read`'s counterpart for
@@ -866,7 +866,7 @@ fn process_read(args: &[Value]) -> R<Value> {
 fn process_read_stderr(args: &[Value]) -> R<Value> {
     let ph = as_process(arg0(args)?)?;
     let mut st = ph.lock().unwrap();
-    Ok(Value::Str(st.read_new_stderr()))
+    Ok(Value::Str(st.read_new_stderr().into()))
 }
 
 /// `process_is_running(handle)` -- non-blocking bool.

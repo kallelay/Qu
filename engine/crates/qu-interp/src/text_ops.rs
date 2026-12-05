@@ -85,7 +85,7 @@ fn casefold(args: &[Value]) -> R<Value> {
             }
         }
     }
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 fn lev(a: &str, b: &str) -> usize {
@@ -202,7 +202,7 @@ fn wrap(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             first = false;
         }
     }
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 /// Remove the longest common leading whitespace from every non-blank line —
@@ -238,18 +238,18 @@ fn dedent(args: &[Value]) -> R<Value> {
     if s.ends_with('\n') {
         out.push('\n');
     }
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 fn indent(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let s = text_arg(args, 0)?;
     let pad = match args.get(1) {
         Some(Value::Str(p)) => p.clone(),
-        Some(Value::Num(n)) => " ".repeat(*n as usize),
+        Some(Value::Num(n)) => " ".repeat(*n as usize).into(),
         _ => match style_str(style, "with") {
             Some(p) => p,
             None => "    ".to_string(),
-        },
+        }.into(),
     };
     let mut out = String::new();
     for (i, line) in s.lines().enumerate() {
@@ -264,7 +264,7 @@ fn indent(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     if s.ends_with('\n') {
         out.push('\n');
     }
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 /// Strip ANSI CSI/OSC escape sequences — what you need before measuring or
@@ -309,5 +309,5 @@ fn strip_ansi(args: &[Value]) -> R<Value> {
         out.push(cs[i]);
         i += 1;
     }
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }

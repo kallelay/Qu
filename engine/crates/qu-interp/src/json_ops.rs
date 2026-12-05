@@ -82,7 +82,7 @@ fn simple_to_value(j: &serde_json::Value) -> Value {
         J::Null => Value::Nothing,
         J::Bool(b) => Value::Bool(*b),
         J::Number(n) => Value::Num(n.as_f64().unwrap_or(f64::NAN)),
-        J::String(s) => Value::Str(s.clone()),
+        J::String(s) => Value::Str(s.clone().into()),
         J::Array(items) => Value::List(std::sync::Arc::new(items.iter().map(simple_to_value).collect())),
         J::Object(map) => Value::Dict(std::sync::Arc::new(
             map.iter().map(|(k, v)| (k.clone(), simple_to_value(v))).collect::<Vec<_>>().into(),
@@ -99,7 +99,7 @@ fn value_to_json(v: &Value) -> R<serde_json::Value> {
         Value::Nothing => J::Null,
         Value::Bool(b) => J::Bool(*b),
         Value::Num(n) => serde_json::Number::from_f64(*n).map(J::Number).unwrap_or(J::Null),
-        Value::Str(s) => J::String(s.clone()),
+        Value::Str(s) => J::String(s.to_string()),
         Value::Vec(xs) => J::Array(xs.iter().map(|x| J::Number(serde_json::Number::from_f64(*x).unwrap_or(0.into()))).collect()),
         Value::List(items) => {
             let mut out = Vec::with_capacity(items.len());
@@ -192,7 +192,7 @@ fn json_set(args: &[Value]) -> R<Value> {
         return e("json_set: the path is empty".to_string());
     }
     set_at(&mut root, &segs, value_to_json(new_val)?, &path)?;
-    Ok(Value::Str(root.to_string()))
+    Ok(Value::Str(root.to_string().into()))
 }
 
 fn set_at(cur: &mut serde_json::Value, segs: &[Seg], new_val: serde_json::Value, whole_path: &str) -> R<()> {
@@ -254,7 +254,7 @@ fn json_delete(args: &[Value]) -> R<Value> {
         return e("json_delete: the path is empty".to_string());
     }
     delete_at(&mut root, &segs, &path)?;
-    Ok(Value::Str(root.to_string()))
+    Ok(Value::Str(root.to_string().into()))
 }
 
 fn delete_at(cur: &mut serde_json::Value, segs: &[Seg], whole_path: &str) -> R<()> {
@@ -315,7 +315,7 @@ mod tests {
 
     fn s(v: R<Value>) -> String {
         match v.unwrap() {
-            Value::Str(s) => s,
+            Value::Str(s) => s.to_string(),
             other => panic!("expected a string, got {other:?}"),
         }
     }
@@ -323,16 +323,16 @@ mod tests {
     #[test]
     fn get_walks_nested_objects_and_arrays() {
         let doc = r#"{"user":{"name":"Ada","tags":["x","y"]}}"#;
-        let a = [Value::Str(doc.to_string()), Value::Str("user.name".to_string())];
+        let a = [Value::Str(doc.to_string().into()), Value::Str("user.name".to_string().into())];
         assert!(matches!(json_get(&a).unwrap(), Value::Str(n) if n == "Ada"));
-        let a2 = [Value::Str(doc.to_string()), Value::Str("user.tags.1".to_string())];
+        let a2 = [Value::Str(doc.to_string().into()), Value::Str("user.tags.1".to_string().into())];
         assert!(matches!(json_get(&a2).unwrap(), Value::Str(n) if n == "y"));
     }
 
     #[test]
     fn get_on_a_missing_key_names_where_it_stopped() {
         let doc = r#"{"a":{}}"#;
-        let a = [Value::Str(doc.to_string()), Value::Str("a.b.c".to_string())];
+        let a = [Value::Str(doc.to_string().into()), Value::Str("a.b.c".to_string().into())];
         let err = json_get(&a).unwrap_err();
         assert!(err.msg.contains("no key `b`"), "got: {}", err.msg);
     }
@@ -340,8 +340,8 @@ mod tests {
     #[test]
     fn set_creates_missing_object_segments() {
         let a = [
-            Value::Str("{}".to_string()),
-            Value::Str("a.b.c".to_string()),
+            Value::Str("{}".to_string().into()),
+            Value::Str("a.b.c".to_string().into()),
             Value::Num(1.0),
         ];
         let out = s(json_set(&a));
@@ -351,8 +351,8 @@ mod tests {
     #[test]
     fn set_refuses_to_grow_an_array() {
         let a = [
-            Value::Str(r#"{"items":[]}"#.to_string()),
-            Value::Str("items.0".to_string()),
+            Value::Str(r#"{"items":[]}"#.to_string().into()),
+            Value::Str("items.0".to_string().into()),
             Value::Num(1.0),
         ];
         let err = json_set(&a).unwrap_err();
@@ -361,14 +361,14 @@ mod tests {
 
     #[test]
     fn delete_removes_a_key() {
-        let a = [Value::Str(r#"{"a":1,"b":2}"#.to_string()), Value::Str("a".to_string())];
+        let a = [Value::Str(r#"{"a":1,"b":2}"#.to_string().into()), Value::Str("a".to_string().into())];
         let out = s(json_delete(&a));
         assert_eq!(out, r#"{"b":2}"#);
     }
 
     #[test]
     fn delete_of_an_absent_path_is_a_no_op() {
-        let a = [Value::Str(r#"{"a":1}"#.to_string()), Value::Str("x.y".to_string())];
+        let a = [Value::Str(r#"{"a":1}"#.to_string().into()), Value::Str("x.y".to_string().into())];
         let out = s(json_delete(&a));
         assert_eq!(out, r#"{"a":1}"#);
     }

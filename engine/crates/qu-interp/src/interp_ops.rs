@@ -200,7 +200,7 @@ fn eval_one(p: &Pw, q: f64, deriv: usize) -> f64 {
 
 fn record(kind: &str, p: &Pw) -> Value {
     Value::Record(Arc::new(vec![
-        ("kind".to_string(), Value::Str(kind.to_string())),
+        ("kind".to_string(), Value::Str(kind.to_string().into())),
         ("x".to_string(), Value::Vec(Arc::new(p.x.clone()))),
         ("y".to_string(), Value::Vec(Arc::new(p.y.clone()))),
         ("slopes".to_string(), Value::Vec(Arc::new(p.d.clone()))),

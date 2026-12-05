@@ -10,6 +10,11 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.20] - 2026-12-05
+
+- Faster: **`substr`, `left` and `right` no longer copy the whole string per call.** On a 1.3-million-character text, 2000 calls of `substr(big, i, 1)` took 3.3 s; they now take 0.05 s (ASCII text is sliced by byte, other text is walked only up to the slice; answers are identical, checked on accented and CJK text and at the edges). Measured on one machine, interleaved, noisy. `len(big)` and `substr` still count characters on every call (about 30 microseconds on that text); a cached length is not done.
+- Faster: **long text is shared instead of copied.** Reading a variable that holds a string, passing it to a builtin (`len`, `substr`, `starts_with`, ...) or assigning it to another name used to copy the whole text each time, so a loop over a megabyte of text did quadratic work. The text is now shared (a read is a pointer copy) and only a builtin that produces new text builds new text. No behaviour change: strings were already immutable, and every result is byte-identical.
+
 ## [0.4.19] - 2026-12-05
 
 - New: **callable interpolants** `pchip(x, y)`, `cubic_hermite(x, y, dydx)` and `cubic_spline(x, y, [bc=], [slopes=])` (*Added in v0.4.19*), with `interp_eval(p, xq, [deriv=])`: each returns a function you call (`p = pchip(x, y)`, `p(0.5)`, `p([0.1, 0.2])`) rather than one builtin with a method switch, the way SciPy's interpolators work. `pchip` is shape-preserving (monotone on monotone data, flat runs stay flat); `cubic_hermite` honours the slopes you give; `cubic_spline` defaults to not-a-knot and also offers `"natural"` and `"clamped"` end conditions. All extrapolate with the end cubic unless `extrapolate=false` (then `NaN`). Checked against closed forms: a cubic is reproduced to 1e-8 by not-a-knot and clamped splines and by Hermite with the true slopes (even outside the points), the natural spline is shown not to be exact, and `interp1` is unchanged (its `"spline"` is the natural spline and agrees with `cubic_spline(..., bc="natural")`).

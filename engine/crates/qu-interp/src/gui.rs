@@ -16,7 +16,7 @@ struct Node {
     handlers: HashMap<String, String>,
 }
 fn handle(id: String) -> Value {
-    Value::Record(Arc::new(vec![("__qu_gui_handle".into(), Value::Str(id))]))
+    Value::Record(Arc::new(vec![("__qu_gui_handle".into(), Value::Str(id.into()))]))
 }
 pub(crate) fn handle_id(value: &Value) -> Option<&str> {
     if let Value::Record(fields) = value {
@@ -28,7 +28,7 @@ pub(crate) fn handle_id(value: &Value) -> Option<&str> {
 }
 fn encode(value: &Value) -> R<Json> {
     match value {
-        Value::Str(s) => Ok(json!(s)), Value::Bool(b) => Ok(json!(b)),
+        Value::Str(s) => Ok(json!(**s)), Value::Bool(b) => Ok(json!(b)),
         Value::Num(n) if n.is_finite() => Ok(json!(n)),
         Value::Nothing => Ok(Json::Null),
         Value::Vec(values) => values.iter().map(|n| encode(&Value::Num(*n))).collect::<R<Vec<_>>>().map(Json::Array),
@@ -39,7 +39,7 @@ fn encode(value: &Value) -> R<Json> {
 fn decode(value: &Json) -> R<Value> {
     match value {
         Json::Null => Ok(Value::Nothing), Json::Bool(b) => Ok(Value::Bool(*b)),
-        Json::String(s) => Ok(Value::Str(s.clone())),
+        Json::String(s) => Ok(Value::Str(s.clone().into())),
         Json::Number(n) => n.as_f64().filter(|n| n.is_finite()).map(Value::Num).ok_or_else(|| EvalError { msg: "Invalid event number".into() }),
         _ => e("GUI event values must be scalar"),
     }

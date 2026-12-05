@@ -29,7 +29,7 @@ fn num_of(it: &Interp, name: &str) -> f64 {
 
 fn str_of(it: &Interp, name: &str) -> String {
     match it.get(name) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("`{name}` is {other:?}, expected a string"),
     }
 }

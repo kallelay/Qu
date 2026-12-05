@@ -325,8 +325,8 @@ fn exec(lang: &Lang, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     };
 
     Ok(Value::Record(Arc::new(vec![
-        ("stdout".to_string(), Value::Str(run.stdout)),
-        ("stderr".to_string(), Value::Str(run.stderr)),
+        ("stdout".to_string(), Value::Str(run.stdout.into())),
+        ("stderr".to_string(), Value::Str(run.stderr.into())),
         ("success".to_string(), Value::Bool(run.success)),
         ("exit_code".to_string(), Value::Num(run.exit_code as f64)),
         ("result".to_string(), result_val),

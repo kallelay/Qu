@@ -187,7 +187,7 @@ fn hexdump(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         }
         out.push('\n');
     }
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 /// Shannon entropy of the byte distribution, in bits per byte. 0 for a
@@ -221,7 +221,7 @@ fn hex_encode(args: &[Value]) -> R<Value> {
     for x in &b {
         s.push_str(&format!("{x:02x}"));
     }
-    Ok(Value::Str(s))
+    Ok(Value::Str(s.into()))
 }
 
 fn hex_decode(args: &[Value]) -> R<Value> {
@@ -273,7 +273,7 @@ fn base64_encode(args: &[Value]) -> R<Value> {
         s.push(if chunk.len() > 1 { B64[(n >> 6) as usize & 63] as char } else { '=' });
         s.push(if chunk.len() > 2 { B64[n as usize & 63] as char } else { '=' });
     }
-    Ok(Value::Str(s))
+    Ok(Value::Str(s.into()))
 }
 
 fn base64_decode(args: &[Value]) -> R<Value> {
@@ -419,7 +419,7 @@ fn sha256_fn(args: &[Value]) -> R<Value> {
     for x in &d {
         s.push_str(&format!("{x:02x}"));
     }
-    Ok(Value::Str(s))
+    Ok(Value::Str(s.into()))
 }
 
 // ---------------------------------------------------------- pack/unpack

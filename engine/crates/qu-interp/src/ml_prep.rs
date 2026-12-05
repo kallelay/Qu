@@ -86,7 +86,7 @@ pub(super) fn labels_of(f: &str, what: &str, v: &Value) -> R<Labels> {
             let strs = items
                 .iter()
                 .map(|x| match x {
-                    Value::Str(s) => s.clone(),
+                    Value::Str(s) => s.to_string(),
                     _ => unreachable!("checked above"),
                 })
                 .collect();
@@ -125,7 +125,7 @@ pub(super) fn encode(labels: &Labels) -> (Vec<usize>, Value) {
             classes.sort();
             classes.dedup();
             let codes = v.iter().map(|x| classes.binary_search(x).unwrap_or(0)).collect();
-            (codes, Value::List(Arc::new(classes.into_iter().map(Value::Str).collect())))
+            (codes, Value::List(Arc::new(classes.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect())))
         }
     }
 }
@@ -607,7 +607,7 @@ impl Interp {
             ("train_scores", Value::Mat(Arc::new(Matrix::from_col_major(s_count, k, train)))),
             ("val_scores", Value::Mat(Arc::new(Matrix::from_col_major(s_count, k, val)))),
             ("folds", Value::Num(k as f64)),
-            ("metric", Value::Str(metric_label(&metric))),
+            ("metric", Value::Str(metric_label(&metric).into())),
         ]))
     }
 

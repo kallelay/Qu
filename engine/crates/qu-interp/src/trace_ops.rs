@@ -378,7 +378,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
                         parts.push(diff_slices(x, y, rtol, atol));
                     }
                     let (all, worst, bad) = fold(&parts);
-                    let name_of = |k: Option<usize>| Value::Str(k.map_or(String::new(), |k| a[k].0.clone()));
+                    let name_of = |k: Option<usize>| Value::Str(k.map_or(String::new().into(), |k| a[k].0.clone()).into());
                     let mut rec = diff_record(&all);
                     rec.push(("worst_signal".to_string(), name_of(worst)));
                     rec.push(("first_bad_signal".to_string(), name_of(bad)));
@@ -404,7 +404,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
             let format = format_of(f, &path).map_err(|msg| EvalError { msg })?;
             let signals = named_signals(f, "trace", v)?;
             let bytes = encode(f, &signals, format).map_err(|msg| EvalError { msg })?;
-            std::fs::write(&path, bytes).map_err(|err| EvalError { msg: format!("{f}: could not write `{path}`: {err}") })?;
+            std::fs::write(&*path, bytes).map_err(|err| EvalError { msg: format!("{f}: could not write `{path}`: {err}") })?;
             Ok(Value::Nothing)
         }
         "trace_load" => {
@@ -414,7 +414,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
                 None => return fail("trace_load(path) needs the path of a trace written by trace_save".to_string()),
             };
             let format = format_of(f, &path).map_err(|msg| EvalError { msg })?;
-            let bytes = std::fs::read(&path).map_err(|err| EvalError { msg: format!("{f}: could not read `{path}`: {err}") })?;
+            let bytes = std::fs::read(&*path).map_err(|err| EvalError { msg: format!("{f}: could not read `{path}`: {err}") })?;
             let signals = decode(f, &path, &bytes, format).map_err(|msg| EvalError { msg })?;
             Ok(Value::Record(Arc::new(signals.into_iter().map(|(k, v)| (k, Value::Vec(Arc::new(v)))).collect())))
         }

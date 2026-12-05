@@ -109,7 +109,7 @@ pub fn sci(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         return e(format!("sci: digits must be a whole number from 1 to 20, got {digits}"));
     }
     let st = style_str(style, "style").unwrap_or_else(|| "unicode".to_string());
-    Ok(Value::Str(format_sci(x, digits as usize - 1, &st)?))
+    Ok(Value::Str(format_sci(x, digits as usize - 1, &st)?.into()))
 }
 
 // ---------------------------------------------------------------- printf
@@ -449,7 +449,7 @@ fn convert(spec: &Spec, conv: char, arg: &Value, used: usize) -> R<String> {
 /// `sprintf(fmt, ...)` -> string.
 pub fn sprintf(args: &[Value]) -> R<Value> {
     let fmt = text_arg(args, 0)?;
-    Ok(Value::Str(format_printf(&fmt, &args[1..])?))
+    Ok(Value::Str(format_printf(&fmt, &args[1..])?.into()))
 }
 
 #[cfg(test)]

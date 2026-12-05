@@ -372,7 +372,7 @@ fn value_json(v: &Value) -> Result<J, String> {
         Value::Nothing => J::Null,
         Value::Bool(b) => J::Bool(*b),
         Value::Num(n) => num_json(*n),
-        Value::Str(s) => J::String(s.clone()),
+        Value::Str(s) => J::String(s.to_string()),
         Value::Vec(xs) => J::Array(xs.iter().map(|x| num_json(*x)).collect()),
         Value::List(items) => J::Array(items.iter().map(value_json).collect::<Result<_, _>>()?),
         Value::Dict(_) | Value::Record(_) => {
@@ -421,7 +421,7 @@ fn dict(pairs: Vec<(&str, Value)>) -> Value {
     Value::Dict(Arc::new(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect::<Vec<_>>().into()))
 }
 fn s(x: &str) -> Value {
-    Value::Str(x.to_string())
+    Value::Str(x.to_string().into())
 }
 fn list<T>(it: impl IntoIterator<Item = T>, f: impl Fn(T) -> Value) -> Value {
     Value::List(Arc::new(it.into_iter().map(f).collect()))

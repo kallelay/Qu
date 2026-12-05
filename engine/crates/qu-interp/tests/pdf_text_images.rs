@@ -68,7 +68,7 @@ fn strs(v: Option<&Value>) -> Vec<String> {
         Some(Value::List(xs)) => xs
             .iter()
             .map(|x| match x {
-                Value::Str(s) => s.clone(),
+                Value::Str(s) => s.to_string(),
                 o => panic!("{o:?}"),
             })
             .collect(),

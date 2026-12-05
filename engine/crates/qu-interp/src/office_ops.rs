@@ -81,7 +81,7 @@ fn kw_bool(style: &[(String, Value)], key: &str) -> Option<bool> {
 fn kw_text(style: &[(String, Value)], key: &str, f: &str) -> R<Option<String>> {
     match style_entry(style, key) {
         None => Ok(None),
-        Some((_, Value::Str(s))) => Ok(Some(s.clone())),
+        Some((_, Value::Str(s))) => Ok(Some(s.to_string())),
         Some((_, v)) => e(format!("{f}: `{key}=` takes a string, found {}", v.type_name())),
     }
 }
@@ -153,7 +153,7 @@ fn record(pairs: Vec<(String, String)>) -> Value {
                 // "revision" strings, titles) stays text.
                 let val = match v.parse::<f64>() {
                     Ok(n) if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.') => Value::Num(n),
-                    _ => Value::Str(v),
+                    _ => Value::Str(v.into()),
                 };
                 (k, val)
             })
@@ -162,7 +162,7 @@ fn record(pairs: Vec<(String, String)>) -> Value {
 }
 
 fn strs(v: Vec<String>) -> Value {
-    Value::List(Arc::new(v.into_iter().map(Value::Str).collect()))
+    Value::List(Arc::new(v.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect()))
 }
 
 fn nums(v: Vec<usize>) -> Value {
@@ -204,7 +204,7 @@ fn text_rows(v: &Value, f: &str) -> R<(Vec<Vec<String>>, bool)> {
 
 fn cell_text(v: &Value) -> String {
     match v {
-        Value::Str(s) => s.clone(),
+        Value::Str(s) => s.to_string(),
         Value::Nothing => String::new(),
         other => display_value(other),
     }
@@ -237,7 +237,7 @@ impl Interp {
                 self.office_handles.len() - 1
             }
         };
-        Value::Model(Arc::new(ModelHandle::new(kind, vec![("id".into(), Value::Num(id as f64)), ("path".into(), Value::Str(path.to_string()))])))
+        Value::Model(Arc::new(ModelHandle::new(kind, vec![("id".into(), Value::Num(id as f64)), ("path".into(), Value::Str(path.to_string().into()))])))
     }
 
     fn office_slot(&self, v: Option<&Value>, kind: &str, f: &str) -> R<usize> {
@@ -313,10 +313,10 @@ impl Interp {
                         d.save(&text_arg(args, 1)?).map_err(err)?;
                         Ok(Value::Nothing)
                     }
-                    "full_text" => Ok(Value::Str(d.text())),
+                    "full_text" => Ok(Value::Str(d.text().into())),
                     "paragraphs" => Ok(strs(d.paragraphs())),
                     "headings" => Ok(Value::List(Arc::new(
-                        d.headings().into_iter().map(|(l, t)| Value::Record(Arc::new(vec![("level".into(), Value::Num(l as f64)), ("text".into(), Value::Str(t))]))).collect(),
+                        d.headings().into_iter().map(|(l, t)| Value::Record(Arc::new(vec![("level".into(), Value::Num(l as f64)), ("text".into(), Value::Str(t.into()))]))).collect(),
                     ))),
                     "find_text" => Ok(nums(d.find_text(&text_arg(args, 1)?))),
                     "replace_text" => Ok(Value::Num(d.replace_text(&text_arg(args, 1)?, &text_arg(args, 2)?).map_err(err)? as f64)),
@@ -377,7 +377,7 @@ impl Interp {
                     "comments" => Ok(Value::List(Arc::new(
                         d.comments()
                             .into_iter()
-                            .map(|(a, dt, t)| Value::Record(Arc::new(vec![("author".into(), Value::Str(a)), ("date".into(), Value::Str(dt)), ("text".into(), Value::Str(t))])))
+                            .map(|(a, dt, t)| Value::Record(Arc::new(vec![("author".into(), Value::Str(a.into())), ("date".into(), Value::Str(dt.into())), ("text".into(), Value::Str(t.into()))])))
                             .collect(),
                     ))),
                     "footnotes" => Ok(strs(d.notes("footnotes"))),
@@ -391,7 +391,7 @@ impl Interp {
                     }
                     "accept_changes" => Ok(Value::Num(d.resolve_changes(true).map_err(err)? as f64)),
                     "reject_changes" => Ok(Value::Num(d.resolve_changes(false).map_err(err)? as f64)),
-                    "to_markdown" => Ok(Value::Str(d.to_markdown())),
+                    "to_markdown" => Ok(Value::Str(d.to_markdown().into())),
                     "to_latex" => {
                         let full = kw_bool(style, "full").unwrap_or(true);
                         let (tex, files) = d.to_latex(full);
@@ -406,7 +406,7 @@ impl Interp {
                             }
                             std::fs::write(&path, &tex).map_err(|er| err(format!("could not write `{path}`: {er}")))?;
                         }
-                        Ok(Value::Str(tex))
+                        Ok(Value::Str(tex.into()))
                     }
                     "to_pdf" => {
                         let out = text_arg(args, 1)?;
@@ -415,7 +415,7 @@ impl Interp {
                     }
                     // ---- structure: links, comments, bookmarks, fields
                     "links" => Ok(Value::List(Arc::new(
-                        d.links().into_iter().map(|(t, u)| Value::Record(Arc::new(vec![("text".into(), Value::Str(t)), ("url".into(), Value::Str(u))]))).collect(),
+                        d.links().into_iter().map(|(t, u)| Value::Record(Arc::new(vec![("text".into(), Value::Str(t.into())), ("url".into(), Value::Str(u.into()))]))).collect(),
                     ))),
                     "add_link" => {
                         let i = index_arg(args, 1, f, "paragraph index")?;
@@ -435,7 +435,7 @@ impl Interp {
                         Ok(Value::Nothing)
                     }
                     "bookmarks" => Ok(Value::List(Arc::new(
-                        d.bookmarks().into_iter().map(|(n, t)| Value::Record(Arc::new(vec![("name".into(), Value::Str(n)), ("text".into(), Value::Str(t))]))).collect(),
+                        d.bookmarks().into_iter().map(|(n, t)| Value::Record(Arc::new(vec![("name".into(), Value::Str(n.into())), ("text".into(), Value::Str(t.into()))]))).collect(),
                     ))),
                     "add_bookmark" => {
                         let i = index_arg(args, 1, f, "paragraph index")?;
@@ -479,7 +479,7 @@ impl Interp {
                                     ("bottom".into(), Value::Num(s.bottom_mm)),
                                     ("left".into(), Value::Num(s.left_mm)),
                                     ("right".into(), Value::Num(s.right_mm)),
-                                    ("start".into(), Value::Str(s.start)),
+                                    ("start".into(), Value::Str(s.start.into())),
                                     ("headers".into(), strs(s.headers)),
                                     ("footers".into(), strs(s.footers)),
                                 ]))
@@ -514,7 +514,7 @@ impl Interp {
                     "header_text" | "footer_text" => {
                         let section = kw_index(style, "section", f)?.unwrap_or(0);
                         let kind = kw_text(style, "kind", f)?.unwrap_or_else(|| "default".into());
-                        Ok(d.story_text(name == "footer_text", section, &kind).map_err(err)?.map(Value::Str).unwrap_or(Value::Nothing))
+                        Ok(d.story_text(name == "footer_text", section, &kind).map_err(err)?.map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing))
                     }
                     "set_header" | "set_footer" => {
                         let text = text_arg(args, 1)?;
@@ -667,9 +667,9 @@ impl Interp {
                     }
                     "slide_count" => Ok(Value::Num(p.slide_count() as f64)),
                     "slides" => Ok(strs((0..p.slide_count()).map(|i| p.slide_text(i)).collect::<Result<_, _>>().map_err(err)?)),
-                    "slide_text" => Ok(Value::Str(p.slide_text(slide(1)?).map_err(err)?)),
-                    "slide_title" => Ok(p.slide_title(slide(1)?).map_err(err)?.map(Value::Str).unwrap_or(Value::Nothing)),
-                    "notes" => Ok(Value::Str(p.notes(slide(1)?).map_err(err)?)),
+                    "slide_text" => Ok(Value::Str(p.slide_text(slide(1)?).map_err(err)?.into())),
+                    "slide_title" => Ok(p.slide_title(slide(1)?).map_err(err)?.map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing)),
+                    "notes" => Ok(Value::Str(p.notes(slide(1)?).map_err(err)?.into())),
                     "find_text" => Ok(nums(p.find_text(&text_arg(args, 1)?).map_err(err)?)),
                     "replace_text" => {
                         let notes = kw_bool(style, "notes").unwrap_or(true);
@@ -745,7 +745,7 @@ impl Interp {
                         p.add_table(i, &rows, r, kw_bool(style, "header").unwrap_or(had_header), size).map_err(err)?;
                         Ok(Value::Nothing)
                     }
-                    "to_markdown" => Ok(Value::Str(p.to_markdown().map_err(err)?)),
+                    "to_markdown" => Ok(Value::Str(p.to_markdown().map_err(err)?.into())),
                     "to_pdf" => {
                         let out = text_arg(args, 1)?;
                         let bytes = p.to_bytes().map_err(err)?;
@@ -764,14 +764,14 @@ impl Interp {
                                 .map(|s| {
                                     Value::Record(Arc::new(vec![
                                         ("id".into(), Value::Num(s.id as f64)),
-                                        ("name".into(), Value::Str(s.name)),
-                                        ("kind".into(), Value::Str(s.kind)),
-                                        ("placeholder".into(), s.placeholder.map(Value::Str).unwrap_or(Value::Nothing)),
+                                        ("name".into(), Value::Str(s.name.into())),
+                                        ("kind".into(), Value::Str(s.kind.into())),
+                                        ("placeholder".into(), s.placeholder.map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing)),
                                         ("x".into(), num_or_none(s.rect.map(|r| r.x))),
                                         ("y".into(), num_or_none(s.rect.map(|r| r.y))),
                                         ("w".into(), num_or_none(s.rect.map(|r| r.w))),
                                         ("h".into(), num_or_none(s.rect.map(|r| r.h))),
-                                        ("text".into(), Value::Str(s.text)),
+                                        ("text".into(), Value::Str(s.text.into())),
                                     ]))
                                 })
                                 .collect(),
@@ -818,14 +818,14 @@ impl Interp {
                         let rows = p.links(slide(1)?).map_err(err)?;
                         Ok(Value::List(Arc::new(
                             rows.into_iter()
-                                .map(|(id, text, url)| Value::Record(Arc::new(vec![("shape".into(), Value::Num(id as f64)), ("text".into(), Value::Str(text)), ("url".into(), Value::Str(url))])))
+                                .map(|(id, text, url)| Value::Record(Arc::new(vec![("shape".into(), Value::Num(id as f64)), ("text".into(), Value::Str(text.into())), ("url".into(), Value::Str(url.into()))])))
                                 .collect(),
                         )))
                     }
-                    "theme_colors" => Ok(Value::Record(Arc::new(p.theme_colors().map_err(err)?.into_iter().map(|(k, v)| (k, Value::Str(v))).collect()))),
+                    "theme_colors" => Ok(Value::Record(Arc::new(p.theme_colors().map_err(err)?.into_iter().map(|(k, v)| (k, Value::Str(v.into()))).collect()))),
                     "theme_fonts" => {
                         let (major, minor) = p.theme_fonts().map_err(err)?;
-                        Ok(Value::Record(Arc::new(vec![("major".into(), Value::Str(major)), ("minor".into(), Value::Str(minor))])))
+                        Ok(Value::Record(Arc::new(vec![("major".into(), Value::Str(major.into())), ("minor".into(), Value::Str(minor.into()))])))
                     }
                     "set_theme_colors" => {
                         // Each slot is its own keyword, so a misspelt one is
@@ -1000,7 +1000,7 @@ impl Interp {
                         Value::Num(x) => CellValue::Num(*x),
                         Value::Bool(b) => CellValue::Bool(*b),
                         Value::Nothing => CellValue::Empty,
-                        Value::Str(s) => CellValue::Str(s.clone()),
+                        Value::Str(s) => CellValue::Str(s.to_string()),
                         other => CellValue::Str(display_value(other)),
                     }
                 };
@@ -1008,7 +1008,7 @@ impl Interp {
                     match c {
                         CellValue::Empty => Value::Nothing,
                         CellValue::Num(x) => Value::Num(x),
-                        CellValue::Str(s) => Value::Str(s),
+                        CellValue::Str(s) => Value::Str(s.into()),
                         CellValue::Bool(b) => Value::Bool(b),
                     }
                 };
@@ -1029,7 +1029,7 @@ impl Interp {
                     }
                     "formula" => {
                         let s = sheet(wb, 1)?;
-                        Ok(wb.formula(&s, &text_arg(args, 2)?).map_err(err)?.map(Value::Str).unwrap_or(Value::Nothing))
+                        Ok(wb.formula(&s, &text_arg(args, 2)?).map_err(err)?.map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing))
                     }
                     "set_formula" => {
                         let s = sheet(wb, 1)?;
@@ -1098,7 +1098,7 @@ impl Interp {
                     }
                     "used_range" => {
                         let s = sheet(wb, 1)?;
-                        Ok(wb.used_range(&s).map_err(err)?.map(Value::Str).unwrap_or(Value::Nothing))
+                        Ok(wb.used_range(&s).map_err(err)?.map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing))
                     }
                     "add_sheet" => {
                         wb.add_sheet(&text_arg(args, 1)?).map_err(err)?;
@@ -1220,7 +1220,7 @@ impl Interp {
                             false => None,
                         };
                         let out = wb.add_nyquist_chart(&s, &re, &im, negate, helper.as_deref(), o).map_err(err)?;
-                        Ok(out.map(Value::Str).unwrap_or(Value::Nothing))
+                        Ok(out.map(|arg0: std::string::String| Value::Str(arg0.into())).unwrap_or(Value::Nothing))
                     }
                     "conditional_format" => {
                         use qu_xlsx::surgical::{CfRule, CfStyle};
@@ -1421,7 +1421,7 @@ impl Interp {
 fn shape_ref(args: &[Value], i: usize, f: &str) -> R<qu_pptx::ShapeRef> {
     match arg_get(args, i) {
         Some(Value::Num(n)) if *n >= 0.0 && n.fract() == 0.0 => Ok(qu_pptx::ShapeRef::Id(*n as u64)),
-        Some(Value::Str(s)) => Ok(qu_pptx::ShapeRef::Name(s.clone())),
+        Some(Value::Str(s)) => Ok(qu_pptx::ShapeRef::Name(s.to_string())),
         Some(other) => e(format!("{f}: the shape is its id (a whole number) or its name, found {}", other.type_name())),
         None => e(format!("{f}: missing the shape -- its id or name, as pptx.shapes lists them")),
     }
@@ -1547,11 +1547,11 @@ fn pptx_chart_options(style: &[(String, Value)], f: &str, nyquist: bool) -> R<qu
 #[cfg(feature = "xlsx")]
 fn str_list(v: &Value, f: &str, what: &str) -> R<Vec<String>> {
     match v {
-        Value::Str(s) => Ok(vec![s.clone()]),
+        Value::Str(s) => Ok(vec![s.to_string()]),
         Value::List(items) => items
             .iter()
             .map(|i| match i {
-                Value::Str(s) => Ok(s.clone()),
+                Value::Str(s) => Ok(s.to_string()),
                 other => e(format!("{f}: {what} takes range strings like \"B2:B40\", found {}", other.type_name())),
             })
             .collect(),

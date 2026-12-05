@@ -344,7 +344,7 @@ fn denoise(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let method = match style_entry(style, "method") {
         Some((_, Value::Str(s))) => s.clone(),
         Some((_, other)) => return e(format!("{F}: method= must be a string, got {}", other.type_name())),
-        None => "savgol".to_string(),
+        None => "savgol".to_string().into(),
     };
     let allowed: &[&str] = match method.as_str() {
         "savgol" => &["window", "order"],

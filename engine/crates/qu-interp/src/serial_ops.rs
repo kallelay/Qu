@@ -212,7 +212,7 @@ fn serial_open(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 fn serial_ports() -> R<Value> {
     match serialport::available_ports() {
         Ok(ports) => {
-            let names: Vec<Value> = ports.into_iter().map(|p| Value::Str(p.port_name)).collect();
+            let names: Vec<Value> = ports.into_iter().map(|p| Value::Str(p.port_name.into())).collect();
             Ok(Value::List(Arc::new(names)))
         }
         Err(err) => e(format!("serial_ports: could not enumerate serial ports on this machine: {err}")),
@@ -305,7 +305,7 @@ pub fn serial_read_line(v: &Value) -> R<Value> {
     if line_bytes.last() == Some(&b'\r') {
         line_bytes.pop();
     }
-    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned()))
+    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned().into()))
 }
 
 fn available_dispatch(args: &[Value]) -> R<Value> {

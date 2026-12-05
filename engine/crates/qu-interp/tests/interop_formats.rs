@@ -218,7 +218,7 @@ fn tmp(name: &str) -> String {
 fn show(v: &qu_interp::Value) -> String {
     match v {
         qu_interp::Value::Num(n) => format!("{n}"),
-        qu_interp::Value::Str(s) => s.clone(),
+        qu_interp::Value::Str(s) => s.to_string(),
         other => format!("{other:?}"),
     }
 }

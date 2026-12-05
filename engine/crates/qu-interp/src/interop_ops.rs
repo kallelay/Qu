@@ -132,8 +132,8 @@ fn h5_to_value(v: H5Value) -> R<Value> {
     match v {
         H5Value::Real { shape, data } => real_value(&shape, data, "dataset"),
         H5Value::Text { shape, mut data } => match shape.as_slice() {
-            [] => Ok(Value::Str(data.swap_remove(0))),
-            [_] => Ok(Value::List(Arc::new(data.into_iter().map(Value::Str).collect()))),
+            [] => Ok(Value::Str(data.swap_remove(0).into())),
+            [_] => Ok(Value::List(Arc::new(data.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect()))),
             _ => Err(format!("string dataset has shape {shape:?}; only scalar and 1-d string datasets are supported")),
         },
     }
@@ -197,9 +197,9 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
                 .into_iter()
                 .map(|e| {
                     Value::Record(Arc::new(vec![
-                        ("path".to_string(), Value::Str(e.path)),
-                        ("kind".to_string(), Value::Str(e.kind.to_string())),
-                        ("dtype".to_string(), Value::Str(e.dtype)),
+                        ("path".to_string(), Value::Str(e.path.into())),
+                        ("kind".to_string(), Value::Str(e.kind.to_string().into())),
+                        ("dtype".to_string(), Value::Str(e.dtype.into())),
                         (
                             "shape".to_string(),
                             Value::Vec(Arc::new(e.shape.iter().map(|&d| d as f64).collect())),

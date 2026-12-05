@@ -304,7 +304,7 @@ pub fn apply_named(interp: &mut Interp, args: &[Value]) -> R<Value> {
 /// silently coerced.
 pub(crate) fn dict_key(v: &Value) -> R<String> {
     match v {
-        Value::Str(s) => Ok(s.clone()),
+        Value::Str(s) => Ok(s.to_string()),
         Value::Num(n) => Ok(fmt_num(*n)),
         other => e(format!(
             "dict: keys must be strings or numbers, found {}",
@@ -449,7 +449,7 @@ pub fn dict_set(args: &[Value]) -> R<Value> {
 pub fn dict_keys(args: &[Value]) -> R<Value> {
     let d = as_pairs(arg0(args)?, "keys")?;
     Ok(Value::List(Arc::new(
-        d.iter().map(|(k, _)| Value::Str(k.clone())).collect(),
+        d.iter().map(|(k, _)| Value::Str(k.clone().into())).collect(),
     )))
 }
 
@@ -584,7 +584,7 @@ pub fn dict_items(args: &[Value]) -> R<Value> {
     let d = as_pairs(arg0(args)?, "items")?;
     Ok(Value::List(Arc::new(
         d.iter()
-            .map(|(k, v)| Value::List(Arc::new(vec![Value::Str(k.clone()), v.clone()])))
+            .map(|(k, v)| Value::List(Arc::new(vec![Value::Str(k.clone().into()), v.clone()])))
             .collect(),
     )))
 }

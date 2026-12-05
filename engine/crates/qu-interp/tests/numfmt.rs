@@ -7,7 +7,7 @@ fn text(src: &str, name: &str) -> String {
     let mut it = Interp::new();
     it.run(src).unwrap_or_else(|e| panic!("run failed: {e}\nsrc:\n{src}"));
     match it.get(name) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("`{name}` is {other:?}"),
     }
 }

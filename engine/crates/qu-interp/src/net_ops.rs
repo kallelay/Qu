@@ -52,7 +52,7 @@ fn http_get(args: &[Value]) -> R<Value> {
     // parity with every other single-arg builtin's own error phrasing.
     let _ = arg0(args)?;
     let body = fetch_body("http_get", &url)?;
-    Ok(Value::Str(String::from_utf8_lossy(&body).into_owned()))
+    Ok(Value::Str(String::from_utf8_lossy(&body).into_owned().into()))
 }
 
 /// Shared GET + error-handling body for `http_get` and `StreamURL` — same
@@ -175,7 +175,7 @@ pub fn stream_read_line(v: &Value) -> R<Value> {
         line_bytes.pop();
     }
     st.pos = next_pos;
-    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned()))
+    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned().into()))
 }
 
 /// `read_all` dispatch for a `Value::UrlStream` receiver — see `lib.rs`'s
@@ -189,7 +189,7 @@ pub fn stream_read_all(v: &Value) -> R<Value> {
     url_stream_check_open(&st)?;
     let rest = st.data[st.pos..].to_vec();
     st.pos = st.data.len();
-    Ok(Value::Str(String::from_utf8_lossy(&rest).into_owned()))
+    Ok(Value::Str(String::from_utf8_lossy(&rest).into_owned().into()))
 }
 
 /// `eof` dispatch for a `Value::UrlStream` receiver — see `lib.rs`'s `"eof"`

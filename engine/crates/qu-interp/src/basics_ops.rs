@@ -216,7 +216,7 @@ fn repmat(args: &[Value]) -> R<Value> {
         } else {
             m
         };
-        return Ok(Value::Str(s.repeat(times)));
+        return Ok(Value::Str(s.repeat(times).into()));
     }
     if is_complex(src) {
         return no_complex("repmat", src);

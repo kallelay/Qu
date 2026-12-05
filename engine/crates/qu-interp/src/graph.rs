@@ -79,7 +79,7 @@ fn as_graph(v: &Value) -> R<&Arc<StdMutex<GraphState>>> {
 /// only; anything else is a clear, named error).
 fn node_key(v: &Value) -> R<String> {
     match v {
-        Value::Str(s) => Ok(s.clone()),
+        Value::Str(s) => Ok(s.to_string()),
         Value::Num(n) => Ok(fmt_num(*n)),
         other => e(format!("graph: node ids must be strings or numbers, found {}", other.type_name())),
     }
@@ -148,7 +148,7 @@ fn neighbors(args: &[Value]) -> R<Value> {
     let key = node_key(args.get(1).ok_or_else(|| EvalError { msg: "neighbors(g, id) needs a node id".into() })?)?;
     let st = g.lock().unwrap();
     match st.adj.get(&key) {
-        Some(edges) => Ok(Value::List(Arc::new(edges.iter().map(|(n, _)| Value::Str(n.clone())).collect()))),
+        Some(edges) => Ok(Value::List(Arc::new(edges.iter().map(|(n, _)| Value::Str(n.clone().into())).collect()))),
         None => e(format!("neighbors: `{key}` is not a node in this graph")),
     }
 }

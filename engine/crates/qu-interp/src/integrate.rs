@@ -1080,7 +1080,7 @@ impl Interp {
             ("error".to_string(), Value::Num(o.error)),
             ("nfev".to_string(), Value::Num(o.nfev as f64)),
             ("intervals".to_string(), Value::Num(o.intervals as f64)),
-            ("status".to_string(), Value::Str(o.status.to_string())),
+            ("status".to_string(), Value::Str(o.status.to_string().into())),
         ])))
     }
 
@@ -1177,7 +1177,7 @@ impl Interp {
             ("y".to_string(), row_matrix(&o.y, n)),
             ("steps".to_string(), Value::Num(o.steps as f64)),
             ("nfev".to_string(), Value::Num(o.nfev as f64)),
-            ("status".to_string(), Value::Str(o.status.to_string())),
+            ("status".to_string(), Value::Str(o.status.to_string().into())),
         ];
         if !fixed {
             fields.push(("rejected".to_string(), Value::Num(o.rejected as f64)));
@@ -1280,7 +1280,7 @@ impl Interp {
                     let f = self.register_callable(f);
                     f.call_name().map(|s| s.to_string()).unwrap_or_default()
                 }
-                Value::Str(s) => s.clone(),
+                Value::Str(s) => s.to_string(),
                 other => {
                     return e(format!(
                         "{who}: events entry {i} must be a function g(t, y) (a name, a function or a lambda), found {}",

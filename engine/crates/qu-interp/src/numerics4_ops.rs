@@ -102,7 +102,7 @@ fn field<'a>(r: &'a [(String, Value)], k: &str) -> Option<&'a Value> {
 fn parse_bc(who: &str, v: Option<&Value>, allowed: &[&str], default: &str) -> R<Boundary> {
     let s = match v {
         None => default.to_string(),
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         Some(other) => return e(format!("{who}: bc must be text such as \"{default}\", found {}", other.type_name())),
     };
     if !allowed.contains(&s.as_str()) {
@@ -224,7 +224,7 @@ impl Interp {
                 Some(n) => n.to_string(),
                 None => return e(format!("{who}: {what} is a function with no name to call it by")),
             },
-            Some(Value::Str(s)) => s.clone(),
+            Some(Value::Str(s)) => s.to_string(),
             Some(other) => return e(format!("{who}: {what} must be a function, found {}", other.type_name())),
             None => return e(format!("{who}: missing {what}")),
         };
@@ -312,7 +312,7 @@ impl Interp {
             ("x", vec_val(r.x)),
             ("y", mat_val(n, nodes, r.y)),
             ("yp", mat_val(n, nodes, r.yp)),
-            ("status", Value::Str(r.status.name().to_string())),
+            ("status", Value::Str(r.status.name().to_string().into())),
             ("nodes", Value::Num(nodes as f64)),
             ("max_residual", Value::Num(r.max_residual)),
         ]))

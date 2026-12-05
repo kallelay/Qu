@@ -424,7 +424,7 @@ fn peek_line(args: &[Value]) -> R<Value> {
         line_bytes.pop();
     }
     file_seek_to(&mut st, start)?;
-    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned()))
+    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned().into()))
 }
 
 /// `peek_char(f)` — exactly `read_char(f)`'s result (one UTF-8 character,
@@ -439,7 +439,7 @@ fn peek_char(args: &[Value]) -> R<Value> {
         return Ok(Value::Nothing);
     }
     let result = match file_read_char_lossy(&mut st) {
-        Some(c) => Value::Str(c.to_string()),
+        Some(c) => Value::Str(c.to_string().into()),
         None => Value::Nothing,
     };
     file_seek_to(&mut st, start)?;
@@ -746,7 +746,7 @@ fn pwd() -> R<Value> {
     let p = std::env::current_dir().map_err(|err| EvalError {
         msg: format!("pwd: could not determine the current directory: {err}"),
     })?;
-    Ok(Value::Str(p.display().to_string()))
+    Ok(Value::Str(p.display().to_string().into()))
 }
 
 /// `file_exists(path)` — `true` iff `path` exists AND is a regular file.
@@ -1045,7 +1045,7 @@ fn tmp_file() -> R<Value> {
     std::fs::File::create(&path).map_err(|err| EvalError {
         msg: format!("tmp_file: could not create a temp file at `{}`: {err}", path.display()),
     })?;
-    Ok(Value::Str(path.display().to_string()))
+    Ok(Value::Str(path.display().to_string().into()))
 }
 
 /// `list_files([dir], [pattern], [filter=], [contains=], [size=],
@@ -1186,7 +1186,7 @@ fn list_files(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             Err(_) => false,
         });
     }
-    Ok(Value::List(Arc::new(found.into_iter().map(Value::Str).collect())))
+    Ok(Value::List(Arc::new(found.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect())))
 }
 
 /// A parsed `size=` comparison: an operator and a byte count.
@@ -1516,7 +1516,7 @@ fn list_dir(args: &[Value]) -> R<Value> {
         names.push(name);
     }
     names.sort();
-    Ok(Value::List(Arc::new(names.into_iter().map(Value::Str).collect())))
+    Ok(Value::List(Arc::new(names.into_iter().map(|arg0: std::string::String| Value::Str(arg0.into())).collect())))
 }
 
 // ================= type casts: to_int/to_float/to_bool =================

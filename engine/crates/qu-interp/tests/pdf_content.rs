@@ -394,7 +394,7 @@ fn forms_through_the_language() {
     ));
     assert_eq!(num(&it, "n"), 4.0);
     let s = |name: &str| match it.get(name) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("{name}: {other:?}"),
     };
     assert_eq!((s("n1"), s("t2"), s("o3")), ("address.city".into(), "checkbox".into(), "TN".into()));
@@ -525,7 +525,7 @@ fn shared_field_names_through_the_language() {
          again = pdf.fix_field_names(g)\ndelta = sum(abs(again - g))"
     ));
     let s = |name: &str| match it.get(name) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("{name}: {other:?}"),
     };
     let b = |name: &str| match it.get(name) {

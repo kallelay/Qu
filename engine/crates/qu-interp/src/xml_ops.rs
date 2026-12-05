@@ -722,7 +722,7 @@ fn xml_node_to_value(n: &XmlNode) -> R<Value> {
             "false" => Value::Bool(false),
             other => return e(format!("parse_xml: <bool> expected `true`/`false`, found `{other}`")),
         },
-        "str" => Value::Str(n.text.clone()),
+        "str" => Value::Str(n.text.clone().into()),
         "vec" => Value::Vec(Arc::new(xml_children_as_f64_vec(n, "vec item")?)),
         "mat" => {
             let rows = xml_parse_usize(n.attr("rows")?, "mat rows")?;
@@ -880,7 +880,7 @@ mod tests {
     #[test]
     fn xml_string_round_trip_preserves_whitespace() {
         let s = "  padded value with  spaces\tand\nnewlines  ".to_string();
-        match rt(Value::Str(s.clone())) {
+        match rt(Value::Str(s.clone().into())) {
             Value::Str(out) => assert_eq!(out, s),
             other => panic!("expected Str, got {other:?}"),
         }
@@ -889,7 +889,7 @@ mod tests {
     #[test]
     fn special_characters_round_trip() {
         let s = "<tag> & \"quotes\" & 'apostrophes'".to_string();
-        match rt(Value::Str(s.clone())) {
+        match rt(Value::Str(s.clone().into())) {
             Value::Str(out) => assert_eq!(out, s),
             other => panic!("expected Str, got {other:?}"),
         }
@@ -924,7 +924,7 @@ mod tests {
 
     #[test]
     fn record_round_trips() {
-        let fields = vec![("a".to_string(), Value::Num(1.0)), ("b".to_string(), Value::Str("hi".to_string()))];
+        let fields = vec![("a".to_string(), Value::Num(1.0)), ("b".to_string(), Value::Str("hi".to_string().into()))];
         match rt(Value::Record(Arc::new(fields))) {
             Value::Record(f) => {
                 assert_eq!(f.len(), 2);

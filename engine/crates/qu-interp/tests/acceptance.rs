@@ -5754,7 +5754,7 @@ fn list_strs(it: &Interp, name: &str) -> Vec<String> {
         Some(Value::List(items)) => items
             .iter()
             .map(|v| match v {
-                Value::Str(s) => s.clone(),
+                Value::Str(s) => s.to_string(),
                 other => panic!("expected a string in list `{name}`, found {other:?}"),
             })
             .collect(),

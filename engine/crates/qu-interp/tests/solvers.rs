@@ -43,7 +43,7 @@ fn flag(it: &Interp, n: &str) -> bool {
 
 fn text(it: &Interp, n: &str) -> String {
     match it.get(n) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("`{n}` is {other:?}, not a string"),
     }
 }

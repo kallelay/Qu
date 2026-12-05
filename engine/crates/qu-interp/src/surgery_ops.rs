@@ -128,7 +128,7 @@ fn line_at(args: &[Value]) -> R<Value> {
     let n = int_of(args, 1, "line_at", "the line number")?;
     let (lines, _) = split_lines(&s);
     let i = line_index(n, lines.len(), "line_at")?;
-    Ok(Value::Str(lines[i].clone()))
+    Ok(Value::Str(lines[i].clone().into()))
 }
 
 /// Lines `a` through `b`, **inclusive** at both ends — `line_range(s, 3, 5)`
@@ -148,7 +148,7 @@ fn line_range(args: &[Value]) -> R<Value> {
              swapped argument than an intent"
         ));
     }
-    Ok(Value::Str(join_lines(&lines[i..=j], trailing && j + 1 == lines.len())))
+    Ok(Value::Str(join_lines(&lines[i..=j], trailing && j + 1 == lines.len()).into()))
 }
 
 fn line_set(args: &[Value]) -> R<Value> {
@@ -158,7 +158,7 @@ fn line_set(args: &[Value]) -> R<Value> {
     let (mut lines, trailing) = split_lines(&s);
     let i = line_index(n, lines.len(), "line_set")?;
     lines[i] = new;
-    Ok(Value::Str(join_lines(&lines, trailing)))
+    Ok(Value::Str(join_lines(&lines, trailing).into()))
 }
 
 /// Insert before line `n`. `where="after"` inserts after it instead, and
@@ -196,7 +196,7 @@ fn line_insert(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     for (k, part) in new.split('\n').enumerate() {
         lines.insert(at + k, part.to_string());
     }
-    Ok(Value::Str(join_lines(&lines, trailing)))
+    Ok(Value::Str(join_lines(&lines, trailing).into()))
 }
 
 fn line_delete(args: &[Value]) -> R<Value> {
@@ -213,7 +213,7 @@ fn line_delete(args: &[Value]) -> R<Value> {
     let i = line_index(n, lines.len(), "line_delete")?;
     let end = (i + count as usize).min(lines.len());
     lines.drain(i..end);
-    Ok(Value::Str(join_lines(&lines, trailing && !lines.is_empty())))
+    Ok(Value::Str(join_lines(&lines, trailing && !lines.is_empty()).into()))
 }
 
 // ----------------------------------------------------------- positions
@@ -326,7 +326,7 @@ fn splice(args: &[Value]) -> R<Value> {
     let mut out: String = cs[..a].iter().collect();
     out.push_str(&new);
     out.extend(cs[b..].iter());
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 /// Several cuts at once, all against the ORIGINAL positions.
@@ -380,7 +380,7 @@ fn apply_edits(args: &[Value]) -> R<Value> {
         let len = int_of(&parts, 1, "apply_edits", &format!("edit {k}'s length"))?;
         let text = match parts.get(2) {
             None => String::new(),
-            Some(Value::Str(t)) => t.clone(),
+            Some(Value::Str(t)) => t.to_string(),
             Some(other) => {
                 return e(format!(
                     "apply_edits: edit {k}'s replacement is {}, expected text",
@@ -416,5 +416,5 @@ fn apply_edits(args: &[Value]) -> R<Value> {
         cursor = *b;
     }
     out.extend(cs[cursor..].iter());
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }

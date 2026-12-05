@@ -87,7 +87,7 @@ fn is_absolute(p: &str) -> bool {
 fn path_name(args: &[Value]) -> R<Value> {
     let p = normalize_seps(&text_arg(args, 0)?);
     let name = p.rsplit('/').next().unwrap_or("").to_string();
-    Ok(Value::Str(name))
+    Ok(Value::Str(name.into()))
 }
 
 /// The final component with its extension removed — matching the common
@@ -95,7 +95,7 @@ fn path_name(args: &[Value]) -> R<Value> {
 /// `path_stem(".gitignore") == ".gitignore"`, not `""`.
 fn path_stem(args: &[Value]) -> R<Value> {
     let Value::Str(name) = path_name(args)? else { unreachable!() };
-    Ok(Value::Str(split_ext(&name).0.to_string()))
+    Ok(Value::Str(split_ext(&name).0.to_string().into()))
 }
 
 /// The extension without its leading dot — `path_extension("c.tar.gz") ==
@@ -104,7 +104,7 @@ fn path_stem(args: &[Value]) -> R<Value> {
 /// there is no extension, including the leading-dot-only case above.
 fn path_extension(args: &[Value]) -> R<Value> {
     let Value::Str(name) = path_name(args)? else { unreachable!() };
-    Ok(Value::Str(split_ext(&name).1.to_string()))
+    Ok(Value::Str(split_ext(&name).1.to_string().into()))
 }
 
 /// Splits a bare file name (no `/` in it) into `(stem, extension)`, the
@@ -123,9 +123,9 @@ fn split_ext(name: &str) -> (&str, &str) {
 fn path_parent(args: &[Value]) -> R<Value> {
     let p = normalize_seps(&text_arg(args, 0)?);
     match p.rfind('/') {
-        Some(0) => Ok(Value::Str("/".to_string())), // parent of "/x" is the root "/"
-        Some(i) => Ok(Value::Str(p[..i].to_string())),
-        None => Ok(Value::Str(String::new())),
+        Some(0) => Ok(Value::Str("/".to_string().into())), // parent of "/x" is the root "/"
+        Some(i) => Ok(Value::Str(p[..i].to_string().into())),
+        None => Ok(Value::Str(String::new().into())),
     }
 }
 
@@ -153,7 +153,7 @@ fn path_join(args: &[Value]) -> R<Value> {
             acc.push_str(&piece);
         }
     }
-    Ok(Value::Str(acc))
+    Ok(Value::Str(acc.into()))
 }
 
 /// Resolves `.`/`..` segments and normalizes separators, purely as string
@@ -197,7 +197,7 @@ fn path_normalize(args: &[Value]) -> R<Value> {
     } else {
         format!("{prefix}{joined}")
     };
-    Ok(Value::Str(out))
+    Ok(Value::Str(out.into()))
 }
 
 /// `path_absolute(path)` — `path` unchanged (just normalized) if already
@@ -211,7 +211,7 @@ fn path_absolute(args: &[Value]) -> R<Value> {
     let cwd = std::env::current_dir().map_err(|err| EvalError {
         msg: format!("path_absolute: could not determine the current directory: {err}"),
     })?;
-    let joined = path_join(&[Value::Str(cwd.display().to_string()), Value::Str(p)])?;
+    let joined = path_join(&[Value::Str(cwd.display().to_string().into()), Value::Str(p.into())])?;
     path_normalize(&[joined])
 }
 
@@ -223,8 +223,8 @@ fn path_absolute(args: &[Value]) -> R<Value> {
 fn path_relative_to(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
     let base = text_arg(args, 1)?;
-    let Value::Str(abs_path) = path_absolute(&[Value::Str(path)])? else { unreachable!() };
-    let Value::Str(abs_base) = path_absolute(&[Value::Str(base)])? else { unreachable!() };
+    let Value::Str(abs_path) = path_absolute(&[Value::Str(path.into())])? else { unreachable!() };
+    let Value::Str(abs_base) = path_absolute(&[Value::Str(base.into())])? else { unreachable!() };
 
     let path_segs: Vec<&str> = abs_path.split('/').filter(|s| !s.is_empty()).collect();
     let base_segs: Vec<&str> = abs_base.split('/').filter(|s| !s.is_empty()).collect();
@@ -246,9 +246,9 @@ fn path_relative_to(args: &[Value]) -> R<Value> {
     }
 
     if out_segs.is_empty() {
-        Ok(Value::Str(".".to_string()))
+        Ok(Value::Str(".".to_string().into()))
     } else {
-        Ok(Value::Str(out_segs.join("/")))
+        Ok(Value::Str(out_segs.join("/").into()))
     }
 }
 
@@ -258,14 +258,14 @@ mod tests {
 
     fn s(v: R<Value>) -> String {
         match v.unwrap() {
-            Value::Str(s) => s,
+            Value::Str(s) => s.to_string(),
             other => panic!("expected a string, got {other:?}"),
         }
     }
 
     #[test]
     fn name_stem_extension_split_a_plain_file() {
-        let a = [Value::Str("a/b/c.txt".to_string())];
+        let a = [Value::Str("a/b/c.txt".to_string().into())];
         assert_eq!(s(path_name(&a)), "c.txt");
         assert_eq!(s(path_stem(&a)), "c");
         assert_eq!(s(path_extension(&a)), "txt");
@@ -273,82 +273,82 @@ mod tests {
 
     #[test]
     fn a_dotfile_is_not_treated_as_all_extension() {
-        let a = [Value::Str(".gitignore".to_string())];
+        let a = [Value::Str(".gitignore".to_string().into())];
         assert_eq!(s(path_stem(&a)), ".gitignore");
         assert_eq!(s(path_extension(&a)), "");
     }
 
     #[test]
     fn multi_dot_extension_takes_only_the_last_segment() {
-        let a = [Value::Str("archive.tar.gz".to_string())];
+        let a = [Value::Str("archive.tar.gz".to_string().into())];
         assert_eq!(s(path_stem(&a)), "archive.tar");
         assert_eq!(s(path_extension(&a)), "gz");
     }
 
     #[test]
     fn backslashes_normalize_to_forward_slashes_everywhere() {
-        let a = [Value::Str("a\\b\\c.txt".to_string())];
+        let a = [Value::Str("a\\b\\c.txt".to_string().into())];
         assert_eq!(s(path_name(&a)), "c.txt");
         assert_eq!(s(path_parent(&a)), "a/b");
     }
 
     #[test]
     fn parent_of_a_root_level_file_is_the_root() {
-        let a = [Value::Str("/etc".to_string())];
+        let a = [Value::Str("/etc".to_string().into())];
         assert_eq!(s(path_parent(&a)), "/");
     }
 
     #[test]
     fn parent_of_a_bare_name_is_empty() {
-        let a = [Value::Str("readme.md".to_string())];
+        let a = [Value::Str("readme.md".to_string().into())];
         assert_eq!(s(path_parent(&a)), "");
     }
 
     #[test]
     fn join_glues_pieces_with_one_slash_each() {
-        let a = [Value::Str("a".to_string()), Value::Str("b".to_string()), Value::Str("c.txt".to_string())];
+        let a = [Value::Str("a".to_string().into()), Value::Str("b".to_string().into()), Value::Str("c.txt".to_string().into())];
         assert_eq!(s(path_join(&a)), "a/b/c.txt");
     }
 
     #[test]
     fn join_resets_on_a_later_absolute_piece() {
-        let a = [Value::Str("config.d".to_string()), Value::Str("/etc".to_string())];
+        let a = [Value::Str("config.d".to_string().into()), Value::Str("/etc".to_string().into())];
         assert_eq!(s(path_join(&a)), "/etc");
     }
 
     #[test]
     fn normalize_resolves_dot_and_dotdot() {
-        let a = [Value::Str("a/./b/../c".to_string())];
+        let a = [Value::Str("a/./b/../c".to_string().into())];
         assert_eq!(s(path_normalize(&a)), "a/c");
     }
 
     #[test]
     fn normalize_keeps_a_leading_dotdot_on_a_relative_path() {
-        let a = [Value::Str("../a/b".to_string())];
+        let a = [Value::Str("../a/b".to_string().into())];
         assert_eq!(s(path_normalize(&a)), "../a/b");
     }
 
     #[test]
     fn normalize_drops_a_dotdot_above_an_absolute_root() {
-        let a = [Value::Str("/../a".to_string())];
+        let a = [Value::Str("/../a".to_string().into())];
         assert_eq!(s(path_normalize(&a)), "/a");
     }
 
     #[test]
     fn relative_to_climbs_out_and_back_down() {
-        let a = [Value::Str("/a/b/x.txt".to_string()), Value::Str("/a/c".to_string())];
+        let a = [Value::Str("/a/b/x.txt".to_string().into()), Value::Str("/a/c".to_string().into())];
         assert_eq!(s(path_relative_to(&a)), "../b/x.txt");
     }
 
     #[test]
     fn relative_to_a_direct_ancestor_has_no_dotdot() {
-        let a = [Value::Str("/a/b/c.txt".to_string()), Value::Str("/a".to_string())];
+        let a = [Value::Str("/a/b/c.txt".to_string().into()), Value::Str("/a".to_string().into())];
         assert_eq!(s(path_relative_to(&a)), "b/c.txt");
     }
 
     #[test]
     fn relative_to_itself_is_a_single_dot() {
-        let a = [Value::Str("/a/b".to_string()), Value::Str("/a/b".to_string())];
+        let a = [Value::Str("/a/b".to_string().into()), Value::Str("/a/b".to_string().into())];
         assert_eq!(s(path_relative_to(&a)), ".");
     }
 }

@@ -85,12 +85,12 @@ struct Shape {
 impl Shape {
     fn into_record(self) -> Value {
         let mut fields: Vec<(String, Value)> = Vec::with_capacity(self.geom.len() + 5);
-        fields.push(("kind".to_string(), Value::Str(self.kind.to_string())));
+        fields.push(("kind".to_string(), Value::Str(self.kind.to_string().into())));
         for (k, v) in self.geom {
             fields.push((k.to_string(), v));
         }
-        fields.push(("fill".to_string(), Value::Str(self.fill)));
-        fields.push(("stroke".to_string(), Value::Str(self.stroke)));
+        fields.push(("fill".to_string(), Value::Str(self.fill.into())));
+        fields.push(("stroke".to_string(), Value::Str(self.stroke.into())));
         fields.push(("stroke_width".to_string(), Value::Num(self.stroke_width)));
         fields.push(("opacity".to_string(), Value::Num(self.opacity)));
         Value::Record(Arc::new(fields))
@@ -137,7 +137,7 @@ fn read_style(style: &[(String, Value)], def_fill: &str, def_stroke: &str) -> R<
 /// treats as an invalid paint and silently falls back to black.
 fn value_to_paint(v: &Value, key: &str) -> R<String> {
     match v {
-        Value::Str(s) => Ok(s.clone()),
+        Value::Str(s) => Ok(s.to_string()),
         other => e(format!(
             "{key}= needs a color string like \"#e74c3c\", \"red\" or \"none\", found {}",
             other.type_name()
@@ -255,7 +255,7 @@ pub fn svg_call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> 
             let (fill, stroke, sw, op) = read_style(style, "none", "#000000")?;
             Ok(Shape {
                 kind: "path",
-                geom: vec![("d", Value::Str(normalized))],
+                geom: vec![("d", Value::Str(normalized.into()))],
                 fill,
                 stroke,
                 stroke_width: sw,
@@ -290,9 +290,9 @@ pub fn svg_call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> 
                 geom: vec![
                     ("x", Value::Num(x)),
                     ("y", Value::Num(y)),
-                    ("text", Value::Str(body)),
+                    ("text", Value::Str(body.into())),
                     ("font_size", Value::Num(font_size)),
-                    ("font_family", Value::Str(font_family)),
+                    ("font_family", Value::Str(font_family.into())),
                 ],
                 fill,
                 stroke,
@@ -525,7 +525,7 @@ fn req_num(rec: &[(String, Value)], key: &str, kind: &str) -> R<f64> {
 
 fn req_str(rec: &[(String, Value)], key: &str, kind: &str) -> R<String> {
     match field(rec, key) {
-        Some(Value::Str(s)) => Ok(s.clone()),
+        Some(Value::Str(s)) => Ok(s.to_string()),
         Some(other) => e(format!(
             "save_svg: a `{kind}` shape's `{key}` should be text, found {}",
             other.type_name()
@@ -629,7 +629,7 @@ fn shape_to_xml(out: &mut String, v: &Value) -> R<()> {
             };
             let ff = match field(rec, "font_family") {
                 Some(Value::Str(s)) => s.clone(),
-                _ => "sans-serif".to_string(),
+                _ => "sans-serif".to_string().into(),
             };
             let _ = write!(
                 out,
@@ -1001,7 +1001,7 @@ fn element_to_shape(tag: &str, attrs: &[(String, String)], text_body: Option<Str
             // Round-tripped through the same validator the writer uses, so
             // a path this reader accepts is one the writer can write back.
             let d = validate_path_data(&d)?;
-            Shape { kind: "path", geom: vec![("d", Value::Str(d))], fill, stroke, stroke_width, opacity }
+            Shape { kind: "path", geom: vec![("d", Value::Str(d.into()))], fill, stroke, stroke_width, opacity }
         }
         "text" => {
             let body = text_body.unwrap_or_default();
@@ -1016,9 +1016,9 @@ fn element_to_shape(tag: &str, attrs: &[(String, String)], text_body: Option<Str
                 geom: vec![
                     ("x", Value::Num(n("x"))),
                     ("y", Value::Num(n("y"))),
-                    ("text", Value::Str(body)),
+                    ("text", Value::Str(body.into())),
                     ("font_size", Value::Num(fs)),
-                    ("font_family", Value::Str(ff)),
+                    ("font_family", Value::Str(ff.into())),
                 ],
                 fill,
                 stroke,
@@ -1045,7 +1045,7 @@ mod tests {
     fn rec_str(v: &Value, key: &str) -> String {
         let Value::Record(r) = v else { panic!("not a record: {v:?}") };
         match field(r.as_slice(), key) {
-            Some(Value::Str(s)) => s.clone(),
+            Some(Value::Str(s)) => s.to_string(),
             other => panic!("`{key}` is not text: {other:?}"),
         }
     }
@@ -1158,9 +1158,9 @@ mod tests {
             vec![
                 ("x", Value::Num(5.0)),
                 ("y", Value::Num(15.0)),
-                ("text", Value::Str("R&D <load> \"x\"".to_string())),
+                ("text", Value::Str("R&D <load> \"x\"".to_string().into())),
                 ("font_size", Value::Num(12.0)),
-                ("font_family", Value::Str("serif".to_string())),
+                ("font_family", Value::Str("serif".to_string().into())),
             ],
             "#111111",
             "none",
@@ -1213,15 +1213,15 @@ mod tests {
                 "#333333",
                 1.5,
             ),
-            shp("path", vec![("d", Value::Str("M 10 100 L 60 40 L 110 100 Z".to_string()))], "none", "#2ecc71", 2.0),
+            shp("path", vec![("d", Value::Str("M 10 100 L 60 40 L 110 100 Z".to_string().into()))], "none", "#2ecc71", 2.0),
             shp(
                 "text",
                 vec![
                     ("x", Value::Num(20.0)),
                     ("y", Value::Num(150.0)),
-                    ("text", Value::Str("Hello".to_string())),
+                    ("text", Value::Str("Hello".to_string().into())),
                     ("font_size", Value::Num(16.0)),
-                    ("font_family", Value::Str("sans-serif".to_string())),
+                    ("font_family", Value::Str("sans-serif".to_string().into())),
                 ],
                 "#111111",
                 "none",

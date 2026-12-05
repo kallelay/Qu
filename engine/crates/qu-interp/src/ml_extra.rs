@@ -654,7 +654,7 @@ fn evaluate(args: &[Value], style: &[(String, Value)], notes: &mut String) -> R<
             }
         }
         return Ok(record(vec![
-            ("kind", Value::Str("classification".to_string())),
+            ("kind", Value::Str("classification".to_string().into())),
             ("n", Value::Num(c.n as f64)),
             ("accuracy", Value::Num(c.accuracy())),
             ("balanced_accuracy", Value::Num(c.balanced_accuracy())),
@@ -692,7 +692,7 @@ fn evaluate(args: &[Value], style: &[(String, Value)], notes: &mut String) -> R<
     // Undefined for a constant target (the `r2` builtin errors there).
     let r2 = if y.iter().all(|&v| v == y[0]) { f64::NAN } else { 1.0 - ss_res / ss_tot };
     Ok(record(vec![
-        ("kind", Value::Str("regression".to_string())),
+        ("kind", Value::Str("regression".to_string().into())),
         ("n", Value::Num(n)),
         ("r2", Value::Num(r2)),
         ("mse", Value::Num(ss_res / n)),
@@ -799,8 +799,8 @@ impl Confusion {
             Value::List(l) => Column::Str(
                 l.iter()
                     .map(|v| match v {
-                        Value::Str(s) => s.clone(),
-                        _ => String::new(),
+                        Value::Str(s) => s.to_string(),
+                        _ => String::new().into(),
                     })
                     .collect(),
             ),

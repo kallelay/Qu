@@ -87,7 +87,7 @@ pub fn target_of(f: &str, args: &[Value], style: &[(String, Value)]) -> Option<S
     // `pdf.*(..., out="file.pdf")` writes the file too.
     if let Some(v) = crate::pdf_out_value(f, style) {
         return match v {
-            Value::Str(s) => Some(s.clone()),
+            Value::Str(s) => Some(s.to_string()),
             _ => None,
         };
     }
@@ -113,7 +113,7 @@ pub fn target_of(f: &str, args: &[Value], style: &[(String, Value)]) -> Option<S
 
 fn path_arg(args: &[Value], i: usize) -> Option<String> {
     match args.get(i) {
-        Some(Value::Str(s)) => Some(s.clone()),
+        Some(Value::Str(s)) => Some(s.to_string()),
         _ => None,
     }
 }
@@ -255,7 +255,7 @@ pub fn call(f: &str, args: &[Value], enabled: &mut bool) -> R<Value> {
             let which = args.get(1).ok_or_else(|| EvalError { msg: "read_version(path, version) needs a version".into() })?;
             let snap = pick(f, &path, which)?;
             let bytes = std::fs::read(&snap).map_err(|err| EvalError { msg: format!("read_version: {err}") })?;
-            Ok(Value::Str(String::from_utf8_lossy(&bytes).into_owned()))
+            Ok(Value::Str(String::from_utf8_lossy(&bytes).into_owned().into()))
         }
         "restore_version" => {
             let path = text_arg(args, 0)?;

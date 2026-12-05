@@ -98,7 +98,7 @@ fn file_info(args: &[Value]) -> R<Value> {
     let accessed = md.accessed().ok().map(epoch_secs).map(Value::Num).unwrap_or(Value::Nothing);
     let modified = md.modified().ok().map(epoch_secs).map(Value::Num).unwrap_or(Value::Nothing);
     let fields: Vec<(String, Value)> = vec![
-        ("path".to_string(), Value::Str(path.clone())),
+        ("path".to_string(), Value::Str(path.clone().into())),
         ("size".to_string(), Value::Num(md.len() as f64)),
         ("is_file".to_string(), Value::Bool(md.is_file())),
         ("is_dir".to_string(), Value::Bool(md.is_dir())),
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn file_info_reports_size_and_kind_for_a_real_file() {
         let p = temp_file("info", b"hello world");
-        let a = [Value::Str(p.to_string_lossy().to_string())];
+        let a = [Value::Str(p.to_string_lossy().to_string().into())];
         let Value::Record(fields) = file_info(&a).unwrap() else { panic!("expected a record") };
         let get = |name: &str| fields.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
         assert!(matches!(get("size"), Some(Value::Num(n)) if n == 11.0));
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn modified_at_is_a_recent_unix_timestamp() {
         let p = temp_file("mtime", b"x");
-        let a = [Value::Str(p.to_string_lossy().to_string())];
+        let a = [Value::Str(p.to_string_lossy().to_string().into())];
         let Value::Num(secs) = modified_at(&a).unwrap() else { panic!("expected a number") };
         let now = epoch_secs(std::time::SystemTime::now());
         assert!((now - secs).abs() < 60.0, "expected a timestamp within the last minute, got {secs}");
@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn a_missing_file_reports_a_clear_error() {
-        let a = [Value::Str("this/path/does/not/exist/at/all.txt".to_string())];
+        let a = [Value::Str("this/path/does/not/exist/at/all.txt".to_string().into())];
         let err = file_info(&a).unwrap_err();
         assert!(err.msg.contains("could not read metadata"), "got: {}", err.msg);
     }

@@ -128,7 +128,7 @@ fn least_squares_flags_a_parameter_on_its_bound() {
 fn summary_prints_the_table_and_refuses_other_models() {
     let it = run(&format!("{LINE}\ns = summary(curve_fit(\"line\", x, y, [0, 1]))"));
     let s = match it.get("s") {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("{other:?}"),
     };
     assert!(s.contains("estimate") && s.contains("P>|t|") && s.contains("dof = 6"), "{s}");

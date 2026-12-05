@@ -144,7 +144,7 @@ pub fn value_to_plain_json(v: &Value) -> R<serde_json::Value> {
     Ok(match v {
         Value::Num(n) => num_json(*n),
         Value::Bool(b) => serde_json::Value::Bool(*b),
-        Value::Str(s) => serde_json::Value::String(s.clone()),
+        Value::Str(s) => serde_json::Value::String(s.to_string()),
         Value::Nothing => serde_json::Value::Null,
         Value::Vec(xs) => serde_json::Value::Array(xs.iter().map(|x| num_json(*x)).collect()),
         Value::Mat(m) => {
@@ -188,7 +188,7 @@ pub fn plain_json_to_value(j: &serde_json::Value) -> Value {
         serde_json::Value::Null => Value::Nothing,
         serde_json::Value::Bool(b) => Value::Bool(*b),
         serde_json::Value::Number(n) => Value::Num(n.as_f64().unwrap_or(f64::NAN)),
-        serde_json::Value::String(s) => Value::Str(s.clone()),
+        serde_json::Value::String(s) => Value::Str(s.clone().into()),
         serde_json::Value::Array(items) => {
             Value::List(Arc::new(items.iter().map(plain_json_to_value).collect()))
         }
@@ -362,8 +362,8 @@ fn python_exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     };
 
     Ok(Value::Record(Arc::new(vec![
-        ("stdout".to_string(), Value::Str(run.stdout)),
-        ("stderr".to_string(), Value::Str(run.stderr)),
+        ("stdout".to_string(), Value::Str(run.stdout.into())),
+        ("stderr".to_string(), Value::Str(run.stderr.into())),
         ("success".to_string(), Value::Bool(run.success)),
         ("exit_code".to_string(), Value::Num(run.exit_code as f64)),
         ("result".to_string(), result_val),
@@ -446,7 +446,7 @@ mod tests {
     fn value_to_plain_json_and_back_round_trips_a_record_of_mixed_types() {
         let rec = Value::Record(Arc::new(vec![
             ("n".to_string(), Value::Num(3.5)),
-            ("s".to_string(), Value::Str("hi".to_string())),
+            ("s".to_string(), Value::Str("hi".to_string().into())),
             ("b".to_string(), Value::Bool(true)),
             ("v".to_string(), Value::Vec(Arc::new(vec![1.0, 2.0, 3.0]))),
         ]));

@@ -1270,7 +1270,7 @@ fn parse_ui_values(text: &str) -> Vec<(String, qu_interp::Value)> {
         }
         let val = raw_val.trim();
         let value = if val.starts_with('"') {
-            qu_interp::Value::Str(val.trim_matches('"').to_string())
+            qu_interp::Value::Str(val.trim_matches('"').into())
         } else if val == "true" || val == "false" {
             qu_interp::Value::Bool(val == "true")
         } else if let Ok(n) = val.parse::<f64>() {

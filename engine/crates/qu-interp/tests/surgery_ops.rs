@@ -21,7 +21,7 @@ fn with_doc(tail: &str) -> Interp {
 
 fn text_of(it: &Interp, name: &str) -> String {
     match it.get(name) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("`{name}` is {other:?}, expected text"),
     }
 }

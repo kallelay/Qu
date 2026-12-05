@@ -33,7 +33,7 @@ fn run(src: &str) -> Interp {
 
 fn strv(it: &Interp, n: &str) -> String {
     match it.get(n) {
-        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Str(s)) => s.to_string(),
         other => panic!("`{n}` is {other:?}"),
     }
 }
@@ -59,7 +59,7 @@ fn battery_prints_exactly_what_it_printed_before_the_optimisations() {
         it.set_script_path(Path::new("interp_overhead_battery.qu"));
         it.run(&src).unwrap_or_else(|e| panic!("battery failed: {e}"));
         match it.get("report") {
-            Some(Value::Str(s)) => s.clone(),
+            Some(Value::Str(s)) => s.to_string(),
             other => panic!("report is {other:?}"),
         }
     });
