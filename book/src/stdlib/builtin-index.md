@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1379 builtins, 1294 described.** The rest are
+**1381 builtins, 1296 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -688,6 +688,7 @@ program, and a misspelled call suggests the nearest match.
 | [`load_image`](../fn/load_image.html) | Reads the file from disk and decodes it — PNG, BMP, JPEG and TIFF | [Images](images.md) |
 | [`load_library`](../fn/load_library.html) | Loads a native shared library (`.dll` on Windows, `.so` on Linux, `.dylib` on macOS) so its C functions can be called with `native_call` | [File I/O](file-io.md) |
 | [`load_model`](../fn/load_model.html) | Reads a model previously written by `save_model` back from the HDF5 file at the string `path` | [Statistics & ML](statistics-ml.md) |
+| [`load_sim`](../fn/load_sim.html) | Reads a `.qusim` file back into the same dict `save_sim` was given | [File I/O](file-io.md) |
 | [`load_svg`](../fn/load_svg.html) | Reads an SVG file back. Returns a `Record` with fields `width`, `height` (from the `width`/`height` attributes, falling back to the `viewBox` when those are absent or a percentage; absolute.. | [Images](images.md) |
 | [`log`](../fn/log.html) | Natural logarithm, elementwise (`log` is an alias for `ln` — it is not base-10; see `log10` for that) | [Core maths](core-math.md) |
 | [`log10`](../fn/log10.html) | Base-10 / base-2 logarithm, elementwise, same domain behavior as `ln` on a non-positive element | [Core maths](core-math.md) |
@@ -1105,6 +1106,7 @@ program, and a misspelled call suggests the nearest match.
 | [`save_all`](../fn/save_all.html) | Saves literally every current binding — every user variable plus Qu's own built-in constants (`pi`, `e`, `tau`, `none`, the `Qu*` escape-character constants, ...) — to `path` (string) | [File I/O](file-io.md) |
 | [`save_image`](../fn/save_image.html) | Encodes `img` and writes it to `path`, dispatching on the path's own extension: `.png` writes a real (if uncompressed) PNG; `.jpg`/`.jpeg` writes a baseline JPEG; `.tif`/`.tiff` writes an.. | [Images](images.md) |
 | [`save_model`](../fn/save_model.html) | Writes a fitted `kind="sequential"` model Record `m` (from `sequential`/`compile`/`quick_mlp`/`mlp_classifier`/etc.) to an HDF5 file at the string `path`, weights and all, in a.. | [Statistics & ML](statistics-ml.md) |
+| [`save_sim`](../fn/save_sim.html) | Writes the data of an interactive simulation (the dict `sim_data(s)` of the `sim` module, see [Interactive simulations](sim.md)) to `path` as a `.qusim` file: a versioned JSON.. | [File I/O](file-io.md) |
 | [`save_svg`](../fn/save_svg.html) | Writes a standalone SVG document with an XML declaration, the SVG namespace, and both `width`/`height` and a matching `viewBox` — a `viewBox` alone renders at the container's size rather.. | [Images](images.md) |
 | [`savefig`](../fn/savefig.html) | Exports the current figure to `path` (string, a filesystem path); format is chosen by the file extension | [Plotting](plotting.md) |
 | [`savgol`](../fn/savgol.html) | Savitzky-Golay: fits a degree-`order` polynomial over each `window`-wide neighbourhood and keeps its centre value, preserving peak height/width that a moving average would flatten | [Noise](noise.md) |

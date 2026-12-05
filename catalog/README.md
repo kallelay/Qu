@@ -106,7 +106,11 @@ After those six, pick whatever below matches what you actually want to do.
 | [`qu_image_blobs.qu`](qu_image_blobs.qu) | Morphological cleanup and blob labelling. |
 | [`qu_starry_night.qu`](qu_starry_night.qu) | An animated Starry Night, drawn entirely in Qu. |
 | [`qu_sea_waves.qu`](qu_sea_waves.qu) | An animated sea, from the wave equation. |
-| [`qu_cart_pendulum.qu`](qu_cart_pendulum.qu) | A cart balancing a four-link inverted pendulum: nonlinear plant, `lqr` gain, a +-50 N force limit, and an animated HTML page with play, pause and scrub. With `QU_PENDULUM_SERVE=1` the script serves the page and the Live tab (controller on/off, push, tilt) is stepped by the engine. |
+| [`qu_cart_pendulum.qu`](qu_cart_pendulum.qu) | A cart balancing a four-link inverted pendulum: nonlinear plant, `lqr` gain, a +-50 N force limit, and an animated HTML page with play, pause and scrub. Written with `import sim`; with `QU_SIM_SERVE=1` the script serves the page and the Live tab (controller on/off, push, start tilt) is stepped by the engine. |
+| [`qu_rlc_switch.qu`](qu_rlc_switch.qu) | A series RLC circuit with a switch toggle, a live resistance slider and a damping-ratio panel (`import sim`; teaching-scale L and C, stated in the file). |
+| [`qu_quarter_car.qu`](qu_quarter_car.qu) | A quarter-car suspension over a bump and a pothole at a speed and damping you set (`import sim`; passive, no tyre damping or lift-off). |
+| [`qu_bicycle.qu`](qu_bicycle.qu) | A kinematic bicycle model you steer and throttle with keys, a drag or a gamepad (`import sim`; marks where the no-slip model stops being a real car). |
+| [`qu_mass_spring.qu`](qu_mass_spring.qu) | A mass on a spring with a switchable damper, a live stiffness slider and a hit: the second `import sim` example, with a different drawing and different controls and no page code. |
 
 ## The language itself
 

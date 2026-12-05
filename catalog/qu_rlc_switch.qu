@@ -1,0 +1,81 @@
+# qu_rlc_switch.qu -- a series RLC circuit and a switch, as an interactive page
+#
+# A third example of Qu's `sim` module (`import sim`, v0.4.18): an electrical
+# model, a toggle that is a switch, a live resistance slider, and a damping-ratio
+# panel that moves as you drag it. No page code.
+#
+#   source --- switch --- R --- L --- C --- back to source
+#
+#   C dvc/dt = i                       L di/dt = Vs - R i - vc
+#   Vs = 5 V when the switch is closed on the source, 0 V when it is thrown to ground
+#
+# SCALED, ON PURPOSE: L = 1 H and C = 0.1 F (so the circuit rings at about
+# 0.5 Hz and you can watch it), not the millihenries and microfarads of a real
+# board. The physics is the same equation; the numbers are a teaching scale.
+# Damping ratio zeta = (R / 2) sqrt(C / L): below 1 the circuit rings, at 1 it
+# is critically damped (R = 2 sqrt(L / C), about 6.3 ohm here), above it creeps.
+#
+# Run it to write rlc_switch.html and rlc_switch.qusim. With QU_SIM_SERVE=1 the
+# script also serves the page and the Live tab is stepped by this process.
+import sim
+
+L_H = 1.0
+C_F = 0.1
+V_SRC = 5.0
+
+function rhs(t, y)
+    vs = V_SRC * sim_u("sw")
+    return [y[1] / C_F, (vs - sim_u("R") * y[1] - y[0]) / L_H]
+end function
+
+function zeta_now()
+    return sim_u("R") / 2 * sqrt(C_F / L_H)
+end function
+
+function signals_of(t, y)
+    return [y[0], V_SRC * sim_u("sw"), y[1], zeta_now(), 0.5 * C_F * y[0] ^ 2 + 0.5 * L_H * y[1] ^ 2]
+end function
+
+# Two level meters (capacitor voltage, inductor current) and the switch lever.
+function scene_of(y)
+    hv = y[0] / V_SRC * 0.8
+    hi = y[1] / 2.5 * 0.8
+    lever = sim_u("sw") != 0 ? 0.4 : -0.05
+    return (("line", 5, -1.3, 0, 1.3, 0), ("line", 1, -1.1, 0.0, -0.6, lever), ("circle", 5, -1.1, 0.0, 0.03), ("circle", 5, -0.6, 0.0, 0.03), ("rect", 0, -0.2, min(0, hv), 0.3, abs(hv)), ("rect", 2, 0.35, min(0, hi), 0.3, abs(hi)))
+end function
+
+function start_of()
+    return [sim_u("v0"), 0]
+end function
+
+s = sim_new("A series RLC circuit with a switch", rhs, [0, 0], 0.02, 12)
+s = sim_about(s, "L = 1 H, C = 0.1 F (a teaching scale), 5 V source. Recorded runs: the switch closed on the source from an empty capacitor (a ringing step response) and the switch thrown to ground from 5 V (a ringing discharge). Live (served by the Qu script): flip the switch while it rings, drag the resistance and watch the damping ratio cross 1, or change the starting voltage.")
+s = sim_param(s, "L_H", L_H)
+s = sim_param(s, "C_F", C_F)
+s = sim_param(s, "source_V", V_SRC)
+s = sim_control(s, "toggle", "sw", "Switch on source", 1, 0, 1, 1)
+s = sim_control(s, "slider", "R", "Resistance (ohm)", 1, 0.2, 8, 0.1)
+s = sim_control(s, "start", "v0", "Start voltage (V)", 0, 0, 5, 0.5)
+s = sim_bind(s, "sw", ("key:s", "pad:button0", "pointer:tap"))
+s = sim_bind(s, "R", ("key:ArrowUp:+1", "key:ArrowDown:-1", "pointer:wheel", "pad:axis1:inv"))
+s = sim_signals(s, signals_of, ("vc", "vs", "i", "zeta", "e"), ("capacitor", "source", "current", "zeta", "energy"))
+s = sim_panel(s, "Voltage (V)", ("vc", "vs"), (), 2)
+s = sim_panel(s, "Current (A)", ("i",), (), 3)
+s = sim_panel(s, "Damping ratio zeta", ("zeta",), ((1.0, "critical"),), 2)
+s = sim_scene(s, scene_of, [-1.4, 1.4, -0.9, 1.0], "")
+s = sim_start(s, start_of)
+s = sim_record(s, "Switch closed: step response", (), 12)
+s = sim_record(s, "Switch to ground: discharge from 5 V", (("sw", 0), ("v0", 5)), 12)
+
+r0 = get(s, "runs")[0]
+vc = get(r0, "signals")[0]
+peak = max(vc)
+print("step response: zeta = {zeta_now():.2f}, overshoot to {peak:.2f} V ({(peak / V_SRC - 1) * 100:.0f} % over 5 V), settles to {vc[len(vc) - 1]:.3f} V")
+print("theory for zeta {zeta_now():.3f}: overshoot {exp(-pi * zeta_now() / sqrt(1 - zeta_now() ^ 2)) * 100:.1f} %")
+
+sim_export_html(s, "rlc_switch.html")
+sim_save(s, "rlc_switch.qusim")
+
+if (getenv("QU_SIM_SERVE") ?? "") != ""
+    sim_serve(s, to_float(getenv("QU_SIM_PORT") ?? "8788"), 0)
+end if

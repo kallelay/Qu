@@ -87,6 +87,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
 <p class="sidegroup">Performance</p>
@@ -135,7 +136,7 @@
 <nav class="onthispage"><a href="#s0">A</a><a href="#s19">B</a><a href="#s39">C</a><a href="#s59">D</a><a href="#s79">E</a><a href="#s99">F</a><a href="#s119">G</a><a href="#s140">H</a><a href="#s161">I</a><a href="#s182">J</a><a href="#s203">K</a><a href="#s224">L</a><a href="#s245">M</a><a href="#s266">N</a><a href="#s287">O</a><a href="#s308">P</a><a href="#s329">Q</a><a href="#s350">R</a><a href="#s371">S</a><a href="#s392">T</a><a href="#s413">U</a><a href="#s434">V</a><a href="#s455">W</a><a href="#s476">X</a><a href="#s497">Y</a><a href="#s518">Z</a><a href="#s539">Native modules</a><a href="#s573">Not yet described</a></nav>
 <p>Every function the engine will answer to, with a line saying what it does and where it is documented properly.</p>
 <p>The names come from the interpreter's own dispatch table, so this page cannot claim a function the engine lacks or omit one it has. The descriptions come from the chapters, joined on the name -- so a description is written in exactly one place, the chapter that teaches the subject, and this page is a view onto it rather than a second copy that can drift.</p>
-<p><strong>1379 builtins, 1294 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
+<p><strong>1381 builtins, 1296 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
 <p><code>apropos("filter")</code> searches these names from inside a running program, and a misspelled call suggests the nearest match.</p>
 <h2 id="s0">A</h2>
 <div class="tablewrap"><table>
@@ -796,6 +797,7 @@
 <tr><td><a href="../fn/load_image.html"><code>load_image</code></a></td><td>Reads the file from disk and decodes it — PNG, BMP, JPEG and TIFF</td><td><a href="images.html">Images</a></td></tr>
 <tr><td><a href="../fn/load_library.html"><code>load_library</code></a></td><td>Loads a native shared library (<code>.dll</code> on Windows, <code>.so</code> on Linux, <code>.dylib</code> on macOS) so its C functions can be called with <code>native_call</code></td><td><a href="file-io.html">File I/O</a></td></tr>
 <tr><td><a href="../fn/load_model.html"><code>load_model</code></a></td><td>Reads a model previously written by <code>save_model</code> back from the HDF5 file at the string <code>path</code></td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
+<tr><td><a href="../fn/load_sim.html"><code>load_sim</code></a></td><td>Reads a <code>.qusim</code> file back into the same dict <code>save_sim</code> was given</td><td><a href="file-io.html">File I/O</a></td></tr>
 <tr><td><a href="../fn/load_svg.html"><code>load_svg</code></a></td><td>Reads an SVG file back. Returns a <code>Record</code> with fields <code>width</code>, <code>height</code> (from the <code>width</code>/<code>height</code> attributes, falling back to the <code>viewBox</code> when those are absent or a percentage; absolute..</td><td><a href="images.html">Images</a></td></tr>
 <tr><td><a href="../fn/log.html"><code>log</code></a></td><td>Natural logarithm, elementwise (<code>log</code> is an alias for <code>ln</code> — it is not base-10; see <code>log10</code> for that)</td><td><a href="core-math.html">Core maths</a></td></tr>
 <tr><td><a href="../fn/log10.html"><code>log10</code></a></td><td>Base-10 / base-2 logarithm, elementwise, same domain behavior as <code>ln</code> on a non-positive element</td><td><a href="core-math.html">Core maths</a></td></tr>
@@ -1206,6 +1208,7 @@
 <tr><td><a href="../fn/save_all.html"><code>save_all</code></a></td><td>Saves literally every current binding — every user variable plus Qu's own built-in constants (<code>pi</code>, <code>e</code>, <code>tau</code>, <code>none</code>, the <code>Qu*</code> escape-character constants, ...) — to <code>path</code> (string)</td><td><a href="file-io.html">File I/O</a></td></tr>
 <tr><td><a href="../fn/save_image.html"><code>save_image</code></a></td><td>Encodes <code>img</code> and writes it to <code>path</code>, dispatching on the path's own extension: <code>.png</code> writes a real (if uncompressed) PNG; <code>.jpg</code>/<code>.jpeg</code> writes a baseline JPEG; <code>.tif</code>/<code>.tiff</code> writes an..</td><td><a href="images.html">Images</a></td></tr>
 <tr><td><a href="../fn/save_model.html"><code>save_model</code></a></td><td>Writes a fitted <code>kind="sequential"</code> model Record <code>m</code> (from <code>sequential</code>/<code>compile</code>/<code>quick_mlp</code>/<code>mlp_classifier</code>/etc.) to an HDF5 file at the string <code>path</code>, weights and all, in a..</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
+<tr><td><a href="../fn/save_sim.html"><code>save_sim</code></a></td><td>Writes the data of an interactive simulation (the dict <code>sim_data(s)</code> of the <code>sim</code> module, see <a href="sim.html">Interactive simulations</a>) to <code>path</code> as a <code>.qusim</code> file: a versioned JSON..</td><td><a href="file-io.html">File I/O</a></td></tr>
 <tr><td><a href="../fn/save_svg.html"><code>save_svg</code></a></td><td>Writes a standalone SVG document with an XML declaration, the SVG namespace, and both <code>width</code>/<code>height</code> and a matching <code>viewBox</code> — a <code>viewBox</code> alone renders at the container's size rather..</td><td><a href="images.html">Images</a></td></tr>
 <tr><td><a href="../fn/savefig.html"><code>savefig</code></a></td><td>Exports the current figure to <code>path</code> (string, a filesystem path); format is chosen by the file extension</td><td><a href="plotting.html">Plotting</a></td></tr>
 <tr><td><a href="../fn/savgol.html"><code>savgol</code></a></td><td>Savitzky-Golay: fits a degree-<code>order</code> polynomial over each <code>window</code>-wide neighbourhood and keeps its centre value, preserving peak height/width that a moving average would flatten</td><td><a href="noise.html">Noise</a></td></tr>
@@ -1801,7 +1804,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.17 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.18 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

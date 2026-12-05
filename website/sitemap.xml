@@ -121,6 +121,7 @@
   <url><loc>https://qu.kallelay.com/docs/quickstart.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/repl-diagnostics.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/signal-processing.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/sim.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/spec.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/specialized.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/start-here.html</loc></url>
@@ -872,6 +873,7 @@
   <url><loc>https://qu.kallelay.com/fn/load_image.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_library.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_model.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/load_sim.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_svg.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/log.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/log10.html</loc></url>
@@ -1378,6 +1380,7 @@
   <url><loc>https://qu.kallelay.com/fn/save_all.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/save_image.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/save_model.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/save_sim.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/save_svg.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/savefig.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/savgol.html</loc></url>

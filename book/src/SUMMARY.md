@@ -31,6 +31,7 @@
 - [Noise, Interference & Distortion](stdlib/noise.md)
 - [Statistics & Machine Learning](stdlib/statistics-ml.md)
 - [Plotting](stdlib/plotting.md)
+- [Interactive simulations](stdlib/sim.md)
 - [Images & Computer Vision](stdlib/images.md)
 - [Collections, Strings & Data Frames](stdlib/collections-strings.md)
 - [File I/O](stdlib/file-io.md)

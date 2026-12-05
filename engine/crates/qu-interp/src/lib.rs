@@ -41,6 +41,9 @@ mod builtin_docs_check;
 pub mod plotting;
 /// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
 pub mod qufig;
+/// `.qusim`: the saved interactive simulation of the `sim` module
+/// (`save_sim` writes it, `load_sim` reads it).
+pub mod qusim;
 /// Glyph-level font subsetting for the base64 `@font-face` data
 /// `plotting::render_svg` embeds in a print-ready figure.
 pub mod font_subset;
@@ -16183,6 +16186,23 @@ impl Interp {
     /// first is a build flag away, the second is a typo. `KNOWN` lists
     /// every module the language defines; `cfg!` says which are actually
     /// here.
+    /// Source text of a module written in Qu and bundled into the binary.
+    fn stdlib_source(name: &str) -> Option<String> {
+        match name {
+            // The page's stylesheet, player and document live in their own
+            // files (so they are real CSS/JS/HTML to edit) and are spliced
+            // into the raw strings of `sim.qu` here; a test checks none of
+            // them contains a double quote, which a raw string cannot hold.
+            "sim" => Some(
+                include_str!("../stdlib/sim.qu")
+                    .replace("__SIM_CSS__", include_str!("../stdlib/sim_player.css"))
+                    .replace("__SIM_JS__", include_str!("../stdlib/sim_player.js"))
+                    .replace("__SIM_HTML__", include_str!("../stdlib/sim_page.html")),
+            ),
+            _ => None,
+        }
+    }
+
     fn native_module(name: &str) -> Result<bool, String> {
         const KNOWN: &[(&str, bool)] = &[
             ("xlsx", cfg!(feature = "xlsx")),
@@ -16323,6 +16343,26 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
 
     fn exec_import(&mut self, source: &ImportSource, alias: Option<&str>) -> R<()> {
         match source {
+            // A module written in Qu and shipped inside the binary
+            // (`engine/crates/qu-interp/stdlib/*.qu`): `import sim`. Run
+            // once per interpreter, like a file import. Its functions are
+            // ordinary Qu functions with a `sim_` prefix (a module's names
+            // are not namespaced -- see BACKLOG "import"), and no variable
+            // is bound: `sim` is a name scripts use for their own results.
+            ImportSource::Native(name) if Self::stdlib_source(name).is_some() => {
+                let src = Self::stdlib_source(name).unwrap_or_default();
+                let key = format!("stdlib:{name}");
+                if !self.imported.contains(&key) {
+                    self.imported.insert(key);
+                    self.file_tags.push(format!("stdlib/{name}.qu"));
+                    let tag = self.file_tags.len() as u32;
+                    self.import_dirs.push(std::path::PathBuf::from("."));
+                    let ran = self.run_tagged(&src, tag);
+                    self.import_dirs.pop();
+                    ran?;
+                }
+                Ok(())
+            }
             ImportSource::Native(name) => {
                 Self::native_module(name).map_err(|msg| EvalError { msg })?;
                 let bind = alias.unwrap_or(name);
@@ -17718,6 +17758,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "write_npy",
             "write_npz",
             "touch",
+            "save_sim",
             // § signal-wav (2026-09-18): the dispatch name is qualified,
             // which is how a module function has to be spelled here.
             // `codec::encode_wav` is deliberately NOT on this list: it
@@ -42757,6 +42798,32 @@ self.eval_grad(loss, wrt)
                 Ok(Value::Nothing)
             }
 
+            // `save_sim(path, sim)` / `load_sim(path)`: the `.qusim` file of
+            // the `sim` module (see `qusim.rs`). The dict is validated
+            // before anything is written, so a failed save leaves no file.
+            "save_sim" => {
+                let path = text_arg(&args, 0)?;
+                let Some(v) = arg_get(&args, 1) else {
+                    return e("save_sim(path, sim): needs the simulation as the second argument");
+                };
+                let m = qusim::from_value(v).map_err(|err| EvalError { msg: format!("save_sim: {err}") })?;
+                let text = qusim::to_string(&m).map_err(|err| EvalError { msg: format!("save_sim: {err}") })?;
+                std::fs::write(&path, text).map_err(|err| EvalError {
+                    msg: format!("save_sim: could not write `{path}`: {err}"),
+                })?;
+                Ok(Value::Nothing)
+            }
+            "load_sim" => {
+                let path = text_arg(&args, 0)?;
+                let text = std::fs::read_to_string(&path).map_err(|err| EvalError {
+                    msg: format!("load_sim: could not read `{path}`: {err}"),
+                })?;
+                let m = qusim::from_str(&text).map_err(|err| EvalError {
+                    msg: format!("load_sim: `{path}`: {err}"),
+                })?;
+                Ok(qusim::to_value(&m))
+            }
+
             // `load_figure(path)` -- the other half of `savefig("x.qufig")`.
             // Replaces the live figure with the saved one, so every
             // ordinary plotting command then edits it. A figure that
@@ -47688,7 +47755,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "line_range", "line_set", "lines", "linked_list", "linprog",
     "linspace", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
-    "load_model", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
+    "load_model", "load_sim", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
     "low_time", "lower", "lqr", "lr_adaptive", "lr_plateau", "lse", "lstm_cell", "lstm_forward",
     "lstm_init", "lstsq", "lti_bode", "lti_c2d", "lti_d2c", "lti_dcgain", "lti_feedback",
@@ -47745,7 +47812,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "rmsprop", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
     "rolling_rms", "rolling_std", "roots", "rot90", "round", "row_mean", "row_sum", "rows", "rtrim",
     "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
-    "save", "save_all", "save_image", "save_model", "save_svg", "savefig", "savgol", "sawtooth",
+    "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "savefig", "savgol", "sawtooth",
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
     "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",

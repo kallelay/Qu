@@ -1,0 +1,629 @@
+# sim.qu -- Qu's interactive-simulation module (v0.4.18).  `import sim`
+#
+# You supply a model (a right-hand side, an initial state), a few named
+# controls and what to draw.  You get back recorded runs, one self-contained
+# animated HTML page that contains engine-computed numbers only, a `.qusim`
+# file that reopens the simulation, and -- when you ask for it -- a live page
+# in which THIS process keeps integrating the model while the page draws.
+#
+# The page has no equations in it: every number it shows was computed by
+# ode45 and your functions.  All names are `sim_...` (a Qu module's names are
+# not namespaced).  The model object is an ordinary dict; do not edit it by
+# hand, use the sim_... functions.
+#
+#   s = sim_new(title, rhs, y0, dt, t_end)
+#   s = sim_about(s, text)
+#   s = sim_param(s, name, value)                      numbers saved with the file
+#   s = sim_control(s, kind, name, label, value, lo, hi, step)
+#                                  kind: "toggle" "impulse" "slider" "start"
+#   s = sim_bind(s, name, bindings)                    input devices, e.g. ("key:ArrowLeft:+1", "pad:axis0", "pointer:drag-x")
+#   s = sim_signals(s, fn, names, labels)              fn(t, y) -> vector
+#   s = sim_panel(s, title, names, limits, dec)        limits: ((y, label), ...)
+#   s = sim_scene(s, fn, view, follow)                 fn(y) -> list of shapes
+#   s = sim_start(s, fn)                               fn() -> initial state (reads "start" controls)
+#   s = sim_tolerance(s, rtol, atol, max_step)
+#   s = sim_record(s, run_name, overrides, t_end)      one recorded run
+#   sim_export_html(s, path)                           animated page
+#   sim_save(s, path)  /  s = sim_load(path)           the .qusim file
+#   s = sim_attach(s, rhs, sigfn, scenefn, startfn)    give a loaded sim its functions back
+#   sim_serve(s, port, max_requests)                   live page driven by this process
+#   sim_u(name)                                        inside rhs/fn: the current control value
+#
+# Shapes returned by the scene function are tuples ("kind", colour, numbers...):
+#   ("line", c, x1, y1, x2, y2)   ("poly", c, x1, y1, x2, y2, ...)
+#   ("chain", c, x0, y0, x1, y1, ...)   segments in successive colours, with joints
+#   ("circle", c, x, y, radius)   ("rect", c, x, y, w, h)   x, y = lower left
+#   ("trace", c, x, y)            a fading trail of where that point has been
+# Colour is a whole number 0..5 (the page's palette).  The list must have
+# the same shapes in the same order on every call.
+
+SIM_U = dict()
+SIM_LY = [0]
+SIM_T = 0.0
+SIM_IL = dict()
+SIM_IA = dict()
+SIM_LB = r"{"
+SIM_RB = r"}"
+
+function sim_u(name)
+    if not has_key(SIM_U, name)
+        error("sim_u: there is no control called `" + name + "`")
+    end if
+    return get(SIM_U, name)
+end function
+
+function sim_new(title, rhs, y0, dt, t_end)
+    if not (dt > 0) or not (t_end > dt)
+        error("sim_new: dt must be positive and t_end larger than dt")
+    end if
+    s = dict()
+    s = set(s, "title", title)
+    s = set(s, "about", "")
+    s = set(s, "dt", dt)
+    s = set(s, "t_end", t_end)
+    s = set(s, "y0", y0)
+    s = set(s, "params", dict())
+    s = set(s, "controls", ())
+    s = set(s, "signals", ())
+    s = set(s, "panels", ())
+    s = set(s, "scene", sim_blank_scene())
+    s = set(s, "runs", ())
+    s = set(s, "source", "")
+    s = set(s, "rhs", rhs)
+    s = set(s, "sigfn", false)
+    s = set(s, "scenefn", false)
+    s = set(s, "startfn", false)
+    s = set(s, "rtol", 1e-8)
+    s = set(s, "atol", 1e-10)
+    s = set(s, "max_step", dt / 2)
+    return s
+end function
+
+function sim_blank_scene()
+    sc = dict()
+    sc = set(sc, "view", [0, 1, 0, 1])
+    sc = set(sc, "follow", "")
+    sc = set(sc, "shapes", ())
+    return sc
+end function
+
+function sim_about(s, text)
+    return set(s, "about", text)
+end function
+
+function sim_param(s, name, value)
+    return set(s, "params", set(get(s, "params"), name, value))
+end function
+
+function sim_tolerance(s, rtol, atol, max_step)
+    s = set(s, "rtol", rtol)
+    s = set(s, "atol", atol)
+    return set(s, "max_step", max_step)
+end function
+
+function sim_control(s, kind, name, label, value, lo, hi, stp)
+    if kind != "toggle" and kind != "impulse" and kind != "slider" and kind != "start"
+        error("sim_control: kind must be \"toggle\", \"impulse\", \"slider\" or \"start\", not \"" + kind + "\"")
+    end if
+    for c in get(s, "controls")
+        if get(c, "name") == name
+            error("sim_control: there is already a control called `" + name + "`")
+        end if
+    end for
+    c = dict()
+    c = set(c, "name", name)
+    c = set(c, "kind", kind)
+    c = set(c, "label", label)
+    c = set(c, "value", value)
+    c = set(c, "min", lo)
+    c = set(c, "max", hi)
+    c = set(c, "step", stp)
+    c = set(c, "bind", ())
+    return set(s, "controls", append(get(s, "controls"), c))
+end function
+
+# Bind input devices to a control, e.g. sim_bind(s, "steer", ("key:ArrowLeft:+1", "key:ArrowRight:-1", "pad:axis0:inv", "pointer:drag-x:spring")).
+# The page reads them in its Live tab; the grammar is checked here and again by save_sim.
+function sim_bind(s, name, bindings)
+    out = ()
+    found = false
+    for c in get(s, "controls")
+        if get(c, "name") == name
+            found = true
+            b = ()
+            for x in bindings
+                b = append(b, x)
+            end for
+            c = set(c, "bind", b)
+        end if
+        out = append(out, c)
+    end for
+    if not found
+        error("sim_bind: there is no control called `" + name + "`")
+    end if
+    return set(s, "controls", out)
+end function
+
+function sim_signals(s, fn, names, labels)
+    if len(names) != len(labels)
+        error("sim_signals: names and labels must have the same length")
+    end if
+    sg = ()
+    for i = 0 to len(names) - 1
+        g = dict()
+        g = set(g, "name", names[i])
+        g = set(g, "label", labels[i])
+        sg = append(sg, g)
+    end for
+    s = set(s, "signals", sg)
+    return set(s, "sigfn", fn)
+end function
+
+function sim_panel(s, title, names, limits, dec)
+    lim = ()
+    for l in limits
+        d = dict()
+        d = set(d, "y", l[0])
+        d = set(d, "label", l[1])
+        lim = append(lim, d)
+    end for
+    nm = ()
+    for q in names
+        nm = append(nm, q)
+    end for
+    p = dict()
+    p = set(p, "title", title)
+    p = set(p, "signals", nm)
+    p = set(p, "limits", lim)
+    p = set(p, "dec", dec)
+    return set(s, "panels", append(get(s, "panels"), p))
+end function
+
+function sim_scene(s, fn, view, follow)
+    sc = sim_blank_scene()
+    sc = set(sc, "view", view)
+    sc = set(sc, "follow", follow)
+    s = set(s, "scene", sc)
+    return set(s, "scenefn", fn)
+end function
+
+function sim_start(s, fn)
+    return set(s, "startfn", fn)
+end function
+
+function sim_attach(s, rhs, sigfn, scenefn, startfn)
+    s = set(s, "rhs", rhs)
+    s = set(s, "sigfn", sigfn)
+    s = set(s, "scenefn", scenefn)
+    return set(s, "startfn", startfn)
+end function
+
+# ---- running ---------------------------------------------------------------
+
+function sim_set_controls(s, over)
+    global SIM_U
+    SIM_U = dict()
+    for c in get(s, "controls")
+        v = get(c, "value")
+        if get(c, "kind") == "impulse"
+            v = 0
+        end if
+        SIM_U = set(SIM_U, get(c, "name"), v)
+    end for
+    for o in over
+        if not has_key(SIM_U, o[0])
+            error("sim_record: there is no control called `" + o[0] + "`")
+        end if
+        SIM_U = set(SIM_U, o[0], o[1])
+    end for
+end function
+
+function sim_initial(s)
+    startfn = get(s, "startfn")
+    if type(startfn) != "function"
+        return get(s, "y0")
+    end if
+    return startfn()
+end function
+
+function sim_check_shapes(shapes, known)
+    # the shape list must be the same on every call
+    if len(known) > 0
+        if len(shapes) != len(known)
+            error("sim_scene: the scene function returned " + sprintf("%d", len(shapes)) + " shapes, earlier calls returned " + sprintf("%d", len(known)))
+        end if
+        for q = 0 to len(shapes) - 1
+            if shapes[q][0] != get(known[q], "kind") or len(shapes[q]) - 2 != get(known[q], "coords")
+                error("sim_scene: shape " + sprintf("%d", q + 1) + " changed kind or size between calls")
+            end if
+        end for
+    end if
+end function
+
+function sim_shape_table(shapes)
+    tab = ()
+    for sh in shapes
+        d = dict()
+        d = set(d, "kind", sh[0])
+        d = set(d, "color", sh[1])
+        d = set(d, "coords", len(sh) - 2)
+        tab = append(tab, d)
+    end for
+    return tab
+end function
+
+function sim_record(s, name, over, t_end)
+    dt = get(s, "dt")
+    if len(get(s, "signals")) == 0
+        error("sim_record: declare signals first (sim_signals)")
+    end if
+    sim_set_controls(s, over)
+    y0 = sim_initial(s)
+    n = round(t_end / dt) + 1
+    r = ode45(get(s, "rhs"), linspace(0, t_end, n), y0, rtol = get(s, "rtol"), atol = get(s, "atol"), max_step = get(s, "max_step"))
+    if len(r.t) != n
+        error("sim_record: the integration stopped after " + sprintf("%d", len(r.t)) + " of " + sprintf("%d", n) + " samples (" + r.status + ")")
+    end if
+    sigfn = get(s, "sigfn")
+    scenefn = get(s, "scenefn")
+    nsig = len(get(s, "signals"))
+    S = zeros(n, nsig)
+    for i = 0 to n - 1
+        v = sigfn(r.t[i], r.y[i, :])
+        if len(v) != nsig
+            error("sim_record: the signal function returned " + sprintf("%d", len(v)) + " numbers, " + sprintf("%d", nsig) + " were declared")
+        end if
+        S[i, :] = v
+    end for
+    scols = ()
+    for j = 0 to nsig - 1
+        scols = append(scols, S[:, j])
+    end for
+    ccols = ()
+    table = get(get(s, "scene"), "shapes")
+    if type(scenefn) == "function"
+        first = scenefn(r.y[0, :])
+        if len(table) == 0
+            table = sim_shape_table(first)
+        end if
+        nc = 0
+        for d in table
+            nc = nc + get(d, "coords")
+        end for
+        C = zeros(n, nc)
+        for i = 0 to n - 1
+            shapes = scenefn(r.y[i, :])
+            sim_check_shapes(shapes, table)
+            k = 0
+            for sh in shapes
+                for q = 2 to len(sh) - 1
+                    C[i, k] = sh[q]
+                    k = k + 1
+                end for
+            end for
+        end for
+        for j = 0 to nc - 1
+            ccols = append(ccols, C[:, j])
+        end for
+    end if
+    sc = get(s, "scene")
+    s = set(s, "scene", set(sc, "shapes", table))
+    run = dict()
+    run = set(run, "name", name)
+    run = set(run, "n", n)
+    run = set(run, "signals", scols)
+    run = set(run, "coords", ccols)
+    kept = ()
+    for old in get(s, "runs")
+        if get(old, "name") != name
+            kept = append(kept, old)
+        end if
+    end for
+    if len(get(s, "runs")) == 0
+        s = set(s, "y0", y0)
+    end if
+    s = set(s, "t_end", max(get(s, "t_end"), t_end))
+    return set(s, "runs", append(kept, run))
+end function
+
+# ---- saving ----------------------------------------------------------------
+
+function sim_data(s)
+    d = dict()
+    for k in ("title", "about", "dt", "t_end", "y0", "params", "controls", "signals", "panels", "scene", "runs", "source")
+        d = set(d, k, get(s, k))
+    end for
+    return d
+end function
+
+function sim_save(s, path)
+    save_sim(path, sim_data(s))
+end function
+
+function sim_load(path)
+    s = load_sim(path)
+    s = set(s, "rhs", false)
+    s = set(s, "sigfn", false)
+    s = set(s, "scenefn", false)
+    s = set(s, "startfn", false)
+    s = set(s, "rtol", 1e-8)
+    s = set(s, "atol", 1e-10)
+    return set(s, "max_step", get(s, "dt") / 2)
+end function
+
+# ---- the page --------------------------------------------------------------
+
+function sim_jstr(t)
+    t = replace(t, "\\", "\\\\")
+    t = replace(t, "\"", "\\\"")
+    t = replace(t, "\n", "\\n")
+    t = replace(t, "\r", "")
+    t = replace(t, "\t", " ")
+    return "\"" + replace(t, "<", "\\u003c") + "\""
+end function
+
+function sim_hesc(t)
+    t = replace(t, "&", "&amp;")
+    t = replace(t, "<", "&lt;")
+    t = replace(t, ">", "&gt;")
+    return replace(t, "'", "&#39;")
+end function
+
+function sim_num(x)
+    return sprintf("%.10g", x)
+end function
+
+# One channel as the page wants it: a constant once, a repeat by reference, or
+# integers in units of (power of ten) / 100000 -- five significant digits of
+# the channel's own range, which is below what a pixel resolves.
+function sim_chan(v, seen, what)
+    total = sum(v)
+    if total - total != 0
+        error("sim_export_html: " + what + " contains NaN or infinity, which a page cannot draw")
+    end if
+    lo = min(v)
+    hi = max(v)
+    if lo == hi
+        return SIM_LB + "\"c\":" + sim_num(lo) + SIM_RB
+    end if
+    m = max(abs(v))
+    p = 10 ^ ceil(log10(m))
+    parts = ()
+    for i = 0 to len(v) - 1
+        parts = append(parts, sprintf("%d", round(v[i] / p * 100000)))
+    end for
+    body = SIM_LB + "\"p\":" + sprintf("%g", p) + ",\"a\":[" + join(parts, ",") + "]" + SIM_RB
+    for q = 0 to len(seen) - 1
+        if seen[q] == body
+            return SIM_LB + "\"r\":" + sprintf("%d", q) + SIM_RB
+        end if
+    end for
+    return body
+end function
+
+function sim_page_data(s, server)
+    sigs = get(s, "signals")
+    runs = get(s, "runs")
+    if len(runs) == 0
+        error("sim_export_html: the simulation has no recorded run (sim_record)")
+    end if
+    if len(get(s, "panels")) == 0
+        error("sim_export_html: the simulation has no panel (sim_panel)")
+    end if
+    sg = ()
+    for g in sigs
+        sg = append(sg, SIM_LB + "\"name\":" + sim_jstr(get(g, "name")) + ",\"label\":" + sim_jstr(get(g, "label")) + SIM_RB)
+    end for
+    ct = ()
+    for c in get(s, "controls")
+        bd = ()
+        for x in get(c, "bind")
+            bd = append(bd, sim_jstr(x))
+        end for
+        ct = append(ct, SIM_LB + "\"bind\":[" + join(bd, ",") + "],\"name\":" + sim_jstr(get(c, "name")) + ",\"kind\":" + sim_jstr(get(c, "kind")) + ",\"label\":" + sim_jstr(get(c, "label")) + ",\"value\":" + sim_num(get(c, "value")) + ",\"min\":" + sim_num(get(c, "min")) + ",\"max\":" + sim_num(get(c, "max")) + ",\"step\":" + sim_num(get(c, "step")) + SIM_RB)
+    end for
+    pn = ()
+    for p in get(s, "panels")
+        idx = ()
+        for nm in get(p, "signals")
+            found = -1
+            for q = 0 to len(sigs) - 1
+                if get(sigs[q], "name") == nm
+                    found = q
+                end if
+            end for
+            if found < 0
+                error("sim_export_html: panel \"" + get(p, "title") + "\" names signal `" + nm + "`, which was not declared")
+            end if
+            idx = append(idx, sprintf("%d", found))
+        end for
+        lim = ()
+        for l in get(p, "limits")
+            lim = append(lim, SIM_LB + "\"y\":" + sim_num(get(l, "y")) + ",\"label\":" + sim_jstr(get(l, "label")) + SIM_RB)
+        end for
+        pn = append(pn, SIM_LB + "\"title\":" + sim_jstr(get(p, "title")) + ",\"signals\":[" + join(idx, ",") + "],\"limits\":[" + join(lim, ",") + "],\"dec\":" + sprintf("%d", get(p, "dec")) + SIM_RB)
+    end for
+    sc = get(s, "scene")
+    follow = -1
+    for q = 0 to len(sigs) - 1
+        if get(sigs[q], "name") == get(sc, "follow")
+            follow = q
+        end if
+    end for
+    if get(sc, "follow") != "" and follow < 0
+        error("sim_export_html: the scene follows signal `" + get(sc, "follow") + "`, which was not declared")
+    end if
+    sh = ()
+    for d in get(sc, "shapes")
+        sh = append(sh, SIM_LB + "\"k\":" + sim_jstr(get(d, "kind")) + ",\"c\":" + sprintf("%d", get(d, "color")) + ",\"n\":" + sprintf("%d", get(d, "coords")) + SIM_RB)
+    end for
+    view = get(sc, "view")
+    rn = ()
+    for run in runs
+        seen = ()
+        chs = ()
+        k = 0
+        for v in get(run, "signals")
+            c = sim_chan(v, seen, "signal \"" + get(sigs[k], "name") + "\" of run \"" + get(run, "name") + "\"")
+            seen = append(seen, c)
+            chs = append(chs, c)
+            k = k + 1
+        end for
+        for v in get(run, "coords")
+            c = sim_chan(v, seen, "a scene coordinate of run \"" + get(run, "name") + "\"")
+            seen = append(seen, c)
+            chs = append(chs, c)
+        end for
+        rn = append(rn, SIM_LB + "\"name\":" + sim_jstr(get(run, "name")) + ",\"n\":" + sprintf("%d", get(run, "n")) + ",\"ch\":[" + join(chs, ",") + "]" + SIM_RB)
+    end for
+    flag = server ? "true" : "false"
+    out = SIM_LB + "\"title\":" + sim_jstr(get(s, "title")) + ",\"dt\":" + sim_num(get(s, "dt")) + ",\"server\":" + flag
+    out = out + ",\"controls\":[" + join(ct, ",") + "],\"signals\":[" + join(sg, ",") + "],\"panels\":[" + join(pn, ",") + "]"
+    out = out + ",\"scene\":" + SIM_LB + "\"view\":[" + sim_num(view[0]) + "," + sim_num(view[1]) + "," + sim_num(view[2]) + "," + sim_num(view[3]) + "],\"follow\":" + sprintf("%d", follow) + ",\"shapes\":[" + join(sh, ",") + "]" + SIM_RB
+    return out + ",\"runs\":[" + join(rn, ",") + "]" + SIM_RB
+end function
+
+SIM_CSS = r"__SIM_CSS__"
+
+SIM_JS = r"__SIM_JS__"
+
+SIM_HTML = r"__SIM_HTML__"
+
+function sim_html(s, server)
+    js = replace(SIM_JS, "__DATA__", sim_page_data(s, server))
+    pg = replace(SIM_HTML, "__CSS__", SIM_CSS)
+    pg = replace(pg, "__TITLE__", sim_hesc(get(s, "title")))
+    about = get(s, "about")
+    pg = replace(pg, "__ABOUT__", sim_hesc(about))
+    return replace(pg, "__JS__", js)
+end function
+
+function sim_export_html(s, path)
+    page = sim_html(s, false)
+    write_text(path, page)
+    print(path + ": " + sprintf("%.0f", len(page) / 1024) + " KiB, " + sprintf("%d", len(get(s, "runs"))) + " recorded run(s), engine-computed data only")
+end function
+
+# ---- live: this process steps the model and serves the page -----------------
+
+function sim_qraw(query, key)
+    for kv in split(query, "&")
+        pair = split(kv, "=")
+        if len(pair) == 2 and pair[0] == key
+            return pair[1]
+        end if
+    end for
+    return ""
+end function
+
+function sim_http_reply(conn, status, ctype, body)
+    head = "HTTP/1.1 " + status + "\r\nContent-Type: " + ctype + "\r\nContent-Length: " + sprintf("%d", len(body)) + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+    tcp_send(conn, head + body)
+    tcp_close(conn)
+end function
+
+function sim_live_step(s, count, vals, reset, imp)
+    global SIM_U, SIM_LY, SIM_T, SIM_IL, SIM_IA
+    ctl = get(s, "controls")
+    dt = get(s, "dt")
+    for q = 0 to len(ctl) - 1
+        c = ctl[q]
+        if get(c, "kind") != "impulse" and q < len(vals)
+            v = vals[q]
+            if get(c, "kind") == "toggle"
+                v = v != 0 ? 1 : 0
+            else
+                v = clamp(v, get(c, "min"), get(c, "max"))
+            end if
+            SIM_U = set(SIM_U, get(c, "name"), v)
+        end if
+    end for
+    if reset
+        for c in ctl
+            if get(c, "kind") == "impulse"
+                SIM_U = set(SIM_U, get(c, "name"), 0)
+            end if
+        end for
+        SIM_LY = sim_initial(s)
+        SIM_IL = dict()
+        SIM_IA = dict()
+        SIM_T = 0.0
+    end if
+    if len(imp) == 2
+        ci = round(to_float(imp[0]))
+        if ci >= 0 and ci < len(ctl) and get(ctl[ci], "kind") == "impulse"
+            iname = get(ctl[ci], "name")
+            SIM_IL = set(SIM_IL, iname, 0.05)
+            SIM_IA = set(SIM_IA, iname, to_float(imp[1]))
+        end if
+    end if
+    sigfn = get(s, "sigfn")
+    scenefn = get(s, "scenefn")
+    rhs = get(s, "rhs")
+    rows = ()
+    for k = 1 to count
+        for c in ctl
+            if get(c, "kind") == "impulse"
+                nm = get(c, "name")
+                left = has_key(SIM_IL, nm) ? get(SIM_IL, nm) : 0.0
+                SIM_U = set(SIM_U, nm, left > 0 ? get(SIM_IA, nm) : 0)
+                SIM_IL = set(SIM_IL, nm, left - dt)
+            end if
+        end for
+        r = ode45(rhs, [0, dt], SIM_LY, rtol = get(s, "rtol"), atol = get(s, "atol"), max_step = get(s, "max_step"))
+        SIM_LY = r.y[len(r.t) - 1, :]
+        SIM_T = SIM_T + dt
+        cells = ()
+        for v in sigfn(SIM_T, SIM_LY)
+            cells = append(cells, sprintf("%.6g", v))
+        end for
+        if type(scenefn) == "function"
+            for sh in scenefn(SIM_LY)
+                for q = 2 to len(sh) - 1
+                    cells = append(cells, sprintf("%.6g", sh[q]))
+                end for
+            end for
+        end if
+        rows = append(rows, "[" + join(cells, ",") + "]")
+    end for
+    return SIM_LB + "\"s\":[" + join(rows, ",") + "]" + SIM_RB
+end function
+
+function sim_serve(s, port, max_requests)
+    global SIM_U
+    sim_set_controls(s, ())
+    if type(get(s, "rhs")) != "function" or type(get(s, "sigfn")) != "function"
+        error("sim_serve: this simulation has no functions (it was loaded from a file) -- bind them with sim_attach first")
+    end if
+    live_page = sim_html(s, true)
+    listener = tcp_listen(port)
+    print("serving http://127.0.0.1:" + sprintf("%d", tcp_port(listener)) + "/ -- the Live tab is driven by this process; stop with Ctrl+C")
+    print("note: Qu listens on every network interface while this runs, so the page and /step are reachable from your network")
+    served = 0
+    while max_requests <= 0 or served < max_requests
+        conn = tcp_accept(listener)
+        req = tcp_recv(conn, max_bytes = 8192)
+        parts = split(split(req, "\r\n")[0], " ")
+        target = len(parts) > 1 ? parts[1] : "/"
+        halves = split(target, "?")
+        query = len(halves) > 1 ? halves[1] : ""
+        if halves[0] == "/step"
+            count = max(1, min(24, round(to_float(sim_qraw(query, "n") != "" ? sim_qraw(query, "n") : "1"))))
+            vals = ()
+            raw = sim_qraw(query, "c")
+            if raw != ""
+                for tok in split(raw, ",")
+                    vals = append(vals, to_float(tok))
+                end for
+            end if
+            imp = sim_qraw(query, "imp") != "" ? split(sim_qraw(query, "imp"), ":") : ()
+            body = sim_live_step(s, count, vals, sim_qraw(query, "reset") == "1", imp)
+            sim_http_reply(conn, "200 OK", "application/json", body)
+        elseif halves[0] == "/" or halves[0] == "/index.html"
+            sim_http_reply(conn, "200 OK", "text/html; charset=utf-8", live_page)
+        else
+            sim_http_reply(conn, "404 Not Found", "text/plain", "not found")
+        end if
+        served = served + 1
+    end while
+end function
