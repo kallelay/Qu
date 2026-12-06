@@ -42,6 +42,8 @@ pub const WRITERS: &[(&str, usize)] = &[
     ("append_text", 0),
     ("append_all", 0),
     ("write_atomic", 0),
+    ("archive", 0),
+    ("append_entry", 0),
     ("write_csv", 1),
     ("save", 0),
     ("save_all", 0),

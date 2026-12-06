@@ -7,6 +7,8 @@ description = "Qu tree-walking interpreter for the M2 runnable subset (scalars, 
 
 [dependencies]
 qu-syntax = { path = "../qu-syntax" }
+# zip/tar/7z and the five single-stream codecs, pure Rust; see that crate.
+qu-archive = { path = "../qu-archive" }
 # `gamma`/`lgamma`/`erf`/`erfc` (§ special functions, 2026-09-16, Ahmed's
 # direct go-ahead -- see BACKLOG.md/board2.txt): checked first for an
 # existing implementation anywhere in the dependency tree (grepped
@@ -311,3 +313,7 @@ llm = ["dep:qu-llm"]
 [dev-dependencies]
 # Interpreter tests for `import pdf` build tiny PDFs with the same library qu-pdf uses.
 lopdf = "0.47"
+# tests/archives.rs builds encrypted zips and deflate/gzip bombs with the
+# same libraries qu-archive reads them with.
+zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto"] }
+flate2 = "1"

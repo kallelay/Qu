@@ -105,6 +105,7 @@ rnn = rnn.<span class="f">fit</span>((seq1, seq2), [<span class="n">0</span>, <s
 <span class="f">print</span>(<span class="s">"simple_rnn_classifier predict rows: {rows(rnn.predict((seq1, seq2)))}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>simple_cnn predict rows: 2
+warning: elementwise matrix op: a plain vector of length 6 next to a 6x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
 simple_rnn_classifier predict rows: 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>simple_cnn(input_shape, n_classes, [seed=])</code> — <code>input_shape</code> is <code>[height, width]</code> (single-channel images only, matching <code>conv2d</code>'s own scope). Architecture: one <code>conv2d</code> (fixed 3x3 kernel, "valid" padding) -&gt; <code>relu</code> -&gt; <code>maxpool2d</code> (2x2, non-overlapping) -&gt; a fully-connected softmax-ready readout — per-class <code>sum(pooled .* w_c) + b_c</code>, the exact "dense layer without a stack primitive" trick the CNN acceptance test's own doc comment works out, generalized from that test's binary case to <code>n_classes</code> independent weight maps. Deliberately tiny (this is a from-scratch interpreter, not meant to rival a real deep CNN) — see <code>simple_cnn_init</code>'s own doc comment for the exact shape math and its error cases.</p>
@@ -120,7 +121,7 @@ simple_rnn_classifier predict rows: 2</pre></div></div><p class="fnfrom">from <a
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.24 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

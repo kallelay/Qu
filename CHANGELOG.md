@@ -12,9 +12,29 @@ changes are called out.
 
 ## [0.4.25]
 
+Archives and compressed files: zip, tar, 7z, gzip, bzip2, xz, zstd and brotli, read and written, with the safety checks built in.
+
 ### Fixed
 
 - **`fit(..., loss="cross_entropy")` with a plain label vector**: `mlp_classifier(2, [8], 2).fit(X, [0, 1, 1, 0], loss="cross_entropy")` silently trained against the wrong loss. The loss expects one-hot rows, and a length-`n` label vector was broadcast down the rows of the `n x n_classes` log-probabilities, so the loss sat at `ln(n_classes)` (0.6938 for two classes) and nothing was learned. `fit` now converts a vector (or `n x 1` column) of 0-based class indices to one-hot rows, using the last dense layer's width as `n_classes`; explicit one-hot rows work as before and give identical results. A label that is not an integer in `0 .. n_classes-1` is an error naming the range. The XOR example in the book now goes `0.7699 -> 0.6288`. (The matrix-vector `broadcast` warning is deliberately untouched; it is what exposed this.) (*Fixed in v0.4.25*)
+
+### Added
+
+- **`extract(archive, dest)`**, **`archive(path, sources)`**, **`list_archive(path)`**, **`read_entry(archive, member)`**, **`append_entry(archive, sources)`** and **`verify_archive(path)`**. One verb family over every format; the format is taken from the file's first bytes, then its extension, then `format=`. `list_archive` returns a table (`name`, `kind`, `size`, `csize`, `mtime`, `crc`, `attrs`, `raw_name`, `method`, `encrypted`); `extract`, `archive` and `append_entry` return one row per member (`member`, `dest`, `status`, `reason`, `size`) so the REPL shows what happened. (*Added in v0.4.25*)
+- **`gzip`/`gunzip`, `compress_bytes(x, format)`/`decompress_bytes(x)`** for text, byte vectors and files (`file=`, `out=`), in gzip, bzip2, xz, zstd and brotli. (*Added in v0.4.25*)
+- **`archive_defaults(...)`**: set `level`, `max_uncompressed_bytes`, `max_members`, `max_ratio`, `overwrite`, `preserve_times`, `preserve_perms`, `allow_symlinks` or `encoding` once per script; `archive_defaults()` shows them, `reset=true` clears them. (*Added in v0.4.25*)
+- **Transparent reading.** `read_all_text`, `read_csv`, `load` and `read_mat` accept `data.csv.gz` (also `.zst`, `.xz`, `.bz2`, `.br`; exactly one suffix is stripped) and `zip://archive.zip!/inner/data.csv`. A name that lies about its codec is read by its bytes and warned about; `.tar.gz` is an archive and says which function to use. (*Added in v0.4.25*)
+- **Options**: `format=`, `level=`, `password=` (read zip ZipCrypto/AES and 7z; explicit argument only), `filter=`/`only=` (a name pattern, a list of them, or a function `(name) := ...`), `overwrite=`, `dry_run=`, `preserve_times=`, `preserve_perms=`, `allow_symlinks=`, `encoding=`, `max_uncompressed_bytes=` (default 1 GiB), `max_members=` (default 10000), `max_ratio=`, `progress=` (a function `(done, total, member, status)`), `base=`, `data=` (in-memory members). (*Added in v0.4.25*)
+
+### Safety
+
+- Member names that would leave the destination (`..`, absolute paths, drive letters, UNC paths, backslash variants) refuse the whole archive; there is no option to override this. Duplicate paths (`a` and `./a`), a bad CRC, a truncated archive, an encrypted member without a password (and, separately, a wrong password) and an unsupported compression method are errors that name the member and the remedy; an unsupported method is never passed through undecoded.
+- Decompression bombs stop mid-stream when the cumulative count passes `max_uncompressed_bytes`; the partial member is removed.
+- Nothing is overwritten silently (`overwrite=false` skips and reports); device nodes and FIFOs in a tar are never created; symbolic links are skipped unless `allow_symlinks=true`, and one that points outside the destination is skipped with a warning.
+
+### Build
+
+- New crate `qu-archive` (pure Rust: `zip`, `tar`, `flate2`, `bzip2` with `libbz2-rs-sys`, `lzma-rust2`, `ruzstd`, `brotli`, `sevenz-rust2`), so the Windows build stays self-contained. Writing zstd uses one speed (about `zstd -1`).
 
 ## [0.4.24]
 

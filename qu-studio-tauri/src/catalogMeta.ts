@@ -135,6 +135,7 @@ const META: Record<string, Meta> = {
 
   qu_format_conversion: { title: 'JSON / CSV / XML', category: 'Data & I/O' },
   qu_file_extensions: { title: 'File formats', category: 'Data & I/O' },
+  qu_archives: { title: 'Zip, tar, 7z and compressed files', category: 'Data & I/O' },
   qu_http_get: { title: 'HTTP requests', category: 'Data & I/O' },
   qu_streamfile_streamurl: { title: 'Streaming files & URLs', category: 'Data & I/O' },
   qu_tcp_echo: { title: 'TCP echo server', category: 'Data & I/O' },

@@ -117,8 +117,7 @@ preds = mc.<span class="f">predict</span>(Xxor)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>layer count: 3
 sequential + dropout_layer: loss 3.0224 -&gt; 0.5
-warning: elementwise matrix op: a plain vector of length 4 next to a 4x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
-mlp_classifier: loss 0.7146 -&gt; 0.6938
+mlp_classifier: loss 0.7699 -&gt; 0.6288
 mlp_classifier raw logits shape: 4 x 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>sequential(layers, [seed=])</code> — takes a <code>List</code> of layer specs (from <code>dense_layer</code>/<code>dropout_layer</code>) and returns an initialized <code>Value::Model</code> (<code>kind="sequential"</code>): a <code>"layers"</code> field (the spec list, unchanged) and a <code>"params"</code> field (a parallel <code>List</code> of per-layer weight <code>Record</code>s — <code>{w, b}</code> for <code>"dense"</code>, an empty <code>Record</code> for <code>"dropout"</code>). Weights are scaled-random-normal (<code>random_matrix</code>, <code>gru_init</code>'s own initializer): He (<code>sqrt(2/in_dim)</code>) when the layer's activation is <code>"relu"</code>, Xavier-ish (<code>sqrt(1/in_dim)</code>) otherwise — biases start at zero, the standard convention. Like <code>randn</code>, an explicit <code>seed=</code> reseeds the persistent RNG first so init is reproducible.</p>
@@ -134,7 +133,7 @@ mlp_classifier raw logits shape: 4 x 2</pre></div></div><p class="fnfrom">from <
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.24 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -200,3 +200,79 @@ impl Default for OpenOptions {
         Self::new()
     }
 }
+
+// ---------------------------------------------------------------------
+// Transparent reading (v0.4.25): `read_all_text`, `read_csv`, `load` and
+// `read_mat` read a compressed file or an archive member as if it were
+// the plain file.
+//
+//   x.csv.gz  x.csv.zst  x.csv.xz  x.csv.bz2  x.csv.br
+//       exactly ONE compression suffix is stripped and decoded;
+//   zip://a.zip!/inner/data.csv
+//       one member of a zip (or any archive `list_archive` understands).
+//
+// `x.tar.gz` is an archive, not a compressed file, and is refused here
+// with the name of the function that unpacks it. The decompressed size is
+// capped at 1 GiB; for more, `gunzip(file=..., max_uncompressed_bytes=...)`
+// first.
+// ---------------------------------------------------------------------
+
+fn invalid(msg: String) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, msg)
+}
+
+/// Like [`read`], but understands compressed suffixes and `zip://` paths.
+pub fn read_auto(p: impl AsRef<Path>) -> io::Result<Vec<u8>> {
+    let p = p.as_ref();
+    let s = match p.to_str() {
+        Some(s) => s,
+        None => return read(p),
+    };
+    if let Some(rest) = s.strip_prefix("zip://") {
+        let Some((archive, member)) = rest.split_once("!/") else {
+            return Err(invalid(format!(
+                "`{s}` is not a member path; write it as zip://archive.zip!/folder/member.csv (the `!/` separates the archive from the member)"
+            )));
+        };
+        let ap = path(archive);
+        let mut ar = qu_archive::Archive::open(&ap, archive, qu_archive::ReadOpts::default()).map_err(invalid)?;
+        let (_, bytes) = ar.read_member(Some(member)).map_err(invalid)?;
+        return Ok(bytes);
+    }
+    let lower = s.to_ascii_lowercase();
+    let Some(ext_codec) = qu_archive::codec_of_ext(&lower) else { return read(p) };
+    if lower.ends_with(".tar.gz") || lower.ends_with(".tar.bz2") || lower.ends_with(".tar.xz") || lower.ends_with(".tar.zst") || lower.ends_with(".tar.br") {
+        return Err(invalid(format!(
+            "`{s}` is a compressed tar ARCHIVE, not one compressed file; look inside with list_archive(\"{s}\"), read one member with read_entry(\"{s}\", \"name\", as=\"text\"), or unpack it with extract(\"{s}\", \"out/\")"
+        )));
+    }
+    let raw = read(p)?;
+    let codec = match qu_archive::Codec::from_magic(&raw) {
+        Some(m) => {
+            if m != ext_codec {
+                eprintln!(
+                    "warning: {} contains a {} stream, read as {}",
+                    p.file_name().and_then(|n| n.to_str()).unwrap_or(s),
+                    m.long_name(),
+                    m.name()
+                );
+            }
+            m
+        }
+        None if ext_codec == qu_archive::Codec::Brotli => ext_codec,
+        None => {
+            return Err(invalid(format!(
+                "`{s}` ends in .{} but its bytes are not a compressed stream (it may be plain text with a wrong name, or damaged); \
+                 rename it, or read it with a name that does not end in a compression suffix",
+                ext_codec.ext()
+            )))
+        }
+    };
+    qu_archive::codec::decompress_bytes(codec, &raw, 1 << 30).map_err(invalid)
+}
+
+/// Like [`read_to_string`], through [`read_auto`].
+pub fn read_to_string_auto(p: impl AsRef<Path>) -> io::Result<String> {
+    let b = read_auto(p)?;
+    String::from_utf8(b).map_err(|e| invalid(format!("stream did not contain valid UTF-8 (first bad byte at offset {})", e.utf8_error().valid_up_to())))
+}

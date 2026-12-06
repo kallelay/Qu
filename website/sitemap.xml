@@ -172,6 +172,7 @@
   <url><loc>https://qu.kallelay.com/fn/any.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/append.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/append_all.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/append_entry.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/append_text.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/apply.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/apply_calibration.html</loc></url>
@@ -182,6 +183,8 @@
   <url><loc>https://qu.kallelay.com/fn/apropos.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ar_model.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/arc.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/archive.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/archive_defaults.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/area.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/arg.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/argmax.html</loc></url>
@@ -336,6 +339,7 @@
   <url><loc>https://qu.kallelay.com/fn/compile.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/complex.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/compose.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/compress_bytes.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cond.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/conformal.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/confusion_matrix.html</loc></url>
@@ -402,6 +406,7 @@
   <url><loc>https://qu.kallelay.com/fn/decode_i2c.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/decode_spi.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/decode_uart.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/decompress_bytes.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/deconv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/dedent.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/delay.html</loc></url>
@@ -556,6 +561,7 @@
   <url><loc>https://qu.kallelay.com/fn/exprnd.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/expstat.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/extend.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/extract.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/eye.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/f1.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/factor.html</loc></url>
@@ -672,6 +678,8 @@
   <url><loc>https://qu.kallelay.com/fn/gru_cell.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/gru_forward.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/gru_init.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/gunzip.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/gzip.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/h5info.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/h5read.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hamming.html</loc></url>
@@ -873,6 +881,7 @@
   <url><loc>https://qu.kallelay.com/fn/linked_list.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/linprog.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/linspace.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/list_archive.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/list_dir.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/list_files.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/listdir.html</loc></url>
@@ -1297,6 +1306,7 @@
   <url><loc>https://qu.kallelay.com/fn/read_chars.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_csv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_double.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/read_entry.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_float.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_input.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_int.html</loc></url>
@@ -1666,6 +1676,7 @@
   <url><loc>https://qu.kallelay.com/fn/vander.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/vanicek.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/var.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/verify_archive.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/verify_signal.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/violin.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/viterbi.html</loc></url>

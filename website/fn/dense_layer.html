@@ -118,8 +118,7 @@ preds = mc.<span class="f">predict</span>(Xxor)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>layer count: 3
 sequential + dropout_layer: loss 3.0224 -&gt; 0.5
-warning: elementwise matrix op: a plain vector of length 4 next to a 4x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
-mlp_classifier: loss 0.7146 -&gt; 0.6938
+mlp_classifier: loss 0.7699 -&gt; 0.6288
 mlp_classifier raw logits shape: 4 x 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>dense_layer(in_dim, out_dim, [activation="relu"|"none"])</code> — an UNINITIALIZED layer spec (no weights yet; <code>sequential(...)</code> does the actual init). <code>activation</code> defaults to <code>"none"</code> (a bare affine layer, e.g. a regression readout). Pipe-chain accumulation (2026-08-26): <code>dense_layer(2,8, activation="relu") |&gt; dense_layer(8,1) |&gt; sequential(seed=1)</code> needs zero new grammar because <code>eval_pipe</code> already inserts the piped-in value as arg0 (see its own doc comment) — so a SECOND <code>dense_layer</code> in a chain sees its predecessor's spec (or the growing chain so far) sitting in <code>arg_all(&amp;args)[0]</code>, with its own real <code>(in_dim, out_dim)</code> shifted right to <code>arg_all(&amp;args)[1]</code>/ <code>arg_all(&amp;args)[2]</code>. Detected by shape, not position: <code>arg_all(&amp;args)[0]</code> is either a bare layer-spec <code>Value::Record</code> (<code>kind="dense"| "dropout"</code>, from a single prior <code>dense_layer</code>/<code>dropout_layer</code> call) or a <code>Value::List</code> of them (a chain already 2+ long) — a shape a real <code>in_dim</code> (always numeric) can never take, so this can't misfire on the ordinary <code>dense_layer(2, 8)</code> direct-call form. Accumulation rule: always fold into and return a flat <code>Value::List</code> (never nest lists-of-lists) — a lone prior Record becomes a 2-element list, an existing list gets the new spec appended. <code>sequential(...)</code> separately accepts EITHER a <code>List</code> (the &gt;=2-layer case) or a lone <code>Record</code> (the never-piped <code>sequential(dense_layer(...))</code> one-layer case this rule never needs to produce) — see that arm's own doc comment.</p>
@@ -135,7 +134,7 @@ mlp_classifier raw logits shape: 4 x 2</pre></div></div><p class="fnfrom">from <
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.24 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

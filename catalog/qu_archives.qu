@@ -1,0 +1,59 @@
+# qu_archives.qu -- zip, tar, 7z and compressed files in a handful of lines.
+#
+# Every call that changes the disk returns a table of what it did, and the
+# safety checks (zip-slip, bombs, never overwriting silently) are on by
+# default. The work happens in a fresh temp folder, so a run leaves nothing
+# in the repository.
+
+base = tmp_file() + "_dir"
+mkdir(base)
+
+#%% Build an archive from in-memory text (no files needed)
+names = ["readme.txt", "data/run1.csv", "data/run2.csv"]
+bodies = ["Three runs of a sensor.", "t,v\n0,1.0\n1,1.5\n", "t,v\n0,2.0\n1,2.5\n"]
+made = archive(base + "/runs.zip", data=dict(names, bodies))
+print(made)
+
+#%% Look inside without unpacking
+print(list_archive(base + "/runs.zip"))
+
+#%% Read one member straight out of the archive
+print(read_entry(base + "/runs.zip", "readme.txt", as="text"))
+
+#%% A zip:// path reads like any file, so read_csv needs no extra step
+t = read_csv("zip://" + base + "/runs.zip!/data/run2.csv")
+print("run2 mean v = {mean(t.v)}")
+
+#%% Unpack only the CSV files; a function value decides
+only_csv = (name) := ends_with(name, ".csv")
+plan = extract(base + "/runs.zip", base + "/out", filter=only_csv, dry_run=true)
+print(plan)
+done = extract(base + "/runs.zip", base + "/out", filter=only_csv)
+print(done)
+
+#%% Nothing is overwritten silently: a second run skips and says why
+again = extract(base + "/runs.zip", base + "/out", filter=only_csv)
+print(again)
+
+#%% The same files as a compressed tar, then one compressed file
+archive(base + "/runs.tar.gz", base + "/out/data")
+print(list_archive(base + "/runs.tar.gz").name)
+gzip(file=base + "/out/data/run1.csv")
+print(read_csv(base + "/out/data/run1.csv.gz"))
+
+#%% Compression in memory, any of gzip, bzip2, xz, zstd, brotli
+text = "the quick brown fox " * 200
+for fmt in ["gzip", "bzip2", "xz", "zstd", "brotli"]
+    packed = compress_bytes(text, fmt)
+    back = decompress_bytes(packed, fmt, as="text")
+    print("{fmt}: {len(text)} -> {len(packed)} bytes, round trip ok: {back == text}")
+end for
+
+#%% A byte budget stops a runaway archive before it fills the disk
+# max_uncompressed_bytes (default 1 GiB) is checked against the declared total
+# first and again, cumulatively, while the data streams out.
+try
+    extract(base + "/runs.zip", base + "/out2", max_uncompressed_bytes=10)
+catch err
+    print("refused: {err.message}")
+end

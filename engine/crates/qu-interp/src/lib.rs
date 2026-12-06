@@ -219,6 +219,7 @@ pub mod text_ops;
 pub mod file_meta_ops;
 pub mod fs_ops;
 pub mod file_history;
+pub mod archive_ops;
 pub mod json_ops;
 pub mod path_ops;
 pub mod qfs;
@@ -4652,6 +4653,8 @@ pub struct Interp {
     /// `file_versioning(true)` / `QU_FILE_HISTORY=1`: keep a version of
     /// every file a builtin is about to overwrite -- see `file_history.rs`.
     file_history: bool,
+    /// `archive_defaults(...)`: per-script defaults for the archive builtins.
+    pub(crate) archive_defaults: archive_ops::Defaults,
     /// Deprecated builtin names already warned about in this run, so a
     /// call inside a loop warns once rather than ten thousand times and
     /// buries the output it is trying to draw attention to.
@@ -6725,6 +6728,7 @@ impl Interp {
             sandboxed: false,
             dry_run: false,
             file_history: file_history::enabled_from_env(),
+            archive_defaults: archive_ops::Defaults::default(),
             profiling: false,
             profile_stats: HashMap::new(),
             source: String::new(),
@@ -38441,7 +38445,7 @@ self.eval_grad(loss, wrt)
             // why there's no implicit per-field decimal auto-detection.
             "read_csv" => {
                 let path = text_arg(&args, 0)?;
-                let text = crate::qfs::read_to_string(&path).map_err(|err| EvalError {
+                let text = crate::qfs::read_to_string_auto(&path).map_err(|err| EvalError {
                     msg: format!("read_csv: could not read `{path}`: {err}"),
                 })?;
                 let headers = style_entry(&style, "headers")
@@ -38480,7 +38484,7 @@ self.eval_grad(loss, wrt)
             // the port depend on the language it is supposed to replace.
             "read_mat" => {
                 let path = text_arg(&args, 0)?;
-                let bytes = crate::qfs::read(&path).map_err(|err| EvalError {
+                let bytes = crate::qfs::read_auto(&path).map_err(|err| EvalError {
                     msg: format!("read_mat: could not read `{path}`: {err}"),
                 })?;
                 // v7.3 files are HDF5 containers: read them through the
@@ -43379,7 +43383,7 @@ self.eval_grad(loss, wrt)
             // `load` has).
             "load" => {
                 let path = text_arg(&args, 0)?;
-                let text = crate::qfs::read_to_string(&path)
+                let text = crate::qfs::read_to_string_auto(&path)
                     .map_err(|err| EvalError { msg: format!("load: couldn't read `{path}`: {err}") })?;
                 let json: serde_json::Value = serde_json::from_str(&text)
                     .map_err(|err| EvalError { msg: format!("load: `{path}` isn't valid JSON: {err}") })?;
@@ -43852,6 +43856,9 @@ self.eval_grad(loss, wrt)
             // that module's own doc comment for why it re-parses the raw
             // JSON rather than reusing parse_json's content-shape inference.
             "json_get" | "json_set" | "json_delete" => json_ops::call(f, arg_all(&args), &style),
+
+            // § archives and compressed files (v0.4.25, `archive_ops.rs`).
+            n if archive_ops::NAMES.contains(&n) => archive_ops::call(self, f, arg_all(&args), &style),
 
             // § bytes, encodings and binary layout (2026-09-16). One arm for
             // the whole module, same reasoning as the fs_ops arm above.
@@ -44397,7 +44404,7 @@ fn is_file_writer(f: &str) -> bool {
         || matches!(
             f,
             "write_npy" | "write_npz" | "touch" | "remove_dir" | "restore_version" | "mkdir"
-                | "write_array" | "bytes_write" | "trace_save"
+                | "write_array" | "bytes_write" | "trace_save" | "extract"
         )
 }
 
@@ -48241,8 +48248,8 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "adc", "add", "add_edge", "add_marker", "add_node", "add_noise", "add_region",
     "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
     "after_last", "agglomerative", "algorigram", "all", "allpass", "and", "angle", "animate", "annotate", "any",
-    "append", "append_all", "append_text", "apply", "apply_calibration", "apply_calibration_curve",
-    "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "area", "arg",
+    "append", "append_all", "append_entry", "append_text", "apply", "apply_calibration", "apply_calibration_curve",
+    "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "archive", "archive_defaults", "area", "arg",
     "argmax", "argmean", "argmedian", "argmin", "argquantile", "argsort", "argv", "arima", "arrow",
     "arrowtext", "as_text", "asc", "asin", "asinh", "astar_mrmr", "at", "atan", "atan2", "atanh",
     "available", "avgpool2d", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
@@ -48259,7 +48266,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
     "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
-    "coherence", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "cond",
+    "coherence", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
     "conv2d", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
@@ -48267,7 +48274,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
     "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
     "daily_profile", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
-    "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "deconv", "dedent", "delay",
+    "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "decompress_bytes", "deconv", "dedent", "delay",
     "delta_e", "denoise", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
     "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
@@ -48281,7 +48288,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "estimate", "estimate_complexity", "estimate_frequency", "evaluate", "exec", "exists", "exit", "exp", "exp2",
     "expcdf", "expfit", "expint", "expinv", "explain", "explore", "expm", "expm1", "exponential",
     "exppdf",
-    "exprnd", "expstat", "extend", "eye", "f1", "factor", "factorial", "fall_time", "falling_edges",
+    "exprnd", "expstat", "extend", "extract", "eye", "f1", "factor", "factorial", "fall_time", "falling_edges",
     "fcdf", "fft", "fftc", "fftr", "fftshift", "fifo", "figure", "figure_background", "figure_size",
     "file_exists", "file_history", "file_info", "file_size", "file_versioning", "fill_between",
     "fill_missing", "fillna", "filter", "filter_ba", "filter_from_sos", "filter_from_tf", "filter_from_zpk",
@@ -48297,7 +48304,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "geopdf", "geornd", "geostat", "gerischer", "get", "get_bit", "getenv", "glob", "gmm_model",
     "goertzel", "goertzel_freq", "gpu_matmul", "gpu_probe_info", "grad", "gradient",
     "gradient_boosting_model", "graph", "grayscale", "grep", "grid", "grid_search", "gridworld_env",
-    "group_by_agg", "group_delay", "groupbar", "gru_cell", "gru_forward", "gru_init", "h5info",
+    "group_by_agg", "group_delay", "groupbar", "gru_cell", "gru_forward", "gru_init", "gunzip", "gzip", "h5info",
     "h5read", "hamming", "hamming74_decode", "hamming74_encode", "hampel", "hankel", "hann",
     "has_edge", "has_key", "havriliak_negami", "head", "heatmap", "help", "hessian", "hex2dec",
     "hex_decode", "hex_encode", "hexbin", "hexdump", "high_time", "hilb", "hilbert", "hist", "histeq",
@@ -48321,7 +48328,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "lfilter",
     "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
     "line_range", "line_set", "linearize", "lines", "linked_list", "linprog",
-    "linspace", "list_dir", "list_files",
+    "linspace", "list_archive", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
     "load_model", "load_sim", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
@@ -48365,7 +48372,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "queue", "quick_mlp", "r2", "raincloud", "rand", "randi", "randn", "random_forest_model",
     "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
-    "read_bytes", "read_char", "read_chars", "read_csv", "read_double", "read_float", "read_input",
+    "read_bytes", "read_char", "read_chars", "read_csv", "read_double", "read_entry", "read_float", "read_input",
     "read_int", "read_int16", "read_int32", "read_int64", "read_line", "read_mat", "read_npy",
     "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64",
     "read_until", "read_values", "read_version", "real", "recall", "rect", "rectangle", "reduce",
@@ -48412,7 +48419,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
     "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "upper", "upsample", "val",
-    "value_and_grad", "values", "vander", "vanicek", "var", "verify_signal", "violin", "viterbi",
+    "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
     "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",

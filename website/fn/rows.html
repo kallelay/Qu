@@ -115,6 +115,7 @@ rnn = rnn.<span class="f">fit</span>((seq1, seq2), [<span class="n">0</span>, <s
 <span class="f">print</span>(<span class="s">"simple_rnn_classifier predict rows: {rows(rnn.predict((seq1, seq2)))}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>simple_cnn predict rows: 2
+warning: elementwise matrix op: a plain vector of length 6 next to a 6x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
 simple_rnn_classifier predict rows: 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>seq = <span class="f">sequential_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.2</span>)
 <span class="f">print</span>(<span class="s">"sequential_split train rows: {rows(seq.X_train)}"</span>)
@@ -261,7 +262,7 @@ train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.24 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

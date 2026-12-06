@@ -199,7 +199,8 @@ xs = <span class="n">0</span> <span class="k">to</span> <span class="n">9</span>
 out = xs |&gt; <span class="f">pmap</span>(<span class="s">"extract"</span>)            <span class="c"># same as pmap(xs, "extract")</span>
 <span class="f">print</span>(out)                             <span class="c"># [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>[0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>warning: function `extract` replaces the builtin `extract`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning extract` before it if the override is deliberate
+[0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</pre></div></div>
 <p><code>mutex</code> is for the rarer case where parallel workers genuinely need to share one piece of mutable state rather than working on independent data — a running total, a shared cache, an accumulated log — safely, without the lost-update races that reading-then-writing an ordinary shared value from multiple threads would cause. The example runs 100 loop iterations in parallel, each incrementing a shared counter through the atomic <code>mutex_add</code>, and confirms afterward that all 100 increments were actually counted with none lost to a race:</p>
 <div class="example hasout"><pre class="hl"><code>counter = <span class="f">mutex</span>(<span class="n">0</span>)
 parallel <span class="k">for</span> i <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> <span class="n">100</span>
@@ -475,7 +476,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.24 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

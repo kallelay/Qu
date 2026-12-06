@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1404 builtins, 1327 described.** The rest are
+**1415 builtins, 1338 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -57,6 +57,7 @@ program, and a misspelled call suggests the nearest match.
 | [`any`](../fn/any.html) | With ONE argument, `any(mask)` / `all(mask)` take a boolean mask or numeric `Vec`/`Mat` and return whether any / every element is true (non-zero) — `any(x > 3)`; an empty mask is `false`.. | [Collections & strings](collections-strings.md) |
 | [`append`](../fn/append.html) | Returns a NEW `Vec`/`List` with `value` added at the end | [Collections & strings](collections-strings.md) |
 | [`append_all`](../fn/append_all.html) | Appends `s` to the end of the file at `path`, creating it if absent | [Collections & strings](collections-strings.md) |
+| [`append_entry`](../fn/append_entry.html) | Adds members to an existing zip or tar-family archive, same `sources`/`data=` as `archive` | [File I/O](file-io.md) |
 | [`append_text`](../fn/append_text.html) | Appends `s` to the end of the file at `path`, creating it if absent | [Collections & strings](collections-strings.md) |
 | [`apply`](../fn/apply.html) | Returns the SAME container type and shape as `x` (a `Signal(xs, fs)` comes back as a new `Signal` at the same `fs`, a vector/matrix keeps its own shape, a bare number/boolean applies the.. | [Signal processing](signal-processing.md) |
 | [`apply_calibration`](../fn/apply_calibration.html) | Added in v0.2.4. The general linear calibration `physical = slope*raw + offset` that the two `calibrate` forms are specific instances of | [Signal processing](signal-processing.md) |
@@ -66,6 +67,8 @@ program, and a misspelled call suggests the nearest match.
 | [`apropos`](../fn/apropos.html) | Returns a `List` of strings: every builtin name containing that substring, in engine-registration order | [REPL & diagnostics](repl-diagnostics.md) |
 | [`ar_model`](../fn/ar_model.html) | Fits an autoregressive AR(`p`) model by Yule-Walker to a length-`N` numeric vector `x`, using the integer lag order `order` (this is `p`) | [Statistics & ML](statistics-ml.md) |
 | [`arc`](../fn/arc.html) | Draws part of a circle, as an open stroke | [Plotting](plotting.md) |
+| [`archive`](../fn/archive.html) | Creates an archive at `path`; the format comes from its ending (`.zip`, `.7z`, `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`) or `format=` | [File I/O](file-io.md) |
+| [`archive_defaults`](../fn/archive_defaults.html) | Sets defaults for every archive call that follows in this script; a per-call option still wins | [File I/O](file-io.md) |
 | [`area`](../fn/area.html) | Filled area under the curve `(x, y)` (equal-length numeric Vecs) down to `y=0`; the zero-baseline special case of `fill_between` | [Plotting](plotting.md) |
 | [`arg`](../fn/arg.html) | Complex argument — the angle from the positive real axis, in radians (`atan2(im, re)`) — on a `Complex`/`CVec`/`CMat`; on a signed real scalar or real `Vec`/`Mat` it degrades to `0` for a.. | [Core maths](core-math.md) |
 | [`argmax`](../fn/argmax.html) | 0-based index of the first-occurring minimum/maximum element of `x` (a scalar, `Vec`, or `Mat`/`Signal`, flattened) | [Core maths](core-math.md) |
@@ -214,6 +217,7 @@ program, and a misspelled call suggests the nearest match.
 | [`compile`](../fn/compile.html) | Attaches an optimizer Record (from `sgd`/`adam`/etc., default `adam()`) and a loss name string (`"mse"` or `"cross_entropy"`, default `"mse"`) to an `input(n) \|> dense(...) \|> ...`.. | [Statistics & ML](statistics-ml.md) |
 | [`complex`](../fn/complex.html) | Returns a `Complex`. `3 + 4j` is the literal form; this is for computed components | [Collections & strings](collections-strings.md) |
 | [`compose`](../fn/compose.html) | Returns a function value applying the LAST function first, as in maths: `compose(f, g)(x)` is `f(g(x))` | [Collections & strings](collections-strings.md) |
+| [`compress_bytes`](../fn/compress_bytes.html) | The same for all five codecs: `"gzip"`, `"bzip2"`, `"xz"`, `"zstd"`, `"brotli"` (short names `gz`, `bz2`, `zst`, `br` work) | [File I/O](file-io.md) |
 | [`cond`](../fn/cond.html) | The 2-norm condition number of `A` (an `r×c` `Mat` or `CMat`) — the ratio of its largest to smallest singular value | [Core maths](core-math.md) |
 | [`confusion_matrix`](../fn/confusion_matrix.html) | Draws a confusion-matrix heatmap comparing a length-`N` vector of true labels `actual` against a length-`N` vector of predicted labels `predicted`, over an optional integer `n_classes`.. | [Statistics & ML](statistics-ml.md) |
 | [`conj`](../fn/conj.html) | Complex conjugate (negates the imaginary part); passes a real `x` through unchanged | [Core maths](core-math.md) |
@@ -282,6 +286,7 @@ program, and a misspelled call suggests the nearest match.
 | [`decode_i2c`](../fn/decode_i2c.html) | Added in v0.3.0. `scl`, `sda`: two `Digital` values from `to_digital`, clock first, data second — I2C framing is defined by SDA moving while SCL is held high, so neither wire decodes alone.. | [Signal processing](signal-processing.md) |
 | [`decode_spi`](../fn/decode_spi.html) | Decodes clocked SPI traffic into bytes, sampling each data line at whichever clock edge CPOL and CPHA select | [Signal processing](signal-processing.md) |
 | [`decode_uart`](../fn/decode_uart.html) | Decodes asynchronous serial frames into bytes at a stated bit rate | [Signal processing](signal-processing.md) |
+| [`decompress_bytes`](../fn/decompress_bytes.html) | The same for all five codecs: `"gzip"`, `"bzip2"`, `"xz"`, `"zstd"`, `"brotli"` (short names `gz`, `bz2`, `zst`, `br` work) | [File I/O](file-io.md) |
 | [`deconv`](../fn/deconv.html) | Polynomial long division of the real coefficient `Vec` `b` by `a` (highest power first, the inverse of `conv`): returns the record `{q, r}` with `conv(a, q) + r == b` | [Statistics & ML](statistics-ml.md) |
 | [`delay`](../fn/delay.html) | Returns the SAME length as `x`, shifted later by `n` with the vacated head zero-filled and whatever runs off the end dropped | [Signal processing](signal-processing.md) |
 | [`delta_e`](../fn/delta_e.html) | Compares colours `a` and `b` (each any accepted colour string) in CIE76 Lab space and returns a single number: the perceptual distance | [Plotting](plotting.md) |
@@ -380,6 +385,7 @@ program, and a misspelled call suggests the nearest match.
 | [`exprnd`](../fn/exprnd.html) | Random draws from the exponential distribution | [Statistics & ML](statistics-ml.md) |
 | [`expstat`](../fn/expstat.html) | Mean and variance of the exponential distribution with these parameters, as a result with fields `.mean` and `.var` | [Statistics & ML](statistics-ml.md) |
 | [`extend`](../fn/extend.html) | Returns a NEW `List` holding `list`'s elements followed by `other`'s: it CONCATENATES, where `append(list, other)` NESTS `other` as one element (so `append(["a"], ["b","c"])` has length 2.. | [Collections & strings](collections-strings.md) |
+| [`extract`](../fn/extract.html) | Unpacks `archive` (zip, tar, tar.gz/bz2/xz/zst/br, 7z, or a single `.gz`/`.bz2`/`.xz`/`.zst`/`.br` file) under the folder `dest`, which is always given (it never unpacks into the current.. | [File I/O](file-io.md) |
 | [`eye`](../fn/eye.html) | The `n×n` identity matrix (ones on the diagonal, zeros elsewhere) | [Core maths](core-math.md) |
 
 ## F
@@ -503,6 +509,8 @@ program, and a misspelled call suggests the nearest match.
 | [`gru_cell`](../fn/gru_cell.html) | One GRU timestep: `x_t` (length-`input_size` input vector), `h_prev` (length-`hidden_size` previous hidden state), `weights` (a Record with the nine gate fields `gru_init` produces) | [Statistics & ML](statistics-ml.md) |
 | [`gru_forward`](../fn/gru_forward.html) | Unrolls `gru_cell` over a whole sequence: `x_sequence` an `(input_size, seq_len)` matrix, `h0` a length-`hidden_size` initial hidden state, `weights` the same Record `gru_cell` takes | [Statistics & ML](statistics-ml.md) |
 | [`gru_init`](../fn/gru_init.html) | Builds fresh GRU weights for an input of size `input_size` (integer) and a hidden state of size `hidden_size` (integer): Xavier-scaled weight matrices and zero biases for the update, reset.. | [Statistics & ML](statistics-ml.md) |
+| [`gunzip`](../fn/gunzip.html) | Returns the compressed (or decompressed) bytes as a byte vector; `gunzip(..., as="text")` returns a string | [File I/O](file-io.md) |
+| [`gzip`](../fn/gzip.html) | Returns the compressed (or decompressed) bytes as a byte vector; `gunzip(..., as="text")` returns a string | [File I/O](file-io.md) |
 
 ## H
 
@@ -688,6 +696,7 @@ program, and a misspelled call suggests the nearest match.
 | [`linked_list`](../fn/linked_list.html) | Returns a `linked_list` handle: a new, empty double-ended list | [Collections & strings](collections-strings.md) |
 | [`linprog`](../fn/linprog.html) | Linear programming: minimises `c'x` subject to `A x <= b`, `Aeq x = beq` and `lb <= x <= ub` | [Signal processing](signal-processing.md) |
 | [`linspace`](../fn/linspace.html) | Returns a length-`n` real vector, `n` linearly spaced points from `a` to `b` inclusive — the standard companion for building a time or frequency axis to plot alongside a.. | [Signal processing](signal-processing.md) |
+| [`list_archive`](../fn/list_archive.html) | Lists the members without unpacking | [File I/O](file-io.md) |
 | [`list_dir`](../fn/list_dir.html) | The bare names inside `path` (a `Str`), sorted — `"a.qu"`, not `"tools/a.qu"` | [File I/O](file-io.md) |
 | [`list_files`](../fn/list_files.html) | Every file matching a whole-path wildcard, as full paths, sorted — never a directory, which is what makes the content and size filters mean something on every entry | [File I/O](file-io.md) |
 | [`listdir`](../fn/listdir.html) | The bare names inside `path` (a `Str`), sorted — `"a.qu"`, not `"tools/a.qu"` | [File I/O](file-io.md) |
@@ -1031,6 +1040,7 @@ program, and a misspelled call suggests the nearest match.
 | [`read_chars`](../fn/read_chars.html) | Reads exactly `n` (number, count of Unicode characters, UTF-8 aware) characters from `f` (file handle, opened readable) | [File I/O](file-io.md) |
 | [`read_csv`](../fn/read_csv.html) | Reads a CSV file into a `Table` | [File I/O](file-io.md) |
 | [`read_double`](../fn/read_double.html) | Reads a 64-bit IEEE-754 float from `f` (file handle, opened readable) | [File I/O](file-io.md) |
+| [`read_entry`](../fn/read_entry.html) | Reads one member without unpacking anything | [File I/O](file-io.md) |
 | [`read_float`](../fn/read_float.html) | Reads a 32-bit IEEE-754 float from `f` (file handle, opened readable) | [File I/O](file-io.md) |
 | [`read_input`](../fn/read_input.html) | Reads one line of interactive input, returned as a string with its trailing newline stripped | [File I/O](file-io.md) |
 | [`read_int`](../fn/read_int.html) | The width-as-a-value counterpart of the fixed-width family above: reads `bytes` (a number, `1`/`2`/`4`/`8` only) from `f` (file handle, opened readable) and decodes them as an integer, with.. | [File I/O](file-io.md) |
@@ -1375,6 +1385,7 @@ program, and a misspelled call suggests the nearest match.
 | [`vander`](../fn/vander.html) | Vandermonde matrix: row `i` is `[v[i]^(n-1), ..., v[i], 1]`, a `length(v)×n` `Mat` (`n` defaults to `length(v)`; `0^0` is `1`) | [Core maths](core-math.md) |
 | [`vanicek`](../fn/vanicek.html) | Returns a length-M real vector, the power spectrum at each requested frequency — Vanicek's Least-Squares Spectral Analysis, valid for unevenly-sampled `(t, x)` where `fft`/`dft`/`goertzel`.. | [Signal processing](signal-processing.md) |
 | [`var`](../fn/var.html) | Sample variance, same N-1 (unbiased) denominator as `std`, so `var(x) == std(x)^2` always holds | [Core maths](core-math.md) |
+| [`verify_archive`](../fn/verify_archive.html) | Reads every member to the end so its checksum is tested (CRC for zip and 7z, the stream's own check for the rest) | [File I/O](file-io.md) |
 | [`verify_signal`](../fn/verify_signal.html) | Structural sanity before any of the semantic diagnostics above is worth running — deliberately narrow: it answers "are these samples a usable record", not "is this signal any good" | [Signal processing](signal-processing.md) |
 | [`violin`](../fn/violin.html) | The same Gaussian KDE and Tukey summary as `raincloud`, arranged the other way: the density is MIRRORED about the category into the closed symmetric shape, with the box inside it and the.. | [Plotting](plotting.md) |
 | [`viterbi`](../fn/viterbi.html) | Runs the Viterbi algorithm on an `hmm` model `hmm` for a length-`T` integer observation sequence `obs` (same encoding as `forward`) | [Statistics & ML](statistics-ml.md) |

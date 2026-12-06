@@ -61,12 +61,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc7bb162ec39d46ab1ca8c77bf72e890535becd1751bb45f64c597edb4c8c6b3"
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
 name = "alloc-stdlib"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195"
 dependencies = [
- "alloc-no-stdlib",
+ "alloc-no-stdlib 2.0.4",
+]
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib 3.0.0",
 ]
 
 [[package]]
@@ -264,13 +279,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "brotli"
+version = "9.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8aa80dae1bf2461007e6b64308edc7c59b1aca84e5b0fc59dc0a22606d897a86"
+dependencies = [
+ "alloc-no-stdlib 3.0.0",
+ "alloc-stdlib 0.3.0",
+ "brotli-decompressor 6.4.2",
+]
+
+[[package]]
 name = "brotli-decompressor"
 version = "5.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a32acac15fe1967bc3986b2a6347dffc965602354ea6f450ad07e8bfd253583"
 dependencies = [
- "alloc-no-stdlib",
- "alloc-stdlib",
+ "alloc-no-stdlib 2.0.4",
+ "alloc-stdlib 0.2.4",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
+dependencies = [
+ "alloc-no-stdlib 3.0.0",
+ "alloc-stdlib 0.3.0",
 ]
 
 [[package]]
@@ -1064,7 +1100,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2036,7 +2072,7 @@ checksum = "c6ad532ff9262dd4bfd6e085400cbb39959d48cb8d08518b01b68f77bdf6feca"
 dependencies = [
  "aes 0.9.3",
  "bitflags 2.13.2",
- "brotli-decompressor",
+ "brotli-decompressor 5.0.3",
  "cbc",
  "chrono",
  "ecb",
@@ -2062,6 +2098,15 @@ name = "lzma-rust2"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
+dependencies = [
+ "sha2 0.11.3",
+]
+
+[[package]]
+name = "lzma-rust2"
+version = "0.26.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c7861572250348d13073a9035c6a83f3e583ec9a76a65ce92f338fe1107d8f5"
 dependencies = [
  "sha2 0.11.3",
 ]
@@ -2837,8 +2882,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740"
 
 [[package]]
+name = "qu-archive"
+version = "0.4.25"
+dependencies = [
+ "brotli",
+ "bzip2 0.6.1",
+ "flate2",
+ "lzma-rust2 0.26.0",
+ "ruzstd",
+ "sevenz-rust2",
+ "tar",
+ "zip 9.9.0",
+]
+
+[[package]]
 name = "qu-cli"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "qu-interp",
  "qu-lexer",
@@ -2871,7 +2930,7 @@ dependencies = [
 
 [[package]]
 name = "qu-docx"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "qu-ooxml",
 ]
@@ -2889,13 +2948,14 @@ dependencies = [
 
 [[package]]
 name = "qu-image"
-version = "0.4.24"
+version = "0.4.25"
 
 [[package]]
 name = "qu-interp"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "filetime",
+ "flate2",
  "hdf5-metno",
  "jpeg-decoder",
  "jpeg-encoder",
@@ -2903,6 +2963,7 @@ dependencies = [
  "libm",
  "lopdf",
  "memmap2",
+ "qu-archive",
  "qu-codec",
  "qu-core",
  "qu-docx",
@@ -2927,11 +2988,12 @@ dependencies = [
  "tiff",
  "trash",
  "ureq",
+ "zip 9.9.0",
 ]
 
 [[package]]
 name = "qu-jupyter"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "bytes",
  "futures-util",
@@ -2952,11 +3014,11 @@ dependencies = [
 
 [[package]]
 name = "qu-lexer"
-version = "0.4.24"
+version = "0.4.25"
 
 [[package]]
 name = "qu-llm"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -2967,14 +3029,14 @@ dependencies = [
 
 [[package]]
 name = "qu-ooxml"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "zip 9.9.0",
 ]
 
 [[package]]
 name = "qu-pdf"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "flate2",
  "getrandom 0.4.3",
@@ -2984,21 +3046,21 @@ dependencies = [
 
 [[package]]
 name = "qu-pptx"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "qu-ooxml",
 ]
 
 [[package]]
 name = "qu-syntax"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "qu-lexer",
 ]
 
 [[package]]
 name = "qu-xlsx"
-version = "0.4.24"
+version = "0.4.25"
 dependencies = [
  "calamine",
  "qu-ooxml",
@@ -3342,7 +3404,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3385,6 +3447,15 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "ruzstd"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
+dependencies = [
+ "twox-hash",
+]
 
 [[package]]
 name = "ryu"
@@ -3565,6 +3636,25 @@ dependencies = [
  "scopeguard",
  "unescaper",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "sevenz-rust2"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e668242e054ba8b7360918104c30c6685bdedf847909a784cf267d002f40a6a"
+dependencies = [
+ "aes 0.9.3",
+ "brotli",
+ "bzip2 0.6.1",
+ "cbc",
+ "crc32fast",
+ "flate2",
+ "getrandom 0.4.3",
+ "js-sys",
+ "lzma-rust2 0.26.0",
+ "sha2 0.11.3",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -3883,7 +3973,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4233,6 +4323,12 @@ dependencies = [
  "windows",
  "windows-core",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "typed-path"
@@ -4752,7 +4848,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5143,7 +5239,7 @@ dependencies = [
  "hmac 0.13.0",
  "indexmap",
  "libc",
- "lzma-rust2",
+ "lzma-rust2 0.25.0",
  "memchr",
  "nix 0.31.3",
  "pbkdf2 0.13.0",

@@ -203,7 +203,7 @@ pub fn text_opts(f: &str, style: &[(String, Value)]) -> R<TextOpts> {
 pub fn read_text(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let path = str_arg(args, 0)?;
     let o = text_opts("read_all_text", style)?;
-    let bytes = crate::qfs::read(path.as_str()).map_err(|err| EvalError {
+    let bytes = crate::qfs::read_auto(path.as_str()).map_err(|err| EvalError {
         msg: format!("read_all_text: could not read `{path}`: {err}"),
     })?;
     decode(&bytes, o.encoding, o.replace)
