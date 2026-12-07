@@ -415,6 +415,8 @@ pub mod integrate;
 pub mod trace_ops;
 /// Real-time pacing and overrun statistics for `run_for(duration, pace=)`.
 mod pace;
+/// `on change(x)` / `on <condition>` handlers.
+mod on_events;
 mod diff_ops;
 pub mod dict_data;
 mod fxhash;
@@ -1450,6 +1452,9 @@ pub struct TimerState {
     accumulated: f64,
     started_at: Option<std::time::Instant>,
     removed: bool,
+    /// Set when this is the handle of an `on` handler (its header, e.g.
+    /// `on x > 5`) rather than a clock.
+    handler: Option<String>,
 }
 
 /// Real elapsed seconds: whatever was accumulated across earlier
@@ -3109,7 +3114,7 @@ pub fn unit_tag_name(tag: &UnitTag) -> String {
 /// matched the same way the parser itself recognizes them: by shape, not by
 /// a reserved word.
 pub fn input_looks_complete(src: &str) -> bool {
-    use qu_lexer::{Tok, Token};
+    use qu_lexer::Tok;
     let tokens = qu_lexer::lex(src);
     let mut bracket_depth: i32 = 0;
     let mut block_depth: i32 = 0;
@@ -3150,14 +3155,8 @@ pub fn input_looks_complete(src: &str) -> bool {
                 );
                 if matches!(name.as_str(), "every" | "after" | "at") && !next_is_assign {
                     block_depth += 1; // timer_stmt — closes with a bare `end`
-                } else if name == "on" {
-                    if let Some(Token { tok: Tok::Ident(ev), .. }) = tokens.get(i + 1) {
-                        let is_on_elapsed = matches!(ev.as_str(), "elapsed" | "elapsedOnce")
-                            && matches!(tokens.get(i + 2).map(|t| &t.tok), Some(Tok::Op("(")));
-                        if is_on_elapsed {
-                            block_depth += 1; // on_elapsed_stmt — closes with `end`
-                        }
-                    }
+                } else if name == "on" && qu_syntax::on_opens_block(|k| tokens.get(i + k).map(|t| &t.tok)) {
+                    block_depth += 1; // every `on ...` block closes with `end`
                 }
             }
             _ => {}
@@ -3489,6 +3488,10 @@ pub fn display_value(v: &Value) -> String {
         Value::Image(img) => format!("image({}x{} rgb)", img.width, img.height),
         Value::Timer(t) => {
             let st = t.lock().unwrap();
+            if let Some(on) = &st.handler {
+                let state = if st.removed { "removed" } else if st.running { "enabled" } else { "disabled" };
+                return format!("handler({on}, {state})");
+            }
             let label = if st.precise { "preciseTimer" } else { "timer" };
             let state = if st.running { "running" } else { "paused" };
             format!("{label}({state}, {:.4}s)", timer_elapsed_secs(&st))
@@ -4196,6 +4199,17 @@ pub struct Interp {
     /// recursion depth (the same name reused two frames deep would
     /// collide) — real per-frame scopes fix both the cost and the bug.
     frames: Vec<VarMap>,
+    /// `on change` / `on <condition>` handlers (see `on_events`). Empty in
+    /// almost every script, which is the only thing statement execution
+    /// tests.
+    on_handlers: Vec<on_events::OnHandler>,
+    /// Indices into `frames` of the frames that belong to a running handler.
+    handler_frames: Vec<usize>,
+    /// Set while a trigger is being evaluated, so it cannot fire handlers.
+    on_polling: bool,
+    on_depth: u32,
+    /// How many of `timers` some `run_for` has driven.
+    timers_covered: usize,
     /// Emptied frame tables kept for reuse (see `push_call_frame`).
     frame_pool: Vec<VarMap>,
     /// Spare (empty) key strings from popped frames, so binding a local in
@@ -4760,6 +4774,14 @@ struct TimerDef {
     /// *inside* another timer's body, mid-`run_for`) actually suppresses
     /// firing rather than being a cosmetic no-op.
     handle: Option<Arc<StdMutex<TimerState>>>,
+    /// The header it was registered with, for messages (`every 0.5 s`).
+    what: String,
+}
+
+impl TimerDef {
+    fn label(&self) -> &str {
+        &self.what
+    }
 }
 
 /// A registered `watch ... end` (§ watch, 2026-09-01), checked only by the
@@ -6663,6 +6685,11 @@ impl Interp {
             import_dirs: Vec::new(),
             frame_refs: Vec::new(),
             frame_globals: Vec::new(),
+            on_handlers: Vec::new(),
+            handler_frames: Vec::new(),
+            on_polling: false,
+            on_depth: 0,
+            timers_covered: 0,
             global_refs: FastMap::default(),
             methods: FastMap::default(),
             lambdas: FastMap::default(),
@@ -6941,7 +6968,7 @@ impl Interp {
     /// stays global -- which also keeps the loop variable readable after
     /// the loop, as it is in Python and as existing scripts expect.
     fn var_set_loop(&mut self, name: &str, v: Value) {
-        if self.frames.is_empty() {
+        if self.frames.is_empty() || (self.in_handler_frame() && !self.frames.last().is_some_and(|f| f.contains_key(name))) {
             self.var_set(name, v);
             return;
         }
@@ -6973,11 +7000,7 @@ impl Interp {
                     return;
                 }
                 Scope::Frame(fidx)
-            } else if self
-                .frame_globals
-                .last()
-                .is_some_and(|g| g.contains(name))
-            {
+            } else if self.writes_to_global(name) {
                 // Declared `global` in this function: the caller's binding
                 // is the target, and the function said so out loud.
                 Scope::Global
@@ -7152,7 +7175,7 @@ impl Interp {
         // `name`'s own scope: current frame if a call is active, else
         // globals — a fresh binding, never "find the existing outer name"
         // (see this method's own doc comment for why).
-        let name_scope = if self.frames.last().is_some() {
+        let name_scope = if self.frames.last().is_some() && !self.in_handler_frame() {
             Scope::Frame(self.frames.len() - 1)
         } else {
             Scope::Global
@@ -7273,6 +7296,7 @@ impl Interp {
     /// Must agree with the scope rule in `var_set`.
     fn writes_to_global(&self, name: &str) -> bool {
         self.frames.is_empty()
+            || self.in_handler_frame()
             || self
                 .frame_globals
                 .last()
@@ -7298,7 +7322,8 @@ impl Interp {
             let frame = self.frames.last_mut().unwrap();
             return frame.entry(name.to_string()).or_insert(copy);
         }
-        if let Some(frame) = self.frames.last_mut() {
+        if !self.writes_to_global(name) {
+            let frame = self.frames.last_mut().expect("a frame, or the write is global");
             return frame.entry(name.to_string()).or_insert_with(default);
         }
         self.env.entry(name.to_string()).or_insert_with(default)
@@ -7427,6 +7452,15 @@ impl Interp {
             } else {
                 self.exec(s)?;
             }
+            if !self.on_handlers.is_empty() {
+                self.poll_handlers()?;
+                // a handler may have changed what is about to be echoed
+                if let Some((name, v)) = echo.as_mut() {
+                    if let Some(now) = self.var_get(name) {
+                        *v = now.clone();
+                    }
+                }
+            }
             if self.ret.is_some() {
                 break;
             }
@@ -7452,7 +7486,10 @@ impl Interp {
                     // `broadcast` note (see `BroadcastNote`); say it now, even
                     // if the statement went on to fail.
                     self.drain_broadcast_note();
-                    r?
+                    r?;
+                    if !self.on_handlers.is_empty() {
+                        self.poll_handlers()?;
+                    }
                 }
             }
             if self.ret.is_some() {
@@ -7950,6 +7987,11 @@ impl Interp {
     /// no regression, only a missed optimization on the (already rare)
     /// loop this can't reach.
     fn try_fast_for_plan(&self, var: &str, body: &[Stmt], known_range: Option<(f64, f64)>) -> Option<FastForPlan> {
+        // Handlers are checked between statements, which the register path
+        // does not have.
+        if !self.on_handlers.is_empty() {
+            return None;
+        }
         let mut names = vec![var.to_string()];
         if !collect_fast_loop_locals(body, &mut names) {
             return None;
@@ -8081,6 +8123,9 @@ impl Interp {
     /// must itself compile (a plain comparison of two fast expressions,
     /// optionally wrapped in `not(...)` for `wait until`).
     fn try_fast_while_plan(&self, cond: &Expr, body: &[Stmt]) -> Option<FastWhilePlan> {
+        if !self.on_handlers.is_empty() {
+            return None;
+        }
         let mut locals = Vec::new();
         if !collect_fast_loop_locals(body, &mut locals) {
             return None;
@@ -8162,6 +8207,9 @@ impl Interp {
             ForIterable::Nums(seq) => {
                 for x in seq {
                     self.var_set_loop(var, Value::Num(x));
+                    if !self.on_handlers.is_empty() {
+                        self.poll_handlers()?;
+                    }
                     if self.exec_loop_body_with_redo(body)? {
                         early = true;
                         break;
@@ -8171,6 +8219,9 @@ impl Interp {
             ForIterable::Values(items) => {
                 for v in items {
                     self.var_set_loop(var, v);
+                    if !self.on_handlers.is_empty() {
+                        self.poll_handlers()?;
+                    }
                     if self.exec_loop_body_with_redo(body)? {
                         early = true;
                         break;
@@ -8180,6 +8231,9 @@ impl Interp {
             ForIterable::Counted { start, step, count } => {
                 for k in 0..count {
                     self.var_set_loop(var, Value::Num(numeric::inclusive_range_nth(start, step, k)));
+                    if !self.on_handlers.is_empty() {
+                        self.poll_handlers()?;
+                    }
                     if self.exec_loop_body_with_redo(body)? {
                         early = true;
                         break;
@@ -8880,7 +8934,10 @@ impl Interp {
             Stmt::Unsafe { body, report_var } => {
                 let mut failures = 0i64;
                 for stmt in body {
-                    if let Err(err) = self.exec(stmt) {
+                    let step = self.exec(stmt).and_then(|()| {
+                        if self.on_handlers.is_empty() { Ok(()) } else { self.poll_handlers() }
+                    });
+                    if let Err(err) = step {
                         // Consumed (not read) — an absorbed failure here
                         // must not leak a stale snapshot into a later,
                         // unrelated `try/catch`'s `e.stack`.
@@ -8921,7 +8978,7 @@ impl Interp {
                     return e(format!("`{kind} {secs}` needs a positive number of seconds"));
                 }
                 let once = kind == "after" || kind == "at";
-                self.timers.push(TimerDef { interval_s: secs, once, body: body.clone(), handle: None });
+                self.timers.push(TimerDef { interval_s: secs, once, body: body.clone(), handle: None, what: format!("{kind} {} s", fmt_num(secs)) });
                 Ok(())
             }
             // `on elapsed(t) do ... end` / `on elapsedOnce(t) do ... end`
@@ -8943,7 +9000,12 @@ impl Interp {
                         display_value(&tv)
                     ));
                 }
-                self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle) });
+                let what = format!(
+                    "on {}({})",
+                    if *once { "elapsedOnce" } else { "elapsed" },
+                    diagram::expr_label(timer)
+                );
+                self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), what });
                 Ok(())
             }
             // `watch file(path)`/`watch url(url, [interval_seconds=])`/
@@ -8956,6 +9018,14 @@ impl Interp {
             // does not run the body; only `pump_watches()` does (see its
             // own doc comment for why watches get their own pump rather
             // than reusing `run_for`).
+            Stmt::On { trigger, param, name, reentry, now, body } => self.register_on(
+                trigger,
+                param.as_deref(),
+                name.as_deref(),
+                reentry.as_ref(),
+                now.as_ref(),
+                body,
+            ),
             Stmt::Watch { kind, body } => {
                 let watch_kind = match kind {
                     qu_syntax::WatchKind::File(path_expr) => {
@@ -17399,7 +17469,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                         let prev_loop_signal = s.loop_signal.take();
                         let mut r = Ok(Value::Nothing);
                         for st in stmts {
-                            if let Err(err) = s.exec(st) {
+                            let step = s.exec(st).and_then(|()| {
+                                if s.on_handlers.is_empty() { Ok(()) } else { s.poll_handlers() }
+                            });
+                            if let Err(err) = step {
                                 r = Err(err);
                                 break;
                             }
@@ -22757,6 +22830,7 @@ self.eval_grad(loss, wrt)
             "timer" | "preciseTimer" => {
                 let interval_s = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
                 Ok(Value::Timer(Arc::new(StdMutex::new(TimerState {
+                    handler: None,
                     precise: f == "preciseTimer",
                     interval_s,
                     running: false,
@@ -22771,6 +22845,11 @@ self.eval_grad(loss, wrt)
             "start" => {
                 let t = as_timer(arg0(&args)?)?;
                 let mut st = t.lock().unwrap();
+                if st.removed {
+                    if let Some(on) = &st.handler {
+                        return e(format!("start: the `{on}` handler was removed and cannot be re-enabled; use `pause` to disable one temporarily"));
+                    }
+                }
                 if !st.running {
                     st.started_at = Some(std::time::Instant::now());
                     st.running = true;
@@ -23328,15 +23407,47 @@ self.eval_grad(loss, wrt)
                         _ => return e("run_for: tolerance must be a duration >= 0 (seconds, or e.g. `2 ms`)"),
                     },
                 };
-                if pace.is_none() && style_entry(&style, "tolerance").is_some() {
-                    return e("run_for: tolerance= only applies to a paced run; add pace=1 to run against the wall clock");
+                let realtime = match style_entry(&style, "realtime") {
+                    None => false,
+                    Some((_, Value::Bool(b))) => *b,
+                    Some((_, v)) => return e(format!("run_for: realtime is true or false, found {}", v.type_name())),
+                };
+                let pace = match (realtime, pace) {
+                    (true, Some(_)) => {
+                        return e("run_for: realtime=true already means pace=1; give one of the two")
+                    }
+                    (true, None) => Some(1.0),
+                    (false, p) => p,
+                };
+                let overrun = match style_entry(&style, "overrun") {
+                    None => None,
+                    Some((_, v)) => match v {
+                        Value::Str(s) if matches!(s.as_str(), "run" | "skip" | "error") => Some(s.as_str().to_string()),
+                        other => {
+                            return e(format!(
+                                "run_for: overrun is \"run\" (default: late firings still run), \"skip\" or \"error\", found {}",
+                                display_value(other)
+                            ))
+                        }
+                    },
+                };
+                if pace.is_none() {
+                    let lone = [("tolerance", style_entry(&style, "tolerance").is_some()), ("overrun", overrun.is_some())];
+                    if let Some((option, _)) = lone.iter().find(|(_, given)| *given) {
+                        return e(format!("run_for: {option}= only applies to a paced run; add realtime=true to run against the wall clock"));
+                    }
                 }
+                let report = realtime || overrun.is_some();
+                let overrun = overrun.unwrap_or_else(|| "run".to_string());
                 if self.timers.is_empty() {
                     return e("run_for(...) needs at least one `every`/`after`/`at ... end` registered first");
                 }
                 let wall_start = std::time::Instant::now();
                 let mut pacer = pace.map(|p| pace::Pacer::new(p, tolerance));
                 let timers = self.timers.clone();
+                self.timers_covered = timers.len();
+                let mut skipped = vec![0usize; timers.len()];
+                let mut skipped_times: Vec<f64> = Vec::new();
                 // Each tick is `k * interval`, not the previous tick plus the
                 // interval: adding 0.05 twenty times lands just above 1.0 and
                 // dropped the last firing of `run_for(1)` (19 instead of 20),
@@ -23378,9 +23489,31 @@ self.eval_grad(loss, wrt)
                         }
                         None => false,
                     };
-                    if !skip {
+                    // `overrun="skip"`: a repeating firing whose successor
+                    // is already due is dropped, so a slow body falls back
+                    // onto the grid instead of running further behind. A
+                    // one-shot has no successor and always runs.
+                    let dropped = !skip
+                        && overrun == "skip"
+                        && !timers[idx].once
+                        && pacer.as_ref().is_some_and(|p| p.is_due((tick[idx] + 1) as f64 * timers[idx].interval_s));
+                    if dropped {
+                        skipped[idx] += 1;
+                        skipped_times.push(t);
+                    }
+                    if !skip && !dropped {
                         if let Some(p) = pacer.as_mut() {
-                            p.step(t.min(duration));
+                            let late = p.step(t.min(duration));
+                            if overrun == "error" && late > tolerance {
+                                self.last_run_stats = Some(p.stats().with_skips(&overrun, skipped, skipped_times));
+                                return e(format!(
+                                    "run_for: `{}` missed its deadline at t = {} s by {:.3} ms (tolerance {:.3} ms) and overrun=\"error\"",
+                                    timers[idx].label(),
+                                    fmt_num(t),
+                                    late * 1e3,
+                                    tolerance * 1e3
+                                ));
+                            }
                         }
                         self.exec_block(&timers[idx].body)?;
                         fired += 1;
@@ -23403,10 +23536,30 @@ self.eval_grad(loss, wrt)
                     "· run_for({duration}s): {fired} timer firing(s) across {} registered timer(s)",
                     timers.len()
                 );
-                self.last_run_stats = Some(match pacer {
+                let stats = match pacer {
                     Some(p) => p.finish(duration),
                     None => pace::RunStats::unpaced(fired as usize, wall_start.elapsed()),
-                });
+                }
+                .with_skips(&overrun, skipped, skipped_times);
+                if report {
+                    let _ = writeln!(
+                        self.out,
+                        "· real time (soft): start lateness mean {:.3} ms, max {:.3} ms; {} of {} firing(s) late by more than {:.3} ms; {} skipped (overrun=\"{}\")",
+                        stats.mean_lateness_ms,
+                        stats.max_lateness_ms,
+                        stats.overruns,
+                        stats.steps,
+                        tolerance * 1e3,
+                        stats.skipped_times.len(),
+                        stats.overrun_policy
+                    );
+                    for (t, n) in timers.iter().zip(&stats.skipped_per_timer) {
+                        if *n > 0 {
+                            let _ = writeln!(self.out, "·   skipped {n} firing(s) of `{}`", t.label());
+                        }
+                    }
+                }
+                self.last_run_stats = Some(stats);
                 Ok(Value::Num(fired as f64))
             }
             // `run_for_stats()`: how the most recent `run_for` went against
@@ -23426,6 +23579,14 @@ self.eval_grad(loss, wrt)
                     ("pace".to_string(), Value::Num(s.pace)),
                     ("wall_ms".to_string(), Value::Num(s.wall_ms)),
                     ("lateness_ms".to_string(), Value::Vec(Arc::new(s.lateness_ms))),
+                    ("missed".to_string(), Value::Num((s.overruns + s.skipped_times.len()) as f64)),
+                    ("skipped".to_string(), Value::Num(s.skipped_times.len() as f64)),
+                    (
+                        "skipped_per_timer".to_string(),
+                        Value::Vec(Arc::new(s.skipped_per_timer.iter().map(|&n| n as f64).collect())),
+                    ),
+                    ("skipped_times".to_string(), Value::Vec(Arc::new(s.skipped_times))),
+                    ("overrun".to_string(), Value::Str(s.overrun_policy.into())),
                 ])))
             }
             // `pump_watches()` (§ watch, 2026-09-01) — checks every

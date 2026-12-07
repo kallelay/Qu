@@ -265,11 +265,7 @@ pub fn analyse(src: &str) -> Analysis {
                 {
                     stack.push(Block::Plain)
                 }
-                "on" if matches!(next, Some(Tok::Ident(e)) if e == "elapsed" || e == "elapsedOnce")
-                    && matches!(next2, Some(Tok::Op("("))) =>
-                {
-                    stack.push(Block::Plain)
-                }
+                "on" if qu_syntax::on_opens_block(|k| toks.get(i + k).map(|t| &t.tok)) => stack.push(Block::Plain),
                 "watch" if matches!(next, Some(Tok::Ident(k)) if k == "file" || k == "url") && matches!(next2, Some(Tok::Op("("))) => {
                     stack.push(Block::Plain)
                 }

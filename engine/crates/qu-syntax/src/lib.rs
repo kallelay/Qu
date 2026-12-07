@@ -604,6 +604,23 @@ pub enum Stmt {
         timer: Expr,
         body: Vec<Stmt>,
     },
+    /// `on change(x) [do] [v] ... end` / `on <condition> [do] ... end`
+    /// (v0.4.27) -- unlike the timer forms above, these need no `run_for`:
+    /// the handler runs right after the statement that changed `x`, or that
+    /// turned the condition from false to true. Options follow the trigger,
+    /// comma separated: `name=h` (a handle for `pause`/`start`/`stop`/
+    /// `remove`), `reentry="error"|"ignore"`, `now=true|false`.
+    /// Contextual like every other `on` form: `on = 5` and `on(x)` are
+    /// ordinary statements.
+    On {
+        trigger: OnTrigger,
+        /// `on change(x) do v`: bound to the new value inside the handler.
+        param: Option<String>,
+        name: Option<String>,
+        reentry: Option<Expr>,
+        now: Option<Expr>,
+        body: Vec<Stmt>,
+    },
     /// `watch file(path) [do] ... end` / `watch url(url, [interval_seconds=])
     /// [do] ... end` / `watch <name> [do] ... end` (§ watch, 2026-09-01) —
     /// three trigger conditions checked by the new `pump_watches()` builtin
@@ -770,6 +787,48 @@ pub enum Stmt {
     /// (the M4 Phase 0 soft-compile whitelist) skip it as a transparent
     /// no-op instead.
     SourceLine(u32),
+}
+
+/// What an `on ... end` handler (`Stmt::On`) waits for.
+#[derive(Clone, Debug)]
+pub enum OnTrigger {
+    /// `on change(x)`: a variable, field or element whose value differs.
+    Change(Expr),
+    /// `on x > 5`: a condition turning from false to true.
+    Condition(Expr),
+}
+
+/// Whether the statement starting `on <next> <after...>` opens a block closed
+/// by `end`. Shared with the REPL's completeness check and `qu fmt`, so the
+/// three cannot disagree. `tok_at(k)` is the token `k` places after `on`.
+pub fn on_opens_block<'a>(tok_at: impl Fn(usize) -> Option<&'a Tok>) -> bool {
+    match tok_at(1) {
+        // `on full = queue` inside a `pool` block is an option, not a block.
+        Some(Tok::Ident(_)) => !matches!(
+            tok_at(2),
+            Some(Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".="))
+        ),
+        Some(Tok::Keyword("not" | "step")) => true,
+        // `on(x)` is a call; `on (a > 0) and b do` has a `do` on its line.
+        Some(Tok::Op("(")) => {
+            let mut depth = 0i32;
+            let mut k = 1;
+            loop {
+                match tok_at(k) {
+                    Some(Tok::Op("(")) => depth += 1,
+                    Some(Tok::Op(")")) => {
+                        depth -= 1;
+                    }
+                    Some(Tok::Keyword("do")) if depth == 0 => return true,
+                    Some(Tok::Newline | Tok::Op(";")) if depth == 0 => return false,
+                    None | Some(Tok::Eof) => return false,
+                    _ => {}
+                }
+                k += 1;
+            }
+        }
+        _ => false,
+    }
 }
 
 /// The three `watch` trigger conditions (see `Stmt::Watch`'s own doc
@@ -1530,6 +1589,16 @@ impl Parser {
                         return self.on_elapsed_stmt(ev == "elapsedOnce");
                     }
                 }
+            }
+        }
+
+        // `on change(x) ... end` / `on <condition> ... end` (v0.4.27). `on`
+        // followed by a name, `not`, or a parenthesised condition and `do`.
+        // None of these was a valid statement before, so `on = 5`, `on(x)`
+        // and `on + 1` are untouched.
+        if let Tok::Ident(w) = self.peek().clone() {
+            if w == "on" && on_opens_block(|k| Some(self.peek_at(k))) {
+                return self.on_event_stmt();
             }
         }
 
@@ -2635,6 +2704,104 @@ impl Parser {
         let body = self.block(&["end"])?;
         self.expect_end(&[])?;
         Ok(Stmt::OnElapsed { once, timer, body })
+    }
+
+    /// The `on ...` shapes the specification describes that do not run:
+    /// said by name rather than left to fail as an odd condition.
+    fn unimplemented_on_form(&self) -> Option<&'static str> {
+        let ends_header = |k: usize| {
+            matches!(self.peek_at(k), Tok::Keyword("do") | Tok::Newline | Tok::Eof | Tok::Op(";"))
+        };
+        match self.peek_at(1) {
+            Tok::Keyword("step") if ends_header(2) => Some("on step"),
+            Tok::Ident(w) => {
+                let call = matches!(self.peek_at(2), Tok::Op("("))
+                    && self.paren_close_offset(2).is_some_and(|c| ends_header(c + 1));
+                match w.as_str() {
+                    "signal" if call => Some("on signal(...)"),
+                    "connect" if call => Some("on connect(...)"),
+                    "disagree" if call => Some("on disagree(...)"),
+                    "watch" if call => Some("on watch(...)"),
+                    "key" if matches!(self.peek_at(2), Tok::Str(_) | Tok::Ident(_)) => Some("on key"),
+                    "overrun" if matches!(self.peek_at(2), Tok::Ident(_)) => Some("on overrun"),
+                    "fault" if matches!(self.peek_at(2), Tok::Ident(_)) => Some("on fault"),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    // `on change(x) [, opts] [do] [v] ... end` / `on <cond> [, opts] [do] ... end`
+    fn on_event_stmt(&mut self) -> PResult<Stmt> {
+        if let Some(form) = self.unimplemented_on_form() {
+            return self.err(format!(
+                "`{form}` is described in the specification but is not implemented; the `on` forms that run are `on change(x)`, `on <condition>`, `on elapsed(t)` and `on elapsedOnce(t)`"
+            ));
+        }
+        self.bump(); // on
+        let is_change = matches!(self.peek(), Tok::Ident(w) if w == "change")
+            && matches!(self.peek_at(1), Tok::Op("("))
+            && self.paren_close_offset(1).is_some_and(|c| {
+                matches!(
+                    self.peek_at(c + 1),
+                    Tok::Keyword("do") | Tok::Newline | Tok::Eof | Tok::Op(";") | Tok::Op(",") | Tok::Ident(_)
+                )
+            });
+        let trigger = if is_change {
+            self.bump(); // change
+            self.expect_op("(")?;
+            let target = self.expression()?;
+            if self.at_op(",") {
+                return self.err("`on change(...)` watches one value; write one `on change` per value, and put options after the `)`");
+            }
+            self.expect_op(")")?;
+            fn plain(e: &Expr) -> bool {
+                match e {
+                    Expr::Name(_) => true,
+                    Expr::Field { value, .. } | Expr::Index { value, .. } => plain(value),
+                    _ => false,
+                }
+            }
+            if !plain(&target) {
+                return self.err("`on change(...)` takes a variable, field or element (`x`, `r.a`, `v[2]`); to react to a computed value, write a condition: `on max(v) > 5`");
+            }
+            OnTrigger::Change(target)
+        } else {
+            OnTrigger::Condition(self.expression()?)
+        };
+
+        let (mut name, mut reentry, mut now) = (None, None, None);
+        while self.eat_op(",") {
+            let key = self.expect_name()?;
+            self.expect_op("=")?;
+            match key.as_str() {
+                "name" => name = Some(self.expect_name()?),
+                "reentry" => reentry = Some(self.expression()?),
+                "now" => now = Some(self.expression()?),
+                other => return self.err(format!("`on`: unknown option `{other}=` (expected `name=`, `reentry=` or `now=`)")),
+            }
+        }
+
+        let header_line = self.toks[self.i.saturating_sub(1)].span.line;
+        let had_do = self.eat_kw("do");
+        // The parameter must sit on the header line: `do` swallows the line
+        // break after it, so the first word of the body would look the same.
+        let mut param = None;
+        if is_change
+            && matches!(self.peek(), Tok::Ident(_))
+            && self.span().line == header_line
+            && matches!(self.peek_at(1), Tok::Newline | Tok::Eof | Tok::Op(";"))
+        {
+            param = Some(self.expect_name()?);
+        }
+        // `do` is optional, as for `every`/`while`.
+        if !had_do && self.at_op("=") {
+            return self.err("`on <condition>`: compare with `==`, not `=`");
+        }
+        let body = self.block(&["end"])?;
+        self.expect_end(&[])?;
+        Ok(Stmt::On { trigger, param, name, reentry, now, body })
     }
 
     // `watch file(path) [do] ... end` — see `Stmt::Watch`'s doc comment.

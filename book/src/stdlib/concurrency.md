@@ -29,8 +29,8 @@ assignment would.
 
 | Function | Signature | Description |
 |---|---|---|
-| `run_for` | `run_for(duration, [pace=], [tolerance=1 ms])` | Drives every registered `every`/`after`/`at` timer across a **simulated** virtual timeline, not a real wall-clock sleep. `duration` (number — seconds, same convention as `every`/`after`/`at`'s own interval arguments) is how far along that virtual timeline to advance. Timers interleave by scheduled fire time, the way a real event loop would. Requires at least one timer to already be registered, or it errors. Returns an integer: the total number of timer firings that occurred while advancing. **Paced mode** (*added in v0.4.14*): with `pace=` the same timeline is run against the wall clock. `pace` is the real-time factor (`1` real time, `2` twice as fast, `0.5` half speed): a firing scheduled at virtual time `t` is held back until `t / pace` seconds after the call started, and the call returns once `duration / pace` seconds have passed. Deadlines are anchored to the start, so one late step does not delay the rest; nothing is skipped to catch up. A step that starts more than `tolerance` (seconds, default 1 ms) after its deadline is counted as an overrun; read the counts with `run_for_stats()`. This is soft real time on a desktop operating system: no deadline is guaranteed, the wait spins for the last millisecond (one busy core), and an interpreted timer body costs a few microseconds per statement, so loops up to a few kHz are realistic and tens of kHz are not. Without `pace=` nothing waits and the behaviour is exactly as before. |
-| `run_for_stats` <br> *Added in v0.4.14* | `run_for_stats()` | Reports how the most recent `run_for` went against the wall clock, as a record `{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms}`. `steps` is the number of timer firings; lateness is how long after its wall-clock deadline a step started (0 or more, in milliseconds), given as the maximum, the mean and the full per-step `Vec` `lateness_ms`; `overruns` counts the steps later than the run's `tolerance=`; `wall_ms` is the wall-clock length of the whole call; `pace` is the factor asked for. After an unpaced `run_for`, `paced` is false, `pace` and the lateness figures are 0 and `lateness_ms` is empty. An error if no `run_for` has run yet. |
+| `run_for` | `run_for(duration, [realtime=false], [pace=], [overrun="run"], [tolerance=1 ms])` | Drives every registered `every`/`after`/`at` timer across a **simulated** virtual timeline, not a real wall-clock sleep. `duration` (number — seconds, same convention as `every`/`after`/`at`'s own interval arguments) is how far along that virtual timeline to advance. Timers interleave by scheduled fire time, the way a real event loop would. Requires at least one timer to already be registered, or it errors. Returns an integer: the total number of timer firings that occurred while advancing. **Paced mode** (*added in v0.4.14*): with `pace=` the same timeline is run against the wall clock. `pace` is the real-time factor (`1` real time, `2` twice as fast, `0.5` half speed): a firing scheduled at virtual time `t` is held back until `t / pace` seconds after the call started, and the call returns once `duration / pace` seconds have passed. Deadlines are anchored to the start, so one late step does not delay the rest; nothing is skipped to catch up. A step that starts more than `tolerance` (seconds, default 1 ms) after its deadline is counted as an overrun; read the counts with `run_for_stats()`. This is soft real time on a desktop operating system: no deadline is guaranteed, the wait spins for the last millisecond (one busy core), and an interpreted timer body costs a few microseconds per statement, so loops up to a few kHz are realistic and tens of kHz are not. Without `pace=` nothing waits and the behaviour is exactly as before. `realtime=true` and `overrun=` (*v0.4.27*) are described under Timers and real time. |
+| `run_for_stats` <br> *Added in v0.4.14* | `run_for_stats()` | Reports how the most recent `run_for` went against the wall clock, as a record `{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms, missed, skipped, skipped_per_timer, skipped_times, overrun}` (the last five *added in v0.4.27*: `skipped` firings dropped by `overrun="skip"`, `skipped_per_timer` in registration order, `skipped_times` their scheduled times in seconds, `missed` = `overruns + skipped`). `steps` is the number of timer firings; lateness is how long after its wall-clock deadline a step started (0 or more, in milliseconds), given as the maximum, the mean and the full per-step `Vec` `lateness_ms`; `overruns` counts the steps later than the run's `tolerance=`; `wall_ms` is the wall-clock length of the whole call; `pace` is the factor asked for. After an unpaced `run_for`, `paced` is false, `pace` and the lateness figures are 0 and `lateness_ms` is empty. An error if no `run_for` has run yet. |
 | `pump_watches` | `pump_watches()` | Takes no arguments. Checks every registered `watch ... end` (§ Watches, below) exactly ONCE, right now, against its real current external state, firing the body of any whose state has genuinely changed since the last check. Unlike `run_for`, this is real-time, not simulated — a file's mtime, a variable's value, and an HTTP response body have no "virtual" equivalent to fast-forward through. Requires at least one `watch` to already be registered, or it errors. Returns an integer: the number of watches that fired on this call. |
 | `spawn` | `spawn("fnName", arg1, arg2, ...)` | Runs an already-defined user function on `rayon`'s global thread pool (the `Worker` abstraction). `"fnName"` (string) names a function already defined in this script; `arg1, arg2, ...` (any number of values of any type, zero or more) are forwarded to it positionally, exactly as if calling it directly. The worker gets an ISOLATED snapshot of the current globals and function table plus a freshly-drawn RNG seed — never the live shared environment — so nothing a worker does can race with the caller or another worker. Only a user-defined function can be spawned, never a builtin (builtins like `plot`/`savefig` mutate state with no meaning off the main thread). Returns a `Worker` handle (a lightweight opaque token, `type(w) == "worker"`) immediately, before the function has necessarily finished; `join`/`worker_done` observe completion via a `Mutex`+`Condvar` under the hood, since the pool's own dispatch is fire-and-forget. |
 | `join` | `join(w)` or `join(list[, delimiter])` | Two unrelated forms selected by the argument's type. On a `Worker` handle `w` (from `spawn`): blocks the calling thread until that worker finishes, then returns its function's return value (whatever type that function produces), or re-raises whatever error the worker's body raised as an ordinary runtime error here on the caller. Consumes the handle — joining the same worker twice is an error. On a `List` of strings `list` (with an optional string `delimiter`, default `""`): the unrelated collection form, concatenating every element into one string with `delimiter` inserted between each pair — the inverse of `split`. Returns a string in this form. |
@@ -442,6 +442,114 @@ print(tcp_recv(client))                # "hello" -- echoed back
 tcp_close(client)
 join(w)
 ```
+
+## Timers and real time
+
+`every`, `after`/`at` and `on elapsed(t)` register a timer; only
+`run_for(duration)` makes it fire. A script that ends with timers no `run_for`
+drove prints a warning (*v0.4.27*; the REPL and notebooks do not, since
+`run_for` may still come).
+
+By default the timeline is simulated. `run_for(d, realtime=true)` (*v0.4.27*,
+the same as `pace=1` plus a printed report) follows the wall clock:
+
+```qu
+every 0.01 do
+    x = sin(1)
+end
+run_for(1, realtime=true)
+stats = run_for_stats()      # mean/max lateness, missed, skipped
+```
+
+`overrun=` says what happens when the body cannot keep up:
+
+| `overrun=` | Effect |
+|---|---|
+| `"run"` (default) | Every firing runs, late. Nothing is lost. |
+| `"skip"` | A repeating firing whose successor is already due is dropped, which keeps the loop on its time grid. The report and `run_for_stats()` say how many and when. One-shots always run. |
+| `"error"` | Stop with an error at the first firing later than `tolerance=` (default 1 ms). |
+
+**This is soft real time.** Windows and Linux can delay any firing by
+milliseconds or more; nothing here is a guarantee, and the report is a
+measurement of one run on one machine. For scale, on one Windows 11 desktop,
+three 5 s runs each of a trivial body at 100 Hz and at 1 kHz started a mean of
+under 0.001 ms late, with a worst firing between 0.0003 and 0.17 ms and none
+over 1 ms. A loaded machine, or a slower body, will do worse.
+
+## Events (`on`)
+
+*Added in v0.4.27.* A handler that runs when a value changes or a condition
+becomes true. No `run_for`, no pump: it runs right after the statement that
+caused it.
+
+```qu
+temperature = 20
+on change(temperature) do t
+    print("now {t}")
+end
+on temperature > 60 do
+    print("overtemperature")
+end
+
+temperature = 70        # prints "now 70", then "overtemperature"
+temperature = 70        # same value: nothing
+temperature = 80        # prints "now 80"; the condition is still true
+```
+
+| Form | Runs when |
+|---|---|
+| `on change(x) [do] [v] ... end` | `x` gets a different value. `x` may be a variable, a field (`r.a`) or an element (`v[2]`). The optional `v`, on the same line, is the new value. |
+| `on <condition> [do] ... end` | the condition goes from false to true. One that is already true at registration does not fire. |
+
+Options follow the trigger, comma separated:
+
+| Option | Meaning |
+|---|---|
+| `name=h` | Puts a handle in `h`. `pause(h)` (or `stop(h)`) disables the handler, `start(h)` enables it again, `remove(h)` deletes it for good: the calls timers use. Registering again with the same handle replaces the old handler. |
+| `reentry="ignore"` | Lets the handler write what it watches (clamping, for instance) without being run again for that write. The default, `"error"`, stops with an error instead of recursing. |
+| `now=true` | Also run once at registration (a condition: only if already true). |
+
+```qu
+duty = 0.5
+on change(duty), reentry="ignore" do
+    if duty > 1 then
+        duty = 1
+    end
+end
+duty = 1.7              # duty is 1 afterwards
+```
+
+Rules:
+
+- **"Changes" means the value differs.** `x = x`, `x += 0` and NaN over NaN do
+  nothing; `1` becoming `true`, or a signal's sample rate changing, counts. It
+  does not matter how the write happened: `=`, `+=`, `v[i] =`, `@x.sort()`, a
+  `for` variable, or a function that declares `global x`.
+- **A condition must be a single true or false.** `v > 5` on a vector is an
+  error; write `any(v > 5)` or `all(v > 5)`.
+- **Handlers see module-level variables only.** A function's local with the
+  same name does not trigger anything, and watching a local is an error. The
+  handler body runs at module level, even when a function caused the event:
+  its assignments are to module variables.
+- **Order.** Handlers run in the order registered, each seeing the current
+  value. While a handler is disabled its events are dropped, not queued.
+- **Handles are refused.** A plot handle, timer, FIFO, file and the like keep
+  the same value while their contents change, so `on change(h)` would never
+  fire; watch a value read from it (`on change(h.color)`).
+- **A condition that calls other functions** (your own, `elapsed(t)`, ...) is
+  evaluated after every statement while it is registered. One made of
+  variables, operators and reductions such as `any`, `max` or `mean` is
+  evaluated only when one of its variables changes. Either way it is checked
+  between statements only, never in the background.
+- **Cost.** A script with no handlers pays one test per statement. With a
+  handler registered, loops run on the ordinary interpreter instead of the
+  fast numeric path, and writing an element of a watched array copies the
+  array.
+
+Not implemented, although the specification describes them: `on signal`,
+`on connect`, `on key`, `on watch`, `on step`, `on overrun`, `on fault`,
+`on disagree`, `flag()`/`set`. All but `flag`/`set` stop with a message saying
+so.
 
 ## Watches (`watch`)
 

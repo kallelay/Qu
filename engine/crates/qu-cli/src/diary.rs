@@ -165,6 +165,12 @@ pub fn run_diary(src: &str) -> DiaryReport {
         }
     }
 
+    if error.is_none() {
+        if let Some(w) = it.unrun_timer_warning() {
+            eprintln!("{w}");
+        }
+    }
+
     DiaryReport {
         html: render_html(&entries, error.as_deref()),
         error,

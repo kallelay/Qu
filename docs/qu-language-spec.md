@@ -3914,6 +3914,8 @@ if job.val_loss.plateaued then job.stop() end
 result = await job                                   # collect when ready
 ```
 
+> **Status (v0.4.27).** `on change(...)` runs; the asynchronous `train`/`spawn`/`await` handle shown here does not, so this live-monitoring example does not run.
+
 ### 45.6 Fine-tuning and hyperparameter search
 
 **Fine-tuning** adapts a pretrained model to a new task — freeze the backbone, train
@@ -4112,6 +4114,8 @@ blink = every 0.5 s do led = not led end
 after 10 s do stop acq end       # one-shot: stop acquisition after 10 s
 ```
 
+> **Status (v0.4.27).** `every`/`after` register a timer that fires only inside `run_for` (simulated, or `realtime=true` for soft real time). They do not return a handle (`acq = every ...` does not parse), and no period is guaranteed. For a controllable timer use `t = timer(interval)` with `on elapsed(t)`.
+
 `every N do … end`, `after N do … end`, and `at t do … end` are the three forms;
 `stop handle` cancels. Timers are scheduled cooperatively and are deterministic in
 headless runs.
@@ -4273,6 +4277,8 @@ end sketch
 
 run sketch scope
 ```
+
+> **Not implemented (v0.4.27).** The `on setup` / `on draw` / `on key` sketch handlers shown here do not run.
 
 A `sketch` is the imperative sibling of the declarative `scene`/`animate` (§39);
 both drive the same renderer and export paths, and both run headless.
@@ -4607,6 +4613,8 @@ end
 first20 = head("big.csv", 20)                # head; tail("f", 20) for the end
 ```
 
+> **Not implemented (v0.4.27).** `on watch(...)` stops with a message saying so. To react to a file, use `watch file(path)` with `pump_watches()`.
+
 `tail(path, follow=true)` streams new lines as they arrive; `grep(pattern, source)`
 yields matches; `head`/`tail` bound the ends. They are stream sources, so they slot
 into pipelines and `for` loops.
@@ -4638,6 +4646,8 @@ end
 u = udp(bind=5000)                            # datagrams
 ```
 
+> **Not implemented (v0.4.27).** `on connect(...)` stops with a message saying so.
+
 TCP and UDP clients and servers, async, iterable; WebSocket is an optional add-on.
 
 ### 50.5 POSIX / OS interface
@@ -4652,6 +4662,8 @@ res = os.run("ffmpeg", ["-i", "in.mp4", "out.gif"])   # spawn a process, capture
 os.glob("meas/*.dta") ; os.mkdir(p) ; os.exists(p)    # filesystem
 on signal("SIGINT") do stop_all() end          # signals
 ```
+
+> **Not implemented (v0.4.27).** `on signal(...)` stops with a message saying so.
 
 Process spawning, pipes, signals, environment, working directory, and filesystem
 operations; cross-platform, with the POSIX behavior documented where platforms differ.
@@ -4676,6 +4688,8 @@ end
 on key "space" do pause end
 every 1 s do tick() end                        # timer form (§47.1)
 ```
+
+> **Status (v0.4.27).** What runs: `on change(x) [do] [v]`, `on <condition>` (fires on false to true), `on elapsed(t)`/`on elapsedOnce(t)` and `every`/`after`/`at` (inside `run_for`). There is no cooperative scheduler: change and condition handlers run between statements. Not implemented: `flag()`, `set`, `clear` and `on key`. See the Concurrency chapter, "Events".
 
 `on EVENT do … end` registers a handler on the cooperative scheduler (§47.9);
 handlers are ordinary code and may themselves `await`. `flag()` plus `set`/`clear`
@@ -4789,6 +4803,8 @@ simulate world over 0 to 10 s step dt
     end
 end simulate
 ```
+
+> **Not implemented (v0.4.27).** `simulate` blocks and `on step` do not run.
 
 ### 52.2 PDEs and FEM
 
@@ -5238,6 +5254,8 @@ with realtime                          # no hidden allocation / GC pause in this
 end
 ```
 
+> **Not implemented (v0.4.27).** `deadline`, `on overrun` and `with realtime` do not run, and Qu makes no bounded-jitter guarantee. For measured soft real time use `run_for(d, realtime=true, overrun=...)`.
+
 `realtime` pins memory (preallocated buffers, no allocation on the hot path) and uses
 a deterministic scheduler with bounded jitter.
 
@@ -5262,6 +5280,8 @@ on fault e do
 end
 ```
 
+> **Not implemented (v0.4.27).** `supervise` and `on fault` do not run.
+
 `safe_state` is a declared, tested fallback (e.g. hold last valid output, close
 valves, raise a flag); `enter safe_state` is always reachable.
 
@@ -5272,6 +5292,8 @@ redundant(3) sensor temp                 # triple-modular redundancy
 t = vote(temp)                            # majority; disagreement -> on_disagree
 on disagree(temp) do flag_sensor_fault() end
 ```
+
+> **Not implemented (v0.4.27).** `redundant`, `vote` and `on disagree` do not run.
 
 ### 55.5 Design by contract
 
@@ -5450,6 +5472,8 @@ simulate world over 0 to 10 s step 1/240 s
 end simulate
 hit = world.raycast(from = camera, dir = forward)       # queries
 ```
+
+> **Not implemented (v0.4.27).** `on step` does not run.
 
 Rigid bodies with collisions, friction, and restitution; constraints and joints
 (hinge, ball, fixed, spring); soft bodies, cloth, and SPH fluids; particles; ray

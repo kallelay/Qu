@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>run_for — Qu function reference</title>
-<meta name="description" content="run_for(duration, [pace=], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at timer across a simulated virtual…">
+<meta name="description" content="run_for(duration, [realtime=false], [pace=], [overrun=&quot;run&quot;], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/run_for.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="run_for — Qu function reference">
-<meta property="og:description" content="run_for(duration, [pace=], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at timer across a simulated virtual…">
+<meta property="og:description" content="run_for(duration, [realtime=false], [pace=], [overrun=&quot;run&quot;], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/run_for.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="run_for — Qu function reference">
-<meta name="twitter:description" content="run_for(duration, [pace=], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at timer across a simulated virtual…">
+<meta name="twitter:description" content="run_for(duration, [realtime=false], [pace=], [overrun=&quot;run&quot;], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"run_for","item":"https://qu.kallelay.com/fn/run_for.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"run_for","description":"run_for(duration, [pace=], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at timer across a simulated virtual…","url":"https://qu.kallelay.com/fn/run_for.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"run_for","description":"run_for(duration, [realtime=false], [pace=], [overrun=\"run\"], [tolerance=1 ms]) in the Qu programming language. Drives every registered every / after / at…","url":"https://qu.kallelay.com/fn/run_for.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,19 +68,22 @@
 <h1>run_for</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/concurrency.html">Concurrency</a></p>
-<pre class="fnsig">result = <code>run_for(duration, [pace=], [tolerance=1 ms])</code></pre>
-<p class="fnnote">Input: duration, pace, tolerance &middot; Output: result</p>
+<pre class="fnsig">result = <code>run_for(duration, [realtime=false], [pace=], [overrun="run"], [tolerance=1 ms])</code></pre>
+<p class="fnnote">Input: duration, realtime, pace, overrun, tolerance &middot; Output: result</p>
 <h2>What it is</h2>
 <p>Drives every registered <code>every</code>/<code>after</code>/<code>at</code> timer across a <strong>simulated</strong> virtual timeline, not a real wall-clock sleep. <code>duration</code> (number — seconds, same convention as <code>every</code>/<code>after</code>/<code>at</code>'s own interval arguments) is how far along that virtual timeline to advance. Timers interleave by scheduled fire time, the way a real event loop would. Requires at least one timer to already be registered, or it errors.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = run_for(duration, [pace=], [tolerance=1 ms])</code></td><td><div class="ioitem"><code>duration</code> <span class="iotype">number</span><span class="iodesc"><code>duration</code> (number — seconds, same convention as <code>every</code>/<code>after</code>/<code>at</code>'s own interval arguments) is how far along that virtual timeline to advance.</span></div>
+<tr><td class="iocode"><code>result = run_for(duration, [realtime=false], [pace=], [overrun="run"], [tolerance=1 ms])</code></td><td><div class="ioitem"><code>duration</code> <span class="iotype">number</span><span class="iodesc"><code>duration</code> (number — seconds, same convention as <code>every</code>/<code>after</code>/<code>at</code>'s own interval arguments) is how far along that virtual timeline to advance.</span></div>
+<div class="ioitem"><code>realtime</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><code>realtime=true</code> and <code>overrun=</code> (*v0.4.27*) are described under Timers and real time.</span></div>
 <div class="ioitem"><code>pace</code> <span class="iotype">optional</span><span class="iodesc"><code>pace</code> is the real-time factor (<code>1</code> real time, <code>2</code> twice as fast, <code>0.5</code> half speed): a firing scheduled at virtual time <code>t</code> is held back until <code>t / pace</code> seconds after the call started, and the call returns once <code>duration / pace</code> seconds have passed.</span></div>
-<div class="ioitem"><code>tolerance</code> <span class="iotype">optional (default <code>1 ms</code>)</span><span class="iodesc">A step that starts more than <code>tolerance</code> (seconds, default 1 ms) after its deadline is counted as an overrun.</span></div>
+<div class="ioitem"><code>overrun</code> <span class="iotype">optional (default <code>"run"</code>)</span><span class="iodesc">A step that starts more than <code>tolerance</code> (seconds, default 1 ms) after its deadline is counted as an overrun.</span></div>
+<div class="ioitem"><code>tolerance</code> <span class="iotype">optional (default <code>1 ms</code>)</span><span class="iodesc">as for <code>overrun</code> above</span></div>
 </td><td><div class="ioitem"><code>tolerance</code> <span class="iotype">&mdash;</span><span class="iodesc">seconds, default 1 ms</span></div>
-</td><td>Returns an integer: the total number of timer firings that occurred while advancing. <strong>Paced mode</strong> (*added in v0.4.14*): with <code>pace=</code> the same timeline is run against the wall clock. <code>pace</code> is the real-time factor (<code>1</code> real time, <code>2</code> twice as fast, <code>0.5</code> half speed): a firing scheduled at virtual time <code>t</code> is held back until <code>t / pace</code> seconds after the call started, and the call returns once <code>duration / pace</code> seconds have passed. Deadlines are anchored to the start, so one late step does not delay the rest; nothing is skipped to catch up. A step that starts more than <code>tolerance</code> (seconds, default 1 ms) after its deadline is counted as an overrun; read the counts with <code>run_for_stats()</code>. This is soft real time on a desktop operating system: no deadline is guaranteed, the wait spins for the last millisecond (one busy core), and an interpreted timer body costs a few microseconds per statement, so loops up to a few kHz are realistic and tens of kHz are not. Without <code>pace=</code> nothing waits and the behaviour is exactly as before.</td></tr>
+<div class="ioitem"><code>overrun=</code> <span class="iotype">&mdash;</span><span class="iodesc">*v0.4.27*</span></div>
+</td><td>Returns an integer: the total number of timer firings that occurred while advancing. <strong>Paced mode</strong> (*added in v0.4.14*): with <code>pace=</code> the same timeline is run against the wall clock. <code>pace</code> is the real-time factor (<code>1</code> real time, <code>2</code> twice as fast, <code>0.5</code> half speed): a firing scheduled at virtual time <code>t</code> is held back until <code>t / pace</code> seconds after the call started, and the call returns once <code>duration / pace</code> seconds have passed. Deadlines are anchored to the start, so one late step does not delay the rest; nothing is skipped to catch up. A step that starts more than <code>tolerance</code> (seconds, default 1 ms) after its deadline is counted as an overrun; read the counts with <code>run_for_stats()</code>. This is soft real time on a desktop operating system: no deadline is guaranteed, the wait spins for the last millisecond (one busy core), and an interpreted timer body costs a few microseconds per statement, so loops up to a few kHz are realistic and tens of kHz are not. Without <code>pace=</code> nothing waits and the behaviour is exactly as before. <code>realtime=true</code> and <code>overrun=</code> (*v0.4.27*) are described under Timers and real time.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -93,6 +96,14 @@ every <span class="n">1</span> s <span class="k">do</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(5s): 5 timer firing(s) across 1 registered timer(s)
 fired 5 times</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
+<div class="example hasout"><pre class="hl"><code>every <span class="n">0.01</span> <span class="k">do</span>
+    x = <span class="f">sin</span>(<span class="n">1</span>)
+<span class="k">end</span>
+<span class="f">run_for</span>(<span class="n">1</span>, <span class="a">realtime</span>=<span class="k">true</span>)
+stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
+· real time (soft): start lateness mean 0.000 ms, max 0.014 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>run_for(duration)</code> (seconds — same convention as <code>every</code>/ <code>after</code>/<code>at</code>, e.g. <code>run_for(500 ms)</code> or <code>run_for(0.5)</code>) drives every registered timer across a <strong>simulated</strong> virtual timeline, not a real wall-clock sleep — a batch script asking to "simulate 10s of a control loop" should not actually block for 10 real seconds (and a real-time sleep would make test suites slow or flaky). Timers interleave by scheduled fire time (not "run timer A to completion, then timer B"), the way a real event loop would. <code>pace=</code> (v0.4.14) is the opt-in real-time mode: the same timeline, but each firing is held back to its wall-clock deadline <code>start + virtual_time / pace</code> and its lateness is and the output and return value are what they always were.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -107,7 +118,7 @@ fired 5 times</pre></div></div><p class="fnfrom">from <a href="../docs/specializ
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

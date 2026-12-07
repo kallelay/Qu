@@ -1,0 +1,62 @@
+# qu_events.qu — react to values instead of polling them (v0.4.27).
+#
+# Exercises:
+#   on change(x) do v     run when x gets a different value
+#   on <condition>        run when the condition turns true
+#   reentry="ignore"      let a handler correct the value it watches
+#   name=h                a handle for pause(h) / start(h) / remove(h)
+#   run_for(..., realtime=true)   follow the wall clock and measure it
+
+setpoint = 20
+temperature = 20
+alarms = 0
+
+# --- on change: no run_for needed ---------------------------------------
+on change(setpoint) do s
+    print("setpoint -> {s}")
+end
+
+setpoint = 25
+setpoint = 25               # same value: nothing happens
+setpoint += 5
+
+# --- a condition fires on the way from false to true, once --------------
+on temperature > 60, name = overtemp do
+    alarms += 1
+    print("overtemperature: {temperature}")
+end
+
+temperature = 55
+temperature = 65            # fires
+temperature = 70            # still true: silent
+temperature = 40
+temperature = 61            # fires again
+
+pause(overtemp)
+temperature = 20
+temperature = 90            # disabled: silent, and not replayed later
+start(overtemp)
+print("alarms: {alarms}")
+
+# --- a handler may correct what it watches, if you say so ---------------
+duty = 0.5
+on change(duty), reentry = "ignore" do
+    if duty > 1 then
+        duty = 1
+    end
+end
+duty = 1.7
+print("duty clamped to {duty}")
+
+# --- a small control loop, driven by a timer ----------------------------
+temperature = 20
+every 0.02 do
+    temperature += 0.4 * (setpoint - temperature) + 8
+end
+
+fired = run_for(0.5)                      # simulated: returns at once
+print("simulated: {fired} steps")
+
+fired = run_for(0.5, realtime=true)       # takes half a second
+stats = run_for_stats()
+print("worst start lateness on this machine: {stats.max_lateness_ms:.3f} ms")

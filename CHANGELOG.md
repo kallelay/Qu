@@ -10,6 +10,22 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.27]
+
+React to a value instead of polling it, and run timers against the wall clock with the lateness measured.
+
+### Added
+
+- **`on change(x) [do] [v] ... end`** runs when `x` (a variable, field or element) gets a different value, right after the statement that changed it; no `run_for` needed. (*Added in v0.4.27*)
+- **`on <condition> [do] ... end`** runs when the condition turns from false to true. A condition that is not a single true or false is an error. (*Added in v0.4.27*)
+- Handler options **`name=h`** (then `pause(h)`, `start(h)`, `stop(h)`, `remove(h)`), **`reentry="error"|"ignore"`** and **`now=true`**. (*Added in v0.4.27*)
+- **`run_for(d, realtime=true)`** follows the wall clock and prints mean and maximum start lateness, late firings and skips; **`overrun="run"|"skip"|"error"`** chooses what a body that cannot keep up does. `run_for_stats()` gains `missed`, `skipped`, `skipped_per_timer`, `skipped_times` and `overrun`. Soft real time only. (*Added in v0.4.27*)
+- **A script that ends with timers no `run_for` drove now prints a warning** (not in the REPL or notebooks). (*Added in v0.4.27*)
+
+### Changed
+
+- The unimplemented specification forms `on signal`, `on connect`, `on key`, `on watch`, `on step`, `on overrun`, `on fault` and `on disagree` now say they are not implemented, and the specification marks them. (*Changed in v0.4.27*)
+
 ## [0.4.26]
 
 Operations on a signal keep what it knows about itself (rate, time origin, unit, calibration), and signals that do not share a time axis no longer combine silently.

@@ -505,7 +505,19 @@ fn run_embedded_bundle(
     stream_stdout(&mut it, false);
     let result = it.run(&entry_src).map_err(|e| e.to_string());
     it.drain_out(true);
+    warn_unrun_timers(&it, &result);
     result
+}
+
+/// After a whole script (never the REPL or a kernel, where `run_for` may
+/// still come): say that registered timers never ran. Skipped when the script
+/// failed, since it may not have reached its `run_for`.
+fn warn_unrun_timers(it: &qu_interp::Interp, result: &Result<(), String>) {
+    if result.is_ok() {
+        if let Some(w) = it.unrun_timer_warning() {
+            eprintln!("{w}");
+        }
+    }
 }
 
 /// Stream a script's output to stdout while it runs (`Interp::out_sink`),
@@ -588,6 +600,7 @@ fn run_embedded_script(exe_path: &std::path::Path, script_bytes: Vec<u8>, script
     stream_stdout(&mut it, false);
     let result = run_traced(&mut it, &src, "");
     it.drain_out(true);
+    warn_unrun_timers(&it, &result);
     result
 }
 
@@ -1022,6 +1035,7 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
         print!("{}", it.out);
         io::stdout().flush().ok();
     }
+    warn_unrun_timers(&it, &run_result);
 
     // Dispatch-phase breakdown (`QU_DPROF=1`, see `qu_interp::dprof`).
     // stderr, so it can never contaminate a script's own stdout; the
@@ -1577,6 +1591,7 @@ fn cmd_eval(src: Option<&str>) -> Result<(), String> {
     stream_stdout(&mut it, false);
     let result = run_traced(&mut it, src, "");
     it.drain_out(true);
+    warn_unrun_timers(&it, &result);
     result
 }
 

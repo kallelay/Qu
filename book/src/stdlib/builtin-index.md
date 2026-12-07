@@ -1131,7 +1131,7 @@ program, and a misspelled call suggests the nearest match.
 | [`rows`](../fn/rows.html) | Row / column count of `A`. On a `Vec` (shape `(n, 1)`), a `Mat`/`Signal` (shape `(r, c)`), or a bare scalar (shape `(1, 1)`), returns the corresponding dimension as a scalar `Num` | [Core maths](core-math.md) |
 | [`rtrim`](../fn/rtrim.html) | Same parameters as `trim`, restricted to one end only (`ltrim` the left, `rtrim` the right) | [Collections & strings](collections-strings.md) |
 | [`run_for`](../fn/run_for.html) | Drives every registered `every`/`after`/`at` timer across a simulated virtual timeline, not a real wall-clock sleep | [Concurrency](concurrency.md) |
-| [`run_for_stats`](../fn/run_for_stats.html) | Reports how the most recent `run_for` went against the wall clock, as a record `{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms}` | [Concurrency](concurrency.md) |
+| [`run_for_stats`](../fn/run_for_stats.html) | Reports how the most recent `run_for` went against the wall clock, as a record `{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms, missed, skipped,.. | [Concurrency](concurrency.md) |
 
 ## S
 

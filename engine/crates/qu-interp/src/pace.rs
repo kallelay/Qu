@@ -30,9 +30,22 @@ pub(crate) struct RunStats {
     pub wall_ms: f64,
     /// Lateness of every step, in firing order (empty for an unpaced run).
     pub lateness_ms: Vec<f64>,
+    /// `run_for(..., overrun=)`: "run", "skip" or "error".
+    pub overrun_policy: String,
+    /// Firings dropped by `overrun="skip"`, per timer in registration order.
+    pub skipped_per_timer: Vec<usize>,
+    /// The scheduled (virtual) time of each dropped firing, in seconds.
+    pub skipped_times: Vec<f64>,
 }
 
 impl RunStats {
+    pub(crate) fn with_skips(mut self, policy: &str, per_timer: Vec<usize>, times: Vec<f64>) -> RunStats {
+        self.overrun_policy = policy.to_string();
+        self.skipped_per_timer = per_timer;
+        self.skipped_times = times;
+        self
+    }
+
     pub(crate) fn unpaced(steps: usize, wall: Duration) -> RunStats {
         RunStats {
             paced: false,
@@ -43,6 +56,9 @@ impl RunStats {
             mean_lateness_ms: 0.0,
             wall_ms: wall.as_secs_f64() * 1e3,
             lateness_ms: Vec::new(),
+            overrun_policy: String::new(),
+            skipped_per_timer: Vec::new(),
+            skipped_times: Vec::new(),
         }
     }
 }
@@ -96,6 +112,16 @@ impl Pacer {
         late
     }
 
+    /// Whether a step scheduled at `virtual_t` is already due.
+    pub(crate) fn is_due(&self, virtual_t: f64) -> bool {
+        Instant::now() >= self.deadline(virtual_t)
+    }
+
+    /// The statistics so far, for a run that stops early.
+    pub(crate) fn stats(&self) -> RunStats {
+        summarize(&self.lateness_s, self.pace, self.tolerance_s, self.start.elapsed())
+    }
+
     /// Waits out the rest of the run (so a paced `run_for(d)` occupies
     /// `d / pace` of wall clock even if its last timer fired earlier) and
     /// returns the statistics.
@@ -119,6 +145,9 @@ pub(crate) fn summarize(lateness_s: &[f64], pace: f64, tolerance_s: f64, wall: D
         mean_lateness_ms: mean * 1e3,
         wall_ms: wall.as_secs_f64() * 1e3,
         lateness_ms: lateness_s.iter().map(|l| l * 1e3).collect(),
+        overrun_policy: String::new(),
+        skipped_per_timer: Vec::new(),
+        skipped_times: Vec::new(),
     }
 }
 

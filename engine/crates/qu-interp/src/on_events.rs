@@ -1,0 +1,496 @@
+//! `on change(x)` and `on <condition>` handlers (v0.4.27).
+//!
+//! There is no event loop and no thread: after each statement, while at least
+//! one handler is registered, the watched values are compared with what they
+//! were last time. That catches every way a value can be written (plain,
+//! compound, indexed, `@`, a function with `global`, a loop variable) without
+//! each of those paths having to announce itself. With no handlers the whole
+//! mechanism is one `is_empty` test per statement.
+//!
+//! The comparison keeps a reference to the last value seen, so an unchanged
+//! array costs a pointer test. The price is that the first element write to a
+//! watched array after each check copies it.
+
+use super::*;
+use qu_syntax::{Arg, Idx, OnTrigger};
+
+/// Deepest chain of handlers triggering handlers.
+const MAX_HANDLER_DEPTH: u32 = 32;
+
+/// Builtins a condition may call and still be re-evaluated only when a
+/// variable it names changes: their result depends on their arguments alone.
+const PURE_CALLS: &[&str] = &[
+    "abs", "all", "any", "ceil", "floor", "isempty", "isnan", "length", "max", "mean", "median", "min",
+    "norm", "numel", "rms", "round", "sqrt", "std", "sum",
+];
+
+#[derive(Clone)]
+enum OnKind {
+    // `Arc`: taken out on every check, which runs after every statement.
+    Change { target: Arc<Expr>, base: Value },
+    /// `deps`: what the condition reads; `None` means it may read something
+    /// that cannot be compared, so it is evaluated after every statement.
+    Condition { cond: Arc<Expr>, was: bool, deps: Option<Vec<(String, Value)>> },
+}
+
+#[derive(Clone)]
+pub(crate) struct OnHandler {
+    label: Arc<str>,
+    kind: OnKind,
+    param: Option<String>,
+    ignore_reentry: bool,
+    body: Arc<Vec<Stmt>>,
+    /// The same handle shape `timer()` has, so `pause`/`start`/`stop`/
+    /// `remove` work on a handler exactly as they do on a timer.
+    control: Arc<StdMutex<TimerState>>,
+    busy: bool,
+}
+
+/// A value whose contents can change without the value changing: comparing
+/// it would report "no change" forever.
+fn mutable_handle(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::Artist(_)
+            | Value::Report(_)
+            | Value::Worker(_)
+            | Value::Mutex(_)
+            | Value::Semaphore(_)
+            | Value::Timer(_)
+            | Value::File(_)
+            | Value::Process(_)
+            | Value::Mmap(_)
+            | Value::Channel(_)
+            | Value::TcpListener(_)
+            | Value::TcpConn(_)
+            | Value::Queue(_)
+            | Value::Pool(_)
+            | Value::UrlStream(_)
+            | Value::Serial(_)
+            | Value::Fifo(_)
+            | Value::DoubleBuffer(_)
+            | Value::LinkedList(_)
+            | Value::Graph(_)
+    )
+}
+
+fn same_f64(a: f64, b: f64) -> bool {
+    a == b || (a.is_nan() && b.is_nan())
+}
+
+fn same_slice(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_f64(*x, *y))
+}
+
+/// "Has this value changed?" Stricter than `==` about the kind (`1` to `true`
+/// is a change) and, unlike `==`, NaN is the same as NaN -- otherwise a
+/// handler on a NaN would fire after every statement.
+fn same_value(a: &Value, b: &Value) -> bool {
+    if std::mem::discriminant(a) != std::mem::discriminant(b) {
+        return false;
+    }
+    match (a, b) {
+        (Value::Num(x), Value::Num(y)) => same_f64(*x, *y),
+        (Value::Complex(x), Value::Complex(y)) => same_f64(x.re, y.re) && same_f64(x.im, y.im),
+        (Value::Vec(x), Value::Vec(y)) => Arc::ptr_eq(x, y) || same_slice(x, y),
+        (Value::Signal(x, rx, mx), Value::Signal(y, ry, my)) => {
+            same_f64(*rx, *ry)
+                && (Arc::ptr_eq(x, y) || same_slice(x, y))
+                && (Arc::ptr_eq(mx, my) || format!("{mx:?}") == format!("{my:?}"))
+        }
+        (Value::Mat(x), Value::Mat(y)) => Arc::ptr_eq(x, y) || x == y || format!("{x:?}") == format!("{y:?}"),
+        (Value::CVec(x), Value::CVec(y)) => Arc::ptr_eq(x, y) || x == y || format!("{x:?}") == format!("{y:?}"),
+        (Value::CMat(x), Value::CMat(y)) => Arc::ptr_eq(x, y) || x == y || format!("{x:?}") == format!("{y:?}"),
+        (Value::Table(x), Value::Table(y)) => Arc::ptr_eq(x, y) || x == y,
+        (Value::List(x), Value::List(y)) => {
+            Arc::ptr_eq(x, y) || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| same_value(p, q)))
+        }
+        (Value::Record(x), Value::Record(y)) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| p.0 == q.0 && same_value(&p.1, &q.1))
+        }
+        (Value::Dict(x), Value::Dict(y)) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| p.0 == q.0 && same_value(&p.1, &q.1))
+        }
+        (Value::Quantity(x, ux), Value::Quantity(y, uy)) => ux == uy && same_value(x, y),
+        _ => values_equal(a, b),
+    }
+}
+
+/// Collects the names `ex` reads. `false` when it may read something else.
+fn collect_reads(ex: &Expr, out: &mut Vec<String>, user_fn: &dyn Fn(&str) -> bool) -> bool {
+    match ex {
+        Expr::Int(_) | Expr::Float(_) | Expr::Imag(_) | Expr::RawStr(_) | Expr::Unit(..) | Expr::Bool(_) | Expr::None => true,
+        Expr::Str(s) => !s.contains('{'),
+        Expr::Name(n) => {
+            if !out.contains(n) {
+                out.push(n.clone());
+            }
+            true
+        }
+        Expr::Unary { rhs, .. } => collect_reads(rhs, out, user_fn),
+        Expr::Binary { lhs, rhs, .. } | Expr::Coalesce { lhs, rhs } => {
+            collect_reads(lhs, out, user_fn) && collect_reads(rhs, out, user_fn)
+        }
+        Expr::InUnit { value, .. } | Expr::Field { value, .. } | Expr::Transpose { value, .. } => {
+            collect_reads(value, out, user_fn)
+        }
+        Expr::Index { value, indices } => {
+            collect_reads(value, out, user_fn)
+                && indices.iter().all(|i| match i {
+                    Idx::Expr(e) => collect_reads(e, out, user_fn),
+                    Idx::Slice { lo, hi, step } => {
+                        [lo, hi, step].into_iter().flatten().all(|e| collect_reads(e, out, user_fn))
+                    }
+                })
+        }
+        Expr::Call { callee, args } => match callee.as_ref() {
+            Expr::Name(f) if PURE_CALLS.contains(&f.as_str()) && !user_fn(f) => args.iter().all(|a| match a {
+                Arg::Pos(e) | Arg::Named(_, e) => collect_reads(e, out, user_fn),
+            }),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+impl Interp {
+    /// Whether the innermost frame is a handler's: it holds only the
+    /// handler's parameter, and every other write goes to module scope.
+    pub(crate) fn in_handler_frame(&self) -> bool {
+        self.handler_frames.last().is_some_and(|&i| i + 1 == self.frames.len())
+    }
+
+    /// Run `f` reading module scope, whatever function is on the stack.
+    fn at_module_scope<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        if self.frames.is_empty() {
+            return f(self);
+        }
+        self.push_call_frame(1)?;
+        self.handler_frames.push(self.frames.len() - 1);
+        let r = f(self);
+        self.handler_frames.pop();
+        self.pop_call_frame();
+        r
+    }
+
+    /// Evaluate a trigger without letting it fire handlers itself.
+    fn eval_trigger(&mut self, ex: &Expr) -> R<Value> {
+        let was = std::mem::replace(&mut self.on_polling, true);
+        let r = self.at_module_scope(|s| s.eval(ex));
+        self.on_polling = was;
+        r
+    }
+
+    fn condition_value(&mut self, label: &str, cond: &Expr) -> R<bool> {
+        match self.eval_trigger(cond)? {
+            Value::Bool(b) => Ok(b),
+            other => {
+                let hint = match other {
+                    Value::Mask(_) | Value::Vec(_) | Value::Mat(_) => "; say which you mean with `any(...)` or `all(...)`",
+                    _ => "; write a comparison, e.g. `x != 0`",
+                };
+                e(format!(
+                    "`{label}`: the condition must be a single true or false, found {}{hint}",
+                    other.type_name()
+                ))
+            }
+        }
+    }
+
+    fn require_module_variable(&self, label: &str, name: &str) -> R<()> {
+        if self.frames.last().is_some_and(|f| f.contains_key(name)) {
+            return e(format!(
+                "`{label}`: `{name}` is local here, and a handler can only watch module-level variables (declare `global {name}` and assign it, or register the handler outside the function)"
+            ));
+        }
+        Ok(())
+    }
+
+    fn refuse_handle(label: &str, v: &Value) -> R<()> {
+        if mutable_handle(v) {
+            return e(format!(
+                "`{label}`: this value ({}) is a handle, whose contents change without the handle changing, so this would never fire; watch a value read from it instead (e.g. `on change(h.color)`)",
+                v.type_name()
+            ));
+        }
+        Ok(())
+    }
+
+    /// `Stmt::On`: validate, take the baseline and register.
+    pub(crate) fn register_on(
+        &mut self,
+        trigger: &OnTrigger,
+        param: Option<&str>,
+        name: Option<&str>,
+        reentry: Option<&Expr>,
+        now: Option<&Expr>,
+        body: &[Stmt],
+    ) -> R<()> {
+        let label = match trigger {
+            OnTrigger::Change(t) => format!("on change({})", diagram::expr_label(t)),
+            OnTrigger::Condition(c) => format!("on {}", diagram::expr_label(c)),
+        };
+        let ignore_reentry = match reentry {
+            None => false,
+            Some(ex) => match self.eval(ex)? {
+                Value::Str(s) if s.as_str() == "error" => false,
+                Value::Str(s) if s.as_str() == "ignore" => true,
+                other => {
+                    return e(format!("`{label}`: reentry= is \"error\" or \"ignore\", found {}", display_value(&other)))
+                }
+            },
+        };
+        let fire_now = match now {
+            None => false,
+            Some(ex) => match self.eval(ex)? {
+                Value::Bool(b) => b,
+                other => return e(format!("`{label}`: now= is true or false, found {}", other.type_name())),
+            },
+        };
+
+        let mut initial = None;
+        let kind = match trigger {
+            OnTrigger::Change(target) => {
+                fn root(e: &Expr) -> Option<&str> {
+                    match e {
+                        Expr::Name(n) => Some(n),
+                        Expr::Field { value, .. } | Expr::Index { value, .. } => root(value),
+                        _ => None,
+                    }
+                }
+                let var = root(target).unwrap_or_default();
+                self.require_module_variable(&label, var)?;
+                if !self.env.contains_key(var) {
+                    return e(format!("`{label}`: `{var}` is not defined yet; give it its first value before the handler"));
+                }
+                if name == Some(var) {
+                    return e(format!("`{label}`: name={var} would overwrite the watched variable"));
+                }
+                if param == Some(var) {
+                    return e(format!("`{label}`: the parameter `{var}` would hide the watched variable; pick another name"));
+                }
+                let base = self.eval_trigger(target)?;
+                Self::refuse_handle(&label, &base)?;
+                if fire_now {
+                    initial = Some(base.clone());
+                }
+                OnKind::Change { target: Arc::new(target.clone()), base }
+            }
+            OnTrigger::Condition(cond) => {
+                let mut names = Vec::new();
+                let user_fn = |f: &str| self.has_user_fn(f);
+                let complete = collect_reads(cond, &mut names, &user_fn);
+                for n in &names {
+                    self.require_module_variable(&label, n)?;
+                    if name == Some(n.as_str()) {
+                        return e(format!("`{label}`: name={n} would overwrite a variable the condition reads"));
+                    }
+                }
+                let was = self.condition_value(&label, cond)?;
+                let deps = complete
+                    .then(|| {
+                        names
+                            .iter()
+                            .map(|n| self.env.get(n).filter(|v| !mutable_handle(v)).map(|v| (n.clone(), v.clone())))
+                            .collect::<Option<Vec<_>>>()
+                    })
+                    .flatten();
+                if fire_now && was {
+                    initial = Some(Value::Bool(true));
+                }
+                OnKind::Condition { cond: Arc::new(cond.clone()), was, deps }
+            }
+        };
+
+        let control = Arc::new(StdMutex::new(TimerState {
+            precise: false,
+            interval_s: 0.0,
+            running: true,
+            accumulated: 0.0,
+            started_at: Some(std::time::Instant::now()),
+            removed: false,
+            handler: Some(label.clone()),
+        }));
+        if let Some(h) = name {
+            // Registering under the same handle again (a re-run cell) replaces
+            // the old handler instead of leaving one nothing can reach.
+            if let Some(Value::Timer(old)) = self.var_get(h) {
+                let mut st = old.lock().unwrap();
+                if st.handler.is_some() {
+                    st.removed = true;
+                }
+            }
+            self.var_set(h, Value::Timer(control.clone()));
+        }
+        self.on_handlers.push(OnHandler {
+            label: label.into(),
+            kind,
+            param: param.map(str::to_string),
+            ignore_reentry,
+            body: Arc::new(body.to_vec()),
+            control,
+            busy: false,
+        });
+        if let Some(v) = initial {
+            self.fire_handler(self.on_handlers.len() - 1, v)?;
+        }
+        Ok(())
+    }
+
+    /// Did handler `i`'s event happen since the last look? Updates the
+    /// baseline either way, so what happens while paused is not replayed.
+    fn check_handler(&mut self, i: usize) -> R<Option<Value>> {
+        // Borrowed apart from `env`, so the common "nothing changed" answer
+        // allocates nothing.
+        let env = &self.env;
+        let h = &mut self.on_handlers[i];
+        let (target, cond, was) = match &mut h.kind {
+            OnKind::Change { target, base } => match target.as_ref() {
+                Expr::Name(n) => {
+                    let Some(now) = env.get(n) else { return Ok(None) };
+                    let changed = !same_value(base, now);
+                    // also when equal, so the next look is a pointer test
+                    *base = now.clone();
+                    if changed {
+                        Self::refuse_handle(&h.label, base)?;
+                    }
+                    return Ok(changed.then(|| base.clone()));
+                }
+                _ => (Some(target.clone()), None, false),
+            },
+            OnKind::Condition { cond, was, deps } => {
+                if let Some(list) = deps {
+                    let (mut changed, mut comparable) = (false, true);
+                    for (n, old) in list.iter_mut() {
+                        let new = env.get(n.as_str()).unwrap_or(&Value::Nothing);
+                        changed |= !same_value(old, new);
+                        comparable &= !mutable_handle(new);
+                        *old = new.clone();
+                    }
+                    if !comparable {
+                        *deps = None;
+                    }
+                    if !changed {
+                        return Ok(None);
+                    }
+                }
+                (None, Some(cond.clone()), *was)
+            }
+        };
+        let label = h.label.clone();
+        if let Some(target) = target {
+            let now = self.eval_trigger(&target).map_err(|err| EvalError {
+                msg: format!("`{label}`: the watched value can no longer be read: {}", err.msg),
+            })?;
+            let OnKind::Change { base, .. } = &mut self.on_handlers[i].kind else { return Ok(None) };
+            let changed = !same_value(base, &now);
+            *base = now.clone();
+            if changed {
+                Self::refuse_handle(&label, &now)?;
+            }
+            return Ok(changed.then_some(now));
+        }
+        let Some(cond) = cond else { return Ok(None) };
+        let is = self.condition_value(&label, &cond)?;
+        if let OnKind::Condition { was, .. } = &mut self.on_handlers[i].kind {
+            *was = is;
+        }
+        Ok((is && !was).then_some(Value::Bool(true)))
+    }
+
+    /// Called after a statement while any handler is registered.
+    pub(crate) fn poll_handlers(&mut self) -> R<()> {
+        if self.on_polling {
+            return Ok(());
+        }
+        // Indices must stay put while a handler is running.
+        if self.on_depth == 0 {
+            self.on_handlers.retain(|h| !h.control.lock().unwrap().removed);
+        }
+        let mut i = 0;
+        while i < self.on_handlers.len() {
+            let (removed, enabled) = {
+                let st = self.on_handlers[i].control.lock().unwrap();
+                (st.removed, st.running)
+            };
+            if !removed {
+                if let Some(v) = self.check_handler(i)? {
+                    if enabled {
+                        let h = &self.on_handlers[i];
+                        if !h.busy {
+                            self.fire_handler(i, v)?;
+                        } else if !h.ignore_reentry {
+                            return e(format!(
+                                "`{}` was triggered again while its own handler was still running (the handler, or one it set off, changed what it watches), which would recurse. Add `reentry=\"ignore\"` to the header if that write is intended, e.g. clamping a value",
+                                h.label
+                            ));
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
+        Ok(())
+    }
+
+    /// Run handler `i`'s body: module scope, plus its parameter.
+    fn fire_handler(&mut self, i: usize, value: Value) -> R<()> {
+        if self.on_depth >= MAX_HANDLER_DEPTH {
+            return e(format!("`{}`: more than {MAX_HANDLER_DEPTH} handlers triggered one another", self.on_handlers[i].label));
+        }
+        let body = self.on_handlers[i].body.clone();
+        let param = self.on_handlers[i].param.clone();
+        self.push_call_frame(1)?;
+        self.handler_frames.push(self.frames.len() - 1);
+        if let Some(p) = param {
+            self.frames.last_mut().expect("just pushed").insert(p, value);
+        }
+        self.on_handlers[i].busy = true;
+        self.on_depth += 1;
+        // The statement that triggered us may be a `return` or sit in a loop;
+        // neither belongs to the handler.
+        let line = self.current_line;
+        let ret = self.ret.take();
+        let signal = self.loop_signal.take();
+        let depth = std::mem::replace(&mut self.loop_depth, 0);
+        let r = self.exec_block(&body);
+        self.ret = ret;
+        self.loop_signal = signal;
+        self.loop_depth = depth;
+        self.on_depth -= 1;
+        self.on_handlers[i].busy = false;
+        self.handler_frames.pop();
+        self.pop_call_frame();
+        // On failure the line stays inside the handler, where the error is.
+        if r.is_ok() {
+            self.current_line = line;
+        }
+        r
+    }
+
+    /// For a host that has just finished a whole script: timers that were
+    /// registered but that no `run_for` ever drove. Not for a REPL or a
+    /// notebook, where `run_for` may still come.
+    pub fn unrun_timer_warning(&self) -> Option<String> {
+        let idle: Vec<String> = self
+            .timers
+            .iter()
+            .skip(self.timers_covered)
+            .filter(|t| !t.handle.as_ref().is_some_and(|h| h.lock().unwrap().removed))
+            .map(|t| format!("`{}`", t.label()))
+            .collect();
+        if idle.is_empty() {
+            return None;
+        }
+        let why = if self.timers_covered == 0 {
+            "`run_for` was never called"
+        } else {
+            "they were registered after the last `run_for`"
+        };
+        Some(format!(
+            "warning: {} timer handler(s) never ran because {why}: {}. Timers only fire inside `run_for(duration)` (add `realtime=true` to follow the wall clock).",
+            idle.len(),
+            idle.join(", ")
+        ))
+    }
+}
