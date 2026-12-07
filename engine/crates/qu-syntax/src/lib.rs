@@ -599,17 +599,24 @@ pub enum Stmt {
     /// is a plain identifier everywhere else (`on = 5` still assigns a
     /// variable named `on`) — only the exact shape `on elapsed(` / `on
     /// elapsedOnce(` triggers this form.
+    ///
+    /// `once` is the `elapsedOnce` spelling (once in each `run_for`);
+    /// `count` (v0.4.28) is the `once` / `repeat=` modifier, a total over
+    /// the handler's whole life, and `name` is `as h` / `name=h`.
     OnElapsed {
         once: bool,
         timer: Expr,
+        name: Option<String>,
+        count: Option<OnCount>,
         body: Vec<Stmt>,
     },
     /// `on change(x) [do] [v] ... end` / `on <condition> [do] ... end`
     /// (v0.4.27) -- unlike the timer forms above, these need no `run_for`:
     /// the handler runs right after the statement that changed `x`, or that
-    /// turned the condition from false to true. Options follow the trigger,
-    /// comma separated: `name=h` (a handle for `pause`/`start`/`stop`/
-    /// `remove`), `reentry="error"|"ignore"`, `now=true|false`.
+    /// turned the condition from false to true. After the trigger come
+    /// `once` and `as h` (v0.4.28), and comma separated options: `name=h`
+    /// (the same as `as h`: a handle for `pause`/`start`/`stop`/`remove`/
+    /// `rearm`), `repeat=n`, `reentry="error"|"ignore"`, `now=true|false`.
     /// Contextual like every other `on` form: `on = 5` and `on(x)` are
     /// ordinary statements.
     On {
@@ -619,6 +626,7 @@ pub enum Stmt {
         name: Option<String>,
         reentry: Option<Expr>,
         now: Option<Expr>,
+        count: Option<OnCount>,
         body: Vec<Stmt>,
     },
     /// `watch file(path) [do] ... end` / `watch url(url, [interval_seconds=])
@@ -798,6 +806,24 @@ pub enum OnTrigger {
     Condition(Expr),
 }
 
+/// How many times an `on` handler may fire; without one, every time.
+#[derive(Clone, Debug)]
+pub enum OnCount {
+    /// `once`
+    Once,
+    /// `repeat=n`
+    Repeat(Expr),
+}
+
+/// The words after an `on` trigger.
+#[derive(Default)]
+struct OnOptions {
+    name: Option<String>,
+    count: Option<OnCount>,
+    reentry: Option<Expr>,
+    now: Option<Expr>,
+}
+
 /// Whether the statement starting `on <next> <after...>` opens a block closed
 /// by `end`. Shared with the REPL's completeness check and `qu fmt`, so the
 /// three cannot disagree. `tok_at(k)` is the token `k` places after `on`.
@@ -809,15 +835,60 @@ pub fn on_opens_block<'a>(tok_at: impl Fn(usize) -> Option<&'a Tok>) -> bool {
             Some(Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".="))
         ),
         Some(Tok::Keyword("not" | "step")) => true,
-        // `on(x)` is a call; `on (a > 0) and b do` has a `do` on its line.
+        // `on(x)` is a call; `on (a > 0) and b do` has a `do` on its line,
+        // or `once`, `as h` or an option after the condition.
         Some(Tok::Op("(")) => {
             let mut depth = 0i32;
             let mut k = 1;
+            let ends_operand = |t: Option<&Tok>| {
+                matches!(
+                    t,
+                    Some(
+                        Tok::Op(")" | "]")
+                            | Tok::Ident(_)
+                            | Tok::Int(_)
+                            | Tok::Float(_)
+                            | Tok::Str(_)
+                            | Tok::UnitLit(_, _)
+                            | Tok::Keyword("true" | "false")
+                    )
+                )
+            };
+            let ends_word = |t: Option<&Tok>| {
+                matches!(t, None | Some(Tok::Newline | Tok::Eof | Tok::Op(";" | ",") | Tok::Keyword("do")))
+            };
             loop {
                 match tok_at(k) {
                     Some(Tok::Op("(")) => depth += 1,
                     Some(Tok::Op(")")) => {
                         depth -= 1;
+                    }
+                    Some(Tok::Ident(w))
+                        if depth == 0
+                            && w == "once"
+                            && ends_operand(tok_at(k - 1))
+                            && (ends_word(tok_at(k + 1)) || matches!(tok_at(k + 1), Some(Tok::Keyword("as")))) =>
+                    {
+                        return true
+                    }
+                    Some(Tok::Keyword("as"))
+                        if depth == 0
+                            && ends_operand(tok_at(k - 1))
+                            && matches!(tok_at(k + 1), Some(Tok::Ident(_)))
+                            && (ends_word(tok_at(k + 2)) || matches!(tok_at(k + 2), Some(Tok::Ident(w)) if w == "once")) =>
+                    {
+                        return true
+                    }
+                    Some(Tok::Op(","))
+                        if depth == 0
+                            && matches!(tok_at(k + 2), Some(Tok::Op("=")))
+                            && match tok_at(k + 1) {
+                                Some(Tok::Keyword("repeat")) => true,
+                                Some(Tok::Ident(w)) => matches!(w.as_str(), "name" | "reentry" | "now"),
+                                _ => false,
+                            } =>
+                    {
+                        return true
                     }
                     Some(Tok::Keyword("do")) if depth == 0 => return true,
                     Some(Tok::Newline | Tok::Op(";")) if depth == 0 => return false,
@@ -1028,6 +1099,9 @@ pub struct Parser {
     /// above `LINE_BITS`: it names the source FILE the line belongs to
     /// (0 = the main script). See `parse_tagged`.
     line_tag: u32,
+    /// The `as` of an `on ... as h` header: it names the handler, so the
+    /// expression before it must stop there instead of reading a cast.
+    header_as: Option<usize>,
 }
 
 /// Number of low bits of a `Stmt::SourceLine` value that hold the line
@@ -1042,7 +1116,7 @@ pub fn parse_tagged(src: &str, file_tag: u32) -> PResult<Program> {
     if let Some(e) = errs.into_iter().next() {
         return Err(ParseError { msg: e.msg, span: e.span });
     }
-    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS };
+    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS, header_as: None };
     p.program()
 }
 
@@ -1065,7 +1139,7 @@ pub fn parse(src: &str) -> PResult<Program> {
 /// the interpolation bug write-up in IMPL.md for the full repro.
 pub fn parse_expr(src: &str) -> PResult<Expr> {
     let toks = lex(src);
-    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0 };
+    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0, header_as: None };
     p.skip_terms();
     let e = p.range_expr()?;
     p.skip_terms();
@@ -2700,17 +2774,138 @@ impl Parser {
         self.expect_op("(")?;
         let timer = self.expression()?;
         self.expect_op(")")?;
-        let _ = self.eat_kw("do");
+        let opts = self.on_options()?;
+        let form = if once { "on elapsedOnce(...)" } else { "on elapsed(...)" };
+        if opts.reentry.is_some() || opts.now.is_some() {
+            let key = if opts.reentry.is_some() { "reentry=" } else { "now=" };
+            return self.err(format!("`{form}`: {key} applies to `on change(x)` and `on <condition>` only"));
+        }
+        if once && opts.count.is_some() {
+            return self.err("`on elapsedOnce(...)` already fires once in each `run_for`; for a total count write `on elapsed(t) once` or `on elapsed(t), repeat=n`");
+        }
+        self.on_do(false)?;
         let body = self.block(&["end"])?;
-        self.expect_end(&[])?;
-        Ok(Stmt::OnElapsed { once, timer, body })
+        self.expect_end(&["on", "do"])?;
+        Ok(Stmt::OnElapsed { once, timer, name: opts.name, count: opts.count, body })
+    }
+
+    /// `once`, `as h` and `, key=value` after an `on` trigger, in any order.
+    fn on_options(&mut self) -> PResult<OnOptions> {
+        let mut o = OnOptions::default();
+        loop {
+            let once = matches!(self.peek(), Tok::Ident(w) if w == "once");
+            let key = if once {
+                self.bump();
+                "once".to_string()
+            } else if self.eat_kw("as") {
+                "as".to_string()
+            } else if self.eat_op(",") {
+                let key = if self.eat_kw("repeat") { "repeat".to_string() } else { self.expect_name()? };
+                if !matches!(key.as_str(), "name" | "repeat" | "reentry" | "now") {
+                    return self.err(format!("`on`: unknown option `{key}=` (expected `name=`, `repeat=`, `reentry=` or `now=`)"));
+                }
+                self.expect_op("=")?;
+                key
+            } else {
+                return Ok(o);
+            };
+            match key.as_str() {
+                "once" | "repeat" => {
+                    if let Some(old) = &o.count {
+                        let same = matches!(old, OnCount::Once) == once;
+                        return self.err(if same {
+                            format!("`on`: `{key}` is given twice")
+                        } else {
+                            "`on`: `once` and `repeat=` cannot both be given (`once` is `repeat=1`)".to_string()
+                        });
+                    }
+                    o.count = Some(if once { OnCount::Once } else { OnCount::Repeat(self.on_header_expr()?) });
+                }
+                "as" | "name" => {
+                    if o.name.is_some() {
+                        return self.err("`on`: `as h` and `name=h` mean the same thing; give the handle only once");
+                    }
+                    o.name = Some(self.expect_name()?);
+                }
+                "reentry" => {
+                    if o.reentry.replace(self.on_header_expr()?).is_some() {
+                        return self.err("`on`: `reentry=` is given twice");
+                    }
+                }
+                _ => {
+                    if o.now.replace(self.on_header_expr()?).is_some() {
+                        return self.err("`on`: `now=` is given twice");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The optional `do` of an `on` header. A `once` or `as h` left after it
+    /// would be read as the parameter or the body and the handler would fire
+    /// every time, so that is an error.
+    fn on_do(&mut self, is_change: bool) -> PResult<bool> {
+        let header_line = self.toks[self.i.saturating_sub(1)].span.line;
+        if !self.eat_kw("do") {
+            return Ok(false);
+        }
+        if self.span().line == header_line {
+            let ends = |t: &Tok| matches!(t, Tok::Newline | Tok::Eof | Tok::Op(";" | ",") | Tok::Keyword("end"));
+            let once = |t: &Tok| matches!(t, Tok::Ident(w) if w == "once");
+            let misplaced = (once(self.peek()) && (ends(self.peek_at(1)) || matches!(self.peek_at(1), Tok::Keyword("as"))))
+                || matches!(self.peek(), Tok::Keyword("as"))
+                || (is_change
+                    && matches!(self.peek(), Tok::Ident(_))
+                    && (once(self.peek_at(1)) && ends(self.peek_at(2))
+                        || matches!(self.peek_at(1), Tok::Keyword("as")) && ends(self.peek_at(3))));
+            if misplaced {
+                return self.err("`on`: `once` and `as h` go before `do`, e.g. `on change(x) once as h do v`");
+            }
+        }
+        Ok(true)
+    }
+
+    /// An expression in an `on` header, stopping before a closing `as h`.
+    fn on_header_expr(&mut self) -> PResult<Expr> {
+        let header_as = self.find_header_as();
+        let outer = std::mem::replace(&mut self.header_as, header_as);
+        let ex = self.expression();
+        self.header_as = outer;
+        ex
+    }
+
+    /// The index of the `as h` that ends part of an `on` header, if any.
+    fn find_header_as(&self) -> Option<usize> {
+        let mut depth = 0i32;
+        let mut k = 0;
+        loop {
+            match self.peek_at(k) {
+                Tok::Op("(" | "[" | "{") => depth += 1,
+                Tok::Op(")" | "]" | "}") => depth -= 1,
+                Tok::Eof => return None,
+                Tok::Newline | Tok::Op(";" | ",") | Tok::Keyword("do" | "end") if depth <= 0 => return None,
+                Tok::Keyword("as")
+                    if depth <= 0
+                        && matches!(self.peek_at(k + 1), Tok::Ident(_))
+                        && matches!(
+                            self.peek_at(k + 2),
+                            Tok::Newline | Tok::Eof | Tok::Op(";" | ",") | Tok::Ident(_) | Tok::Keyword(_)
+                        ) =>
+                {
+                    return Some(self.i + k)
+                }
+                _ => {}
+            }
+            k += 1;
+        }
     }
 
     /// The `on ...` shapes the specification describes that do not run:
     /// said by name rather than left to fail as an odd condition.
     fn unimplemented_on_form(&self) -> Option<&'static str> {
         let ends_header = |k: usize| {
-            matches!(self.peek_at(k), Tok::Keyword("do") | Tok::Newline | Tok::Eof | Tok::Op(";"))
+            matches!(self.peek_at(k), Tok::Keyword("do" | "as") | Tok::Newline | Tok::Eof | Tok::Op(";"))
+                || matches!(self.peek_at(k), Tok::Ident(w) if w == "once")
         };
         match self.peek_at(1) {
             Tok::Keyword("step") if ends_header(2) => Some("on step"),
@@ -2745,7 +2940,7 @@ impl Parser {
             && self.paren_close_offset(1).is_some_and(|c| {
                 matches!(
                     self.peek_at(c + 1),
-                    Tok::Keyword("do") | Tok::Newline | Tok::Eof | Tok::Op(";") | Tok::Op(",") | Tok::Ident(_)
+                    Tok::Keyword("do" | "as") | Tok::Newline | Tok::Eof | Tok::Op(";") | Tok::Op(",") | Tok::Ident(_)
                 )
             });
         let trigger = if is_change {
@@ -2768,23 +2963,12 @@ impl Parser {
             }
             OnTrigger::Change(target)
         } else {
-            OnTrigger::Condition(self.expression()?)
+            OnTrigger::Condition(self.on_header_expr()?)
         };
 
-        let (mut name, mut reentry, mut now) = (None, None, None);
-        while self.eat_op(",") {
-            let key = self.expect_name()?;
-            self.expect_op("=")?;
-            match key.as_str() {
-                "name" => name = Some(self.expect_name()?),
-                "reentry" => reentry = Some(self.expression()?),
-                "now" => now = Some(self.expression()?),
-                other => return self.err(format!("`on`: unknown option `{other}=` (expected `name=`, `reentry=` or `now=`)")),
-            }
-        }
-
+        let OnOptions { name, count, reentry, now } = self.on_options()?;
         let header_line = self.toks[self.i.saturating_sub(1)].span.line;
-        let had_do = self.eat_kw("do");
+        let had_do = self.on_do(is_change)?;
         // The parameter must sit on the header line: `do` swallows the line
         // break after it, so the first word of the body would look the same.
         let mut param = None;
@@ -2800,8 +2984,8 @@ impl Parser {
             return self.err("`on <condition>`: compare with `==`, not `=`");
         }
         let body = self.block(&["end"])?;
-        self.expect_end(&[])?;
-        Ok(Stmt::On { trigger, param, name, reentry, now, body })
+        self.expect_end(&["on", "do"])?;
+        Ok(Stmt::On { trigger, param, name, reentry, now, count, body })
     }
 
     // `watch file(path) [do] ... end` — see `Stmt::Watch`'s doc comment.
@@ -3091,7 +3275,7 @@ impl Parser {
     // AsExpr ::= ReshapeExpr ('as' Postfix)?
     fn as_expr(&mut self) -> PResult<Expr> {
         let mut e = self.reshape_expr()?;
-        while self.eat_kw("as") {
+        while self.header_as != Some(self.i) && self.eat_kw("as") {
             let c = self.postfix()?;
             e = Expr::As {
                 value: Box::new(e),
@@ -3175,42 +3359,115 @@ impl Parser {
         Ok(e)
     }
 
+    // Loosest to tightest (v0.4.28):
+    //   or ||  <  xor  <  and &&  <  == !=  <  < <= > >=
+    //   <  |  <  &  <  << >>  <  + -  <  * / mod
+    // The bit operators bind tighter than comparisons, as in Python and Rust
+    // and unlike C, so `x & 1 == 0` is `(x & 1) == 0`. The word operators are
+    // the loose ones, so `x > 0 xor y > 0` needs no parentheses.
     fn or_expr(&mut self) -> PResult<Expr> {
+        let mut e = self.xor_expr()?;
+        loop {
+            let op = match self.peek() {
+                Tok::Keyword("or") => "or",
+                Tok::Op("||") => "||",
+                _ => break,
+            };
+            self.bump();
+            let r = self.xor_expr()?;
+            e = bin(op, e, r);
+        }
+        Ok(e)
+    }
+    // `xor` is a contextual word, not a keyword: `xor(a, b)` is also a
+    // builtin, and only a name standing BETWEEN two operands is the operator.
+    fn xor_expr(&mut self) -> PResult<Expr> {
         let mut e = self.and_expr()?;
-        while self.at_kw("or") {
+        while matches!(self.peek(), Tok::Ident(w) if w == "xor") {
             self.bump();
             let r = self.and_expr()?;
-            e = bin("or", e, r);
+            e = bin("xor", e, r);
         }
         Ok(e)
     }
     fn and_expr(&mut self) -> PResult<Expr> {
         let mut e = self.eq_expr()?;
-        while self.at_kw("and") {
+        loop {
+            let op = match self.peek() {
+                Tok::Keyword("and") => "and",
+                Tok::Op("&&") => "&&",
+                _ => break,
+            };
             self.bump();
             let r = self.eq_expr()?;
-            e = bin("and", e, r);
+            e = bin(op, e, r);
         }
         Ok(e)
     }
     fn eq_expr(&mut self) -> PResult<Expr> {
-        let mut e = self.cmp_expr()?;
+        let (mut e, mut compared, mut has_bits) = self.cmp_expr()?;
         loop {
             let op = match self.peek() {
                 Tok::Op(o @ ("==" | "!=")) => *o,
                 _ => break,
             };
             self.bump();
-            let r = self.cmp_expr()?;
+            let (r, c, b) = self.cmp_expr()?;
             e = bin(op, e, r);
+            compared += 1 + c;
+            has_bits |= b;
+        }
+        // `a > 1 & b < 3` would read as `a > (1 & b) < 3`: never what was
+        // meant, and not always an error at run time.
+        if compared >= 2 && has_bits {
+            return self.err(
+                "`&`, `|` bind tighter than comparisons, so this mixes them in a way that is almost never meant -- put each comparison in parentheses, `(a > 1) & (b < 3)`, or write `and` / `or`",
+            );
         }
         Ok(e)
     }
-    fn cmp_expr(&mut self) -> PResult<Expr> {
-        let mut e = self.add_expr()?;
+    /// The expression, how many comparisons it chains without parentheses,
+    /// and whether any operand used `|`/`&` without parentheses.
+    fn cmp_expr(&mut self) -> PResult<(Expr, usize, bool)> {
+        let (mut e, mut has_bits) = self.bit_or_expr()?;
+        let mut compared = 0;
         loop {
             let op = match self.peek() {
                 Tok::Op(o @ ("<" | "<=" | ">" | ">=")) => *o,
+                _ => break,
+            };
+            self.bump();
+            let (r, b) = self.bit_or_expr()?;
+            e = bin(op, e, r);
+            compared += 1;
+            has_bits |= b;
+        }
+        Ok((e, compared, has_bits))
+    }
+    fn bit_or_expr(&mut self) -> PResult<(Expr, bool)> {
+        let (mut e, mut used) = self.bit_and_expr()?;
+        while self.eat_op("|") {
+            let (r, _) = self.bit_and_expr()?;
+            e = bin("|", e, r);
+            used = true;
+        }
+        Ok((e, used))
+    }
+    fn bit_and_expr(&mut self) -> PResult<(Expr, bool)> {
+        let mut e = self.shift_expr()?;
+        let mut used = false;
+        while self.eat_op("&") {
+            let r = self.shift_expr()?;
+            e = bin("&", e, r);
+            used = true;
+        }
+        Ok((e, used))
+    }
+    fn shift_expr(&mut self) -> PResult<Expr> {
+        let mut e = self.add_expr()?;
+        loop {
+            let op = match self.peek() {
+                Tok::Op(o @ ("<<" | ">>")) => *o,
                 _ => break,
             };
             self.bump();
@@ -3224,22 +3481,6 @@ impl Parser {
         loop {
             let op = match self.peek() {
                 Tok::Op(o @ ("+" | "-")) => *o,
-                // `|`/`&` are not Qu operators (Qu has no bitwise/short-circuit
-                // operator family) — caught here, at parse time, with an
-                // actionable message, rather than silently parsing `|` into a
-                // `Binary` node that only fails once the interpreter evaluates
-                // it (the previous behavior: a confusing runtime-only error
-                // deep in `binop`, and `&` didn't even get that far).
-                Tok::Op("|") => {
-                    return self.err(
-                        "`|` is not a Qu operator — use `bitor(a, b)` for bitwise OR, or `or` for logical OR",
-                    );
-                }
-                Tok::Op("&") => {
-                    return self.err(
-                        "`&` is not a Qu operator — use `bitand(a, b)` for bitwise AND, or `and` for logical AND",
-                    );
-                }
                 _ => break,
             };
             self.bump();
@@ -3739,6 +3980,11 @@ impl Parser {
     /// command verb's words are consumed before this is reached.
     fn unit_suffix(&mut self) -> Option<String> {
         if let Tok::Ident(u) = self.peek().clone() {
+            // `6 xor 3` is the operator, not six "xor"s; `on x > 5 once` is
+            // the modifier, not five "once"s.
+            if u == "xor" || u == "once" {
+                return None;
+            }
             self.bump();
             return Some(u);
         }

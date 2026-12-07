@@ -395,7 +395,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.014 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.007 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -424,13 +424,18 @@ temperature = <span class="n">80</span>        <span class="c"># prints "now 80"
 <tr><td><code>on change(x) [do] [v] ... end</code></td><td><code>x</code> gets a different value. <code>x</code> may be a variable, a field (<code>r.a</code>) or an element (<code>v[2]</code>). The optional <code>v</code>, on the same line, is the new value.</td></tr>
 <tr><td><code>on &lt;condition&gt; [do] ... end</code></td><td>the condition goes from false to true. One that is already true at registration does not fire.</td></tr>
 </table></div>
-<p>Options follow the trigger, comma separated:</p>
+<p><code>on elapsed(t)</code> and <code>on elapsedOnce(t)</code> are the timer forms: they fire inside <code>run_for</code>, while the timer <code>t</code> is running.</p>
+<p>After the trigger, before <code>do</code>, come <code>once</code> and <code>as h</code>, and comma separated options:</p>
 <div class="tablewrap"><table>
-<tr><td>Option</td><td>Meaning</td></tr>
-<tr><td><code>name=h</code></td><td>Puts a handle in <code>h</code>. <code>pause(h)</code> (or <code>stop(h)</code>) disables the handler, <code>start(h)</code> enables it again, <code>remove(h)</code> deletes it for good: the calls timers use. Registering again with the same handle replaces the old handler.</td></tr>
+<tr><td>Word or option</td><td>Meaning</td></tr>
+<tr><td><code>once</code></td><td>Fire one time in total. *Added in v0.4.28.*</td></tr>
+<tr><td><code>repeat=n</code></td><td>Fire <code>n</code> times in total; <code>n</code> is a whole number, 1 or more. Not together with <code>once</code>. *Added in v0.4.28.*</td></tr>
+<tr><td><code>as h</code></td><td>The same as <code>name=h</code>; give one of the two. *Added in v0.4.28.*</td></tr>
+<tr><td><code>name=h</code></td><td>Puts a handle in <code>h</code>. <code>pause(h)</code> (or <code>stop(h)</code>) disables the handler, <code>start(h)</code> enables it again, <code>remove(h)</code> deletes it for good: the calls timers use. Registering again with the same handle replaces the old handler. *On the <code>elapsed</code> forms since v0.4.28.*</td></tr>
 <tr><td><code>reentry="ignore"</code></td><td>Lets the handler write what it watches (clamping, for instance) without being run again for that write. The default, <code>"error"</code>, stops with an error instead of recursing.</td></tr>
-<tr><td><code>now=true</code></td><td>Also run once at registration (a condition: only if already true).</td></tr>
+<tr><td><code>now=true</code></td><td>Also run once at registration (a condition: only if already true). It counts as one of the firings.</td></tr>
 </table></div>
+<p><code>reentry=</code> and <code>now=</code> apply to <code>on change</code> and <code>on &lt;condition&gt;</code> only. Close a handler with <code>end</code>, <code>end on</code> or <code>end do</code> (the last two since v0.4.28).</p>
 <div class="example"><pre class="hl"><code>duty = <span class="n">0.5</span>
 on <span class="f">change</span>(duty), reentry=<span class="s">"ignore"</span> <span class="k">do</span>
     <span class="k">if</span> duty &gt; <span class="n">1</span> <span class="k">then</span>
@@ -440,6 +445,46 @@ on <span class="f">change</span>(duty), reentry=<span class="s">"ignore"</span> 
 duty = <span class="n">1.7</span>              <span class="c"># duty is 1 afterwards</span>
 </code></pre>
 </div>
+<h3>Counting firings: <code>once</code>, <code>repeat=</code>, <code>rearm</code></h3>
+<p>*Added in v0.4.28.* Without <code>once</code> or <code>repeat=</code> a handler fires every time.</p>
+<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
+on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
+    <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
+<span class="k">end</span>
+
+level = <span class="n">6</span>               <span class="c"># prints "alarm at 6"</span>
+level = <span class="n">0</span>
+level = <span class="n">7</span>               <span class="c"># nothing: used up</span>
+<span class="f">print</span>(alarm)            <span class="c"># handler(on level &gt; 5, used up)</span>
+<span class="f">rearm</span>(alarm)            <span class="c"># one more firing, at the next false to true</span>
+level = <span class="n">8</span>               <span class="c"># nothing: it was already true</span>
+level = <span class="n">0</span>
+level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
+</code></pre>
+</div>
+<p><code>rearm(h)</code> gives a used-up handler one more firing, from outside or from its own body:</p>
+<div class="tablewrap"><table>
+<tr><td><code>rearm(h)</code> on</td><td>Result</td></tr>
+<tr><td>a used-up handler</td><td>one more firing; returns <code>true</code></td></tr>
+<tr><td>a counted handler with firings left</td><td>nothing is added; returns <code>false</code></td></tr>
+<tr><td>a handler without <code>once</code>/<code>repeat=</code></td><td>error: it already fires every time</td></tr>
+<tr><td>a removed or replaced handler, or something that is not a handler</td><td>error</td></tr>
+</table></div>
+<p><code>start(h)</code> and <code>restart(h)</code> do not change the count: only <code>rearm</code> does. Events that happen while a handler is disabled are not counted. A used-up handler cannot recurse, so a <code>once</code> handler may write what it watches without <code>reentry=</code>. <code>restart(h)</code> on a removed handler is an error since v0.4.28 (it used to do nothing).</p>
+<p>On a timer the count is for the handler, across every <code>run_for</code>. That is the difference from <code>on elapsedOnce(t)</code>, which fires once in <strong>each</strong> <code>run_for</code> (and so takes no <code>once</code>, <code>repeat=</code> or <code>rearm</code>).</p>
+<div class="example"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
+<span class="f">start</span>(t)
+on <span class="f">elapsed</span>(t) once <span class="k">do</span>
+    <span class="f">print</span>(<span class="s">"warmed up"</span>)
+<span class="k">end</span>
+on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
+    <span class="f">print</span>(<span class="s">"run started"</span>)
+<span class="k">end</span>
+<span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints both</span>
+<span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints "run started" only</span>
+</code></pre>
+</div>
+<p>A used-up timer handler stays registered, so <code>run_for</code> still runs its full duration, reporting 0 firings if nothing else is live. With <code>overrun="skip"</code>, a handler with one firing left is never dropped. Calling <code>rearm</code> on a timer handler after the last <code>run_for</code> is reported at the end of a script, like a timer that was never run.</p>
 <p>Rules:</p>
 <ul>
 <li><strong>"Changes" means the value differs.</strong> <code>x = x</code>, <code>x += 0</code> and NaN over NaN do nothing; <code>1</code> becoming <code>true</code>, or a signal's sample rate changing, counts. It does not matter how the write happened: <code>=</code>, <code>+=</code>, <code>v[i] =</code>, <code>@x.sort()</code>, a <code>for</code> variable, or a function that declares <code>global x</code>.</li>
@@ -543,7 +588,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

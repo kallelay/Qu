@@ -93,6 +93,11 @@
 <span class="f">print</span>(<span class="f">xor</span>(<span class="k">true</span>, <span class="k">false</span>))         <span class="c"># true</span>
 <span class="f">print</span>(<span class="f">nand</span>(<span class="k">true</span>, <span class="k">true</span>))         <span class="c"># false</span>
 <span class="f">print</span>(<span class="f">nor</span>(<span class="k">false</span>, <span class="k">false</span>))        <span class="c"># true</span>
+<span class="f">print</span>(<span class="n">0xa</span> | <span class="n">0x</span><span class="n">1</span>)                <span class="c"># 11</span>
+<span class="f">print</span>(<span class="n">12</span> &amp; <span class="n">10</span>)                  <span class="c"># 8</span>
+<span class="f">print</span>(<span class="n">12</span> xor <span class="n">10</span>)                <span class="c"># 6</span>
+<span class="f">print</span>(<span class="n">1</span> &lt;&lt; <span class="n">4</span>)                   <span class="c"># 16</span>
+<span class="f">print</span>([<span class="k">true</span>, <span class="k">false</span>] <span class="k">or</span> [<span class="k">false</span>, <span class="k">false</span>])   <span class="c"># [T, F]</span>
 <span class="f">print</span>(<span class="f">hex2dec</span>(<span class="s">"FF"</span>))            <span class="c"># 255</span>
 <span class="f">print</span>(<span class="f">dec2hex</span>(<span class="n">255</span>))             <span class="c"># "FF"</span>
 <span class="f">print</span>(<span class="f">bin2dec</span>(<span class="s">"1010"</span>))          <span class="c"># 10</span>
@@ -107,12 +112,14 @@
 true
 false
 true
-255
-FF
-10
-1010</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
+11
+8
+6
+16
+[T, F]
+    ... 4 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <h2>How it works</h2>
-<p>Bitwise ops (2026-08-23, Ahmed: "do we have &amp; &amp;&amp; | || xor bitxor bitor or bitand and nand nor"). <code>Value</code> has no separate integer type — everything is <code>f64</code> — so these read each argument as an integer via <code>int_arg</code> (rejecting non-integral input rather than silently truncating it), do the op as <code>i64</code>, and hand back a <code>Num</code>. Deliberately builtins, not new <code>&amp;</code>/<code>|</code>-family operators: <code>and</code>/<code>or</code> already mean logical and/or in Qu, so overloading <code>&amp;</code>/<code>|</code> for bitwise would be ambiguous with no precedent in the grammar; <code>bitand</code>/<code>bitor</code>/<code>bitxor</code> read unambiguously and match MATLAB's own naming for the same idea. <code>|</code> and <code>&amp;</code> themselves are now a clear parse error pointing here (<code>qu-syntax::add_expr</code>) instead of the <code>|</code> runtime error they used to produce.</p>
+<p>Bit functions. <code>Value</code> has no separate integer type, so these read each argument as an integer via <code>int_arg</code> (rejecting non-integral input rather than truncating it). The operators <code>|</code>, <code>&amp;</code>, <code>xor</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code> (v0.4.28, <code>logic_ops</code>) also work on arrays and booleans; these remain for single numbers.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
@@ -125,7 +132,7 @@ FF
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

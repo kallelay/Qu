@@ -28,39 +28,38 @@ sparse input, sample weights, calibration) was not audited.
 | Capability | Qu | PyTorch / Keras |
 |---|---|---|
 | Layers | `dense_layer`, `dropout_layer`, `sequential`, `mlp_classifier`, `quick_mlp` | far larger layer zoo |
-| Activations | `relu`, `sigmoid`, `tanh`, `softmax` | absent: `gelu`, `leaky_relu`, SiLU, ELU |
-| Losses | `"mse"`, `"cross_entropy"` (index labels or one-hot, since v0.4.25) | absent: Huber, BCE-with-logits, NLL, cosine, focal |
+| Activations | in `dense_layer`: `relu`, `leaky_relu`, `gelu`, `silu`, `tanh`, `sigmoid` (v0.4.28); `softmax` as a function | absent: ELU, softplus, GLU variants |
+| Losses | `"mse"`, `"cross_entropy"` (index labels or one-hot, since v0.4.25), `"huber"`, `"bce"` (v0.4.28) | absent: NLL, cosine, focal, hinge |
 | Optimizers | `sgd`, `adam`, `adamw`, `adamax`, `nadam`, `rmsprop`, `adagrad`, `adadelta`, `nesterov_sgd` | comparable set |
 | LR control | `lr_plateau`, `lr_adaptive` | absent: cosine/step/warmup schedules |
 | Autodiff | `grad`, `value_and_grad`, `jacobian`, `hessian`, `param`, `stop_grad`, `check_grads` | comparable core; Qu also has `hessian` built in |
-| Training loop extras | `train_loop` | absent: early stopping, data loader / minibatch iterator, gradient clipping, mixed precision |
+| Training loop extras | `train_loop`; `.fit(batch_size=, shuffle=, clip_grad=)` (v0.4.28) | absent: early stopping, data loader objects, mixed precision |
 
-Verdict: the fundamentals work; ergonomics for real training (minibatching,
-schedules, clipping, early stopping) are the gap.
+Verdict: the fundamentals work; minibatching and clipping landed in v0.4.28.
+Schedules and early stopping are the remaining ergonomic gaps.
 
 ## Tier 3: convolutional and recurrent
 
-| Capability | Qu | Note |
+| Capability | Qu (v0.4.29) | Note |
 |---|---|---|
-| Conv / pooling | `conv`, `conv1d`, `conv2d`, `maxpool2d`, `avgpool2d`, `upsample`, `deconv` | `simple_cnn` is a ready-made classifier. Not composable inside `sequential` yet (BACKLOG) |
-| Normalisation | `layer_norm` | absent: batch norm, group norm |
-| Recurrent | `gru_cell/forward/init`, `lstm_cell/forward/init`, `simple_rnn_classifier` | no bidirectional, no packed sequences |
-| Embeddings | absent | |
+| Conv / pooling | `conv_layer`, `separable_conv_layer`, `maxpool_layer`, `avgpool_layer`, `global_avg_pool_layer` in `sequential(..., input=)` | no dilation, groups or transposed conv layers |
+| Normalisation | `batchnorm_layer`, `layernorm_layer` | no group norm |
+| Residual / classic nets | `residual_layer`; `vgg_net`, `resnet`, `xception_net` | small CIFAR-scale versions, no pretrained weights |
+| Recurrent | `rnn_layer`, `gru_layer`, `lstm_layer` (last state or all states) | no bidirectional or packed sequences |
 
 ## Tier 4: attention and transformers
 
-| Capability | Qu | PyTorch / TF |
+| Capability | Qu (v0.4.29) | PyTorch / TF |
 |---|---|---|
-| Scaled dot-product attention | `scaled_dot_product_attention` | present |
-| Multi-head attention | `multi_head_attention` | present |
-| Transformer block | `transformer_block(x, weights)`: attention + FFN, residuals, layer norm (forward on an (N, D) matrix) | `nn.TransformerEncoderLayer` / Keras equivalent |
-| Positional encodings, causal masks, token embeddings, RoPE | absent | present |
+| Embedding, positional encoding | `embedding_layer`, `positional_layer` (sinusoidal) | plus learned, RoPE |
+| Transformer block | `transformer_layer(heads=, ff=, causal=)`, trainable | `nn.TransformerEncoderLayer` / Keras equivalent |
+| Sequence classification | works (see the zoo example) | standard |
+| Language modelling | not yet: `dense_layer` flattens the sequence, there is no per-token output head | standard |
 | Pretrained models | `llm_load` present (not exercised here) | Hugging Face ecosystem |
-| Training a transformer end to end | not demonstrated | standard |
 
-Verdict: Qu can express the forward pass of a transformer layer; it cannot yet
-train a language model without building embeddings, masking and positional
-encoding by hand.
+Everything in tiers 3 and 4 is CPU only. Gradients are checked against finite
+differences; forward outputs have not been compared number for number with
+PyTorch.
 
 ## Infrastructure
 
@@ -89,8 +88,8 @@ a speed comparison, not an accuracy one.
 
 ## What to build next, in order of payoff
 
-1. Minibatching (`batch_size=`), gradient clipping and early stopping in `fit`.
-2. `gelu`, `leaky_relu`, Huber/BCE/NLL losses, cosine/warmup LR schedules.
-3. `embedding`, positional encoding, causal mask, so a small GPT-style model can train.
-4. `batch_norm`; conv/GRU layers composable inside `sequential`.
-5. GPU autograd beyond matmul.
+1. ~~Minibatching, gradient clipping~~ and ~~`gelu`/`leaky_relu`, Huber/BCE~~ (done, v0.4.28). Early stopping and cosine/warmup LR schedules next.
+2. NLL/hinge losses, ELU/softplus.
+3. A per-token output head, so a small GPT-style model can train.
+4. Early stopping, validation data and saving these models without HDF5.
+5. Faster kernels and GPU training for the native layers.

@@ -33,6 +33,8 @@ pub use text::Text;
 pub mod circuit_spec;
 pub mod dsp_info;
 pub mod ml_eval;
+mod nn;
+mod nn_bridge;
 pub mod pdf_font;
 /// Signatures and one-line descriptions for the builtins, joined from the
 /// stdlib chapters at build time by `tools/gen_builtin_docs.qu`. This is
@@ -207,6 +209,7 @@ mod ml_extra;
 mod ml_prep;
 mod name_hints;
 mod algo_ops;
+mod logic_ops;
 mod num_ops;
 mod numerics4_ops;
 mod sig_ops;
@@ -1455,6 +1458,39 @@ pub struct TimerState {
     /// Set when this is the handle of an `on` handler (its header, e.g.
     /// `on x > 5`) rather than a clock.
     handler: Option<String>,
+    /// `Some` for a `once` / `repeat=n` handler: firings it has left.
+    left: Option<u64>,
+    /// `rearm` was called and no `run_for` has finished since.
+    rearmed: bool,
+}
+
+impl TimerState {
+    /// A counted handler with no firing left (until `rearm`).
+    fn used_up(&self) -> bool {
+        self.left == Some(0)
+    }
+
+    /// Take one firing from a counted handler.
+    fn count_firing(&mut self) {
+        if let Some(n) = &mut self.left {
+            *n = n.saturating_sub(1);
+        }
+    }
+
+    /// The state of a freshly registered `on` handler.
+    fn handler(label: &str, left: Option<u64>) -> Arc<StdMutex<TimerState>> {
+        Arc::new(StdMutex::new(TimerState {
+            precise: false,
+            interval_s: 0.0,
+            running: true,
+            accumulated: 0.0,
+            started_at: Some(std::time::Instant::now()),
+            removed: false,
+            handler: Some(label.to_string()),
+            left,
+            rearmed: false,
+        }))
+    }
 }
 
 /// Real elapsed seconds: whatever was accumulated across earlier
@@ -2375,6 +2411,7 @@ impl Value {
             Value::Tensor(t) => t.value.to_matrix(),
             Value::Mat(m) => Ok(m.as_ref().clone()),
             Value::Vec(xs) => Ok(Matrix::from_column(xs)),
+            Value::Mask(m) => Ok(Matrix::from_column(&m.iter().map(|&t| t as u8 as f64).collect::<Vec<_>>())),
             Value::Num(n) => Ok(Matrix::from_col_major(1, 1, vec![*n])),
             Value::Bool(b) => Ok(Matrix::from_col_major(
                 1,
@@ -2407,6 +2444,7 @@ impl Value {
             Value::Num(n) => Ok(vec![*n]),
             Value::Bool(b) => Ok(vec![if *b { 1.0 } else { 0.0 }]),
             Value::Mat(m) => Ok(m.as_slice().to_vec()),
+            Value::Mask(m) => Ok(m.iter().map(|&t| t as u8 as f64).collect()),
             Value::Signal(xs, _, _) => Ok(xs.to_vec()),
             other => Err(format!(
                 "expected a numeric value, found {}",
@@ -2764,7 +2802,7 @@ struct Block {
 /// a previous error into a `Value::List`, never re-interpret a literal that
 /// already evaluated to something.
 fn matrix_literal_cell_is_numeric(v: &Value) -> bool {
-    v.is_complexish() || matches!(v, Value::Vec(_) | Value::Mat(_)) || v.as_num().is_ok()
+    v.is_complexish() || matches!(v, Value::Vec(_) | Value::Mat(_) | Value::Mask(_)) || v.as_num().is_ok()
 }
 
 /// Normalize one bracket-literal cell / `hstack`/`vstack`/`cat` argument into
@@ -2807,6 +2845,7 @@ fn split_complex_value(v: &Value) -> R<(Value, Value)> {
 
 fn value_to_block(v: &Value) -> R<Block> {
     match v {
+        Value::Mask(_) => value_to_block(&demask(v.clone())),
         Value::Vec(xs) => Ok(Block {
             rows: 1,
             cols: xs.len(),
@@ -2951,6 +2990,7 @@ fn flatten_labels(args: &[Value]) -> Vec<String> {
             // and it was landing here as one `Vec` -- printed as the whole
             // list across the axis, the same failure the string form had.
             Value::Vec(xs) => out.extend(xs.iter().map(|v| fmt_num(*v))),
+            Value::Mask(m) => out.extend(m.iter().map(|&t| fmt_num(t as u8 as f64))),
             other => out.push(display_value(other)),
         }
     }
@@ -3489,7 +3529,15 @@ pub fn display_value(v: &Value) -> String {
         Value::Timer(t) => {
             let st = t.lock().unwrap();
             if let Some(on) = &st.handler {
-                let state = if st.removed { "removed" } else if st.running { "enabled" } else { "disabled" };
+                let state = if st.removed {
+                    "removed"
+                } else if st.used_up() {
+                    "used up"
+                } else if st.running {
+                    "enabled"
+                } else {
+                    "disabled"
+                };
                 return format!("handler({on}, {state})");
             }
             let label = if st.precise { "preciseTimer" } else { "timer" };
@@ -4774,6 +4822,8 @@ struct TimerDef {
     /// *inside* another timer's body, mid-`run_for`) actually suppresses
     /// firing rather than being a cosmetic no-op.
     handle: Option<Arc<StdMutex<TimerState>>>,
+    /// `on elapsed` only: the handler's own switch and count (`as h`).
+    control: Option<Arc<StdMutex<TimerState>>>,
     /// The header it was registered with, for messages (`every 0.5 s`).
     what: String,
 }
@@ -6316,6 +6366,9 @@ fn tag_match_specificity(tag: &TypeTag, v: &Value) -> Option<i64> {
         },
         None => {
             if tag.name == value_dispatch_tag(v) {
+                Some(2)
+            } else if tag.name == "vec" && matches!(v, Value::Mask(_)) {
+                // A mask is a 0/1 vector, but a `mask` overload wins.
                 Some(1)
             } else {
                 None
@@ -7863,6 +7916,26 @@ impl Interp {
                 continue;
             }
             match (old_val, &new_val) {
+                (Value::Mask(old_xs), Value::Mask(new_xs)) if old_xs.len() == new_xs.len() => {
+                    let len = old_xs.len();
+                    if len > 1 && len > iterations && (0..len).all(|i| old_xs[i] != new_xs[i]) {
+                        return e(format!(
+                            "parallel for: iteration {iter_index} reassigned `{key}` (a mask that existed \
+                             before the loop) as a whole value; write `{key}[i] = ...` instead"
+                        ));
+                    }
+                    let slot = self.var_entry_or_insert(&key, || old_val.clone());
+                    let Value::Mask(merged) = slot else {
+                        return e(format!(
+                            "parallel for: iteration {iter_index} conflicts with a prior merge of `{key}`"
+                        ));
+                    };
+                    for i in 0..len {
+                        if old_xs[i] != new_xs[i] {
+                            merged[i] = new_xs[i];
+                        }
+                    }
+                }
                 (Value::Vec(old_xs), Value::Vec(new_xs)) if old_xs.len() == new_xs.len() => {
                     let len = old_xs.len();
                     // Every element differing (on a multi-element vector) is
@@ -8343,7 +8416,7 @@ impl Interp {
                 Some(LoopSignal::Redo) => retest = false,
             }
             if retest {
-                let done = truthy(&self.eval(cond)?);
+                let done = condition(&self.eval(cond)?)?;
                 // `until C` stops when C becomes true; `while C` stops
                 // when it becomes false.
                 if until == done {
@@ -8366,7 +8439,7 @@ impl Interp {
         let mut guard = 0u64;
         let mut skip_cond_check = false;
         loop {
-            if !skip_cond_check && !truthy(&self.eval(cond)?) {
+            if !skip_cond_check && !condition(&self.eval(cond)?)? {
                 break;
             }
             skip_cond_check = false;
@@ -8851,7 +8924,7 @@ impl Interp {
                 result
             }
             Stmt::If { cond, then, else_ } => {
-                if truthy(&self.eval(cond)?) {
+                if condition(&self.eval(cond)?)? {
                     self.exec_block(then)
                 } else {
                     self.exec_block(else_)
@@ -8868,7 +8941,7 @@ impl Interp {
                         // The same equality `==` uses, so a `select` and
                         // the `if` it replaces cannot disagree about what
                         // matches -- including for strings and booleans.
-                        if truthy(&self.binop("==", v.clone(), c)?) {
+                        if condition(&self.binop("==", v.clone(), c)?)? {
                             // First match wins and the statement is over:
                             // no fall-through, by design.
                             return self.exec_block(body);
@@ -8978,7 +9051,7 @@ impl Interp {
                     return e(format!("`{kind} {secs}` needs a positive number of seconds"));
                 }
                 let once = kind == "after" || kind == "at";
-                self.timers.push(TimerDef { interval_s: secs, once, body: body.clone(), handle: None, what: format!("{kind} {} s", fmt_num(secs)) });
+                self.timers.push(TimerDef { interval_s: secs, once, body: body.clone(), handle: None, control: None, what: format!("{kind} {} s", fmt_num(secs)) });
                 Ok(())
             }
             // `on elapsed(t) do ... end` / `on elapsedOnce(t) do ... end`
@@ -8989,7 +9062,7 @@ impl Interp {
             // from a `Timer` object's own configured interval instead of
             // an inline expression, and carrying the handle so `run_for`
             // can check `running`/`removed` before each fire.
-            Stmt::OnElapsed { once, timer, body } => {
+            Stmt::OnElapsed { once, timer, name, count, body } => {
                 let tv = self.eval(timer)?;
                 let handle = as_timer(&tv)?.clone();
                 let interval_s = handle.lock().unwrap().interval_s;
@@ -9005,7 +9078,15 @@ impl Interp {
                     if *once { "elapsedOnce" } else { "elapsed" },
                     diagram::expr_label(timer)
                 );
-                self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), what });
+                let left = self.handler_count(&what, count.as_ref())?;
+                let control = TimerState::handler(&what, left);
+                if let Some(h) = name {
+                    if matches!(self.var_get(h), Some(Value::Timer(old)) if Arc::ptr_eq(&old, &handle)) {
+                        return e(format!("`{what}`: name={h} would overwrite the timer it listens to"));
+                    }
+                    self.bind_handler(h, &control);
+                }
+                self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), control: Some(control), what });
                 Ok(())
             }
             // `watch file(path)`/`watch url(url, [interval_seconds=])`/
@@ -9018,12 +9099,13 @@ impl Interp {
             // does not run the body; only `pump_watches()` does (see its
             // own doc comment for why watches get their own pump rather
             // than reusing `run_for`).
-            Stmt::On { trigger, param, name, reentry, now, body } => self.register_on(
+            Stmt::On { trigger, param, name, reentry, now, count, body } => self.register_on(
                 trigger,
                 param.as_deref(),
                 name.as_deref(),
                 reentry.as_ref(),
                 now.as_ref(),
+                count.as_ref(),
                 body,
             ),
             Stmt::Watch { kind, body } => {
@@ -10025,19 +10107,12 @@ impl Interp {
                 // `first <= last and len(trim(cl[first])) == 0` blew up on
                 // an empty list -- the one case the first half rules out.
                 //
-                // A non-bool operand is truthy-tested, matching `if` and
-                // the ternary, so `x and y` on numbers still works.
-                if op.as_str() == "and" || op.as_str() == "or" {
-                    let left = self.eval(lhs)?;
-                    let decided = truthy(&left);
-                    if (op.as_str() == "and") != decided {
-                        // `and` with a false left, or `or` with a true one:
-                        // the answer is the left value's truth, whatever
-                        // the right side would have been.
-                        return Ok(Value::Bool(decided));
-                    }
-                    let right = self.eval(rhs)?;
-                    return Ok(Value::Bool(truthy(&right)));
+                // A non-bool single value is truthy-tested, matching `if`
+                // and the ternary, so `x and y` on numbers still works.
+                // Arrays go element by element (v0.4.28, `logic_ops`);
+                // `&&`/`||` are the spellings that refuse them.
+                if matches!(op.as_str(), "and" | "or" | "&&" | "||") {
+                    return self.eval_and_or(op, lhs, rhs);
                 }
                 let _dp_bin = dprof::region(dprof::p::BIN_OTHER);
                 let a = {
@@ -10068,7 +10143,11 @@ impl Interp {
                         _ => {}
                     }
                 }
-                if matches!(a, Value::Tensor(_)) || matches!(b, Value::Tensor(_)) {
+                if (matches!(a, Value::Tensor(_)) || matches!(b, Value::Tensor(_)))
+                    // Bit operators are not differentiable: `binop` reads the
+                    // plain values and the tape is left alone.
+                    && !matches!(op.as_str(), "|" | "&" | "xor" | "<<" | ">>")
+                {
                     self.tensor_binop(op, a, b)
                 } else if is_operator_overload_candidate(&a) || is_operator_overload_candidate(&b) {
                     // § multiple dispatch phase 3 (design doc §5): same
@@ -10095,7 +10174,7 @@ impl Interp {
             Expr::Pipe { value, stage } => self.eval_pipe(value, stage),
             Expr::Ternary { cond, then, else_ } => {
                 let c = self.eval(cond)?;
-                if truthy(&c) { self.eval(then) } else { self.eval(else_) }
+                if condition(&c)? { self.eval(then) } else { self.eval(else_) }
             }
             Expr::Coalesce { lhs, rhs } => {
                 let a = self.eval(lhs)?;
@@ -10358,7 +10437,7 @@ impl Interp {
                     v = Value::Num(*n);
                 }
                 any_complex |= v.is_complexish();
-                any_block |= matches!(v, Value::Vec(_) | Value::Mat(_));
+                any_block |= matches!(v, Value::Vec(_) | Value::Mat(_) | Value::Mask(_));
                 any_nonnumeric |= !matrix_literal_cell_is_numeric(&v);
                 r.push(v);
             }
@@ -10403,8 +10482,26 @@ impl Interp {
             return Ok(Value::List(Arc::new(items)));
         }
 
+        // A literal made only of booleans is a mask (v0.4.28), so that
+        // `s[[true, false, false]]` selects instead of indexing 1, 0, 0. An
+        // empty `[]` cell takes no side, so `flags = [flags, x > 0]` can start
+        // from `[]`. A two-dimensional one stays a 0/1 matrix, as a matrix
+        // comparison is: there is no 2-D mask.
+        let boolean = cells.iter().flatten().any(|v| matches!(v, Value::Bool(_) | Value::Mask(_)))
+            && cells.iter().flatten().all(|v| match v {
+                Value::Bool(_) | Value::Mask(_) => true,
+                Value::Vec(xs) => xs.is_empty(),
+                _ => false,
+            });
+        for v in cells.iter_mut().flatten() {
+            if matches!(v, Value::Mask(_)) {
+                *v = demask(std::mem::replace(v, Value::Nothing));
+            }
+        }
+
         if !any_complex && any_block {
-            return eval_matrix_literal_blocks(cells);
+            let built = eval_matrix_literal_blocks(cells)?;
+            return Ok(if boolean { remask(built) } else { built });
         }
 
         if any_complex {
@@ -10437,11 +10534,15 @@ impl Interp {
             grid.push(r);
         }
         // single row -> row vector; single column -> column vector; both 1-D.
+        let flat = |v: Vec<f64>| {
+            let v = Value::Vec(Arc::new(v));
+            if boolean { remask(v) } else { v }
+        };
         if nrows == 1 {
-            return Ok(Value::Vec(Arc::new(grid.into_iter().next().unwrap())));
+            return Ok(flat(grid.into_iter().next().unwrap()));
         }
         if ncols == 1 {
-            return Ok(Value::Vec(Arc::new(grid.into_iter().map(|r| r[0]).collect())));
+            return Ok(flat(grid.into_iter().map(|r| r[0]).collect()));
         }
         let m = Matrix::from_rows(&grid).map_err(|se| EvalError {
             msg: se.to_string(),
@@ -10576,7 +10677,7 @@ impl Interp {
             // fills in, so `v as matrix(r, c) as vector` is `v`), and a list
             // of numbers becomes a numeric vector.
             "vector" => match v {
-                Value::Vec(_) | Value::CVec(_) | Value::Signal(_, _, _) => Ok(v),
+                Value::Vec(_) | Value::Mask(_) | Value::CVec(_) | Value::Signal(_, _, _) => Ok(v),
                 Value::Mat(m) => Ok(Value::Vec(Arc::new(m.as_slice().to_vec()))),
                 Value::CMat(m) => Ok(Value::CVec(Arc::new(m.as_slice().to_vec()))),
                 Value::Num(n) => Ok(Value::Vec(Arc::new(vec![n]))),
@@ -10807,6 +10908,7 @@ impl Interp {
             // transposing a 1-D vector gives it an explicit orientation:
             // `[1,2,3].T` / `[1,2,3]'` is the column vector (K,1).
             Value::Vec(xs) => Ok(Value::Mat(Arc::new(Matrix::from_column(&xs)))),
+            Value::Mask(_) => self.transpose_value(demask(v), conjugate),
             Value::Num(_) | Value::Bool(_) => Ok(v),
             Value::Mat(m) => Ok(mat_value(m.transpose())),
             Value::Complex(c) => Ok(Value::Complex(if conjugate { c.conj() } else { c })),
@@ -11567,6 +11669,67 @@ impl Interp {
         }
     }
 
+    /// `m[i] = v` on a mask: it stays a mask while true/false is written into
+    /// it, and becomes a 0/1 vector once a number is.
+    fn exec_mask_index_assign(&mut self, name: &str, indices: &[Idx], op: &str, rhs: &Expr) -> R<()> {
+        if indices.len() != 1 {
+            return e("only 1-D indexed assignment is supported on vectors");
+        }
+        let len = match self.var_get(name) {
+            Some(Value::Mask(m)) => m.len(),
+            _ => return e(format!("`{name}` changed type during index-assignment")),
+        };
+        let positions = sel_to_vec(self.resolve_sel(&indices[0], len)?);
+        if let Some(&p) = positions.iter().find(|&&p| p >= len) {
+            return e(format!("index {p} out of bounds (len {len})"));
+        }
+        let value = self.eval(rhs)?;
+        let count = |n: usize| -> R<()> {
+            if n == positions.len() {
+                Ok(())
+            } else {
+                e(format!("cannot assign {n} values to {} selected positions", positions.len()))
+            }
+        };
+        let current = match self.var_get(name) {
+            Some(Value::Mask(m)) if m.len() == len => m.clone(),
+            _ => return e(format!("`{name}` changed type during index-assignment")),
+        };
+        let flags = match (&value, op.is_empty()) {
+            (Value::Bool(b), true) => Some(vec![*b; positions.len()]),
+            (Value::Mask(m), true) => {
+                count(m.len())?;
+                Some(m.clone())
+            }
+            _ => None,
+        };
+        if let Some(flags) = flags {
+            let mut out = current;
+            for (&p, f) in positions.iter().zip(flags) {
+                out[p] = f;
+            }
+            self.var_set(name, Value::Mask(out));
+            return Ok(());
+        }
+        let values = match demask(value) {
+            Value::Vec(v) => {
+                count(v.len())?;
+                v.to_vec()
+            }
+            other => vec![other.as_num().map_err(|msg| EvalError { msg })?; positions.len()],
+        };
+        let mut out: Vec<f64> = current.iter().map(|&t| t as u8 as f64).collect();
+        for (&p, v) in positions.iter().zip(values) {
+            out[p] = if op.is_empty() {
+                v
+            } else {
+                self.binop(op, Value::Num(out[p]), Value::Num(v))?.as_num().map_err(|msg| EvalError { msg })?
+            };
+        }
+        self.var_set(name, Value::Vec(Arc::new(out)));
+        Ok(())
+    }
+
     /// `x[i] = v`, `x[a:b] = v`, `x[mask] = v`, `x[idx] = v` (and `op=` forms).
     /// Resolves the target positions, then writes through
     /// `qu_core::selection::indexed_assign` so native/WASM share the semantics.
@@ -11580,6 +11743,7 @@ impl Interp {
         // `var_take`'s doc comment for the full explanation.
         match self.var_get(name) {
             Some(Value::Vec(_)) | Some(Value::Signal(_, _, _)) => {}
+            Some(Value::Mask(_)) => return self.exec_mask_index_assign(name, indices, op, rhs),
             // `Value::Mat`/`Value::CVec` follow the identical pattern in
             // their own functions — no value is cloned/passed down here.
             Some(Value::Mat(_)) => return self.exec_matrix_index_assign(name, indices, op, rhs),
@@ -11650,6 +11814,7 @@ impl Interp {
             Some(v) => v,
             None => self.eval(rhs)?,
         };
+        let rhs_v = demask(rhs_v);
         let repl_base: Vec<f64> = match &rhs_v {
             Value::Vec(v) => {
                 if v.len() != positions.len() {
@@ -12133,6 +12298,7 @@ impl Interp {
             Some(v) => v,
             None => self.eval(rhs)?,
         };
+        let rhs_v = demask(rhs_v);
         let repl_base: Vec<f64> = match &rhs_v {
             Value::Vec(v) => {
                 if v.len() != cells.len() {
@@ -12294,6 +12460,18 @@ impl Interp {
     fn eval_index(&mut self, value: &Expr, indices: &[Idx]) -> R<Value> {
         let v = self.eval(value)?;
         match v {
+            Value::Mask(m) => {
+                if indices.len() != 1 {
+                    return e("a mask takes a single index");
+                }
+                let at = |i: usize| m.get(i).copied().ok_or_else(|| EvalError {
+                    msg: format!("index {i} out of bounds (len {})", m.len()),
+                });
+                match self.resolve_sel(&indices[0], m.len())? {
+                    Sel::Scalar(i) => at(i).map(Value::Bool),
+                    Sel::Many(idxs) => Ok(Value::Mask(idxs.into_iter().map(at).collect::<R<_>>()?)),
+                }
+            }
             Value::Vec(xs) => {
                 if indices.len() != 1 {
                     return e("a vector takes a single index");
@@ -12908,6 +13086,7 @@ impl Interp {
             }
             other => match self.eval(other)? {
                 Value::Vec(xs) => Ok(xs.to_vec()),
+                Value::Mask(m) => Ok(m.iter().map(|&t| t as u8 as f64).collect()),
                 Value::Num(n) => Ok(vec![n]),
                 v => e(format!("cannot iterate a {}", v.type_name())),
             },
@@ -12956,6 +13135,7 @@ impl Interp {
             Value::Num(n) => Ok(ForIterable::Nums(vec![n])),
             Value::Signal(xs, _, _) => Ok(ForIterable::Nums(xs.to_vec())),
             Value::List(items) => Ok(ForIterable::Values(items.to_vec())),
+            Value::Mask(m) => Ok(ForIterable::Values(m.into_iter().map(Value::Bool).collect())),
             // `for row in table` walks the rows as records (feedback item 14: a
             // JSON array of objects parses to a Table, which could not be looped).
             Value::Table(t) => Ok(ForIterable::Values((0..t.nrows()).map(|r| table_row_record(t.row_values(r))).collect())),
@@ -12982,7 +13162,7 @@ impl Interp {
                 other => map1(other, |x| -x),
             },
             "+" => Ok(v),
-            "not" | "~" => Ok(Value::Bool(!truthy(&v))),
+            "not" | "~" => logic_ops::logic_not(&v),
             _ => e(format!("unknown unary operator `{op}`")),
         }
     }
@@ -13040,8 +13220,88 @@ impl Interp {
         }
     }
 
+    /// `a and b`, `a or b`, `a && b`, `a || b`.
+    ///
+    /// Single values short-circuit. An array on either side is combined
+    /// element by element (`and`/`or`) or refused (`&&`/`||`).
+    fn eval_and_or(&mut self, op: &str, lhs: &Expr, rhs: &Expr) -> R<Value> {
+        let strict = op == "&&" || op == "||";
+        let word = if op == "and" || op == "&&" { "and" } else { "or" };
+        let refuse = || {
+            let bit = if word == "and" { "&" } else { "|" };
+            e(format!(
+                "`{op}` takes single true/false values, not arrays -- use `{word}` or `{bit}` to combine element by element, or `any(...)` / `all(...)` to reduce to one"
+            ))
+        };
+        let left = self.eval(lhs)?;
+        if logic_ops::is_array(&left) {
+            if strict {
+                return refuse();
+            }
+            let right = self.eval(rhs)?;
+            return logic_ops::logic(word, &left, &right);
+        }
+        let decided = truthy(&left);
+        if (word == "and") != decided {
+            // `and` with a false left, or `or` with a true one. The right side
+            // must not run -- but `true or x > 3` must not turn into a single
+            // `true` just because of the flag on the left, or `s[...]` of it
+            // would silently pick sample 1. A right side that only reads
+            // variables and applies operators cannot change anything, so look
+            // at it; if it fails (the very thing a guard is for) or is a
+            // single value, the left side's answer stands.
+            if self.side_effect_free(rhs) == Some(true) {
+                if let Ok(right) = quiet_broadcast(|| self.eval(rhs)) {
+                    if logic_ops::is_array(&right) {
+                        if strict {
+                            return refuse();
+                        }
+                        return logic_ops::logic(word, &left, &right);
+                    }
+                }
+            }
+            return Ok(Value::Bool(decided));
+        }
+        let right = self.eval(rhs)?;
+        if logic_ops::is_array(&right) {
+            if strict {
+                return refuse();
+            }
+            return logic_ops::logic(word, &left, &right);
+        }
+        Ok(Value::Bool(truthy(&right)))
+    }
+
+    /// `None` when evaluating `ex` could do something (call a function, index,
+    /// reach a user-defined operator); otherwise `Some(reads an array)`.
+    fn side_effect_free(&self, ex: &Expr) -> Option<bool> {
+        match ex {
+            Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) => Some(false),
+            Expr::Name(n) => match self.var_get(n)? {
+                Value::Num(_) | Value::Bool(_) | Value::Unit(..) => Some(false),
+                Value::Vec(_) | Value::Mask(_) | Value::Mat(_) | Value::Signal(..) => Some(true),
+                _ => None,
+            },
+            Expr::Unary { rhs, .. } => self.side_effect_free(rhs),
+            Expr::Binary { lhs, rhs, .. } => {
+                let a = self.side_effect_free(lhs)?;
+                let b = self.side_effect_free(rhs)?;
+                Some(a || b)
+            }
+            _ => None,
+        }
+    }
+
     fn binop(&self, op: &str, a: Value, b: Value) -> R<Value> {
         let _dp = dprof::region(dprof::p::BIN_BINOP);
+        // Logical and bit operators have their own type rules, before any of
+        // the arithmetic cascade below can reinterpret an operand.
+        match op {
+            "and" | "or" => return logic_ops::logic(op, &a, &b),
+            "|" | "&" | "<<" | ">>" => return logic_ops::bits(op, &a, &b),
+            "xor" => return logic_ops::exclusive_or(&a, &b),
+            _ => {}
+        }
         // String concatenation: `+` with either side a `Str` renders the
         // other side the same way `print` would, rather than falling into
         // the numeric `map2` path below (which would reject a `Str` operand
@@ -13103,20 +13363,12 @@ impl Interp {
         };
         let a = densify(a);
         let b = densify(b);
-        // A mask in ARITHMETIC reads as 0/1 (MATLAB's `(x > 0) * 2`,
-        // NumPy's `mask * 1.0`), matching `to_cow`'s reduction arm, so
-        // `(x <= c) * 1` and `sum(x <= c)` agree. Only the arithmetic
-        // operators: comparisons and `and`/`or` keep their own mask and
-        // truthiness semantics below.
-        let arith = matches!(op, "+" | "-" | "*" | ".*" | "/" | "./" | "^" | "**" | ".^" | "mod");
-        let numify = |v: Value| match v {
-            Value::Mask(m) if arith => {
-                Value::Vec(Arc::new(m.iter().map(|&t| if t { 1.0 } else { 0.0 }).collect()))
-            }
-            other => other,
-        };
-        let a = numify(a);
-        let b = numify(b);
+        // A mask in arithmetic and comparisons reads as 0/1 (MATLAB's
+        // `(x > 0) * 2`, NumPy's `mask * 1.0`), matching `to_cow`'s reduction
+        // arm, so `(x <= c) * 1` and `sum(x <= c)` agree and
+        // `[true, false] == [1, 0]` compares.
+        let a = demask(a);
+        let b = demask(b);
         // Complex + 2-D takes priority over both the flat-complex and the
         // real-matrix paths: either operand is a genuine complex matrix, or a
         // complex value (scalar/vector) meets a real matrix (e.g. a complex
@@ -13137,13 +13389,9 @@ impl Interp {
         if a.is_matrix() || b.is_matrix() {
             return matrix_binop(op, a, b);
         }
-        // Signal-aware arithmetic (Â§41.2): elementwise ops keep the `Signal`
-        // wrapper and its `Fs`. `and`/`or` fall through to the ordinary
-        // truthiness path below instead (a `Signal` is already truthy-aware).
-        if (matches!(a, Value::Signal(..)) || matches!(b, Value::Signal(..)))
-            && op != "and"
-            && op != "or"
-        {
+        // Signal-aware arithmetic: elementwise ops keep the `Signal` wrapper
+        // and its `Fs`.
+        if matches!(a, Value::Signal(..)) || matches!(b, Value::Signal(..)) {
             return signal_binop(op, a, b);
         }
         match op {
@@ -13154,8 +13402,6 @@ impl Interp {
             "^" | "**" | ".^" => map2(a, b, |x, y| x.powf(y)),
             "mod" => map2(a, b, |x, y| x.rem_euclid(y)),
             "==" | "!=" | "<" | ">" | "<=" | ">=" => compare(op, a, b),
-            "and" => Ok(Value::Bool(truthy(&a) && truthy(&b))),
-            "or" => Ok(Value::Bool(truthy(&a) || truthy(&b))),
             _ => e(format!("operator `{op}` is not supported in M2")),
         }
     }
@@ -13163,6 +13409,7 @@ impl Interp {
     /// Elementwise binary op with a named `fn`, promoting to matrices when
     /// either operand is 2-D (used by `min`/`max`/`clip`).
     fn binop_ew_named(&self, f: fn(f64, f64) -> f64, a: Value, b: Value) -> R<Value> {
+        let (a, b) = (demask(a), demask(b));
         if a.is_matrix() || b.is_matrix() {
             // Same row-vs-column orientation fix as `matrix_ew` (see its
             // own doc comment) — `min`/`max`/`clip` hit the identical "bare
@@ -18648,7 +18895,52 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         }
     }
 
+    /// Builtins that only reorder, pick or repeat elements: given a mask,
+    /// they give a mask back.
+    const KEEPS_MASK: &'static [&'static str] = &["sort", "unique", "shuffle", "flip", "roll", "repeat", "tile", "head", "tail"];
+
+    /// A builtin handed a mask: it counts as a 0/1 vector wherever the
+    /// builtin has no use of its own for a mask.
+    ///
+    /// The builtin sees the mask first. Only when it refuses the TYPE (its
+    /// error names "mask") is it called again with 0/1 numbers, so one that
+    /// failed for another reason is not run twice.
+    const READS_MASK_AS_NUMBERS: &'static [&'static str] = &[
+        "sgd", "adam", "adamw", "adamax", "adadelta", "adagrad", "nadam", "rmsprop", "nesterov_sgd",
+        "kron", "train_test_split", "train_val_test_split", "sequential_split", "stratified_split",
+        "zeros", "ones", "rand", "randn",
+    ];
+
     fn call_builtin(&mut self, f: &str, args: Vec<Value>, seed: Option<u64>, style: Vec<(String, Value)>) -> R<Value> {
+        // A named option holding true/false (`desc=[true, false]`) is read as
+        // a number vector: option readers have no mask arm and would take the
+        // whole mask for one flag.
+        let style: Vec<(String, Value)> = style.into_iter().map(|(k, v)| (k, demask(v))).collect();
+        if !args.iter().any(|a| matches!(a, Value::Mask(_))) {
+            return self.call_builtin_checked(f, args, seed, style);
+        }
+        let mask_first = matches!(args.first(), Some(Value::Mask(_)));
+        // Adding true/false to a mask leaves it a mask; adding a number does not.
+        let added = match f {
+            "append" => args.get(1),
+            "insert" => args.get(2),
+            _ => None,
+        };
+        let stays = Self::KEEPS_MASK.contains(&f) || matches!(added, Some(Value::Bool(_)));
+        let numeric: Vec<Value> = args.iter().cloned().map(demask).collect();
+        // These read a number vector by its own arm and would give a mask a
+        // different shape, or no answer, instead of rejecting it.
+        if Self::READS_MASK_AS_NUMBERS.contains(&f) {
+            return self.call_builtin_checked(f, numeric, seed, style);
+        }
+        let out = match self.call_builtin_checked(f, args, seed, style.clone()) {
+            Err(err) if err.msg.contains("mask") => self.call_builtin_checked(f, numeric, seed, style),
+            other => other,
+        }?;
+        Ok(if mask_first && stays { remask(out) } else { out })
+    }
+
+    fn call_builtin_checked(&mut self, f: &str, args: Vec<Value>, seed: Option<u64>, style: Vec<(String, Value)>) -> R<Value> {
         // A bare name an `import` opened is rewritten to its qualified
         // form here, so a module call and a builtin call take exactly the
         // same path from this point on.
@@ -20545,23 +20837,37 @@ self.eval_grad(loss, wrt)
                 let in_dim = in_arg.ok_or_else(|| EvalError {
                     msg: "dense_layer: expected (in_dim, out_dim, [activation=])".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let out_dim = out_arg.ok_or_else(|| EvalError {
-                    msg: "dense_layer: expected (in_dim, out_dim, [activation=])".into(),
-                })?.as_index().map_err(|msg| EvalError { msg })?;
-                if in_dim == 0 || out_dim == 0 {
+                // `dense_layer(units)`: input size 0 means "infer it from
+                // `sequential(..., input=)`".
+                let (in_dim, out_dim) = match out_arg {
+                    Some(v) => (in_dim, v.as_index().map_err(|msg| EvalError { msg })?),
+                    None => (0, in_dim),
+                };
+                if (out_arg.is_some() && in_dim == 0) || out_dim == 0 {
                     return e("dense_layer: in_dim and out_dim must both be at least 1");
                 }
                 let activation = style_str(&style, "activation").unwrap_or_else(|| "none".to_string());
-                if activation != "none" && activation != "relu" {
+                if !SEQ_ACTIVATIONS.contains(&activation.as_str()) {
                     return e(format!(
-                        "dense_layer: activation must be \"relu\" or \"none\", got \"{activation}\""
+                        "dense_layer: activation must be one of {}, got \"{activation}\"",
+                        SEQ_ACTIVATIONS.iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(", ")
                     ));
                 }
+                // `alpha=` is leaky_relu's negative-side slope (default 0.01,
+                // the PyTorch/Keras default); read unconditionally so the
+                // kwarg validator never flags it, error if it is given for
+                // an activation that has no use for it.
+                let alpha_given = style_num(&style, "alpha");
+                if alpha_given.is_some() && activation != "leaky_relu" {
+                    return e(format!("dense_layer: alpha= is the slope of activation=\"leaky_relu\"; activation is \"{activation}\""));
+                }
+                let alpha = alpha_given.unwrap_or(0.01);
                 let spec = Value::Record(Arc::new(vec![
                     ("kind".to_string(), Value::Str("dense".to_string().into())),
                     ("in_dim".to_string(), Value::Num(in_dim as f64)),
                     ("out_dim".to_string(), Value::Num(out_dim as f64)),
                     ("activation".to_string(), Value::Str(activation.into())),
+                    ("alpha".to_string(), Value::Num(alpha)),
                 ]));
                 match chain {
                     Some(mut layers) => {
@@ -20575,6 +20881,7 @@ self.eval_grad(loss, wrt)
             // must-have is `dense_layer`): no weights of its own, just a
             // spec `sequential_forward` turns into a `dropout(...)` call
             // during training and a no-op passthrough during `predict`.
+            n if nn_bridge::NAMES.contains(&n) => nn_bridge::builtin(self, n, arg_all(&args), &style, seed),
             "dropout_layer" => {
                 let rate = if arg_all(&args).is_empty() {
                     style_num(&style, "rate").unwrap_or(0.5)
@@ -20623,6 +20930,15 @@ self.eval_grad(loss, wrt)
                 };
                 if layers.is_empty() {
                     return e("sequential: needs at least one layer");
+                }
+                // `input=` (or any layer beyond dense/dropout) selects the
+                // native engine in `nn.rs`.
+                if let Some((_, shape)) = style_entry(&style, "input") {
+                    let shape = nn_bridge::shape_of(shape, "sequential")?;
+                    return nn_bridge::model(self, &layers, &shape, seed);
+                }
+                if nn_bridge::needs_native(&layers) {
+                    return e("sequential: these layers need the shape of one sample, e.g. sequential(layers, input=(1, 28, 28)) for images, input=(steps, features) for sequences, input=20 for plain rows");
                 }
                 if let Some(s) = seed {
                     self.rng = Rng::new(s);
@@ -20680,8 +20996,8 @@ self.eval_grad(loss, wrt)
                     return e("compile: pipeline has no dense stages — call dense(...) at least once before compile(...)");
                 }
                 let loss_kind = style_str(&style, "loss").unwrap_or_else(|| "mse".to_string());
-                if loss_kind != "mse" && loss_kind != "cross_entropy" {
-                    return e(format!("compile: loss must be \"mse\" or \"cross_entropy\", got \"{loss_kind}\""));
+                if !SEQ_LOSSES.contains(&loss_kind.as_str()) {
+                    return e(format!("compile: loss must be one of {}, got \"{loss_kind}\"", seq_losses_list()));
                 }
                 let optimizer = match style_entry(&style, "optimizer") {
                     Some((_, v)) => v.clone(),
@@ -22831,6 +23147,8 @@ self.eval_grad(loss, wrt)
                 let interval_s = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
                 Ok(Value::Timer(Arc::new(StdMutex::new(TimerState {
                     handler: None,
+                    left: None,
+                    rearmed: false,
                     precise: f == "preciseTimer",
                     interval_s,
                     running: false,
@@ -22869,6 +23187,35 @@ self.eval_grad(loss, wrt)
                 }
                 Ok(Value::Nothing)
             }
+            // `rearm(h)` (v0.4.28): one more firing for a `once` / `repeat=`
+            // handler that has used up its count. `true` if it was used up,
+            // `false` (and nothing added) if it still had a firing left.
+            "rearm" => {
+                let [Value::Timer(t)] = &arg_all(&args)[..] else {
+                    return e("rearm(h) takes one argument, the handle of an `on` handler (`on ... once as h`)");
+                };
+                let mut st = t.lock().unwrap();
+                let Some(on) = st.handler.clone() else {
+                    return e("rearm(h): h is a timer, not a handler; name the handler with `on elapsed(t) once as h`");
+                };
+                if st.removed {
+                    return e(format!("rearm: the `{on}` handler was removed and cannot be re-armed; register it again"));
+                }
+                match st.left {
+                    None if on.starts_with("on elapsedOnce(") => e(format!(
+                        "rearm: `{on}` fires once in each `run_for` and has no count; use `on elapsed(t) once` for a handler to re-arm"
+                    )),
+                    None => e(format!(
+                        "rearm: `{on}` fires every time; `rearm` applies to a handler registered with `once` or `repeat=`"
+                    )),
+                    Some(0) => {
+                        st.left = Some(1);
+                        st.rearmed = true;
+                        Ok(Value::Bool(true))
+                    }
+                    Some(_) => Ok(Value::Bool(false)),
+                }
+            }
             // `elapsed(t)` — real elapsed seconds so far. A pure read:
             // never stops or resets the timer, callable anytime regardless
             // of running state.
@@ -22884,6 +23231,11 @@ self.eval_grad(loss, wrt)
             "restart" => {
                 let t = as_timer(arg0(&args)?)?;
                 let mut st = t.lock().unwrap();
+                if st.removed {
+                    if let Some(on) = &st.handler {
+                        return e(format!("restart: the `{on}` handler was removed and cannot be re-enabled; register it again"));
+                    }
+                }
                 let dt = timer_elapsed_secs(&st);
                 st.accumulated = 0.0;
                 st.started_at = Some(std::time::Instant::now());
@@ -23477,7 +23829,7 @@ self.eval_grad(loss, wrt)
                     // `!running` (paused/stopped) just skips this one tick
                     // without derailing the schedule, so a timer resumed
                     // later with `start` picks back up on its next tick.
-                    let skip = match &timers[idx].handle {
+                    let mut skip = match &timers[idx].handle {
                         Some(h) => {
                             let st = h.lock().unwrap();
                             if st.removed {
@@ -23489,13 +23841,24 @@ self.eval_grad(loss, wrt)
                         }
                         None => false,
                     };
+                    // The handler's own switch and count. A used-up one stays
+                    // scheduled: something may `rearm` it during this run.
+                    let mut one_shot = timers[idx].once;
+                    if let Some(c) = &timers[idx].control {
+                        let st = c.lock().unwrap();
+                        if st.removed {
+                            done[idx] = true;
+                        }
+                        skip |= st.removed || !st.running || st.used_up();
+                        one_shot |= st.left == Some(1);
+                    }
                     // `overrun="skip"`: a repeating firing whose successor
                     // is already due is dropped, so a slow body falls back
                     // onto the grid instead of running further behind. A
                     // one-shot has no successor and always runs.
                     let dropped = !skip
                         && overrun == "skip"
-                        && !timers[idx].once
+                        && !one_shot
                         && pacer.as_ref().is_some_and(|p| p.is_due((tick[idx] + 1) as f64 * timers[idx].interval_s));
                     if dropped {
                         skipped[idx] += 1;
@@ -23515,6 +23878,9 @@ self.eval_grad(loss, wrt)
                                 ));
                             }
                         }
+                        if let Some(c) = &timers[idx].control {
+                            c.lock().unwrap().count_firing();
+                        }
                         self.exec_block(&timers[idx].body)?;
                         fired += 1;
                         if timers[idx].once {
@@ -23530,6 +23896,9 @@ self.eval_grad(loss, wrt)
                         tick[idx] += 1;
                         next_fire[idx] = tick[idx] as f64 * timers[idx].interval_s;
                     }
+                }
+                for c in timers.iter().filter_map(|t| t.control.as_ref()) {
+                    c.lock().unwrap().rearmed = false;
                 }
                 let _ = writeln!(
                     self.out,
@@ -30631,57 +31000,45 @@ self.eval_grad(loss, wrt)
                 })
             }
 
-            // Bitwise ops (2026-08-23, Ahmed: "do we have & && | || xor bitxor
-            // bitor or bitand and nand nor"). `Value` has no separate integer
-            // type — everything is `f64` — so these read each argument as an
-            // integer via `int_arg` (rejecting non-integral input rather than
-            // silently truncating it), do the op as `i64`, and hand back a
-            // `Num`. Deliberately builtins, not new `&`/`|`-family operators:
-            // `and`/`or` already mean logical and/or in Qu, so overloading
-            // `&`/`|` for bitwise would be ambiguous with no precedent in the
-            // grammar; `bitand`/`bitor`/`bitxor` read unambiguously and match
-            // MATLAB's own naming for the same idea. `|` and `&` themselves
-            // are now a clear parse error pointing here (`qu-syntax::add_expr`)
-            // instead of the `|` runtime error they used to produce.
+            // Bit functions. `Value` has no separate integer type, so these
+            // read each argument as an integer via `int_arg` (rejecting
+            // non-integral input rather than truncating it). The operators
+            // `|`, `&`, `xor`, `<<`, `>>` (v0.4.28, `logic_ops`) also work on
+            // arrays and booleans; these remain for single numbers.
             "bitand" => Ok(Value::Num((int_arg(&args, 0)? & int_arg(&args, 1)?) as f64)),
             "bitor" => Ok(Value::Num((int_arg(&args, 0)? | int_arg(&args, 1)?) as f64)),
             "bitxor" => Ok(Value::Num((int_arg(&args, 0)? ^ int_arg(&args, 1)?) as f64)),
             "bitcmp" => Ok(Value::Num(!int_arg(&args, 0)? as f64)),
             // `bitshift(x, n)`: positive `n` shifts left, negative shifts
-            // right — MATLAB's own single-function convention, rather than
-            // separate `<<`/`>>` operators.
+            // right (MATLAB's single-function form). It is `<<`/`>>`, so
+            // overflow is an error rather than a wrap.
             "bitshift" => {
                 let x = int_arg(&args, 0)?;
                 let n = int_arg(&args, 1)?;
-                let shifted = if n >= 0 {
-                    x.wrapping_shl(n as u32)
-                } else {
-                    x.wrapping_shr((-n) as u32)
-                };
-                Ok(Value::Num(shifted as f64))
+                let (op, count) = if n >= 0 { ("<<", n as f64) } else { (">>", -(n as f64)) };
+                logic_ops::bits(op, &Value::Num(x as f64), &Value::Num(count))
             }
 
-            // Boolean connectives beyond `and`/`or`/`not` (spec §13). Same
-            // whole-value-truthiness, non-short-circuit semantics as `and`/
-            // `or` (both arguments are already evaluated by the time any
-            // builtin call runs, so there's nothing to short-circuit).
+            // Connectives beyond `and`/`or`/`not` (spec §13). `xor` is the
+            // function spelling of the `a xor b` operator; `nand`/`nor` are
+            // `not (a and b)` / `not (a or b)`, element by element on arrays.
             "xor" => {
                 let b = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "xor(a, b) needs 2 arguments".into(),
                 })?;
-                Ok(Value::Bool(truthy(arg0(&args)?) != truthy(b)))
+                logic_ops::exclusive_or(arg0(&args)?, b)
             }
             "nand" => {
                 let b = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "nand(a, b) needs 2 arguments".into(),
                 })?;
-                Ok(Value::Bool(!(truthy(arg0(&args)?) && truthy(b))))
+                logic_ops::logic("nand", arg0(&args)?, b)
             }
             "nor" => {
                 let b = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "nor(a, b) needs 2 arguments".into(),
                 })?;
-                Ok(Value::Bool(!(truthy(arg0(&args)?) || truthy(b))))
+                logic_ops::logic("nor", arg0(&args)?, b)
             }
 
             // Hex/binary <-> decimal string conversions (MATLAB naming). Qu
@@ -44661,7 +45018,7 @@ fn arg0(args: &[Value]) -> R<&Value> {
 /// "pipeline_input"` Record) that might land in the same argument slot.
 fn is_layer_spec(fields: &Arc<Vec<(String, Value)>>) -> bool {
     fields.iter().any(|(k, v)| {
-        k == "kind" && matches!(v, Value::Str(s) if s == "dense" || s == "dropout")
+        k == "kind" && matches!(v, Value::Str(s) if matches!(s.as_str(), "dense" | "dropout" | "conv" | "sepconv" | "maxpool" | "avgpool" | "gap" | "batchnorm" | "layernorm" | "residual" | "rnn" | "gru" | "lstm" | "embedding" | "positional" | "transformer"))
     })
 }
 
@@ -45410,6 +45767,7 @@ fn collection_elems(v: &Value) -> R<Vec<Value>> {
     match v {
         Value::List(items) => Ok(items.as_ref().clone()),
         Value::Vec(xs) => Ok(xs.iter().map(|x| Value::Num(*x)).collect()),
+        Value::Mask(m) => Ok(m.iter().map(|&t| Value::Bool(t)).collect()),
         // A complex vector is a vector. `[2+3i]` builds one rather than a
         // list, so `contains([2+3i], 2+3i)` used to fail with "expected a
         // list or vector, found complex vector" -- a message that names the
@@ -45435,7 +45793,6 @@ fn collection_elems(v: &Value) -> R<Vec<Value>> {
             .collect()),
         // Deliberately still refused, because each would be a DECISION
         // rather than a missing arm:
-        //   Mask    -- elements as booleans, or as the indices it selects?
         //   Signal  -- iterating drops the sample rate that makes it a signal
         //   Table   -- rows, columns, or cells?
         //   Str     -- characters, or is a string not a collection here?
@@ -45541,11 +45898,19 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         Value::Str(x) => matches!(b, Value::Str(y) if x == y),
         Value::Nothing => matches!(b, Value::Nothing),
         Value::Complex(x) => matches!(b, Value::Complex(y) if x.re == y.re && x.im == y.im),
-        Value::Vec(x) => matches!(b, Value::Vec(y) if x == y),
+        Value::Vec(x) => match b {
+            Value::Vec(y) => x == y,
+            Value::Mask(_) => values_equal(b, a),
+            _ => false,
+        },
         Value::CVec(x) => matches!(b, Value::CVec(y) if x == y),
         Value::Mat(x) => matches!(b, Value::Mat(y) if x == y),
         Value::CMat(x) => matches!(b, Value::CMat(y) if x == y),
-        Value::Mask(x) => matches!(b, Value::Mask(y) if x == y),
+        Value::Mask(x) => match b {
+            Value::Mask(y) => x == y,
+            Value::Vec(y) => x.len() == y.len() && x.iter().zip(y.iter()).all(|(&p, &q)| q == p as u8 as f64),
+            _ => false,
+        },
         Value::Image(x) => matches!(b, Value::Image(y) if x == y),
         Value::Table(x) => matches!(b, Value::Table(y) if x == y),
         // The sample rate is part of the signal, not decoration: identical
@@ -48517,7 +48882,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
     "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
     "dot", "double_buffer", "downsample", "draw_arrow", "draw_circle", "draw_line", "draw_rect",
-    "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "duty_cycle",
+    "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "avgpool_layer", "batchnorm_layer", "conv_layer", "embedding_layer", "global_avg_pool_layer", "gru_layer", "layernorm_layer", "lstm_layer", "maxpool_layer", "positional_layer", "residual_layer", "resnet", "rnn_layer", "separable_conv_layer", "transformer_layer", "vgg_net", "xception_net", "duty_cycle",
     "dwt", "ecdf", "echo", "eda", "edge_detect", "edges", "eig", "elapsed", "elastic_net_model", "elediv", "elemul",
     "elepow", "ellip", "ellipke", "ellipord", "ellipse", "emd", "emf", "end_time", "ends_with",
     "energy",
@@ -48613,7 +48978,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "read_bytes", "read_char", "read_chars", "read_csv", "read_double", "read_entry", "read_float", "read_input",
     "read_int", "read_int16", "read_int32", "read_int64", "read_line", "read_mat", "read_npy",
     "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64",
-    "read_until", "read_values", "read_version", "real", "recall", "rect", "rectangle", "reduce",
+    "read_until", "read_values", "read_version", "real", "rearm", "recall", "rect", "rectangle", "reduce",
     "reflection_coefficient", "regex_count", "regex_find", "regex_find_all", "regex_groups",
     "regex_match", "regex_replace", "regex_split", "regionprops", "regions", "relu", "rem", "remez",
     "remove", "remove_dir", "remove_file", "remove_nan", "remove_noise", "remove_outliers",
@@ -50068,7 +50433,7 @@ fn local_mean_var(x: &[f64], window: usize) -> (Vec<f64>, Vec<f64>) {
 }
 
 fn map1(v: Value, g: impl Fn(f64) -> f64 + Sync + Send) -> R<Value> {
-    match v {
+    match demask(v) {
         Value::Num(x) => Ok(Value::Num(g(x))),
         Value::Bool(b) => Ok(Value::Num(g(if b { 1.0 } else { 0.0 }))),
         Value::Vec(xs) => Ok(Value::Vec(Arc::new(xs.iter().copied().map(g).collect()))),
@@ -50154,6 +50519,7 @@ fn map1_complex_checked(
     g: impl Fn(f64) -> f64 + Sync + Send,
     h: impl Fn(Complex64) -> Complex64,
 ) -> R<Value> {
+    let v = demask(v);
     let hit_real = match &v {
         Value::Num(x) => is_real_pole(*x),
         Value::Bool(_) => false,
@@ -50200,6 +50566,7 @@ fn map1_checked(
     pole_msg: impl Fn(f64) -> String,
     g: impl Fn(f64) -> f64 + Sync + Send,
 ) -> R<Value> {
+    let v = demask(v);
     let bad = match &v {
         Value::Num(x) => is_pole(*x).then_some(*x),
         Value::Vec(xs) => xs.iter().copied().find(|&x| is_pole(x)),
@@ -50233,7 +50600,7 @@ fn map1_keep_unit(v: Value, g: impl Fn(f64) -> f64 + Sync + Send) -> R<Value> {
 }
 
 fn map2(a: Value, b: Value, g: impl Fn(f64, f64) -> f64 + Sync + Send) -> R<Value> {
-    match (a, b) {
+    match (demask(a), demask(b)) {
         (Value::Vec(xs), Value::Vec(ys)) => {
             if xs.len() != ys.len() {
                 return e(format!(
@@ -57372,7 +57739,7 @@ fn sequential_init_layer(interp: &mut Interp, layer: &Value) -> R<Value> {
                 Ok(Value::Str(s)) => s,
                 _ => "none".to_string().into(),
             };
-            let std = if activation == "relu" {
+            let std = if matches!(activation.as_str(), "relu" | "leaky_relu" | "gelu" | "silu") {
                 (2.0 / in_dim as f64).sqrt()
             } else {
                 (1.0 / in_dim as f64).sqrt()
@@ -57385,6 +57752,45 @@ fn sequential_init_layer(interp: &mut Interp, layer: &Value) -> R<Value> {
         other => e(format!(
             "sequential: unsupported layer kind `{other}` (from dense_layer/dropout_layer)"
         )),
+    }
+}
+
+/// Activations a `dense_layer` may name. Everything past `relu` is composed
+/// from ops that already have tape backward rules (`relu`, `tanh`, `sigmoid`,
+/// tracked `+ - .*`), so autodiff needs no new rule and the training result is
+/// exactly the gradient of the composition. `gelu` is the tanh approximation
+/// (PyTorch `approximate="tanh"`, Keras `approximate=True`).
+const SEQ_ACTIVATIONS: &[&str] = &["none", "relu", "leaky_relu", "gelu", "silu", "tanh", "sigmoid"];
+
+fn apply_seq_activation(interp: &mut Interp, name: &str, alpha: f64, h: Value) -> R<Value> {
+    match name {
+        "none" => Ok(h),
+        "relu" => interp.call_builtin("relu", vec![h], None, Vec::new()),
+        "tanh" | "sigmoid" => interp.tm1(name, h),
+        "leaky_relu" => {
+            // alpha*x + (1-alpha)*relu(x)
+            let r = interp.call_builtin("relu", vec![h.clone()], None, Vec::new())?;
+            let lin = interp.tb(".*", Value::Num(alpha), h)?;
+            let pos = interp.tb(".*", Value::Num(1.0 - alpha), r)?;
+            interp.tb("+", lin, pos)
+        }
+        "silu" => {
+            let sg = interp.tm1("sigmoid", h.clone())?;
+            interp.tb(".*", h, sg)
+        }
+        "gelu" => {
+            // 0.5 * x * (1 + tanh(sqrt(2/pi) * (x + 0.044715 x^3)))
+            let x2 = interp.tb(".*", h.clone(), h.clone())?;
+            let x3 = interp.tb(".*", x2, h.clone())?;
+            let cubic = interp.tb(".*", Value::Num(0.044715), x3)?;
+            let inner = interp.tb("+", h.clone(), cubic)?;
+            let scaled = interp.tb(".*", Value::Num((2.0 / std::f64::consts::PI).sqrt()), inner)?;
+            let t = interp.tm1("tanh", scaled)?;
+            let one_plus = interp.tb("+", Value::Num(1.0), t)?;
+            let half_x = interp.tb(".*", Value::Num(0.5), h)?;
+            interp.tb(".*", half_x, one_plus)
+        }
+        other => e(format!("sequential: unknown activation `{other}`")),
     }
 }
 
@@ -57440,9 +57846,8 @@ fn sequential_forward(
                     Ok(Value::Str(s)) => s,
                     _ => "none".to_string().into(),
                 };
-                if activation == "relu" {
-                    h = interp.call_builtin("relu", vec![h], None, Vec::new())?;
-                }
+                let alpha = seq_field(layer, "alpha").ok().and_then(|a| a.as_num().ok()).unwrap_or(0.01);
+                h = apply_seq_activation(interp, &activation, alpha, h)?;
             }
             "dropout" => {
                 if training {
@@ -57463,6 +57868,9 @@ fn sequential_forward(
 /// never wraps anything on its own) — the task's "returns plain values not
 /// Tensors" contract.
 fn sequential_predict(interp: &mut Interp, m: &ModelHandle, xnew: &Value) -> R<Value> {
+    if m.field("input_shape").is_some() {
+        return nn_bridge::predict(m, xnew);
+    }
     let layers = match m.field("layers") {
         Some(Value::List(l)) => l.clone(),
         _ => return e("predict: sequential model is missing its layers field"),
@@ -57499,6 +57907,63 @@ fn auto_binop(interp: &mut Interp, op: &str, a: Value, b: Value) -> R<Value> {
 /// have `activation="none"`), `y` one-hot rows, matching every real
 /// framework's "loss owns the final softmax" convention.
 fn sequential_loss(interp: &mut Interp, kind: &str, pred: Value, y: Value) -> R<Value> {
+    sequential_loss_ex(interp, kind, 1.0, pred, y)
+}
+
+/// Losses `fit`/`compile` accept. `"huber"` and `"bce"` are composed from ops
+/// that already have tape backward rules (`relu`, `exp`, `ln`, tracked
+/// `+ - .*`), like the extra activations.
+const SEQ_LOSSES: &[&str] = &["mse", "cross_entropy", "huber", "bce"];
+
+fn seq_losses_list() -> String {
+    SEQ_LOSSES.iter().map(|l| format!("\"{l}\"")).collect::<Vec<_>>().join(", ")
+}
+
+/// `|v| = relu(v) + relu(-v)`, tape-friendly.
+fn seq_abs(interp: &mut Interp, v: Value) -> R<Value> {
+    let neg = interp.tb(".*", Value::Num(-1.0), v.clone())?;
+    let rp = interp.call_builtin("relu", vec![v], None, Vec::new())?;
+    let rn = interp.call_builtin("relu", vec![neg], None, Vec::new())?;
+    interp.tb("+", rp, rn)
+}
+
+/// [`sequential_loss`] with the one loss hyperparameter, huber's `delta`.
+/// `"huber"`: `mean(0.5 d^2 - 0.5 relu(|d| - delta)^2)`, `d = pred - y`
+/// (quadratic inside `|d| <= delta`, linear outside). `"bce"`: binary
+/// cross-entropy on raw logits, `mean(softplus(z) - z*y)` with the stable
+/// `softplus(z) = relu(z) + ln(1 + exp(-|z|))`; `y` is 0/1 with the shape of
+/// `pred` (a plain length-`n` vector is accepted for an `n x 1` output).
+fn sequential_loss_ex(interp: &mut Interp, kind: &str, delta: f64, pred: Value, y: Value) -> R<Value> {
+    match kind {
+        "huber" => {
+            let d = interp.tb("-", pred, y)?;
+            let d2 = interp.tb(".*", d.clone(), d.clone())?;
+            let quad = interp.tb(".*", Value::Num(0.5), d2)?;
+            let ad = seq_abs(interp, d)?;
+            let shifted = interp.tb("-", ad, Value::Num(delta))?;
+            let over = interp.call_builtin("relu", vec![shifted], None, Vec::new())?;
+            let over2 = interp.tb(".*", over.clone(), over)?;
+            let half = interp.tb(".*", Value::Num(0.5), over2)?;
+            let per = interp.tb("-", quad, half)?;
+            interp.call_builtin("mean", vec![per], None, Vec::new())
+        }
+        "bce" => {
+            let az = seq_abs(interp, pred.clone())?;
+            let nabs = interp.tb(".*", Value::Num(-1.0), az)?;
+            let ex = interp.tm1("exp", nabs)?;
+            let one_ex = interp.tb("+", Value::Num(1.0), ex)?;
+            let lg = interp.tm1("ln", one_ex)?;
+            let rz = interp.call_builtin("relu", vec![pred.clone()], None, Vec::new())?;
+            let softplus = interp.tb("+", rz, lg)?;
+            let zy = interp.tb(".*", pred, y)?;
+            let per = interp.tb("-", softplus, zy)?;
+            interp.call_builtin("mean", vec![per], None, Vec::new())
+        }
+        _ => sequential_loss_base(interp, kind, pred, y),
+    }
+}
+
+fn sequential_loss_base(interp: &mut Interp, kind: &str, pred: Value, y: Value) -> R<Value> {
     match kind {
         "mse" => {
             let diff = auto_binop(interp, "-", pred, y)?;
@@ -58161,6 +58626,7 @@ fn sequential_labels_to_one_hot(spec: &ModelHandle, x: &Value, y: Value) -> R<Va
         _ => return Ok(y),
     };
     let n_classes = match spec.field("layers") {
+        _ if spec.field("input_shape").is_some() => Some(nn_bridge::output_size(spec)?),
         Some(Value::List(l)) => l.iter().rev()
             .find_map(|layer| seq_field(layer, "out_dim").ok().and_then(|d| d.as_index().ok())),
         _ => None,
@@ -58182,6 +58648,28 @@ fn sequential_labels_to_one_hot(spec: &ModelHandle, x: &Value, y: Value) -> R<Va
         rows.push(r);
     }
     Ok(mat_value(Matrix::from_rows(&rows).map_err(|se| EvalError { msg: se.to_string() })?))
+}
+
+/// Gather rows `idx` of `v` (a matrix, or a plain per-sample vector) for a
+/// minibatch.
+fn seq_take_rows(v: &Value, idx: &[usize]) -> R<Value> {
+    match v {
+        Value::Mat(m) => {
+            let mut rows = Vec::with_capacity(idx.len());
+            for &i in idx {
+                rows.push(m.row_vec(i).map_err(|se| EvalError { msg: se.to_string() })?);
+            }
+            Ok(mat_value(Matrix::from_rows(&rows).map_err(|se| EvalError { msg: se.to_string() })?))
+        }
+        Value::Vec(xs) => {
+            let mut out = Vec::with_capacity(idx.len());
+            for &i in idx {
+                out.push(*xs.get(i).ok_or_else(|| EvalError { msg: "fit: Y has fewer rows than X".into() })?);
+            }
+            Ok(Value::Vec(Arc::new(out)))
+        }
+        other => e(format!("fit: batch_size needs X and Y as matrices/vectors, found {}", other.type_name())),
+    }
 }
 
 /// `net.fit(X, Y, [epochs=100], [lr=0.1], [loss="mse"|"cross_entropy"],
@@ -58296,8 +58784,20 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             _ => None,
         })
         .unwrap_or_else(|| "mse".to_string());
-    if loss_kind != "mse" && loss_kind != "cross_entropy" {
-        return e(format!("fit: loss must be \"mse\" or \"cross_entropy\", got \"{loss_kind}\""));
+    if !SEQ_LOSSES.contains(&loss_kind.as_str()) {
+        return e(format!("fit: loss must be one of {}, got \"{loss_kind}\"", seq_losses_list()));
+    }
+    // `delta=` is huber's quadratic/linear switch point (default 1.0).
+    let huber_delta = style_num(style, "delta");
+    if huber_delta.is_some() && loss_kind != "huber" {
+        return e(format!("fit: delta= belongs to loss=\"huber\"; loss is \"{loss_kind}\""));
+    }
+    let huber_delta = huber_delta.unwrap_or(1.0);
+    if huber_delta <= 0.0 || !huber_delta.is_finite() {
+        return e("fit: delta must be a positive number");
+    }
+    if (loss_kind == "huber" || loss_kind == "bce") && (style_str(style, "backend").as_deref() == Some("pytorch")) {
+        return e(format!("fit: backend=\"pytorch\" supports loss \"mse\" and \"cross_entropy\" only (got \"{loss_kind}\") — use backend=\"native\""));
     }
     // `loss="cross_entropy"` wants one-hot ROWS, but every other classifier
     // takes a plain vector of 0-based class indices. Accept that spelling
@@ -58322,6 +58822,9 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // dense(+relu)-only / mse|cross_entropy / sgd|adam scope of this first
     // slice.
     let backend = style_str(style, "backend").unwrap_or_else(|| "native".to_string());
+    if spec.field("input_shape").is_some() && (backend != "native" || matches!(spec.field("_engine"), Some(Value::Str(b)) if b == "torch")) {
+        return e("fit: models built with sequential(..., input=) train on the native backend only");
+    }
     if backend != "native" && backend != "pytorch" {
         return e(format!("fit: backend must be \"native\" or \"pytorch\", got \"{backend}\""));
     }
@@ -58484,125 +58987,237 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // `lr_plateau`-only bookkeeping (unused otherwise).
     let mut plateau_best = f64::INFINITY;
     let mut plateau_bad_epochs: usize = 0;
-    for ep in 0..epochs {
-        interp.tape.clear();
-        let mut leaves: Vec<(usize, &'static str, Value)> = Vec::new();
-        let out = sequential_forward(interp, &layers, &current_params, x_val.clone(), true, &mut leaves)?;
-        let loss = sequential_loss(interp, &loss_kind, out, y_val.clone())?;
-        let loss_num = match &loss {
-            Value::Tensor(t) => t.value.as_num().unwrap_or(f64::NAN),
-            other => other.as_num().unwrap_or(f64::NAN),
-        };
-        if leaves.is_empty() {
-            loss_history.push(loss_num);
-            lr_history.push(lr);
-            continue;
+    // Minibatching / gradient clipping (see `fit`'s book entry): one optimizer
+    // step per batch, `global_step` is Adam-family bias correction's `t`
+    // (with no `batch_size=` that is the epoch number, exactly as before).
+    let n_rows = match &x_val { Value::Mat(m) => m.rows(), _ => 0 };
+    let batch_size = style_num(style, "batch_size");
+    let shuffle_given = style_entry(style, "shuffle").is_some();
+    let shuffle = match style_entry(style, "shuffle") {
+        Some((_, Value::Bool(b))) => *b,
+        Some(_) => return e("fit: shuffle must be true or false"),
+        None => batch_size.is_some(),
+    };
+    let clip_grad = style_num(style, "clip_grad");
+    if let Some(c) = clip_grad {
+        if !(c > 0.0) || !c.is_finite() {
+            return e("fit: clip_grad must be a positive number (the largest allowed global gradient norm)");
         }
-        let leaf_tensors: Vec<Value> = leaves.iter().map(|(_, _, t)| t.clone()).collect();
-        let grads = interp.eval_grad(loss, Value::List(Arc::new(leaf_tensors)))?;
-        let Value::List(grads) = grads else {
-            return e("fit: internal error, grad() did not return a list");
+    }
+    if batch_size.is_none() && shuffle_given {
+        return e("fit: shuffle= only applies together with batch_size=");
+    }
+    let bs = match batch_size {
+        Some(b) => {
+            if b < 1.0 || b.fract() != 0.0 {
+                return e("fit: batch_size must be a positive integer");
+            }
+            if n_rows == 0 {
+                return e("fit: batch_size needs X as a matrix with one row per sample");
+            }
+            if controller.is_some() {
+                return e("fit: batch_size cannot be combined with lr_adaptive/lr_plateau (they judge a whole-epoch loss)");
+            }
+            (b as usize).min(n_rows)
+        }
+        None => n_rows.max(1),
+    };
+    let minibatched = batch_size.is_some() && (bs < n_rows || shuffle);
+    let native = match spec.field("input_shape") {
+        Some(shape) => {
+            if matches!(controller, Some(LrController::Adaptive { .. })) {
+                return e("fit: lr_adaptive is not supported for sequential(..., input=) models");
+            }
+            Some(nn_bridge::layers_of(&layers, &nn_bridge::shape_of(shape, "fit")?)?)
+        }
+        None => None,
+    };
+    let mut global_step: i32 = 0;
+    for _ep in 0..epochs {
+        let order: Vec<usize> = if minibatched {
+            let mut o: Vec<usize> = (0..n_rows).collect();
+            if shuffle {
+                for i in (1..o.len()).rev() {
+                    let j = (interp.rng.uniform() * (i as f64 + 1.0)) as usize;
+                    o.swap(i, j.min(i));
+                }
+            }
+            o
+        } else {
+            Vec::new()
         };
-        match &controller {
-            Some(LrController::Adaptive { increase_factor, decrease_factor }) => {
-                // LM-style trust region: try the current `lr`; if the
-                // resulting step makes the loss worse, reject it (never
-                // assign to `current_params`), shrink `lr`, and retry from
-                // the SAME starting point/gradient — see this function's
-                // own doc comment.
-                let mut attempt_lr = lr;
-                let mut accepted_loss = loss_num;
-                let mut accepted = false;
-                for _ in 0..MAX_LR_ADAPTIVE_RETRIES {
-                    let candidate = apply_sgd_update(&current_params, &leaves, &grads, attempt_lr)?;
-                    let mut probe_leaves = Vec::new();
-                    let probe_out = sequential_forward(interp, &layers, &candidate, x_val.clone(), false, &mut probe_leaves)?;
-                    let probe_loss = sequential_loss(interp, &loss_kind, probe_out, y_val.clone())?;
-                    let probe_loss_num = match &probe_loss {
-                        Value::Tensor(t) => t.value.as_num().unwrap_or(f64::NAN),
-                        other => other.as_num().unwrap_or(f64::NAN),
-                    };
-                    if probe_loss_num < loss_num {
-                        current_params = candidate;
-                        lr = attempt_lr * *increase_factor;
-                        accepted_loss = probe_loss_num;
-                        accepted = true;
-                        break;
+        let hist_start = loss_history.len();
+        let lr_start = lr_history.len();
+        let n_batches = if minibatched { (n_rows + bs - 1) / bs } else { 1 };
+        for bi in 0..n_batches {
+            let (xb, yb) = if minibatched {
+                let idx = &order[bi * bs..((bi + 1) * bs).min(n_rows)];
+                (seq_take_rows(&x_val, idx)?, seq_take_rows(&y_val, idx)?)
+            } else {
+                (x_val.clone(), y_val.clone())
+            };
+            global_step += 1;
+            let mut leaves: Vec<(usize, &'static str, Value)> = Vec::new();
+            let mut norm_stats = Vec::new();
+            let (loss_num, grads) = if let Some(native) = &native {
+                let step = nn_bridge::step(interp, native, &current_params, &xb, &yb, &loss_kind, huber_delta)?;
+                leaves = step.leaves;
+                norm_stats = step.stats;
+                (step.loss, Arc::new(step.grads))
+            } else {
+                interp.tape.clear();
+                let out = sequential_forward(interp, &layers, &current_params, xb.clone(), true, &mut leaves)?;
+                let loss = sequential_loss_ex(interp, &loss_kind, huber_delta, out, yb.clone())?;
+                let loss_num = match &loss {
+                    Value::Tensor(t) => t.value.as_num().unwrap_or(f64::NAN),
+                    other => other.as_num().unwrap_or(f64::NAN),
+                };
+                if leaves.is_empty() {
+                    loss_history.push(loss_num);
+                    lr_history.push(lr);
+                    continue;
+                }
+                let leaf_tensors: Vec<Value> = leaves.iter().map(|(_, _, t)| t.clone()).collect();
+                let grads = interp.eval_grad(loss, Value::List(Arc::new(leaf_tensors)))?;
+                let Value::List(grads) = grads else {
+                    return e("fit: internal error, grad() did not return a list");
+                };
+                (loss_num, grads)
+            };
+            let grads = match clip_grad {
+                Some(max_norm) => {
+                    let mut sq = 0.0;
+                    for g in grads.iter() {
+                        for v in to_vec(g)? { sq += v * v; }
+                    }
+                    let norm = sq.sqrt();
+                    if norm > max_norm {
+                        let scale = max_norm / (norm + 1e-6);
+                        let mut scaled = Vec::with_capacity(grads.len());
+                        for g in grads.iter() {
+                            scaled.push(interp.binop(".*", Value::Num(scale), g.clone())?);
+                        }
+                        Arc::new(scaled)
                     } else {
-                        attempt_lr *= *decrease_factor;
+                        grads
                     }
                 }
-                if !accepted {
-                    // Every retry this epoch still made things worse:
-                    // weights stay exactly as they were entering the
-                    // epoch, and `lr` is left at its final (shrunk) value
-                    // for the next epoch to try from.
-                    lr = attempt_lr;
-                    accepted_loss = loss_num;
+                None => grads,
+            };
+            match &controller {
+                Some(LrController::Adaptive { increase_factor, decrease_factor }) => {
+                    // LM-style trust region: try the current `lr`; if the
+                    // resulting step makes the loss worse, reject it (never
+                    // assign to `current_params`), shrink `lr`, and retry from
+                    // the SAME starting point/gradient — see this function's
+                    // own doc comment.
+                    let mut attempt_lr = lr;
+                    let mut accepted_loss = loss_num;
+                    let mut accepted = false;
+                    for _ in 0..MAX_LR_ADAPTIVE_RETRIES {
+                        let candidate = apply_sgd_update(&current_params, &leaves, &grads, attempt_lr)?;
+                        let mut probe_leaves = Vec::new();
+                        let probe_out = sequential_forward(interp, &layers, &candidate, xb.clone(), false, &mut probe_leaves)?;
+                        let probe_loss = sequential_loss_ex(interp, &loss_kind, huber_delta, probe_out, yb.clone())?;
+                        let probe_loss_num = match &probe_loss {
+                            Value::Tensor(t) => t.value.as_num().unwrap_or(f64::NAN),
+                            other => other.as_num().unwrap_or(f64::NAN),
+                        };
+                        if probe_loss_num < loss_num {
+                            current_params = candidate;
+                            lr = attempt_lr * *increase_factor;
+                            accepted_loss = probe_loss_num;
+                            accepted = true;
+                            break;
+                        } else {
+                            attempt_lr *= *decrease_factor;
+                        }
+                    }
+                    if !accepted {
+                        // Every retry this epoch still made things worse:
+                        // weights stay exactly as they were entering the
+                        // epoch, and `lr` is left at its final (shrunk) value
+                        // for the next epoch to try from.
+                        lr = attempt_lr;
+                        accepted_loss = loss_num;
+                    }
+                    loss_history.push(accepted_loss);
                 }
-                loss_history.push(accepted_loss);
-            }
-            Some(LrController::Plateau { patience, factor, min_lr }) => {
-                current_params = if base == SequentialFitBase::Adam {
-                    let t = (ep + 1) as i32;
-                    let beta1_t = opt_beta1.powi(t);
-                    let beta2_t = opt_beta2.powi(t);
-                    apply_adam_update(&current_params, &leaves, &grads, &mut adam_state, lr, opt_beta1, opt_beta2, opt_eps, 1.0 - beta1_t, 1.0 - beta2_t)?
-                } else {
-                    apply_sgd_update(&current_params, &leaves, &grads, lr)?
-                };
-                loss_history.push(loss_num);
-                if plateau_step(loss_num, &mut plateau_best, &mut plateau_bad_epochs, *patience, LR_PLATEAU_TOL) {
-                    lr = (lr * *factor).max(*min_lr);
-                }
-            }
-            None => {
-                // Adam/Adamax share the same "one optimizer step per
-                // epoch" bias-correction step count convention
-                // `optimizer_step`'s own `"adam"`/`"adamax"` arms use.
-                current_params = match base {
-                    SequentialFitBase::Adam => {
-                        let t = (ep + 1) as i32;
+                Some(LrController::Plateau { patience, factor, min_lr }) => {
+                    current_params = if base == SequentialFitBase::Adam {
+                        let t = global_step as i32;
                         let beta1_t = opt_beta1.powi(t);
                         let beta2_t = opt_beta2.powi(t);
                         apply_adam_update(&current_params, &leaves, &grads, &mut adam_state, lr, opt_beta1, opt_beta2, opt_eps, 1.0 - beta1_t, 1.0 - beta2_t)?
+                    } else {
+                        apply_sgd_update(&current_params, &leaves, &grads, lr)?
+                    };
+                    loss_history.push(loss_num);
+                    if plateau_step(loss_num, &mut plateau_best, &mut plateau_bad_epochs, *patience, LR_PLATEAU_TOL) {
+                        lr = (lr * *factor).max(*min_lr);
                     }
-                    SequentialFitBase::Rmsprop => {
-                        apply_rmsprop_update(&current_params, &leaves, &grads, &mut rmsprop_state, lr, opt_decay, opt_eps)?
-                    }
-                    SequentialFitBase::Adamax => {
-                        let t = (ep + 1) as i32;
-                        let one_minus_beta1_t = 1.0 - opt_beta1.powi(t);
-                        apply_adamax_update(&current_params, &leaves, &grads, &mut adamax_state, lr, opt_beta1, opt_beta2, opt_eps, one_minus_beta1_t)?
-                    }
-                    SequentialFitBase::Nesterov => {
-                        apply_nesterov_update(&current_params, &leaves, &grads, &mut nesterov_state, lr, opt_extra)?
-                    }
-                    SequentialFitBase::Adagrad => {
-                        apply_adagrad_update(&current_params, &leaves, &grads, &mut adagrad_state, lr, opt_eps)?
-                    }
-                    SequentialFitBase::Nadam => {
-                        let t = (ep + 1) as i32;
-                        let one_minus_beta1_t = 1.0 - opt_beta1.powi(t);
-                        let one_minus_beta1_t1 = 1.0 - opt_beta1.powi(t + 1);
-                        let one_minus_beta2_t = 1.0 - opt_beta2.powi(t);
-                        apply_nadam_update(&current_params, &leaves, &grads, &mut nadam_state, lr, opt_beta1, opt_beta2, opt_eps, one_minus_beta1_t, one_minus_beta1_t1, one_minus_beta2_t)?
-                    }
-                    SequentialFitBase::AdamW => {
-                        let t = (ep + 1) as i32;
-                        let one_minus_beta1_t = 1.0 - opt_beta1.powi(t);
-                        let one_minus_beta2_t = 1.0 - opt_beta2.powi(t);
-                        apply_adamw_update(&current_params, &leaves, &grads, &mut adamw_state, lr, opt_beta1, opt_beta2, opt_eps, opt_extra, one_minus_beta1_t, one_minus_beta2_t)?
-                    }
-                    SequentialFitBase::Adadelta => {
-                        apply_adadelta_update(&current_params, &leaves, &grads, &mut adadelta_state, opt_extra, opt_eps)?
-                    }
-                    SequentialFitBase::Sgd => apply_sgd_update(&current_params, &leaves, &grads, lr)?,
-                };
-                loss_history.push(loss_num);
+                }
+                None => {
+                    // Adam/Adamax share the same "one optimizer step per
+                    // epoch" bias-correction step count convention
+                    // `optimizer_step`'s own `"adam"`/`"adamax"` arms use.
+                    current_params = match base {
+                        SequentialFitBase::Adam => {
+                            let t = global_step as i32;
+                            let beta1_t = opt_beta1.powi(t);
+                            let beta2_t = opt_beta2.powi(t);
+                            apply_adam_update(&current_params, &leaves, &grads, &mut adam_state, lr, opt_beta1, opt_beta2, opt_eps, 1.0 - beta1_t, 1.0 - beta2_t)?
+                        }
+                        SequentialFitBase::Rmsprop => {
+                            apply_rmsprop_update(&current_params, &leaves, &grads, &mut rmsprop_state, lr, opt_decay, opt_eps)?
+                        }
+                        SequentialFitBase::Adamax => {
+                            let t = global_step as i32;
+                            let one_minus_beta1_t = 1.0 - opt_beta1.powi(t);
+                            apply_adamax_update(&current_params, &leaves, &grads, &mut adamax_state, lr, opt_beta1, opt_beta2, opt_eps, one_minus_beta1_t)?
+                        }
+                        SequentialFitBase::Nesterov => {
+                            apply_nesterov_update(&current_params, &leaves, &grads, &mut nesterov_state, lr, opt_extra)?
+                        }
+                        SequentialFitBase::Adagrad => {
+                            apply_adagrad_update(&current_params, &leaves, &grads, &mut adagrad_state, lr, opt_eps)?
+                        }
+                        SequentialFitBase::Nadam => {
+                            let t = global_step as i32;
+                            let one_minus_beta1_t = 1.0 - opt_beta1.powi(t);
+                            let one_minus_beta1_t1 = 1.0 - opt_beta1.powi(t + 1);
+                            let one_minus_beta2_t = 1.0 - opt_beta2.powi(t);
+                            apply_nadam_update(&current_params, &leaves, &grads, &mut nadam_state, lr, opt_beta1, opt_beta2, opt_eps, one_minus_beta1_t, one_minus_beta1_t1, one_minus_beta2_t)?
+                        }
+                        SequentialFitBase::AdamW => {
+                            let t = global_step as i32;
+                            let one_minus_beta1_t = 1.0 - opt_beta1.powi(t);
+                            let one_minus_beta2_t = 1.0 - opt_beta2.powi(t);
+                            apply_adamw_update(&current_params, &leaves, &grads, &mut adamw_state, lr, opt_beta1, opt_beta2, opt_eps, opt_extra, one_minus_beta1_t, one_minus_beta2_t)?
+                        }
+                        SequentialFitBase::Adadelta => {
+                            apply_adadelta_update(&current_params, &leaves, &grads, &mut adadelta_state, opt_extra, opt_eps)?
+                        }
+                        SequentialFitBase::Sgd => apply_sgd_update(&current_params, &leaves, &grads, lr)?,
+                    };
+                    loss_history.push(loss_num);
+                }
             }
+            nn_bridge::store_stats(&mut current_params, norm_stats);
+            lr_history.push(lr);
+    
         }
-        lr_history.push(lr);
+        if loss_history.len() - hist_start > 1 {
+            let k = (loss_history.len() - hist_start) as f64;
+            let mean = loss_history[hist_start..].iter().sum::<f64>() / k;
+            loss_history.truncate(hist_start);
+            loss_history.push(mean);
+        }
+        if lr_history.len() - lr_start > 1 {
+            let last = *lr_history.last().unwrap();
+            lr_history.truncate(lr_start);
+            lr_history.push(last);
+        }
     }
     let new_fields = vec![
         ("layers".to_string(), Value::List(layers)),
@@ -58610,6 +59225,10 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         ("loss_history".to_string(), Value::Vec(Arc::new(loss_history))),
         ("lr_history".to_string(), Value::Vec(Arc::new(lr_history))),
     ];
+    let mut new_fields = new_fields;
+    if let Some(shape) = spec.field("input_shape") {
+        new_fields.push(("input_shape".to_string(), shape.clone()));
+    }
     Ok(Value::Model(Arc::new(ModelHandle::new("sequential", new_fields))))
 }
 
@@ -58834,6 +59453,9 @@ fn sequential_fit_pytorch(
             Ok(Value::Str(s)) => s,
             _ => "none".to_string().into(),
         };
+        if activation != "none" && activation != "relu" {
+            return e(format!("fit: backend=\"pytorch\" only supports activation \"relu\" or \"none\" (layer has \"{activation}\") — use backend=\"native\" (the default)"));
+        }
         let w_mat = seq_field(p, "w")?.to_matrix().map_err(|msg| EvalError { msg })?;
         let (wr, wc) = w_mat.shape();
         if wr != in_dim || wc != out_dim {
@@ -59039,6 +59661,9 @@ fn sequential_fit_torch(
             Ok(Value::Str(s)) => s,
             _ => "none".to_string(),
         };
+        if activation != "none" && activation != "relu" {
+            return e(format!("fit: engine=\"torch\" only supports activation \"relu\" or \"none\" (layer has \"{activation}\") — use engine=\"native\" (the default)"));
+        }
         let w_mat = seq_field(p, "w")?.to_matrix().map_err(|msg| EvalError { msg })?;
         let (wr, wc) = w_mat.shape();
         if wr != in_dim || wc != out_dim {
@@ -63594,6 +64219,7 @@ fn value_len(v: &Value) -> usize {
 fn reshape_to(v: &Value, rows: usize, cols: usize) -> R<Matrix> {
     let target = rows * cols;
     match v {
+        Value::Mask(_) => reshape_to(&demask(v.clone()), rows, cols),
         Value::Num(n) => Ok(Matrix::filled(rows, cols, *n)),
         Value::Bool(b) => Ok(Matrix::filled(rows, cols, if *b { 1.0 } else { 0.0 })),
         Value::Vec(xs) => {
@@ -64294,6 +64920,41 @@ fn artist_set(fig: &mut plotting::Figure, a: plotting::ArtistRef, field: &str, v
         }
     }
     Ok(())
+}
+
+/// The truth of an `if`/`while`/`until`/ternary/`case` condition.
+///
+/// A matrix of several elements is refused (v0.4.28). Its truthiness is "not
+/// empty", so `if M > 100` ran even when no element was above 100.
+fn condition(v: &Value) -> R<bool> {
+    let shape = match v {
+        Value::Mat(m) if m.len() > 1 => m.shape(),
+        Value::CMat(m) if m.len() > 1 => m.shape(),
+        Value::Quantity(inner, _) => return condition(inner),
+        Value::Tensor(t) => return condition(&t.value),
+        _ => return Ok(truthy(v)),
+    };
+    e(format!(
+        "a condition must be one true or false, but this is a {}x{} matrix -- say which you mean with `any(...)` or `all(...)`",
+        shape.0, shape.1
+    ))
+}
+
+/// A mask as the 0/1 vector it counts as in numeric work; any other value
+/// unchanged.
+fn demask(v: Value) -> Value {
+    match v {
+        Value::Mask(m) => Value::Vec(Arc::new(m.iter().map(|&t| t as u8 as f64).collect())),
+        other => other,
+    }
+}
+
+/// The reverse, for an operation that only moves or picks elements of a mask.
+fn remask(v: Value) -> Value {
+    match v {
+        Value::Vec(xs) if xs.iter().all(|&x| x == 0.0 || x == 1.0) => Value::Mask(xs.iter().map(|&x| x != 0.0).collect()),
+        other => other,
+    }
 }
 
 fn truthy(v: &Value) -> bool {
@@ -92532,6 +93193,208 @@ sb = size(b)");
              a = mlp_classifier(2, [8], 2, seed=3).fit(Xxor, [0, 1, 2, 0], epochs=5, loss=\"cross_entropy\")",
         );
         assert!(err.msg.contains("class indices 0..1"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn dense_layer_activations_match_closed_form_forward_and_analytic_gradient() {
+        // For each activation: one-unit net, y = f(w*x + b), b starts at 0.
+        // Forward: predict == f(w*x). Backward: after ONE tiny-lr SGD epoch,
+        // (w_before - w_after)/lr must equal the analytic mean-squared-error
+        // gradient built from a central-difference derivative of the same
+        // closed-form f -- so the tape's gradient of the composed activation
+        // is checked against an independent computation, not against itself.
+        let cases: &[(&str, &str)] = &[
+            ("leaky_relu", "(z >= 0) * z + (z < 0) * 0.01 * z"),
+            ("gelu", "0.5 * z * (1 + tanh(sqrt(2 / pi) * (z + 0.044715 * z .^ 3)))"),
+            ("silu", "z ./ (1 + exp(-z))"),
+            ("tanh", "tanh(z)"),
+            ("sigmoid", "1 ./ (1 + exp(-z))"),
+        ];
+        for (name, expr) in cases {
+            let src = format!(
+                "f(z) := {expr}
+                 xs = [-2.0, -0.5, 0.3, 1.7]
+                 X = reshape(xs, 4, 1)
+                 Y = reshape([0.2, -0.1, 0.4, 0.9], 4, 1)
+                 net = sequential((dense_layer(1, 1, activation=\"{name}\"),), seed=4)
+                 w = net.params[0].w
+                 p = net.predict(X)
+                 fwd_err = max(abs([p[0,0], p[1,0], p[2,0], p[3,0]] - f(w * xs)))
+                 lr = 1e-7
+                 t = net.fit(X, Y, epochs=1, lr=lr, loss=\"mse\")
+                 g_tape = (w - t.params[0].w) / lr
+                 h = 1e-5
+                 z = w * xs
+                 d = (f(z + h) - f(z - h)) / (2 * h)
+                 yv = [0.2, -0.1, 0.4, 0.9]
+                 g_true = mean(2 * (f(z) - yv) .* d .* xs)
+                 grad_err = abs(g_tape - g_true)"
+            );
+            let it = run(&src);
+            let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+            assert!(n("g_true").abs() > 1e-3, "{name}: degenerate check, analytic gradient is {}", n("g_true"));
+            assert!(n("fwd_err") < 1e-9, "{name}: forward mismatch {}", n("fwd_err"));
+            assert!(n("grad_err") < 1e-4 * (1.0 + n("g_true").abs()), "{name}: tape grad {} vs analytic {}", n("g_tape"), n("g_true"));
+        }
+    }
+
+    #[test]
+    fn dense_layer_rejects_unknown_activation_and_stray_alpha() {
+        let err = run_err("l = dense_layer(2, 3, activation=\"swish2\")");
+        assert!(err.msg.contains("leaky_relu") && err.msg.contains("gelu"), "got: {}", err.msg);
+        let err = run_err("l = dense_layer(2, 3, activation=\"relu\", alpha=0.2)");
+        assert!(err.msg.contains("alpha"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn leaky_relu_alpha_is_customizable_and_new_activations_train() {
+        let it = run(
+            "X = reshape([0,0, 0,1, 1,0, 1,1], 4, 2)
+             Y = [0, 1, 1, 0]
+             for_each = 0
+             net = sequential((dense_layer(2, 8, activation=\"leaky_relu\", alpha=0.2), dense_layer(8, 2)), seed=3)
+             a = net.fit(X, Y, epochs=80, loss=\"cross_entropy\", optimizer=adam(lr=0.05))
+             net2 = sequential((dense_layer(2, 8, activation=\"gelu\"), dense_layer(8, 2)), seed=3)
+             b = net2.fit(X, Y, epochs=80, loss=\"cross_entropy\", optimizer=adam(lr=0.05))
+             a0 = a.loss_history[0]
+ a1 = a.loss_history[79]
+ b0 = b.loss_history[0]
+ b1 = b.loss_history[79]
+             alpha_stored = a.layers[0].alpha",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("a1") < n("a0") * 0.5, "leaky_relu net must train: {} -> {}", n("a0"), n("a1"));
+        assert!(n("b1") < n("b0") * 0.5, "gelu net must train: {} -> {}", n("b0"), n("b1"));
+        assert!((n("alpha_stored") - 0.2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn huber_and_bce_losses_match_closed_form_value_and_gradient() {
+        // One linear unit z = w*x + b (b = 0): value from loss_history[0],
+        // gradient from one tiny SGD step, both against closed forms; the
+        // label may be a plain vector or an n x 1 column.
+        for (loss, extra, yv, val, grad) in [
+            ("huber", ", delta=0.3", "[0.2, -0.1, 0.4, 0.9]",
+             "mean((abs(d) <= 0.3) .* 0.5 .* d .* d + (abs(d) > 0.3) .* 0.3 .* (abs(d) - 0.15))",
+             "mean(((abs(d) <= 0.3) .* d + (abs(d) > 0.3) .* 0.3 .* sign(d)) .* xs)"),
+            ("bce", "", "[0, 1, 1, 0]",
+             "mean(log(1 + exp(z)) - z .* yv)",
+             "mean((1 ./ (1 + exp(-z)) - yv) .* xs)"),
+        ] {
+            for col in [false, true] {
+                let y_expr = if col { format!("reshape({yv}, 4, 1)") } else { yv.to_string() };
+                let src = format!(
+                    "xs = [-2.0, -0.5, 0.3, 1.7]
+                     X = reshape(xs, 4, 1)
+                     yv = {yv}
+                     net = sequential((dense_layer(1, 1),), seed=4)
+                     w = net.params[0].w
+                     z = w * xs
+                     d = z - yv
+                     lr = 1e-7
+                     t = net.fit(X, {y_expr}, epochs=1, lr=lr, loss=\"{loss}\"{extra})
+                     v_err = abs(t.loss_history[0] - ({val}))
+                     g_tape = (w - t.params[0].w) / lr
+                     g_true = {grad}
+                     g_err = abs(g_tape - g_true)"
+                );
+                let it = run(&src);
+                let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+                assert!(n("g_true").abs() > 1e-3, "{loss}: degenerate gradient check");
+                assert!(n("v_err") < 1e-9, "{loss} (col={col}): loss value off by {}", n("v_err"));
+                assert!(n("g_err") < 1e-4 * (1.0 + n("g_true").abs()), "{loss} (col={col}): tape {} vs analytic {}", n("g_tape"), n("g_true"));
+            }
+        }
+    }
+
+    #[test]
+    fn huber_delta_is_validated_and_loss_names_are_listed() {
+        let err = run_err("net = sequential((dense_layer(1, 1),), seed=1)
+net.fit(reshape([1.0, 2.0], 2, 1), [1.0, 2.0], epochs=1, loss=\"mse\", delta=0.5)");
+        assert!(err.msg.contains("delta"), "got: {}", err.msg);
+        let err = run_err("net = sequential((dense_layer(1, 1),), seed=1)
+net.fit(reshape([1.0, 2.0], 2, 1), [1.0, 2.0], epochs=1, loss=\"hinge\")");
+        assert!(err.msg.contains("huber") && err.msg.contains("bce"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn fit_batch_size_full_batch_is_identical_and_minibatches_train() {
+        let it = run(
+            "X = reshape([0,0, 0,1, 1,0, 1,1, 0.1,0.3, 0.2,0.8, 0.9,0.2, 0.8,0.7], 8, 2)
+             Y = [0, 0, 1, 1, 0, 0, 1, 1]
+             mk() := sequential((dense_layer(2, 8, activation=\"relu\"), dense_layer(8, 2)), seed=5)
+             a = mk().fit(X, Y, epochs=30, loss=\"cross_entropy\", optimizer=adam(lr=0.05))
+             b = mk().fit(X, Y, epochs=30, loss=\"cross_entropy\", optimizer=adam(lr=0.05), batch_size=8, shuffle=false)
+             same = max(abs(a.loss_history - b.loss_history))
+             c = mk().fit(X, Y, epochs=60, loss=\"cross_entropy\", optimizer=adam(lr=0.05), batch_size=2)
+             c_len = length(c.loss_history)
+             c0 = c.loss_history[0]
+             c1 = c.loss_history[59]",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("same") < 1e-12, "batch_size == n, no shuffle must equal full batch, diff {}", n("same"));
+        assert_eq!(n("c_len"), 60.0, "loss_history keeps one entry per epoch");
+        assert!(n("c1") < n("c0") * 0.7, "minibatch fit must train: {} -> {}", n("c0"), n("c1"));
+    }
+
+    #[test]
+    fn fit_clip_grad_bounds_the_step_and_options_are_validated() {
+        // One SGD epoch, lr 1: the parameter step IS the (clipped) gradient,
+        // so its global norm must be <= clip_grad; unclipped it is larger.
+        let it = run(
+            "X = reshape([3.0, -2.0, 4.0, 5.0], 4, 1)
+             Y = [10.0, -8.0, 20.0, 30.0]
+             net = sequential((dense_layer(1, 1),), seed=2)
+             w0 = net.params[0].w
+             b0 = net.params[0].b
+             raw = net.fit(X, Y, epochs=1, lr=1.0, loss=\"mse\")
+             clp = net.fit(X, Y, epochs=1, lr=1.0, loss=\"mse\", clip_grad=0.5)
+             stepn(m) := sqrt((w0 - m.params[0].w) ^ 2 + sum((b0 - m.params[0].b) .^ 2))
+             raw_norm = stepn(raw)
+             clip_norm = stepn(clp)",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("raw_norm") > 5.0, "test needs a big raw gradient, got {}", n("raw_norm"));
+        assert!((n("clip_norm") - 0.5).abs() < 1e-4, "clipped step norm {} should be 0.5", n("clip_norm"));
+        for bad in ["batch_size=0", "batch_size=1.5", "shuffle=true", "clip_grad=0"] {
+            let err = run_err(&format!(
+                "net = sequential((dense_layer(1, 1),), seed=1)
+net.fit(reshape([1.0, 2.0], 2, 1), [1.0, 2.0], epochs=1, {bad})"
+            ));
+            assert!(err.msg.contains("fit:"), "{bad}: got {}", err.msg);
+        }
+    }
+
+    #[test]
+    fn native_sequential_models_train_predict_and_keep_their_shape() {
+        let it = run(
+            "X = reshape([1,1,0,0, 0,0,1,1, 1,0,1,0, 0,1,0,1], 4, 4)\n\
+             Y = [0, 1, 0, 1]\n\
+             net = sequential((conv_layer(3, kernel=2, padding=\"valid\"), batchnorm_layer(), dense_layer(2)), input=(1, 2, 2), seed=2)\n\
+             net = net.fit(X, Y, epochs=40, loss=\"cross_entropy\", optimizer=adam(lr=0.05))\n\
+             first = net.loss_history[0]\n\
+             last = net.loss_history[39]\n\
+             n_out = cols(net.predict(X))\n\
+             again = net.fit(X, Y, epochs=1, loss=\"cross_entropy\")\n\
+             s = sequential((lstm_layer(3), dense_layer(1)), input=(4, 1), seed=2)\n\
+             s = s.fit(X, [0.1, 0.2, 0.3, 0.4], epochs=5, batch_size=2)\n\
+             s_len = length(s.loss_history)\n\
+             v = vgg_net((1, 4, 4), 3, width=2, seed=1).predict(randn(2, 16))\n\
+             v_cols = cols(v)",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("last") < n("first") * 0.3, "CNN must train: {} -> {}", n("first"), n("last"));
+        assert_eq!(n("n_out"), 2.0);
+        assert_eq!(n("s_len"), 5.0);
+        assert_eq!(n("v_cols"), 3.0);
+    }
+
+    #[test]
+    fn native_layers_without_an_input_shape_say_what_to_do() {
+        let err = run_err("sequential((conv_layer(2), dense_layer(2)))");
+        assert!(err.msg.contains("input="), "got: {}", err.msg);
+        let err = run_err("sequential((embedding_layer(4, 4),), input=3).predict([1, 2, 9])");
+        assert!(err.msg.contains("token ids"), "got: {}", err.msg);
     }
 
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----

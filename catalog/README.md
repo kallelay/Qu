@@ -128,7 +128,7 @@ After those six, pick whatever below matches what you actually want to do.
 | | |
 |---|---|
 | [`qu_mutex_semaphore.qu`](qu_mutex_semaphore.qu) | Shared mutable state across real worker threads. |
-| [`qu_events.qu`](qu_events.qu) | `on change` and `on <condition>` handlers, and a timer run against the wall clock. |
+| [`qu_events.qu`](qu_events.qu) | `on change` and `on <condition>` handlers, `once`/`repeat=`/`rearm`, and a timer run against the wall clock. |
 | [`qu_distributed_pool.qu`](qu_distributed_pool.qu) | The local-worker half of the distributed pool. |
 | [`qu_gpu_matmul.qu`](qu_gpu_matmul.qu) | Explicit GPU matmul, with an honest CPU comparison. |
 

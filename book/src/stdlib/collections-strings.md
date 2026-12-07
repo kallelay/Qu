@@ -365,9 +365,9 @@ print(html2md(html))
 `Value` has no separate integer type — everything is `f64` — so all of these
 read each argument as an integer via a strict integer check (rejecting
 non-integral input rather than silently truncating it), do the operation as
-`i64`, and hand back a `Num`. These are deliberately plain builtins, not
-`&`/`|`-family operators: `and`/`or` already mean logical and/or in Qu, so
-`|`/`&` are a clear parse error pointing here instead.
+`i64`, and hand back a `Num`. The operators `|`, `&`, `xor`, `<<` and `>>`
+(*Added in v0.4.28*, see the specification, section 13) do the same on single
+numbers and also on arrays and booleans.
 
 | Function | Signature | Description |
 |---|---|---|
@@ -375,10 +375,10 @@ non-integral input rather than silently truncating it), do the operation as
 | `bitor` | `bitor(a, b)` | `a` and `b` are numbers holding integer values. Returns a `number`: the bitwise OR. |
 | `bitxor` | `bitxor(a, b)` | `a` and `b` are numbers holding integer values. Returns a `number`: the bitwise XOR. |
 | `bitcmp` | `bitcmp(a)` | `a` is a number holding an integer value. Returns a `number`: the bitwise complement (`!a`) as a 64-bit integer. |
-| `bitshift` | `bitshift(x, n)` | Shifts an integer's bits left or right. `x` is a number holding an integer value; `n` is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention rather than separate `<<`/`>>` operators). Returns a `number`. |
-| `xor` | `xor(a, b)` | `a` and `b` are any values, read by whole-value truthiness. Returns a `bool`: logical XOR, non-short-circuit like `and`/`or`. |
-| `nand` | `nand(a, b)` | `a` and `b` are any values, read by whole-value truthiness. Returns a `bool`: logical NAND. |
-| `nor` | `nor(a, b)` | `a` and `b` are any values, read by whole-value truthiness. Returns a `bool`: logical NOR. |
+| `bitshift` | `bitshift(x, n)` | Shifts an integer's bits left or right. `x` is a number holding an integer value; `n` is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention; the operators `<<` and `>>` are the other spelling; from v0.4.28 both report a result past 2^53 as an error instead of wrapping). Returns a `number`. |
+| `xor` | `xor(a, b)` | The function spelling of `a xor b`. Two booleans or masks: logical XOR. Two whole numbers or number arrays: bit XOR, so `xor(6, 3)` is `5` (before v0.4.28 it was `false`). Both sides are always evaluated. *Changed in v0.4.28.* |
+| `nand` | `nand(a, b)` | `not (a and b)`: a `bool` for single values read by truthiness, element by element on arrays. *Changed in v0.4.28* (arrays used to give one `bool`). |
+| `nor` | `nor(a, b)` | `not (a or b)`: a `bool` for single values read by truthiness, element by element on arrays. *Changed in v0.4.28* (arrays used to give one `bool`). |
 | `hex2dec` | `hex2dec(s)` | Reads a hexadecimal digit string as a number. `s` is a `Str` (a hex digit string, optional `0x`/`0X` prefix). Returns a `number`. |
 | `dec2hex` | `dec2hex(n)` | `n` is a number holding an integer value. Returns a `Str`: uppercase hex digits, no prefix. |
 | `bin2dec` | `bin2dec(s)` | Reads a binary digit string as a number. `s` is a `Str` of `0`/`1` digits. Returns a `number`. |
@@ -402,6 +402,11 @@ print(bitshift(16, -2))         # 4   -- right shift
 print(xor(true, false))         # true
 print(nand(true, true))         # false
 print(nor(false, false))        # true
+print(0xa | 0x1)                # 11
+print(12 & 10)                  # 8
+print(12 xor 10)                # 6
+print(1 << 4)                   # 16
+print([true, false] or [false, false])   # [T, F]
 print(hex2dec("FF"))            # 255
 print(dec2hex(255))             # "FF"
 print(bin2dec("1010"))          # 10
@@ -877,8 +882,8 @@ print(neighbors(h, "X"))       # ("Y")
 
 | Function | Signature | Description |
 |---|---|---|
-| `and`, `or` | `a and b` | `a` and `b` are any values, read by whole-value truthiness. Returns a `bool`. Both **short-circuit**: the right side is not evaluated when the left already decides the answer, so `i < len(xs) and xs[i] > 0` is a safe guard. |
-| `not` | `not a` | `a` is any value. Returns a `bool`: logical negation. Anything falsy — `false`, `0`, `none`, an empty string, an empty collection — negates to `true`. |
+| `and`, `or` | `a and b` | Single values are read by truthiness and give a `bool`; they **short-circuit**: the right side is not evaluated when the left already decides the answer, so `i < len(xs) and xs[i] > 0` is a safe guard. Arrays combine element by element with the length rules of `>` and give a mask (a 0/1 matrix for a matrix). `&&` and `\|\|` are the single-values-only spellings. *Arrays element by element since v0.4.28.* |
+| `not` | `not a` | A single value gives a `bool`: anything falsy (`false`, `0`, `none`, an empty string or list) negates to `true`. An array is negated element by element, so `not []` is empty: test emptiness with `len(x) == 0`. *Arrays element by element since v0.4.28.* |
 | `mod` | `a mod b` | `a`/`b` are numbers. Returns a `number`: the remainder with the sign of the divisor, so `-1 mod 3` is 2 rather than -1. A keyword, not a function. |
 | `pack` | `pack(values, spec, [endian="little"])` | `values` is a vector of numbers; `spec` is a comma- or space-separated field list of `u8 i8 u16 i16 u32 i32 u64 i64 f32 f64` (a count prefix repeats a field: `"4u8"`). Returns a byte buffer, a `Vec` of integers in `0..=255`. `endian="big"` (or `"network"`) gives the wire order; the default is little-endian. The number of values must equal the number of fields, and a value that does not fit its field is an error rather than being truncated. `pack([1, -2, 300], "i16,i16,i16")` is `[1, 0, 254, 255, 44, 1]`. |
 | `unpack` | `unpack(bytes, spec, [endian="little"])` | The inverse of `pack`: `bytes` is a byte buffer, `spec` the same field list. Returns a vector of numbers, one per field. A buffer shorter than the spec needs is an error. `unpack([0xAA, 0x10, 0x00, 0x00, 0x00, 0xC0, 0x3F], "u8,u16,f32")` is `[170, 16, 1.5]`; `unpack([0, 1, 255, 254], "i16,i16", endian="big")` is `[1, -2]`. |

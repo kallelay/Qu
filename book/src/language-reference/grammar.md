@@ -521,12 +521,20 @@ Ternary        ::= FramePipe ['?' Ternary ':' Ternary]
 FramePipe      ::= UnitExpr { '|>' PipeStage }                      (* §36.6, 0.11 *)
 UnitExpr       ::= OrExpression ['in' UnitName]                     (* §42.2 *)
 
-OrExpression   ::= AndExpression ('or' AndExpression)*
-AndExpression  ::= EqualityExpression ('and' EqualityExpression)*
+OrExpression   ::= XorExpression (('or' | '||') XorExpression)*
+XorExpression  ::= AndExpression ('xor' AndExpression)*             (* v0.4.28; 'xor' is contextual *)
+AndExpression  ::= EqualityExpression (('and' | '&&') EqualityExpression)*
 EqualityExpression ::= ComparisonExpression
                     (('==' | '!=') ComparisonExpression)*
 ComparisonExpression
-               ::= AdditiveExpression
+               ::= BitOrExpression
+                    (('<' | '<=' | '>' | '>=') BitOrExpression)*  (* §42.5 *)
+(* Two or more comparisons chained with an unparenthesised '|' or '&' among
+   their operands are refused. *)
+BitOrExpression  ::= BitAndExpression ('|' BitAndExpression)*       (* v0.4.28 *)
+BitAndExpression ::= ShiftExpression ('&' ShiftExpression)*
+ShiftExpression  ::= AdditiveExpression (('<<' | '>>') AdditiveExpression)*
+AdditiveExpression
                     (('<' | '<=' | '>' | '>=') AdditiveExpression)*  (* §42.5 *)
 AdditiveExpression
                ::= MultiplicativeExpression

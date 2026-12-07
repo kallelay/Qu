@@ -778,34 +778,107 @@ Precedence, high to low:
 | 3 | `^`, `**` | power |
 | 4 | `*`, `/`, `\`, `.*`, `./`, `.\`, `mod` | multiply and divide |
 | 5 | `+`, `-` | add, subtract |
-| 6 | `<`, `<=`, `>`, `>=` | order comparison |
-| 7 | `==`, `!=` | equality |
-| 8 | `and` | logical and |
-| 9 | `or` | logical or |
-| 10 | `|>` | left-to-right data/model pipeline |
-| 11 | `? :` | ternary conditional |
-| 12 | `:=`, `=`, `+=`, `-=`, `*=`, `/=`, `.=` | assignment (compound forms read the current value, apply the op, then rebind — not an in-place mutation) |
+| 6 | `<<`, `>>` | shift the bits of a whole number (*Added in v0.4.28*) |
+| 7 | `&` | bit and / elementwise logical and (*Added in v0.4.28*) |
+| 8 | `\|` | bit or / elementwise logical or (*Added in v0.4.28*) |
+| 9 | `<`, `<=`, `>`, `>=` | order comparison |
+| 10 | `==`, `!=` | equality |
+| 11 | `and`, `&&` | logical and (`&&`: single values only) |
+| 12 | `xor` | bit xor / elementwise logical xor (*Added in v0.4.28*) |
+| 13 | `or`, `\|\|` | logical or (`\|\|`: single values only) |
+| 14 | `\|>` | left-to-right data/model pipeline |
+| 15 | `? :` | ternary conditional |
+| 16 | `:=`, `=`, `+=`, `-=`, `*=`, `/=`, `.=` | assignment (compound forms read the current value, apply the op, then rebind — not an in-place mutation) |
 
 `*` means matrix multiplication except when one side is scalar, where scalar expansion applies.
 
-`and`/`or`/`not`/`~` are whole-value truthiness (a non-empty vector/matrix/
-string/table is truthy), not elementwise, and **not short-circuiting** — both
-operands are always evaluated, so `a and expensive()` always runs
-`expensive()`.
+### 13.1 Logical operators on single values and arrays
 
-Qu has no bitwise operator family (no `&`, `&&`, `|`, `||`, `<<`, `>>` —
-writing `a & b` or `a | b` is a parse error that points here). Bitwise and
-extra boolean logic are builtin functions instead, since `and`/`or`/`^`
-already have established, different meanings (logical and/or, matrix
-power) that `&`/`|`/`^` would collide with: `bitand(a,b)`, `bitor(a,b)`,
-`bitxor(a,b)`, `bitcmp(a)`, `bitshift(a,n)` (positive `n` shifts left,
-negative shifts right — operate on integers; `Value` has no separate int
-type, so a non-integral argument is a clear error, not silent truncation),
-plus the boolean connectives `xor(a,b)`, `nand(a,b)`, `nor(a,b)` (same
-whole-value-truthiness, non-short-circuit semantics as `and`/`or`).
-Integer literals also accept a `0x`/`0X` hex prefix (`0xFF == 255`), and
-`hex2dec`/`dec2hex`/`bin2dec`/`dec2bin` convert to/from hex and binary
-strings at runtime.
+On single values `and` and `or` **short-circuit**: the right side is not
+evaluated when the left already decides the answer, so
+`i < len(xs) and xs[i] > 0` is a safe guard. A non-boolean single value is
+read by truthiness (zero, `none`, an empty string or collection are false).
+
+On arrays (vectors, masks, matrices, signals) `and`, `or` and `not` work
+element by element, with the shape, broadcasting and length-mismatch rules of
+`>` (*Changed in v0.4.28*; before, each array was reduced to one true/false):
+
+```qu
+s = [10, 20, 30, 40]
+print(s[s < 15 or s > 35])      # [10, 40]
+print(s[not (s > 15)])          # [10]
+```
+
+`if` on a mask asks whether **any** element is true. Write `all(...)` when
+every element has to hold. Signals must share a sample rate and start time,
+and the answer is a mask.
+
+When a single value on the left already decides, a right side made only of
+variables and operators is still looked at, so `true or x > 3` is a mask like
+`x > 3`. A right side that calls a function or indexes is not run, and the
+answer is the single value; use `|` or `&` when the answer must be an array
+either way.
+
+`&&` and `||` are `and` and `or` for single values only; an array is an error.
+
+A matrix with more than one element is not a condition: `if`, `while`, `until`
+and `c ? a : b` report an error asking for `any(...)` or `all(...)`
+(*Changed in v0.4.28*). A vector of numbers is still true when it is not empty.
+
+A literal made only of booleans is a mask (*Changed in v0.4.28*), so it
+selects. With a number in it, or in two dimensions, it holds 1/0 numbers:
+
+```qu
+s = [10, 20, 30]
+print(s[[true, false, false]])  # [10]
+print(sum([true, false, true])) # 2
+print([true, 2])                # [1, 2]
+```
+
+### 13.2 Bit operators
+
+*Added in v0.4.28.* `|`, `&`, `xor`, `<<` and `>>` work on whole numbers, one
+at a time or element by element. On booleans and masks `|`, `&` and `xor` are
+logical.
+
+```qu
+print(0xa | 0x1)                # 11
+print(6 xor 3)                  # 5
+print(1 << 4)                   # 16
+print([5, 6] & [3, 3])          # [1, 2]
+print(-8 >> 1)                  # -4
+```
+
+* A number that is not whole, `nan` or `inf` is an error, never truncated.
+* Negative numbers use two's complement (`-1 & 255` is 255); `>>` keeps the sign.
+* Operands and results are limited to 2^53, the largest range in which a Qu
+  number holds every whole number exactly. `<<` past it is an error, not a wrap.
+* A negative shift count is an error. `>>` by a large count gives 0 (or -1).
+* true/false does not mix with a number (`flag & 2` is an error); a 0/1 array,
+  which is what a matrix comparison returns, does count as flags.
+
+The bit operators bind **tighter** than comparisons, as in Python and Rust and
+unlike C: `x & 1 == 0` means `(x & 1) == 0`. The words `and`, `xor`, `or` bind
+looser than comparisons. Comparisons joined by `&` or `|` need parentheses,
+and leaving them out is a parse error rather than a different answer:
+
+```qu fails
+x = 6
+r = x > 1 & x < 9
+```
+
+```qu
+x = 6
+r = (x > 1) & (x < 9)
+q = x > 1 and x < 9
+```
+
+The functions `bitand`, `bitor`, `bitxor`, `bitcmp`, `bitshift` (single
+numbers) remain. `xor(a, b)` is the same as `a xor b`; `nand(a, b)` and
+`nor(a, b)` are `not (a and b)` and `not (a or b)`. Integer literals accept a
+`0x`/`0X` hex prefix (`0xFF == 255`), and `hex2dec`/`dec2hex`/`bin2dec`/
+`dec2bin` convert to and from hex and binary strings at run time. `^` is
+power, not xor.
 
 Elementwise multiplication:
 
@@ -4943,7 +5016,7 @@ on key "space" do pause end
 every 1 s do tick() end                        # timer form (§47.1)
 ```
 
-> **Status (v0.4.27).** What runs: `on change(x) [do] [v]`, `on <condition>` (fires on false to true), `on elapsed(t)`/`on elapsedOnce(t)` and `every`/`after`/`at` (inside `run_for`). There is no cooperative scheduler: change and condition handlers run between statements. Not implemented: `flag()`, `set`, `clear` and `on key`. See the Concurrency chapter, "Events".
+> **Status (v0.4.27).** What runs: `on change(x) [do] [v]`, `on <condition>` (fires on false to true), `on elapsed(t)`/`on elapsedOnce(t)` and `every`/`after`/`at` (inside `run_for`). Since v0.4.28 an `on` handler also takes `once`, `repeat=n` and `as h`, `rearm(h)` allows a used-up one to fire once more, and the block may close with `end`, `end on` or `end do`; there is no `on every` form. There is no cooperative scheduler: change and condition handlers run between statements. Not implemented: `flag()`, `set`, `clear` and `on key`. See the Concurrency chapter, "Events".
 
 `on EVENT do … end` registers a handler on the cooperative scheduler (§47.9);
 handlers are ordinary code and may themselves `await`. `flag()` plus `set`/`clear`

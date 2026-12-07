@@ -12,7 +12,7 @@
 //! watched array after each check copies it.
 
 use super::*;
-use qu_syntax::{Arg, Idx, OnTrigger};
+use qu_syntax::{Arg, Idx, OnCount, OnTrigger};
 
 /// Deepest chain of handlers triggering handlers.
 const MAX_HANDLER_DEPTH: u32 = 32;
@@ -44,6 +44,8 @@ pub(crate) struct OnHandler {
     /// `remove` work on a handler exactly as they do on a timer.
     control: Arc<StdMutex<TimerState>>,
     busy: bool,
+    /// Without a handle a used-up handler can never be re-armed: drop it.
+    named: bool,
 }
 
 /// A value whose contents can change without the value changing: comparing
@@ -216,6 +218,34 @@ impl Interp {
         Ok(())
     }
 
+    /// The firings a `once` / `repeat=n` handler gets; `None` is every time.
+    pub(crate) fn handler_count(&mut self, label: &str, count: Option<&OnCount>) -> R<Option<u64>> {
+        match count {
+            None => Ok(None),
+            Some(OnCount::Once) => Ok(Some(1)),
+            Some(OnCount::Repeat(ex)) => match self.eval(ex)? {
+                Value::Num(n) if n >= 1.0 && n.fract() == 0.0 && n <= 9007199254740992.0 => Ok(Some(n as u64)),
+                other => e(format!(
+                    "`{label}`: repeat= is a whole number of firings, 1 or more, found {}",
+                    display_value(&other)
+                )),
+            },
+        }
+    }
+
+    /// Put a handler's handle in `h`. Registering under the same handle again
+    /// (a re-run cell) replaces the old handler instead of leaving one
+    /// nothing can reach.
+    pub(crate) fn bind_handler(&mut self, h: &str, control: &Arc<StdMutex<TimerState>>) {
+        if let Some(Value::Timer(old)) = self.var_get(h) {
+            let mut st = old.lock().unwrap();
+            if st.handler.is_some() {
+                st.removed = true;
+            }
+        }
+        self.var_set(h, Value::Timer(control.clone()));
+    }
+
     /// `Stmt::On`: validate, take the baseline and register.
     pub(crate) fn register_on(
         &mut self,
@@ -224,6 +254,7 @@ impl Interp {
         name: Option<&str>,
         reentry: Option<&Expr>,
         now: Option<&Expr>,
+        count: Option<&OnCount>,
         body: &[Stmt],
     ) -> R<()> {
         let label = match trigger {
@@ -247,6 +278,8 @@ impl Interp {
                 other => return e(format!("`{label}`: now= is true or false, found {}", other.type_name())),
             },
         };
+
+        let left = self.handler_count(&label, count)?;
 
         let mut initial = None;
         let kind = match trigger {
@@ -302,25 +335,9 @@ impl Interp {
             }
         };
 
-        let control = Arc::new(StdMutex::new(TimerState {
-            precise: false,
-            interval_s: 0.0,
-            running: true,
-            accumulated: 0.0,
-            started_at: Some(std::time::Instant::now()),
-            removed: false,
-            handler: Some(label.clone()),
-        }));
+        let control = TimerState::handler(&label, left);
         if let Some(h) = name {
-            // Registering under the same handle again (a re-run cell) replaces
-            // the old handler instead of leaving one nothing can reach.
-            if let Some(Value::Timer(old)) = self.var_get(h) {
-                let mut st = old.lock().unwrap();
-                if st.handler.is_some() {
-                    st.removed = true;
-                }
-            }
-            self.var_set(h, Value::Timer(control.clone()));
+            self.bind_handler(h, &control);
         }
         self.on_handlers.push(OnHandler {
             label: label.into(),
@@ -330,6 +347,7 @@ impl Interp {
             body: Arc::new(body.to_vec()),
             control,
             busy: false,
+            named: name.is_some(),
         });
         if let Some(v) = initial {
             self.fire_handler(self.on_handlers.len() - 1, v)?;
@@ -409,9 +427,11 @@ impl Interp {
         }
         let mut i = 0;
         while i < self.on_handlers.len() {
+            // A used-up handler is still checked, so a `rearm` finds an
+            // up-to-date baseline and waits for the next event.
             let (removed, enabled) = {
                 let st = self.on_handlers[i].control.lock().unwrap();
-                (st.removed, st.running)
+                (st.removed, st.running && !st.used_up())
             };
             if !removed {
                 if let Some(v) = self.check_handler(i)? {
@@ -441,6 +461,8 @@ impl Interp {
         let body = self.on_handlers[i].body.clone();
         let param = self.on_handlers[i].param.clone();
         self.push_call_frame(1)?;
+        // counted before the body, so the body may `rearm` itself
+        self.on_handlers[i].control.lock().unwrap().count_firing();
         self.handler_frames.push(self.frames.len() - 1);
         if let Some(p) = param {
             self.frames.last_mut().expect("just pushed").insert(p, value);
@@ -461,6 +483,13 @@ impl Interp {
         self.on_handlers[i].busy = false;
         self.handler_frames.pop();
         self.pop_call_frame();
+        {
+            let h = &self.on_handlers[i];
+            let mut st = h.control.lock().unwrap();
+            if !h.named && st.used_up() {
+                st.removed = true;
+            }
+        }
         // On failure the line stays inside the handler, where the error is.
         if r.is_ok() {
             self.current_line = line;
@@ -472,24 +501,33 @@ impl Interp {
     /// registered but that no `run_for` ever drove. Not for a REPL or a
     /// notebook, where `run_for` may still come.
     pub fn unrun_timer_warning(&self) -> Option<String> {
-        let idle: Vec<String> = self
-            .timers
-            .iter()
-            .skip(self.timers_covered)
-            .filter(|t| !t.handle.as_ref().is_some_and(|h| h.lock().unwrap().removed))
-            .map(|t| format!("`{}`", t.label()))
-            .collect();
+        let gone = |h: &Option<Arc<StdMutex<TimerState>>>| h.as_ref().is_some_and(|h| h.lock().unwrap().removed);
+        let live = |t: &&TimerDef| !gone(&t.handle) && !gone(&t.control);
+        let mut idle: Vec<String> =
+            self.timers.iter().skip(self.timers_covered).filter(live).map(|t| format!("`{}`", t.label())).collect();
+        let never_driven = idle.len();
+        idle.extend(
+            self.timers
+                .iter()
+                .take(self.timers_covered)
+                .filter(live)
+                .filter(|t| t.control.as_ref().is_some_and(|c| c.lock().unwrap().rearmed))
+                .map(|t| format!("`{}`", t.label())),
+        );
         if idle.is_empty() {
             return None;
         }
-        let why = if self.timers_covered == 0 {
+        let why = if never_driven == 0 {
+            "they were re-armed after the last `run_for`"
+        } else if self.timers_covered == 0 {
             "`run_for` was never called"
         } else {
             "they were registered after the last `run_for`"
         };
         Some(format!(
-            "warning: {} timer handler(s) never ran because {why}: {}. Timers only fire inside `run_for(duration)` (add `realtime=true` to follow the wall clock).",
+            "warning: {} timer handler(s) {} because {why}: {}. Timers only fire inside `run_for(duration)` (add `realtime=true` to follow the wall clock).",
             idle.len(),
+            if never_driven == 0 { "will not fire" } else { "never ran" },
             idle.join(", ")
         ))
     }

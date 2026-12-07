@@ -616,6 +616,10 @@ fix in that case is to mask each shifted half down to its intended
 width BEFORE combining them, not after — never let an oversized
 intermediate touch one of these five builtins at all.
 
+**From v0.4.28** `bitshift` (like `<<`) is an error when the result passes
+2^53, and the operators `| & xor` refuse operands past it. The builtins
+`bitand`/`bitor`/`bitxor`/`bitcmp` still behave as described above.
+
 **No engine-level fix decided yet** — whether these should gain a
 genuine integer return path, or whether large-magnitude bitwise work
 is simply out of scope for a float-backed `Value::Num`, is a real

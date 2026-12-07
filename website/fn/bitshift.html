@@ -71,13 +71,13 @@
 <pre class="fnsig">result = <code>bitshift(x, n)</code></pre>
 <p class="fnnote">Input: x, n &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Shifts an integer's bits left or right. <code>x</code> is a number holding an integer value; <code>n</code> is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention rather than separate <code>&lt;&lt;</code>/<code>&gt;&gt;</code> operators).</p>
+<p>Shifts an integer's bits left or right. <code>x</code> is a number holding an integer value; <code>n</code> is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention; the operators <code>&lt;&lt;</code> and <code>&gt;&gt;</code> are the other spelling; from v0.4.28 both report a result past 2^53 as an error instead of wrapping).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = bitshift(x, n)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">number</span><span class="iodesc"><code>x</code> is a number holding an integer value.</span></div>
-<div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iodesc"><code>n</code> is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention rather than separate <code>&lt;&lt;</code>/<code>&gt;&gt;</code> operators).</span></div>
+<div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iodesc"><code>n</code> is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
 </td><td>Returns a <code>number</code>.</td></tr>
 </table></div>
@@ -93,6 +93,11 @@
 <span class="f">print</span>(<span class="f">xor</span>(<span class="k">true</span>, <span class="k">false</span>))         <span class="c"># true</span>
 <span class="f">print</span>(<span class="f">nand</span>(<span class="k">true</span>, <span class="k">true</span>))         <span class="c"># false</span>
 <span class="f">print</span>(<span class="f">nor</span>(<span class="k">false</span>, <span class="k">false</span>))        <span class="c"># true</span>
+<span class="f">print</span>(<span class="n">0xa</span> | <span class="n">0x</span><span class="n">1</span>)                <span class="c"># 11</span>
+<span class="f">print</span>(<span class="n">12</span> &amp; <span class="n">10</span>)                  <span class="c"># 8</span>
+<span class="f">print</span>(<span class="n">12</span> xor <span class="n">10</span>)                <span class="c"># 6</span>
+<span class="f">print</span>(<span class="n">1</span> &lt;&lt; <span class="n">4</span>)                   <span class="c"># 16</span>
+<span class="f">print</span>([<span class="k">true</span>, <span class="k">false</span>] <span class="k">or</span> [<span class="k">false</span>, <span class="k">false</span>])   <span class="c"># [T, F]</span>
 <span class="f">print</span>(<span class="f">hex2dec</span>(<span class="s">"FF"</span>))            <span class="c"># 255</span>
 <span class="f">print</span>(<span class="f">dec2hex</span>(<span class="n">255</span>))             <span class="c"># "FF"</span>
 <span class="f">print</span>(<span class="f">bin2dec</span>(<span class="s">"1010"</span>))          <span class="c"># 10</span>
@@ -107,12 +112,14 @@
 true
 false
 true
-255
-FF
-10
-1010</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
+11
+8
+6
+16
+[T, F]
+    ... 4 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <h2>How it works</h2>
-<p><code>bitshift(x, n)</code>: positive <code>n</code> shifts left, negative shifts right — MATLAB's own single-function convention, rather than separate <code>&lt;&lt;</code>/<code>&gt;&gt;</code> operators.</p>
+<p><code>bitshift(x, n)</code>: positive <code>n</code> shifts left, negative shifts right (MATLAB's single-function form). It is <code>&lt;&lt;</code>/<code>&gt;&gt;</code>, so overflow is an error rather than a wrap.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
@@ -125,7 +132,7 @@ FF
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

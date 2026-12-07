@@ -103,7 +103,7 @@ fn line_starts_of(src: &str) -> Vec<usize> {
 }
 
 fn is_assign_like(op: &str) -> bool {
-    matches!(op, "==" | "!=" | "<=" | ">=" | ":=" | "+=" | "-=" | "*=" | "/=" | "^=" | ".*=" | "./=" | "|>")
+    matches!(op, "==" | "!=" | "<=" | ">=" | ":=" | "+=" | "-=" | "*=" | "/=" | "^=" | ".*=" | "./=" | "|>" | "||" | "&&" | "|" | "&" | "<<" | ">>")
 }
 
 pub fn analyse(src: &str) -> Analysis {
@@ -727,6 +727,16 @@ pub fn cmd_fmt(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spaces_the_bit_and_double_logical_operators() {
+        assert_eq!(format_source("y = a|b&c<<2>>1
+"), "y = a | b & c << 2 >> 1
+");
+        assert_eq!(format_source("z = a||b&&c
+"), "z = a || b && c
+");
+    }
 
     #[test]
     fn indents_blocks_and_else() {

@@ -690,30 +690,36 @@ mod tests {
 
     #[test]
     fn interrupt_flag_stops_an_infinite_loop_mid_run() {
-        let flag = Arc::new(AtomicBool::new(false));
-        let mut it = qu_interp::Interp::new();
-        it.interrupt = Some(flag.clone());
+        // On a loaded machine the flag can be raised before the loop has made
+        // one pass, which says nothing about interrupting mid-run. Every
+        // attempt must stop with "interrupted"; a longer head start is tried
+        // only when the loop had not started yet.
+        for delay_ms in [50, 500, 5000] {
+            let flag = Arc::new(AtomicBool::new(false));
+            let mut it = qu_interp::Interp::new();
+            it.interrupt = Some(flag.clone());
 
-        let flag_for_thread = flag.clone();
-        let flipper = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            flag_for_thread.store(true, AtomicOrdering::Relaxed);
-        });
+            let flag_for_thread = flag.clone();
+            let flipper = std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+                flag_for_thread.store(true, AtomicOrdering::Relaxed);
+            });
 
-        let result = it.run_repl_line("n = 0\nwhile true\n  n = n + 1\nend");
-        flipper.join().unwrap();
+            let result = it.run_repl_line("n = 0\nwhile true\n  n = n + 1\nend");
+            flipper.join().unwrap();
 
-        let err = result.expect_err("an infinite loop must be stopped by the interrupt flag, not run forever");
-        assert!(err.to_string().ends_with("interrupted"), "unexpected error: {err}");
+            let err = result.expect_err("an infinite loop must be stopped by the interrupt flag, not run forever");
+            assert!(err.to_string().ends_with("interrupted"), "unexpected error: {err}");
 
-        // The loop actually ran (and was actually stopped mid-flight, not
-        // rejected before starting) — `n` should be some large positive
-        // count, not 0 and not still incrementing.
-        let n = it.global_bindings().find(|(name, _)| *name == "n").map(|(_, v)| v.clone());
-        match n {
-            Some(qu_interp::Value::Num(n)) => assert!(n > 0.0, "loop should have run at least once: n={n}"),
-            other => panic!("expected n to be a positive number, got {other:?}"),
+            // `n` shows the loop actually ran and was stopped in flight.
+            let n = it.global_bindings().find(|(name, _)| *name == "n").map(|(_, v)| v.clone());
+            match n {
+                Some(qu_interp::Value::Num(n)) if n > 0.0 => return,
+                Some(qu_interp::Value::Num(_)) | None => {}
+                other => panic!("expected n to be a number, got {other:?}"),
+            }
         }
+        panic!("the loop never made a pass before the interrupt, even after 5 s");
     }
 
     /// Runs `code` against `it` the same way `handle_execute` does (minus

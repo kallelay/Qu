@@ -182,3 +182,166 @@ fn overrun_policies() {
     assert!(fails(&format!("{t}run_for(1, realtime=true, pace=2)")).contains("pace=1"));
     assert!(fails(&format!("{t}run_for(1, realtime=true, overrun=\"drop\")")).contains("overrun"));
 }
+
+// ---- v0.4.28: once, repeat=, as, rearm, closing words ----
+
+#[test]
+fn once_fires_once_on_every_form() {
+    assert_eq!(lines("x = 0\non change(x) once do v\n print(v)\nend\nx = 1\nx = 2"), ["1"]);
+    assert_eq!(lines("x = 0\non change(x) once v\n print(v)\nend\nx = 1\nx = 2"), ["1"]);
+    assert_eq!(lines("x = 0\non x > 5 once\n print(x)\nend\nx = 6\nx = 0\nx = 7"), ["6"]);
+    assert_eq!(lines("x = 0\non (x > 5) once\n print(x)\nend\nx = 6\nx = 0\nx = 7"), ["6"]);
+    assert_eq!(lines("done = false\non done once do print(1) end\ndone = true\ndone = false\ndone = true"), ["1"]);
+    let src = "t = timer(1)\nstart(t)\non elapsed(t) once do\n print(\"tick\")\nend\nrun_for(3)\nrun_for(3)";
+    assert_eq!(lines(src), ["tick"]);
+}
+
+#[test]
+fn repeat_counts_total_firings() {
+    let src = "x = 0\non change(x), repeat=2 do print(x) end\nx = 1\nx = 2\nx = 3";
+    assert_eq!(lines(src), ["1", "2"]);
+    let src = "n = 3\nx = 0\non x > 0, repeat=n do print(x) end\nfor k = 1 to 5\n x = k\n x = 0\nend";
+    assert_eq!(lines(src), ["1", "2", "3"]);
+    // the count is for the handler, not for each run_for
+    let src = "t = timer(1)\nstart(t)\non elapsed(t), repeat=3 do\n print(\"tick\")\nend\nrun_for(2)\nrun_for(2)";
+    assert_eq!(lines(src), ["tick", "tick", "tick"]);
+    // now=true is one of the firings; a paused handler's events are not counted
+    assert_eq!(lines("w = 1\non w > 0, now=true, repeat=2 do print(w) end\nw = 0\nw = 2\nw = 0\nw = 3"), ["1", "2"]);
+    assert_eq!(lines("x = 0\non change(x) once as h do print(x) end\npause(h)\nx = 1\nstart(h)\nx = 2\nx = 3"), ["2"]);
+}
+
+#[test]
+fn bad_counts_are_errors() {
+    for n in ["0", "-1", "1.5", "0/0", "true", "\"2\"", "2 s", "1e300"] {
+        let src = format!("x = 0\non change(x), repeat={n} do end");
+        assert!(fails(&src).contains("repeat="), "{n}: {}", fails(&src));
+    }
+    assert!(fails("x = 0\non change(x) once, repeat=2 do end").contains("`once` and `repeat=`"));
+    assert!(fails("x = 0\non x > 1, repeat=2 once do end").contains("`once` and `repeat=`"));
+    assert!(fails("x = 0\non change(x) once once do end").contains("twice"));
+    assert!(fails("x = 0\non change(x), repeat=2, repeat=3 do end").contains("twice"));
+    assert!(fails("x = 0\non change(x) as h, name=k do end").contains("same"));
+    assert!(fails("x = 0\non change(x), name=k as h do end").contains("same"));
+    assert!(fails("t = timer(1)\non elapsedOnce(t) once do end").contains("elapsedOnce"));
+    assert!(fails("t = timer(1)\non elapsedOnce(t), repeat=2 do end").contains("elapsedOnce"));
+    assert!(fails("t = timer(1)\non elapsed(t), now=true do end").contains("now="));
+    assert!(fails("t = timer(1)\non elapsed(t), reentry=\"ignore\" do end").contains("reentry="));
+}
+
+#[test]
+fn a_modifier_after_do_is_not_silently_something_else() {
+    for src in [
+        "x = 0\non change(x) do once\n print(1)\nend",
+        "x = 0\non change(x) do v once\n print(1)\nend",
+        "x = 0\non change(x) do as h\n print(1)\nend",
+        "x = 0\non x > 1 do once\n print(1)\nend",
+        "t = timer(1)\non elapsed(t) do once\n print(1)\nend",
+    ] {
+        assert!(fails(src).contains("before `do`"), "{src}: {}", fails(src));
+    }
+}
+
+#[test]
+fn as_names_the_handler_on_every_form() {
+    let src = "x = 0\non change(x) as h do print(x) end\nx = 1\nremove(h)\nx = 2\nprint(h)";
+    assert_eq!(lines(src), ["1", "handler(on change(x), removed)"]);
+    for head in ["on x > 5 as h", "on x > 5 once as h", "on x > 5 as h once", "on (x > 5) as h", "on x > 5 as h, now=true", "on x > 5, now=true as h", "on (x > 5), repeat=2"] {
+        let named = if head.contains("as h") { "pause(h)\n" } else { "" };
+        let src = format!("x = 0\n{head}\n print(\"hit\")\nend\n{named}x = 9\nprint(\"end\")");
+        let want: &[&str] = if named.is_empty() { &["hit", "end"] } else { &["end"] };
+        assert_eq!(lines(&src), want, "{head}");
+    }
+    let src = "t = timer(1)\nstart(t)\non elapsed(t) as h do\n print(\"a\")\nend\non elapsed(t), name=k do\n print(\"b\")\nend\nremove(h)\nrun_for(2)";
+    assert_eq!(lines(src), ["b", "b"]);
+    let src = "t = timer(1)\nstart(t)\non elapsedOnce(t) as h do\n print(\"a\")\nend\npause(h)\nrun_for(2)\nstart(h)\nrun_for(2)";
+    assert_eq!(lines(src), ["a"]);
+    // a cast inside the condition still works
+    assert_eq!(lines("x = [0]\non any((x as vector) > 5) as h do print(\"c\") end\nx = [9]\npause(h)"), ["c"]);
+    assert!(fails("t = timer(1)\non elapsed(t) as t do end").contains("overwrite"));
+    assert!(fails("x = 0\non change(x) as x do end").contains("overwrite"));
+    assert_eq!(lines("t = timer(1)\nstart(t)\non elapsed(t) as h do print(\"old\") end\non elapsed(t) as h do print(\"new\") end\nrun_for(1)"), ["new"]);
+}
+
+#[test]
+fn rearm_allows_one_more_firing() {
+    let src = "x = 0\non x > 5 once as h do print(\"hit\", x) end\nx = 6\nx = 0\nx = 7\nprint(h)\nprint(rearm(h))\nx = 8\nx = 0\nx = 9\nx = 0\nx = 10";
+    assert_eq!(lines(src), ["hit 6", "handler(on x > 5, used up)", "true", "hit 9"], "re-armed while true: wait for false to true");
+    // from inside its own body
+    let src = "x = 0\nn = 0\non change(x) once as h do v\n print(v)\n n += 1\n if n < 3 then\n  rearm(h)\n end\nend\nfor k = 1 to 5\n x = k\nend";
+    assert_eq!(lines(src), ["1", "2", "3"]);
+    // not used up yet: nothing is added, and it says so
+    let src = "x = 0\non change(x), repeat=2 as h do print(x) end\nprint(rearm(h))\nx = 1\nprint(rearm(h))\nx = 2\nx = 3\nrearm(h)\nrearm(h)\nx = 4\nx = 5";
+    assert_eq!(lines(src), ["false", "1", "false", "2", "4"]);
+    // inside run_for, re-armed by another timer
+    let src = "t = timer(1)\nstart(t)\non elapsed(t) once as h do\n print(\"beat\")\nend\nevery 2.5 do\n rearm(h)\nend\nrun_for(6)";
+    assert_eq!(lines(src), ["beat", "beat", "beat"]);
+}
+
+#[test]
+fn rearm_where_it_means_nothing_is_an_error() {
+    assert!(fails("x = 0\non change(x) as h do end\nrearm(h)").contains("every time"));
+    assert!(fails("x = 0\non change(x) once as h do end\nremove(h)\nrearm(h)").contains("removed"));
+    assert!(fails("t = timer(1)\nrearm(t)").contains("handler"));
+    assert!(fails("rearm(3)").contains("handler"));
+    assert!(fails("rearm()").contains("rearm"));
+    assert!(fails("rearm(nope)").contains("nope"));
+    assert!(fails("t = timer(1)\non elapsedOnce(t) as h do end\nrearm(h)").contains("elapsedOnce"));
+    assert!(fails("x = 0\non change(x) once as h do end\non change(x) once as g do end\nk = h\non change(x) once as h do end\nrearm(k)").contains("removed"));
+}
+
+#[test]
+fn restart_on_a_removed_handler_is_an_error_but_not_on_a_removed_timer() {
+    assert!(fails("x = 0\non change(x) as h do end\nremove(h)\nrestart(h)").contains("removed"));
+    assert_eq!(lines("t = timer(1)\nremove(t)\nrestart(t)\nstart(t)\nprint(\"ok\")"), ["ok"]);
+    // restart and start do not give a used-up handler more firings
+    assert_eq!(lines("x = 0\non change(x) once as h do print(x) end\nx = 1\nrestart(h)\nstart(h)\nx = 2"), ["1"]);
+}
+
+#[test]
+fn a_used_up_handler_may_write_what_it_watched() {
+    assert_eq!(lines("x = 0\non change(x) once do\n x = 100\nend\nx = 1\nprint(x)"), ["100"]);
+}
+
+#[test]
+fn used_up_timer_handlers_in_run_for() {
+    let o = out("t = timer(1)\nstart(t)\non elapsed(t) once do\n a = 1\nend\nr = run_for(3)\ns = run_for(3)\nprint(r, s)");
+    assert!(o.contains("1 0"), "{o}");
+    let mut it = Interp::new();
+    it.run("t = timer(1)\nstart(t)\non elapsed(t) once as h do\n a = 1\nend\nrun_for(3)").unwrap();
+    assert_eq!(it.unrun_timer_warning(), None);
+    it.run("rearm(h)").unwrap();
+    assert!(it.unrun_timer_warning().unwrap().contains("re-armed"));
+    it.run("run_for(1)").unwrap();
+    assert_eq!(it.unrun_timer_warning(), None);
+    // a removed handler is not reported
+    let mut it = Interp::new();
+    it.run("t = timer(1)\non elapsed(t) once as h do\n a = 1\nend\nremove(h)").unwrap();
+    assert_eq!(it.unrun_timer_warning(), None);
+    // `once` is a one-shot: overrun="skip" does not drop it
+    let o = out("t = timer(0.05)\nstart(t)\nevery 0.05 do\n sleep(120)\nend\non elapsed(t) once do\n print(\"ran\")\nend\nrun_for(0.2, realtime=true, overrun=\"skip\")");
+    assert!(o.lines().any(|l| l == "ran"), "{o}");
+}
+
+#[test]
+fn end_on_and_end_do_close_a_handler() {
+    for close in ["end", "end on", "end do"] {
+        let src = format!("x = 0\non change(x) do\n print(\"c\")\n{close}\non x > 0 do\n print(\"p\")\n{close}\nt = timer(1)\nstart(t)\non elapsed(t) once do\n print(\"e\")\n{close}\nx = 1\nrun_for(1)\nprint(\"z\")");
+        assert_eq!(lines(&src), ["c", "p", "e", "z"], "{close}");
+        assert!(input_looks_complete(&format!("on x > 5 once as h do\n print(1)\n{close}\n")), "{close}");
+    }
+    assert_eq!(lines("x = 0\non change(x) do print(1) end do\nx = 1"), ["1"]);
+    assert!(!input_looks_complete("on (x > 5) once\n"));
+    assert!(!input_looks_complete("on (x > 5) as h\n"));
+    assert!(!input_looks_complete("on (x > 5), repeat=2\n"));
+}
+
+#[test]
+fn once_on_and_repeat_stay_ordinary_names() {
+    assert_eq!(lines("once = 1\nonce += 1\non = once\nprint(once, on, repeat_str(\"a\", 2))"), ["2 2 aa"]);
+    assert_eq!(lines("function once(x)\n print(x)\nend\nonce(4)"), ["4"]);
+    // a variable called `once` in a condition, and the modifier after it
+    assert_eq!(lines("once = 0\non once > 1 once do print(once) end\nonce = 2\nonce = 0\nonce = 3"), ["2"]);
+    assert_eq!(lines("once = false\non once once do print(\"o\") end\nonce = true"), ["o"]);
+    assert_eq!(lines("x = 0\nonce = 5\non x > once do print(\"gt\") end\nx = 9"), ["gt"]);
+    assert_eq!(lines("function on(x)\n return x\nend\nonce = 1\ny = on(1) + once\nprint(y)"), ["2"]);
+}

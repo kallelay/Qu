@@ -138,7 +138,7 @@
 <main class="docmain">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>Statistics & ML</h1>
-<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Ready-made architectures</a><a href="#s636">Reinforcement learning: gridworld</a><a href="#s689">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s755">Markov chains and hidden Markov models</a><a href="#s813">Computational geometry</a><a href="#s855">Feature scaling</a><a href="#s890">Splitting and evaluation</a><a href="#s934">Random distributions</a><a href="#s974">Distribution families</a><a href="#s1015">Choosing k, reading learning curves, and preparing data</a><a href="#s1091">Sparse regression, more clustering and classification reports</a><a href="#s1173">Putting it together</a><a href="#s1213">More functions</a></nav>
+<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Ready-made architectures</a><a href="#s690">Reinforcement learning: gridworld</a><a href="#s743">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s809">Markov chains and hidden Markov models</a><a href="#s867">Computational geometry</a><a href="#s909">Feature scaling</a><a href="#s944">Splitting and evaluation</a><a href="#s988">Random distributions</a><a href="#s1028">Distribution families</a><a href="#s1070">Choosing k, reading learning curves, and preparing data</a><a href="#s1146">Sparse regression, more clustering and classification reports</a><a href="#s1228">Putting it together</a><a href="#s1268">More functions</a></nav>
 <p>Every statistics, machine-learning and estimation builtin that runs today. The list is read off the interpreter's own dispatch table, so nothing here is aspirational. Plain descriptive statistics — <code>mean</code>, <code>std</code>, <code>var</code>, <code>median</code> — are in <a href="core-math.html">Core Maths</a>; this chapter starts at correlation and goes up.</p>
 <h2 id="s0">Example data</h2>
 <p>A regression problem and a held-out set. Every example below runs against these.</p>
@@ -1515,7 +1515,7 @@ model(sgd) {lr = 0.1}</pre></div></div>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>input</code></td><td><code>input(n)</code></td><td>Starts the pipeline sugar: <code>n</code> (a positive integer) is the number of input features. Returns a <code>pipeline_input</code> Record tracking the running output width and an (initially empty) layer list, ready to be piped into <code>dense(...)</code> stages and finished with <code>compile(...)</code>.</td></tr>
-<tr><td><code>dense_layer</code></td><td><code>dense_layer(in_dim, out_dim, [activation=])</code></td><td>Builds one unfitted dense-layer spec: <code>in_dim</code>/<code>out_dim</code> (positive integers) the layer's input and output widths, <code>activation</code> a string, <code>"relu"</code> or <code>"none"</code> (default <code>"none"</code>, a bare affine layer). Returns a layer-spec Record with no weights yet — <code>sequential</code> does the actual initialization. Piping several calls together (<code>dense_layer(2, 8, activation = "relu") |&gt; dense_layer(8, 1)</code>) accumulates them into a single list, ready for <code>sequential</code>.</td></tr>
+<tr><td><code>dense_layer</code></td><td><code>dense_layer(in_dim, out_dim, [activation=])</code></td><td>Builds one unfitted dense-layer spec: <code>in_dim</code>/<code>out_dim</code> (positive integers) the layer's input and output widths, <code>activation</code> a string: <code>"none"</code> (default, a bare affine layer), <code>"relu"</code>, <code>"leaky_relu"</code> (negative-side slope <code>alpha=</code>, default <code>0.01</code>), <code>"gelu"</code> (tanh approximation), <code>"silu"</code>, <code>"tanh"</code> or <code>"sigmoid"</code> — He initialization is used for the relu family. <code>backend="pytorch"</code> / <code>engine="torch"</code> fits accept only <code>"relu"</code>/<code>"none"</code> and say so. Returns a layer-spec Record with no weights yet — <code>sequential</code> does the actual initialization. Piping several calls together (<code>dense_layer(2, 8, activation = "relu") |&gt; dense_layer(8, 1)</code>) accumulates them into a single list, ready for <code>sequential</code>. With <code>sequential(..., input=)</code>, <code>dense_layer(out_dim)</code> infers the input size. *(Added in v0.4.29)*</td></tr>
 <tr><td><code>dropout_layer</code></td><td><code>dropout_layer(rate)</code></td><td>Builds one unfitted dropout-layer spec for use inside a <code>sequential</code> stack: <code>rate</code> a number in <code>[0, 1)</code>, the fraction of activations to zero during training. Returns a layer-spec Record with no weights (dropout has none) — <code>sequential_forward</code> turns it into a <code>dropout(...)</code> call during training and a no-op passthrough during <code>.predict</code>.</td></tr>
 <tr><td><code>sequential</code></td><td><code>sequential(layers, [seed=])</code></td><td>Initializes a stack of layer specs (a list of <code>dense_layer</code>/<code>dropout_layer</code> Records, or a single one) into a trainable model: weights use He initialization (<code>sqrt(2/in_dim)</code>) on a layer whose activation is <code>"relu"</code>, Xavier-style (<code>sqrt(1/in_dim)</code>) otherwise, biases start at zero, and an optional integer <code>seed=</code> makes the draw reproducible. Returns an initialized, not-yet-fitted <code>kind="sequential"</code> Model with <code>.fit</code>/<code>.predict</code>.</td></tr>
 <tr><td><code>mlp_classifier</code></td><td><code>mlp_classifier(in_dim, hidden_dims, n_classes, [seed=])</code></td><td>Shortcut that builds a <code>dense_layer(..., activation="relu")</code> for every size in <code>hidden_dims</code> (a vector of positive integers, e.g. <code>[64, 32]</code>) followed by a final <code>dense_layer(..., activation="none")</code> down to <code>n_classes</code> (a positive integer) raw logits, then initializes them with <code>sequential</code> (optional integer <code>seed=</code>). Returns an initialized, not-yet-fitted <code>kind="sequential"</code> Model; pair <code>.fit(X, Y, loss = "cross_entropy")</code> (one-hot <code>Y</code>) with <code>softmax_rows</code>/<code>argmax</code> on <code>.predict</code>'s output yourself.</td></tr>
@@ -1546,7 +1546,105 @@ sequential + dropout_layer: loss 3.0224 -&gt; 0.5
 mlp_classifier: loss 0.7699 -&gt; 0.6288
 mlp_classifier raw logits shape: 4 x 2</pre></div></div>
 <p>With <code>loss = "cross_entropy"</code>, <code>Y</code> can be either a plain vector of 0-based class indices (as above, <code>[0, 1, 1, 0]</code>) or explicit one-hot rows (an <code>n</code> x <code>n_classes</code> matrix, <code>[1,0; 0,1; 0,1; 1,0]</code>); the two give the same fit (here <code>0.7699 -&gt; 0.6288</code>). A label that is not an integer in <code>0 .. n_classes-1</code> is an error that names the range. *(Index vectors are accepted from v0.4.25; before that they trained against the wrong loss and stuck at <code>ln(n_classes)</code>.)*</p>
-<h2 id="s592">Ready-made architectures</h2>
+<h3>Training options for <code>.fit</code> on a <code>sequential</code> model</h3>
+<div class="tablewrap"><table>
+<tr><td>Option</td><td>Meaning</td></tr>
+<tr><td><code>loss=</code></td><td><code>"mse"</code> (default), <code>"cross_entropy"</code> (raw logits; <code>Y</code> index vector or one-hot rows), <code>"huber"</code> (<code>delta=</code> switch point, default <code>1</code>; robust to outliers) or <code>"bce"</code> (binary cross-entropy on raw logits; <code>Y</code> is 0/1 with the shape of the output).</td></tr>
+<tr><td><code>batch_size=</code></td><td>Minibatches: one optimizer step per batch. Rows are reshuffled every epoch (<code>shuffle=false</code> keeps their order). <code>loss_history</code> still holds one entry per epoch, the mean over its batches. Not combinable with <code>lr_adaptive</code>/<code>lr_plateau</code>, which judge a whole-epoch loss. Without <code>batch_size=</code> the whole data set is one batch, exactly as before.</td></tr>
+<tr><td><code>clip_grad=</code></td><td>Largest allowed global gradient norm; a bigger gradient is scaled down to it (like PyTorch's <code>clip_grad_norm_</code>) before the optimizer sees it.</td></tr>
+</table></div>
+<div class="example hasout"><pre class="hl"><code>X = [<span class="n">0.0</span>, <span class="n">0.0</span>; <span class="n">0.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">0.0</span>; <span class="n">1.0</span>, <span class="n">1.0</span>; <span class="n">0.1</span>, <span class="n">0.3</span>; <span class="n">0.2</span>, <span class="n">0.8</span>; <span class="n">0.9</span>, <span class="n">0.2</span>; <span class="n">0.8</span>, <span class="n">0.7</span>]
+Y = [<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]
+net = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">8</span>, <span class="a">activation</span> = <span class="s">"gelu"</span>), <span class="f">dense_layer</span>(<span class="n">8</span>, <span class="n">2</span>)), <span class="a">seed</span> = <span class="n">5</span>)
+net = net.<span class="f">fit</span>(X, Y, <span class="a">epochs</span> = <span class="n">40</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.05</span>),
+              <span class="a">batch_size</span> = <span class="n">4</span>, <span class="a">clip_grad</span> = <span class="n">5</span>)
+n = <span class="f">length</span>(net.loss_history)
+<span class="f">print</span>(<span class="s">"gelu + minibatches + clipping: {n} epochs, loss {round(net.loss_history[0], 4)} -&gt; {round(net.loss_history[n - 1], 4)}"</span>)
+
+xs = <span class="f">reshape</span>([-<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">3.0</span>], <span class="n">6</span>, <span class="n">1</span>)
+ys = [-<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">30.0</span>]
+reg = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">1</span>, <span class="n">4</span>, <span class="a">activation</span> = <span class="s">"leaky_relu"</span>, <span class="a">alpha</span> = <span class="n">0.1</span>), <span class="f">dense_layer</span>(<span class="n">4</span>, <span class="n">1</span>)), <span class="a">seed</span> = <span class="n">2</span>)
+reg = reg.<span class="f">fit</span>(xs, ys, <span class="a">epochs</span> = <span class="n">200</span>, <span class="a">loss</span> = <span class="s">"huber"</span>, <span class="a">delta</span> = <span class="n">1.0</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
+m = <span class="f">length</span>(reg.loss_history)
+<span class="f">print</span>(<span class="s">"huber on data with an outlier: loss {round(reg.loss_history[0], 4)} -&gt; {round(reg.loss_history[m - 1], 4)}"</span>)
+
+lg = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">1</span>),), <span class="a">seed</span> = <span class="n">1</span>)
+lg = lg.<span class="f">fit</span>(X, Y, <span class="a">epochs</span> = <span class="n">100</span>, <span class="a">loss</span> = <span class="s">"bce"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.1</span>))
+k = <span class="f">length</span>(lg.loss_history)
+<span class="f">print</span>(<span class="s">"bce (binary, one logit): loss {round(lg.loss_history[0], 4)} -&gt; {round(lg.loss_history[k - 1], 4)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>gelu + minibatches + clipping: 40 epochs, loss 0.9936 -&gt; 0.0009
+huber on data with an outlier: loss 5.4504 -&gt; 1.6764
+bce (binary, one logit): loss 0.5937 -&gt; 0.0623</pre></div></div>
+<p>Output (v0.4.28):</p>
+<pre><code>gelu + minibatches + clipping: 40 epochs, loss 0.9936 -&gt; 0.0009
+huber on data with an outlier: loss 5.4504 -&gt; 1.6764
+bce (binary, one logit): loss 0.5937 -&gt; 0.0623
+</code></pre>
+<h2 id="s592">Image, sequence and token networks</h2>
+<p>Give <code>sequential</code> the shape of one sample with <code>input=</code> and it accepts convolutional, recurrent and transformer layers. Every row of <code>X</code> is one sample, flattened: images as channel, height, width (<code>input = (1, 28, 28)</code>), sequences as time, features (<code>input = (steps, features)</code>), token ids as <code>input = length</code>. <code>.fit</code> and <code>.predict</code> work as for dense networks, including every optimizer, <code>batch_size=</code>, <code>clip_grad=</code> and the four losses. <code>dense_layer(units)</code> infers its input size and flattens what reaches it. These models train on the CPU with the native engine; <code>backend="pytorch"</code>, <code>engine="torch"</code> and <code>lr_adaptive</code> are not available for them.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>conv_layer</code></td><td><code>conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])</code></td><td>2-D convolution over an image sample; <code>padding</code> is <code>"same"</code> (default), <code>"valid"</code> or a number, <code>activation</code> defaults to <code>"relu"</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>separable_conv_layer</code></td><td><code>separable_conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])</code></td><td>Depthwise then 1x1 convolution (the Xception building block), same options as <code>conv_layer</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>maxpool_layer</code></td><td><code>maxpool_layer([size=2], [stride=])</code></td><td>Max pooling over an image sample; <code>stride</code> defaults to <code>size</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>avgpool_layer</code></td><td><code>avgpool_layer([size=2], [stride=])</code></td><td>Average pooling over an image sample; <code>stride</code> defaults to <code>size</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>global_avg_pool_layer</code></td><td><code>global_avg_pool_layer()</code></td><td>Mean over the pixels of each channel, or over the time steps of a sequence. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>batchnorm_layer</code></td><td><code>batchnorm_layer()</code></td><td>Batch normalization per channel or feature, with running statistics used by <code>predict</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>layernorm_layer</code></td><td><code>layernorm_layer()</code></td><td>Layer normalization over the last dimension. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>residual_layer</code></td><td><code>residual_layer(layers, [activation=])</code></td><td>Adds the block input to the output of <code>layers</code> (a 1x1 projection is added when the shape changes), then applies <code>activation</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>rnn_layer</code></td><td><code>rnn_layer(hidden, [sequences=false])</code></td><td>Elman recurrent layer with <code>tanh</code>; returns the last state, or every state with <code>sequences = true</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>gru_layer</code></td><td><code>gru_layer(hidden, [sequences=false])</code></td><td>Gated recurrent unit layer, same options as <code>rnn_layer</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>lstm_layer</code></td><td><code>lstm_layer(hidden, [sequences=false])</code></td><td>Long short-term memory layer (forget bias starts at 1), same options as <code>rnn_layer</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>embedding_layer</code></td><td><code>embedding_layer(vocab, dim)</code></td><td>Looks up a learned <code>dim</code>-vector for each token id <code>0 .. vocab-1</code>. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>positional_layer</code></td><td><code>positional_layer()</code></td><td>Adds sinusoidal position encoding to a sequence. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>transformer_layer</code></td><td><code>transformer_layer([heads=2], [ff=], [causal=false])</code></td><td>Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (<code>ff</code> defaults to four times the width); <code>causal = true</code> hides later steps. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>vgg_net</code></td><td><code>vgg_net(input, n_classes, [width=8], [blocks=2], [seed=])</code></td><td>Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>resnet</code></td><td><code>resnet(input, n_classes, [width=8], [blocks=2], [seed=])</code></td><td>Small untrained ResNet-style classifier: three stages of residual blocks with batch normalization. *(Added in v0.4.29)*</td></tr>
+<tr><td><code>xception_net</code></td><td><code>xception_net(input, n_classes, [width=8], [blocks=2], [seed=])</code></td><td>Small untrained Xception-style classifier: separable convolutions in residual blocks. *(Added in v0.4.29)*</td></tr>
+</table></div>
+<p>The presets are small, CIFAR-scale versions built from the layers above, with no pretrained weights.</p>
+<div class="example"><pre class="hl"><code><span class="f">seed</span>(<span class="n">1</span>)
+<span class="c"># class 0: a bright left half, class 1: a bright top half (4x4 images, one channel)</span>
+X = <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">40</span>, <span class="n">16</span>)
+y = <span class="f">zeros</span>(<span class="n">40</span>)
+<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">39</span>
+    c = i <span class="k">mod</span> <span class="n">2</span>
+    <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="n">7</span>
+        <span class="k">if</span> c == <span class="n">0</span>
+            X[i, <span class="n">4</span> * <span class="f">floor</span>(k / <span class="n">2</span>) + (k <span class="k">mod</span> <span class="n">2</span>)] += <span class="n">1</span>
+        <span class="k">else</span>
+            X[i, k] += <span class="n">1</span>
+        <span class="k">end</span> <span class="k">if</span>
+    <span class="k">end</span> <span class="k">for</span>
+    y[i] = c
+<span class="k">end</span> <span class="k">for</span>
+net = <span class="f">sequential</span>((<span class="f">conv_layer</span>(<span class="n">4</span>), <span class="f">maxpool_layer</span>(<span class="n">2</span>), <span class="f">dense_layer</span>(<span class="n">2</span>)), <span class="a">input</span> = (<span class="n">1</span>, <span class="n">4</span>, <span class="n">4</span>), <span class="a">seed</span> = <span class="n">3</span>)
+net = net.<span class="f">fit</span>(X, y, <span class="a">epochs</span> = <span class="n">20</span>, <span class="a">batch_size</span> = <span class="n">8</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
+n = <span class="f">length</span>(net.loss_history)
+<span class="f">print</span>(<span class="s">"CNN: loss {round(net.loss_history[0], 3)} -&gt; {round(net.loss_history[n - 1], 3)}"</span>)
+
+seq = <span class="f">sequential</span>((<span class="f">lstm_layer</span>(<span class="n">6</span>), <span class="f">dense_layer</span>(<span class="n">1</span>)), <span class="a">input</span> = (<span class="n">5</span>, <span class="n">1</span>), <span class="a">seed</span> = <span class="n">3</span>)
+Xs = <span class="f">randn</span>(<span class="n">32</span>, <span class="n">5</span>)
+target = Xs[:, <span class="n">0</span>] + Xs[:, <span class="n">4</span>]
+seq = seq.<span class="f">fit</span>(Xs, target, <span class="a">epochs</span> = <span class="n">150</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.03</span>))
+n = <span class="f">length</span>(seq.loss_history)
+<span class="f">print</span>(<span class="s">"LSTM regression: mse {round(seq.loss_history[0], 3)} -&gt; {round(seq.loss_history[n - 1], 3)}"</span>)
+
+block = <span class="f">residual_layer</span>((<span class="f">conv_layer</span>(<span class="n">4</span>), <span class="f">batchnorm_layer</span>(), <span class="f">conv_layer</span>(<span class="n">4</span>, <span class="a">activation</span> = <span class="s">"none"</span>)), <span class="a">activation</span> = <span class="s">"relu"</span>)
+res = <span class="f">sequential</span>((<span class="f">conv_layer</span>(<span class="n">4</span>), block, <span class="f">global_avg_pool_layer</span>(), <span class="f">dense_layer</span>(<span class="n">2</span>)), <span class="a">input</span> = (<span class="n">1</span>, <span class="n">4</span>, <span class="n">4</span>), <span class="a">seed</span> = <span class="n">3</span>)
+res = res.<span class="f">fit</span>(X, y, <span class="a">epochs</span> = <span class="n">15</span>, <span class="a">batch_size</span> = <span class="n">8</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
+n = <span class="f">length</span>(res.loss_history)
+<span class="f">print</span>(<span class="s">"residual block: loss {round(res.loss_history[0], 3)} -&gt; {round(res.loss_history[n - 1], 3)}"</span>)
+</code></pre>
+</div>
+<p>Output (v0.4.29):</p>
+<pre><code>CNN: loss 0.534 -&gt; 0
+LSTM regression: mse 2.409 -&gt; 0.001
+residual block: loss 0.559 -&gt; 0
+</code></pre>
+<p><code>example_codes/deep_learning_zoo.qu</code> runs every architecture on held-out data.</p>
+<h2 id="s646">Ready-made architectures</h2>
 <p>One call each fits a whole network, for when the question is about your data rather than about the network.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1577,7 +1675,7 @@ rnn = rnn.<span class="f">fit</span>((seq1, seq2), [<span class="n">0</span>, <s
 <div class="out"><span class="lbl">output</span><pre>simple_cnn predict rows: 2
 warning: elementwise matrix op: a plain vector of length 6 next to a 6x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
 simple_rnn_classifier predict rows: 2</pre></div></div>
-<h2 id="s636">Reinforcement learning: gridworld</h2>
+<h2 id="s690">Reinforcement learning: gridworld</h2>
 <p>A square grid, four actions, tabular temporal-difference learning.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1612,7 +1710,7 @@ done = <span class="k">false</span>
 q_learning reward: early -4 -&gt; late 4.45
 sarsa reward:      early -1.5 -&gt; late 4.6
 greedy policy reached the goal in 6 steps</pre></div></div>
-<h2 id="s689">Estimation: Kalman, EKF, UKF, particle filters</h2>
+<h2 id="s743">Estimation: Kalman, EKF, UKF, particle filters</h2>
 <p>The whole family goes through three verbs — <code>predict</code>, <code>update</code>, <code>estimate</code> — dispatching on the state's <code>.kind</code> and, within <code>"kalman"</code>, on whether the second argument is a matrix (linear) or a function name (nonlinear, <code>method="ekf"</code> by default or <code>"ukf"</code>). Each call returns a <strong>new</strong> state; nothing is mutated.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1786,7 +1884,7 @@ filtered error:    1.193
 <line x1="120.92" y1="125.61" x2="146.23" y2="125.61" stroke="#e11d48" stroke-width="2.2"/>
 <text x="153.83" y="129.11" font-size="16.2" text-anchor="start" fill="#222">Kalman</text>
 </svg></figure></div>
-<h2 id="s755">Markov chains and hidden Markov models</h2>
+<h2 id="s809">Markov chains and hidden Markov models</h2>
 <p>Their own verbs — <code>simulate</code>/<code>stationary</code>, <code>forward</code>/<code>viterbi</code> — because neither model has an <code>X</code> to predict from.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1814,7 +1912,7 @@ h = <span class="f">hmm</span>(trans, emit, [<span class="n">0.6</span>, <span c
 3-step:     [0.844, 0.156; 0.78, 0.22]
 P(normal, cold, dizzy) = 0.03628
 most likely path       = [0, 0, 1]</pre></div></div>
-<h2 id="s813">Computational geometry</h2>
+<h2 id="s867">Computational geometry</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>voronoi</code></td><td><code>voronoi(points)</code></td><td>Computes the Voronoi diagram of an <code>(N, 2)</code> point matrix <code>points</code>, built on a real Delaunay triangulation. Returns a Record with fields <code>points</code> (the input <code>(N, 2)</code> matrix, unchanged), <code>cells</code> (a length-<code>N</code> list, one entry per input point, each a list of <code>(x, y)</code> vertex coordinates outlining that point's Voronoi cell), and <code>bounded</code> (a length-<code>N</code> vector of 0/1 flags, one per point).</td></tr>
@@ -1827,7 +1925,7 @@ v = <span class="f">voronoi</span>(pts)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounded: [0, 0, 0, 0]
 cell 0:  [1, 1]</pre></div></div>
-<h2 id="s855">Feature scaling</h2>
+<h2 id="s909">Feature scaling</h2>
 <p><code>fit_scaler</code> with <code>.transform</code>/<code>.inverse_transform</code> is the fit-once path — fit on training data, apply unchanged to a test set. The four one-shot verbs fit and apply in the same call, with nothing kept. All of them work column-wise on a matrix, whole on a vector, and per numeric column on a table.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1878,7 +1976,7 @@ robust_scale: [-1.67, -0.33, -0.33, -0.33, 0.33, 0.33, 1.67, 597]</pre></div></d
  0   0  y    
  1   1  z    </pre></div></div>
 <p><code>normalize</code>, <code>robust_scale</code> and <code>quantile_normalize</code> all branch the same three ways.</p>
-<h2 id="s890">Splitting and evaluation</h2>
+<h2 id="s944">Splitting and evaluation</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>train_test_split</code></td><td><code>train_test_split(X, y, [test_size=0.2], [seed=], [shuffle=true])</code></td><td>Splits an <code>N</code>-row feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> into training and test sets, <code>X</code> and <code>y</code> permuted together by the same random order (unless <code>shuffle=false</code>). <code>test_size</code> is a number in <code>(0, 1)</code> giving the test fraction (default 0.2), and <code>seed=</code> an optional integer. Returns a Record with <code>X_train</code>, <code>X_test</code> (matrices), <code>y_train</code>, <code>y_test</code> (vectors).</td></tr>
@@ -1888,7 +1986,7 @@ robust_scale: [-1.67, -0.33, -0.33, -0.33, 0.33, 0.33, 1.67, 597]</pre></div></d
 <tr><td><code>confusion_matrix</code></td><td><code>confusion_matrix(actual, predicted, [n_classes])</code></td><td>Draws a confusion-matrix heatmap comparing a length-<code>N</code> vector of true labels <code>actual</code> against a length-<code>N</code> vector of predicted labels <code>predicted</code>, over an optional integer <code>n_classes</code> (inferred from the data if omitted). This is a plotting side effect, not a computed matrix handed back to the caller. Returns <code>Nothing</code>.</td></tr>
 </table></div>
 <p><code>sequential_split</code> exists under its own name rather than as <code>train_test_split(..., shuffle = false)</code> because shuffling time-ordered rows before splitting leaks the future into training, and that bug is invisible in the results — the model just looks good. The example below runs all three split strategies plus the three-way split, printing the row counts each one produces, then trains a quick classifier on the stratified split and hands its predictions to <code>confusion_matrix</code> to draw:</p>
-<div class="example hasout"><pre class="hl"><code>seq = <span class="f">sequential_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.2</span>)
+<div class="example"><pre class="hl"><code>seq = <span class="f">sequential_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.2</span>)
 <span class="f">print</span>(<span class="s">"sequential_split train rows: {rows(seq.X_train)}"</span>)
 
 strat = <span class="f">stratified_split</span>(Xc, yc, <span class="a">test_size</span> = <span class="n">0.3</span>, <span class="a">seed</span> = <span class="n">9</span>)
@@ -1900,27 +1998,9 @@ tvt = <span class="f">train_val_test_split</span>(Xc, yc, <span class="a">val_si
 m = <span class="f">knn_model</span>(strat.X_train, strat.y_train, <span class="n">5</span>, <span class="a">kind</span> = <span class="s">"classification"</span>)
 <span class="f">confusion_matrix</span>(strat.y_test, m.<span class="f">predict</span>(strat.X_test), <span class="n">2</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>sequential_split train rows: 96
-stratified_split train rows: 140
-train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
-
-<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<rect x="314.22" y="48.00" width="215.11" height="215.11" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>0, 0: 29</title></rect>
-<text x="421.77" y="161.79" font-size="17.82" text-anchor="middle" fill="#ffffff">29</text>
-<rect x="529.33" y="48.00" width="215.11" height="215.11" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>0, 1: 0</title></rect>
-<text x="636.88" y="161.79" font-size="17.82" text-anchor="middle" fill="#111111">0</text>
-<rect x="314.22" y="263.11" width="215.11" height="215.11" rx="0" fill="#ebf3fb" stroke="#ffffff" opacity="1"><title>1, 0: 2</title></rect>
-<text x="421.77" y="376.90" font-size="17.82" text-anchor="middle" fill="#111111">2</text>
-<rect x="529.33" y="263.11" width="215.11" height="215.11" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>1, 1: 29</title></rect>
-<text x="636.88" y="376.90" font-size="17.82" text-anchor="middle" fill="#ffffff">29</text>
-<text x="304.50" y="161.22" font-size="16.2" text-anchor="end" fill="#444444">0</text>
-<text x="304.50" y="376.33" font-size="16.2" text-anchor="end" fill="#444444">1</text>
-<text x="421.77" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 421.77 504.14)">0</text>
-<text x="636.88" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 636.88 504.14)">1</text>
-<text x="485.03" y="30.00" font-size="21.599999999999998" text-anchor="middle" fill="#444" font-weight="700">constant-velocity Kalman filter</text>
-</svg></figure></div>
+</div>
 <p><code>confusion_matrix</code> draws its heatmap and returns nothing, which is why it sits alone on its own line rather than feeding a <code>print</code>.</p>
-<h2 id="s934">Random distributions</h2>
+<h2 id="s988">Random distributions</h2>
 <p>The parameters come first and the size (<code>rows</code>, <code>cols</code>, both defaulting to 1) after. An explicit <code>seed=</code> gives a fresh reproducible stream; without one, the shared stream advances.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1966,7 +2046,7 @@ train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http
 <span class="f">xlabel</span>(<span class="s">"value"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>mean 9.982, std 1.993
-· hist: figure 15 (4000 points, 40 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· hist: figure 14 (4000 points, 40 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -2083,7 +2163,7 @@ walk = <span class="f">random_walk</span>(<span class="n">20</span>, <span class
 chi2pdf(2, 3):  0.2076
 normpdf(0):     0.3989
 random walk, last value: -3.552</pre></div></div>
-<h2 id="s974">Distribution families</h2>
+<h2 id="s1028">Distribution families</h2>
 <p>Every family on the usual distribution-relationships chart has the same five operations under MATLAB's names: <code>&lt;fam&gt;pdf</code> (for a discrete family, the probability mass), <code>&lt;fam&gt;cdf</code>, <code>&lt;fam&gt;inv</code>, <code>&lt;fam&gt;rnd</code> and <code>&lt;fam&gt;stat</code>, plus <code>&lt;fam&gt;fit</code> for the maximum-likelihood fits. <code>pdf</code>/<code>cdf</code>/<code>inv</code> broadcast over a vector or matrix first argument; the parameters are numbers. A parameter outside its range, or a probability outside <code>[0, 1]</code>, is an error that names it, not a NaN. (<code>normpdf</code>, <code>normcdf</code>, <code>norminv</code>, <code>tcdf</code>/<code>tinv</code>/<code>tpdf</code>, <code>chi2pdf</code>/<code>chi2cdf</code>/<code>chi2inv</code>, <code>fcdf</code>/<code>finv</code>/<code>fpdf</code>, <code>gam*</code>, <code>beta*</code> and <code>exp*</code> are listed under *Random distributions* above.)</p>
 <div class="tablewrap"><table>
 <tr><td>Family</td><td>Prefix</td><td>Parameters</td><td>Support</td></tr>
@@ -2210,7 +2290,7 @@ bino -&gt; poiss: 0.433431 vs 0.43347
 hypergeometric mean 2.4, variance 1.489
 gamfit: a = 2.55, b = 1.47, loglik = -10647.1
 95% of Binomial(20, 0.3) draws are &lt;= 9: binocdf = 0.952</pre></div></div>
-<h2 id="s1015">Choosing k, reading learning curves, and preparing data</h2>
+<h2 id="s1070">Choosing k, reading learning curves, and preparing data</h2>
 <p>Added in v0.4.15. Each block below was run as written.</p>
 <p><strong>Pick the number of clusters by silhouette.</strong> <code>silhouette_score</code> is the mean silhouette over all points; the <code>k</code> with the largest value fits best. Three blobs, so <code>k = 3</code> should win, and it does:</p>
 <div class="example hasout"><pre class="hl"><code>G = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">40</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">31</span>) + <span class="n">4</span>,
@@ -2299,7 +2379,7 @@ train accuracy: 0.667
 [1, 1, 1, 2, 3, 3]
 [2, 1, 0]
 </code></pre>
-<h2 id="s1091">Sparse regression, more clustering and classification reports</h2>
+<h2 id="s1146">Sparse regression, more clustering and classification reports</h2>
 <p>Added in v0.4.15.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2368,10 +2448,10 @@ classification: accuracy 0.667, f1 0.667
 [2, 1; 1, 2]
 regression: rmse 0.375, R2 0.925
 </code></pre>
-<h2 id="s1173">Putting it together</h2>
+<h2 id="s1228">Putting it together</h2>
 <p>Everything above shows one call at a time. Two things only make sense as a sequence: reusing a scaler that was fitted somewhere else, and composing a transform with an estimator.</p>
 <p><strong>Fit the scaling on the training set, apply it unchanged to the test set.</strong> This is the whole reason <code>fit_scaler</code> exists as a separate step — scaling the test set on its own statistics leaks it into the model.</p>
-<div class="example hasout"><pre class="hl"><code>split = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
+<div class="example"><pre class="hl"><code>split = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
 scaler = <span class="f">fit_scaler</span>(split.X_train, <span class="a">method</span> = <span class="s">"standard"</span>)
 <span class="f">print</span>(<span class="s">"training column means: {round(scaler.mean, 3)}"</span>)
 
@@ -2380,21 +2460,19 @@ Xte = scaler.<span class="f">transform</span>(split.X_test)
 <span class="f">print</span>(<span class="s">"train columns after scaling: {round(mean(Xtr, axis = 0), 3)}"</span>)
 <span class="f">print</span>(<span class="s">"test columns after scaling:  {round(mean(Xte, axis = 0), 3)}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>training column means: [-0.23, 0.011, 0]
-train columns after scaling: [0, 0, 0]
-test columns after scaling:  [0.428, 0.053, -0.046]</pre></div></div>
+</div>
 <p>The training columns come out at zero because that is what they were centred on. The test columns do not, and that is correct: they were scaled by numbers the model was allowed to know.</p>
 <p><strong>A pipeline does the same thing without you carrying the transform around.</strong> Every stage but the last is <code>(X) -&gt; X</code>; the last is <code>(X, y) -&gt; Model</code>. Stages are named by string, the same convention <code>pmap</code> uses.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">standardize_cols</span>(M) := (M - <span class="f">mean</span>(M)) ./ <span class="f">std</span>(M)
+<div class="example"><pre class="hl"><code><span class="f">standardize_cols</span>(M) := (M - <span class="f">mean</span>(M)) ./ <span class="f">std</span>(M)
 <span class="f">final</span>(A, b) := <span class="f">ridge_model</span>(A, b, <span class="n">0.1</span>)
 
 pipe = <span class="f">pipeline</span>(<span class="s">"standardize_cols"</span>, <span class="s">"final"</span>)
 fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 <span class="f">print</span>(<span class="s">"held-out R2: {round(fitted.score(split.X_test, split.y_test), 4)}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>held-out R2: 0.991</pre></div></div>
+</div>
 <p><code>.predict</code> and <code>.score</code> on the fitted pipeline replay <code>standardize_cols</code> before delegating, so the test set goes through exactly the transform the training set did.</p>
-<h2 id="s1213">More functions</h2>
+<h2 id="s1268">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>corrcoef</code></td><td><code>corrcoef(M)</code></td><td>Called on an <code>N</code>-row, <code>D</code>-column matrix or table <code>M</code>, returns the full <code>(D, D)</code> matrix of pairwise Pearson correlations between its columns. For two length-<code>N</code> vectors <code>x</code>/<code>y</code>, use <code>corr(x, y)</code> instead, which returns their correlation as a single number. <code>corr_heatmap</code> draws the same <code>corrcoef</code> numbers as a plot. Returns a <code>(D, D)</code> <code>Mat</code>, symmetric with ones down the diagonal.</td></tr>
@@ -2421,7 +2499,7 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 <tr><td><code>permutation_importance</code></td><td><code>permutation_importance(model, X, y, [n_repeats=])</code></td><td>Shuffles one column of an <code>N</code>-row, <code>D</code>-column <code>X</code> at a time and re-scores an already-fitted model Record <code>model</code> against the matching length-<code>N</code> target <code>y</code>, over <code>n_repeats</code> shuffles per column (integer). Returns a length-<code>D</code> vector of importance scores (drop in score caused by shuffling that column); works on any fitted model because it perturbs the input rather than reaching inside the model itself.</td></tr>
 </table></div>
 <p>The error and classification metrics, plus the model-selection helpers above them, all line up against the regression and classification data from earlier in this chapter:</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"corrcoef matrix:\n{round(corrcoef(X), 3)}"</span>)
+<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="s">"corrcoef matrix:\n{round(corrcoef(X), 3)}"</span>)
 
 m = <span class="f">ols_model</span>(X, y)
 yhat = m.<span class="f">predict</span>(X)
@@ -2446,19 +2524,7 @@ ab = <span class="f">ablation_study</span>(Xc, yc, <span class="a">cv_folds</spa
 <span class="f">print</span>(<span class="s">"astar_mrmr keeps:      {astar_mrmr(Xc, yc, 1)}"</span>)
 <span class="f">print</span>(<span class="s">"permutation_importance: {round(permutation_importance(m, X, y, n_repeats = 5), 4)}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>corrcoef matrix:
-[1, -0.119, 0.007; -0.119, 1, -0.036; 0.007, -0.036, 1]
-mae: 0.0847, mse: 0.011
-precision: 0.995
-recall:    0.995
-f1:        0.995
-k_fold: 4 folds, first fold trains on 90 rows
-cv_stability: 0.908 +/- 0.012
-ablation_study scores: [0.2401, 0.1301]
-rfe keeps:             [0]
-mutual_info_classif:   [0.2398, 0.1939]
-astar_mrmr keeps:      [0]
-permutation_importance: [1.5394, 0.3327, 0.0947]</pre></div></div>
+</div>
 <p><code>ablation_study</code>, <code>cv_stability</code> and <code>rfe</code> default to <code>kind = "classification"</code>, which is why this block scores them against <code>Xc</code>/<code>yc</code> rather than the regression <code>X</code>/<code>y</code> -- feeding a continuous target through a classifier's cross-validation silently scores nonsense.</p>
 <h4>Overloads: <code>ablation_study</code></h4>
 <h4>Case: classification (the default)</h4>
@@ -2526,7 +2592,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -939,7 +939,7 @@ logits" case.
 | Function | Signature | Description |
 |---|---|---|
 | `input` | `input(n)` | Starts the pipeline sugar: `n` (a positive integer) is the number of input features. Returns a `pipeline_input` Record tracking the running output width and an (initially empty) layer list, ready to be piped into `dense(...)` stages and finished with `compile(...)`. |
-| `dense_layer` | `dense_layer(in_dim, out_dim, [activation=])` | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string, `"relu"` or `"none"` (default `"none"`, a bare affine layer). Returns a layer-spec Record with no weights yet — `sequential` does the actual initialization. Piping several calls together (`dense_layer(2, 8, activation = "relu") \|> dense_layer(8, 1)`) accumulates them into a single list, ready for `sequential`. |
+| `dense_layer` | `dense_layer(in_dim, out_dim, [activation=])` | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string: `"none"` (default, a bare affine layer), `"relu"`, `"leaky_relu"` (negative-side slope `alpha=`, default `0.01`), `"gelu"` (tanh approximation), `"silu"`, `"tanh"` or `"sigmoid"` — He initialization is used for the relu family. `backend="pytorch"` / `engine="torch"` fits accept only `"relu"`/`"none"` and say so. Returns a layer-spec Record with no weights yet — `sequential` does the actual initialization. Piping several calls together (`dense_layer(2, 8, activation = "relu") \|> dense_layer(8, 1)`) accumulates them into a single list, ready for `sequential`. With `sequential(..., input=)`, `dense_layer(out_dim)` infers the input size. *(Added in v0.4.29)* |
 | `dropout_layer` | `dropout_layer(rate)` | Builds one unfitted dropout-layer spec for use inside a `sequential` stack: `rate` a number in `[0, 1)`, the fraction of activations to zero during training. Returns a layer-spec Record with no weights (dropout has none) — `sequential_forward` turns it into a `dropout(...)` call during training and a no-op passthrough during `.predict`. |
 | `sequential` | `sequential(layers, [seed=])` | Initializes a stack of layer specs (a list of `dense_layer`/`dropout_layer` Records, or a single one) into a trainable model: weights use He initialization (`sqrt(2/in_dim)`) on a layer whose activation is `"relu"`, Xavier-style (`sqrt(1/in_dim)`) otherwise, biases start at zero, and an optional integer `seed=` makes the draw reproducible. Returns an initialized, not-yet-fitted `kind="sequential"` Model with `.fit`/`.predict`. |
 | `mlp_classifier` | `mlp_classifier(in_dim, hidden_dims, n_classes, [seed=])` | Shortcut that builds a `dense_layer(..., activation="relu")` for every size in `hidden_dims` (a vector of positive integers, e.g. `[64, 32]`) followed by a final `dense_layer(..., activation="none")` down to `n_classes` (a positive integer) raw logits, then initializes them with `sequential` (optional integer `seed=`). Returns an initialized, not-yet-fitted `kind="sequential"` Model; pair `.fit(X, Y, loss = "cross_entropy")` (one-hot `Y`) with `softmax_rows`/`argmax` on `.predict`'s output yourself. |
@@ -981,6 +981,124 @@ fit (here `0.7699 -> 0.6288`). A label that is not an integer in
 `0 .. n_classes-1` is an error that names the range. *(Index vectors are
 accepted from v0.4.25; before that they trained against the wrong loss and
 stuck at `ln(n_classes)`.)*
+
+### Training options for `.fit` on a `sequential` model
+
+| Option | Meaning |
+|---|---|
+| `loss=` | `"mse"` (default), `"cross_entropy"` (raw logits; `Y` index vector or one-hot rows), `"huber"` (`delta=` switch point, default `1`; robust to outliers) or `"bce"` (binary cross-entropy on raw logits; `Y` is 0/1 with the shape of the output). |
+| `batch_size=` | Minibatches: one optimizer step per batch. Rows are reshuffled every epoch (`shuffle=false` keeps their order). `loss_history` still holds one entry per epoch, the mean over its batches. Not combinable with `lr_adaptive`/`lr_plateau`, which judge a whole-epoch loss. Without `batch_size=` the whole data set is one batch, exactly as before. |
+| `clip_grad=` | Largest allowed global gradient norm; a bigger gradient is scaled down to it (like PyTorch's `clip_grad_norm_`) before the optimizer sees it. |
+
+```qu
+X = [0.0, 0.0; 0.0, 1.0; 1.0, 0.0; 1.0, 1.0; 0.1, 0.3; 0.2, 0.8; 0.9, 0.2; 0.8, 0.7]
+Y = [0, 0, 1, 1, 0, 0, 1, 1]
+net = sequential((dense_layer(2, 8, activation = "gelu"), dense_layer(8, 2)), seed = 5)
+net = net.fit(X, Y, epochs = 40, loss = "cross_entropy", optimizer = adam(lr = 0.05),
+              batch_size = 4, clip_grad = 5)
+n = length(net.loss_history)
+print("gelu + minibatches + clipping: {n} epochs, loss {round(net.loss_history[0], 4)} -> {round(net.loss_history[n - 1], 4)}")
+
+xs = reshape([-2.0, -1.0, 0.0, 1.0, 2.0, 3.0], 6, 1)
+ys = [-2.0, -1.0, 0.0, 1.0, 2.0, 30.0]
+reg = sequential((dense_layer(1, 4, activation = "leaky_relu", alpha = 0.1), dense_layer(4, 1)), seed = 2)
+reg = reg.fit(xs, ys, epochs = 200, loss = "huber", delta = 1.0, optimizer = adam(lr = 0.02))
+m = length(reg.loss_history)
+print("huber on data with an outlier: loss {round(reg.loss_history[0], 4)} -> {round(reg.loss_history[m - 1], 4)}")
+
+lg = sequential((dense_layer(2, 1),), seed = 1)
+lg = lg.fit(X, Y, epochs = 100, loss = "bce", optimizer = adam(lr = 0.1))
+k = length(lg.loss_history)
+print("bce (binary, one logit): loss {round(lg.loss_history[0], 4)} -> {round(lg.loss_history[k - 1], 4)}")
+```
+
+Output (v0.4.28):
+
+```text
+gelu + minibatches + clipping: 40 epochs, loss 0.9936 -> 0.0009
+huber on data with an outlier: loss 5.4504 -> 1.6764
+bce (binary, one logit): loss 0.5937 -> 0.0623
+```
+
+## Image, sequence and token networks
+
+Give `sequential` the shape of one sample with `input=` and it accepts
+convolutional, recurrent and transformer layers. Every row of `X` is one
+sample, flattened: images as channel, height, width (`input = (1, 28, 28)`),
+sequences as time, features (`input = (steps, features)`), token ids as
+`input = length`. `.fit` and `.predict` work as for dense networks, including
+every optimizer, `batch_size=`, `clip_grad=` and the four losses.
+`dense_layer(units)` infers its input size and flattens what reaches it.
+These models train on the CPU with the native engine; `backend="pytorch"`,
+`engine="torch"` and `lr_adaptive` are not available for them.
+
+| Function | Signature | Description |
+|---|---|---|
+| `conv_layer` | `conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])` | 2-D convolution over an image sample; `padding` is `"same"` (default), `"valid"` or a number, `activation` defaults to `"relu"`. *(Added in v0.4.29)* |
+| `separable_conv_layer` | `separable_conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])` | Depthwise then 1x1 convolution (the Xception building block), same options as `conv_layer`. *(Added in v0.4.29)* |
+| `maxpool_layer` | `maxpool_layer([size=2], [stride=])` | Max pooling over an image sample; `stride` defaults to `size`. *(Added in v0.4.29)* |
+| `avgpool_layer` | `avgpool_layer([size=2], [stride=])` | Average pooling over an image sample; `stride` defaults to `size`. *(Added in v0.4.29)* |
+| `global_avg_pool_layer` | `global_avg_pool_layer()` | Mean over the pixels of each channel, or over the time steps of a sequence. *(Added in v0.4.29)* |
+| `batchnorm_layer` | `batchnorm_layer()` | Batch normalization per channel or feature, with running statistics used by `predict`. *(Added in v0.4.29)* |
+| `layernorm_layer` | `layernorm_layer()` | Layer normalization over the last dimension. *(Added in v0.4.29)* |
+| `residual_layer` | `residual_layer(layers, [activation=])` | Adds the block input to the output of `layers` (a 1x1 projection is added when the shape changes), then applies `activation`. *(Added in v0.4.29)* |
+| `rnn_layer` | `rnn_layer(hidden, [sequences=false])` | Elman recurrent layer with `tanh`; returns the last state, or every state with `sequences = true`. *(Added in v0.4.29)* |
+| `gru_layer` | `gru_layer(hidden, [sequences=false])` | Gated recurrent unit layer, same options as `rnn_layer`. *(Added in v0.4.29)* |
+| `lstm_layer` | `lstm_layer(hidden, [sequences=false])` | Long short-term memory layer (forget bias starts at 1), same options as `rnn_layer`. *(Added in v0.4.29)* |
+| `embedding_layer` | `embedding_layer(vocab, dim)` | Looks up a learned `dim`-vector for each token id `0 .. vocab-1`. *(Added in v0.4.29)* |
+| `positional_layer` | `positional_layer()` | Adds sinusoidal position encoding to a sequence. *(Added in v0.4.29)* |
+| `transformer_layer` | `transformer_layer([heads=2], [ff=], [causal=false])` | Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (`ff` defaults to four times the width); `causal = true` hides later steps. *(Added in v0.4.29)* |
+| `vgg_net` | `vgg_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling. *(Added in v0.4.29)* |
+| `resnet` | `resnet(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained ResNet-style classifier: three stages of residual blocks with batch normalization. *(Added in v0.4.29)* |
+| `xception_net` | `xception_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained Xception-style classifier: separable convolutions in residual blocks. *(Added in v0.4.29)* |
+
+The presets are small, CIFAR-scale versions built from the layers above, with
+no pretrained weights.
+
+```qu
+seed(1)
+# class 0: a bright left half, class 1: a bright top half (4x4 images, one channel)
+X = 0.1 * randn(40, 16)
+y = zeros(40)
+for i = 0 to 39
+    c = i mod 2
+    for k = 0 to 7
+        if c == 0
+            X[i, 4 * floor(k / 2) + (k mod 2)] += 1
+        else
+            X[i, k] += 1
+        end if
+    end for
+    y[i] = c
+end for
+net = sequential((conv_layer(4), maxpool_layer(2), dense_layer(2)), input = (1, 4, 4), seed = 3)
+net = net.fit(X, y, epochs = 20, batch_size = 8, loss = "cross_entropy", optimizer = adam(lr = 0.02))
+n = length(net.loss_history)
+print("CNN: loss {round(net.loss_history[0], 3)} -> {round(net.loss_history[n - 1], 3)}")
+
+seq = sequential((lstm_layer(6), dense_layer(1)), input = (5, 1), seed = 3)
+Xs = randn(32, 5)
+target = Xs[:, 0] + Xs[:, 4]
+seq = seq.fit(Xs, target, epochs = 150, optimizer = adam(lr = 0.03))
+n = length(seq.loss_history)
+print("LSTM regression: mse {round(seq.loss_history[0], 3)} -> {round(seq.loss_history[n - 1], 3)}")
+
+block = residual_layer((conv_layer(4), batchnorm_layer(), conv_layer(4, activation = "none")), activation = "relu")
+res = sequential((conv_layer(4), block, global_avg_pool_layer(), dense_layer(2)), input = (1, 4, 4), seed = 3)
+res = res.fit(X, y, epochs = 15, batch_size = 8, loss = "cross_entropy", optimizer = adam(lr = 0.02))
+n = length(res.loss_history)
+print("residual block: loss {round(res.loss_history[0], 3)} -> {round(res.loss_history[n - 1], 3)}")
+```
+
+Output (v0.4.29):
+
+```text
+CNN: loss 0.534 -> 0
+LSTM regression: mse 2.409 -> 0.001
+residual block: loss 0.559 -> 0
+```
+
+`example_codes/deep_learning_zoo.qu` runs every architecture on held-out data.
 
 ## Ready-made architectures
 

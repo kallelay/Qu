@@ -99,7 +99,7 @@ pub const OPERATORS: &[&str] = &[
     // 3-char
     ".*=", "./=",
     // 2-char
-    ":=", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", ".=", "^=", "=>",
+    ":=", "==", "!=", "<=", ">=", "<<", ">>", "||", "&&", "+=", "-=", "*=", "/=", ".=", "^=", "=>",
     ".*", "./", ".\\", ".^", "|>", "->", "**", ".'", "??",
     // 1-char
     "+", "-", "*", "/", "\\", "^", "=", "<", ">", "|", "&",
@@ -235,6 +235,11 @@ fn is_ident_continue(c: char) -> bool {
     c == '_' || c.is_alphanumeric()
 }
 
+/// `end do` closes a block: the `do` there does not continue onto the next line.
+fn ends_in_end_do(out: &[Token]) -> bool {
+    matches!(out, [.., a, b] if a.tok == Tok::Keyword("end") && b.tok == Tok::Keyword("do"))
+}
+
 /// Should a newline be suppressed (treated as continuation) given the last
 /// significant token emitted?
 fn suppress_newline_after(t: &Tok) -> bool {
@@ -244,6 +249,7 @@ fn suppress_newline_after(t: &Tok) -> bool {
             "+" | "-" | "*" | "/" | "\\" | "^" | "=" | "<" | ">" | "|" | "&"
                 | ":=" | "==" | "!=" | "<=" | ">=" | "+=" | "-=" | "*=" | "/=" | ".=" | "^=" | "=>"
                 | ".*" | "./" | ".\\" | ".^" | ".*=" | "./=" | "|>" | "->" | "**" | "..." | "," | "(" | "[" | "{" | ":"
+                | "||" | "&&" | "<<" | ">>"
         ),
         Tok::Keyword(k) => matches!(
             *k, "and" | "or" | "not" | "to" | "step" | "in" | "as" | "by" | "then" | "do"
@@ -295,7 +301,9 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
             let suppress = last_significant
                 .as_ref()
                 .map(suppress_newline_after)
-                .unwrap_or(true); // suppress leading blank lines
+                .unwrap_or(true) // suppress leading blank lines
+                && !ends_in_end_do(&out)
+                || ends_in_infix_xor(&out);
             if !suppress {
                 out.push(Token {
                     tok: Tok::Newline,
@@ -471,6 +479,19 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
         span: lx.span(lx.byte_pos(), lx.line, lx.col),
     });
     (out, errors)
+}
+
+/// `a xor` at the end of a line continues, like `a or`. `xor` is a plain
+/// name elsewhere (`f = xor` ends its line), so it counts only when an
+/// operand stands before it.
+fn ends_in_infix_xor(out: &[Token]) -> bool {
+    match out {
+        [.., before, last] => {
+            matches!(&last.tok, Tok::Ident(w) if w == "xor")
+                && (ends_expr(Some(&before.tok)) || matches!(before.tok, Tok::Keyword("true" | "false")))
+        }
+        _ => false,
+    }
 }
 
 /// Does the last token end an expression (so a following `'` is transpose)?

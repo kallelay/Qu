@@ -1,10 +1,12 @@
-# qu_events.qu — react to values instead of polling them (v0.4.27).
+# qu_events.qu — react to values instead of polling them (v0.4.27, v0.4.28).
 #
 # Exercises:
 #   on change(x) do v     run when x gets a different value
 #   on <condition>        run when the condition turns true
 #   reentry="ignore"      let a handler correct the value it watches
-#   name=h                a handle for pause(h) / start(h) / remove(h)
+#   as h  (or name=h)     a handle for pause(h) / start(h) / remove(h)
+#   once, repeat=n        fire that many times in total
+#   rearm(h)              one more firing of a used-up handler
 #   run_for(..., realtime=true)   follow the wall clock and measure it
 
 setpoint = 20
@@ -47,6 +49,34 @@ on change(duty), reentry = "ignore" do
 end
 duty = 1.7
 print("duty clamped to {duty}")
+
+# --- once, repeat= and rearm ---------------------------------------------
+level = 0
+on level > 5 once as trip do
+    print("tripped at {level}")
+end
+level = 6                   # fires
+level = 0
+level = 7                   # silent: used up
+print(trip)
+rearm(trip)                 # one more, at the next false to true
+level = 0
+level = 8                   # fires
+
+count = 0
+on change(count), repeat = 2 do c
+    print("first changes: {c}")
+end on
+count = 1
+count = 2
+count = 3                   # silent
+
+heartbeat = timer(0.1)
+start(heartbeat)
+on elapsed(heartbeat) once do
+    print("warmed up")
+end do
+run_for(0.3)                # three ticks, one firing; later runs: none
 
 # --- a small control loop, driven by a timer ----------------------------
 temperature = 20

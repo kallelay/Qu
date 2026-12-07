@@ -10,6 +10,52 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.29]
+
+Image, sequence and token networks in `sequential`.
+
+### Added
+
+- **`sequential(layers, input=shape)`** accepts convolutional, recurrent and transformer layers, trained with the same `.fit` options as dense networks. Layers: `conv_layer`, `separable_conv_layer`, `maxpool_layer`, `avgpool_layer`, `global_avg_pool_layer`, `batchnorm_layer`, `layernorm_layer`, `residual_layer`, `rnn_layer`, `gru_layer`, `lstm_layer`, `embedding_layer`, `positional_layer`, `transformer_layer` (with `causal=`), and `dense_layer(units)`. Every backward pass is checked against finite differences. CPU only. (*Added in v0.4.29*)
+- **`vgg_net`, `resnet`, `xception_net`**: small untrained image classifiers built from those layers (no pretrained weights). (*Added in v0.4.29*)
+- **`example_codes/deep_learning_zoo.qu`**: CNN, VGG-, ResNet-, Xception-style, RNN, GRU, LSTM, transformer and a regression, each scored on held-out data.
+
+## [0.4.28]
+
+Bit operators, `and`/`or`/`not` that work element by element on arrays, neural-network training options for `sequential` models (`mlp_classifier` included), and event handlers that fire a set number of times.
+
+### Added
+
+- **`once` and `repeat=n`** on every `on` form (`on elapsed(t) once`, `on change(x), repeat=3`): the handler fires that many times in total, across `run_for` calls too. Without them it fires every time, as before. `on elapsedOnce(t)` is unchanged: once in each `run_for`. (*Added in v0.4.28*)
+- **`as h`** after the event, the same as `name=h`; `on elapsed(t)` and `on elapsedOnce(t)` take a handle too. **`rearm(h)`** allows one more firing of a used-up handler. **`end on`** and **`end do`** close a handler. (*Added in v0.4.28*)
+
+- **More `dense_layer` activations**: `"leaky_relu"` (with `alpha=`, default 0.01), `"gelu"` (tanh approximation), `"silu"`, `"tanh"`, `"sigmoid"`, beside `"relu"`/`"none"`. They are composed from operations autodiff already knows, and their forward values and gradients are tested against closed forms. `backend="pytorch"` and `engine="torch"` fits reject them with a clear error rather than ignoring them. (*Added in v0.4.28*)
+- **`loss="huber"` (with `delta=`) and `loss="bce"`** (binary cross-entropy on raw logits) for `.fit` and `compile`; a plain label vector works for both. (*Added in v0.4.28*)
+- **`batch_size=` and `shuffle=`** for `.fit`: minibatch training, one optimizer step per batch, reshuffled every epoch; `loss_history` keeps one entry per epoch. Without `batch_size=` nothing changes. (*Added in v0.4.28*)
+- **`clip_grad=`** for `.fit`: global gradient-norm clipping. (*Added in v0.4.28*)
+
+### Fixed
+
+- **`restart(h)` on a removed `on` handler** did nothing; it is now an error, like `start(h)`. A removed plain timer can still be restarted. (*Fixed in v0.4.28*)
+- **`and`, `or` and `not` on arrays answered one `true`/`false`**: `[true,false] or [false,false]` was `true`, and `s[a or b]` then picked sample 1. They now work element by element with the shape, broadcasting and length rules of `>`; single values still short-circuit. (*Fixed in v0.4.28*)
+- **`s[[true,false,false]]` selected `[20,10,10]`** (elements 1, 0, 0). A literal made only of booleans (values, comparisons or names holding them) is now a mask and selects `[10]`. (*Fixed in v0.4.28*)
+
+### Changed (may break scripts)
+
+- **`not x` on an array is an array.** `if not (x > 0)` now asks "is any element not positive", where it asked "is none positive": write `if not any(x > 0)` for that. `not []` is empty (so false in `if`): test emptiness with `len(x) == 0`. (*Changed in v0.4.28*)
+- **`a and b` / `a or b` with an array is no longer a `bool`**, and `if` on the result asks whether any element is true. Two arrays of different length are an error. (*Changed in v0.4.28*)
+- **A matrix as a condition is an error.** `if`, `elseif`, `while`, `until`, `wait until`, `select case` guards and `c ? a : b` on a matrix with more than one element ask for `any(...)` or `all(...)`; they used to take any non-empty matrix as true. Vectors and 1x1 matrices behave as before. (*Changed in v0.4.28*)
+- **Boolean literals are masks.** `[true,false]` prints `[T, F]`, has type `mask` and is written to JSON/XML as true/false (CSV still writes 1/0); its elements, `for` items and `first`/`last` are `true`/`false`; `if [false,false]` is now false. Arithmetic, `sum`, `mean`, `==` and filters still read it as 1/0. Mixed `[true, 2]` and 2-D literals stay numbers. `[x > 0, y > 0]` now joins into one mask, and `[x > 0, 5]` into numbers (both were lists). (*Changed in v0.4.28*)
+- **`once` and `as h` in an `on` header are modifiers.** `on change(x) once` without `do` named the new value `once`; `on <condition> as name` was a cast in the condition. Both now count or name the handler, and `once`/`as h` written after `do` is a parse error. (*Changed in v0.4.28*)
+- **`bitshift` reports overflow** like `<<`, instead of wrapping; non-whole values are errors. (*Changed in v0.4.28*)
+- **`xor(a, b)` on whole numbers is the bit XOR** (`xor(6, 3)` is `5`, was `false`; `xor(1, 0)` is `1`, was `true`), matching the new operator. `xor`, `nand` and `nor` work element by element on arrays. (*Changed in v0.4.28*)
+
+### Added
+
+- **`|`, `&`, `xor`, `<<`, `>>`**: bit operators on whole numbers and number arrays; logical on booleans and masks. Non-whole numbers, `nan`, negative shift counts, results past 2^53 and true/false mixed with a single number are errors. (*Added in v0.4.28*)
+- **`&&` and `||`**: `and`/`or` for single values only; an array is an error. (*Added in v0.4.28*)
+- Precedence: `<<` `>>`, then `&`, then `|` bind tighter than comparisons, so `x & 1 == 0` means `(x & 1) == 0`; `and`, `xor`, `or` bind looser. `a > 1 & b < 3` is a parse error asking for parentheses. (*Added in v0.4.28*)
+
 ## [0.4.27]
 
 React to a value instead of polling it, and run timers against the wall clock with the lateness measured.

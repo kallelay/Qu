@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1415 builtins, 1338 described.** The rest are
+**1416 builtins, 1339 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -50,7 +50,7 @@ program, and a misspelled call suggests the nearest match.
 | [`algorigram`](../fn/algorigram.html) | Renders a flowchart of the named function's control flow: `if`/`else` as a decision diamond with `yes`/`no` branches that rejoin, `while`/`for`/`do...loop` as a decision with a routed.. | [Plotting](plotting.md) |
 | [`all`](../fn/all.html) | With ONE argument, `any(mask)` / `all(mask)` take a boolean mask or numeric `Vec`/`Mat` and return whether any / every element is true (non-zero) — `any(x > 3)`; an empty mask is `false`.. | [Collections & strings](collections-strings.md) |
 | [`allpass`](../fn/allpass.html) | Returns a `Model` (kind `"filter"`, field `sos`, one section) | [Signal processing](signal-processing.md) |
-| [`and`](../fn/and.html) | Returns a `bool`. Both short-circuit: the right side is not evaluated when the left already decides the answer, so `i < len(xs) and xs[i] > 0` is a safe guard | [Collections & strings](collections-strings.md) |
+| [`and`](../fn/and.html) | Single values are read by truthiness and give a `bool`; they short-circuit: the right side is not evaluated when the left already decides the answer, so `i < len(xs) and xs[i] > 0` is a.. | [Collections & strings](collections-strings.md) |
 | [`angle`](../fn/angle.html) | Complex argument — the angle from the positive real axis, in radians (`atan2(im, re)`) — on a `Complex`/`CVec`/`CMat`; on a signed real scalar or real `Vec`/`Mat` it degrades to `0` for a.. | [Core maths](core-math.md) |
 | [`animate`](../fn/animate.html) | Calls function `"fn"` (string) once per frame index from `0` to `frames - 1` (integer) and writes the sequence to `path` (string) as one animated SVG, no JavaScript | [Plotting](plotting.md) |
 | [`annotate`](../fn/annotate.html) | Same as `text` — label `text` (string) at `(x, y)` (numbers, data units) — but also draws a marker dot at that point | [Plotting](plotting.md) |
@@ -292,7 +292,7 @@ program, and a misspelled call suggests the nearest match.
 | [`delta_e`](../fn/delta_e.html) | Compares colours `a` and `b` (each any accepted colour string) in CIE76 Lab space and returns a single number: the perceptual distance | [Plotting](plotting.md) |
 | [`denoise`](../fn/denoise.html) | One of four named filters, with the output the building block gives (a `Signal` stays a `Signal`): `"savgol"` (the default) is `savgol(x, window, order)` with `window=11`, `order=3`;.. | [Signal processing](signal-processing.md) |
 | [`dense`](../fn/dense.html) | One fully-connected layer on an `N`-row, `D`-column input matrix `x`, a `(D, H)` weight matrix `w`, and a length-`H` bias vector `b`: computes `x * w + b`, broadcasting `b` over every row | [Statistics & ML](statistics-ml.md) |
-| [`dense_layer`](../fn/dense_layer.html) | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string, `"relu"` or `"none"` (default `"none"`, a bare.. | [Statistics & ML](statistics-ml.md) |
+| [`dense_layer`](../fn/dense_layer.html) | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string: `"none"` (default, a bare affine layer), `"relu"`,.. | [Statistics & ML](statistics-ml.md) |
 | [`describe`](../fn/describe.html) | Pandas-style `describe()`: returns a `Table` with one row per summary statistic (`count`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`) and one column per NUMERIC column of `df` (text.. | [Collections & strings](collections-strings.md) |
 | [`det`](../fn/det.html) | Determinant of a square `Mat` or `CMat`, via LU decomposition | [Core maths](core-math.md) |
 | [`detect_saturation`](../fn/detect_saturation.html) | Has `x` hit the rails of an `adc_bits`-bit converter: the clipping question for a converter whose range is *known* rather than inferred, so no flat run is required and a single sample.. | [Signal processing](signal-processing.md) |
@@ -832,7 +832,7 @@ program, and a misspelled call suggests the nearest match.
 | [`n_permutations`](../fn/n_permutations.html) | Number of ordered selections `n! / (n-k)!` for non-negative integers, exact; `k` defaults to `n` | [Core maths](core-math.md) |
 | [`nadam`](../fn/nadam.html) | The Adam family of per-parameter adaptive-learning-rate optimizers, given `params` (a Tensor to optimize) and a learning rate `lr` (a number, default 0.001) | [Statistics & ML](statistics-ml.md) |
 | [`naive_bayes_model`](../fn/naive_bayes_model.html) | Gaussian naive Bayes classifier on an `N`-row, `D`-column `X` and a length-`N` categorical/integer target `y`, scored in log space so a product of small per-feature densities cannot.. | [Statistics & ML](statistics-ml.md) |
-| [`nand`](../fn/nand.html) | Returns a `bool`: logical NAND | [Collections & strings](collections-strings.md) |
+| [`nand`](../fn/nand.html) | `not (a and b)`: a `bool` for single values read by truthiness, element by element on arrays | [Collections & strings](collections-strings.md) |
 | [`native_call`](../fn/native_call.html) | Calls the C function `name` in a `load_library` handle, with its C `signature` stated as a string, because a library does not record its argument types | [File I/O](file-io.md) |
 | [`nbincdf`](../fn/nbincdf.html) | Cumulative negative binomial distribution `P(X <= k)`, a step function of `floor(k)` | [Statistics & ML](statistics-ml.md) |
 | [`nbinfit`](../fn/nbinfit.html) | Maximum-likelihood fit: a result with the named parameters `r`, `p`, plus `.params` (the same as a vector), `.n` and `.loglik` (the log-likelihood at the estimate) | [Statistics & ML](statistics-ml.md) |
@@ -848,7 +848,7 @@ program, and a misspelled call suggests the nearest match.
 | [`nmf`](../fn/nmf.html) | Non-negative matrix factorization `X ≈ W H` of an `N`-row, `D`-column non-negative matrix `X`, by Lee & Seung's multiplicative updates on the Frobenius objective (a negative or non-finite.. | [Statistics & ML](statistics-ml.md) |
 | [`nnls`](../fn/nnls.html) | Non-negative least squares by Lawson-Hanson, for when a negative coefficient would be physically meaningless — a concentration, a mass, a relaxation strength | [Core maths](core-math.md) |
 | [`nnz`](../fn/nnz.html) | Number of nonzero elements of a scalar, `Vec`, `Mat` or `mask`: `nnz([0, 1, nan, 0, 2])` is `3` (`NaN` is nonzero, as in MATLAB) | [Core maths](core-math.md) |
-| [`nor`](../fn/nor.html) | Returns a `bool`: logical NOR | [Collections & strings](collections-strings.md) |
+| [`nor`](../fn/nor.html) | `not (a or b)`: a `bool` for single values read by truthiness, element by element on arrays | [Collections & strings](collections-strings.md) |
 | [`norm`](../fn/norm.html) | Euclidean (L2) norm; for a matrix this is the Frobenius norm (every element treated as one long vector), not a matrix operator norm | [Core maths](core-math.md) |
 | [`normal`](../fn/normal.html) | Draws from a Gaussian. `mu` (number) is the mean; `sigma` (number) is the standard deviation; `rows` and `cols` (numbers, optional) give the shape of the draw, one number for a vector and.. | [Statistics & ML](statistics-ml.md) |
 | [`normalize`](../fn/normalize.html) | Min-max scaling of `X` (a vector, an `N`-row/`D`-column matrix scaled column-wise, or a table scaled per numeric column) to `[0, 1]`: `(x - min) / (max - min)` | [Statistics & ML](statistics-ml.md) |
@@ -877,7 +877,7 @@ program, and a misspelled call suggests the nearest match.
 | [`ones`](../fn/ones.html) | A vector or matrix of ones, with the same one-argument-vs-two-argument shape rules as `zeros` above | [Core maths](core-math.md) |
 | [`ones_like`](../fn/ones_like.html) | A vector or matrix of the same shape as `x` (a `Vec` or `Mat`), filled with one or zero respectively — the shape is read directly from `x`, so it cannot fall out of step with it | [Core maths](core-math.md) |
 | [`optimizer_step`](../fn/optimizer_step.html) | One optimizer update, for when you are writing the training loop yourself instead of calling `train_loop`: `opt` an optimizer Record (from `sgd`/`adam`/etc.), `grads` the gradient value.. | [Statistics & ML](statistics-ml.md) |
-| [`or`](../fn/or.html) | Returns a `bool`. Both short-circuit: the right side is not evaluated when the left already decides the answer, so `i < len(xs) and xs[i] > 0` is a safe guard | [Collections & strings](collections-strings.md) |
+| [`or`](../fn/or.html) | Single values are read by truthiness and give a `bool`; they short-circuit: the right side is not evaluated when the left already decides the answer, so `i < len(xs) and xs[i] > 0` is a.. | [Collections & strings](collections-strings.md) |
 | [`ord`](../fn/ord.html) | Returns a one-character `Str` from `chr`, and a `number` — the code point — from `ord` | [Collections & strings](collections-strings.md) |
 | [`orth`](../fn/orth.html) | Orthonormal basis of the range (column space) of a real `Mat` `A`: an `m×rank` `Mat` from the left singular vectors, same rank tolerance as `null`; a zero matrix gives an `m×0` `Mat` | [Core maths](core-math.md) |
 | [`otsu`](../fn/otsu.html) | Compute-and-apply convenience: `otsu_threshold` followed immediately by `threshold` in one call | [Images](images.md) |
@@ -1060,6 +1060,7 @@ program, and a misspelled call suggests the nearest match.
 | [`read_values`](../fn/read_values.html) | Reads `n` (number, count) typed values from an already-open handle | [File I/O](file-io.md) |
 | [`read_version`](../fn/read_version.html) | The content of one saved version of `path` as a `Str` | [File I/O](file-io.md) |
 | [`real`](../fn/real.html) | Real component of a `Complex`/`CVec`/`CMat` (identity — `x` passed through unchanged — when `x` is already real) | [Core maths](core-math.md) |
+| [`rearm`](../fn/rearm.html) | Allows one more firing of a used-up handler and returns `true`; returns `false`, adding nothing, if a firing was still left | [REPL & diagnostics](repl-diagnostics.md) |
 | [`recall`](../fn/recall.html) | Classification metrics on a length-`N` vector of true labels `actual` and a length-`N` vector of predicted labels `predicted`, each returning a single number macro-averaged over every class.. | [Statistics & ML](statistics-ml.md) |
 | [`rect`](../fn/rect.html) | Draws an axis-aligned rectangle | [Plotting](plotting.md) |
 | [`rectangle`](../fn/rectangle.html) | Draws an axis-aligned rectangle | [Plotting](plotting.md) |
@@ -1452,7 +1453,7 @@ program, and a misspelled call suggests the nearest match.
 | [`xml2csv`](../fn/xml2csv.html) | `str` (string, XML text) is converted to CSV text: exactly `csvify(parse_xml(str))`. Returns a string | [File I/O](file-io.md) |
 | [`xml2json`](../fn/xml2json.html) | Like `csv2json`, this produces the same plain array-of-row-objects shape, not `jsonify(parse_xml(str))`'s type-tagged envelope | [File I/O](file-io.md) |
 | [`xmlify`](../fn/xmlify.html) | Converts any `value` (any `Value`) to an XML string — see "The `Value`<->XML mapping" below | [File I/O](file-io.md) |
-| [`xor`](../fn/xor.html) | Returns a `bool`: logical XOR, non-short-circuit like `and`/`or` | [Collections & strings](collections-strings.md) |
+| [`xor`](../fn/xor.html) | The function spelling of `a xor b` | [Collections & strings](collections-strings.md) |
 | [`xscale`](../fn/xscale.html) | Sets that axis's scale from a string, `"linear"` or `"log"` | [Plotting](plotting.md) |
 | [`xspan`](../fn/xspan.html) | Draws a translucent vertical band covering `x` in `[x0, x1]` (numbers, data units) across the panel's full height | [Plotting](plotting.md) |
 | [`xticklabels`](../fn/xticklabels.html) | Sets categorical x tick labels from the given strings (variadic positional arguments); without an `xticks(...)` call, spread evenly across the current x-extent | [Plotting](plotting.md) |

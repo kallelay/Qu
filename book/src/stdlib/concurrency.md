@@ -501,13 +501,23 @@ temperature = 80        # prints "now 80"; the condition is still true
 | `on change(x) [do] [v] ... end` | `x` gets a different value. `x` may be a variable, a field (`r.a`) or an element (`v[2]`). The optional `v`, on the same line, is the new value. |
 | `on <condition> [do] ... end` | the condition goes from false to true. One that is already true at registration does not fire. |
 
-Options follow the trigger, comma separated:
+`on elapsed(t)` and `on elapsedOnce(t)` are the timer forms: they fire inside
+`run_for`, while the timer `t` is running.
 
-| Option | Meaning |
+After the trigger, before `do`, come `once` and `as h`, and comma separated
+options:
+
+| Word or option | Meaning |
 |---|---|
-| `name=h` | Puts a handle in `h`. `pause(h)` (or `stop(h)`) disables the handler, `start(h)` enables it again, `remove(h)` deletes it for good: the calls timers use. Registering again with the same handle replaces the old handler. |
+| `once` | Fire one time in total. *Added in v0.4.28.* |
+| `repeat=n` | Fire `n` times in total; `n` is a whole number, 1 or more. Not together with `once`. *Added in v0.4.28.* |
+| `as h` | The same as `name=h`; give one of the two. *Added in v0.4.28.* |
+| `name=h` | Puts a handle in `h`. `pause(h)` (or `stop(h)`) disables the handler, `start(h)` enables it again, `remove(h)` deletes it for good: the calls timers use. Registering again with the same handle replaces the old handler. *On the `elapsed` forms since v0.4.28.* |
 | `reentry="ignore"` | Lets the handler write what it watches (clamping, for instance) without being run again for that write. The default, `"error"`, stops with an error instead of recursing. |
-| `now=true` | Also run once at registration (a condition: only if already true). |
+| `now=true` | Also run once at registration (a condition: only if already true). It counts as one of the firings. |
+
+`reentry=` and `now=` apply to `on change` and `on <condition>` only. Close a
+handler with `end`, `end on` or `end do` (the last two since v0.4.28).
 
 ```qu
 duty = 0.5
@@ -518,6 +528,65 @@ on change(duty), reentry="ignore" do
 end
 duty = 1.7              # duty is 1 afterwards
 ```
+
+### Counting firings: `once`, `repeat=`, `rearm`
+
+*Added in v0.4.28.* Without `once` or `repeat=` a handler fires every time.
+
+```qu
+level = 0
+on level > 5 once as alarm do
+    print("alarm at {level}")
+end
+
+level = 6               # prints "alarm at 6"
+level = 0
+level = 7               # nothing: used up
+print(alarm)            # handler(on level > 5, used up)
+rearm(alarm)            # one more firing, at the next false to true
+level = 8               # nothing: it was already true
+level = 0
+level = 9               # prints "alarm at 9"
+```
+
+`rearm(h)` gives a used-up handler one more firing, from outside or from its
+own body:
+
+| `rearm(h)` on | Result |
+|---|---|
+| a used-up handler | one more firing; returns `true` |
+| a counted handler with firings left | nothing is added; returns `false` |
+| a handler without `once`/`repeat=` | error: it already fires every time |
+| a removed or replaced handler, or something that is not a handler | error |
+
+`start(h)` and `restart(h)` do not change the count: only `rearm` does. Events
+that happen while a handler is disabled are not counted. A used-up handler
+cannot recurse, so a `once` handler may write what it watches without
+`reentry=`. `restart(h)` on a removed handler is an error since v0.4.28 (it
+used to do nothing).
+
+On a timer the count is for the handler, across every `run_for`. That is the
+difference from `on elapsedOnce(t)`, which fires once in **each** `run_for`
+(and so takes no `once`, `repeat=` or `rearm`).
+
+```qu
+t = timer(1)
+start(t)
+on elapsed(t) once do
+    print("warmed up")
+end
+on elapsedOnce(t) do
+    print("run started")
+end
+run_for(3)              # prints both
+run_for(3)              # prints "run started" only
+```
+
+A used-up timer handler stays registered, so `run_for` still runs its full
+duration, reporting 0 firings if nothing else is live. With
+`overrun="skip"`, a handler with one firing left is never dropped. Calling
+`rearm` on a timer handler after the last `run_for` is reported at the end of
+a script, like a timer that was never run.
 
 Rules:
 

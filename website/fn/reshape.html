@@ -107,6 +107,29 @@ g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">25
 <span class="k">end</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/stdlib-overview.html">stdlib-overview</a></p>
+<div class="example hasout"><pre class="hl"><code>X = [<span class="n">0.0</span>, <span class="n">0.0</span>; <span class="n">0.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">0.0</span>; <span class="n">1.0</span>, <span class="n">1.0</span>; <span class="n">0.1</span>, <span class="n">0.3</span>; <span class="n">0.2</span>, <span class="n">0.8</span>; <span class="n">0.9</span>, <span class="n">0.2</span>; <span class="n">0.8</span>, <span class="n">0.7</span>]
+Y = [<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]
+net = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">8</span>, <span class="a">activation</span> = <span class="s">"gelu"</span>), <span class="f">dense_layer</span>(<span class="n">8</span>, <span class="n">2</span>)), <span class="a">seed</span> = <span class="n">5</span>)
+net = net.<span class="f">fit</span>(X, Y, <span class="a">epochs</span> = <span class="n">40</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.05</span>),
+              <span class="a">batch_size</span> = <span class="n">4</span>, <span class="a">clip_grad</span> = <span class="n">5</span>)
+n = <span class="f">length</span>(net.loss_history)
+<span class="f">print</span>(<span class="s">"gelu + minibatches + clipping: {n} epochs, loss {round(net.loss_history[0], 4)} -&gt; {round(net.loss_history[n - 1], 4)}"</span>)
+
+xs = <span class="f">reshape</span>([-<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">3.0</span>], <span class="n">6</span>, <span class="n">1</span>)
+ys = [-<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">30.0</span>]
+reg = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">1</span>, <span class="n">4</span>, <span class="a">activation</span> = <span class="s">"leaky_relu"</span>, <span class="a">alpha</span> = <span class="n">0.1</span>), <span class="f">dense_layer</span>(<span class="n">4</span>, <span class="n">1</span>)), <span class="a">seed</span> = <span class="n">2</span>)
+reg = reg.<span class="f">fit</span>(xs, ys, <span class="a">epochs</span> = <span class="n">200</span>, <span class="a">loss</span> = <span class="s">"huber"</span>, <span class="a">delta</span> = <span class="n">1.0</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
+m = <span class="f">length</span>(reg.loss_history)
+<span class="f">print</span>(<span class="s">"huber on data with an outlier: loss {round(reg.loss_history[0], 4)} -&gt; {round(reg.loss_history[m - 1], 4)}"</span>)
+
+lg = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">1</span>),), <span class="a">seed</span> = <span class="n">1</span>)
+lg = lg.<span class="f">fit</span>(X, Y, <span class="a">epochs</span> = <span class="n">100</span>, <span class="a">loss</span> = <span class="s">"bce"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.1</span>))
+k = <span class="f">length</span>(lg.loss_history)
+<span class="f">print</span>(<span class="s">"bce (binary, one logit): loss {round(lg.loss_history[0], 4)} -&gt; {round(lg.loss_history[k - 1], 4)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>gelu + minibatches + clipping: 40 epochs, loss 0.9936 -&gt; 0.0009
+huber on data with an outlier: loss 5.4504 -&gt; 1.6764
+bce (binary, one logit): loss 0.5937 -&gt; 0.0623</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>n_per_class = <span class="n">60</span>
 c0x = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">1</span>)
 c0y = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">2</span>)
@@ -176,6 +199,29 @@ g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">25
 <span class="k">end</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/stdlib-overview.html">stdlib-overview</a></p>
+<div class="example hasout"><pre class="hl"><code>X = [<span class="n">0.0</span>, <span class="n">0.0</span>; <span class="n">0.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">0.0</span>; <span class="n">1.0</span>, <span class="n">1.0</span>; <span class="n">0.1</span>, <span class="n">0.3</span>; <span class="n">0.2</span>, <span class="n">0.8</span>; <span class="n">0.9</span>, <span class="n">0.2</span>; <span class="n">0.8</span>, <span class="n">0.7</span>]
+Y = [<span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>]
+net = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">8</span>, <span class="a">activation</span> = <span class="s">"gelu"</span>), <span class="f">dense_layer</span>(<span class="n">8</span>, <span class="n">2</span>)), <span class="a">seed</span> = <span class="n">5</span>)
+net = net.<span class="f">fit</span>(X, Y, <span class="a">epochs</span> = <span class="n">40</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.05</span>),
+              <span class="a">batch_size</span> = <span class="n">4</span>, <span class="a">clip_grad</span> = <span class="n">5</span>)
+n = <span class="f">length</span>(net.loss_history)
+<span class="f">print</span>(<span class="s">"gelu + minibatches + clipping: {n} epochs, loss {round(net.loss_history[0], 4)} -&gt; {round(net.loss_history[n - 1], 4)}"</span>)
+
+xs = <span class="f">reshape</span>([-<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">3.0</span>], <span class="n">6</span>, <span class="n">1</span>)
+ys = [-<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">30.0</span>]
+reg = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">1</span>, <span class="n">4</span>, <span class="a">activation</span> = <span class="s">"leaky_relu"</span>, <span class="a">alpha</span> = <span class="n">0.1</span>), <span class="f">dense_layer</span>(<span class="n">4</span>, <span class="n">1</span>)), <span class="a">seed</span> = <span class="n">2</span>)
+reg = reg.<span class="f">fit</span>(xs, ys, <span class="a">epochs</span> = <span class="n">200</span>, <span class="a">loss</span> = <span class="s">"huber"</span>, <span class="a">delta</span> = <span class="n">1.0</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
+m = <span class="f">length</span>(reg.loss_history)
+<span class="f">print</span>(<span class="s">"huber on data with an outlier: loss {round(reg.loss_history[0], 4)} -&gt; {round(reg.loss_history[m - 1], 4)}"</span>)
+
+lg = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">1</span>),), <span class="a">seed</span> = <span class="n">1</span>)
+lg = lg.<span class="f">fit</span>(X, Y, <span class="a">epochs</span> = <span class="n">100</span>, <span class="a">loss</span> = <span class="s">"bce"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.1</span>))
+k = <span class="f">length</span>(lg.loss_history)
+<span class="f">print</span>(<span class="s">"bce (binary, one logit): loss {round(lg.loss_history[0], 4)} -&gt; {round(lg.loss_history[k - 1], 4)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>gelu + minibatches + clipping: 40 epochs, loss 0.9936 -&gt; 0.0009
+huber on data with an outlier: loss 5.4504 -&gt; 1.6764
+bce (binary, one logit): loss 0.5937 -&gt; 0.0623</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>n_per_class = <span class="n">60</span>
 c0x = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">1</span>)
 c0y = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">2</span>)
@@ -237,7 +283,7 @@ training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../d
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

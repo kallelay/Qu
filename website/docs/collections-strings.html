@@ -418,17 +418,17 @@ html = <span class="f">md2html</span>(md)
 
 Some **bold** text.</pre></div></div>
 <h2 id="s25">Bitwise &amp; Number-Base Conversion</h2>
-<p><code>Value</code> has no separate integer type — everything is <code>f64</code> — so all of these read each argument as an integer via a strict integer check (rejecting non-integral input rather than silently truncating it), do the operation as <code>i64</code>, and hand back a <code>Num</code>. These are deliberately plain builtins, not <code>&amp;</code>/<code>|</code>-family operators: <code>and</code>/<code>or</code> already mean logical and/or in Qu, so <code>|</code>/<code>&amp;</code> are a clear parse error pointing here instead.</p>
+<p><code>Value</code> has no separate integer type — everything is <code>f64</code> — so all of these read each argument as an integer via a strict integer check (rejecting non-integral input rather than silently truncating it), do the operation as <code>i64</code>, and hand back a <code>Num</code>. The operators <code>|</code>, <code>&amp;</code>, <code>xor</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> (*Added in v0.4.28*, see the specification, section 13) do the same on single numbers and also on arrays and booleans.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>bitand</code></td><td><code>bitand(a, b)</code></td><td><code>a</code> and <code>b</code> are numbers holding integer values. Returns a <code>number</code>: the bitwise AND of <code>a</code> and <code>b</code> as 64-bit integers.</td></tr>
 <tr><td><code>bitor</code></td><td><code>bitor(a, b)</code></td><td><code>a</code> and <code>b</code> are numbers holding integer values. Returns a <code>number</code>: the bitwise OR.</td></tr>
 <tr><td><code>bitxor</code></td><td><code>bitxor(a, b)</code></td><td><code>a</code> and <code>b</code> are numbers holding integer values. Returns a <code>number</code>: the bitwise XOR.</td></tr>
 <tr><td><code>bitcmp</code></td><td><code>bitcmp(a)</code></td><td><code>a</code> is a number holding an integer value. Returns a <code>number</code>: the bitwise complement (<code>!a</code>) as a 64-bit integer.</td></tr>
-<tr><td><code>bitshift</code></td><td><code>bitshift(x, n)</code></td><td>Shifts an integer's bits left or right. <code>x</code> is a number holding an integer value; <code>n</code> is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention rather than separate <code>&lt;&lt;</code>/<code>&gt;&gt;</code> operators). Returns a <code>number</code>.</td></tr>
-<tr><td><code>xor</code></td><td><code>xor(a, b)</code></td><td><code>a</code> and <code>b</code> are any values, read by whole-value truthiness. Returns a <code>bool</code>: logical XOR, non-short-circuit like <code>and</code>/<code>or</code>.</td></tr>
-<tr><td><code>nand</code></td><td><code>nand(a, b)</code></td><td><code>a</code> and <code>b</code> are any values, read by whole-value truthiness. Returns a <code>bool</code>: logical NAND.</td></tr>
-<tr><td><code>nor</code></td><td><code>nor(a, b)</code></td><td><code>a</code> and <code>b</code> are any values, read by whole-value truthiness. Returns a <code>bool</code>: logical NOR.</td></tr>
+<tr><td><code>bitshift</code></td><td><code>bitshift(x, n)</code></td><td>Shifts an integer's bits left or right. <code>x</code> is a number holding an integer value; <code>n</code> is a number holding an integer shift amount — positive shifts left, negative shifts right (MATLAB's single-function convention; the operators <code>&lt;&lt;</code> and <code>&gt;&gt;</code> are the other spelling; from v0.4.28 both report a result past 2^53 as an error instead of wrapping). Returns a <code>number</code>.</td></tr>
+<tr><td><code>xor</code></td><td><code>xor(a, b)</code></td><td>The function spelling of <code>a xor b</code>. Two booleans or masks: logical XOR. Two whole numbers or number arrays: bit XOR, so <code>xor(6, 3)</code> is <code>5</code> (before v0.4.28 it was <code>false</code>). Both sides are always evaluated. *Changed in v0.4.28.*</td></tr>
+<tr><td><code>nand</code></td><td><code>nand(a, b)</code></td><td><code>not (a and b)</code>: a <code>bool</code> for single values read by truthiness, element by element on arrays. *Changed in v0.4.28* (arrays used to give one <code>bool</code>).</td></tr>
+<tr><td><code>nor</code></td><td><code>nor(a, b)</code></td><td><code>not (a or b)</code>: a <code>bool</code> for single values read by truthiness, element by element on arrays. *Changed in v0.4.28* (arrays used to give one <code>bool</code>).</td></tr>
 <tr><td><code>hex2dec</code></td><td><code>hex2dec(s)</code></td><td>Reads a hexadecimal digit string as a number. <code>s</code> is a <code>Str</code> (a hex digit string, optional <code>0x</code>/<code>0X</code> prefix). Returns a <code>number</code>.</td></tr>
 <tr><td><code>dec2hex</code></td><td><code>dec2hex(n)</code></td><td><code>n</code> is a number holding an integer value. Returns a <code>Str</code>: uppercase hex digits, no prefix.</td></tr>
 <tr><td><code>bin2dec</code></td><td><code>bin2dec(s)</code></td><td>Reads a binary digit string as a number. <code>s</code> is a <code>Str</code> of <code>0</code>/<code>1</code> digits. Returns a <code>number</code>.</td></tr>
@@ -445,6 +445,11 @@ Some **bold** text.</pre></div></div>
 <span class="f">print</span>(<span class="f">xor</span>(<span class="k">true</span>, <span class="k">false</span>))         <span class="c"># true</span>
 <span class="f">print</span>(<span class="f">nand</span>(<span class="k">true</span>, <span class="k">true</span>))         <span class="c"># false</span>
 <span class="f">print</span>(<span class="f">nor</span>(<span class="k">false</span>, <span class="k">false</span>))        <span class="c"># true</span>
+<span class="f">print</span>(<span class="n">0xa</span> | <span class="n">0x</span><span class="n">1</span>)                <span class="c"># 11</span>
+<span class="f">print</span>(<span class="n">12</span> &amp; <span class="n">10</span>)                  <span class="c"># 8</span>
+<span class="f">print</span>(<span class="n">12</span> xor <span class="n">10</span>)                <span class="c"># 6</span>
+<span class="f">print</span>(<span class="n">1</span> &lt;&lt; <span class="n">4</span>)                   <span class="c"># 16</span>
+<span class="f">print</span>([<span class="k">true</span>, <span class="k">false</span>] <span class="k">or</span> [<span class="k">false</span>, <span class="k">false</span>])   <span class="c"># [T, F]</span>
 <span class="f">print</span>(<span class="f">hex2dec</span>(<span class="s">"FF"</span>))            <span class="c"># 255</span>
 <span class="f">print</span>(<span class="f">dec2hex</span>(<span class="n">255</span>))             <span class="c"># "FF"</span>
 <span class="f">print</span>(<span class="f">bin2dec</span>(<span class="s">"1010"</span>))          <span class="c"># 10</span>
@@ -459,10 +464,12 @@ Some **bold** text.</pre></div></div>
 true
 false
 true
-255
-FF
-10
-1010</pre></div></div>
+11
+8
+6
+16
+[T, F]
+    ... 4 more lines</pre></div></div>
 <h2 id="s80">Collections (arrays &amp; lists)</h2>
 <p><code>remove</code>/<code>insert</code>/<code>append</code> return a NEW list/vector rather than mutating in place — Qu values are immutable by convention everywhere else.</p>
 <div class="tablewrap"><table>
@@ -792,8 +799,8 @@ false
 <h2 id="s357">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>and</code>, <code>or</code></td><td><code>a and b</code></td><td><code>a</code> and <code>b</code> are any values, read by whole-value truthiness. Returns a <code>bool</code>. Both <strong>short-circuit</strong>: the right side is not evaluated when the left already decides the answer, so <code>i &lt; len(xs) and xs[i] &gt; 0</code> is a safe guard.</td></tr>
-<tr><td><code>not</code></td><td><code>not a</code></td><td><code>a</code> is any value. Returns a <code>bool</code>: logical negation. Anything falsy — <code>false</code>, <code>0</code>, <code>none</code>, an empty string, an empty collection — negates to <code>true</code>.</td></tr>
+<tr><td><code>and</code>, <code>or</code></td><td><code>a and b</code></td><td>Single values are read by truthiness and give a <code>bool</code>; they <strong>short-circuit</strong>: the right side is not evaluated when the left already decides the answer, so <code>i &lt; len(xs) and xs[i] &gt; 0</code> is a safe guard. Arrays combine element by element with the length rules of <code>&gt;</code> and give a mask (a 0/1 matrix for a matrix). <code>&amp;&amp;</code> and <code>||</code> are the single-values-only spellings. *Arrays element by element since v0.4.28.*</td></tr>
+<tr><td><code>not</code></td><td><code>not a</code></td><td>A single value gives a <code>bool</code>: anything falsy (<code>false</code>, <code>0</code>, <code>none</code>, an empty string or list) negates to <code>true</code>. An array is negated element by element, so <code>not []</code> is empty: test emptiness with <code>len(x) == 0</code>. *Arrays element by element since v0.4.28.*</td></tr>
 <tr><td><code>mod</code></td><td><code>a mod b</code></td><td><code>a</code>/<code>b</code> are numbers. Returns a <code>number</code>: the remainder with the sign of the divisor, so <code>-1 mod 3</code> is 2 rather than -1. A keyword, not a function.</td></tr>
 <tr><td><code>pack</code></td><td><code>pack(values, spec, [endian="little"])</code></td><td><code>values</code> is a vector of numbers; <code>spec</code> is a comma- or space-separated field list of <code>u8 i8 u16 i16 u32 i32 u64 i64 f32 f64</code> (a count prefix repeats a field: <code>"4u8"</code>). Returns a byte buffer, a <code>Vec</code> of integers in <code>0..=255</code>. <code>endian="big"</code> (or <code>"network"</code>) gives the wire order; the default is little-endian. The number of values must equal the number of fields, and a value that does not fit its field is an error rather than being truncated. <code>pack([1, -2, 300], "i16,i16,i16")</code> is <code>[1, 0, 254, 255, 44, 1]</code>.</td></tr>
 <tr><td><code>unpack</code></td><td><code>unpack(bytes, spec, [endian="little"])</code></td><td>The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list. Returns a vector of numbers, one per field. A buffer shorter than the spec needs is an error. <code>unpack([0xAA, 0x10, 0x00, 0x00, 0x00, 0xC0, 0x3F], "u8,u16,f32")</code> is <code>[170, 16, 1.5]</code>; <code>unpack([0, 1, 255, 254], "i16,i16", endian="big")</code> is <code>[1, -2]</code>.</td></tr>
@@ -968,7 +975,7 @@ id  name
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.27 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

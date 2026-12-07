@@ -1259,9 +1259,8 @@ fn for_in_over_a_string_list_supports_break_and_continue() {
 fn bracket_literal_keeps_every_numeric_form_unchanged() {
     // The list branch is additive: it may only fire where the literal used
     // to ERROR. Every numeric shape must come out exactly as before —
-    // including `[true, false]`, which stays the numeric `[1, 0]` because
-    // `as_num` accepts a bool, and `[[1,2],[3,4]]`, which stays MATLAB
-    // block concatenation rather than nesting.
+    // including `[[1,2],[3,4]]`, which stays MATLAB block concatenation
+    // rather than nesting. `[true, false]` is a mask since v0.4.28.
     let it = run(
         "row = [1, 2, 3]\n\
          mat = [1, 2; 3, 4]\n\
@@ -1274,7 +1273,7 @@ fn bracket_literal_keeps_every_numeric_form_unchanged() {
     assert!(matches!(it.get("row"), Some(Value::Vec(v)) if v.as_slice() == [1.0, 2.0, 3.0]));
     assert!(matches!(it.get("mat"), Some(Value::Mat(m)) if m.shape() == (2, 2)));
     assert!(matches!(it.get("col"), Some(Value::Vec(v)) if v.as_slice() == [1.0, 2.0, 3.0]));
-    assert!(matches!(it.get("bools"), Some(Value::Vec(v)) if v.as_slice() == [1.0, 0.0]));
+    assert!(matches!(it.get("bools"), Some(Value::Mask(m)) if m == &[true, false]));
     assert!(
         matches!(it.get("blocks"), Some(Value::Vec(v)) if v.as_slice() == [1.0, 2.0, 3.0, 4.0])
     );
@@ -1491,17 +1490,6 @@ fn hex_and_bin_string_conversions() {
     assert!(matches!(it.get("c"), Some(Value::Str(s)) if s == "FF"));
     assert_eq!(num(&it, "d"), 10.0);
     assert!(matches!(it.get("e"), Some(Value::Str(s)) if s == "1010"));
-}
-
-#[test]
-fn pipe_and_amp_operators_are_a_clear_parse_error() {
-    let mut it = Interp::new();
-    let err = it.run("a = 1 | 2").unwrap_err();
-    assert!(err.to_string().contains("bitor"), "got: {err}");
-
-    let mut it2 = Interp::new();
-    let err2 = it2.run("a = 1 & 2").unwrap_err();
-    assert!(err2.to_string().contains("bitand"), "got: {err2}");
 }
 
 // ---- timer/preciseTimer, on elapsed/elapsedOnce (2026-08-24, Ahmed: "fix
