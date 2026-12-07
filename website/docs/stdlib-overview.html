@@ -66,12 +66,17 @@
 <nav class="side">
 <p class="sidegroup">Getting started</p>
 <ul>
+<li><a href="course-map.html">Course Map</a></li>
 <li><a href="start-here.html">Start Here</a></li>
 <li><a href="from-zero.html">From Zero</a></li>
 <li><a href="quickstart.html">Quickstart</a></li>
 <li><a href="fundamentals.html">Fundamentals</a></li>
 <li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
 <li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
 </ul>
 <p class="sidegroup">Standard library</p>
 <ul>
@@ -239,7 +244,7 @@ after_second = counter  <span class="c"># still 1</span>
 <p><strong>Reassignment before the first read</strong>: <code>lazy x = expr</code> followed by a plain <code>x = other</code> *before* <code>x</code> is ever read discards the pending expression without ever evaluating it — the same behavior an ordinary eager reassignment already has (<code>x = 1</code> then <code>x = 2</code> never looks at, or forces anything from, the <code>1</code> it replaces). A lazy binding that hasn't been read yet is treated exactly like any other value about to be overwritten, not as a special case that must run first.</p>
 <h2 id="s245">What's out of scope here</h2>
 <p>Circuit simulation and distributed execution are specified but not yet implemented as builtins (see <a href="specialized.html">Book 3</a> and the <a href="spec.html">Language Reference</a> for the design); they have no entries in these tables because there is nothing to call yet.</p>
-<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="specialized.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Specialized Domains</span></a><a class="next" href="builtin-index.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Builtin Index</span></a></nav>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="contributing-examples.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Contributing Examples</span></a><a class="next" href="builtin-index.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Builtin Index</span></a></nav>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -250,7 +255,7 @@ after_second = counter  <span class="c"># still 1</span>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

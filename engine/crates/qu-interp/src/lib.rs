@@ -44,6 +44,8 @@ mod builtin_docs_check;
 mod lane_b_tests;
 #[cfg(test)]
 mod bcast_tests;
+#[cfg(test)]
+mod signal_flow_tests;
 pub mod plotting;
 /// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
 pub mod qufig;
@@ -2649,13 +2651,13 @@ fn zeros_like_value(v: &Value) -> R<Value> {
         // Silence at the same sample rate: the rate is part of the shape,
         // so dropping it would return something that is not "like" the
         // input in the way that matters.
-        // Only the rate, deliberately: "like" here means the shape and the
-        // sampling, per the comment above. A fresh buffer of silence is not
+        // Only the rate and time origin, deliberately: "like" here means the
+        // shape and the sampling, per the comment above. A fresh buffer of silence is not
         // the same MEASUREMENT, so it inherits no calibration, no unit and
         // none of the source's markers -- those describe events in a
         // recording this value does not contain.
-        Value::Signal(xs, rate, _) => {
-            Ok(Value::Signal(Arc::new(vec![0.0; xs.len()]), *rate, SigMeta::none()))
+        Value::Signal(xs, rate, m) => {
+            Ok(Value::Signal(Arc::new(vec![0.0; xs.len()]), *rate, Arc::new(m.dated_only())))
         }
         // Zero pixels is black, at the same size.
         Value::Image(img) => Ok(Value::Image(Arc::new(image::Image::filled(
@@ -12268,7 +12270,7 @@ impl Interp {
                     }
                 }
             }
-            Value::Signal(xs, fs, _) => {
+            Value::Signal(xs, fs, meta) => {
                 if indices.len() != 1 {
                     return e("a signal takes a single index");
                 }
@@ -12302,13 +12304,18 @@ impl Interp {
                                 msg: format!("index {i} out of bounds (len {})", xs.len()),
                             })
                         }
-                        // a sub-sequence is still a signal, at the same Fs.
+                        // a sub-sequence on a uniform grid is still a
+                        // signal (every k-th sample is at Fs/k); any other
+                        // selection is just numbers.
                         Sel::Many(idxs) => {
                             let out =
                                 numeric::selection::gather(&xs, &idxs).map_err(|se| EvalError {
                                     msg: se.to_string(),
                                 })?;
-                            Ok(Value::Signal(out.into(), fs, SigMeta::none()))
+                            Ok(match meta.selection(&idxs, xs.len(), fs) {
+                                Some((m, fs)) => Value::Signal(out.into(), fs, Arc::new(m)),
+                                None => Value::Vec(Arc::new(out)),
+                            })
                         }
                     },
                     // `s[440 Hz]` -- a signal has no frequency axis to
@@ -12353,13 +12360,9 @@ impl Interp {
                     // start of the signal / its full duration, exactly as an
                     // omitted positional bound reads as 0 / the last index.
                     //
-                    // Result is a `Signal` at the SAME Fs: a window over a
-                    // signal is still that signal's samples at that signal's
-                    // rate. It deliberately does NOT carry a t0 offset,
-                    // because `Value::Signal` has none to carry -- see the
-                    // commit message; the design doc's `t0` field does not
-                    // exist in the engine today and faking it here would be
-                    // an axis that lies.
+                    // Result is a `Signal` at the SAME Fs, dated at its first
+                    // sample (the source's t0 plus the start offset). The
+                    // indices themselves count from sample 0, not from t0.
                     AxisIdx::Range(lo, hi) => {
                         let t0 = match lo {
                             Some(AxisCoord::Time(t)) => t,
@@ -12373,7 +12376,8 @@ impl Interp {
                             _ => (xs.len().saturating_sub(1)) as f64 / fs,
                         };
                         let out = signal_time_span(&xs, fs, t0, t1, "time slice")?;
-                        Ok(Value::Signal(out.into(), fs, SigMeta::none()))
+                        let m = meta.window((t0 * fs).round() as usize, out.len(), xs.len(), fs);
+                        Ok(Value::Signal(out.into(), fs, Arc::new(m)))
                     }
                 }
             }
@@ -12904,6 +12908,7 @@ impl Interp {
                 // isn't meaningful, same reason `*`/`/` aren't in
                 // `unit_binop`).
                 Value::Unit(n, tag @ UnitTag::Dim(..)) => Ok(Value::Unit(-n, tag)),
+                Value::Signal(xs, fs, m) => Ok(negate_signal(&xs, fs, &m)),
                 other => map1(other, |x| -x),
             },
             "+" => Ok(v),
@@ -12932,6 +12937,10 @@ impl Interp {
         // not vectorise -- measured at SIX AND A HALF TIMES SLOWER than
         // the allocating path it was meant to beat. `map2` is fast for the
         // same reason in reverse: it takes `impl Fn`, so it monomorphises.
+        // `s *= 2` is `s = s * 2`; `map2` below knows nothing of signals.
+        if matches!(a, Value::Signal(..)) || matches!(b, Value::Signal(..)) {
+            return self.binop(op, a, b);
+        }
         match op {
             "+" => self.ew_into(a, b, |x, y| x + y),
             "-" => self.ew_into(a, b, |x, y| x - y),
@@ -15059,14 +15068,24 @@ impl Interp {
             Value::List(items) if !items.is_empty() => {
                 let mut chans = Vec::with_capacity(items.len());
                 let mut rate: Option<f64> = None;
+                let mut start: Option<f64> = None;
                 for (i, it) in items.iter().enumerate() {
-                    let Value::Signal(xs, fs, _) = it else {
+                    let Value::Signal(xs, fs, m) = it else {
                         return e(format!(
                             "{short}: channel {i} of the list is {}, but a multi-channel \
                              write takes a list of signals",
                             it.type_name()
                         ));
                     };
+                    match start {
+                        None => start = Some(m.t0),
+                        Some(t) => signal_meta::check_same_start(
+                            &format!("{short}: the channel "),
+                            t,
+                            m.t0,
+                            *fs,
+                        )?,
+                    }
                     match rate {
                         None => rate = Some(*fs),
                         Some(r) if r == *fs => {}
@@ -18713,10 +18732,13 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "first" => collections::seq_first(arg_all(&args)),
             "last" => collections::seq_last(arg_all(&args)),
             "length" | "numel" | "len" => Ok(Value::Num(value_len(arg0(&args)?) as f64)),
-            "abs" | "magnitude" => complex_map_to_real(arg0(&args)?, |c| c.magnitude(), f64::abs),
+            "abs" | "magnitude" => match arg0(&args)? {
+                v @ Value::Signal(..) => map1_keep_unit(v.clone(), f64::abs),
+                v => complex_map_to_real(v, |c| c.magnitude(), f64::abs),
+            },
             "sqrt" => map1_complex(arg0(&args)?.clone(), f64::sqrt, Complex64::sqrt),
-            "floor" => e1(f64::floor, arg0(&args)?),
-            "ceil" => e1(f64::ceil, arg0(&args)?),
+            "floor" => map1_keep_unit(arg0(&args)?.clone(), f64::floor),
+            "ceil" => map1_keep_unit(arg0(&args)?.clone(), f64::ceil),
             "str" => Ok(Value::Str(display_value(arg0(&args)?).into())),
             "sin" => map1_complex(arg0(&args)?.clone(), f64::sin, Complex64::sin),
             "cos" => map1_complex(arg0(&args)?.clone(), f64::cos, Complex64::cos),
@@ -24309,7 +24331,7 @@ self.eval_grad(loss, wrt)
                     let out: Vec<u8> = img.pixels.iter().map(|&b| 255 - b).collect();
                     Ok(Value::Image(Arc::new(image::Image { width: img.width, height: img.height, pixels: out })))
                 }
-                Value::Signal(..) => map1(arg0(&args)?.clone(), |x| -x),
+                Value::Signal(xs, fs, m) => Ok(negate_signal(xs, *fs, m)),
                 Value::Bool(b) => Ok(Value::Bool(!b)),
                 v @ (Value::Vec(_) | Value::Mat(_)) => map1(v.clone(), |x| 1.0 - x),
                 other => e(format!(
@@ -24322,7 +24344,11 @@ self.eval_grad(loss, wrt)
                 |c| c.arg(),
                 |x| if x < 0.0 { std::f64::consts::PI } else { 0.0 },
             ),
-            "real" | "re" => complex_map_to_real(arg0(&args)?, |c| c.re, |x| x),
+            "real" | "re" => match arg0(&args)? {
+                // The real part of a real signal is that signal.
+                v @ Value::Signal(..) => Ok(v.clone()),
+                v => complex_map_to_real(v, |c| c.re, |x| x),
+            },
             "imag" | "im" => complex_map_to_real(arg0(&args)?, |c| c.im, |_| 0.0),
             // `complex(re, im)` -- the spelled-out constructor. `2i` and
             // `a + b * 1i` build one too, but a function is what a computed
@@ -24356,9 +24382,9 @@ self.eval_grad(loss, wrt)
                         ));
                     }
                     let scale = 10f64.powi(digits as i32);
-                    map1(arg0(&args)?.clone(), move |x| (x * scale).round() / scale)
+                    map1_keep_unit(arg0(&args)?.clone(), move |x| (x * scale).round() / scale)
                 }
-                None => e1(f64::round, arg0(&args)?),
+                None => map1_keep_unit(arg0(&args)?.clone(), f64::round),
             },
             "sign" => e1(f64::signum, arg0(&args)?),
 
@@ -25152,6 +25178,14 @@ self.eval_grad(loss, wrt)
                     return e(format!("set_start_time: t ({t}) must be finite"));
                 }
                 let mut meta = (**m).clone();
+                // Markers and regions are absolute times naming samples, so
+                // re-dating the record moves them with it.
+                let shift = t - meta.t0;
+                meta.markers.iter_mut().for_each(|k| k.time += shift);
+                meta.regions.iter_mut().for_each(|r| {
+                    r.start += shift;
+                    r.end += shift;
+                });
                 meta.t0 = t;
                 Ok(Value::Signal(xs.clone(), fs, Arc::new(meta)))
             }
@@ -30353,7 +30387,7 @@ self.eval_grad(loss, wrt)
                 if !(span > 0.0) {
                     return e(format!("wrap: hi ({hi}) must be greater than lo ({lo})"));
                 }
-                map1(x, move |v| lo + (v - lo).rem_euclid(span))
+                map1_keep_unit(x, move |v| lo + (v - lo).rem_euclid(span))
             }
             // `remove_noise(x, [method="wiener"], [window=5], [noise_var=])`
             // — denoises `x`. `method="wiener"`: a local adaptive Wiener
@@ -32212,10 +32246,6 @@ self.eval_grad(loss, wrt)
                 let x_arg = arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: format!("{f}(b, a, x) needs the signal"),
                 })?;
-                let fs = match x_arg {
-                    Value::Signal(_, fs, _) => Some(*fs),
-                    _ => None,
-                };
                 let x = to_vec(x_arg)?;
                 if b.is_empty() || a.is_empty() {
                     return e(format!("{f}: the coefficient vectors cannot be empty"));
@@ -32271,10 +32301,7 @@ self.eval_grad(loss, wrt)
                     }
                     y.push(yi);
                 }
-                match fs {
-                    Some(fs) => Ok(Value::Signal(y.into(), fs, SigMeta::none())),
-                    None => Ok(Value::Vec(Arc::new(y))),
-                }
+                Ok(same_rate_as(x_arg, y))
             }
             "sosfilt" => {
                 let repr = filter_repr_from_value(arg0(&args)?)?;
@@ -32282,16 +32309,9 @@ self.eval_grad(loss, wrt)
                     msg: "sosfilt(filt, x) needs 2 arguments".into(),
                 })?;
                 check_filter_signal_rate("sosfilt", arg0(&args)?, x_arg)?;
-                let fs = match x_arg {
-                    Value::Signal(_, fs, _) => Some(*fs),
-                    _ => None,
-                };
                 let x = to_vec(x_arg)?;
                 let out = repr_filt(&repr, &x)?;
-                match fs {
-                    Some(fs) => Ok(Value::Signal(out.into(), fs, SigMeta::none())),
-                    None => Ok(Value::Vec(Arc::new(out))),
-                }
+                Ok(same_rate_as(x_arg, out))
             }
             // `filtfilt(filt, x)` — zero-phase filtering (forward, then
             // backward): doubles the effective order but cancels phase
@@ -32303,16 +32323,9 @@ self.eval_grad(loss, wrt)
                     msg: "filtfilt(filt, x) needs 2 arguments".into(),
                 })?;
                 check_filter_signal_rate("filtfilt", arg0(&args)?, x_arg)?;
-                let fs = match x_arg {
-                    Value::Signal(_, fs, _) => Some(*fs),
-                    _ => None,
-                };
                 let x = to_vec(x_arg)?;
                 let out = repr_filtfilt(&repr, &x)?;
-                match fs {
-                    Some(fs) => Ok(Value::Signal(out.into(), fs, SigMeta::none())),
-                    None => Ok(Value::Vec(Arc::new(out))),
-                }
+                Ok(same_rate_as(x_arg, out))
             }
             // `freqz(filt, [n=512])` — complex frequency response `H(e^{jω})`
             // at `n` points from DC to Nyquist inclusive (see
@@ -32605,7 +32618,12 @@ self.eval_grad(loss, wrt)
                 // apart from the real thing.
                 let mut same_rate = true;
                 let mut decimated = true;
-                for chunk in xs.chunks(block) {
+                let in_meta = match &x {
+                    Value::Signal(_, _, m) => m.clone(),
+                    _ => SigMeta::none(),
+                };
+                let mut units = signal_meta::BlockUnits::default();
+                for (b, chunk) in xs.chunks(block).enumerate() {
                     // Each block is handed over as the same KIND of thing
                     // `x` is: a block of a `Signal` is itself a `Signal` at
                     // the same `fs`, so a per-block `f` that calls
@@ -32616,10 +32634,15 @@ self.eval_grad(loss, wrt)
                     // passed as-is rather than zero-padded: padding would
                     // silently invent samples the caller never had.
                     let arg = match fs {
-                        Some(fs) => Value::Signal(Arc::new(chunk.to_vec()), fs, SigMeta::none()),
+                        Some(fs) => Value::Signal(
+                            Arc::new(chunk.to_vec()),
+                            fs,
+                            Arc::new(in_meta.window(b * block, chunk.len(), xs.len(), fs)),
+                        ),
                         None => Value::Vec(Arc::new(chunk.to_vec())),
                     };
                     let got = self.apply(&fn_name, vec![arg], Vec::new())?;
+                    units.add(&got);
                     let got_xs = to_cow(&got).map_err(|err| EvalError {
                         msg: format!("block_process: `{fn_name}` must return numbers -- {}", err.msg),
                     })?;
@@ -32628,9 +32651,11 @@ self.eval_grad(loss, wrt)
                     out.extend_from_slice(&got_xs);
                 }
                 Ok(match fs {
-                    Some(fs) if same_rate => Value::Signal(Arc::new(out), fs, SigMeta::none()),
+                    Some(fs) if same_rate => {
+                        Value::Signal(Arc::new(out), fs, Arc::new(units.over(&in_meta)))
+                    }
                     Some(fs) if decimated && n_blocks != xs.len() => {
-                        Value::Signal(Arc::new(out), fs / block as f64, SigMeta::none())
+                        Value::Signal(Arc::new(out), fs / block as f64, Arc::new(in_meta.axis_only()))
                     }
                     _ => Value::Vec(Arc::new(out)),
                 })
@@ -32695,7 +32720,13 @@ self.eval_grad(loss, wrt)
                     let stop = (start + block).min(xs.len());
                     let chunk = xs[start..stop].to_vec();
                     out.push(match fs {
-                        Some(fs) => Value::Signal(Arc::new(chunk), fs, SigMeta::none()),
+                        Some(fs) => {
+                            let m = match &x {
+                                Value::Signal(_, _, m) => m.window(start, chunk.len(), xs.len(), fs),
+                                _ => SigMeta::default(),
+                            };
+                            Value::Signal(Arc::new(chunk), fs, Arc::new(m))
+                        }
                         None => Value::Vec(Arc::new(chunk)),
                     });
                     start += hop;
@@ -32858,9 +32889,18 @@ self.eval_grad(loss, wrt)
                 let n_blocks = xs.len().div_ceil(block);
                 let mut out: Vec<f64> = Vec::with_capacity(xs.len());
                 let mut state = p.field("state").cloned().unwrap_or(Value::Num(0.0));
-                for chunk in xs.chunks(block) {
+                let in_meta = match &x {
+                    Value::Signal(_, _, m) => m.clone(),
+                    _ => SigMeta::none(),
+                };
+                let mut units = signal_meta::BlockUnits::default();
+                for (b, chunk) in xs.chunks(block).enumerate() {
                     let arg = match fs {
-                        Some(fs) => Value::Signal(Arc::new(chunk.to_vec()), fs, SigMeta::none()),
+                        Some(fs) => Value::Signal(
+                            Arc::new(chunk.to_vec()),
+                            fs,
+                            Arc::new(in_meta.window(b * block, chunk.len(), xs.len(), fs)),
+                        ),
                         None => Value::Vec(Arc::new(chunk.to_vec())),
                     };
                     let got = if stateful {
@@ -32901,6 +32941,7 @@ self.eval_grad(loss, wrt)
                     } else {
                         got
                     };
+                    units.add(&block_out);
                     let got_xs = to_cow(&block_out).map_err(|err| EvalError {
                         msg: format!("process: `{fn_name}` must return numbers -- {}", err.msg),
                     })?;
@@ -32912,9 +32953,11 @@ self.eval_grad(loss, wrt)
                 // `fs / block` and is tagged that way, anything else has no
                 // rate this can name and comes back a plain `Vec`.
                 Ok(match fs {
-                    Some(fs) if out.len() == xs.len() => Value::Signal(Arc::new(out), fs, SigMeta::none()),
+                    Some(fs) if out.len() == xs.len() => {
+                        Value::Signal(Arc::new(out), fs, Arc::new(units.over(&in_meta)))
+                    }
                     Some(fs) if out.len() == n_blocks && n_blocks != xs.len() => {
-                        Value::Signal(Arc::new(out), fs / block as f64, SigMeta::none())
+                        Value::Signal(Arc::new(out), fs / block as f64, Arc::new(in_meta.axis_only()))
                     }
                     _ => Value::Vec(Arc::new(out)),
                 })
@@ -34469,8 +34512,8 @@ self.eval_grad(loss, wrt)
             // rather than a silent empty result — a typo'd negative time is
             // far more likely a mistake than an intentional empty cut.
             "signal_slice_time" | "cut" => {
-                let (xs, fs) = match arg0(&args)? {
-                    Value::Signal(xs, fs, _) => (xs.clone(), *fs),
+                let (xs, fs, meta) = match arg0(&args)? {
+                    Value::Signal(xs, fs, m) => (xs.clone(), *fs, m.clone()),
                     other => return e(format!(
                         "{f} expects a Signal (a value with its own Fs), found {}",
                         other.type_name()
@@ -34500,7 +34543,8 @@ self.eval_grad(loss, wrt)
                 // one body, extended to the third spelling of the same
                 // operation.
                 let out = signal_time_span(&xs, fs, t0, t1, f)?;
-                Ok(Value::Signal(out.into(), fs, SigMeta::none()))
+                let m = meta.window((t0 * fs).round() as usize, out.len(), xs.len(), fs);
+                Ok(Value::Signal(out.into(), fs, Arc::new(m)))
             }
             // §41.2, frequency side -- the twin of `signal_slice_time` above:
             // address a spectrum in Hz instead of in bin indices, which is the
@@ -36298,6 +36342,11 @@ self.eval_grad(loss, wrt)
             // both work; `array(x)`/`Array(x)` unwraps back to a plain vector
             // (a no-op on anything that already is one).
             "signal" | "Signal" => {
+                // `signal(s)` of a signal is `s`: defaulting its rate to 1 Hz
+                // would relabel the time axis. `signal(s, fs)` rebuilds.
+                if let (v @ Value::Signal(..), None) = (arg0(&args)?, arg_get(&args, 1)) {
+                    return Ok(v.clone());
+                }
                 // Constructing a new `Signal` always needs to own its data
                 // one way or another, so there's no borrowing win here —
                 // stays `to_vec` (equivalent to `to_cow(...).into_owned()`
@@ -36364,8 +36413,8 @@ self.eval_grad(loss, wrt)
             // 10 s of audio). Upsampling (`new_fs >= fs`) is untouched — it
             // cannot alias, so it gets no filter and no delay.
             "resample_to" => {
-                let (xs, fs) = match arg0(&args)? {
-                    Value::Signal(xs, fs, _) => (xs.clone(), *fs),
+                let (xs, fs, meta) = match arg0(&args)? {
+                    Value::Signal(xs, fs, m) => (xs.clone(), *fs, m.clone()),
                     other => {
                         return e(format!(
                             "resample_to(signal, new_fs) expects a signal (with a known Fs) as its first argument, found {} — wrap it first via signal(data, Fs)",
@@ -36382,13 +36431,13 @@ self.eval_grad(loss, wrt)
                 let filt = multirate_filter_args(&style, "resample_to")?;
                 let n = xs.len();
                 if n == 0 {
-                    return Ok(Value::Signal(Arc::new(Vec::new()), new_fs, SigMeta::none()));
+                    return Ok(Value::Signal(Arc::new(Vec::new()), new_fs, meta));
                 }
                 if n == 1 {
                     // A single sample has no duration to preserve — carry
                     // it through unchanged at the new rate, same convention
                     // `interp1_linear`'s own `n == 1` arm uses.
-                    return Ok(Value::Signal(xs.clone(), new_fs, SigMeta::none()));
+                    return Ok(Value::Signal(xs.clone(), new_fs, meta));
                 }
                 let duration = (n - 1) as f64 / fs;
                 let new_n = (duration * new_fs).round() as usize + 1;
@@ -36416,7 +36465,7 @@ self.eval_grad(loss, wrt)
                         src[i] + t * (src[i + 1] - src[i])
                     })
                     .collect();
-                Ok(Value::Signal(new_y.into(), new_fs, SigMeta::none()))
+                Ok(Value::Signal(new_y.into(), new_fs, meta))
             }
 
             // ---- integer-factor rate conversion: `upsample`/`downsample`/
@@ -36453,17 +36502,16 @@ self.eval_grad(loss, wrt)
             // `order/(2*fs*L)` seconds.
             "upsample" => {
                 let x_arg = arg0(&args)?;
-                let was_signal = matches!(x_arg, Value::Signal(..));
                 let x = to_vec(x_arg)?;
                 let l = multirate_factor_arg(&args, 1, "upsample", "L")?;
                 let filt = multirate_filter_args(&style, "upsample")?;
                 let fs_old = multirate_fs_arg(&style, x_arg, "upsample")?;
                 let fs_new = fs_old * l as f64;
                 if x.is_empty() || l == 1 {
-                    return Ok(signal_or_vec(x, was_signal, fs_new));
+                    return Ok(signal_or_vec(x, x_arg, fs_new));
                 }
                 let h: Vec<f64> = multirate_taps(l as f64, &filt).iter().map(|t| t * l as f64).collect();
-                Ok(signal_or_vec(polyphase_resample(&x, l, 1, &h), was_signal, fs_new))
+                Ok(signal_or_vec(polyphase_resample(&x, l, 1, &h), x_arg, fs_new))
             }
 
             // `downsample(x, M, [order=], [fs=])` — anti-alias FIRST with a
@@ -36482,17 +36530,16 @@ self.eval_grad(loss, wrt)
             // for M=2 at the default order 60), i.e. `order/(2*fs)` seconds.
             "downsample" => {
                 let x_arg = arg0(&args)?;
-                let was_signal = matches!(x_arg, Value::Signal(..));
                 let x = to_vec(x_arg)?;
                 let m = multirate_factor_arg(&args, 1, "downsample", "M")?;
                 let filt = multirate_filter_args(&style, "downsample")?;
                 let fs_old = multirate_fs_arg(&style, x_arg, "downsample")?;
                 let fs_new = fs_old / m as f64;
                 if x.is_empty() || m == 1 {
-                    return Ok(signal_or_vec(x, was_signal, fs_new));
+                    return Ok(signal_or_vec(x, x_arg, fs_new));
                 }
                 let h = multirate_taps(m as f64, &filt);
-                Ok(signal_or_vec(polyphase_resample(&x, 1, m, &h), was_signal, fs_new))
+                Ok(signal_or_vec(polyphase_resample(&x, 1, m, &h), x_arg, fs_new))
             }
 
             // `resample_int(x, L, M, [order=], [fs=])` — rational rate
@@ -36516,7 +36563,6 @@ self.eval_grad(loss, wrt)
             // this when both factors apply.
             "resample_int" => {
                 let x_arg = arg0(&args)?;
-                let was_signal = matches!(x_arg, Value::Signal(..));
                 let x = to_vec(x_arg)?;
                 let l = multirate_factor_arg(&args, 1, "resample_int", "L")?;
                 let m = multirate_factor_arg(&args, 2, "resample_int", "M")?;
@@ -36528,11 +36574,11 @@ self.eval_grad(loss, wrt)
                 let g = gcd_usize(l, m);
                 let (up, down) = (l / g, m / g);
                 if x.is_empty() || (up == 1 && down == 1) {
-                    return Ok(signal_or_vec(x, was_signal, fs_new));
+                    return Ok(signal_or_vec(x, x_arg, fs_new));
                 }
                 let h: Vec<f64> =
                     multirate_taps(up.max(down) as f64, &filt).iter().map(|t| t * up as f64).collect();
-                Ok(signal_or_vec(polyphase_resample(&x, up, down, &h), was_signal, fs_new))
+                Ok(signal_or_vec(polyphase_resample(&x, up, down, &h), x_arg, fs_new))
             }
 
             // `cast(value, tag)` — explicit type conversion between real
@@ -36665,9 +36711,9 @@ self.eval_grad(loss, wrt)
             // arguably should — this generator family is where `Fs`
             // metadata earns its keep).
             "sine" => {
-                let freq = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let fs = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let n = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "sine")?;
+                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "sine")?;
+                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "sine")? as usize;
                 let amplitude = style_num(&style, "amplitude").unwrap_or(1.0);
                 // the shared kernel is cosine-based; shift by -pi/2 so
                 // `sine` actually means sin(2*pi*f*t + phase), not cos.
@@ -36689,12 +36735,18 @@ self.eval_grad(loss, wrt)
             // choice that keeps crest factor low without the iterative
             // optimization this session's private L-BFGS work targets.
             "multisine" => {
-                let freqs = to_vec(arg0(&args)?)?;
-                let amps = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "multisine(freqs, amps, fs, n) needs 4 arguments".into(),
-                })?)?;
-                let fs = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let n = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let vector = |idx: usize, key: &str| -> R<Vec<f64>> {
+                    match style_entry(&style, key) {
+                        Some((_, v)) => to_vec(v),
+                        None => to_vec(arg_get(&args, idx).ok_or_else(|| EvalError {
+                            msg: "multisine(freqs, amps, fs, n) needs 4 arguments".into(),
+                        })?),
+                    }
+                };
+                let freqs = vector(0, "freqs")?;
+                let amps = vector(1, "amps")?;
+                let fs = positional_or_named_num(&args, 2, &style, "fs", 1.0, "multisine")?;
+                let n = positional_or_named_num(&args, 3, &style, "n", 1.0, "multisine")? as usize;
                 let plan = numeric::signal::MultisinePlan::new(fs, n, freqs, amps)
                     .map_err(|se| EvalError { msg: se.to_string() })?;
                 let phases = match style_vec(&style, "phases") {
@@ -36714,10 +36766,10 @@ self.eval_grad(loss, wrt)
             // frequency-then-numerically-integrate approximation, which
             // would accumulate phase error over a long sweep).
             "chirp" | "sweep" => {
-                let f0 = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let f1 = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let fs = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let n = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let f0 = positional_or_named_num(&args, 0, &style, "f0", 0.0, "chirp")?;
+                let f1 = positional_or_named_num(&args, 1, &style, "f1", 1.0, "chirp")?;
+                let fs = positional_or_named_num(&args, 2, &style, "fs", 1.0, "chirp")?;
+                let n = positional_or_named_num(&args, 3, &style, "n", 1.0, "chirp")? as usize;
                 let logarithmic = matches!(
                     style_str(&style, "method").as_deref(),
                     Some("logarithmic") | Some("log") | Some("exponential")
@@ -36731,7 +36783,7 @@ self.eval_grad(loss, wrt)
             // doesn't change what this sequence *is*; wrap it in
             // `signal(impulse(n), fs)` if you need one.
             "impulse" => {
-                let n = positional_num(&args, 0, 1.0, "impulse", "n")? as usize;
+                let n = positional_or_named_num(&args, 0, &style, "n", 1.0, "impulse")? as usize;
                 let index = style_num_checked(&style, "index", 0.0, "impulse")? as usize;
                 let amplitude = style_num_checked(&style, "amplitude", 1.0, "impulse")?;
                 if n == 0 {
@@ -36748,9 +36800,9 @@ self.eval_grad(loss, wrt)
             // pulse train ("binary pulses"), `duty` (default 0.5) the
             // fraction of each period spent at `+1`.
             "square" => {
-                let freq = positional_num(&args, 0, 1.0, "square", "freq")?;
-                let fs = positional_num(&args, 1, 1.0, "square", "fs")?;
-                let n = positional_num(&args, 2, 1.0, "square", "n")? as usize;
+                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "square")?;
+                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "square")?;
+                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "square")? as usize;
                 let duty = style_num_checked(&style, "duty", 0.5, "square")?;
                 if !(0.0..=1.0).contains(&duty) {
                     return e("square: duty must be between 0 and 1");
@@ -36771,12 +36823,28 @@ self.eval_grad(loss, wrt)
             // `carrier="triangle"` (default, the standard choice — see
             // `pwm_wave`'s own doc comment for why) or `"sawtooth"`.
             "pwm" => {
-                let modulator = to_vec(arg0(&args)?)?;
-                let carrier_freq = positional_num(&args, 1, 1.0, "pwm", "carrier_freq")?;
-                let fs = positional_num(&args, 2, 1.0, "pwm", "fs")?;
+                let source = match style_entry(&style, "modulator") {
+                    Some((_, v)) => v,
+                    None => arg0(&args)?,
+                };
+                let modulator = to_vec(source)?;
+                // A signal modulator brings its own rate and time axis.
+                let own_fs = match source {
+                    Value::Signal(_, fs, _) => Some(*fs),
+                    _ => None,
+                };
+                let carrier_freq =
+                    positional_or_named_num(&args, 1, &style, "carrier_freq", 1.0, "pwm")?;
+                let fs =
+                    positional_or_named_num(&args, 2, &style, "fs", own_fs.unwrap_or(1.0), "pwm")?;
                 let triangle = !matches!(style_str(&style, "carrier").as_deref(), Some("sawtooth") | Some("saw"));
                 let ys = pwm_wave(&modulator, carrier_freq, fs, triangle)?;
-                Ok(Value::Signal(ys.into(), fs, SigMeta::none()))
+                let meta = match source {
+                    // +1/-1 pulses are no longer the modulator's quantity.
+                    Value::Signal(_, own, m) if *own == fs => Arc::new(m.axis_only()),
+                    _ => SigMeta::none(),
+                };
+                Ok(Value::Signal(ys.into(), fs, meta))
             }
             // `sawtooth(freq, fs, n)` — a periodic linear ramp from -1 up to
             // (but not including) +1 over each period, then an instant drop
@@ -36786,9 +36854,9 @@ self.eval_grad(loss, wrt)
             // codebase already exposes separately as its own `triangle`
             // builtin rather than as a `sawtooth(..., width=)` kwarg).
             "sawtooth" => {
-                let freq = positional_num(&args, 0, 1.0, "sawtooth", "freq")?;
-                let fs = positional_num(&args, 1, 1.0, "sawtooth", "fs")?;
-                let n = positional_num(&args, 2, 1.0, "sawtooth", "n")? as usize;
+                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "sawtooth")?;
+                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "sawtooth")?;
+                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "sawtooth")? as usize;
                 if freq <= 0.0 || fs <= 0.0 {
                     return e("sawtooth: freq and fs must be positive");
                 }
@@ -36807,9 +36875,9 @@ self.eval_grad(loss, wrt)
             // the second half. Unlike `sawtooth`, there's no discontinuous
             // jump anywhere in the waveform.
             "triangle" => {
-                let freq = positional_num(&args, 0, 1.0, "triangle", "freq")?;
-                let fs = positional_num(&args, 1, 1.0, "triangle", "fs")?;
-                let n = positional_num(&args, 2, 1.0, "triangle", "n")? as usize;
+                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "triangle")?;
+                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "triangle")?;
+                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "triangle")? as usize;
                 if freq <= 0.0 || fs <= 0.0 {
                     return e("triangle: freq and fs must be positive");
                 }
@@ -39258,12 +39326,16 @@ self.eval_grad(loss, wrt)
             // claims is real.
             "beamform" => {
                 let who = "beamform(signals, positions, angle_degrees, [c], [method])";
+                let mut metas: Vec<Arc<SigMeta>> = Vec::new();
                 let chans: Vec<(Arc<Vec<f64>>, f64)> = match arg0(&args)? {
                     Value::List(items) => {
                         let mut out = Vec::with_capacity(items.len());
                         for (m, it) in items.iter().enumerate() {
                             match it {
-                                Value::Signal(xs, fs, _) => out.push((xs.clone(), *fs)),
+                                Value::Signal(xs, fs, m) => {
+                                    metas.push(m.clone());
+                                    out.push((xs.clone(), *fs))
+                                }
                                 other => return e(format!(
                                     "beamform: element {m} of `signals` is a {}, not a Signal \
                                      -- wrap each channel via signal(data, Fs) first, so the \
@@ -39302,6 +39374,11 @@ self.eval_grad(loss, wrt)
                 }
                 if n < 2 {
                     return e("beamform: each channel needs at least 2 samples to steer between");
+                }
+                let mut meta = (*metas[0]).clone();
+                for other in &metas[1..] {
+                    signal_meta::check_same_start("beamform: the channel ", meta.t0, other.t0, fs)?;
+                    meta = meta.combine("+", other)?;
                 }
                 let positions = match arg_get(&args, 1) {
                     Some(v) => to_vec(v)?,
@@ -39342,7 +39419,7 @@ self.eval_grad(loss, wrt)
                 for a in acc.iter_mut() {
                     *a /= m;
                 }
-                Ok(Value::Signal(Arc::new(acc), fs, SigMeta::none()))
+                Ok(Value::Signal(Arc::new(acc), fs, Arc::new(meta)))
             }
             // `loglog`/`semilogx`/`semilogy` — thin convenience wrappers:
             // plot the series, then set whichever axes the name implies to
@@ -48638,6 +48715,9 @@ fn resolve_fs_pair(f: &str, a: &Value, b: &Value, explicit: Option<f64>) -> R<f6
             ));
         }
     }
+    if let (Value::Signal(_, fs, ma), Value::Signal(_, _, mb)) = (a, b) {
+        signal_meta::check_same_start(&format!("{f}: the two "), ma.t0, mb.t0, *fs)?;
+    }
     let src = if carried(a).is_some() { a } else { b };
     resolve_fs(f, src, explicit, None)
 }
@@ -49973,6 +50053,24 @@ fn map1_checked(
     map1(v, g)
 }
 
+/// `-s`: a gain of -1, so the unit and calibration still hold.
+fn negate_signal(xs: &[f64], fs: f64, m: &SigMeta) -> Value {
+    Value::Signal(Arc::new(xs.iter().map(|x| -x).collect()), fs, Arc::new(m.linear(-1.0, 0.0)))
+}
+
+/// `map1` for the functions whose result is still in the input's unit
+/// (`abs`, rounding, `wrap`): a signal keeps its unit, not its calibration.
+fn map1_keep_unit(v: Value, g: impl Fn(f64) -> f64 + Sync + Send) -> R<Value> {
+    match v {
+        Value::Signal(xs, fs, m) => Ok(Value::Signal(
+            Arc::new(xs.iter().copied().map(g).collect()),
+            fs,
+            Arc::new(m.without_cal()),
+        )),
+        other => map1(other, g),
+    }
+}
+
 fn map2(a: Value, b: Value, g: impl Fn(f64, f64) -> f64 + Sync + Send) -> R<Value> {
     match (a, b) {
         (Value::Vec(xs), Value::Vec(ys)) => {
@@ -50014,12 +50112,13 @@ fn map2(a: Value, b: Value, g: impl Fn(f64, f64) -> f64 + Sync + Send) -> R<Valu
 /// (matching this codebase's existing shape-mismatch precedent).
 fn signal_binop(op: &str, a: Value, b: Value) -> R<Value> {
     let fs = match (&a, &b) {
-        (Value::Signal(_, fa, _), Value::Signal(_, fb, _)) => {
+        (Value::Signal(_, fa, ma), Value::Signal(_, fb, mb)) => {
             if (fa - fb).abs() > 1e-9 {
                 return e(format!(
                     "cannot combine signals with different sample rates (Fs={fa} vs Fs={fb})"
                 ));
             }
+            signal_meta::check_same_start("cannot combine: the ", ma.t0, mb.t0, *fa)?;
             *fa
         }
         (Value::Signal(_, fa, _), _) => *fa,
@@ -50047,7 +50146,15 @@ fn signal_binop(op: &str, a: Value, b: Value) -> R<Value> {
         (m, 1) => (0..m).map(|i| g(xa[i], xb[0])).collect(),
         (m, n) => return e(format!("signal length mismatch: {m} vs {n}")),
     };
-    Ok(Value::Signal(out.into(), fs, SigMeta::none()))
+    // Rate, time origin, unit and calibration travel with the samples; what
+    // survives depends on the operator (`SigMeta::with_plain`/`combine`).
+    let meta = match (&a, &b) {
+        (Value::Signal(_, _, ma), Value::Signal(_, _, mb)) => ma.combine(op, mb)?,
+        (Value::Signal(_, _, m), _) => m.with_plain(op, (xb.len() == 1).then(|| xb[0]), true),
+        (_, Value::Signal(_, _, m)) => m.with_plain(op, (xa.len() == 1).then(|| xa[0]), false),
+        _ => unreachable!("signal_binop called without a Signal operand"),
+    };
+    Ok(Value::Signal(out.into(), fs, Arc::new(meta)))
 }
 
 /// Elementwise matrix-boundary op: consumes both operands via `into_matrix`
@@ -54949,16 +55056,16 @@ fn multirate_fs_arg(style: &[(String, Value)], x_arg: &Value, f: &str) -> R<f64>
 }
 
 /// Wrap a multirate result to match the shape of its input: a `Signal` in
-/// gives a `Signal` out carrying the NEW rate, a plain `Vec` in gives a
+/// gives a `Signal` out carrying the NEW rate (and the input's origin, unit,
+/// calibration and markers, which are stated in seconds or sample units), a plain `Vec` in gives a
 /// plain `Vec` out. Unlike `sosfilt`/`filtfilt`, which preserve `Fs`
 /// because filtering does not move samples in time, these builtins change
 /// the rate — so the `Fs` that comes out is deliberately not the one that
 /// went in.
-fn signal_or_vec(xs: Vec<f64>, was_signal: bool, fs: f64) -> Value {
-    if was_signal {
-        Value::Signal(Arc::new(xs), fs, SigMeta::none())
-    } else {
-        Value::Vec(Arc::new(xs))
+fn signal_or_vec(xs: Vec<f64>, input: &Value, fs: f64) -> Value {
+    match input {
+        Value::Signal(_, _, m) => Value::Signal(Arc::new(xs), fs, m.clone()),
+        _ => Value::Vec(Arc::new(xs)),
     }
 }
 

@@ -40,12 +40,17 @@ KEYS = ("and", "or", "not", "mod", "in", "as", "to", "step", "skip", "by",
         "catch", "unsafe", "global")
 
 # The pages, in reading order: title, source, output name.
-srcs   = ("book/src/getting-started/start-here.md",
+srcs   = ("book/src/getting-started/course-map.md",
+          "book/src/getting-started/start-here.md",
           "book/src/getting-started/from-zero.md",
           "book/src/getting-started/quickstart.md",
           "book/src/getting-started/book1-fundamentals.md",
           "book/src/getting-started/book2-numerics-dsp.md",
           "book/src/getting-started/book3-specialized.md",
+          "book/src/getting-started/studio-fit-tab.md",
+          "book/src/getting-started/studio-loop-tab.md",
+          "book/src/getting-started/ml-lab.md",
+          "book/src/getting-started/contributing-examples.md",
           "book/src/stdlib/overview.md",
           "book/src/stdlib/builtin-index.md",
           "book/src/stdlib/core-math.md",
@@ -90,8 +95,8 @@ srcs   = ("book/src/getting-started/start-here.md",
           "book/src/course-dsp/23-realtime-embedded-dsp.md",
           "book/src/course-dsp/24-radar-biomedical-control.md")
 
-names  = ("start-here", "from-zero", "quickstart", "fundamentals",
-          "numerics-dsp", "specialized", "stdlib-overview", "builtin-index",
+names  = ("course-map", "start-here", "from-zero", "quickstart", "fundamentals",
+          "numerics-dsp", "specialized", "studio-fit-tab", "studio-loop-tab", "ml-lab", "contributing-examples", "stdlib-overview", "builtin-index",
           "core-math", "signal-processing", "compressed-sensing", "noise",
           "statistics-ml",
           "plotting",
@@ -111,8 +116,9 @@ names  = ("start-here", "from-zero", "quickstart", "fundamentals",
           "dsp-22-dsp-hardware-fixed-point", "dsp-23-realtime-embedded-dsp",
           "dsp-24-radar-biomedical-control")
 
-titles = ("Start Here", "From Zero", "Quickstart", "Fundamentals",
-          "Numerics, DSP & Linear Algebra", "Specialized Domains",
+titles = ("Course Map", "Start Here", "From Zero", "Quickstart", "Fundamentals",
+          "Numerics, DSP & Linear Algebra", "Specialized Domains", "Studio: the Fit tab",
+          "Studio: the Loop tab", "Studio: the Machine Learning lab", "Contributing Examples",
           "Standard Library", "Builtin Index", "Core Maths & Linear Algebra",
           "Signal Processing", "Compressed Sensing", "Noise & Distortion",
              "Statistics & ML", "Plotting",
@@ -134,7 +140,8 @@ titles = ("Start Here", "From Zero", "Quickstart", "Fundamentals",
           "Real-Time Embedded DSP", "Radar, Biomedical, and Control")
 
 # Which sidebar group each page belongs to, in order.
-groups = ("Getting started", "Getting started", "Getting started",
+groups = ("Getting started", "Getting started", "Getting started", "Getting started",
+          "Getting started", "Getting started", "Getting started", "Getting started",
           "Getting started", "Getting started", "Getting started",
           "Standard library", "Standard library", "Standard library",
           "Standard library", "Standard library", "Standard library",

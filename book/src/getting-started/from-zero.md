@@ -1,5 +1,8 @@
 # From Zero
 
+> **Already a programmer? You are on the right page.** New to programming?
+> Start with the [course map](course-map.md).
+
 A complete first session, start to finish. Every block on this page runs
 as written — nothing here reads a file you do not have, and the data is
 made on the spot. Paste them into one file in order, or type them into

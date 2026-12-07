@@ -1,5 +1,8 @@
 # Start Here
 
+> Not sure this is the right page? The [course map](course-map.md) shows the
+> whole path and where you are on it.
+
 This page assumes you have never programmed. If you have, skip to
 [From Zero](from-zero.md), which moves faster.
 
@@ -206,16 +209,26 @@ not disturbing any `c` outside.
 
 ## When something goes wrong
 
-It will. Qu tries to tell you what and where:
+It will. Qu tries to tell you what and where. Misspell a name:
 
+```qu fails
+print(redings)
 ```
+
+and it says:
+
+```error
 qu: runtime error: `redings` is not defined
 ```
 
 A typo. Qu will not guess what you meant, on purpose: guessing is how you
 get an answer that looks fine and is wrong.
 
+```qu fails
+plot([1, 2, 3], [4, 5, 6], colour="red")
 ```
+
+```error
 qu: runtime error: plot: unknown keyword argument `colour=` -- did you mean `color=`?
 ```
 

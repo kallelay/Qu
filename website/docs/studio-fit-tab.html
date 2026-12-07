@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Studio: the Fit tab — Qu documentation</title>
+<meta name="description" content="The Fit tab of Qu Studio is a front end to ordinary Qu code, like the DSP filter designer and the Loop tab: whatever you click is translated into one…">
+<link rel="canonical" href="https://qu.kallelay.com/docs/studio-fit-tab.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Studio: the Fit tab — Qu documentation">
+<meta property="og:description" content="The Fit tab of Qu Studio is a front end to ordinary Qu code, like the DSP filter designer and the Loop tab: whatever you click is translated into one…">
+<meta property="og:url" content="https://qu.kallelay.com/docs/studio-fit-tab.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Studio: the Fit tab — Qu documentation">
+<meta name="twitter:description" content="The Fit tab of Qu Studio is a front end to ordinary Qu code, like the DSP filter designer and the Loop tab: whatever you click is translated into one…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Studio: the Fit tab","item":"https://qu.kallelay.com/docs/studio-fit-tab.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Studio: the Fit tab","description":"The Fit tab of Qu Studio is a front end to ordinary Qu code, like the DSP filter designer and the Loop tab: whatever you click is translated into one…","url":"https://qu.kallelay.com/docs/studio-fit-tab.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<div class="doclayout">
+<nav class="side">
+<p class="sidegroup">Getting started</p>
+<ul>
+<li><a href="course-map.html">Course Map</a></li>
+<li><a href="start-here.html">Start Here</a></li>
+<li><a href="from-zero.html">From Zero</a></li>
+<li><a href="quickstart.html">Quickstart</a></li>
+<li><a href="fundamentals.html">Fundamentals</a></li>
+<li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
+<li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html" class="here">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
+</ul>
+<p class="sidegroup">Standard library</p>
+<ul>
+<li><a href="stdlib-overview.html">Standard Library</a></li>
+<li><a href="builtin-index.html">Builtin Index</a></li>
+<li><a href="core-math.html">Core Maths & Linear Algebra</a></li>
+<li><a href="signal-processing.html">Signal Processing</a></li>
+<li><a href="compressed-sensing.html">Compressed Sensing</a></li>
+<li><a href="noise.html">Noise & Distortion</a></li>
+<li><a href="statistics-ml.html">Statistics & ML</a></li>
+<li><a href="plotting.html">Plotting</a></li>
+<li><a href="images.html">Images</a></li>
+<li><a href="collections-strings.html">Collections & Strings</a></li>
+<li><a href="file-io.html">File I/O</a></li>
+<li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="sim.html">Interactive Simulations</a></li>
+<li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
+</ul>
+<p class="sidegroup">Performance</p>
+<ul>
+<li><a href="performance.html">Performance & Optimization</a></li>
+</ul>
+<p class="sidegroup">Reference</p>
+<ul>
+<li><a href="agent-guide.html">Agent Guide</a></li>
+<li><a href="tour.html">Language Tour</a></li>
+<li><a href="spec.html">Language Specification</a></li>
+</ul>
+<p class="sidegroup">DSP course</p>
+<ul>
+<li><a href="dsp-00-overview.html">Overview</a></li>
+<li><a href="dsp-01-signal-classification.html">Signal Classification</a></li>
+<li><a href="dsp-02-lti-convolution.html">LTI Systems and Convolution</a></li>
+<li><a href="dsp-03-sampling-quantization.html">Sampling and Quantization</a></li>
+<li><a href="dsp-04-fourier-dft-fft.html">Fourier, DFT & FFT</a></li>
+<li><a href="dsp-05-laplace-z-transforms.html">Laplace & Z-Transforms</a></li>
+<li><a href="dsp-06-time-frequency-wavelets.html">Time-Frequency & Wavelets</a></li>
+<li><a href="dsp-07-analog-digital-filters.html">Analog and Digital Filters</a></li>
+<li><a href="dsp-08-fir-iir-design.html">FIR and IIR Design</a></li>
+<li><a href="dsp-09-adaptive-filtering.html">Adaptive Filtering</a></li>
+<li><a href="dsp-10-random-processes-psd.html">Random Processes & PSD</a></li>
+<li><a href="dsp-11-detection-estimation.html">Detection & Estimation</a></li>
+<li><a href="dsp-12-wiener-kalman-filters.html">Wiener & Kalman Filters</a></li>
+<li><a href="dsp-13-modulation-demodulation.html">Modulation and Demodulation</a></li>
+<li><a href="dsp-14-channels-equalization.html">Channels and Equalization</a></li>
+<li><a href="dsp-15-coding-compression.html">Coding and Compression</a></li>
+<li><a href="dsp-16-image-video-processing.html">Image & Video Processing</a></li>
+<li><a href="dsp-17-speech-audio-processing.html">Speech & Audio Processing</a></li>
+<li><a href="dsp-18-array-spatial-processing.html">Array & Spatial Processing</a></li>
+<li><a href="dsp-19-multirate-filter-banks.html">Multirate DSP and Filter Banks</a></li>
+<li><a href="dsp-20-sparse-compressed-sensing.html">Sparse and Compressed Sensing</a></li>
+<li><a href="dsp-21-ml-for-signals.html">Machine Learning for Signals</a></li>
+<li><a href="dsp-22-dsp-hardware-fixed-point.html">DSP Hardware and Fixed Point</a></li>
+<li><a href="dsp-23-realtime-embedded-dsp.html">Real-Time Embedded DSP</a></li>
+<li><a href="dsp-24-radar-biomedical-control.html">Radar, Biomedical, and Control</a></li>
+</ul>
+</nav>
+
+<main class="docmain">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Getting started</span></nav>
+<h1>Studio: the Fit tab</h1>
+<nav class="onthispage"><a href="#s0">Fit mode</a><a href="#s26">Solve equations mode</a><a href="#s65">What may be typed</a></nav>
+<p>The <strong>Fit</strong> tab of Qu Studio is a front end to ordinary Qu code, like the DSP filter designer and the Loop tab: whatever you click is translated into one readable script that you can see, copy, open in the editor, edit and re-run. The panel never computes anything itself; it runs the script and draws the vectors the script leaves behind. It has two modes, switched at the top: <strong>Fit</strong> and <strong>Solve equations</strong>.</p>
+<h2 id="s0">Fit mode</h2>
+<p>1. <strong>Pick the data shape.</strong> <code>y(x)</code> (two columns), <code>z(x, y)</code> (a surface over two inputs) or *signals over time* (several columns against a time column). 2. <strong>Load data.</strong> A built-in example (generated by seeded Qu code, so it is the same every time), pasted text or CSV (commas, tabs, semicolons or spaces, with or without a header; bad cells are reported, not hidden), a CSV file from disk, or numeric variables left by the last Code run. A preview shows the first rows with the count, range and mean of each column. Up to 200 rows are written into the script as a literal; larger tables are read with <code>read_csv</code> from a file. 3. <strong>Pick a model</strong>, press <strong>Fit</strong>. Starting values are worked out from the data by lines of Qu that you can read and edit (the *data summary* names such as <code>cf_ypk</code>, the height of the biggest excursion), so the first click normally converges.</p>
+<p>Models for <code>y(x)</code> and for each signal over time: polynomial of degree n (starts from <code>polyfit</code>), line through the origin, exponential decay or growth (with and without offset), power law, logarithmic, logistic, sigmoid with baseline, Gaussian peak (with and without baseline), Lorentzian, sum of two exponentials, sine (starting frequency and phase from an FFT), rational, Michaelis-Menten, Arrhenius, Hill, and <strong>custom</strong>: type <code>a*exp(-b*x)+c</code> and every name that is not <code>x</code>, <code>pi</code>, <code>e</code> or a math function becomes a parameter. For surfaces: plane, polynomial surface of degree n, 2-D Gaussian, and a custom expression in <code>x</code>, <code>y</code> and parameters.</p>
+<p>Everything is <code>least_squares</code> (Levenberg-Marquardt) on a residual function the script spells out. That gives, for every fit, the parameter values, standard errors, 95 % confidence intervals, t and p values, and a <code>converged</code> flag. The standard errors are <code>cov = s^2 (J'J)^-1</code> at the solution, linearised: exact for models linear in their parameters and an approximation otherwise; the panel says so next to the table. Goodness of fit: R2, adjusted R2, RMSE, sigma-hat, reduced chi-square (when y errors are given), AIC, AICc and BIC, and a residual summary (mean, standard deviation, skewness, kurtosis, a Jarque-Bera normality hint and the lag-1 autocorrelation).</p>
+<p>Options: <strong>weights</strong> (a y-error column, giving weights 1/sigma, or a weight column); <strong>robust fitting</strong> by iteratively reweighted least squares with Huber or bisquare weights, written out as a loop in the script; <strong>bounds</strong> (passed as <code>lower=</code> / <code>upper=</code> and enforced by clamping each trial point; a parameter that sits on its bound is flagged because its standard error is not valid there); <strong>fixed parameters</strong> (held at their start value); <strong>multi-start</strong> (the guess scaled by fixed factors, lowest cost kept); a <strong>95 % confidence band</strong> of the curve (delta method with central differences); an <strong>extrapolation</strong> range; and log-x / log-y axes for display.</p>
+<p><strong>Compare models</strong> fits several models to the same data in one script and ranks them by AIC, AICc or BIC with Akaike weights and the overlaid curves. A model that fails to fit or does not converge is listed as such, not dropped. A difference under 2 in the criterion means the data cannot tell two models apart.</p>
+<p><strong>Signals over time.</strong> Tick the signal columns. Fit each one separately, <strong>jointly with shared parameters</strong> (one residual vector over all signals, for example a common decay rate with separate amplitudes), or as an <strong>ODE</strong> <code>y' = f(t, y)</code> per signal: type the right-hand side (<code>-k*y</code>, <code>r*y*(1-y/K)</code>) and the residual function integrates it with <code>ode45</code> at the sample times, fitting the parameters and optionally the initial value. With two or three signals a trajectory view plots one against the other (and a 3-D view for three).</p>
+<p><strong>Surfaces</strong> are drawn as a contour or 3-D surface with the data points, with a residual-versus-fitted plot and a residual map.</p>
+<p>Plots are drawn by the Studio plot viewer from the vectors the script leaves behind (<code>cf_gx</code>, <code>cf_gy</code>, <code>cf_res</code> ...), the same way as the Filter Designer. <strong>Edit the code</strong> detaches the panel from its settings: Fit then runs your text and reads the same variable names.</p>
+<h3>A worked example</h3>
+<p>The built-in *Exponential decay with noise* example fitted with the *exponential decay / growth* model produces this script. It runs as it stands:</p>
+<div class="example hasout"><pre class="hl"><code><span class="c"># Curve fit: y = f(x), exponential decay / growth</span>
+<span class="c"># Generated by the Fit tab: every number below comes from this script. Edit and re-run it freely.</span>
+<span class="c"># built-in example: Exponential decay with noise (y = 3 exp(-0.5 x) + 0.4 plus noise (sigma 0.05))</span>
+<span class="f">seed</span>(<span class="n">7</span>)
+x = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">10</span>, <span class="n">40</span>)
+y = <span class="n">3</span> * <span class="f">exp</span>(-<span class="n">0.5</span> * x) + <span class="n">0.4</span> + <span class="n">0.05</span> * <span class="f">randn</span>(<span class="n">40</span>)
+sg = <span class="n">0.05</span> * <span class="f">ones</span>(<span class="n">40</span>)
+
+<span class="c"># ---- exponential decay / growth: a * exp(-b * x) + c ----</span>
+cf_x0 = <span class="f">min</span>(x)
+cf_x1 = <span class="f">max</span>(x)
+cf_xr = cf_x1 - cf_x0
+cf_y0 = y[<span class="f">argmin</span>(x)]
+cf_y1 = y[<span class="f">argmax</span>(x)]
+cf_ym = <span class="f">median</span>(y)
+<span class="k">function</span> <span class="f">cf_model</span>(x, a, b, c)
+  <span class="k">return</span> a * <span class="f">exp</span>(-b * x) + c
+<span class="k">end</span> <span class="k">function</span>
+<span class="k">function</span> <span class="f">cf_eval</span>(x, q)
+  <span class="k">return</span> <span class="f">cf_model</span>(x, q[<span class="n">0</span>], q[<span class="n">1</span>], q[<span class="n">2</span>])
+<span class="k">end</span> <span class="k">function</span>
+<span class="k">function</span> <span class="f">cf_resid</span>(q)
+  <span class="k">return</span> (<span class="f">cf_eval</span>(x, q) - y)
+<span class="k">end</span> <span class="k">function</span>
+cf_eb = <span class="n">3</span> / cf_xr
+<span class="k">if</span> <span class="f">abs</span>(cf_ym - cf_y1) &gt; <span class="f">abs</span>(cf_ym - cf_y0) <span class="k">then</span>
+  cf_eb = -cf_eb
+<span class="k">end</span> <span class="k">if</span>
+cf_ea = (cf_y1 - cf_y0) / (<span class="f">exp</span>(-cf_eb * cf_x1) - <span class="f">exp</span>(-cf_eb * cf_x0))
+cf_ec = cf_y0 - cf_ea * <span class="f">exp</span>(-cf_eb * cf_x0)
+cf_q0 = [cf_ea, cf_eb, cf_ec]   <span class="c"># starting values of a, b, c</span>
+cf_fit = <span class="f">least_squares</span>(<span class="s">"cf_resid"</span>, cf_q0, <span class="a">max_iter</span>=<span class="n">500</span>)
+cf_q = cf_fit.params
+cf_se = cf_fit.stderr
+cf_lo = cf_fit.ci[:, <span class="n">0</span>]
+cf_hi = cf_fit.ci[:, <span class="n">1</span>]
+cf_tv = cf_fit.t
+cf_pv = cf_fit.p_values
+cf_pred = <span class="f">cf_eval</span>(x, cf_q)
+cf_n = <span class="f">length</span>(y)
+cf_k = <span class="f">length</span>(cf_q)
+cf_res = y - cf_pred
+cf_dof = cf_n - cf_k
+cf_ssr = <span class="f">sum</span>(cf_res .^ <span class="n">2</span>)
+cf_sst = <span class="f">sum</span>((y - <span class="f">mean</span>(y)) .^ <span class="n">2</span>)
+cf_r2 = <span class="n">1</span> - cf_ssr / cf_sst
+cf_r2adj = <span class="n">1</span> - (<span class="n">1</span> - cf_r2) * (cf_n - <span class="n">1</span>) / cf_dof
+cf_rmse = <span class="f">sqrt</span>(<span class="f">sum</span>(cf_res .^ <span class="n">2</span>) / cf_n)
+cf_sigma = <span class="f">sqrt</span>(cf_ssr / cf_dof)
+cf_chi2 = cf_ssr / cf_dof
+cf_aic = cf_n * <span class="f">log</span>(<span class="f">max</span>(cf_ssr, <span class="n">1e-300</span>) / cf_n) + <span class="n">2</span> * cf_k
+cf_aicc = cf_aic + <span class="n">2</span> * cf_k * (cf_k + <span class="n">1</span>) / (cf_n - cf_k - <span class="n">1</span>)
+cf_bic = cf_n * <span class="f">log</span>(<span class="f">max</span>(cf_ssr, <span class="n">1e-300</span>) / cf_n) + cf_k * <span class="f">log</span>(cf_n)
+cf_rc = cf_res - <span class="f">mean</span>(cf_res)
+cf_m2 = <span class="f">mean</span>(cf_rc .^ <span class="n">2</span>)
+cf_skew = <span class="f">mean</span>(cf_rc .^ <span class="n">3</span>) / cf_m2 ^ <span class="n">1.5</span>
+cf_kurt = <span class="f">mean</span>(cf_rc .^ <span class="n">4</span>) / cf_m2 ^ <span class="n">2</span> - <span class="n">3</span>
+cf_jb = cf_n / <span class="n">6</span> * (cf_skew ^ <span class="n">2</span> + cf_kurt ^ <span class="n">2</span> / <span class="n">4</span>)
+cf_jbp = <span class="f">exp</span>(-cf_jb / <span class="n">2</span>)
+cf_rs = cf_res[<span class="f">argsort</span>(x)]
+cf_lag1 = <span class="f">sum</span>(cf_rs[<span class="n">0</span>:cf_n - <span class="n">2</span>] .* cf_rs[<span class="n">1</span>:cf_n - <span class="n">1</span>]) / <span class="f">sum</span>(cf_rs .^ <span class="n">2</span>)
+cf_stat = [cf_n, cf_k, cf_dof, cf_ssr, cf_r2, cf_r2adj, cf_rmse, cf_sigma, cf_chi2, cf_aic, cf_aicc, cf_bic, <span class="f">mean</span>(cf_res), <span class="f">std</span>(cf_res), cf_skew, cf_kurt, cf_jbp, cf_lag1, cf_fit.converged * <span class="n">1</span>, cf_fit.iterations]
+cf_gx = <span class="f">linspace</span>(cf_x0 - <span class="n">0</span> * cf_xr, cf_x1 + <span class="n">0</span> * cf_xr, <span class="n">400</span>)
+cf_gy = <span class="f">cf_eval</span>(cf_gx, cf_q)
+<span class="f">print</span>(<span class="s">"exponential decay / growth: R2 ="</span>, cf_r2, <span class="s">" adjusted R2 ="</span>, cf_r2adj, <span class="s">" RMSE ="</span>, cf_rmse, <span class="s">" AIC ="</span>, cf_aic, <span class="s">" BIC ="</span>, cf_bic)
+<span class="f">print</span>(<span class="s">"  a ="</span>, cf_q[<span class="n">0</span>], <span class="s">" +/- "</span>, cf_se[<span class="n">0</span>], <span class="s">"  95% CI ["</span>, cf_lo[<span class="n">0</span>], <span class="s">","</span>, cf_hi[<span class="n">0</span>], <span class="s">"]"</span>)
+<span class="f">print</span>(<span class="s">"  b ="</span>, cf_q[<span class="n">1</span>], <span class="s">" +/- "</span>, cf_se[<span class="n">1</span>], <span class="s">"  95% CI ["</span>, cf_lo[<span class="n">1</span>], <span class="s">","</span>, cf_hi[<span class="n">1</span>], <span class="s">"]"</span>)
+<span class="f">print</span>(<span class="s">"  c ="</span>, cf_q[<span class="n">2</span>], <span class="s">" +/- "</span>, cf_se[<span class="n">2</span>], <span class="s">"  95% CI ["</span>, cf_lo[<span class="n">2</span>], <span class="s">","</span>, cf_hi[<span class="n">2</span>], <span class="s">"]"</span>)
+<span class="k">if</span> cf_fit.converged == <span class="k">false</span> <span class="k">then</span>
+  <span class="f">print</span>(<span class="s">"CFWARN cf did not converge"</span>)
+<span class="k">end</span> <span class="k">if</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>exponential decay / growth: R2 = 0.994928  adjusted R2 = 0.994654  RMSE = 0.05683  AIC = -223.415519  BIC = -218.348881
+  a = 3.048325  +/-  0.037689   95% CI [ 2.97196 , 3.12469 ]
+  b = 0.492208  +/-  0.013733   95% CI [ 0.464382 , 0.520034 ]
+  c = 0.371807  +/-  0.018165   95% CI [ 0.335001 , 0.408614 ]</pre></div></div>
+<p>The data were generated from <code>y = 3 exp(-0.5 x) + 0.4</code> plus noise of 0.05, and the 95 % intervals of <code>a</code>, <code>b</code> and <code>c</code> bracket 3, 0.5 and 0.4.</p>
+<h2 id="s26">Solve equations mode</h2>
+<p>Type an expression and get tools around it; every result is again a script.</p>
+<ul>
+<li><strong>Roots of f(x) = 0, and f(x) = g(x).</strong> If the expression is certainly a polynomial in the unknown (a conservative parser that handles <code>+ - *</code>, integer powers and parentheses with numeric coefficients; anything it is not sure about is not guessed), the script is <code>roots([...])</code> and lists real and complex roots. Otherwise it scans the interval you set for sign changes and refines each with <code>fzero</code>. A double root, where <code>f</code> only touches zero, has no sign change; the stationary points reported alongside it show it.</li>
+<li><strong>Extrema and inflection points</strong> from where <code>f'</code> and <code>f''</code> vanish: <code>polyder</code> and <code>roots</code> for a polynomial, central differences and the same scan otherwise, classified by the sign of the second derivative.</li>
+<li><strong>Systems</strong> of up to four equations in named unknowns, one per line (<code>x^2 + y^2 = 4</code>, <code>x = y</code>). A system that is linear is detected and solved exactly with <code>solve</code>, with the coefficient matrix shown; otherwise <code>fsolve</code> starts from your guesses (default 1) and reports the residual norm and a warning when it did not converge. <strong>Try several starting points</strong> runs a grid of starts and lists each distinct solution once.</li>
+<li>A live plot of f(x) over the interval with the solutions, minima, maxima and inflection points marked.</li>
+</ul>
+<p>The multistart script for the circle and the line <code>x = y</code> finds both solutions:</p>
+<div class="example hasout"><pre class="hl"><code><span class="c"># System of 2 equations in x, y</span>
+<span class="c"># Generated by the Solve tool: edit and re-run freely.</span>
+<span class="c">#   x^2 + y^2 = 4</span>
+<span class="c">#   x = y</span>
+<span class="k">function</span> <span class="f">sv_sys</span>(sv_u)
+  x = sv_u[<span class="n">0</span>]
+  y = sv_u[<span class="n">1</span>]
+  <span class="k">return</span> [x^<span class="n">2</span> + y^<span class="n">2</span> - (<span class="n">4</span>), x - (y)]
+<span class="k">end</span> <span class="k">function</span>
+<span class="c"># multistart: a grid of 5^2 starting points between -5 and 5; keep each distinct solution once</span>
+sv_K = <span class="n">5</span>
+sv_R = <span class="n">5</span>
+sv_S = <span class="f">zeros</span>(<span class="n">32</span>, <span class="n">2</span>)
+sv_ns = <span class="n">0</span>
+sv_start = <span class="f">zeros</span>(<span class="n">2</span>)
+<span class="k">for</span> sv_i = <span class="n">0</span> <span class="k">to</span> sv_K ^ <span class="n">2</span> - <span class="n">1</span>
+  sv_t = sv_i
+  <span class="k">for</span> sv_j = <span class="n">0</span> <span class="k">to</span> <span class="n">1</span>
+    sv_dgt = sv_t - sv_K * <span class="f">floor</span>(sv_t / sv_K)
+    sv_start[sv_j] = -sv_R + <span class="n">2</span> * sv_R * sv_dgt / (sv_K - <span class="n">1</span>)
+    sv_t = <span class="f">floor</span>(sv_t / sv_K)
+  <span class="k">end</span> <span class="k">for</span>
+  <span class="k">try</span>
+    sv_try = <span class="f">fsolve</span>(<span class="s">"sv_sys"</span>, sv_start, <span class="a">max_iter</span>=<span class="n">200</span>)
+    <span class="k">if</span> sv_try.converged <span class="k">and</span> sv_try.norm &lt; <span class="n">1e-8</span> <span class="k">and</span> sv_ns &lt; <span class="n">32</span> <span class="k">then</span>
+      sv_new = <span class="n">1</span>
+      <span class="k">for</span> sv_k = <span class="n">0</span> <span class="k">to</span> sv_ns - <span class="n">1</span>
+        <span class="k">if</span> <span class="f">norm</span>(sv_S[sv_k, :] - sv_try.x) &lt; <span class="n">1e-6</span> * <span class="f">max</span>(<span class="n">1</span>, <span class="f">norm</span>(sv_try.x)) <span class="k">then</span>
+          sv_new = <span class="n">0</span>
+        <span class="k">end</span> <span class="k">if</span>
+      <span class="k">end</span> <span class="k">for</span>
+      <span class="k">if</span> sv_new == <span class="n">1</span> <span class="k">then</span>
+        sv_S[sv_ns, :] = sv_try.x
+        sv_ns = sv_ns + <span class="n">1</span>
+      <span class="k">end</span> <span class="k">if</span>
+    <span class="k">end</span> <span class="k">if</span>
+  <span class="k">catch</span> e
+    <span class="c"># this start failed; the others still run</span>
+  <span class="k">end</span> <span class="k">try</span>
+<span class="k">end</span> <span class="k">for</span>
+sv_x0 = [<span class="n">1</span>, <span class="n">1</span>]
+sv_sol = <span class="f">fsolve</span>(<span class="s">"sv_sys"</span>, sv_x0, <span class="a">max_iter</span>=<span class="n">500</span>)
+sv_x = sv_sol.x
+sv_norm = sv_sol.norm
+sv_conv = sv_sol.converged * <span class="n">1</span>
+<span class="f">print</span>(<span class="s">"distinct solutions found:"</span>, sv_ns)
+<span class="k">for</span> sv_k = <span class="n">0</span> <span class="k">to</span> sv_ns - <span class="n">1</span>
+  <span class="f">print</span>(sv_S[sv_k, :])
+<span class="k">end</span> <span class="k">for</span>
+<span class="k">if</span> sv_ns == <span class="n">0</span> <span class="k">then</span>
+  <span class="f">print</span>(<span class="s">"CFWARN no starting point converged: widen the range or check that the system has a solution"</span>)
+<span class="k">end</span> <span class="k">if</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>distinct solutions found: 2
+[-1.414214, -1.414214]
+[1.414214, 1.414214]</pre></div></div>
+<h2 id="s65">What may be typed</h2>
+<p>Custom models, ODE right-hand sides, starting values and equations all go through one parser. It accepts numbers, names, <code>+ - * / ^</code>, parentheses and calls to <code>sin cos tan asin acos atan atan2 sinh cosh tanh exp log log10 log2 sqrt cbrt abs sign floor ceil round erf min max</code>. Anything else (statements, <code>;</code>, line breaks, strings, brackets, <code>=</code> inside a model, an unknown function, a Qu reserved word) is refused with a message before anything runs. An accepted expression is not pasted into the script: it is parsed and the script receives text rebuilt from the parse, so a typed expression cannot add code to the generated script.</p>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="specialized.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Specialized Domains</span></a><a class="next" href="studio-loop-tab.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Studio: the Loop tab</span></a></nav>
+</main>
+</div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

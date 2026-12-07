@@ -57,7 +57,7 @@ pub(crate) fn call(interp: &Interp, f: &str, args: &[Value]) -> R<Value> {
             let (a, b) = two(f, "minimum(a, b)", args)?;
             interp.binop_ew_named(f64::min, a.clone(), b.clone())
         }
-        "fix" => super::map1(one(f, args)?.clone(), f64::trunc),
+        "fix" => super::map1_keep_unit(one(f, args)?.clone(), f64::trunc),
         "isnan" => pred(f, one(f, args)?, f64::is_nan, |c| c.re.is_nan() || c.im.is_nan()),
         "isinf" => pred(f, one(f, args)?, f64::is_infinite, |c| {
             c.re.is_infinite() || c.im.is_infinite()

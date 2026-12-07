@@ -85,7 +85,7 @@ the real engine (the full script, helpers included, and trimmed here of the line
 importance of about 1.47, 0.57 and 0.00 for `x1`, `x2` and `x3`: the
 irrelevant column gets none.
 
-```qu,ignore
+```qu no-run
 # ---- Data: built-in example "Noisy linear (regression)" (generated here, seeded)
 ml_x = randn(300, 3, seed = 51)
 ml_y = 3 * ml_x[:, 0] - 2 * ml_x[:, 1] + 1 + 0.5 * randn(300, seed = 52)

@@ -82,12 +82,12 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example norun"><pre class="hl"><code><span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_steps - <span class="n">1</span>
+<div class="example"><pre class="hl"><code><span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_steps - <span class="n">1</span>
     state = state.<span class="f">predict</span>(F, Q)
     state = state.<span class="f">update</span>(H, measurements[i], R)
 <span class="k">end</span> <span class="k">for</span>
 </code></pre>
-</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/specialized.html">specialized</a></p>
+</div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
 <div class="example hasout"><pre class="hl"><code>f = <span class="f">fuzzy_pid_init</span>(<span class="n">1</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0.01</span>)
 <span class="f">print</span>(<span class="s">"{f.update(0, error_dot = 0).u}"</span>)        <span class="c"># 0        -- centre of the table</span>
 <span class="f">print</span>(<span class="s">"{f.update(1000, error_dot = 0).u}"</span>)     <span class="c"># 0.8333   -- saturated: the COG ceiling, not 1</span>
@@ -127,7 +127,7 @@ y  = <span class="n">0</span>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

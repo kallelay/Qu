@@ -66,12 +66,17 @@
 <nav class="side">
 <p class="sidegroup">Getting started</p>
 <ul>
+<li><a href="course-map.html">Course Map</a></li>
 <li><a href="start-here.html">Start Here</a></li>
 <li><a href="from-zero.html">From Zero</a></li>
 <li><a href="quickstart.html">Quickstart</a></li>
 <li><a href="fundamentals.html">Fundamentals</a></li>
 <li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
 <li><a href="specialized.html" class="here">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
 </ul>
 <p class="sidegroup">Standard library</p>
 <ul>
@@ -190,7 +195,7 @@ state = state.<span class="f">update</span>([<span class="n">1</span>], [<span c
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>estimate [1], covariance [0.5]</pre></div></div>
 <p>The equations are the standard ones with no shortcuts: <code>x' = F*x</code>, <code>P' = F*P*F' + Q</code> for the time update; innovation <code>y = z - H*x</code>, gain <code>K = P*H'*(H*P*H'+R)^-1</code>, corrected <code>x' = x + K*y</code>, <code>P' = (I-K*H)*P</code> for the measurement update. A tracking loop reads as one:</p>
-<div class="example norun"><pre class="hl"><code><span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_steps - <span class="n">1</span>
+<div class="example"><pre class="hl"><code><span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_steps - <span class="n">1</span>
     state = state.<span class="f">predict</span>(F, Q)
     state = state.<span class="f">update</span>(H, measurements[i], R)
 <span class="k">end</span> <span class="k">for</span>
@@ -352,7 +357,7 @@ parallel <span class="k">for</span> i <span class="k">in</span> <span class="n">
 <p><code>semaphore</code>/<code>semaphore_acquire</code>/<code>semaphore_release</code> bound a resource; <code>channel_send</code>/<code>channel_recv</code> pass values between workers; <code>queue</code>, <code>fifo</code> and <code>double_buffer</code> are the buffering structures.</p>
 <h2 id="s225">5. Serial ports</h2>
 <p>Real UART/RS-232/USB-serial I/O, through the OS.</p>
-<div class="example norun"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="f">print</span>(<span class="s">"found {length(ports)} port(s): {ports}"</span>)
 
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">115200</span>, <span class="a">timeout_ms</span> = <span class="n">1000</span>)
@@ -377,7 +382,7 @@ line = <span class="f">read_line</span>(conn) ?? <span class="s">"(timed out)"</
 <li><strong></strong><code>catalog/</code><strong> — around a hundred complete programs. Read one near your own work and change it.</strong></li>
 <li><strong><a href="spec.html">The specification</a></strong> — normative, and ahead of the engine in places. It is the design document, so it describes things that are not built; the builtin index is the authority on what is.</li>
 </ul>
-<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="numerics-dsp.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Numerics, DSP &amp; Linear Algebra</span></a><a class="next" href="stdlib-overview.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Standard Library</span></a></nav>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="numerics-dsp.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Numerics, DSP &amp; Linear Algebra</span></a><a class="next" href="studio-fit-tab.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Studio: the Fit tab</span></a></nav>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -388,7 +393,7 @@ line = <span class="f">read_line</span>(conn) ?? <span class="s">"(timed out)"</
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

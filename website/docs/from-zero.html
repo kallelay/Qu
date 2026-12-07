@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>From Zero — Qu documentation</title>
-<meta name="description" content="A complete first session, start to finish. Every block on this page runs as written — nothing here reads a file you do not have, and the data is made on the…">
+<meta name="description" content="Already a programmer? You are on the right page. New to programming? Start with the course map.">
 <link rel="canonical" href="https://qu.kallelay.com/docs/from-zero.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="From Zero — Qu documentation">
-<meta property="og:description" content="A complete first session, start to finish. Every block on this page runs as written — nothing here reads a file you do not have, and the data is made on the…">
+<meta property="og:description" content="Already a programmer? You are on the right page. New to programming? Start with the course map.">
 <meta property="og:url" content="https://qu.kallelay.com/docs/from-zero.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="From Zero — Qu documentation">
-<meta name="twitter:description" content="A complete first session, start to finish. Every block on this page runs as written — nothing here reads a file you do not have, and the data is made on the…">
+<meta name="twitter:description" content="Already a programmer? You are on the right page. New to programming? Start with the course map.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"From Zero","item":"https://qu.kallelay.com/docs/from-zero.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"From Zero","description":"A complete first session, start to finish. Every block on this page runs as written — nothing here reads a file you do not have, and the data is made on the…","url":"https://qu.kallelay.com/docs/from-zero.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"From Zero","description":"Already a programmer? You are on the right page. New to programming? Start with the course map.","url":"https://qu.kallelay.com/docs/from-zero.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -66,12 +66,17 @@
 <nav class="side">
 <p class="sidegroup">Getting started</p>
 <ul>
+<li><a href="course-map.html">Course Map</a></li>
 <li><a href="start-here.html">Start Here</a></li>
 <li><a href="from-zero.html" class="here">From Zero</a></li>
 <li><a href="quickstart.html">Quickstart</a></li>
 <li><a href="fundamentals.html">Fundamentals</a></li>
 <li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
 <li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
 </ul>
 <p class="sidegroup">Standard library</p>
 <ul>
@@ -134,6 +139,7 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Getting started</span></nav>
 <h1>From Zero</h1>
 <nav class="onthispage"><a href="#s0">1. Install and run</a><a href="#s36">2. Numbers, vectors, and printing</a><a href="#s88">3. Looking at a signal</a><a href="#s129">4. Filtering</a><a href="#s161">5. Fitting a model</a><a href="#s199">6. A figure you can publish</a><a href="#s246">7. Functions and scope</a><a href="#s288">8. Tables</a><a href="#s317">9. Where to go next</a></nav>
+<blockquote><p><strong>Already a programmer? You are on the right page.</strong> New to programming? Start with the <a href="course-map.html">course map</a>.</p></blockquote>
 <p>A complete first session, start to finish. Every block on this page runs as written — nothing here reads a file you do not have, and the data is made on the spot. Paste them into one file in order, or type them into <code>qu repl</code> a line at a time.</p>
 <p>By the end you will have generated a signal, measured it, fitted a model to it, and produced a figure fit to put in a paper.</p>
 <h2 id="s0">1. Install and run</h2>
@@ -429,7 +435,7 @@ runs = <span class="f">insert_column</span>(runs, <span class="s">"reduction"</s
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

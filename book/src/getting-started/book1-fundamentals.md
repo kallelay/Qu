@@ -581,7 +581,7 @@ function area(r)
 end function
 ```
 
-```qu,ignore
+```qu no-run
 # main.qu
 import "geometry.qu"
 print(area(2))            # 12.56636
@@ -603,7 +603,7 @@ them — the second import will not re-run it.
 
 ### `as` names the namespace
 
-```qu,ignore
+```qu no-run
 import "geometry.qu" as g
 print(g.area(2))          # 12.56636
 print(area(2))            # 12.56636 -- the bare name too
@@ -626,7 +626,7 @@ so it binds one whether you alias it or not.
 A quoted path imports a **Qu file**. A bare word imports a **native
 module** compiled into the engine:
 
-```qu,ignore
+```qu no-run
 import codec
 info = flac_info(bytes)          # opened by the import
 info = codec.flac_info(bytes)    # or qualified
@@ -674,7 +674,7 @@ import xlsx: this build does not include the `xlsx` module
 and a bare word that is not a module at all points you at the other form:
 
 ```
-import nope: no such module. This build knows: xlsx, codec.
+import nope: no such module. This build knows: xlsx, codec, image, svg, sparse, pdf, docx, pptx.
              To import a Qu file instead, quote the path: `import "nope.qu"`
 ```
 

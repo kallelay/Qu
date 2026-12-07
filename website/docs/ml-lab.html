@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Studio: the Machine Learning lab — Qu documentation</title>
+<meta name="description" content="The ML tab of Qu Studio takes a table of data to a trained, evaluated model, and everything it does is an ordinary Qu script. You set things up with forms…">
+<link rel="canonical" href="https://qu.kallelay.com/docs/ml-lab.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Studio: the Machine Learning lab — Qu documentation">
+<meta property="og:description" content="The ML tab of Qu Studio takes a table of data to a trained, evaluated model, and everything it does is an ordinary Qu script. You set things up with forms…">
+<meta property="og:url" content="https://qu.kallelay.com/docs/ml-lab.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Studio: the Machine Learning lab — Qu documentation">
+<meta name="twitter:description" content="The ML tab of Qu Studio takes a table of data to a trained, evaluated model, and everything it does is an ordinary Qu script. You set things up with forms…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Studio: the Machine Learning lab","item":"https://qu.kallelay.com/docs/ml-lab.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Studio: the Machine Learning lab","description":"The ML tab of Qu Studio takes a table of data to a trained, evaluated model, and everything it does is an ordinary Qu script. You set things up with forms…","url":"https://qu.kallelay.com/docs/ml-lab.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<div class="doclayout">
+<nav class="side">
+<p class="sidegroup">Getting started</p>
+<ul>
+<li><a href="course-map.html">Course Map</a></li>
+<li><a href="start-here.html">Start Here</a></li>
+<li><a href="from-zero.html">From Zero</a></li>
+<li><a href="quickstart.html">Quickstart</a></li>
+<li><a href="fundamentals.html">Fundamentals</a></li>
+<li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
+<li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html" class="here">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
+</ul>
+<p class="sidegroup">Standard library</p>
+<ul>
+<li><a href="stdlib-overview.html">Standard Library</a></li>
+<li><a href="builtin-index.html">Builtin Index</a></li>
+<li><a href="core-math.html">Core Maths & Linear Algebra</a></li>
+<li><a href="signal-processing.html">Signal Processing</a></li>
+<li><a href="compressed-sensing.html">Compressed Sensing</a></li>
+<li><a href="noise.html">Noise & Distortion</a></li>
+<li><a href="statistics-ml.html">Statistics & ML</a></li>
+<li><a href="plotting.html">Plotting</a></li>
+<li><a href="images.html">Images</a></li>
+<li><a href="collections-strings.html">Collections & Strings</a></li>
+<li><a href="file-io.html">File I/O</a></li>
+<li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="sim.html">Interactive Simulations</a></li>
+<li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
+</ul>
+<p class="sidegroup">Performance</p>
+<ul>
+<li><a href="performance.html">Performance & Optimization</a></li>
+</ul>
+<p class="sidegroup">Reference</p>
+<ul>
+<li><a href="agent-guide.html">Agent Guide</a></li>
+<li><a href="tour.html">Language Tour</a></li>
+<li><a href="spec.html">Language Specification</a></li>
+</ul>
+<p class="sidegroup">DSP course</p>
+<ul>
+<li><a href="dsp-00-overview.html">Overview</a></li>
+<li><a href="dsp-01-signal-classification.html">Signal Classification</a></li>
+<li><a href="dsp-02-lti-convolution.html">LTI Systems and Convolution</a></li>
+<li><a href="dsp-03-sampling-quantization.html">Sampling and Quantization</a></li>
+<li><a href="dsp-04-fourier-dft-fft.html">Fourier, DFT & FFT</a></li>
+<li><a href="dsp-05-laplace-z-transforms.html">Laplace & Z-Transforms</a></li>
+<li><a href="dsp-06-time-frequency-wavelets.html">Time-Frequency & Wavelets</a></li>
+<li><a href="dsp-07-analog-digital-filters.html">Analog and Digital Filters</a></li>
+<li><a href="dsp-08-fir-iir-design.html">FIR and IIR Design</a></li>
+<li><a href="dsp-09-adaptive-filtering.html">Adaptive Filtering</a></li>
+<li><a href="dsp-10-random-processes-psd.html">Random Processes & PSD</a></li>
+<li><a href="dsp-11-detection-estimation.html">Detection & Estimation</a></li>
+<li><a href="dsp-12-wiener-kalman-filters.html">Wiener & Kalman Filters</a></li>
+<li><a href="dsp-13-modulation-demodulation.html">Modulation and Demodulation</a></li>
+<li><a href="dsp-14-channels-equalization.html">Channels and Equalization</a></li>
+<li><a href="dsp-15-coding-compression.html">Coding and Compression</a></li>
+<li><a href="dsp-16-image-video-processing.html">Image & Video Processing</a></li>
+<li><a href="dsp-17-speech-audio-processing.html">Speech & Audio Processing</a></li>
+<li><a href="dsp-18-array-spatial-processing.html">Array & Spatial Processing</a></li>
+<li><a href="dsp-19-multirate-filter-banks.html">Multirate DSP and Filter Banks</a></li>
+<li><a href="dsp-20-sparse-compressed-sensing.html">Sparse and Compressed Sensing</a></li>
+<li><a href="dsp-21-ml-for-signals.html">Machine Learning for Signals</a></li>
+<li><a href="dsp-22-dsp-hardware-fixed-point.html">DSP Hardware and Fixed Point</a></li>
+<li><a href="dsp-23-realtime-embedded-dsp.html">Real-Time Embedded DSP</a></li>
+<li><a href="dsp-24-radar-biomedical-control.html">Radar, Biomedical, and Control</a></li>
+</ul>
+</nav>
+
+<main class="docmain">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Getting started</span></nav>
+<h1>Studio: the Machine Learning lab</h1>
+<nav class="onthispage"><a href="#s0">What it does</a><a href="#s30">A walk-through</a><a href="#s63">The generated script of a regression run</a><a href="#s122">Engine facts worth knowing</a></nav>
+<p>The <strong>ML</strong> tab of Qu Studio takes a table of data to a trained, evaluated model, and everything it does is an ordinary Qu script. You set things up with forms; the panel writes the script (shown on the right, with *Copy*, *Open in editor* and an *edit the code* mode that detaches it from the forms), runs it in its own interpreter, and draws the lines it prints. There is no second computation path: the numbers and pictures on screen are what the script prints, so a result is always reproducible by pressing Run in the Code tab.</p>
+<p>The older example scripts (linear regression, k-means, a small network...) are still there, under the <strong>Examples</strong> menu at the top of the panel: each opens as a new editor tab.</p>
+<h2 id="s0">What it does</h2>
+<p>1. <strong>Data.</strong> Four sources: a built-in synthetic example (generated by Qu code, seeded, so it is the same table every time), a CSV file, a numeric matrix or vector from the Code tab's session, or text pasted into a box. The panel finds the header, the separator and a decimal comma, types each column (numeric, category or ignore: change it in the preview table), counts missing cells and reports parse problems in plain words. Tables of more than 200 pasted rows are written to a temp file the script reads with <code>read_csv</code>; smaller ones are inline in the script. 2. <strong>Columns.</strong> Pick the target (what to predict) and the features. The target defaults to the last column, the features to the rest. Category columns are one-hot encoded (first level dropped) or label-coded; missing values are dropped, mean-imputed or median-imputed; features are scaled with <code>fit_scaler</code> (standardise or min-max) fitted on the training rows only and applied unchanged to the rest. The class balance or target histogram is shown. 3. <strong>Task and model.</strong> Classification, regression, clustering, dimensionality reduction (PCA with the variance-explained curve, and t-SNE) and anomaly detection (isolation forest). Each model has a hyperparameter form with defaults and a one-line description. The tunable ones have a <strong>Tune</strong> option that runs <code>grid_search</code> over ranges you set, scored by cross-validation on the training rows, and refits the best combination. 4. <strong>Evaluation.</strong> A train/test split (a ratio slider and a seed) or k-fold cross-validation. Classification gives accuracy, precision, recall, F1, ROC-AUC, a coloured confusion matrix, the ROC and precision-recall curves and permutation feature importance; regression gives R-squared, RMSE, MAE, predicted against actual and a residual plot; clustering gives inertia, silhouette, centres, a scatter coloured by cluster (the first two principal components when there are more than two features) and an elbow and silhouette sweep over k. An optional learning curve plots score against training-set size. 5. <strong>Compare models.</strong> Tick several models and the script runs them through the same cross-validation folds (<code>cross_val</code>, one seed) and ranks them by mean and standard deviation: the "which model should I use" view. 6. <strong>Neural network.</strong> A layer builder for tabular data: dense layers with relu or linear activation, optional dropout, an optimiser, a learning rate, epochs, a validation split and early stopping. The loss and metric curves draw as the run goes. The engine trains full-batch with relu or linear layers only, so that is exactly what the builder offers: there are no mini-batches and no convolutional layers for tabular data. <code>fit()</code> runs in chunks of *report every N epochs* and the optimiser restarts each chunk. 7. <strong>Save and predict.</strong> *Save the model* adds a <code>save(...)</code> of the fitted model and its preprocessing to the end of the script (every model here round-trips through <code>save</code> and <code>load</code>; the HDF5 <code>save_model</code> needs a build feature that is off by default). *Predict on new data* then generates a second script that loads the model, applies the same feature encoding and scaling to a new CSV and writes the predictions to a CSV.</p>
+<h2 id="s30">A walk-through</h2>
+<p>Open the ML tab. The default example, *Two Gaussian blobs*, is already loaded; press <strong>Run</strong>. A random forest is trained on 75% of the rows and the rest is held out: accuracy, a confusion matrix, ROC and PR curves and the feature importances appear in a second or two. Switch the example to *XOR*, run again, and then pick *Logistic regression*: accuracy falls to about 50%, because no straight line separates the quadrants. Switch to *Compare models*, tick logistic regression, k-nearest neighbours, a tree, a forest and an SVM, and Run: the linear model is ranked last.</p>
+<h2 id="s63">The generated script of a regression run</h2>
+<p>This is what the panel writes for the *Noisy linear (regression)* example with *Linear regression (OLS)* (the target is <code>y = 3 x1 - 2 x2 + 1 + noise</code> with noise standard deviation 0.5, so the best possible R-squared is 13 / 13.25 = 0.981). The panel puts a block of small <code>ml_</code> helper functions first (they print the <code>@ml</code> lines the panel parses and handle missing values and encoding); below is the part that is specific to the run. It was run with the real engine (the full script, helpers included, and trimmed here of the lines that only feed the pictures) and prints <code>r2 0.983</code>, <code>rmse 0.474</code>, <code>mae 0.389</code>, and an importance of about 1.47, 0.57 and 0.00 for <code>x1</code>, <code>x2</code> and <code>x3</code>: the irrelevant column gets none.</p>
+<div class="example"><pre class="hl"><code><span class="c"># ---- Data: built-in example "Noisy linear (regression)" (generated here, seeded)</span>
+ml_x = <span class="f">randn</span>(<span class="n">300</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">51</span>)
+ml_y = <span class="n">3</span> * ml_x[:, <span class="n">0</span>] - <span class="n">2</span> * ml_x[:, <span class="n">1</span>] + <span class="n">1</span> + <span class="n">0.5</span> * <span class="f">randn</span>(<span class="n">300</span>, <span class="a">seed</span> = <span class="n">52</span>)
+ml_t = <span class="f">table</span>(<span class="a">x1</span> = ml_x[:, <span class="n">0</span>], <span class="a">x2</span> = ml_x[:, <span class="n">1</span>], <span class="a">x3</span> = ml_x[:, <span class="n">2</span>], <span class="a">y</span> = ml_y)
+
+<span class="c"># ---- Features: 3 numeric</span>
+ml_f0 = <span class="f">ml_num</span>(ml_t.x1)
+ml_f1 = <span class="f">ml_num</span>(ml_t.x2)
+ml_f2 = <span class="f">ml_num</span>(ml_t.x3)
+X = <span class="f">vstack</span>(ml_f0, ml_f1, ml_f2)'
+y = <span class="f">ml_num</span>(ml_t.y)   <span class="c"># target: y</span>
+
+<span class="c"># ---- Missing values: rows with any missing value are dropped</span>
+ml_n0 = <span class="f">rows</span>(X)
+ml_ok = <span class="f">ml_ok_rows</span>(X, y, <span class="k">true</span>)
+X = X[ml_ok, :]
+y = y[ml_ok]
+
+<span class="c"># ---- Preprocessing, fitted on the rows a model is trained on and applied unchanged to the rest</span>
+<span class="k">function</span> <span class="f">ml_prep_fit</span>(Xtr)
+    fill = <span class="f">ml_fill_values</span>(Xtr, <span class="s">"mean"</span>)
+    sc = <span class="f">fit_scaler</span>(<span class="f">ml_fillna</span>(Xtr, fill), <span class="a">method</span> = <span class="s">"standard"</span>)
+    <span class="k">return</span> {fill = fill, scaler = sc}
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">ml_prep_apply</span>(P, X)
+    <span class="k">return</span> P.scaler.<span class="f">transform</span>(<span class="f">ml_fillna</span>(X, P.fill))
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="c"># ---- Hold-out split: 25% of the rows are never seen while fitting</span>
+ml_sp = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
+Xtr = ml_sp.X_train
+ytr = ml_sp.y_train
+Xte = ml_sp.X_test
+yte = ml_sp.y_test
+ml_P = <span class="f">ml_prep_fit</span>(Xtr)
+Xtr = <span class="f">ml_prep_apply</span>(ml_P, Xtr)
+Xte = <span class="f">ml_prep_apply</span>(ml_P, Xte)
+
+<span class="c"># ---- Model: Linear regression (OLS)</span>
+<span class="k">function</span> <span class="f">ml_fit</span>(X, y)
+    <span class="k">return</span> <span class="f">ols_model</span>(X, y)
+<span class="k">end</span> <span class="k">function</span>
+ml_model = <span class="f">ml_fit</span>(Xtr, ytr)
+
+<span class="c"># ---- Evaluation on the held-out rows</span>
+ml_pred = ml_model.<span class="f">predict</span>(Xte)
+<span class="f">ml_metric</span>(<span class="s">"r2"</span>, <span class="f">r2</span>(yte, ml_pred))
+<span class="f">ml_metric</span>(<span class="s">"rmse"</span>, <span class="f">rmse</span>(yte, ml_pred))
+<span class="f">ml_metric</span>(<span class="s">"mae"</span>, <span class="f">mae</span>(yte, ml_pred))
+
+<span class="c"># ---- Feature importance: how much the test score drops when one column is shuffled</span>
+ml_imp = <span class="f">permutation_importance</span>(ml_model, Xte, yte, <span class="a">n_repeats</span> = <span class="n">5</span>)
+<span class="f">ml_emit</span>(<span class="s">"importance"</span>, ml_imp)
+</code></pre>
+</div>
+<p>Change <code>ols_model</code> to <code>ridge_model(X, y, 1)</code>, or to a forest, and Run again: the script is yours.</p>
+<h2 id="s122">Engine facts worth knowing</h2>
+<ul>
+<li><code>accuracy</code> as a builtin, and <code>cross_val(..., metric = "accuracy")</code>, treat any prediction other than exactly 0 or 1 as a score to threshold at 0.5, so both are wrong for classes numbered 2 and up. The lab computes accuracy itself (<code>sum(y == p) / length(y)</code>) and, for the model comparison with more than two classes, ranks by macro F1 and says so.</li>
+<li><code>logistic_model</code> and <code>svm_model</code> take exactly two classes; the panel refuses them for a target with more, before running.</li>
+<li>A table's text column reads into a list of strings, and a blank cell in a numeric column turns the whole column into text; the script's <code>ml_num</code> turns such columns back into numbers with <code>NaN</code> for blanks.</li>
+<li><code>permutation_importance</code> needs a model with a <code>score</code>; for naive Bayes, LDA, QDA and PLS the script falls back to a small shuffle-and-rescore helper.</li>
+<li>ROC and PR curves need scores. Logistic regression, LDA, naive Bayes and the network have them (computed from the fitted model's fields); the other models return labels only, and the panel says that the curve then has a single operating point.</li>
+</ul>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="studio-loop-tab.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Studio: the Loop tab</span></a><a class="next" href="contributing-examples.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Contributing Examples</span></a></nav>
+</main>
+</div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

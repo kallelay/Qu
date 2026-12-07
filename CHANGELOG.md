@@ -10,6 +10,32 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.26]
+
+Operations on a signal keep what it knows about itself (rate, time origin, unit, calibration), and signals that do not share a time axis no longer combine silently.
+
+### Changed (may break scripts)
+
+- **Combining two signals with different start times is an error**, like the different-rate error: arithmetic and comparisons, `beamform`, the two recordings of `transfer_function`/measured `impedance`, and multi-channel audio writes. Starts within 1% of a sample count as equal, and a signal that never set an origin starts at 0. Because slices now keep their true origin, `s[0:99] - s[100:199]` is such a case: use `b = set_start_time(b, a.t0)` to pair them sample for sample. (*Changed in v0.4.26*)
+- **`+`/`-` of two signals in different units** (`V` and `Pa`, or `V` and `mV`) is an error naming `convert_unit`. (*Changed in v0.4.26*)
+
+### Fixed
+
+- **Operators dropped the start time, unit and calibration**: `(b*2).t` and `(b+b).t` restarted at 0. Now, by operation (*Fixed in v0.4.26*):
+  - `* / + -` with a number, and `-s`: origin, unit and calibration kept; the calibration composes the gain or offset, as `apply_gain`/`apply_offset` do.
+  - `+ - * /` with an array, `mod`, `abs`, `round`, `floor`, `ceil`, `fix`, `wrap`: origin and unit kept, calibration dropped.
+  - `s*s`, `s/s`, `s^2`, `k/s`: origin kept, no unit.
+  - `s+s`, `s-s`: unit kept; calibration kept only if both are identical with no offset.
+  - Slices, `cut`, `blocks`: the origin moves to the first selected sample; unit and calibration kept; markers and regions are limited to the window.
+  - `sosfilt`, `filtfilt`, `filter_ba`, `resample_to`, `upsample`, `downsample`, `resample_int`, `real`: everything kept.
+  - `block_process`/`process`: origin kept; unit and calibration come from the signals the blocks return.
+  - `zeros_like`: origin kept.
+- **A stepped slice kept the original rate**: `s[0:2:20]` claimed `Fs`, so its `.t` ran at half the true spacing. It now reports `Fs/step`, dated at its first sample (no anti-alias filter; use `downsample` for that). The same holds for an index list or mask that selects every k-th sample. A selection that is not uniformly sampled forwards in time (descending, repeated or irregular indices, a mask with uneven gaps) now returns a plain vector instead of a signal with a false rate. (*Fixed in v0.4.26*)
+- **`s *= 2`, `s += t` on a signal** failed with "expected a number, found signal". (*Fixed in v0.4.26*)
+- **`signal(s)`** on a signal relabelled it to 1 Hz; it now returns `s`. **`pwm(s, carrier_freq)`** with a signal modulator used 1 Hz; it now uses the signal's rate. (*Fixed in v0.4.26*)
+- **`set_start_time`** left markers and regions at their old times; they now move with the samples. (*Fixed in v0.4.26*)
+- **Generators ignored their parameter names**: `sine(10, fs=100, n=5)` failed with "outside (0, Nyquist)". `sine`, `multisine`, `chirp`/`sweep`, `square`, `sawtooth`, `triangle`, `pwm` and `impulse` accept them by name. A non-numeric `sine`/`chirp`/`multisine` argument is now an error instead of silently becoming a default. (*Fixed in v0.4.26*)
+
 ## [0.4.25]
 
 Archives and compressed files: zip, tar, 7z, gzip, bzip2, xz, zstd and brotli, read and written, with the safety checks built in.

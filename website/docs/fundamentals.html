@@ -66,12 +66,17 @@
 <nav class="side">
 <p class="sidegroup">Getting started</p>
 <ul>
+<li><a href="course-map.html">Course Map</a></li>
 <li><a href="start-here.html">Start Here</a></li>
 <li><a href="from-zero.html">From Zero</a></li>
 <li><a href="quickstart.html">Quickstart</a></li>
 <li><a href="fundamentals.html" class="here">Fundamentals</a></li>
 <li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
 <li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
 </ul>
 <p class="sidegroup">Standard library</p>
 <ul>
@@ -676,7 +681,7 @@ PI_ISH = <span class="n">3.14159</span>
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>warning: function `area` replaces the builtin `area`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning area` before it if the override is deliberate</pre></div></div>
-<div class="example norun"><pre class="hl"><code><span class="c"># main.qu</span>
+<div class="example"><pre class="hl"><code><span class="c"># main.qu</span>
 <span class="k">import</span> <span class="s">"geometry.qu"</span>
 <span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
 </code></pre>
@@ -684,7 +689,7 @@ PI_ISH = <span class="n">3.14159</span>
 <p>The path is relative <strong>to the file doing the importing</strong>, not to wherever you happened to run the program from. A module in <code>tools/lib/</code> can name its neighbour as <code>"text.qu"</code>, and a tool in <code>tools/</code> can say <code>import "lib/text.qu"</code> and still work when you run it from somewhere else. Data paths are the opposite and deliberately so: <code>read_csv("data.csv")</code> names a file relative to where *you* are standing, because that is a file you chose at the moment you ran the thing. An import is a fixed relationship between two source files.</p>
 <p>A file runs <strong>once per path</strong>, however many times it is imported. That is what makes two files that import each other terminate rather than spin, and it is why a module's top level should *define* things rather than *do* them — the second import will not re-run it.</p>
 <h3><code>as</code> names the namespace</h3>
-<div class="example norun"><pre class="hl"><code><span class="k">import</span> <span class="s">"geometry.qu"</span> <span class="k">as</span> g
+<div class="example"><pre class="hl"><code><span class="k">import</span> <span class="s">"geometry.qu"</span> <span class="k">as</span> g
 <span class="f">print</span>(g.<span class="f">area</span>(<span class="n">2</span>))          <span class="c"># 12.56636</span>
 <span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636 -- the bare name too</span>
 <span class="f">print</span>(PI_ISH)             <span class="c"># 3.14159</span>
@@ -694,7 +699,7 @@ PI_ISH = <span class="n">3.14159</span>
 <p>For a file, <code>as</code> is what supplies the namespace — without it there is no name to qualify with, because a path has no obvious one (<code>"lib/text.qu"</code> could be <code>text</code>, or <code>lib</code>, or neither). A native module already has a name, so it binds one whether you alias it or not.</p>
 <h3>Two mechanisms, one keyword</h3>
 <p>A quoted path imports a <strong>Qu file</strong>. A bare word imports a <strong>native module</strong> compiled into the engine:</p>
-<div class="example norun"><pre class="hl"><code><span class="k">import</span> codec
+<div class="example"><pre class="hl"><code><span class="k">import</span> codec
 info = <span class="f">flac_info</span>(bytes)          <span class="c"># opened by the import</span>
 info = codec.<span class="f">flac_info</span>(bytes)    <span class="c"># or qualified</span>
 </code></pre>
@@ -720,7 +725,7 @@ drop the import to get the builtin back
              -- rebuild with `--features xlsx`
 </code></pre>
 <p>and a bare word that is not a module at all points you at the other form:</p>
-<pre><code>import nope: no such module. This build knows: xlsx, codec.
+<pre><code>import nope: no such module. This build knows: xlsx, codec, image, svg, sparse, pdf, docx, pptx.
              To import a Qu file instead, quote the path: `import "nope.qu"`
 </code></pre>
 <h3>What this is for</h3>
@@ -779,7 +784,7 @@ drop the import to get the builtin back
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

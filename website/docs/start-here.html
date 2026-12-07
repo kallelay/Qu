@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>Start Here — Qu documentation</title>
-<meta name="description" content="This page assumes you have never programmed. If you have, skip to From Zero, which moves faster.">
+<meta name="description" content="Not sure this is the right page? The course map shows the whole path and where you are on it.">
 <link rel="canonical" href="https://qu.kallelay.com/docs/start-here.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Start Here — Qu documentation">
-<meta property="og:description" content="This page assumes you have never programmed. If you have, skip to From Zero, which moves faster.">
+<meta property="og:description" content="Not sure this is the right page? The course map shows the whole path and where you are on it.">
 <meta property="og:url" content="https://qu.kallelay.com/docs/start-here.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Start Here — Qu documentation">
-<meta name="twitter:description" content="This page assumes you have never programmed. If you have, skip to From Zero, which moves faster.">
+<meta name="twitter:description" content="Not sure this is the right page? The course map shows the whole path and where you are on it.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Start Here","item":"https://qu.kallelay.com/docs/start-here.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Start Here","description":"This page assumes you have never programmed. If you have, skip to From Zero, which moves faster.","url":"https://qu.kallelay.com/docs/start-here.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Start Here","description":"Not sure this is the right page? The course map shows the whole path and where you are on it.","url":"https://qu.kallelay.com/docs/start-here.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -66,12 +66,17 @@
 <nav class="side">
 <p class="sidegroup">Getting started</p>
 <ul>
+<li><a href="course-map.html">Course Map</a></li>
 <li><a href="start-here.html" class="here">Start Here</a></li>
 <li><a href="from-zero.html">From Zero</a></li>
 <li><a href="quickstart.html">Quickstart</a></li>
 <li><a href="fundamentals.html">Fundamentals</a></li>
 <li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
 <li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
 </ul>
 <p class="sidegroup">Standard library</p>
 <ul>
@@ -134,6 +139,7 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Getting started</span></nav>
 <h1>Start Here</h1>
 <nav class="onthispage"><a href="#s0">Why do this at all</a><a href="#s36">Opening the door</a><a href="#s71">Names for things</a><a href="#s106">Many numbers at once</a><a href="#s146">Making a signal and looking at it</a><a href="#s199">Doing something to every item</a><a href="#s248">Naming a recipe</a><a href="#s283">When something goes wrong</a><a href="#s328">Putting it in a file</a><a href="#s368">What you now know</a></nav>
+<blockquote><p>Not sure this is the right page? The <a href="course-map.html">course map</a> shows the whole path and where you are on it.</p></blockquote>
 <p>This page assumes you have never programmed. If you have, skip to <a href="from-zero.html">From Zero</a>, which moves faster.</p>
 <p>You will need about twenty minutes. By the end you will have measured something and drawn a graph of it.</p>
 <h2 id="s0">Why do this at all</h2>
@@ -312,10 +318,17 @@ count = <span class="n">0</span>
 <p><code>function</code> starts it, <code>c</code> is the placeholder for whatever you hand it, <code>return</code> says what comes back, <code>end function</code> closes it. Now the conversion exists in one place, and if it is wrong it is wrong in one place.</p>
 <p>A function's own names are private to it. If you use <code>c</code> inside, you are not disturbing any <code>c</code> outside.</p>
 <h2 id="s283">When something goes wrong</h2>
-<p>It will. Qu tries to tell you what and where:</p>
+<p>It will. Qu tries to tell you what and where. Misspell a name:</p>
+<div class="example"><pre class="hl"><code><span class="f">print</span>(redings)
+</code></pre>
+</div>
+<p>and it says:</p>
 <pre><code><span class="e">qu: runtime error: `redings` is not defined</span>
 </code></pre>
 <p>A typo. Qu will not guess what you meant, on purpose: guessing is how you get an answer that looks fine and is wrong.</p>
+<div class="example"><pre class="hl"><code><span class="f">plot</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>], <span class="a">colour</span>=<span class="s">"red"</span>)
+</code></pre>
+</div>
 <pre><code><span class="e">qu: runtime error: plot: unknown keyword argument `colour=` -- did you mean `color=`?</span>
 </code></pre>
 <p>British spelling. It tells you the nearest real name.</p>
@@ -351,7 +364,7 @@ noisy  = signal + <span class="n">0.3</span> * <span class="f">randn</span>(<spa
 <li><strong><a href="fundamentals.html">Book 1 — Fundamentals</a></strong> — the language properly, if you have some programming behind you.</li>
 <li><code>catalog/</code> in the repository — about a hundred complete programs. Read one near your own work and change it.</li>
 </ul>
-<nav class="pager" aria-label="Previous and next chapter"><a class="next" href="from-zero.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">From Zero</span></a></nav>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="course-map.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Course Map</span></a><a class="next" href="from-zero.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">From Zero</span></a></nav>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -362,7 +375,7 @@ noisy  = signal + <span class="n">0.3</span> * <span class="f">randn</span>(<spa
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.25 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.26 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

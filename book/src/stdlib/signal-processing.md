@@ -143,6 +143,8 @@ error before 0.199, after 0.113
 
 `toolkit-signal.md` §10. A raw ADC sample is a number; a measurement is a number **in a unit**, and these are how one becomes the other. The rule throughout is that the unit and the calibration travel **with the samples**, so the two can never disagree — `convert_unit` rescales the data and the tag together, and `spl` refuses outright rather than reporting pascals it cannot justify.
 
+**What operators keep (v0.4.26).** The rate and time origin always travel with the result. A number as the other operand (`s*2`, `s+1`, `-s`) keeps unit and calibration. An array operand, `abs` and rounding keep the unit but drop the calibration. `s*s`, `s/s`, `s^2` and `2/s` have no unit. Slices and `cut` start at their first sample's time. `s[0:2:end]` is at `Fs/2`; a selection that is not uniformly sampled is a plain vector. Combining two signals with different start times is an error (as is adding two different units); `set_start_time(b, a.t0)` pairs them sample for sample.
+
 **Deviation from the spec's literal syntax.** `toolkit-signal.md` §10 writes `calibrate(s, tone: 94 dB @ 1 kHz)` and `calibrate(s, sensitivity: 12.3 mV/Pa)`. Neither parses in Qu: call arguments are spelled `key = value` (not `key: value`), `@` is a statement-level self-assign prefix with no infix form, `dB` evaluates to a bare number before any operator could see it, and `mV/Pa` is not a unit literal the lexer can produce. The keyword spellings below are the real API.
 
 **Canonical unit set**: `V`, `mV`, `uV`/`µV`, `kV`; `A`, `mA`, `uA`/`µA`; `Ohm`/`ohm`/`Ω`, `mOhm`, `kOhm`, `MOhm`; `Pa`, `hPa`, `kPa`, `mbar`, `bar`; `m/s^2`/`m/s²`, `g` (the **acceleration** g, 9.80665 m/s², not the gram — `mg` is deliberately absent because it reads as "milligram" to as many people as "milli-g"); `N`, `mN`, `kN`; `strain`, `ustrain`/`µstrain`/`microstrain`; and the affine temperatures `degC`/`°C`, `degF`/`°F`, `K` (bare `C` and `F` are absent — they are Coulomb and Farad elsewhere in this engine). Conversion **within** a family is allowed; across families it is an error naming both, because volts to pascals is a calibration, not a unit change.
@@ -817,6 +819,8 @@ print(d.max_abs)           # 2.652263e-6, at sample d.worst_index (32)
 ```
 
 ## Signal Generation
+
+Since v0.4.26 the generators here accept their parameters by name as well: `sine(10, fs=100, n=5)`.
 
 > **`square` is a square-WAVE generator, not "x squared."** The name is easy
 > to misread as an elementwise math function, e.g. piping data through it by

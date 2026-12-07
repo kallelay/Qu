@@ -93,7 +93,7 @@ The equations are the standard ones with no shortcuts: `x' = F*x`,
 `K = P*H'*(H*P*H'+R)^-1`, corrected `x' = x + K*y`, `P' = (I-K*H)*P` for the
 measurement update. A tracking loop reads as one:
 
-```qu,ignore
+```qu no-run
 for i = 0 to n_steps - 1
     state = state.predict(F, Q)
     state = state.update(H, measurements[i], R)
@@ -233,7 +233,7 @@ and `double_buffer` are the buffering structures.
 
 Real UART/RS-232/USB-serial I/O, through the OS.
 
-```qu,ignore
+```qu no-run
 ports = serial_ports()
 print("found {length(ports)} port(s): {ports}")
 

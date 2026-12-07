@@ -10,7 +10,7 @@
 # `x` is written correctly, and testing that block alone would only
 # discover that prose has an order.
 #
-# Blocks marked ```qu,ignore are extracted but named `.skip` -- for the
+# Blocks marked ```qu,ignore, ```qu no-run or ```qu fails (see tools/extract_course_blocks.qu for the tag convention) are extracted but named `.skip` -- for the
 # handful that cannot run at all (they need a serial port, a GPU, or a
 # file only the author has). Anything else that fails is either doc drift
 # or a feature the docs claim and the engine does not have, and both are
@@ -112,7 +112,7 @@ for path in files
                 stem = replace(replace(path, "/", "_"), ".md", "")
                 name = OUT + "/" + stem + "_" + str(total)
                 ext = ".qu"
-                if contains(info, "ignore") or contains(info, "no_run")
+                if contains(info, "ignore") or contains(info, "no_run") or contains(info, "no-run") or contains(info, "fails")
                     skipped = skipped + 1
                     ext = ".skip"
                 end if

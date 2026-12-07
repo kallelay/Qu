@@ -156,6 +156,149 @@ impl SigMeta {
         }
     }
 
+    /// Everything but the calibration record, for an operation whose result
+    /// is still in the same unit while `physical = slope*raw + offset` no
+    /// longer describes it: `abs`, rounding, adding or scaling by an array.
+    pub fn without_cal(&self) -> SigMeta {
+        let mut m = self.clone();
+        m.cal = None;
+        m
+    }
+
+    /// The time origin and nothing else: a fresh buffer on the same axis.
+    pub fn dated_only(&self) -> SigMeta {
+        SigMeta { t0: self.t0, ..SigMeta::default() }
+    }
+
+    /// The metadata after `out = scale*x + offset` in the SAME unit (the
+    /// operator spelling of `apply_gain`/`apply_offset`, composed into the
+    /// calibration the way [`rescale`] does it). A non-finite map falsifies
+    /// the unit too.
+    pub fn linear(&self, scale: f64, offset: f64) -> SigMeta {
+        if !scale.is_finite() || !offset.is_finite() {
+            return self.axis_only();
+        }
+        let mut m = self.clone();
+        if let Some(c) = &mut m.cal {
+            c.slope *= scale;
+            c.offset = scale * c.offset + offset;
+        }
+        m
+    }
+
+    /// The metadata of samples `start .. start + len` of a signal that had
+    /// `total` samples: the origin moves to the first kept sample, markers
+    /// (absolute times) outside the window go, regions are clipped to it.
+    pub fn window(&self, start: usize, len: usize, total: usize, fs: f64) -> SigMeta {
+        let mut m = self.clone();
+        if !(fs.is_finite() && fs > 0.0) {
+            return m;
+        }
+        m.t0 = self.t0 + start as f64 / fs;
+        let t0 = m.t0;
+        let end = t0 + len as f64 / fs;
+        let tol = 0.5 / fs;
+        let to_the_end = start + len >= total;
+        m.markers.retain(|k| {
+            len > 0
+                && k.time >= t0 - tol
+                && (k.time < end - tol || (to_the_end && k.time <= end + tol))
+        });
+        m.regions.retain(|r| len > 0 && r.end >= t0 && r.start < end);
+        for r in &mut m.regions {
+            r.start = r.start.max(t0);
+            r.end = r.end.min(end);
+        }
+        m
+    }
+
+    /// The metadata and sample rate of an index selection, or `None` when
+    /// the selected samples are not on a uniform grid running forwards in
+    /// time (a descending, repeating or irregular list or mask): no rate
+    /// describes those. Every `k`-th sample is a grid at `fs / k`, dated at
+    /// the first selected sample.
+    pub fn selection(&self, idxs: &[usize], total: usize, fs: f64) -> Option<(SigMeta, f64)> {
+        let first = idxs.first().copied().unwrap_or(0);
+        let step = match idxs {
+            [a, b, ..] => b.checked_sub(*a).filter(|k| *k > 0)?,
+            _ => 1,
+        };
+        if !idxs.windows(2).all(|w| w[1].checked_sub(w[0]) == Some(step)) {
+            return None;
+        }
+        let span = idxs.last().map_or(0, |last| last - first + 1);
+        Some((self.window(first, span, total, fs), fs / step as f64))
+    }
+
+    /// `signal OP number` / `signal OP array` (or mirrored, with
+    /// `signal_left = false`). A plain number or array carries no unit, so
+    /// it is read as dimensionless. `scalar` is `None` for an array.
+    pub fn with_plain(&self, op: &str, scalar: Option<f64>, signal_left: bool) -> SigMeta {
+        match (op, scalar) {
+            ("+", Some(k)) => self.linear(1.0, k),
+            ("-", Some(k)) if signal_left => self.linear(1.0, -k),
+            ("-", Some(k)) => self.linear(-1.0, k),
+            ("*" | ".*", Some(k)) => self.linear(k, 0.0),
+            ("/" | "./", Some(k)) if signal_left => self.linear(1.0 / k, 0.0),
+            ("^" | "**" | ".^", Some(k)) if signal_left && k == 1.0 => self.clone(),
+            ("+" | "-" | "*" | ".*", None) => self.without_cal(),
+            ("/" | "./" | "mod", _) if signal_left => self.without_cal(),
+            // `k / s`, `s ^ 2`, `k mod s`, ...: not the same quantity.
+            _ => self.axis_only(),
+        }
+    }
+
+    /// `signal OP signal`, for two signals already known to share an axis.
+    ///
+    /// `+`/`-` keep the unit (and refuse two different ones); every other
+    /// operator makes a quantity the unit table has no name for (`V*V`,
+    /// `V/V`), so it carries no unit. Markers, regions and fields of both
+    /// sides describe the same instants and are merged; a field the two
+    /// disagree on is dropped.
+    pub fn combine(&self, op: &str, other: &SigMeta) -> R<SigMeta> {
+        let mut m = self.axis_only();
+        m.fields.retain(|(k, v)| other.field(k).map_or(true, |w| same_field(v, w)));
+        for (k, v) in &other.fields {
+            if self.field(k).is_none() {
+                m.fields.push((k.clone(), v.clone()));
+            }
+        }
+        for k in &other.markers {
+            if !m.markers.iter().any(|j| j.time == k.time && j.label == k.label) {
+                m.markers.push(k.clone());
+            }
+        }
+        m.markers.sort_by(|a, b| a.time.total_cmp(&b.time));
+        for r in &other.regions {
+            if !m.regions.iter().any(|q| q.start == r.start && q.end == r.end && q.label == r.label)
+            {
+                m.regions.push(r.clone());
+            }
+        }
+        m.regions.sort_by(|a, b| a.start.total_cmp(&b.start));
+        if op != "+" && op != "-" {
+            return Ok(m);
+        }
+        if let (Some(a), Some(b)) = (&self.unit, &other.unit) {
+            // `Ohm` and its Greek spelling are one unit.
+            if a != b && !matches!(conversion(op, a, b), Ok((s, o)) if s == 1.0 && o == 0.0) {
+                return e(format!(
+                    "cannot `{op}` signals in different units ({a} and {b}) -- convert one \
+                     first, e.g. `convert_unit(b, \"{a}\")`"
+                ));
+            }
+        }
+        m.unit = self.unit.clone().or_else(|| other.unit.clone());
+        // One record can only describe the result when both sides share it
+        // exactly and it has no offset (which a sum would double).
+        if let (Some(a), Some(b)) = (&self.cal, &other.cal) {
+            if same_cal(a, b) && a.offset == 0.0 {
+                m.cal = Some(a.clone());
+            }
+        }
+        Ok(m)
+    }
+
     pub fn field(&self, key: &str) -> Option<&Value> {
         self.fields.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
@@ -165,6 +308,77 @@ impl SigMeta {
             Some(slot) => slot.1 = v,
             None => self.fields.push((key.to_string(), v)),
         }
+    }
+}
+
+fn same_field(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Num(x), Value::Num(y)) => x == y,
+        (Value::Str(x), Value::Str(y)) => x == y,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        _ => false,
+    }
+}
+
+fn same_cal(a: &Calibration, b: &Calibration) -> bool {
+    a.slope == b.slope && a.offset == b.offset && a.unit == b.unit && a.reference == b.reference
+}
+
+/// Two signals combined sample for sample must start at the same instant.
+/// "Same" allows float rounding: 1% of a sample period, or a few ulps of the
+/// start time itself when that is larger (epoch-second origins).
+pub fn check_same_start(what: &str, ta: f64, tb: f64, fs: f64) -> R<()> {
+    let per_sample = if fs.is_finite() && fs > 0.0 { 0.01 / fs } else { 0.0 };
+    let tol = per_sample.max(8.0 * f64::EPSILON * ta.abs().max(tb.abs()));
+    if (ta - tb).abs() <= tol {
+        return Ok(());
+    }
+    e(format!(
+        "{what}signals have different start times (t0={ta} s vs t0={tb} s), so their samples \
+         were not taken at the same instants. To pair them sample for sample anyway, re-date one \
+         first: `b = set_start_time(b, a.t0)`. If they overlap in time, cut both to the common \
+         span."
+    ))
+}
+
+/// What the blocks returned by a `block_process`/`process` body agree the
+/// samples are: a unit and calibration only if every block came back as a
+/// signal carrying the same ones.
+#[derive(Default)]
+pub struct BlockUnits {
+    seen: Option<(Option<String>, Option<Calibration>)>,
+    mixed: bool,
+}
+
+impl BlockUnits {
+    pub fn add(&mut self, got: &Value) {
+        let Value::Signal(_, _, m) = got else {
+            self.mixed = true;
+            return;
+        };
+        match &self.seen {
+            None => self.seen = Some((m.unit.clone(), m.cal.clone())),
+            Some((u, c)) => {
+                let cal_agrees = match (c, &m.cal) {
+                    (None, None) => true,
+                    (Some(a), Some(b)) => same_cal(a, b),
+                    _ => false,
+                };
+                if *u != m.unit || !cal_agrees {
+                    self.mixed = true;
+                }
+            }
+        }
+    }
+
+    /// The input's time axis, labelled with what the blocks agreed on.
+    pub fn over(self, input: &SigMeta) -> SigMeta {
+        let mut m = input.axis_only();
+        if let (false, Some((unit, cal))) = (self.mixed, self.seen) {
+            m.unit = unit;
+            m.cal = cal;
+        }
+        m
     }
 }
 

@@ -84,7 +84,9 @@
   <url><loc>https://qu.kallelay.com/docs/collections-strings.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/compressed-sensing.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/concurrency.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/contributing-examples.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/core-math.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/course-map.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/dsp-00-overview.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/dsp-01-signal-classification.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/dsp-02-lti-convolution.html</loc></url>
@@ -114,6 +116,7 @@
   <url><loc>https://qu.kallelay.com/docs/from-zero.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/fundamentals.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/images.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/ml-lab.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/noise.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/numerics-dsp.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/performance.html</loc></url>
@@ -127,6 +130,8 @@
   <url><loc>https://qu.kallelay.com/docs/start-here.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/statistics-ml.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/stdlib-overview.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/studio-fit-tab.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/studio-loop-tab.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/tour.html</loc></url>
   <url><loc>https://qu.kallelay.com/download.html</loc></url>
   <url><loc>https://qu.kallelay.com/dsp-course.html</loc></url>

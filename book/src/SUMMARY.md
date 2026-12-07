@@ -4,6 +4,7 @@
 
 # Getting Started
 
+- [Course Map](getting-started/course-map.md)
 - [Start Here](getting-started/start-here.md)
 - [From Zero](getting-started/from-zero.md)
 - [Quickstart: A Guided Tour](getting-started/quickstart.md)
@@ -13,6 +14,7 @@
 - [Qu Studio: the Fit tab](getting-started/studio-fit-tab.md)
 - [Qu Studio: the Loop tab, environments and plugins](getting-started/studio-loop-tab.md)
 - [Qu Studio: the Machine Learning lab](getting-started/ml-lab.md)
+- [Contributing examples](getting-started/contributing-examples.md)
 
 # Language Reference
 

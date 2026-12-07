@@ -62,3 +62,11 @@ if [ "$broken" -gt 0 ]; then
   echo ""
   column -t -s "$(printf '	')" "$WORK/failures.txt" 2>/dev/null || cat "$WORK/failures.txt"
 fi
+
+# The course chapters get the stricter per-chapter check: blocks run in
+# order as one script, tagged blocks are honoured, and the exit code is
+# non-zero if anything fails.
+echo ""
+echo "== course code blocks (tools/check_course_blocks.sh) =="
+bash tools/check_course_blocks.sh
+exit $?
