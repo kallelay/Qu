@@ -118,40 +118,34 @@ walk = <span class="f">random_walk</span>(<span class="n">20</span>, <span class
 chi2pdf(2, 3):  0.2076
 normpdf(0):     0.3989
 random walk, last value: -3.552</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example"><pre class="hl"><code><span class="f">seed</span>(<span class="n">1</span>)
-<span class="c"># class 0: a bright left half, class 1: a bright top half (4x4 images, one channel)</span>
-X = <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">40</span>, <span class="n">16</span>)
-y = <span class="f">zeros</span>(<span class="n">40</span>)
-<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">39</span>
-    c = i <span class="k">mod</span> <span class="n">2</span>
-    <span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="n">7</span>
-        <span class="k">if</span> c == <span class="n">0</span>
-            X[i, <span class="n">4</span> * <span class="f">floor</span>(k / <span class="n">2</span>) + (k <span class="k">mod</span> <span class="n">2</span>)] += <span class="n">1</span>
-        <span class="k">else</span>
-            X[i, k] += <span class="n">1</span>
-        <span class="k">end</span> <span class="k">if</span>
-    <span class="k">end</span> <span class="k">for</span>
-    y[i] = c
-<span class="k">end</span> <span class="k">for</span>
-net = <span class="f">sequential</span>((<span class="f">conv_layer</span>(<span class="n">4</span>), <span class="f">maxpool_layer</span>(<span class="n">2</span>), <span class="f">dense_layer</span>(<span class="n">2</span>)), <span class="a">input</span> = (<span class="n">1</span>, <span class="n">4</span>, <span class="n">4</span>), <span class="a">seed</span> = <span class="n">3</span>)
-net = net.<span class="f">fit</span>(X, y, <span class="a">epochs</span> = <span class="n">20</span>, <span class="a">batch_size</span> = <span class="n">8</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
-n = <span class="f">length</span>(net.loss_history)
-<span class="f">print</span>(<span class="s">"CNN: loss {round(net.loss_history[0], 3)} -&gt; {round(net.loss_history[n - 1], 3)}"</span>)
+<div class="example hasout"><pre class="hl"><code>w = <span class="f">param</span>([<span class="n">0.5</span>, -<span class="n">0.3</span>; <span class="n">0.2</span>, <span class="n">0.8</span>])
+b = <span class="f">param</span>([<span class="n">0.1</span>, -<span class="n">0.1</span>])
+x = [<span class="n">1.0</span>, <span class="n">2.0</span>; -<span class="n">0.5</span>, <span class="n">1.5</span>]      <span class="c"># two examples, two features each</span>
+z = <span class="f">dense</span>(x, w, b)
+a = <span class="f">relu</span>(z)
+p = <span class="f">sigmoid</span>(a)
+loss = <span class="f">sum</span>(p .^ <span class="n">2</span>)
+g = <span class="f">grad</span>(loss, <span class="a">wrt</span> = w)
+<span class="f">print</span>(<span class="s">"relu:    {round(a, 4)}"</span>)
+<span class="f">print</span>(<span class="s">"sigmoid: {round(p, 4)}"</span>)
+<span class="f">print</span>(<span class="s">"dL/dw:   {round(g, 4)}"</span>)
+<span class="f">tape_reset</span>()                    <span class="c"># clear the tape before the next computation</span>
 
-seq = <span class="f">sequential</span>((<span class="f">lstm_layer</span>(<span class="n">6</span>), <span class="f">dense_layer</span>(<span class="n">1</span>)), <span class="a">input</span> = (<span class="n">5</span>, <span class="n">1</span>), <span class="a">seed</span> = <span class="n">3</span>)
-Xs = <span class="f">randn</span>(<span class="n">32</span>, <span class="n">5</span>)
-target = Xs[:, <span class="n">0</span>] + Xs[:, <span class="n">4</span>]
-seq = seq.<span class="f">fit</span>(Xs, target, <span class="a">epochs</span> = <span class="n">150</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.03</span>))
-n = <span class="f">length</span>(seq.loss_history)
-<span class="f">print</span>(<span class="s">"LSTM regression: mse {round(seq.loss_history[0], 3)} -&gt; {round(seq.loss_history[n - 1], 3)}"</span>)
+scores = [<span class="n">2.0</span>, <span class="n">1.0</span>, <span class="n">0.1</span>; <span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">0.5</span>]
+probs = <span class="f">softmax_rows</span>(scores)
+<span class="f">print</span>(<span class="s">"softmax row 0: {round(probs[0, :], 4)}"</span>)
 
-block = <span class="f">residual_layer</span>((<span class="f">conv_layer</span>(<span class="n">4</span>), <span class="f">batchnorm_layer</span>(), <span class="f">conv_layer</span>(<span class="n">4</span>, <span class="a">activation</span> = <span class="s">"none"</span>)), <span class="a">activation</span> = <span class="s">"relu"</span>)
-res = <span class="f">sequential</span>((<span class="f">conv_layer</span>(<span class="n">4</span>), block, <span class="f">global_avg_pool_layer</span>(), <span class="f">dense_layer</span>(<span class="n">2</span>)), <span class="a">input</span> = (<span class="n">1</span>, <span class="n">4</span>, <span class="n">4</span>), <span class="a">seed</span> = <span class="n">3</span>)
-res = res.<span class="f">fit</span>(X, y, <span class="a">epochs</span> = <span class="n">15</span>, <span class="a">batch_size</span> = <span class="n">8</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.02</span>))
-n = <span class="f">length</span>(res.loss_history)
-<span class="f">print</span>(<span class="s">"residual block: loss {round(res.loss_history[0], 3)} -&gt; {round(res.loss_history[n - 1], 3)}"</span>)
+<span class="f">seed</span>(<span class="n">3</span>)
+kept = <span class="f">dropout</span>(<span class="f">ones</span>(<span class="n">1</span>, <span class="n">8</span>), <span class="n">0.5</span>)
+<span class="f">print</span>(<span class="s">"dropout output: {kept}"</span>)
+<span class="f">print</span>(<span class="s">"survivors:      {sum(kept &gt; 0)} of 8, each scaled by 1/(1-rate)"</span>)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="out"><span class="lbl">output</span><pre>relu:    [1, 1.2; 0.15, 1.25]
+sigmoid: [0.7311, 0.7685; 0.5374, 0.7773]
+dL/dw:   [0.1539, 0.1389; 0.9758, 0.9505]
+softmax row 0: [0.659, 0.2424, 0.0986]
+dropout output: [2, 2, 0, 0, 2, 0, 2, 0]
+survivors:      4 of 8, each scaled by 1/(1-rate)</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>seed(n)</code> reseeds the persistent random stream.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -166,7 +160,7 @@ n = <span class="f">length</span>(res.loss_history)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

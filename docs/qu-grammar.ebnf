@@ -130,6 +130,10 @@ DeferredAssignment ::= Name ':=' Expression          (* deferred value *)
                  | Ident '(' [ParameterList] ')' ':=' Expression  (* expr fn *)
 AssignRhs      ::= CommaRange | RangeExpression | Expression
 LValue         ::= Name { '[' IndexList ']' | '.' Ident }
+                 | Name TypeSuffix { '[' IndexList ']' }           (* §11.1, v0.4.29 *)
+(* No space between a name and its suffix. `!` immediately followed by `=`
+   is always the not-equal operator; `%=` and `$=` are suffix then `=`. *)
+TypeSuffix     ::= '$' | '%' | '!'
 
 (* `1, 2, ..., 50` — ellipsis required to make it a range (§12) *)
 CommaRange     ::= Expression ',' Expression ',' '...' ',' Expression
@@ -209,6 +213,7 @@ FuncHead       ::= Ident '(' [ParameterList] ')'
 ParameterList  ::= Parameter (',' Parameter)*
 Parameter      ::= '...' Ident
                  | Ident ['as' Contract] ['optional'] ['=' Expression]
+                 | Ident TypeSuffix ['=' Expression]               (* §11.1 *)
 FunctionBody   ::= Statement*
 Contract       ::= TypeName ['(' DimList ')'] [',' 'layout' '=' Layout]
 TypeName       ::= 'bool' | 'logical' | 'int64' | 'int' | 'integer'
@@ -263,7 +268,7 @@ CaseClause     ::= 'case' CaseLabel (',' CaseLabel)* [Statement*]
                  | 'otherwise' [Statement*]
 CaseLabel      ::= Expression | Expression 'to' Expression
 
-ForStatement   ::= 'for' Name ('=' | 'in') RangeExpression
+ForStatement   ::= 'for' Name [TypeSuffix] ('=' | 'in') RangeExpression
                     Statement* 'end' 'for'
 (* The two spellings are one statement, not two: `=` and `in` parse to the
    same node and differ only in what the expression evaluates to at run
@@ -560,6 +565,7 @@ Postfix         ::= '(' [ArgumentList] ')'
                  | '[' IndexList ']'
                  | '.' Ident
                  | "'"                                             (* ctranspose *)
+                 | TypeSuffix            (* on a name or field only, §11.1 *)
 ArgumentList   ::= Argument (',' Argument)*
 Argument        ::= Ident '=' Expression | Expression
 IndexList       ::= Index (',' Index)*

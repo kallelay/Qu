@@ -391,6 +391,13 @@ the assertion is wrong, which is the expensive direction.
 Assert on a property that survives the split — the script font-size, say —
 rather than on the input string appearing in the result.
 
+### `%`, `$` and `!` against a name are type suffixes
+
+*Added in v0.4.29.* `x%` is `x` as a whole number, `x$` as text, `x!` as a
+decimal number. `x% = 3.7` stores 4 and fixes the type, so a later `x = 2.5` is
+an error. They are not remainder or factorial: write `a mod b` and
+`factorial(n)`. Write `a! = 1` with the space; `a!=1` means not-equal.
+
 ### `step` is a keyword and fails loudly
 
 Not a silent trap — filed here so it is not confused with one:

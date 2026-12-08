@@ -12,17 +12,19 @@ changes are called out.
 
 ## [0.4.29]
 
-Image, sequence and token networks in `sequential`.
+Type suffixes on names.
 
 ### Added
 
-- **`sequential(layers, input=shape)`** accepts convolutional, recurrent and transformer layers, trained with the same `.fit` options as dense networks. Layers: `conv_layer`, `separable_conv_layer`, `maxpool_layer`, `avgpool_layer`, `global_avg_pool_layer`, `batchnorm_layer`, `layernorm_layer`, `residual_layer`, `rnn_layer`, `gru_layer`, `lstm_layer`, `embedding_layer`, `positional_layer`, `transformer_layer` (with `causal=`), and `dense_layer(units)`. Every backward pass is checked against finite differences. CPU only. (*Added in v0.4.29*)
-- **`vgg_net`, `resnet`, `xception_net`**: small untrained image classifiers built from those layers (no pretrained weights). (*Added in v0.4.29*)
-- **`example_codes/deep_learning_zoo.qu`**: CNN, VGG-, ResNet-, Xception-style, RNN, GRU, LSTM, transformer and a regression, each scored on held-out data.
+- **Type suffixes**: `$` text, `%` whole number, `!` decimal number. `count% = 3.7` stores 4 and fixes the type of `count`; a later `count = 2.5` is an error, never rounded. `count` and `count%` are one variable. In an expression (`n = raw%`) only the value read is converted. Arrays and lists convert element by element; signals keep their rate and quantities their unit. Also on function parameters and `for` variables. See language spec 11.1. `to_int` and `to_float` are unchanged. (*Added in v0.4.29*)
+
+### Changed (may break scripts)
+
+- **A statement written `a!=b`, with no space after the name, is a parse error.** It compared and discarded the result; it would also have read as an assignment through the new `!` suffix. Inside expressions `a!=b` is unchanged, and `a != b` as a statement is unchanged. (*Changed in v0.4.29*)
 
 ## [0.4.28]
 
-Bit operators, `and`/`or`/`not` that work element by element on arrays, neural-network training options for `sequential` models (`mlp_classifier` included), and event handlers that fire a set number of times.
+Bit operators, `and`/`or`/`not` that work element by element on arrays, image, sequence and token networks and training options for `sequential` models (`mlp_classifier` included), and event handlers that fire a set number of times.
 
 ### Added
 
@@ -33,6 +35,9 @@ Bit operators, `and`/`or`/`not` that work element by element on arrays, neural-n
 - **`loss="huber"` (with `delta=`) and `loss="bce"`** (binary cross-entropy on raw logits) for `.fit` and `compile`; a plain label vector works for both. (*Added in v0.4.28*)
 - **`batch_size=` and `shuffle=`** for `.fit`: minibatch training, one optimizer step per batch, reshuffled every epoch; `loss_history` keeps one entry per epoch. Without `batch_size=` nothing changes. (*Added in v0.4.28*)
 - **`clip_grad=`** for `.fit`: global gradient-norm clipping. (*Added in v0.4.28*)
+- **`sequential(layers, input=shape)`** accepts convolutional, recurrent and transformer layers, trained with the same `.fit` options as dense networks. Layers: `conv_layer`, `separable_conv_layer`, `maxpool_layer`, `avgpool_layer`, `global_avg_pool_layer`, `batchnorm_layer`, `layernorm_layer`, `residual_layer`, `rnn_layer`, `gru_layer`, `lstm_layer`, `embedding_layer`, `positional_layer`, `transformer_layer` (with `causal=`), and `dense_layer(units)`. Every backward pass is checked against finite differences. CPU only. (*Added in v0.4.28*)
+- **`vgg_net`, `resnet`, `xception_net`**: small untrained image classifiers built from those layers (no pretrained weights). (*Added in v0.4.28*)
+- **`example_codes/deep_learning_zoo.qu`**: CNN, VGG-, ResNet-, Xception-style, RNN, GRU, LSTM, transformer and a regression, each scored on held-out data.
 
 ### Fixed
 

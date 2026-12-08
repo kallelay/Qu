@@ -16,6 +16,7 @@
 //! the reliability discipline the language asks for.
 
 use qu_syntax::LINE_BITS;
+use qu_syntax::Sigil;
 const LINE_MASK: u32 = (1u32 << LINE_BITS) - 1;
 use qu_syntax::{parse,parse_expr, Arg, Expr, Idx, FnBody, ImportSource, Param, Program, ReduceOp, Reduction, Stmt, TypeTag, TYPE_TAGS};
 use rayon::prelude::*;
@@ -209,6 +210,7 @@ mod ml_extra;
 mod ml_prep;
 mod name_hints;
 mod algo_ops;
+mod suffix;
 mod logic_ops;
 mod num_ops;
 mod numerics4_ops;
@@ -1090,7 +1092,7 @@ impl FuncValue {
             // a lambda still prints as a lambda after it has been given one.
             Some(n) if !n.starts_with("<lambda ") => format!("<function {n}>"),
             _ => {
-                let names: Vec<&str> = self.params.iter().map(|p| p.name.as_str()).collect();
+                let names: Vec<String> = self.params.iter().map(param_label).collect();
                 format!("<function({})>", names.join(", "))
             }
         }
@@ -4247,6 +4249,16 @@ pub struct Interp {
     /// recursion depth (the same name reused two frames deep would
     /// collide) — real per-frame scopes fix both the cost and the bug.
     frames: Vec<VarMap>,
+    /// Types fixed by a suffix (`count%`, see `suffix.rs`): module scope,
+    /// and one map per frame in step with `frames`.
+    global_types: FastMap<String, Sigil>,
+    frame_types: Vec<FastMap<String, Sigil>>,
+    /// Set once any suffix has fixed a type; until then every check is this
+    /// one test.
+    typed_any: bool,
+    /// In a `parallel for` worker: the outer variables, whose types cannot
+    /// be set from inside the loop.
+    frozen_types: Option<Arc<fxhash::FastSet<String>>>,
     /// `on change` / `on <condition>` handlers (see `on_events`). Empty in
     /// almost every script, which is the only thing statement execution
     /// tests.
@@ -5780,7 +5792,19 @@ fn collect_fast_cond_names(ex: &Expr, names: &mut Vec<String>) {
 /// (the fast path can't represent "jump out of the enclosing loop" as a
 /// `FastStmt`). Also rejects loops (`Stmt::For`/`Stmt::While`), matching
 /// the function-level fast path's own discipline.
+/// A statement that fixes or converts a type: the register tiers have no
+/// types, so they leave the whole body to the interpreter.
+fn is_suffixed_write(s: &Stmt) -> bool {
+    matches!(
+        s,
+        Stmt::Assign { suffix: Some(_), .. } | Stmt::IndexAssign { suffix: Some(_), .. } | Stmt::For { suffix: Some(_), .. }
+    )
+}
+
 fn collect_fast_loop_locals(body: &[Stmt], names: &mut Vec<String>) -> bool {
+    if body.iter().any(is_suffixed_write) {
+        return false;
+    }
     for s in body {
         match s {
             Stmt::Assign { name, rhs, .. } => {
@@ -5969,7 +5993,7 @@ fn compile_fast_loop_body(body: &[Stmt], locals: &[String], arrays: &[String]) -
             // anything else (`+=`, two indices, a slice, an index that
             // isn't the loop variable plus a constant) refuses to
             // compile, same as every other unsupported shape here.
-            Stmt::IndexAssign { name, indices, op, rhs } => {
+            Stmt::IndexAssign { name, indices, op, rhs, suffix: None } => {
                 if !op.is_empty() {
                     return None;
                 }
@@ -6072,6 +6096,9 @@ fn run_fast_stmts(stmts: &[FastStmt], regs: &mut [f64], arrays: &mut [Vec<f64>])
 /// non-numeric. A real loop inside a hot function is a reasonable follow-up
 /// once this narrower slice is proven; out of scope for this pass.
 fn collect_fn_locals(body: &[Stmt], names: &mut Vec<String>) -> bool {
+    if body.iter().any(is_suffixed_write) {
+        return false;
+    }
     for s in body {
         match s {
             Stmt::Assign { name, .. } => {
@@ -6388,12 +6415,20 @@ fn format_type_tag(t: &TypeTag) -> String {
     }
 }
 
+/// A parameter as written, with its type suffix.
+fn param_label(p: &Param) -> String {
+    match p.suffix {
+        Some(s) => format!("{}{}", p.name, s.symbol()),
+        None => p.name.clone(),
+    }
+}
+
 fn format_param_list(params: &[Param]) -> String {
     params
         .iter()
         .map(|p| match &p.ty {
             Some(t) => format!("{}: {}", p.name, format_type_tag(t)),
-            None => p.name.clone(),
+            None => param_label(p),
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -6592,7 +6627,7 @@ fn straight_line_arithmetic(params: &[String], body: &[Stmt]) -> bool {
         }
         match st {
             Stmt::SourceLine(_) => {}
-            Stmt::Assign { name, op, rhs, in_place } => {
+            Stmt::Assign { name, op, rhs, in_place, suffix: None } => {
                 if !op.is_empty() || *in_place || !pure_arith_expr(rhs, &defined) {
                     return false;
                 }
@@ -6738,6 +6773,10 @@ impl Interp {
             import_dirs: Vec::new(),
             frame_refs: Vec::new(),
             frame_globals: Vec::new(),
+            global_types: Default::default(),
+            frame_types: Vec::new(),
+            typed_any: false,
+            frozen_types: None,
             on_handlers: Vec::new(),
             handler_frames: Vec::new(),
             on_polling: false,
@@ -7020,9 +7059,38 @@ impl Interp {
     /// local. At top level there is no frame and nothing to protect, so it
     /// stays global -- which also keeps the loop variable readable after
     /// the loop, as it is in Python and as existing scripts expect.
-    fn var_set_loop(&mut self, name: &str, v: Value) {
-        if self.frames.is_empty() || (self.in_handler_frame() && !self.frames.last().is_some_and(|f| f.contains_key(name))) {
-            self.var_set(name, v);
+    fn var_set_loop(&mut self, name: &str, mut v: Value, suffix: Option<Sigil>) -> R<()> {
+        let outer = self.loop_var_is_outer(name);
+        if suffix.is_some() || self.typed_any {
+            let has = if outer {
+                self.write_type(name)
+            } else {
+                self.frame_types.last().and_then(|t| t.get(name)).copied()
+            };
+            match (suffix, has) {
+                // reports the two suffixes
+                (Some(want), Some(has)) if want != has => return self.assign_suffixed(name, v, want),
+                (Some(want), _) => v = suffix::convert(Some(name), v, want)?,
+                (None, Some(has)) => suffix::check(name, &v, has)?,
+                (None, None) => {}
+            }
+        }
+        self.put_loop_var(name, v, outer);
+        match suffix {
+            Some(s) => self.set_type(name, s),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether a loop variable is written like an ordinary assignment: at
+    /// top level, or by a handler to a module variable.
+    fn loop_var_is_outer(&self, name: &str) -> bool {
+        self.frames.is_empty() || (self.in_handler_frame() && !self.frames.last().is_some_and(|f| f.contains_key(name)))
+    }
+
+    fn put_loop_var(&mut self, name: &str, v: Value, outer: bool) {
+        if outer {
+            self.var_put(name, v);
             return;
         }
         let idx = self.frames.len() - 1;
@@ -7033,7 +7101,7 @@ impl Interp {
         // no key allocation.
         match self.frames[idx].get_mut(name) {
             Some(slot) if self.frame_refs[idx].is_empty() => *slot = v,
-            Some(_) => self.var_set(name, v),
+            Some(_) => self.var_put(name, v),
             None => {
                 let k = self.intern_key(name);
                 self.frames[idx].insert(k, v);
@@ -7041,7 +7109,21 @@ impl Interp {
         }
     }
 
-    fn var_set(&mut self, name: &str, v: Value) {
+    /// A write by script code: refused when the variable's suffix type
+    /// does not accept the value.
+    fn var_set(&mut self, name: &str, v: Value) -> R<()> {
+        if self.typed_any {
+            if let Some(s) = self.write_type(name) {
+                suffix::check(name, &v, s)?;
+            }
+        }
+        self.var_put(name, v);
+        Ok(())
+    }
+
+    /// The store itself, with no type check: for putting back a value taken
+    /// out for mutation, and for values already checked or converted.
+    fn var_put(&mut self, name: &str, v: Value) {
         let scope = if let Some(fidx) = self.frames.len().checked_sub(1) {
             if let Some(slot) = self.frames[fidx].get_mut(name) {
                 // Existing local, and nothing in this frame is `ref`-aliased
@@ -7195,6 +7277,29 @@ impl Interp {
             ));
         };
 
+        // Aliases hold the same value, so they share the suffix type.
+        let target_type = match target_scope {
+            Scope::Frame(idx) => self.frame_types.get(idx).and_then(|t| t.get(target_name)),
+            Scope::Global => self.global_types.get(target_name),
+        }
+        .copied();
+        let own_type = if self.frames.last().is_some() && !self.in_handler_frame() {
+            self.frame_types.last().and_then(|t| t.get(name))
+        } else {
+            self.global_types.get(name)
+        }
+        .copied();
+        if let Some(own) = own_type {
+            if target_type != Some(own) {
+                return e(format!(
+                    "ref {name} = {target_name}: `{name}` holds {} (set through `{name}{}`) and `{target_name}` does not, \
+                     so `{name}` cannot become its alias",
+                    own.describe(),
+                    own.symbol()
+                ));
+            }
+        }
+
         // Reuse `target_name`'s existing alias group if it already has one
         // (e.g. `ref y = x; ref z = x;` — `y` and `z` both alias `x`
         // directly, transitively aliasing each other too, since they share
@@ -7255,6 +7360,16 @@ impl Interp {
             }
             Scope::Global => {
                 self.env.insert(name.to_string(), current_value);
+            }
+        }
+        if let Some(t) = target_type {
+            match name_scope {
+                Scope::Frame(idx) => {
+                    self.frame_types[idx].insert(name.to_string(), t);
+                }
+                Scope::Global => {
+                    self.global_types.insert(name.to_string(), t);
+                }
             }
         }
         Ok(())
@@ -7486,7 +7601,8 @@ impl Interp {
                     Stmt::Expr(ex) => {
                         let v = self.eval(ex)?;
                         if !matches!(v, Value::Nothing) {
-                            self.var_set("ans", v.clone());
+                            self.global_types.remove("ans");
+                            self.var_put("ans", v.clone());
                             if !suppress {
                                 echo = Some(("ans".to_string(), v));
                             }
@@ -7639,6 +7755,14 @@ impl Interp {
         let pre_loop_env = self.visible_env_snapshot();
         let var_name = var.to_string();
         let body_owned = body.to_vec();
+        if let Some(s) = self.read_type(var) {
+            for &x in &seq {
+                suffix::check(var, &Value::Num(x), s)?;
+            }
+        }
+        let typed_any = self.typed_any;
+        let types_snapshot = self.visible_types();
+        let outer_names: Arc<fxhash::FastSet<String>> = Arc::new(pre_loop_env.keys().cloned().collect());
         let methods_snapshot = self.methods.clone();
         // A lambda lives in `lambdas`, not `methods`: without this a
         // worker would look up the synthetic name the main interpreter
@@ -7695,6 +7819,9 @@ impl Interp {
             .map(|idxs| -> R<(usize, usize, VarMap, Vec<Vec<Value>>)> {
                 let mut worker = Interp::new();
                 worker.env = pre_loop_env.clone();
+                worker.typed_any = typed_any;
+                worker.global_types = types_snapshot.clone();
+                worker.frozen_types = Some(outer_names.clone());
                 worker.methods = methods_snapshot.clone();
                 worker.lambdas = lambdas_snapshot.clone();
                 let mut contributions: Vec<Vec<Value>> = Vec::with_capacity(idxs.len());
@@ -7746,6 +7873,7 @@ impl Interp {
                     // `out[i] = ...` work this whole change exists to
                     // make affordable.
                     worker.env.retain(|k, _| pre_loop_env.contains_key(k) || k == &var_name);
+                    worker.global_types.retain(|k, _| pre_loop_env.contains_key(k));
                 }
                 Ok((idxs[0], idxs.len(), worker.env, contributions))
             })
@@ -7786,6 +7914,11 @@ impl Interp {
                 &var_name,
                 chunk_len,
             )?;
+        }
+        for ((r, _), value) in reduce_start.iter().zip(&acc) {
+            if let Some(s) = self.global_types.get(&r.var) {
+                suffix::check(&r.var, value, *s)?;
+            }
         }
         for ((r, _), value) in reduce_start.iter().zip(acc) {
             self.env.insert(r.var.clone(), value);
@@ -8077,6 +8210,9 @@ impl Interp {
         // indices the body uses (and therefore what bounds check they
         // need) isn't known until AFTER compiling, so that check happens
         // below, once, against the compiled body rather than per access.
+        if self.typed_any && names.iter().any(|n| self.read_type(n).is_some()) {
+            return None;
+        }
         let mut scalar_locals = vec![var.to_string()];
         let mut regs = vec![0.0]; // placeholder for var; overwritten each iteration
         let mut array_locals = Vec::new();
@@ -8141,13 +8277,14 @@ impl Interp {
     fn flush_fast_locals(&mut self, plan: &FastForPlan) {
         for (i, (name, val)) in plan.locals.iter().zip(plan.regs.iter()).enumerate() {
             if i == 0 {
-                self.var_set_loop(name, Value::Num(*val));
+                let outer = self.loop_var_is_outer(name);
+                self.put_loop_var(name, Value::Num(*val), outer);
             } else {
-                self.var_set(name, Value::Num(*val));
+                self.var_put(name, Value::Num(*val));
             }
         }
         for (name, arr) in plan.array_locals.iter().zip(plan.array_regs.iter()) {
-            self.var_set(name, Value::Vec(Arc::new(arr.clone())));
+            self.var_put(name, Value::Vec(Arc::new(arr.clone())));
         }
     }
 
@@ -8209,6 +8346,9 @@ impl Interp {
         // silently bails to the slow path on every ordinary bounded
         // `while` loop. See `collect_fast_cond_names`'s own doc comment.
         collect_fast_cond_names(cond, &mut locals);
+        if self.typed_any && locals.iter().any(|n| self.read_type(n).is_some()) {
+            return None;
+        }
         // A `while` loop has no loop variable to anchor an array-bounds
         // proof to (see this function's own doc comment), so it never
         // offers array registers -- `&[]` here, unlike `try_fast_for_plan`.
@@ -8238,7 +8378,7 @@ impl Interp {
         while eval_fast_cond(&plan.cond, &plan.regs, &[]) {
             if let FastFlow::Return(_) = run_fast_stmts(&plan.body, &mut plan.regs, &mut []) {
                 for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-                    self.var_set(name, Value::Num(*val));
+                    self.var_put(name, Value::Num(*val));
                 }
                 break;
             }
@@ -8247,7 +8387,7 @@ impl Interp {
                 if let Some(flag) = &self.interrupt {
                     if flag.load(AtomicOrdering::Relaxed) {
                         for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-                            self.var_set(name, Value::Num(*val));
+                            self.var_put(name, Value::Num(*val));
                         }
                         return e("interrupted");
                     }
@@ -8255,13 +8395,13 @@ impl Interp {
             }
             if guard > 10_000_000 {
                 for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-                    self.var_set(name, Value::Num(*val));
+                    self.var_put(name, Value::Num(*val));
                 }
                 return e("while loop exceeded 10M iterations (safety stop)");
             }
         }
         for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-            self.var_set(name, Value::Num(*val));
+            self.var_put(name, Value::Num(*val));
         }
         Ok(())
     }
@@ -8274,12 +8414,12 @@ impl Interp {
     /// Returns whether the loop was left EARLY -- by a `break` or a
     /// `return` -- which is what `for … else` turns on: the `else` arm
     /// runs only when the loop ran itself out.
-    fn exec_for_slow(&mut self, var: &str, iterable: ForIterable, body: &[Stmt]) -> R<bool> {
+    fn exec_for_slow(&mut self, var: &str, suffix: Option<Sigil>, iterable: ForIterable, body: &[Stmt]) -> R<bool> {
         let mut early = false;
         match iterable {
             ForIterable::Nums(seq) => {
                 for x in seq {
-                    self.var_set_loop(var, Value::Num(x));
+                    self.var_set_loop(var, Value::Num(x), suffix)?;
                     if !self.on_handlers.is_empty() {
                         self.poll_handlers()?;
                     }
@@ -8291,7 +8431,7 @@ impl Interp {
             }
             ForIterable::Values(items) => {
                 for v in items {
-                    self.var_set_loop(var, v);
+                    self.var_set_loop(var, v, suffix)?;
                     if !self.on_handlers.is_empty() {
                         self.poll_handlers()?;
                     }
@@ -8303,7 +8443,7 @@ impl Interp {
             }
             ForIterable::Counted { start, step, count } => {
                 for k in 0..count {
-                    self.var_set_loop(var, Value::Num(numeric::inclusive_range_nth(start, step, k)));
+                    self.var_set_loop(var, Value::Num(numeric::inclusive_range_nth(start, step, k)), suffix)?;
                     if !self.on_handlers.is_empty() {
                         self.poll_handlers()?;
                     }
@@ -8375,7 +8515,7 @@ impl Interp {
                                 ),
                             ],
                         );
-                        self.var_set(name, Value::Model(Arc::new(record)));
+                        self.var_set(name, Value::Model(Arc::new(record)))?;
                     }
                     self.exec_block(handler)
                 } else {
@@ -8485,6 +8625,30 @@ impl Interp {
         }
     }
 
+    /// An assignment through a suffix, or to a variable that has a type.
+    fn exec_typed_assign(&mut self, name: &str, op: &str, rhs: &Expr, suffix: Option<Sigil>) -> R<()> {
+        if op.is_empty() {
+            // `v = append(v, x)` stays in place (and checks only `x`).
+            if suffix.is_none() && self.var_contains(name) && !self.is_ref_aliased(name) {
+                if self.try_selfrebind_append(name, rhs)?.is_some() {
+                    return Ok(());
+                }
+            }
+            let v = self.eval(rhs)?;
+            return match suffix {
+                Some(s) => self.assign_suffixed(name, v, s),
+                None => self.var_set(name, v),
+            };
+        }
+        let v = self.eval(rhs)?;
+        if !self.var_contains(name) {
+            return e(format!("`{name}` is not defined for `{op}=`"));
+        }
+        let cur = self.eval(&Expr::Name(name.to_string()))?;
+        let out = self.binop(op, cur, v)?;
+        self.assign_updated(name, out, suffix)
+    }
+
     fn exec(&mut self, s: &Stmt) -> R<()> {
         match s {
             // Synthetic marker (see `Stmt::SourceLine`'s own doc comment)
@@ -8589,7 +8753,7 @@ impl Interp {
             // bare `drop("abc")` has no meaning without the implicit
             // receiver, so it has to be dispatched as a call, not evaluated
             // and combined.
-            Stmt::Assign { name, op, rhs, .. } if op == "." => {
+            Stmt::Assign { name, op, rhs, suffix, .. } if op == "." => {
                 let cur = self.var_get(name).cloned().ok_or_else(|| EvalError {
                     msg: format!("`{name}` is not defined for `.=`"),
                 })?;
@@ -8608,13 +8772,15 @@ impl Interp {
                 let (mut argv, seed, axis, style) = self.eval_call_args(args)?;
                 argv.insert(0, cur);
                 let v = self.call_named(fname, argv, seed, axis, style)?;
-                self.var_set(name, v);
-                Ok(())
+                self.assign_updated(name, v, *suffix)
             }
-            Stmt::Assign { name, op, rhs, in_place } => {
+            Stmt::Assign { name, op, rhs, in_place, suffix } => {
                 let is_new = !self.var_contains(name);
                 if is_new && op.is_empty() {
                     self.require_declared(name)?;
+                }
+                if suffix.is_some() || (self.typed_any && self.read_type(name).is_some()) {
+                    return self.exec_typed_assign(name, op, rhs, *suffix);
                 }
                 // § in-place mutation for `@expr.method()` (2026-09-01):
                 // only ever attempted when the PARSER saw an explicit `@`
@@ -8682,7 +8848,7 @@ impl Interp {
                     if !self.is_ref_aliased(name) {
                         if let Some(cur) = self.var_take(name) {
                             let out = self.binop_into(op, cur, v)?;
-                            self.var_set(name, out);
+                            self.var_set(name, out)?;
                             return Ok(());
                         }
                         return Err(EvalError {
@@ -8696,7 +8862,7 @@ impl Interp {
                 };
                 {
                     let _dp = dprof::region(dprof::p::ASSIGN_STORE);
-                    self.var_set(name, v);
+                    self.var_set(name, v)?;
                 }
                 Ok(())
             }
@@ -8705,11 +8871,22 @@ impl Interp {
                 indices,
                 op,
                 rhs,
-            } => self.exec_index_assign(name, indices, op, rhs),
+                suffix,
+            } => {
+                if suffix.is_none() && !self.typed_any {
+                    return self.exec_index_assign(name, indices, op, rhs, None);
+                }
+                let typed = self.element_type(name, *suffix)?;
+                self.exec_index_assign(name, indices, op, rhs, typed)?;
+                match typed {
+                    Some((s, _)) => self.set_type(name, s),
+                    None => Ok(()),
+                }
+            }
             Stmt::Deferred { name, rhs } => {
                 // eager in M2; the fusing planner is a later milestone
                 let v = self.eval(rhs)?;
-                self.var_set(name, v);
+                self.var_set(name, v)?;
                 Ok(())
             }
             // § lazy variables (2026-08-31): does NOT evaluate `rhs` at
@@ -8741,7 +8918,7 @@ impl Interp {
                 if is_new {
                     self.require_declared(name)?;
                 }
-                self.var_set(name, Value::Lazy(Arc::new(rhs.clone())));
+                self.var_set(name, Value::Lazy(Arc::new(rhs.clone())))?;
                 Ok(())
             }
             // `ref name = rhs` (§ ref variables, 2026-09-01) — see
@@ -8770,7 +8947,7 @@ impl Interp {
             }
             Stmt::Const { name, rhs } => {
                 let v = self.eval(rhs)?;
-                self.var_set(name, v);
+                self.var_set(name, v)?;
                 Ok(())
             }
             // `unit name = rhs` — see `Stmt::UnitDecl`'s own doc comment
@@ -8800,7 +8977,7 @@ impl Interp {
                     ));
                 }
                 register_custom_unit(name, scale);
-                self.var_set(name, Value::Num(scale));
+                self.var_set(name, Value::Num(scale))?;
                 Ok(())
             }
             Stmt::Contract { name, contract } => {
@@ -8812,7 +8989,7 @@ impl Interp {
                 self.declared.insert(name.clone());
                 let v = self.eval(rhs)?;
                 let shaped = self.apply_shape_contract(v, contract)?;
-                self.var_set(name, shaped);
+                self.var_set(name, shaped)?;
                 Ok(())
             }
             // `for x = range ... end for` / `for x in expr ... end for` (§
@@ -8827,13 +9004,14 @@ impl Interp {
             // `Redo` statement in the first place (rejected by
             // `collect_fast_loop_locals`'s catch-all), so it has nothing to
             // do with loop-signal accounting.
-            Stmt::For { var, range, body, else_ } => {
+            Stmt::For { var, suffix, range, body, else_ } => {
                 let iterable = self.eval_for_iterable(range)?;
                 // The fast path cannot contain a `break` (rejected by
                 // `collect_fast_loop_locals`), so a loop that takes it
                 // always runs itself out -- and its `else` therefore
                 // always runs.
                 match &iterable {
+                    _ if suffix.is_some() => {}
                     ForIterable::Nums(seq) => {
                         // Already materialised, so its own min/max is
                         // exactly the range the loop variable will take --
@@ -8870,7 +9048,7 @@ impl Interp {
                     ForIterable::Values(_) => {}
                 }
                 self.loop_depth += 1;
-                let result = self.exec_for_slow(var, iterable, body);
+                let result = self.exec_for_slow(var, *suffix, iterable, body);
                 self.loop_depth -= 1;
                 // `for … else` runs only when the loop was NOT left early.
                 // A `return` counts as early too: the function is leaving,
@@ -8911,7 +9089,7 @@ impl Interp {
                 self.next_pool_id += 1;
                 let handle = Arc::new(handle);
                 self.pool_registry.insert(name.clone(), handle.clone());
-                self.var_set(name, Value::Pool(handle));
+                self.var_set(name, Value::Pool(handle))?;
                 Ok(())
             }
             Stmt::While { cond, body } => {
@@ -9024,7 +9202,7 @@ impl Interp {
                     }
                 }
                 if let Some(name) = report_var {
-                    self.var_set(name, Value::Num(failures as f64));
+                    self.var_set(name, Value::Num(failures as f64))?;
                 }
                 Ok(())
             }
@@ -9084,7 +9262,7 @@ impl Interp {
                     if matches!(self.var_get(h), Some(Value::Timer(old)) if Arc::ptr_eq(&old, &handle)) {
                         return e(format!("`{what}`: name={h} would overwrite the timer it listens to"));
                     }
-                    self.bind_handler(h, &control);
+                    self.bind_handler(h, &control)?;
                 }
                 self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), control: Some(control), what });
                 Ok(())
@@ -9825,7 +10003,7 @@ impl Interp {
             Some(v) => self.apply_shape_contract(v, contract)?,
             None => self.declare_shape(contract)?,
         };
-        self.var_set(name, reshaped);
+        self.var_set(name, reshaped)?;
         Ok(())
     }
 
@@ -9951,6 +10129,15 @@ impl Interp {
             },
             Expr::Bool(b) => Ok(Value::Bool(*b)),
             Expr::None => Ok(Value::Nothing),
+            Expr::Suffixed { value, sigil } => {
+                let v = self.eval(value)?;
+                let name = match value.as_ref() {
+                    Expr::Name(n) => Some(n.as_str()),
+                    Expr::Field { name, .. } => Some(name.as_str()),
+                    _ => None,
+                };
+                suffix::convert(name, v, *sigil)
+            }
             // A bare identifier resolves as an ordinary variable first —
             // unchanged precedence/behavior. Only once that lookup fails
             // does it fall back to checking whether `n` is instead a
@@ -9973,7 +10160,7 @@ impl Interp {
                 // is needed beyond just replacing the slot.
                 Some(Value::Lazy(thunk)) => {
                     let forced = self.eval(&thunk)?;
-                    self.var_set(n, forced.clone());
+                    self.var_set(n, forced.clone())?;
                     Ok(forced)
                 }
                 Some(v) => Ok(v),
@@ -11311,7 +11498,7 @@ impl Interp {
                 other => acc.push_str(&display_value(other)),
             }
         }
-        self.var_set(name, Value::Str(acc));
+        self.var_put(name, Value::Str(acc));
         Ok(Some(()))
     }
 
@@ -11382,13 +11569,13 @@ impl Interp {
         match self.var_take(name) {
             Some(Value::Dict(mut arc)) => {
                 Arc::make_mut(&mut arc).set(key, value);
-                self.var_set(name, Value::Dict(arc));
+                self.var_put(name, Value::Dict(arc));
             }
             // The key or value expression reassigned `name` to something that
             // is not a dict: do what the ordinary call would have done.
             Some(other) => {
                 let result = collections::dict_set(&[other, key_value, value])?;
-                self.var_set(name, result);
+                self.var_put(name, result);
             }
             None => return e(format!("`{name}` is not defined")),
         }
@@ -11424,6 +11611,11 @@ impl Interp {
             _ => return Ok(None),
         }
         let value = self.eval(value_expr)?;
+        if let Some(s) = self.write_type(name) {
+            if let Some(why) = suffix::problem(&value, s) {
+                return Err(suffix::refused(name, s, &why));
+            }
+        }
         // `value_expr`'s own evaluation could in principle reassign
         // `name` out from under the check above (e.g. a called function
         // mutating an outer `name`) -- var_take returning something other
@@ -11441,7 +11633,7 @@ impl Interp {
                 let num = match value.as_num() {
                     Ok(n) => n,
                     Err(m) => {
-                        self.var_set(name, Value::Vec(arc));
+                        self.var_put(name, Value::Vec(arc));
                         return Err(EvalError {
                             msg: format!(
                                 "append: {m} -- `[]` and `[1, 2]` are vectors of numbers; \
@@ -11458,13 +11650,13 @@ impl Interp {
                 Value::List(arc)
             }
             other => {
-                self.var_set(name, other.clone());
+                self.var_put(name, other.clone());
                 return Err(EvalError {
                     msg: format!("append: expected a list or vector, found {}", other.type_name()),
                 });
             }
         };
-        self.var_set(name, result);
+        self.var_put(name, result);
         Ok(Some(()))
     }
 
@@ -11523,7 +11715,7 @@ impl Interp {
                         v.reverse();
                     }
                 }
-                self.var_set(name, Value::Vec(arc));
+                self.var_put(name, Value::Vec(arc));
                 Ok(Some(()))
             }
             // Contrived re-entrant case — a side-effecting arg expression
@@ -11533,7 +11725,7 @@ impl Interp {
             // the caller re-evaluates `rhs` from scratch, which is no more
             // ambiguous than the same pattern already is without `@`.
             Some(other) => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 Ok(None)
             }
             None => Ok(None),
@@ -11556,35 +11748,35 @@ impl Interp {
                 let particles = match arc.field("particles") {
                     Some(Value::Mat(m)) => m.clone(),
                     _ => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return e("move: particle_tracker state is missing its particles field");
                     }
                 };
                 let process_noise = match arc.field("process_noise").and_then(|v| v.as_num().ok()) {
                     Some(v) => v,
                     None => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return e("move: particle_tracker state is missing its process_noise field");
                     }
                 };
                 let new_particles = match particle_tracker_advance(self, &particles, dt, process_noise) {
                     Ok(m) => m,
                     Err(err) => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return Err(err);
                     }
                 };
                 let mut arc = arc;
                 let handle = Arc::make_mut(&mut arc);
                 set_or_push_field(&mut handle.fields, "particles", mat_value(new_particles));
-                self.var_set(name, Value::Model(arc));
+                self.var_put(name, Value::Model(arc));
                 Ok(Some(()))
             }
             // Contrived re-entrant case (see `try_inplace_sort`'s matching
             // arm) or a `kind` that changed underneath a side-effecting `dt`
             // expression — restore and decline.
             Some(other) => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 Ok(None)
             }
             None => Ok(None),
@@ -11614,7 +11806,7 @@ impl Interp {
                 let particles = match arc.field("particles") {
                     Some(Value::Mat(m)) => m.clone(),
                     _ => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return e("update: particle_tracker state is missing its particles field");
                     }
                 };
@@ -11622,19 +11814,19 @@ impl Interp {
                     Some(w) => match to_vec(w) {
                         Ok(w) => w,
                         Err(err) => {
-                            self.var_set(name, Value::Model(arc));
+                            self.var_put(name, Value::Model(arc));
                             return Err(err);
                         }
                     },
                     None => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return e("update: particle_tracker state is missing its weights field");
                     }
                 };
                 let obs_noise = match arc.field("obs_noise").and_then(|v| v.as_num().ok()) {
                     Some(v) => v,
                     None => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return e("update: particle_tracker state is missing its obs_noise field");
                     }
                 };
@@ -11642,7 +11834,7 @@ impl Interp {
                 let (out_weights, neff, resampled, resampled_particles) = match computed {
                     Ok(v) => v,
                     Err(err) => {
-                        self.var_set(name, Value::Model(arc));
+                        self.var_put(name, Value::Model(arc));
                         return Err(err);
                     }
                 };
@@ -11658,11 +11850,11 @@ impl Interp {
                 set_or_push_field(&mut handle.fields, "weights", Value::Vec(Arc::new(out_weights)));
                 set_or_push_field(&mut handle.fields, "neff", Value::Num(neff));
                 set_or_push_field(&mut handle.fields, "resampled", Value::Bool(resampled));
-                self.var_set(name, Value::Model(arc));
+                self.var_put(name, Value::Model(arc));
                 Ok(Some(()))
             }
             Some(other) => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 Ok(None)
             }
             None => Ok(None),
@@ -11708,7 +11900,7 @@ impl Interp {
             for (&p, f) in positions.iter().zip(flags) {
                 out[p] = f;
             }
-            self.var_set(name, Value::Mask(out));
+            self.var_put(name, Value::Mask(out));
             return Ok(());
         }
         let values = match demask(value) {
@@ -11726,14 +11918,21 @@ impl Interp {
                 self.binop(op, Value::Num(out[p]), Value::Num(v))?.as_num().map_err(|msg| EvalError { msg })?
             };
         }
-        self.var_set(name, Value::Vec(Arc::new(out)));
+        self.var_put(name, Value::Vec(Arc::new(out)));
         Ok(())
     }
 
     /// `x[i] = v`, `x[a:b] = v`, `x[mask] = v`, `x[idx] = v` (and `op=` forms).
     /// Resolves the target positions, then writes through
     /// `qu_core::selection::indexed_assign` so native/WASM share the semantics.
-    fn exec_index_assign(&mut self, name: &str, indices: &[Idx], op: &str, rhs: &Expr) -> R<()> {
+    fn exec_index_assign(
+        &mut self,
+        name: &str,
+        indices: &[Idx],
+        op: &str,
+        rhs: &Expr,
+        typed: Option<(Sigil, bool)>,
+    ) -> R<()> {
         // Type/length check via a plain reference read — deliberately NOT
         // `.cloned()`. Cloning here would create a second `Arc` owner (this
         // local clone) alongside the one still live in `self.env`/the
@@ -11746,10 +11945,10 @@ impl Interp {
             Some(Value::Mask(_)) => return self.exec_mask_index_assign(name, indices, op, rhs),
             // `Value::Mat`/`Value::CVec` follow the identical pattern in
             // their own functions — no value is cloned/passed down here.
-            Some(Value::Mat(_)) => return self.exec_matrix_index_assign(name, indices, op, rhs),
+            Some(Value::Mat(_)) => return self.exec_matrix_index_assign(name, indices, op, rhs, typed),
             Some(Value::CVec(_)) => return self.exec_cvec_index_assign(name, indices, op, rhs),
             Some(Value::CMat(_)) => return self.exec_cmatrix_index_assign(name, indices, op, rhs),
-            Some(Value::List(_)) => return self.exec_list_index_assign(name, indices, op, rhs),
+            Some(Value::List(_)) => return self.exec_list_index_assign(name, indices, op, rhs, typed),
             Some(other) => {
                 return e(format!(
                     "cannot index-assign into `{name}` ({})",
@@ -11784,6 +11983,10 @@ impl Interp {
             let i = *i;
             let rhs_v = self.eval(rhs)?;
             if let Value::Num(x) = rhs_v {
+                let x = match typed {
+                    Some((s, convert)) => suffix::element(name, x, s, convert)?,
+                    None => x,
+                };
                 let taken = self
                     .var_take(name)
                     .ok_or_else(|| EvalError { msg: format!("`{name}` is not defined") })?;
@@ -11797,11 +12000,11 @@ impl Interp {
                         (Value::Signal(xs, fs, m), r)
                     }
                     other => {
-                        self.var_set(name, other);
+                        self.var_put(name, other);
                         return e(format!("`{name}` changed type during index-assignment"));
                     }
                 };
-                self.var_set(name, result);
+                self.var_put(name, result);
                 mutate_result.map_err(|se| EvalError { msg: se.to_string() })?;
                 return Ok(());
             }
@@ -11815,6 +12018,10 @@ impl Interp {
             None => self.eval(rhs)?,
         };
         let rhs_v = demask(rhs_v);
+        let rhs_v = match typed {
+            Some((s, true)) if op.is_empty() => suffix::convert(Some(name), rhs_v, s)?,
+            _ => rhs_v,
+        };
         let repl_base: Vec<f64> = match &rhs_v {
             Value::Vec(v) => {
                 if v.len() != positions.len() {
@@ -11864,6 +12071,13 @@ impl Interp {
             out
         };
 
+        let mut repl = repl;
+        if let Some((s, convert)) = typed {
+            for x in &mut repl {
+                *x = suffix::element(name, *x, s, convert)?;
+            }
+        }
+
         // Every fallible step is done — now do the actual mutation. This is
         // the only place the target's `Arc` is taken out of scope (via
         // `var_take`, not cloned), so `Arc::make_mut` sees the *true*
@@ -11898,7 +12112,7 @@ impl Interp {
                 // `name`'s binding changed shape out from under us (e.g. the
                 // RHS expression itself reassigned it) — restore it
                 // unchanged rather than silently doing the wrong thing.
-                self.var_set(name, other);
+                self.var_put(name, other);
                 return e(format!(
                     "`{name}` changed type during index-assignment"
                 ));
@@ -11907,7 +12121,7 @@ impl Interp {
         // Write the (possibly only partially mutated, on an error path)
         // result back BEFORE propagating any error — a placeholder value
         // must never be left observable in `name`'s slot.
-        self.var_set(name, result);
+        self.var_put(name, result);
         mutate_result.map_err(|se| EvalError { msg: se.to_string() })?;
         Ok(())
     }
@@ -11915,7 +12129,14 @@ impl Interp {
     /// `Z[i] = c`, `Z[a:b] = zs`, `Z[mask] = zs` (and `op=` forms) on a
     /// index-assign into `xs` (list)"). One position, plain `=` only: a list
     /// holds any values, so a slice or `+=` has no single obvious meaning.
-    fn exec_list_index_assign(&mut self, name: &str, indices: &[Idx], op: &str, rhs: &Expr) -> R<()> {
+    fn exec_list_index_assign(
+        &mut self,
+        name: &str,
+        indices: &[Idx],
+        op: &str,
+        rhs: &Expr,
+        typed: Option<(Sigil, bool)>,
+    ) -> R<()> {
         if !op.is_empty() && op != "=" {
             return e(format!("`{op}` is not supported on a list element -- write `{name}[i] = {name}[i] ...` instead"));
         }
@@ -11932,19 +12153,27 @@ impl Interp {
         }
         let pos = positions[0];
         let v = self.eval(rhs)?;
+        let v = match typed {
+            Some((s, true)) => suffix::convert(Some(name), v, s)?,
+            Some((s, false)) => {
+                suffix::check(name, &v, s)?;
+                v
+            }
+            None => v,
+        };
         match self.var_take(name) {
             Some(Value::List(mut arc)) => {
                 if pos >= arc.len() {
                     let n = arc.len();
-                    self.var_set(name, Value::List(arc));
+                    self.var_put(name, Value::List(arc));
                     return e(format!("index {pos} is outside 0..{} for a list of {n} elements", n.saturating_sub(1)));
                 }
                 Arc::make_mut(&mut arc)[pos] = v;
-                self.var_set(name, Value::List(arc));
+                self.var_put(name, Value::List(arc));
                 Ok(())
             }
             Some(other) => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 e(format!("`{name}` changed type while its element was being assigned"))
             }
             None => e(format!("`{name}` is not defined")),
@@ -12042,7 +12271,7 @@ impl Interp {
         let mut xs = match taken {
             Value::CVec(xs) => xs,
             other => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 return e(format!(
                     "`{name}` changed type during index-assignment"
                 ));
@@ -12053,7 +12282,7 @@ impl Interp {
             &positions,
             &repl,
         );
-        self.var_set(name, Value::CVec(xs));
+        self.var_put(name, Value::CVec(xs));
         mutate_result.map_err(|se| EvalError { msg: se.to_string() })?;
         Ok(())
     }
@@ -12204,7 +12433,7 @@ impl Interp {
         let mut m = match taken {
             Value::CMat(m) => Arc::try_unwrap(m).unwrap_or_else(|arc| (*arc).clone()),
             other => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 return e(format!("`{name}` changed type during index-assignment"));
             }
         };
@@ -12215,7 +12444,7 @@ impl Interp {
                 break;
             }
         }
-        self.var_set(name, Value::CMat(Arc::new(m)));
+        self.var_put(name, Value::CMat(Arc::new(m)));
         if let Some(err) = mutate_err {
             return Err(err);
         }
@@ -12228,6 +12457,7 @@ impl Interp {
         indices: &[Idx],
         op: &str,
         rhs: &Expr,
+        typed: Option<(Sigil, bool)>,
     ) -> R<()> {
         let idx_err = |se: qu_core::matrix::ShapeError| EvalError {
             msg: se.to_string(),
@@ -12263,17 +12493,21 @@ impl Interp {
                     let (r, c) = (*r, *c);
                     let rhs_v = self.eval(rhs)?;
                     if let Value::Num(s) = rhs_v {
+                        let s = match typed {
+                            Some((t, convert)) => suffix::element(name, s, t, convert)?,
+                            None => s,
+                        };
                         let taken = self
                             .var_take(name)
                             .ok_or_else(|| EvalError { msg: format!("`{name}` is not defined") })?;
                         return match taken {
                             Value::Mat(mut arc) => {
                                 let res = Arc::make_mut(&mut arc).set(r, c, s);
-                                self.var_set(name, Value::Mat(arc));
+                                self.var_put(name, Value::Mat(arc));
                                 res.map_err(idx_err)
                             }
                             other => {
-                                self.var_set(name, other);
+                                self.var_put(name, other);
                                 e(format!("`{name}` changed type during index-assignment"))
                             }
                         };
@@ -12299,6 +12533,10 @@ impl Interp {
             None => self.eval(rhs)?,
         };
         let rhs_v = demask(rhs_v);
+        let rhs_v = match typed {
+            Some((s, true)) if op.is_empty() => suffix::convert(Some(name), rhs_v, s)?,
+            _ => rhs_v,
+        };
         let repl_base: Vec<f64> = match &rhs_v {
             Value::Vec(v) => {
                 if v.len() != cells.len() {
@@ -12364,6 +12602,13 @@ impl Interp {
             out
         };
 
+        let mut repl = repl;
+        if let Some((s, convert)) = typed {
+            for x in &mut repl {
+                *x = suffix::element(name, *x, s, convert)?;
+            }
+        }
+
         // Every fallible step is done — take ownership and mutate. Only now
         // does `Arc::try_unwrap` get a fair chance to succeed (refcount 1
         // when `name` is uniquely owned), instead of always seeing the
@@ -12374,7 +12619,7 @@ impl Interp {
         let mut m = match taken {
             Value::Mat(m) => Arc::try_unwrap(m).unwrap_or_else(|arc| (*arc).clone()),
             other => {
-                self.var_set(name, other);
+                self.var_put(name, other);
                 return e(format!(
                     "`{name}` changed type during index-assignment"
                 ));
@@ -12390,7 +12635,7 @@ impl Interp {
         // Write the (possibly partially mutated) result back BEFORE
         // propagating any error — `name` must never be left pointing at the
         // `var_take` placeholder.
-        self.var_set(name, Value::Mat(Arc::new(m)));
+        self.var_put(name, Value::Mat(Arc::new(m)));
         if let Some(err) = mutate_err {
             return Err(err);
         }
@@ -17024,7 +17269,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             ImportSource::Native(name) => {
                 Self::native_module(name).map_err(|msg| EvalError { msg })?;
                 let bind = alias.unwrap_or(name);
-                self.var_set(bind, Value::Module(Arc::new(name.clone())));
+                self.var_set(bind, Value::Module(Arc::new(name.clone())))?;
                 // Bound AND opened -- see `open_modules`. An alias renames
                 // the namespace; it does not stop the bare names working,
                 // because `Imports X As Y` in VB does not either.
@@ -17139,7 +17384,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     }
                 }
                 if let Some(ns) = alias {
-                    self.var_set(ns, Value::Module(Arc::new(ns.to_string())));
+                    self.var_set(ns, Value::Module(Arc::new(ns.to_string())))?;
                 }
                 Ok(())
             }
@@ -17567,14 +17812,14 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         }
         if !self.compiled_funcs.contains_key(name) {
             let compiled = match self.methods.get(name).and_then(|v| v.first()) {
-                Some(entry) => {
+                Some(entry) if entry.params.iter().all(|p| p.suffix.is_none()) => {
                     let names: Vec<String> = entry.params.iter().map(|p| p.name.clone()).collect();
                     match &*entry.body {
                         MethodBody::Expr(body) => try_compile_expr_fn(&names, body),
                         MethodBody::Block(body) => try_compile_block_fn(&names, body),
                     }
                 }
-                None => None,
+                _ => None,
             };
             self.compiled_funcs.insert(name.to_string(), compiled);
         }
@@ -17787,6 +18032,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         self.frames.push(table);
         self.frame_refs.push(FastMap::default());
         self.frame_globals.push(Default::default());
+        self.frame_types.push(FastMap::default());
         Ok(())
     }
 
@@ -17836,6 +18082,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     fn pop_call_frame(&mut self) {
         let idx = self.frames.len().saturating_sub(1);
         self.frame_globals.pop();
+        self.frame_types.pop();
         if let Some(refs) = self.frame_refs.pop() {
             for (name, group) in refs.iter() {
                 let mut g = group.lock().unwrap();
@@ -17954,6 +18201,15 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                             .expect("arity check above guarantees a default here");
                         self.eval(default)?
                     }
+                };
+                let v = match p.suffix {
+                    Some(s) => {
+                        let v = suffix::convert(Some(&p.name), v, s)?;
+                        self.typed_any = true;
+                        self.frame_types.last_mut().unwrap().insert(p.name.clone(), s);
+                        v
+                    }
+                    None => v,
                 };
                 let k = match self.key_pool.pop() {
                     Some(mut k) => {
@@ -20593,7 +20849,7 @@ self.eval_grad(loss, wrt)
                         }
                     }
                 }
-                self.var_set(&opt_name, Value::Model(opt));
+                self.var_put(&opt_name, Value::Model(opt));
                 Ok(Value::List(Arc::new(losses)))
             }
             // ---- Layer primitives (§38.4: dense, relu, dropout) ----
@@ -22657,14 +22913,14 @@ self.eval_grad(loss, wrt)
                 }
                 if !self.compiled_funcs.contains_key(&name) {
                     let compiled = match self.methods.get(&name).and_then(|v| v.first()) {
-                        Some(entry) => {
+                        Some(entry) if entry.params.iter().all(|p| p.suffix.is_none()) => {
                             let names: Vec<String> = entry.params.iter().map(|p| p.name.clone()).collect();
                             match &*entry.body {
                                 MethodBody::Expr(body) => try_compile_expr_fn(&names, body),
                                 MethodBody::Block(body) => try_compile_block_fn(&names, body),
                             }
                         }
-                        None => None,
+                        _ => None,
                     };
                     self.compiled_funcs.insert(name.clone(), compiled);
                 }
@@ -24041,9 +24297,13 @@ self.eval_grad(loss, wrt)
                 // this worker (and any siblings) a distinct, uncorrelated
                 // stream of its own — never the same seed shared naively.
                 let worker_seed = self.rng.next_u64();
+                let typed_any = self.typed_any;
+                let types_snapshot = self.visible_types();
                 let handle = WorkerHandle::spawn(move || {
                     let mut worker = Interp::new();
                     worker.env = env_snapshot;
+                    worker.typed_any = typed_any;
+                    worker.global_types = types_snapshot;
                     worker.methods = methods_snapshot;
                     worker.lambdas = lambdas_snapshot;
                     worker.rng = Rng::new(worker_seed);
@@ -24150,12 +24410,16 @@ self.eval_grad(loss, wrt)
                 // once per chunk, since rayon owns the chunking now) so one
                 // panicking element surfaces as a normal `Err` rather than
                 // poisoning the whole `par_iter` pipeline.
+                let typed_any = self.typed_any;
+                let types_snapshot = self.visible_types();
                 let results: R<Vec<f64>> = xs
                     .par_iter()
                     .zip(seeds.par_iter())
                     .map(|(&x, &seed)| -> R<f64> {
                         let mut worker = Interp::new();
                         worker.env = env_snapshot.clone();
+                        worker.typed_any = typed_any;
+                        worker.global_types = types_snapshot.clone();
                         worker.methods = methods_snapshot.clone();
                         worker.lambdas = lambdas_snapshot.clone();
                         worker.rng = Rng::new(seed);
@@ -43985,9 +44249,17 @@ self.eval_grad(loss, wrt)
                 let obj = json.as_object().ok_or_else(|| EvalError {
                     msg: format!("load: `{path}` isn't a saved-workspace file (expected a JSON object)"),
                 })?;
+                let mut loaded = Vec::with_capacity(obj.len());
                 for (name, v) in obj {
                     let value = json_to_value(v)?;
-                    self.env.insert(name.clone(), value);
+                    if let Some(s) = self.global_types.get(name) {
+                        suffix::check(name, &value, *s)?;
+                    }
+                    loaded.push((name.clone(), value));
+                }
+                // all or nothing: a refused value leaves the workspace as is
+                for (name, value) in loaded {
+                    self.env.insert(name, value);
                 }
                 Ok(Value::Nothing)
             }
@@ -48855,8 +49127,8 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "archive", "archive_defaults", "area", "arg",
     "argmax", "argmean", "argmedian", "argmin", "argquantile", "argsort", "argv", "arima", "arrow",
     "arrowtext", "as_text", "asc", "asin", "asinh", "astar_mrmr", "at", "atan", "atan2", "atanh",
-    "available", "avgpool2d", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
-    "basin_hopping", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
+    "available", "avgpool2d", "avgpool_layer", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
+    "basin_hopping", "batchnorm_layer", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
     "berninv", "bernpdf", "bernrnd", "bernstat", "bessel", "besseli", "besselj", "besselk",
     "bessely", "beta", "betacdf", "betafit", "betainc", "betainv",
     "betapdf", "betarnd", "betastat", "bin2dec", "binocdf", "binofit", "binoinv", "binomial",
@@ -48871,7 +49143,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
     "coherence", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
-    "conv2d", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
+    "conv2d", "conv_layer", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
     "crc_check", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
     "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
@@ -48882,9 +49154,9 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
     "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
     "dot", "double_buffer", "downsample", "draw_arrow", "draw_circle", "draw_line", "draw_rect",
-    "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "avgpool_layer", "batchnorm_layer", "conv_layer", "embedding_layer", "global_avg_pool_layer", "gru_layer", "layernorm_layer", "lstm_layer", "maxpool_layer", "positional_layer", "residual_layer", "resnet", "rnn_layer", "separable_conv_layer", "transformer_layer", "vgg_net", "xception_net", "duty_cycle",
+    "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "duty_cycle",
     "dwt", "ecdf", "echo", "eda", "edge_detect", "edges", "eig", "elapsed", "elastic_net_model", "elediv", "elemul",
-    "elepow", "ellip", "ellipke", "ellipord", "ellipse", "emd", "emf", "end_time", "ends_with",
+    "elepow", "ellip", "ellipke", "ellipord", "ellipse", "embedding_layer", "emd", "emf", "end_time", "ends_with",
     "energy",
     "enob", "enob_estimate", "entropy", "enum_values", "envelope", "eof", "eps", "erf", "erfc", "erfcinv", "erfinv",
     "error", "errorbar",
@@ -48904,10 +49176,10 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "fuzzy_pid_init", "fvtool", "fzero", "gain", "gamcdf", "gamfit", "gaminv", "gamma", "gammainc",
     "gampdf",
     "gamrnd", "gamstat", "gaussian_process", "gcd", "generate", "geocdf", "geofit", "geoinv",
-    "geopdf", "geornd", "geostat", "gerischer", "get", "get_bit", "getenv", "glob", "gmm_model",
+    "geopdf", "geornd", "geostat", "gerischer", "get", "get_bit", "getenv", "glob", "global_avg_pool_layer", "gmm_model",
     "goertzel", "goertzel_freq", "gpu_matmul", "gpu_probe_info", "grad", "gradient",
     "gradient_boosting_model", "graph", "grayscale", "grep", "grid", "grid_search", "gridworld_env",
-    "group_by_agg", "group_delay", "groupbar", "gru_cell", "gru_forward", "gru_init", "gunzip", "gzip", "h5info",
+    "group_by_agg", "group_delay", "groupbar", "gru_cell", "gru_forward", "gru_init", "gru_layer", "gunzip", "gzip", "h5info",
     "h5read", "hamming", "hamming74_decode", "hamming74_encode", "hampel", "hankel", "hann",
     "has_edge", "has_key", "havriliak_negami", "head", "heatmap", "help", "hessian", "hex2dec",
     "hex_decode", "hex_encode", "hexbin", "hexdump", "high_time", "hilb", "hilbert", "hist", "histeq",
@@ -48926,7 +49198,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "json2csv", "json2xml", "json_delete", "json_get", "json_set", "jsonify", "k_fold", "kaiser",
     "kaiserord", "kalman_init", "kapur_threshold", "keys", "kfold", "kill", "kmeans",
     "kmeans_centers", "kmeans_model", "kmedians_model", "kmedoids_model", "knn_model", "kron",
-    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lasso_model", "last", "last_index_of", "layer_norm", "lcase", "lcm",
+    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lasso_model", "last", "last_index_of", "layer_norm", "layernorm_layer", "lcase", "lcm",
     "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levenshtein",
     "lfilter",
     "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
@@ -48936,13 +49208,13 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "load_model", "load_sim", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
     "low_time", "lower", "lqr", "lr_adaptive", "lr_plateau", "lse", "lstm_cell", "lstm_forward",
-    "lstm_init", "lstsq", "lti_bode", "lti_c2d", "lti_d2c", "lti_dcgain", "lti_feedback",
+    "lstm_init", "lstm_layer", "lstsq", "lti_bode", "lti_c2d", "lti_d2c", "lti_dcgain", "lti_feedback",
     "lti_freqresp", "lti_impulse", "lti_is_stable", "lti_lsim", "lti_margin", "lti_parallel",
     "lti_poles", "lti_series", "lti_ss", "lti_step", "lti_tf", "lti_to_ss", "lti_to_tf",
     "lti_to_zpk", "lti_zeros", "lti_zpk", "ltrim", "lu", "lyap", "mae", "mag2db", "magnitude",
     "make_file",
     "map", "markers", "markov_chain", "matlab_exec", "matmul", "max", "maximum", "maxpool2d",
-    "md2html", "mean", "mean_shift", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
+    "maxpool_layer", "md2html", "mean", "mean_shift", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
     "mel_spectrogram", "mem_usage", "memoize", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
     "minutely_profile", "mirror", "mismatch_loss", "mkdir", "mlp_classifier", "mm", "mmap_len",
     "mmap_open", "mmap_read", "mod", "mode", "modified_at", "monte_carlo", "monthly_profile",
@@ -48963,7 +49235,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
-    "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "pow", "pow2db", "powerset", "pr_curve",
+    "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "pr_curve",
     "preciseTimer", "precision", "predict", "primes", "print", "printf", "printtex", "process",
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
     "process_read_stderr", "process_spawn", "process_wait", "processor", "prod", "profile_end",
@@ -48984,17 +49256,17 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "remove", "remove_dir", "remove_file", "remove_nan", "remove_noise", "remove_outliers",
     "remove_small_blobs", "rename_file", "repeat_str", "replace", "replace_bytes",
     "replace_outliers", "repmat", "resample_int", "resample_to", "reset", "reshape", "residual_acf",
-    "resistor", "resize", "restart", "restore_version", "return_loss", "reverse", "reverse_bytes",
+    "residual_layer", "resistor", "resize", "resnet", "restart", "restore_version", "return_loss", "reverse", "reverse_bytes",
     "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "rise_time",
     "rising_edges", "rk4", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
-    "rmsprop", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
+    "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
     "rolling_rms", "rolling_std", "roots", "rot90", "round", "row_mean", "row_sum", "rows", "rtrim",
     "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
     "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "savefig", "savgol", "sawtooth",
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
     "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
-    "semilogx", "semilogy", "sequential", "sequential_split", "serial_open", "serial_ports",
+    "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_open", "serial_ports",
     "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256",
     "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
     "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
@@ -49017,19 +49289,19 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "to_lab", "to_rgb", "to_unit", "to_vec", "toc", "toeplitz", "toggle_bit", "tolower", "touch",
     "toupper", "tpdf", "trace", "trace_diff", "trace_load", "trace_save", "track", "train_loop",
     "train_test_split", "train_val_test_split", "transfer_function", "transform",
-    "transformer_block", "transpose", "trapz", "tree_model", "triangle", "tril", "trim", "triu",
+    "transformer_block", "transformer_layer", "transpose", "trapz", "tree_model", "triangle", "tril", "trim", "triu",
     "trnd", "tsne", "tstat", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
     "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "upper", "upsample", "val",
-    "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "violin", "viterbi",
+    "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
     "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
     "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_double",
     "write_float", "write_int", "write_int16", "write_int32", "write_int64", "write_line",
     "write_npy", "write_npz", "write_report", "write_text", "write_uint16", "write_uint32",
-    "write_uint64", "writeline", "xbreak", "xcorr", "xlabel", "xlim", "xml2csv", "xml2json",
+    "write_uint64", "writeline", "xbreak", "xception_net", "xcorr", "xlabel", "xlim", "xml2csv", "xml2json",
     "xmlify", "xor", "xscale", "xspan", "xticklabels", "xticks", "ybreak", "ylabel", "ylim",
     "yscale", "yspan", "yticklabels", "yticks", "zeros", "zeros_like", "zeta", "zip",
     "zlib_decompress",
@@ -55112,7 +55384,7 @@ fn train_loop_list(
             }
         }
     }
-    interp.var_set(opt_name, Value::Model(opt));
+    interp.var_put(opt_name, Value::Model(opt));
     Ok(Value::List(Arc::new(losses)))
 }
 
@@ -67014,7 +67286,7 @@ id = o.id"#);
                 Value::Num(2.0),
                 Value::Str("c".to_string().into()),
             ])),
-        );
+        ).unwrap();
         it.run("out = \"\"\nn = 0\nfor x in items\n out = out + x\n n += 1\nend for")
             .unwrap_or_else(|e| panic!("run failed: {e}"));
         assert!(matches!(it.get("out"), Some(Value::Str(s)) if s == "a2c"));
@@ -91567,7 +91839,7 @@ sb = size(b)");
             None,
             vec![("lr".to_string(), Value::Num(lr))],
         ).unwrap();
-        it.var_set("optimizer", opt);
+        it.var_set("optimizer", opt).unwrap();
         let losses = it.call_builtin(
             "train_loop",
             vec![Value::Str("two_param_loss".to_string().into()), Value::Num(0.0), Value::Num(3.0)],

@@ -351,6 +351,8 @@ true</pre></div></div>
 <h3>Asserting on contiguous text in generated SVG</h3>
 <p><code>render_math_svg</code> splits text into runs wherever styling changes, so the input string does not appear contiguously in the output. A test asserting that it does <strong>fails against correct output</strong> — the renderer is right and the assertion is wrong, which is the expensive direction.</p>
 <p>Assert on a property that survives the split — the script font-size, say — rather than on the input string appearing in the result.</p>
+<h3><code>%</code>, <code>$</code> and <code>!</code> against a name are type suffixes</h3>
+<p>*Added in v0.4.29.* <code>x%</code> is <code>x</code> as a whole number, <code>x$</code> as text, <code>x!</code> as a decimal number. <code>x% = 3.7</code> stores 4 and fixes the type, so a later <code>x = 2.5</code> is an error. They are not remainder or factorial: write <code>a mod b</code> and <code>factorial(n)</code>. Write <code>a! = 1</code> with the space; <code>a!=1</code> means not-equal.</p>
 <h3><code>step</code> is a keyword and fails loudly</h3>
 <p>Not a silent trap — filed here so it is not confused with one:</p>
 <pre><code>step = [10, 20, 30]
@@ -690,7 +692,7 @@ show plot   <span class="c"># a second, separate figure -- NOT the first plot pl
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

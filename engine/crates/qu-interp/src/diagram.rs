@@ -156,6 +156,7 @@ pub(crate) fn expr_label(ex: &Expr) -> String {
         }
         Expr::Index { value, .. } => format!("{}[…]", expr_label(value)),
         Expr::Field { value, name } => format!("{}.{name}", expr_label(value)),
+        Expr::Suffixed { value, sigil } => format!("{}{}", expr_label(value), sigil.symbol()),
         Expr::Transpose { value, conjugate } => format!("{}{}", expr_label(value), if *conjugate { "'" } else { ".'" }),
         Expr::Matrix(_) => "[matrix]".to_string(),
         Expr::Record(_) => "{record}".to_string(),
@@ -173,7 +174,7 @@ fn arg_label(a: &Arg) -> String {
 }
 
 fn params_label(params: &[Param]) -> String {
-    params.iter().map(|p| p.name.clone()).collect::<Vec<_>>().join(", ")
+    params.iter().map(crate::param_label).collect::<Vec<_>>().join(", ")
 }
 
 // ---------------------------------------------------------------------
@@ -400,7 +401,7 @@ fn layout_stmts(
                 pending = Some("done".to_string());
                 y = next_y + ROW_PITCH;
             }
-            Stmt::For { var, range, body, else_ } => {
+            Stmt::For { var, suffix: _, range, body, else_ } => {
                 let id = ctx.add_node(Shape::Decision, &shorten(format!("for {var} in {}", expr_label(range)), 36), cx, y);
                 ctx.add_edge(prev, id, pending.take(), false);
                 let (_, _, mut next_y) = loop_body(body, cx, y, id, ctx);

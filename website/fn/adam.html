@@ -106,7 +106,31 @@ k = <span class="f">length</span>(lg.loss_history)
 <div class="out"><span class="lbl">output</span><pre>gelu + minibatches + clipping: 40 epochs, loss 0.9936 -&gt; 0.0009
 huber on data with an outlier: loss 5.4504 -&gt; 1.6764
 bce (binary, one logit): loss 0.5937 -&gt; 0.0623</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example"><pre class="hl"><code><span class="f">seed</span>(<span class="n">1</span>)
+<div class="example hasout"><pre class="hl"><code>dl1 = <span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">8</span>, <span class="a">activation</span> = <span class="s">"relu"</span>)
+dl2 = <span class="f">dropout_layer</span>(<span class="n">0.3</span>)
+dl3 = <span class="f">dense_layer</span>(<span class="n">8</span>, <span class="n">1</span>, <span class="a">activation</span> = <span class="s">"none"</span>)
+net = <span class="f">sequential</span>((dl1, dl2, dl3), <span class="a">seed</span> = <span class="n">3</span>)
+<span class="f">print</span>(<span class="s">"layer count: {length(net.layers)}"</span>)
+
+Xxor = [<span class="n">0.0</span>, <span class="n">0.0</span>; <span class="n">0.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">0.0</span>; <span class="n">1.0</span>, <span class="n">1.0</span>]
+Yxor = [<span class="n">0.0</span>; <span class="n">1.0</span>; <span class="n">1.0</span>; <span class="n">2.0</span>]
+net = net.<span class="f">fit</span>(Xxor, Yxor, <span class="a">epochs</span> = <span class="n">60</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.05</span>), <span class="a">loss</span> = <span class="s">"mse"</span>)
+n = <span class="f">length</span>(net.loss_history)
+<span class="f">print</span>(<span class="s">"sequential + dropout_layer: loss {round(net.loss_history[0], 4)} -&gt; {round(net.loss_history[n - 1], 4)}"</span>)
+
+mc = <span class="f">mlp_classifier</span>(<span class="n">2</span>, [<span class="n">8</span>], <span class="n">2</span>, <span class="a">seed</span> = <span class="n">3</span>)
+Yc = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>]
+mc = mc.<span class="f">fit</span>(Xxor, Yc, <span class="a">epochs</span> = <span class="n">60</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>)
+nc = <span class="f">length</span>(mc.loss_history)
+<span class="f">print</span>(<span class="s">"mlp_classifier: loss {round(mc.loss_history[0], 4)} -&gt; {round(mc.loss_history[nc - 1], 4)}"</span>)
+preds = mc.<span class="f">predict</span>(Xxor)
+<span class="f">print</span>(<span class="s">"mlp_classifier raw logits shape: {rows(preds)} x {cols(preds)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>layer count: 3
+sequential + dropout_layer: loss 3.0224 -&gt; 0.5
+mlp_classifier: loss 0.7699 -&gt; 0.6288
+mlp_classifier raw logits shape: 4 x 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">1</span>)
 <span class="c"># class 0: a bright left half, class 1: a bright top half (4x4 images, one channel)</span>
 X = <span class="n">0.1</span> * <span class="f">randn</span>(<span class="n">40</span>, <span class="n">16</span>)
 y = <span class="f">zeros</span>(<span class="n">40</span>)
@@ -139,31 +163,9 @@ res = res.<span class="f">fit</span>(X, y, <span class="a">epochs</span> = <span
 n = <span class="f">length</span>(res.loss_history)
 <span class="f">print</span>(<span class="s">"residual block: loss {round(res.loss_history[0], 3)} -&gt; {round(res.loss_history[n - 1], 3)}"</span>)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example hasout"><pre class="hl"><code>dl1 = <span class="f">dense_layer</span>(<span class="n">2</span>, <span class="n">8</span>, <span class="a">activation</span> = <span class="s">"relu"</span>)
-dl2 = <span class="f">dropout_layer</span>(<span class="n">0.3</span>)
-dl3 = <span class="f">dense_layer</span>(<span class="n">8</span>, <span class="n">1</span>, <span class="a">activation</span> = <span class="s">"none"</span>)
-net = <span class="f">sequential</span>((dl1, dl2, dl3), <span class="a">seed</span> = <span class="n">3</span>)
-<span class="f">print</span>(<span class="s">"layer count: {length(net.layers)}"</span>)
-
-Xxor = [<span class="n">0.0</span>, <span class="n">0.0</span>; <span class="n">0.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">0.0</span>; <span class="n">1.0</span>, <span class="n">1.0</span>]
-Yxor = [<span class="n">0.0</span>; <span class="n">1.0</span>; <span class="n">1.0</span>; <span class="n">2.0</span>]
-net = net.<span class="f">fit</span>(Xxor, Yxor, <span class="a">epochs</span> = <span class="n">60</span>, <span class="a">optimizer</span> = <span class="f">adam</span>(<span class="a">lr</span> = <span class="n">0.05</span>), <span class="a">loss</span> = <span class="s">"mse"</span>)
-n = <span class="f">length</span>(net.loss_history)
-<span class="f">print</span>(<span class="s">"sequential + dropout_layer: loss {round(net.loss_history[0], 4)} -&gt; {round(net.loss_history[n - 1], 4)}"</span>)
-
-mc = <span class="f">mlp_classifier</span>(<span class="n">2</span>, [<span class="n">8</span>], <span class="n">2</span>, <span class="a">seed</span> = <span class="n">3</span>)
-Yc = [<span class="n">0</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>]
-mc = mc.<span class="f">fit</span>(Xxor, Yc, <span class="a">epochs</span> = <span class="n">60</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>)
-nc = <span class="f">length</span>(mc.loss_history)
-<span class="f">print</span>(<span class="s">"mlp_classifier: loss {round(mc.loss_history[0], 4)} -&gt; {round(mc.loss_history[nc - 1], 4)}"</span>)
-preds = mc.<span class="f">predict</span>(Xxor)
-<span class="f">print</span>(<span class="s">"mlp_classifier raw logits shape: {rows(preds)} x {cols(preds)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>layer count: 3
-sequential + dropout_layer: loss 3.0224 -&gt; 0.5
-mlp_classifier: loss 0.7699 -&gt; 0.6288
-mlp_classifier raw logits shape: 4 x 2</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="out"><span class="lbl">output</span><pre>CNN: loss 0.534 -&gt; 0
+LSTM regression: mse 2.409 -&gt; 0.001
+residual block: loss 0.559 -&gt; 0</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>x = [<span class="n">1.0</span>, <span class="n">2.0</span>, <span class="n">3.0</span>, <span class="n">4.0</span>]
 y_true = [<span class="n">2.0</span>, <span class="n">4.0</span>, <span class="n">6.0</span>, <span class="n">8.0</span>]
 w = <span class="f">param</span>(<span class="n">0.0</span>)
@@ -242,7 +244,7 @@ quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div><p class="fnfrom">from <a h
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1416 builtins, 1339 described.** The rest are
+**1433 builtins, 1356 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -92,6 +92,7 @@ program, and a misspelled call suggests the nearest match.
 | [`atanh`](../fn/atanh.html) | Inverse hyperbolics. `asinh` is defined and finite on the whole real line | [Core maths](core-math.md) |
 | [`available`](../fn/available.html) | Returns an integer: bytes waiting on the OS's serial input buffer right now, without blocking | [Concurrency](concurrency.md) |
 | [`avgpool2d`](../fn/avgpool2d.html) | Downsamples an `(H, W)` matrix `x` the same way as `maxpool2d` — `size` x `size` windows, `stride` defaulting to `size` — but takes the mean of each window instead of the max | [Statistics & ML](statistics-ml.md) |
+| [`avgpool_layer`](../fn/avgpool_layer.html) | Average pooling over an image sample; `stride` defaults to `size` | [Statistics & ML](statistics-ml.md) |
 
 ## B
 
@@ -103,6 +104,7 @@ program, and a misspelled call suggests the nearest match.
 | [`bandwidth`](../fn/bandwidth.html) | The bandwidth of `A` as a record `{lower, upper}`: how far from the main diagonal the farthest nonzero lies below and above it (`{lower: 1, upper: 1}` for a tridiagonal matrix, `{lower: 2,.. | [Core maths](core-math.md) |
 | [`bar`](../fn/bar.html) | Bar chart: `x` (Vec of numbers or strings, category positions/labels) and `y` (Vec of numbers, bar heights) must be equal length | [Plotting](plotting.md) |
 | [`basin_hopping`](../fn/basin_hopping.html) | Returns a `Model` (kind `"minimize"`, same fields as `minimize`) | [Signal processing](signal-processing.md) |
+| [`batchnorm_layer`](../fn/batchnorm_layer.html) | Batch normalization per channel or feature, with running statistics used by `predict` | [Statistics & ML](statistics-ml.md) |
 | [`beamform`](../fn/beamform.html) | Delay-and-sum beamformer. `signals`: a list of `Signal`s, one per array element, all at the same `Fs` and the same length; `positions`: a matching-length vector of element coordinates.. | [Signal processing](signal-processing.md) |
 | [`beeswarm`](../fn/beeswarm.html) | Every sample drawn, nudged sideways only as far as it must be to clear its neighbours, so the WIDTH is the count | [Plotting](plotting.md) |
 | [`before`](../fn/before.html) | `after` returns the piece of `s` past the first `mark`; `before` returns the piece up to it | [Collections & strings](collections-strings.md) |
@@ -227,6 +229,7 @@ program, and a misspelled call suggests the nearest match.
 | [`conv`](../fn/conv.html) | Returns a vector of the length implied by `mode` | [Signal processing](signal-processing.md) |
 | [`conv1d`](../fn/conv1d.html) | Slides a length-`K` learnable `kernel` vector over a length-`N` signal `x`, moving `stride` positions at a time (integer, default 1) with `padding` (`"valid"` — no padding, output shrinks —.. | [Statistics & ML](statistics-ml.md) |
 | [`conv2d`](../fn/conv2d.html) | Slides a `(Kh, Kw)` learnable `kernel` matrix over an `(H, W)` image matrix `x`, moving `stride` positions at a time (integer, default 1) with `padding` — `"valid"` (no padding) or `"same"`.. | [Statistics & ML](statistics-ml.md) |
+| [`conv_layer`](../fn/conv_layer.html) | 2-D convolution over an image sample; `padding` is `"same"` (default), `"valid"` or a number, `activation` defaults to `"relu"` | [Statistics & ML](statistics-ml.md) |
 | [`convert_unit`](../fn/convert_unit.html) | Added in v0.2.4. Rescales the samples into another unit of the same physical quantity and moves the unit tag with them, so the two cannot disagree; a calibration's dB reference is.. | [Signal processing](signal-processing.md) |
 | [`copy_file`](../fn/copy_file.html) | Copies `src` to `dst`, leaving the original in place | [File I/O](file-io.md) |
 | [`corr`](../fn/corr.html) | Pearson correlation between two length-`N` numeric vectors `x` and `y` | [Statistics & ML](statistics-ml.md) |
@@ -347,6 +350,7 @@ program, and a misspelled call suggests the nearest match.
 | [`ellipke`](../fn/ellipke.html) | Complete elliptic integrals of the first and second kind with parameter `m = k²`, returned as a record `{K, E}` shaped like `m` (number, `Vec` or `Mat`): `ellipke(0)` has `K = E = pi/2`,.. | [Core maths](core-math.md) |
 | [`ellipord`](../fn/ellipord.html) | Same arguments and record as `buttord`, for `ellip(r.order, rp, rs, r.kind, r.wn, fs)` | [Signal processing](signal-processing.md) |
 | [`ellipse`](../fn/ellipse.html) | Draws an ellipse centered at `(cx, cy)` (numbers) with semi-axis radii `rx` and `ry` (numbers, data units along x and y respectively) | [Plotting](plotting.md) |
+| [`embedding_layer`](../fn/embedding_layer.html) | Looks up a learned `dim`-vector for each token id `0  | [Statistics & ML](statistics-ml.md) |
 | [`emd`](../fn/emd.html) | Empirical Mode Decomposition: splits `x` into oscillatory intrinsic mode functions (IMFs, highest frequency first) plus a residual trend, via the standard sifting algorithm | [Signal processing](signal-processing.md) |
 | [`emf`](../fn/emf.html) | Adds simulated switching/EMI interference to `x`, a length-N signal vector, given the sample rate `fs` in Hz: an amplitude-modulated carrier plus damped bursts at each switching edge | [Noise](noise.md) |
 | [`end_time`](../fn/end_time.html) | Added in v0.2.4. `start_time + duration`, i.e. the end of the record — one sample period after the last sample's own timestamp, so that `end_time - start_time` is exactly the duration | [Signal processing](signal-processing.md) |
@@ -489,6 +493,7 @@ program, and a misspelled call suggests the nearest match.
 | [`get`](../fn/get.html) | `get` returns the stored value (any type) or `default` (`none` when you give none) if `key` is absent -- the optional third argument is new in v0.4.7; before it was accepted and ignored | [Collections & strings](collections-strings.md) |
 | [`getenv`](../fn/getenv.html) | Reads one environment variable | [File I/O](file-io.md) |
 | [`glob`](../fn/glob.html) | Every file matching a whole-path wildcard, as full paths, sorted — never a directory, which is what makes the content and size filters mean something on every entry | [File I/O](file-io.md) |
+| [`global_avg_pool_layer`](../fn/global_avg_pool_layer.html) | Mean over the pixels of each channel, or over the time steps of a sequence | [Statistics & ML](statistics-ml.md) |
 | [`gmm_model`](../fn/gmm_model.html) | Gaussian mixture model with `k` components fitted by EM on an `N`-row, `D`-column matrix `X`, warm-started from a k-means run (optional integer `seed=`, and `max_iter` capping the EM.. | [Statistics & ML](statistics-ml.md) |
 | [`goertzel`](../fn/goertzel.html) | Returns a single complex scalar for a scalar `k`, or a length-K `CVec` for a vector — the K-point DFT this is named for: K arbitrary points in O(n·K), each independently, instead of every.. | [Signal processing](signal-processing.md) |
 | [`goertzel_freq`](../fn/goertzel_freq.html) | Returns a single complex scalar or a length-K `CVec`, same batching as `goertzel` above | [Signal processing](signal-processing.md) |
@@ -509,6 +514,7 @@ program, and a misspelled call suggests the nearest match.
 | [`gru_cell`](../fn/gru_cell.html) | One GRU timestep: `x_t` (length-`input_size` input vector), `h_prev` (length-`hidden_size` previous hidden state), `weights` (a Record with the nine gate fields `gru_init` produces) | [Statistics & ML](statistics-ml.md) |
 | [`gru_forward`](../fn/gru_forward.html) | Unrolls `gru_cell` over a whole sequence: `x_sequence` an `(input_size, seq_len)` matrix, `h0` a length-`hidden_size` initial hidden state, `weights` the same Record `gru_cell` takes | [Statistics & ML](statistics-ml.md) |
 | [`gru_init`](../fn/gru_init.html) | Builds fresh GRU weights for an input of size `input_size` (integer) and a hidden state of size `hidden_size` (integer): Xavier-scaled weight matrices and zero biases for the update, reset.. | [Statistics & ML](statistics-ml.md) |
+| [`gru_layer`](../fn/gru_layer.html) | Gated recurrent unit layer, same options as `rnn_layer` | [Statistics & ML](statistics-ml.md) |
 | [`gunzip`](../fn/gunzip.html) | Returns the compressed (or decompressed) bytes as a byte vector; `gunzip(..., as="text")` returns a string | [File I/O](file-io.md) |
 | [`gzip`](../fn/gzip.html) | Returns the compressed (or decompressed) bytes as a byte vector; `gunzip(..., as="text")` returns a string | [File I/O](file-io.md) |
 
@@ -677,6 +683,7 @@ program, and a misspelled call suggests the nearest match.
 | [`last`](../fn/last.html) | Returns the first (`first`) or last (`last`) element (same element type as `xs` holds), or `none` when `xs` is empty | [Collections & strings](collections-strings.md) |
 | [`last_index_of`](../fn/last_index_of.html) | Returns a `number` (0-based character position of the last occurrence, searching from the end) or `none` if absent — so a miss cannot be mistaken for a position | [Collections & strings](collections-strings.md) |
 | [`layer_norm`](../fn/layer_norm.html) | Normalizes each row of an `N`-row, `D`-column matrix `x` independently to zero mean and unit variance, then applies a learned length-`D` per-feature scale `gamma` and shift `beta`, with.. | [Statistics & ML](statistics-ml.md) |
+| [`layernorm_layer`](../fn/layernorm_layer.html) | Layer normalization over the last dimension | [Statistics & ML](statistics-ml.md) |
 | [`lcase`](../fn/lcase.html) | BASIC's names for `upper`/`lower`; `toupper`/`tolower` are C's names for the same thing | [Collections & strings](collections-strings.md) |
 | [`lcm`](../fn/lcm.html) | Least common multiple of two integers, non-negative (`0` if either is `0`); same argument shapes as `gcd` | [Core maths](core-math.md) |
 | [`lda_model`](../fn/lda_model.html) | Linear discriminant analysis on an `N`-row, `D`-column `X` and a length-`N` vector of numeric class labels `y` (at least 2 classes) | [Statistics & ML](statistics-ml.md) |
@@ -736,6 +743,7 @@ program, and a misspelled call suggests the nearest match.
 | [`lstm_cell`](../fn/lstm_cell.html) | One LSTM timestep: `x_t` (length-`input_size` input vector), `h_prev`/`c_prev` (length-`hidden_size` previous hidden/cell state vectors), and `weights` (a Record with the twelve gate fields.. | [Statistics & ML](statistics-ml.md) |
 | [`lstm_forward`](../fn/lstm_forward.html) | Unrolls `lstm_cell` over a whole sequence: `x_sequence` an `(input_size, seq_len)` matrix (one column per timestep), `h0`/`c0` length-`hidden_size` initial states, `weights` the same.. | [Statistics & ML](statistics-ml.md) |
 | [`lstm_init`](../fn/lstm_init.html) | Builds fresh LSTM weights for an input of size `input_size` (integer, number of features per timestep) and a hidden state of size `hidden_size` (integer): Xavier-scaled weight matrices and.. | [Statistics & ML](statistics-ml.md) |
+| [`lstm_layer`](../fn/lstm_layer.html) | Long short-term memory layer (forget bias starts at 1), same options as `rnn_layer` | [Statistics & ML](statistics-ml.md) |
 | [`lstsq`](../fn/lstsq.html) | Minimum-norm least-squares solution of `A·x ≈ b` through the SVD pseudo-inverse, always (so a rank-deficient or under-determined `A` returns the shortest solution: `lstsq([1, 1; 1, 1], [2,.. | [Core maths](core-math.md) |
 | [`lti_bode`](../fn/lti_bode.html) | Returns a record `{w, mag_db, phase_deg}`: magnitude in dB and phase in degrees at each frequency | [Signal processing](signal-processing.md) |
 | [`lti_c2d`](../fn/lti_c2d.html) | Returns the discrete system with sample time `dt` that corresponds to the continuous `sys`, in state-space form | [Signal processing](signal-processing.md) |
@@ -778,6 +786,7 @@ program, and a misspelled call suggests the nearest match.
 | [`max`](../fn/max.html) | In the one-argument form on a `Mat`, the optional `axis=` keyword (`0` or `1`) reduces along just that dimension instead, returning a length-`cols`/`rows` `Vec` rather than a single scalar | [Core maths](core-math.md) |
 | [`maximum`](../fn/maximum.html) | Elementwise larger/smaller of two arguments — exactly `max(a, b)` / `min(a, b)` (which already worked elementwise), under the names NumPy users type | [Core maths](core-math.md) |
 | [`maxpool2d`](../fn/maxpool2d.html) | Downsamples an `(H, W)` matrix `x` by taking the largest value in each `size` x `size` window (integer `size`), moving `stride` positions at a time (integer, defaults to `size` —.. | [Statistics & ML](statistics-ml.md) |
+| [`maxpool_layer`](../fn/maxpool_layer.html) | Max pooling over an image sample; `stride` defaults to `size` | [Statistics & ML](statistics-ml.md) |
 | [`md2html`](../fn/md2html.html) | Converts headings, paragraphs, lists, fenced code with its language, blockquotes, pipe tables, rules, and inline code/bold/italic/links/images | [Collections & strings](collections-strings.md) |
 | [`mean`](../fn/mean.html) | Arithmetic mean of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal` | [Core maths](core-math.md) |
 | [`mean_shift`](../fn/mean_shift.html) | Clustering that finds the number of clusters itself: from every row, repeatedly moves to the mean of the rows within `bandwidth` (flat kernel, Euclidean) until it stops, then merges end.. | [Statistics & ML](statistics-ml.md) |
@@ -960,6 +969,7 @@ program, and a misspelled call suggests the nearest match.
 | [`pop_back`](../fn/pop_back.html) | Removes and returns the element from the front (`pop_front`) or back (`pop_back`) in O(1) | [Collections & strings](collections-strings.md) |
 | [`pop_front`](../fn/pop_front.html) | Removes and returns the element from the front (`pop_front`) or back (`pop_back`) in O(1) | [Collections & strings](collections-strings.md) |
 | [`porous`](../fn/porous.html) | `sqrt(Rp Zi)/tanh(sqrt(Rp/Zi))`, `Zi = 1/(Q (jw)^n)` — de Levie porous electrode | [Signal processing](signal-processing.md) |
+| [`positional_layer`](../fn/positional_layer.html) | Adds sinusoidal position encoding to a sequence | [Statistics & ML](statistics-ml.md) |
 | [`pow`](../fn/pow.html) | The operators as named functions, so an operation can be passed where a name is what you can pass | [Core maths](core-math.md) |
 | [`pow2db`](../fn/pow2db.html) | Returns the same shape: `10*log10(x)` | [Signal processing](signal-processing.md) |
 | [`powerset`](../fn/powerset.html) | All `2^n` subsets of `xs` as a `List` of rows: by size (the empty set first), and within a size in input-position order: `powerset([1, 2, 3])` is `([], [1], [2], [3], [1,2], [1,3], [2,3],.. | [Collections & strings](collections-strings.md) |
@@ -1094,8 +1104,10 @@ program, and a misspelled call suggests the nearest match.
 | [`resample_to`](../fn/resample_to.html) | Returns a new `Signal` at `Fs=new_fs`, whose length is whatever it takes to span the *same* start/end time as the input (generally not N) | [Signal processing](signal-processing.md) |
 | [`reset`](../fn/reset.html) | Returns the environment `env`'s starting state — a plain integer state index | [Statistics & ML](statistics-ml.md) |
 | [`reshape`](../fn/reshape.html) | Reinterprets a value as a matrix of a given shape | [Core maths](core-math.md) |
+| [`residual_layer`](../fn/residual_layer.html) | Adds the block input to the output of `layers` (a 1x1 projection is added when the shape changes), then applies `activation` | [Statistics & ML](statistics-ml.md) |
 | [`resistor`](../fn/resistor.html) | `R` | [Signal processing](signal-processing.md) |
 | [`resize`](../fn/resize.html) | Returns a new `Image` of exactly `width` x `height` pixels | [Images](images.md) |
+| [`resnet`](../fn/resnet.html) | Small untrained ResNet-style classifier: three stages of residual blocks with batch normalization | [Statistics & ML](statistics-ml.md) |
 | [`restart`](../fn/restart.html) | Returns a number: the elapsed time up to this call (the completed "lap"), then resets the object to zero and immediately starts it running again — a one-call lap/checkpoint pattern for.. | [REPL & diagnostics](repl-diagnostics.md) |
 | [`restore_version`](../fn/restore_version.html) | Writes that version back to `path`, first keeping the current content as a new version, so a restore can itself be undone | [File I/O](file-io.md) |
 | [`return_loss`](../fn/return_loss.html) | Returns `-20 log10 \|Γ\|` in dB, positive for a passive load — the engineering convention in which "20 dB return loss" means well matched | [Signal processing](signal-processing.md) |
@@ -1117,6 +1129,7 @@ program, and a misspelled call suggests the nearest match.
 | [`rms`](../fn/rms.html) | Root-mean-square, `sqrt(mean(x.^2))`, of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`, flattened | [Core maths](core-math.md) |
 | [`rmse`](../fn/rmse.html) | The regression-error trio, each taking a length-`N` vector of true values `actual` and a length-`N` vector of predictions `predicted`, and returning a single number: `mae` the mean absolute.. | [Statistics & ML](statistics-ml.md) |
 | [`rmsprop`](../fn/rmsprop.html) | Per-parameter learning rates derived from the running gradient history, given `params` (a Tensor to optimize) and `lr` (a number, default 0.001) | [Statistics & ML](statistics-ml.md) |
+| [`rnn_layer`](../fn/rnn_layer.html) | Elman recurrent layer with `tanh`; returns the last state, or every state with `sequences = true` | [Statistics & ML](statistics-ml.md) |
 | [`robust_scale`](../fn/robust_scale.html) | Outlier-resistant scaling of `X` (vector, matrix column-wise, or table per numeric column): `(x - median) / IQR` | [Statistics & ML](statistics-ml.md) |
 | [`roc_curve`](../fn/roc_curve.html) | ROC curve of any real-valued `score` against 0/1 labels `actual` | [Statistics & ML](statistics-ml.md) |
 | [`rolling_max`](../fn/rolling_max.html) | Maximum over a centred window. Same shape/type rules as `rolling_mean` | [Noise](noise.md) |
@@ -1167,6 +1180,7 @@ program, and a misspelled call suggests the nearest match.
 | [`semaphore_release`](../fn/semaphore_release.html) | Returns one permit to semaphore handle `s` (incrementing the available count by one) | [Concurrency](concurrency.md) |
 | [`semilogx`](../fn/semilogx.html) | Plots equal-length numeric Vecs `x`, `y` like `plot` and additionally sets the x-axis to log scale | [Plotting](plotting.md) |
 | [`semilogy`](../fn/semilogy.html) | Plots equal-length numeric Vecs `x`, `y` like `plot` and additionally sets the y-axis to log scale | [Plotting](plotting.md) |
+| [`separable_conv_layer`](../fn/separable_conv_layer.html) | Depthwise then 1x1 convolution (the Xception building block), same options as `conv_layer` | [Statistics & ML](statistics-ml.md) |
 | [`sequential`](../fn/sequential.html) | Initializes a stack of layer specs (a list of `dense_layer`/`dropout_layer` Records, or a single one) into a trainable model: weights use He initialization (`sqrt(2/in_dim)`) on a layer.. | [Statistics & ML](statistics-ml.md) |
 | [`sequential_split`](../fn/sequential_split.html) | The same shape as `train_test_split` on `X`/`y`/`test_size`, but never shuffles: the first rows become the training set, the last rows the test set, in their original order | [Statistics & ML](statistics-ml.md) |
 | [`serial_open`](../fn/serial_open.html) | Opens a real OS serial port. `port` (string) is the OS device name, e.g. `"COM3"` on Windows or `"/dev/ttyUSB0"` on Linux/macOS | [Concurrency](concurrency.md) |
@@ -1331,6 +1345,7 @@ program, and a misspelled call suggests the nearest match.
 | [`transfer_function`](../fn/transfer_function.html) | Returns an `frf` model carrying the frequency response of the system taking `input` to `output`, with fields `h` (length-`nperseg/2 + 1` `CVec`), `freq` (the matching Hz axis), `coherence`,.. | [Signal processing](signal-processing.md) |
 | [`transform`](../fn/transform.html) | Applies a fitted scaler Record `scaler`'s stored parameters to a new matrix/vector/table `newX` with the same columns it was fitted on | [Statistics & ML](statistics-ml.md) |
 | [`transformer_block`](../fn/transformer_block.html) | One transformer block on an `(N, D)` input `x`: multi-head self-attention plus a two-layer feed-forward network, each wrapped in a residual connection and a `layer_norm` | [Statistics & ML](statistics-ml.md) |
+| [`transformer_layer`](../fn/transformer_layer.html) | Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (`ff` defaults to four times the width); `causal = true` hides later steps | [Statistics & ML](statistics-ml.md) |
 | [`transpose`](../fn/transpose.html) | Matrix/vector transpose: swaps rows and columns | [Core maths](core-math.md) |
 | [`trapz`](../fn/trapz.html) | Trapezoid-rule integral of the samples `y` against `x` (unit spacing when `x` is omitted), summed with compensated (Neumaier) summation | [Signal processing](signal-processing.md) |
 | [`tree_model`](../fn/tree_model.html) | One CART decision tree on an `N`-row, `D`-column matrix `X` and a length-`N` target `y`, with `max_depth` (integer, default 20) limiting tree depth, `min_samples_split` (integer, default 2).. | [Statistics & ML](statistics-ml.md) |
@@ -1388,6 +1403,7 @@ program, and a misspelled call suggests the nearest match.
 | [`var`](../fn/var.html) | Sample variance, same N-1 (unbiased) denominator as `std`, so `var(x) == std(x)^2` always holds | [Core maths](core-math.md) |
 | [`verify_archive`](../fn/verify_archive.html) | Reads every member to the end so its checksum is tested (CRC for zip and 7z, the stream's own check for the rest) | [File I/O](file-io.md) |
 | [`verify_signal`](../fn/verify_signal.html) | Structural sanity before any of the semantic diagnostics above is worth running — deliberately narrow: it answers "are these samples a usable record", not "is this signal any good" | [Signal processing](signal-processing.md) |
+| [`vgg_net`](../fn/vgg_net.html) | Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling | [Statistics & ML](statistics-ml.md) |
 | [`violin`](../fn/violin.html) | The same Gaussian KDE and Tukey summary as `raincloud`, arranged the other way: the density is MIRRORED about the category into the closed symmetric shape, with the box inside it and the.. | [Plotting](plotting.md) |
 | [`viterbi`](../fn/viterbi.html) | Runs the Viterbi algorithm on an `hmm` model `hmm` for a length-`T` integer observation sequence `obs` (same encoding as `forward`) | [Statistics & ML](statistics-ml.md) |
 | [`vline`](../fn/vline.html) | Draws a vertical reference line spanning the whole panel at `x` (number, data units) | [Plotting](plotting.md) |
@@ -1447,6 +1463,7 @@ program, and a misspelled call suggests the nearest match.
 | | | |
 |---|---|---|
 | [`xbreak`](../fn/xbreak.html) | Reshapes the *main* x-axis's coordinate mapping with a fixed-width "//" jag that squeezes out the skipped range `[lo, hi]` (numbers, data units) — linear-scale axes only | [Plotting](plotting.md) |
+| [`xception_net`](../fn/xception_net.html) | Small untrained Xception-style classifier: separable convolutions in residual blocks | [Statistics & ML](statistics-ml.md) |
 | [`xcorr`](../fn/xcorr.html) | Returns a length-`N+M-1` vector, the full lag range (zero lag at the middle for equal-length inputs) | [Signal processing](signal-processing.md) |
 | [`xlabel`](../fn/xlabel.html) | Labels the current panel's x-axis with `text` (string) | [Plotting](plotting.md) |
 | [`xlim`](../fn/xlim.html) | Fixes an axis range from `lo`, `hi` (numbers, data units) | [Plotting](plotting.md) |

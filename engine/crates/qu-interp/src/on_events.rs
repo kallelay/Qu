@@ -133,7 +133,10 @@ fn collect_reads(ex: &Expr, out: &mut Vec<String>, user_fn: &dyn Fn(&str) -> boo
         Expr::Binary { lhs, rhs, .. } | Expr::Coalesce { lhs, rhs } => {
             collect_reads(lhs, out, user_fn) && collect_reads(rhs, out, user_fn)
         }
-        Expr::InUnit { value, .. } | Expr::Field { value, .. } | Expr::Transpose { value, .. } => {
+        Expr::InUnit { value, .. }
+        | Expr::Field { value, .. }
+        | Expr::Transpose { value, .. }
+        | Expr::Suffixed { value, .. } => {
             collect_reads(value, out, user_fn)
         }
         Expr::Index { value, indices } => {
@@ -236,14 +239,14 @@ impl Interp {
     /// Put a handler's handle in `h`. Registering under the same handle again
     /// (a re-run cell) replaces the old handler instead of leaving one
     /// nothing can reach.
-    pub(crate) fn bind_handler(&mut self, h: &str, control: &Arc<StdMutex<TimerState>>) {
+    pub(crate) fn bind_handler(&mut self, h: &str, control: &Arc<StdMutex<TimerState>>) -> R<()> {
         if let Some(Value::Timer(old)) = self.var_get(h) {
             let mut st = old.lock().unwrap();
             if st.handler.is_some() {
                 st.removed = true;
             }
         }
-        self.var_set(h, Value::Timer(control.clone()));
+        self.var_set(h, Value::Timer(control.clone()))
     }
 
     /// `Stmt::On`: validate, take the baseline and register.
@@ -337,7 +340,7 @@ impl Interp {
 
         let control = TimerState::handler(&label, left);
         if let Some(h) = name {
-            self.bind_handler(h, &control);
+            self.bind_handler(h, &control)?;
         }
         self.on_handlers.push(OnHandler {
             label: label.into(),

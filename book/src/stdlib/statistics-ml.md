@@ -939,7 +939,7 @@ logits" case.
 | Function | Signature | Description |
 |---|---|---|
 | `input` | `input(n)` | Starts the pipeline sugar: `n` (a positive integer) is the number of input features. Returns a `pipeline_input` Record tracking the running output width and an (initially empty) layer list, ready to be piped into `dense(...)` stages and finished with `compile(...)`. |
-| `dense_layer` | `dense_layer(in_dim, out_dim, [activation=])` | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string: `"none"` (default, a bare affine layer), `"relu"`, `"leaky_relu"` (negative-side slope `alpha=`, default `0.01`), `"gelu"` (tanh approximation), `"silu"`, `"tanh"` or `"sigmoid"` — He initialization is used for the relu family. `backend="pytorch"` / `engine="torch"` fits accept only `"relu"`/`"none"` and say so. Returns a layer-spec Record with no weights yet — `sequential` does the actual initialization. Piping several calls together (`dense_layer(2, 8, activation = "relu") \|> dense_layer(8, 1)`) accumulates them into a single list, ready for `sequential`. With `sequential(..., input=)`, `dense_layer(out_dim)` infers the input size. *(Added in v0.4.29)* |
+| `dense_layer` | `dense_layer(in_dim, out_dim, [activation=])` | Builds one unfitted dense-layer spec: `in_dim`/`out_dim` (positive integers) the layer's input and output widths, `activation` a string: `"none"` (default, a bare affine layer), `"relu"`, `"leaky_relu"` (negative-side slope `alpha=`, default `0.01`), `"gelu"` (tanh approximation), `"silu"`, `"tanh"` or `"sigmoid"` — He initialization is used for the relu family. `backend="pytorch"` / `engine="torch"` fits accept only `"relu"`/`"none"` and say so. Returns a layer-spec Record with no weights yet — `sequential` does the actual initialization. Piping several calls together (`dense_layer(2, 8, activation = "relu") \|> dense_layer(8, 1)`) accumulates them into a single list, ready for `sequential`. With `sequential(..., input=)`, `dense_layer(out_dim)` infers the input size. *(Added in v0.4.28)* |
 | `dropout_layer` | `dropout_layer(rate)` | Builds one unfitted dropout-layer spec for use inside a `sequential` stack: `rate` a number in `[0, 1)`, the fraction of activations to zero during training. Returns a layer-spec Record with no weights (dropout has none) — `sequential_forward` turns it into a `dropout(...)` call during training and a no-op passthrough during `.predict`. |
 | `sequential` | `sequential(layers, [seed=])` | Initializes a stack of layer specs (a list of `dense_layer`/`dropout_layer` Records, or a single one) into a trainable model: weights use He initialization (`sqrt(2/in_dim)`) on a layer whose activation is `"relu"`, Xavier-style (`sqrt(1/in_dim)`) otherwise, biases start at zero, and an optional integer `seed=` makes the draw reproducible. Returns an initialized, not-yet-fitted `kind="sequential"` Model with `.fit`/`.predict`. |
 | `mlp_classifier` | `mlp_classifier(in_dim, hidden_dims, n_classes, [seed=])` | Shortcut that builds a `dense_layer(..., activation="relu")` for every size in `hidden_dims` (a vector of positive integers, e.g. `[64, 32]`) followed by a final `dense_layer(..., activation="none")` down to `n_classes` (a positive integer) raw logits, then initializes them with `sequential` (optional integer `seed=`). Returns an initialized, not-yet-fitted `kind="sequential"` Model; pair `.fit(X, Y, loss = "cross_entropy")` (one-hot `Y`) with `softmax_rows`/`argmax` on `.predict`'s output yourself. |
@@ -1034,23 +1034,23 @@ These models train on the CPU with the native engine; `backend="pytorch"`,
 
 | Function | Signature | Description |
 |---|---|---|
-| `conv_layer` | `conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])` | 2-D convolution over an image sample; `padding` is `"same"` (default), `"valid"` or a number, `activation` defaults to `"relu"`. *(Added in v0.4.29)* |
-| `separable_conv_layer` | `separable_conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])` | Depthwise then 1x1 convolution (the Xception building block), same options as `conv_layer`. *(Added in v0.4.29)* |
-| `maxpool_layer` | `maxpool_layer([size=2], [stride=])` | Max pooling over an image sample; `stride` defaults to `size`. *(Added in v0.4.29)* |
-| `avgpool_layer` | `avgpool_layer([size=2], [stride=])` | Average pooling over an image sample; `stride` defaults to `size`. *(Added in v0.4.29)* |
-| `global_avg_pool_layer` | `global_avg_pool_layer()` | Mean over the pixels of each channel, or over the time steps of a sequence. *(Added in v0.4.29)* |
-| `batchnorm_layer` | `batchnorm_layer()` | Batch normalization per channel or feature, with running statistics used by `predict`. *(Added in v0.4.29)* |
-| `layernorm_layer` | `layernorm_layer()` | Layer normalization over the last dimension. *(Added in v0.4.29)* |
-| `residual_layer` | `residual_layer(layers, [activation=])` | Adds the block input to the output of `layers` (a 1x1 projection is added when the shape changes), then applies `activation`. *(Added in v0.4.29)* |
-| `rnn_layer` | `rnn_layer(hidden, [sequences=false])` | Elman recurrent layer with `tanh`; returns the last state, or every state with `sequences = true`. *(Added in v0.4.29)* |
-| `gru_layer` | `gru_layer(hidden, [sequences=false])` | Gated recurrent unit layer, same options as `rnn_layer`. *(Added in v0.4.29)* |
-| `lstm_layer` | `lstm_layer(hidden, [sequences=false])` | Long short-term memory layer (forget bias starts at 1), same options as `rnn_layer`. *(Added in v0.4.29)* |
-| `embedding_layer` | `embedding_layer(vocab, dim)` | Looks up a learned `dim`-vector for each token id `0 .. vocab-1`. *(Added in v0.4.29)* |
-| `positional_layer` | `positional_layer()` | Adds sinusoidal position encoding to a sequence. *(Added in v0.4.29)* |
-| `transformer_layer` | `transformer_layer([heads=2], [ff=], [causal=false])` | Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (`ff` defaults to four times the width); `causal = true` hides later steps. *(Added in v0.4.29)* |
-| `vgg_net` | `vgg_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling. *(Added in v0.4.29)* |
-| `resnet` | `resnet(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained ResNet-style classifier: three stages of residual blocks with batch normalization. *(Added in v0.4.29)* |
-| `xception_net` | `xception_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained Xception-style classifier: separable convolutions in residual blocks. *(Added in v0.4.29)* |
+| `conv_layer` | `conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])` | 2-D convolution over an image sample; `padding` is `"same"` (default), `"valid"` or a number, `activation` defaults to `"relu"`. *(Added in v0.4.28)* |
+| `separable_conv_layer` | `separable_conv_layer(filters, [kernel=3], [stride=1], [padding=], [activation=])` | Depthwise then 1x1 convolution (the Xception building block), same options as `conv_layer`. *(Added in v0.4.28)* |
+| `maxpool_layer` | `maxpool_layer([size=2], [stride=])` | Max pooling over an image sample; `stride` defaults to `size`. *(Added in v0.4.28)* |
+| `avgpool_layer` | `avgpool_layer([size=2], [stride=])` | Average pooling over an image sample; `stride` defaults to `size`. *(Added in v0.4.28)* |
+| `global_avg_pool_layer` | `global_avg_pool_layer()` | Mean over the pixels of each channel, or over the time steps of a sequence. *(Added in v0.4.28)* |
+| `batchnorm_layer` | `batchnorm_layer()` | Batch normalization per channel or feature, with running statistics used by `predict`. *(Added in v0.4.28)* |
+| `layernorm_layer` | `layernorm_layer()` | Layer normalization over the last dimension. *(Added in v0.4.28)* |
+| `residual_layer` | `residual_layer(layers, [activation=])` | Adds the block input to the output of `layers` (a 1x1 projection is added when the shape changes), then applies `activation`. *(Added in v0.4.28)* |
+| `rnn_layer` | `rnn_layer(hidden, [sequences=false])` | Elman recurrent layer with `tanh`; returns the last state, or every state with `sequences = true`. *(Added in v0.4.28)* |
+| `gru_layer` | `gru_layer(hidden, [sequences=false])` | Gated recurrent unit layer, same options as `rnn_layer`. *(Added in v0.4.28)* |
+| `lstm_layer` | `lstm_layer(hidden, [sequences=false])` | Long short-term memory layer (forget bias starts at 1), same options as `rnn_layer`. *(Added in v0.4.28)* |
+| `embedding_layer` | `embedding_layer(vocab, dim)` | Looks up a learned `dim`-vector for each token id `0 .. vocab-1`. *(Added in v0.4.28)* |
+| `positional_layer` | `positional_layer()` | Adds sinusoidal position encoding to a sequence. *(Added in v0.4.28)* |
+| `transformer_layer` | `transformer_layer([heads=2], [ff=], [causal=false])` | Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (`ff` defaults to four times the width); `causal = true` hides later steps. *(Added in v0.4.28)* |
+| `vgg_net` | `vgg_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling. *(Added in v0.4.28)* |
+| `resnet` | `resnet(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained ResNet-style classifier: three stages of residual blocks with batch normalization. *(Added in v0.4.28)* |
+| `xception_net` | `xception_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained Xception-style classifier: separable convolutions in residual blocks. *(Added in v0.4.28)* |
 
 The presets are small, CIFAR-scale versions built from the layers above, with
 no pretrained weights.
@@ -1090,7 +1090,7 @@ n = length(res.loss_history)
 print("residual block: loss {round(res.loss_history[0], 3)} -> {round(res.loss_history[n - 1], 3)}")
 ```
 
-Output (v0.4.29):
+Output (v0.4.28):
 
 ```text
 CNN: loss 0.534 -> 0

@@ -213,6 +213,37 @@ a *= 4 -> 24
 a /= 2 -> 12
 ```
 
+Type suffixes (*added in v0.4.29*, spec §11.1): `$` text, `%` whole number,
+`!` decimal number. On the left of `=` the variable keeps that type; in an
+expression only the value read is converted.
+
+```qu
+count% = 3.7
+print(count)
+count% = count% + 1
+print(count)
+raw = "12.8"
+n = raw%
+print(n, raw)
+v = ["1.4", "2.6"]
+print(v%)
+try
+    count = 2.5
+catch err
+    print(err.message)
+end try
+```
+
+Output:
+
+```
+4
+5
+13 12.8
+(1, 3)
+`count` holds a whole number (it was set through `count%`), and 2.5 is not a whole number; write `count% = ...` to convert
+```
+
 Units normalize to SI on construction:
 
 ```qu

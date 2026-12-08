@@ -658,6 +658,87 @@ unambiguous). **`++`/`--` are NOT supported** — `x++` is a parse error
 (`unexpected Eof in expression`, since `++` isn't a lexed token at all);
 there is no increment/decrement operator, statement-only or otherwise.
 
+### 11.1 Type suffixes
+
+*Added in v0.4.29.* A suffix written directly against a name converts a value:
+`$` to text, `%` to a whole number, `!` to a decimal number.
+
+```qu
+count% = 3.7          # count holds 4, and stays a whole number
+count% = count% + 1   # 5
+text$  = 42           # "42"
+gain!  = "2.5"        # 2.5
+raw = "12.8"
+n = raw%              # n is 13; raw is still the text "12.8"
+count% = "abc"        # error: "abc" is not a valid number
+```
+
+`count` and `count%` are **one variable**. The suffix is not part of its name.
+
+**On the left of `=`** the value is converted and the variable's type is fixed.
+Later writes without the suffix must already fit, or are errors; nothing is
+rounded silently:
+
+```qu
+count% = 1
+count = 7             # fine
+count = 2.5           # error: 2.5 is not a whole number
+```
+
+The same applies to `+=` and the other compound forms, element writes
+(`v[2] = 3.7` on a `%` array), `append`, `global`, `ref` aliases, `load`, a
+plain `for` variable and `parallel for` reductions. A variable cannot be given a
+second, different suffix (`count$ = ...` after `count% = ...` is an error): use
+another name.
+
+**In an expression** the suffix converts the value read and leaves the variable
+alone. It applies after indexing (`w%[0]` converts one element) and to record
+fields (`r.n%`).
+
+Conversions:
+
+| | scalar | array, list | signal, quantity |
+|---|---|---|---|
+| `%` | rounds like `to_int`; NaN, infinity and magnitudes of 2^53 or more are errors | each element | keeps the sample rate and the unit |
+| `!` | like `to_float` | each element | keeps the sample rate and the unit |
+| `$` | like `str` | a list of texts | quantity: text with its unit; signal: error |
+
+Text that is not a number is an error. `$` on a matrix, table or spectrum is an
+error. The `to_int` and `to_float` builtins are unchanged: they still take a
+single value, so `to_int` of an array remains an error while `v%` converts it.
+
+A plain write to a `%` variable also refuses booleans, `none` and text, where
+the explicit `count% = true` converts.
+
+**Where else a suffix may be written:** a function or lambda parameter
+(`function f(n%)`, converted on every call and fixed inside the body) and a
+`for` variable (`for i% = ...`). It is an error on a function name, a field
+assignment, `const`, `lazy`, `ref`, `global`, a named argument, a record key, a
+`catch` variable, a `parallel for` variable, a parameter that also has a type
+annotation, and in `on change(...)`.
+
+A function's local variable is separate from the module variable of the same
+name, so `n = 2.5` inside a function is not restricted by a module `n%`.
+`global n`, `n += ...` and `v[i] = ...` work from the module value, so they keep
+its type. Inside a `parallel for`, an outer variable cannot be given a type:
+write `v% = v` before the loop.
+
+**Spacing.** A suffix has no space before it, so `a % b` and `5!` are errors, as
+before. `!` immediately followed by `=` is always not-equal:
+
+```qu
+if a!=b then print("different") end if
+a! = 1                # assign through the suffix: keep the space
+a!=1                  # error as a statement: it would compare and do nothing
+```
+
+`%=` and `$=` are suffix then assignment (`n%=3`). `n!` means "n as a decimal
+number", not factorial (`factorial(n)`). `a%-1` is `(a%) - 1`; the remainder is
+`a mod b`. Suffix characters inside strings and format specs are ordinary text.
+
+Type fixing is not stored by `save`/`save_all`, and is not sent to
+`remote_pool` or job-queue workers.
+
 Multiple assignment / destructuring — **deliberately not supported.** `x, y
 = 1, 2` is a parse error (`expected end of statement (newline or ';'),
 found Op(",")`); `Stmt::Assign` only ever holds one name, and `Expr::Tuple`

@@ -395,7 +395,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.007 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -406,7 +406,7 @@ stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max l
 <p><strong>This is soft real time.</strong> Windows and Linux can delay any firing by milliseconds or more; nothing here is a guarantee, and the report is a measurement of one run on one machine. For scale, on one Windows 11 desktop, three 5 s runs each of a trivial body at 100 Hz and at 1 kHz started a mean of under 0.001 ms late, with a worst firing between 0.0003 and 0.17 ms and none over 1 ms. A loaded machine, or a slower body, will do worse.</p>
 <h2 id="s271">Events (<code>on</code>)</h2>
 <p>*Added in v0.4.27.* A handler that runs when a value changes or a condition becomes true. No <code>run_for</code>, no pump: it runs right after the statement that caused it.</p>
-<div class="example"><pre class="hl"><code>temperature = <span class="n">20</span>
+<div class="example hasout"><pre class="hl"><code>temperature = <span class="n">20</span>
 on <span class="f">change</span>(temperature) <span class="k">do</span> t
     <span class="f">print</span>(<span class="s">"now {t}"</span>)
 <span class="k">end</span>
@@ -418,7 +418,9 @@ temperature = <span class="n">70</span>        <span class="c"># prints "now 70"
 temperature = <span class="n">70</span>        <span class="c"># same value: nothing</span>
 temperature = <span class="n">80</span>        <span class="c"># prints "now 80"; the condition is still true</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>now 70
+overtemperature
+now 80</pre></div></div>
 <div class="tablewrap"><table>
 <tr><td>Form</td><td>Runs when</td></tr>
 <tr><td><code>on change(x) [do] [v] ... end</code></td><td><code>x</code> gets a different value. <code>x</code> may be a variable, a field (<code>r.a</code>) or an element (<code>v[2]</code>). The optional <code>v</code>, on the same line, is the new value.</td></tr>
@@ -571,12 +573,13 @@ line = <span class="f">read_line</span>(conn)                              <span
 <tr><td><code>read_bytes</code></td><td><code>read_bytes(conn, n)</code></td><td><code>conn</code> (a <code>Serial</code> handle); <code>n</code> (integer, maximum bytes to collect). Blocks up to the handle's <code>timeout_ms</code>, returning a <code>Vec</code> of 0-255 integer values — possibly fewer than <code>n</code> if the timeout elapses first. Use <code>read_line</code> instead when the data is text with a line terminator. Returns a <code>Vec</code> of 0-255 integer values, at most <code>n</code> long and possibly shorter.</td></tr>
 </table></div>
 <p><code>now</code>/<code>sysinfo</code> are the two functions to reach for when a script needs to know about its own environment rather than about the concurrency machinery itself — timestamping output, or deciding how many workers a pool should use based on the machine's actual core count. The example below reads the current UTC year and prints it, then reads how many logical cores this machine reports — exactly the number you'd branch on before calling <code>pool(n)</code> with a sensible <code>n</code>:</p>
-<div class="example"><pre class="hl"><code>t = <span class="f">now</span>()
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">now</span>()
 <span class="f">print</span>(t.year)                 <span class="c"># e.g. 2026 -- UTC</span>
 info = <span class="f">sysinfo</span>()
 <span class="f">print</span>(info.logical_cores)     <span class="c"># e.g. 16 -- what to branch on before sizing a pool(n)</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>2026
+16</pre></div></div>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="file-io.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">File I/O</span></a><a class="next" href="sim.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Interactive Simulations</span></a></nav>
 </main>
 </div>
@@ -588,7 +591,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.28 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

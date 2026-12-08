@@ -59,6 +59,10 @@ pub enum Tok {
     RawStr(String),
 
     Ident(String),
+    /// A name with a type suffix written against it: `count%`, `text$`,
+    /// `gain!` (v0.4.29). A separate kind from `Ident` so that every place
+    /// that does not handle a suffix refuses it instead of reading a name.
+    Suffixed(String, Sigil),
     Keyword(&'static str),
 
     // punctuation / operators (see `OPERATORS`)
@@ -69,6 +73,36 @@ pub enum Tok {
 
     /// An unrecognized character; carries it for diagnostics.
     Unknown(char),
+}
+
+/// The type a suffix on a name asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sigil {
+    /// `$`
+    Text,
+    /// `%`
+    Whole,
+    /// `!`
+    Decimal,
+}
+
+impl Sigil {
+    pub fn symbol(self) -> char {
+        match self {
+            Sigil::Text => '$',
+            Sigil::Whole => '%',
+            Sigil::Decimal => '!',
+        }
+    }
+
+    /// What a variable fixed by this suffix holds.
+    pub fn describe(self) -> &'static str {
+        match self {
+            Sigil::Text => "text",
+            Sigil::Whole => "a whole number",
+            Sigil::Decimal => "a decimal number",
+        }
+    }
 }
 
 /// A token together with its source span.
@@ -446,7 +480,24 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
             let _ = start;
             let tok = match keyword(&text) {
                 Some(k) => Tok::Keyword(k),
-                None => Tok::Ident(text),
+                None => {
+                    // A suffix touches the name. `!` directly before `=` is
+                    // always `!=`, so `a!=b` stays not-equal; assign through
+                    // the suffix with a space: `a! = 1`.
+                    let sigil = match lx.peek() {
+                        Some('$') => Some(Sigil::Text),
+                        Some('%') => Some(Sigil::Whole),
+                        Some('!') if lx.peek2() != Some('=') => Some(Sigil::Decimal),
+                        _ => None,
+                    };
+                    match sigil {
+                        Some(s) => {
+                            lx.bump();
+                            Tok::Suffixed(text, s)
+                        }
+                        None => Tok::Ident(text),
+                    }
+                }
             };
             let span = lx.span(sb, sl, sc);
             last_significant = Some(tok.clone());
@@ -498,7 +549,7 @@ fn ends_in_infix_xor(out: &[Token]) -> bool {
 fn ends_expr(t: Option<&Tok>) -> bool {
     match t {
         Some(Tok::Int(_)) | Some(Tok::Float(_)) | Some(Tok::Imag(_))
-        | Some(Tok::UnitLit(_, _)) | Some(Tok::Ident(_)) | Some(Tok::Str(_))
+        | Some(Tok::UnitLit(_, _)) | Some(Tok::Ident(_)) | Some(Tok::Suffixed(..)) | Some(Tok::Str(_))
         | Some(Tok::RawStr(_)) => true,
         Some(Tok::Op(op)) => matches!(*op, ")" | "]" | "}" | "'"),
         _ => false,

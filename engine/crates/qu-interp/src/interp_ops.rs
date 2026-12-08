@@ -213,7 +213,7 @@ fn callable(kind: &str, p: &Pw) -> R<Value> {
         .map_err(|err| EvalError { msg: format!("{kind}: internal error building the callable: {err:?}") })?;
     Ok(Value::Func(Arc::new(FuncValue {
         name: None,
-        params: vec![Param { name: "x".to_string(), ty: None, default: None }],
+        params: vec![Param { name: "x".to_string(), ty: None, default: None, suffix: None }],
         body: Some(FnBody::Expr(Box::new(body))),
         captured: vec![("__interp".to_string(), record(kind, p))],
     })))

@@ -40,7 +40,7 @@ Schedules and early stopping are the remaining ergonomic gaps.
 
 ## Tier 3: convolutional and recurrent
 
-| Capability | Qu (v0.4.29) | Note |
+| Capability | Qu (v0.4.28) | Note |
 |---|---|---|
 | Conv / pooling | `conv_layer`, `separable_conv_layer`, `maxpool_layer`, `avgpool_layer`, `global_avg_pool_layer` in `sequential(..., input=)` | no dilation, groups or transposed conv layers |
 | Normalisation | `batchnorm_layer`, `layernorm_layer` | no group norm |
@@ -49,7 +49,7 @@ Schedules and early stopping are the remaining ergonomic gaps.
 
 ## Tier 4: attention and transformers
 
-| Capability | Qu (v0.4.29) | PyTorch / TF |
+| Capability | Qu (v0.4.28) | PyTorch / TF |
 |---|---|---|
 | Embedding, positional encoding | `embedding_layer`, `positional_layer` (sinusoidal) | plus learned, RoPE |
 | Transformer block | `transformer_layer(heads=, ff=, causal=)`, trainable | `nn.TransformerEncoderLayer` / Keras equivalent |

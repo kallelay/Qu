@@ -434,6 +434,7 @@ pub fn format_source(src: &str) -> String {
                         && match prev_tok {
                             Some(Tok::Int(_) | Tok::Float(_) | Tok::Imag(_) | Tok::UnitLit(..) | Tok::Str(_) | Tok::RawStr(_)) => true,
                             Some(Tok::Ident(w)) => !matches!(w.as_str(), "model" | "record"),
+                            Some(Tok::Suffixed(..)) => true,
                             Some(Tok::Op(")" | "]" | "}" | "'")) => true,
                             Some(Tok::Keyword("true" | "false")) => true,
                             _ => false,
@@ -442,7 +443,7 @@ pub fn format_source(src: &str) -> String {
                         next,
                         Some(
                             Tok::Int(_) | Tok::Float(_) | Tok::Imag(_) | Tok::UnitLit(..) | Tok::Str(_) | Tok::RawStr(_)
-                                | Tok::Ident(_) | Tok::Op("(" | "[" | "{" | "-" | "@") | Tok::Keyword("true" | "false" | "not")
+                                | Tok::Ident(_) | Tok::Suffixed(..) | Tok::Op("(" | "[" | "{" | "-" | "@") | Tok::Keyword("true" | "false" | "not")
                         )
                     );
                     if *op == "<" {
@@ -455,6 +456,10 @@ pub fn format_source(src: &str) -> String {
                         left_ok && right_ok
                     }
                 }
+                // `n!=1` as a whole statement is a parse error (a `!`
+                // suffix that missed its space); spacing it would turn it
+                // into a comparison that silently does nothing.
+                Tok::Op("!=") if k > 0 && a.stmt_head[toks_here[k - 1]] && prev_end == Some(t.span.start) => false,
                 Tok::Op(op) => is_assign_like(op) || (*op == "=" && depth0),
                 _ => false,
             };
@@ -759,6 +764,16 @@ mod tests {
         assert_eq!(format_source("f(x=1)\n"), "f(x=1)\n");
         assert_eq!(format_source("if a==b\nend if\n"), "if a == b\nend if\n");
         assert_eq!(format_source("y = a-b*c\n"), "y = a-b*c\n");
+    }
+
+    #[test]
+    fn type_suffixes_survive_formatting() {
+        let src = "count%=3\ntext$  = 42\ngain! =1\nn = raw%\nif a%<b$ then print(a!!=b) end if\n";
+        let want = "count% = 3\ntext$ = 42\ngain! = 1\nn = raw%\nif a% < b$ then print(a! != b) end if\n";
+        assert_eq!(format_checked(src).unwrap(), want);
+        // a statement the parser refuses is not turned into one it accepts
+        assert_eq!(format_checked("a!=1\n").unwrap(), "a!=1\n");
+        assert_eq!(format_checked("x = a!=1\n").unwrap(), "x = a != 1\n");
     }
 
     #[test]

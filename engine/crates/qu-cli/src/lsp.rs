@@ -605,7 +605,7 @@ fn is_word_char(c: char) -> bool {
 
 /// The identifier or keyword token under (or ending exactly at) `offset`.
 fn token_at(tokens: &[Token], offset: usize) -> Option<usize> {
-    let named = |t: &Token| matches!(t.tok, Tok::Ident(_) | Tok::Keyword(_));
+    let named = |t: &Token| matches!(t.tok, Tok::Ident(_) | Tok::Suffixed(..) | Tok::Keyword(_));
     tokens
         .iter()
         .position(|t| named(t) && t.span.start <= offset && offset < t.span.end)
@@ -614,7 +614,7 @@ fn token_at(tokens: &[Token], offset: usize) -> Option<usize> {
 
 fn token_name(t: &Token) -> Option<&str> {
     match &t.tok {
-        Tok::Ident(s) => Some(s.as_str()),
+        Tok::Ident(s) | Tok::Suffixed(s, _) => Some(s.as_str()),
         Tok::Keyword(k) => Some(k),
         _ => None,
     }
@@ -666,7 +666,7 @@ fn variables(tokens: &[Token]) -> Vec<(String, Span)> {
         }
     };
     let ident = |i: usize| match tokens.get(i).map(|t| &t.tok) {
-        Some(Tok::Ident(s)) => Some(s.as_str()),
+        Some(Tok::Ident(s) | Tok::Suffixed(s, _)) => Some(s.as_str()),
         _ => None,
     };
     let op = |i: usize, o: &str| matches!(tokens.get(i).map(|t| &t.tok), Some(Tok::Op(x)) if *x == o);
@@ -1263,7 +1263,7 @@ impl Server {
         let offset = doc.offset_of(&params["position"]);
         let tokens = qu_lexer::lex(&doc.text);
         let Some(i) = token_at(&tokens, offset) else { return Value::Null };
-        let Tok::Ident(name) = &tokens[i].tok else { return Value::Null };
+        let (Tok::Ident(name) | Tok::Suffixed(name, _)) = &tokens[i].tok else { return Value::Null };
         if qualifier(&tokens, i).is_some() {
             return Value::Null;
         }

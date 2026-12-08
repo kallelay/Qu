@@ -26,6 +26,7 @@
 //! query form. The parser reports the first structural error it hits with a
 //! line:col span rather than panicking.
 
+pub use qu_lexer::Sigil;
 use qu_lexer::{lex, Span, Tok, Token};
 use std::fmt;
 
@@ -91,6 +92,8 @@ pub struct Program {
 #[derive(Clone, Debug)]
 pub struct Param {
     pub name: String,
+    /// `n%`: the argument is converted and the parameter keeps that type.
+    pub suffix: Option<Sigil>,
     pub ty: Option<TypeTag>,
     pub default: Option<Expr>,
 }
@@ -331,7 +334,7 @@ pub enum Stmt {
     /// back to the ordinary allocate-fresh evaluation for every other rhs
     /// shape and whenever `in_place` is `false` — a strict superset of the
     /// old behavior, never a semantic change to what `@`/`=` compute.
-    Assign { name: String, op: String, rhs: Expr, in_place: bool },
+    Assign { name: String, op: String, rhs: Expr, in_place: bool, suffix: Option<Sigil> },
     /// `handle.field = value` — set a property on something already drawn.
     ///
     /// Qu had no field assignment at all: `a.b = v` did not parse. It is
@@ -344,6 +347,7 @@ pub enum Stmt {
         indices: Vec<Idx>,
         op: String,
         rhs: Expr,
+        suffix: Option<Sigil>,
     },
     /// `name := rhs`
     Deferred { name: String, rhs: Expr },
@@ -427,6 +431,7 @@ pub enum Stmt {
     UnitDecl { name: String, rhs: Expr },
     For {
         var: String,
+        suffix: Option<Sigil>,
         range: Expr,
         body: Vec<Stmt>,
         /// `for … else … end for`: run only when the loop finished on its
@@ -830,7 +835,7 @@ struct OnOptions {
 pub fn on_opens_block<'a>(tok_at: impl Fn(usize) -> Option<&'a Tok>) -> bool {
     match tok_at(1) {
         // `on full = queue` inside a `pool` block is an option, not a block.
-        Some(Tok::Ident(_)) => !matches!(
+        Some(Tok::Ident(_) | Tok::Suffixed(..)) => !matches!(
             tok_at(2),
             Some(Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".="))
         ),
@@ -846,6 +851,7 @@ pub fn on_opens_block<'a>(tok_at: impl Fn(usize) -> Option<&'a Tok>) -> bool {
                     Some(
                         Tok::Op(")" | "]")
                             | Tok::Ident(_)
+                            | Tok::Suffixed(..)
                             | Tok::Int(_)
                             | Tok::Float(_)
                             | Tok::Str(_)
@@ -955,6 +961,11 @@ pub enum Expr {
     Bool(bool),
     None,
     Name(String),
+    /// `raw%`: the value read, converted; the variable is not changed.
+    Suffixed {
+        value: Box<Expr>,
+        sigil: Sigil,
+    },
     Unary {
         op: String,
         rhs: Box<Expr>,
@@ -1293,8 +1304,23 @@ impl Parser {
         if self.eat_op(op) {
             Ok(())
         } else {
-            self.err(format!("expected `{}`, found {:?}", op, self.peek()))
+            self.err(format!("expected `{}`, found {:?}{}", op, self.peek(), self.suffix_hint()))
         }
+    }
+
+    /// `a%b` reads as the name `a%` followed by `b`: say so.
+    fn suffix_hint(&self) -> &'static str {
+        let after_whole = self.i > 0 && matches!(self.toks[self.i - 1].tok, Tok::Suffixed(_, Sigil::Whole));
+        let operand = matches!(self.peek(), Tok::Int(_) | Tok::Float(_) | Tok::Ident(_) | Tok::Suffixed(..));
+        if after_whole && operand {
+            " (`%` against a name is the whole-number suffix; for the remainder write `a mod b`)"
+        } else {
+            ""
+        }
+    }
+
+    fn suffix_refused<T>(&self, name: &str, sigil: Sigil, why: &str) -> PResult<T> {
+        self.err(format!("`{name}{}`: {why}", sigil.symbol()))
     }
     /// skip statement separators (newlines and `;`)
     fn skip_terms(&mut self) {
@@ -1321,8 +1347,9 @@ impl Parser {
             }
         }
         self.err(format!(
-            "expected end of statement (newline or `;`), found {:?}",
-            self.peek()
+            "expected end of statement (newline or `;`), found {:?}{}",
+            self.peek(),
+            self.suffix_hint()
         ))
     }
 
@@ -1600,7 +1627,7 @@ impl Parser {
             return match root_ident(&e) {
                 Some(name) => {
                     let name = name.to_string();
-                    Ok(Stmt::Assign { name, op: String::new(), rhs: e, in_place: true })
+                    Ok(Stmt::Assign { name, op: String::new(), rhs: e, in_place: true, suffix: None })
                 }
                 None => self.err(format!(
                     "`@`: expression `{:?}` is not rooted in a plain variable — \
@@ -1760,6 +1787,13 @@ impl Parser {
         // instead (consistent with how `every`/`after`/`at` only claim the
         // timer form when a bare `=` doesn't immediately follow).
         if let Tok::Ident(w) = self.peek().clone() {
+            if (w == "lazy" || w == "ref") && matches!(self.peek_at(2), Tok::Op("=")) {
+                if let Tok::Suffixed(name, sigil) = self.peek_at(1).clone() {
+                    return self.suffix_refused(&name, sigil, "`lazy` and `ref` take a plain name, without a type suffix");
+                }
+            }
+        }
+        if let Tok::Ident(w) = self.peek().clone() {
             if w == "lazy" && matches!(self.peek_at(1), Tok::Ident(_)) && matches!(self.peek_at(2), Tok::Op("=")) {
                 self.bump(); // lazy
                 let name = self.expect_name()?;
@@ -1833,7 +1867,7 @@ impl Parser {
                     let indices = self.index_list()?;
                     self.bump(); // the assign operator token
                     let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::IndexAssign { name, indices, op, rhs });
+                    return Ok(Stmt::IndexAssign { name, indices, op, rhs, suffix: None });
                 }
             }
             // `name.field = value`. Guarded on the `=` three tokens along,
@@ -1841,6 +1875,9 @@ impl Parser {
             if matches!(self.peek_at(1), Tok::Op("."))
                 && matches!(self.peek_at(3), Tok::Op("="))
             {
+                if let Tok::Suffixed(field, s) = self.peek_at(2).clone() {
+                    return self.suffix_refused(&field, s, "a suffix cannot be used when assigning a field");
+                }
                 if let Tok::Ident(field) = self.peek_at(2).clone() {
                     self.bump(); // name
                     self.bump(); // .
@@ -1860,6 +1897,7 @@ impl Parser {
                         op: String::new(),
                         rhs,
                         in_place: false,
+                        suffix: None,
                     });
                 }
                 Tok::Op(":=") => {
@@ -1873,7 +1911,7 @@ impl Parser {
                     self.bump();
                     self.bump();
                     let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::Assign { name, op, rhs, in_place: false });
+                    return Ok(Stmt::Assign { name, op, rhs, in_place: false, suffix: None });
                 }
                 Tok::Keyword("as") => {
                     self.bump(); // name
@@ -1890,9 +1928,64 @@ impl Parser {
             }
         }
 
+        if let Tok::Suffixed(name, sigil) = self.peek().clone() {
+            if let Some(stmt) = self.suffixed_statement(name, sigil)? {
+                return Ok(stmt);
+            }
+        }
+
+        // `a!= 2` as a whole statement would compare and throw the answer
+        // away, where `a! = 2` was meant. `!=` against the name inside an
+        // expression is unaffected.
+        if let Tok::Ident(name) = self.peek() {
+            if matches!(self.peek_at(1), Tok::Op("!=")) && self.toks[self.i].span.end == self.toks[self.i + 1].span.start {
+                return self.err(format!(
+                    "`{name}!=` is not-equal, so this statement would do nothing: to assign through the \
+                     decimal suffix write `{name}! = ...`, to compare write `{name} != ...`"
+                ));
+            }
+        }
+
         // expression statement
         let e = self.expression()?;
         Ok(Stmt::Expr(e))
+    }
+
+    /// A statement starting with `name%`: an assignment through the suffix,
+    /// or `None` when it is the start of an ordinary expression.
+    fn suffixed_statement(&mut self, name: String, sigil: Sigil) -> PResult<Option<Stmt>> {
+        let suffix = Some(sigil);
+        match self.peek_at(1) {
+            Tok::Op("[") => {
+                if let Some(op) = self.index_assign_op() {
+                    self.bump(); // name
+                    let indices = self.index_list()?;
+                    self.bump(); // the assign operator token
+                    let rhs = self.assign_rhs()?;
+                    return Ok(Some(Stmt::IndexAssign { name, indices, op, rhs, suffix }));
+                }
+            }
+            Tok::Op("=") => {
+                self.bump();
+                self.bump();
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::Assign { name, op: String::new(), rhs, in_place: false, suffix }));
+            }
+            Tok::Op(o @ ("+=" | "-=" | "*=" | "/=" | ".=" | ".*=" | "./=" | "^=")) => {
+                let op = o.trim_end_matches('=').to_string();
+                self.bump();
+                self.bump();
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::Assign { name, op, rhs, in_place: false, suffix }));
+            }
+            Tok::Op(":=") => return self.suffix_refused(&name, sigil, "a suffix cannot be used with `:=`"),
+            Tok::Keyword("as") => return self.suffix_refused(&name, sigil, "a suffix cannot be combined with `as`"),
+            Tok::Op(".") if matches!(self.peek_at(3), Tok::Op("=")) => {
+                return self.suffix_refused(&name, sigil, "a suffix cannot be used when assigning a field")
+            }
+            _ => {}
+        }
+        Ok(None)
     }
 
     /// Lookahead: with `Ident` at cursor and `[` next, scan to the matching
@@ -1929,7 +2022,7 @@ impl Parser {
     fn starts_expr(&self) -> bool {
         match self.peek() {
             Tok::Int(_) | Tok::Float(_) | Tok::Imag(_) | Tok::Str(_) | Tok::RawStr(_) | Tok::UnitLit(_, _)
-            | Tok::Ident(_) => true,
+            | Tok::Ident(_) | Tok::Suffixed(..) => true,
             Tok::Keyword(k) => matches!(*k, "true" | "false" | "none" | "not"),
             Tok::Op(o) => matches!(*o, "(" | "[" | "{" | "-" | "+" | "~"),
             _ => false,
@@ -2038,8 +2131,11 @@ impl Parser {
         let mut seen_default: Option<String> = None;
         if !self.at_op(")") {
             loop {
-                let name = self.expect_name()?;
+                let (name, suffix) = self.expect_binding_name()?;
                 let ty = if self.eat_op(":") {
+                    if let Some(s) = suffix {
+                        return self.suffix_refused(&name, s, "a parameter takes a suffix or a `: type`, not both");
+                    }
                     self.param_type_tag()?
                 } else {
                     None
@@ -2060,7 +2156,7 @@ impl Parser {
                     (None, Some(_)) => seen_default = Some(name.clone()),
                     _ => {}
                 }
-                params.push(Param { name, ty, default });
+                params.push(Param { name, suffix, ty, default });
                 if self.eat_op(",") {
                     continue;
                 } else {
@@ -2244,7 +2340,7 @@ impl Parser {
     /// that way for consistency rather than restricting `in` to lists only.
     fn for_stmt(&mut self) -> PResult<Stmt> {
         self.bump(); // for
-        let var = self.expect_name()?;
+        let (var, suffix) = self.expect_binding_name()?;
         if !self.eat_kw("in") {
             self.expect_op("=")?;
         }
@@ -2275,7 +2371,15 @@ impl Parser {
         //
         // Only ever an identifier sitting on the same line: after a
         // newline the next `Ident` is the following statement.
-        if let Tok::Ident(name) = self.peek().clone() {
+        let label = match self.peek().clone() {
+            Tok::Ident(name) => Some(name),
+            Tok::Suffixed(name, s) if Some(s) == suffix => Some(name),
+            Tok::Suffixed(name, s) => {
+                return self.suffix_refused(&name, s, "`end for` must name the loop variable as the loop does")
+            }
+            _ => None,
+        };
+        if let Some(name) = label {
             if name == var {
                 self.bump();
             } else {
@@ -2285,7 +2389,7 @@ impl Parser {
                 ));
             }
         }
-        Ok(Stmt::For { var, range, body, else_ })
+        Ok(Stmt::For { var, suffix, range, body, else_ })
     }
 
     /// `select case <subject>` / `case <v>[, <v>…]` / `case else` /
@@ -2958,6 +3062,12 @@ impl Parser {
                     _ => false,
                 }
             }
+            if let Expr::Suffixed { sigil, .. } = &target {
+                return self.err(format!(
+                    "`on change(...)`: watch the variable without the `{}` suffix",
+                    sigil.symbol()
+                ));
+            }
             if !plain(&target) {
                 return self.err("`on change(...)` takes a variable, field or element (`x`, `r.a`, `v[2]`); to react to a computed value, write a condition: `on max(v) > 5`");
             }
@@ -2978,6 +3088,13 @@ impl Parser {
             && matches!(self.peek_at(1), Tok::Newline | Tok::Eof | Tok::Op(";"))
         {
             param = Some(self.expect_name()?);
+        }
+        if is_change && self.span().line == header_line {
+            if let Tok::Suffixed(w, s) = self.peek().clone() {
+                if matches!(self.peek_at(1), Tok::Newline | Tok::Eof | Tok::Op(";")) {
+                    return self.suffix_refused(&w, s, "the `on change` parameter cannot take a suffix");
+                }
+            }
         }
         // `do` is optional, as for `every`/`while`.
         if !had_do && self.at_op("=") {
@@ -3072,8 +3189,18 @@ impl Parser {
         Ok(())
     }
 
+    /// A name that may carry a suffix: a parameter or a loop variable.
+    fn expect_binding_name(&mut self) -> PResult<(String, Option<Sigil>)> {
+        if let Tok::Suffixed(name, s) = self.peek().clone() {
+            self.bump();
+            return Ok((name, Some(s)));
+        }
+        Ok((self.expect_name()?, None))
+    }
+
     fn ident_or_kw_word(&mut self, what: &str) -> PResult<String> {
         match self.peek().clone() {
+            Tok::Suffixed(name, s) => self.suffix_refused(&name, s, "a type suffix cannot be used here"),
             Tok::Ident(s) => {
                 self.bump();
                 Ok(s)
@@ -3092,6 +3219,7 @@ impl Parser {
                 self.bump();
                 Ok(s)
             }
+            Tok::Suffixed(name, s) => self.suffix_refused(&name, s, "a type suffix cannot be used here"),
             _ => self.err("expected an identifier"),
         }
     }
@@ -3205,7 +3333,7 @@ impl Parser {
             // there is one answer to "what does a lambda see", not two
             // that look identical on the page.
             return Ok(Expr::Lambda {
-                params: vec![Param { name: p, ty: None, default: None }],
+                params: vec![Param { name: p, suffix: None, ty: None, default: None }],
                 body: FnBody::Expr(Box::new(body)),
             });
         }
@@ -3592,7 +3720,7 @@ impl Parser {
     // this only ever changes behavior for scripts that opt in by writing
     // `with <module>`.
     fn postfix_primary(&mut self) -> PResult<Expr> {
-        if self.at_op(".") && matches!(self.peek_at(1), Tok::Ident(_)) {
+        if self.at_op(".") && matches!(self.peek_at(1), Tok::Ident(_) | Tok::Suffixed(..)) {
             if let Some(module) = self.with_module_stack.last() {
                 return Ok(Expr::Name(module.clone()));
             }
@@ -3624,8 +3752,26 @@ impl Parser {
     }
 
     fn postfix(&mut self) -> PResult<Expr> {
-        let mut e = self.postfix_primary()?;
+        // A suffix applies after any `[...]` that follows the name, so
+        // `w%[0]` converts one element, not the whole of `w`.
+        let mut pending: Option<Sigil> = None;
+        let mut e = match self.peek().clone() {
+            Tok::Suffixed(name, s) => {
+                if matches!(self.peek_at(1), Tok::Op("(")) {
+                    return self.suffix_refused(&name, s, "a type suffix cannot go on a function name");
+                }
+                self.bump();
+                pending = Some(s);
+                Expr::Name(name)
+            }
+            _ => self.postfix_primary()?,
+        };
         loop {
+            if !self.at_op("[") {
+                if let Some(sigil) = pending.take() {
+                    e = Expr::Suffixed { value: Box::new(e), sigil };
+                }
+            }
             if self.at_op("(") {
                 let args = self.call_args()?;
                 e = Expr::Call {
@@ -3640,7 +3786,17 @@ impl Parser {
                 };
             } else if self.at_op(".") {
                 self.bump();
-                let name = self.ident_or_kw_word("field name")?;
+                let name = match self.peek().clone() {
+                    Tok::Suffixed(name, s) => {
+                        if matches!(self.peek_at(1), Tok::Op("(")) {
+                            return self.suffix_refused(&name, s, "a type suffix cannot go on a function name");
+                        }
+                        self.bump();
+                        pending = Some(s);
+                        name
+                    }
+                    _ => self.ident_or_kw_word("field name")?,
+                };
                 e = Expr::Field {
                     value: Box::new(e),
                     name,
@@ -3699,6 +3855,11 @@ impl Parser {
             // statement-HEAD parsing (a completely different call site,
             // resolved before an argument list is ever in play) or change
             // what any keyword means in any other position.
+            if let Tok::Suffixed(name, s) = self.peek().clone() {
+                if matches!(self.peek_at(1), Tok::Op("=")) {
+                    return self.suffix_refused(&name, s, "a named argument cannot take a suffix");
+                }
+            }
             let named_key = match self.peek().clone() {
                 Tok::Ident(name) => Some(name),
                 Tok::Keyword(name) => Some(name.to_string()),
@@ -4652,7 +4813,7 @@ mod tests {
         // `@data.drop("target")` == `data = data.drop("target")`.
         let p = ok(r#"@data.drop("target")"#);
         match &p.real()[0] {
-            Stmt::Assign { name, op, rhs, in_place } => {
+            Stmt::Assign { name, op, rhs, in_place, .. } => {
                 assert_eq!(name, "data");
                 assert_eq!(op, ""); // plain assign, not a compound op
                 assert!(*in_place, "`@`-triggered assign must set in_place");
