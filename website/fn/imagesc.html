@@ -97,7 +97,7 @@ piece = <span class="f">crop</span>(big, <span class="n">10</span>, <span class=
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/images.html">images</a></p>
 <h2>How it works</h2>
-<p><code>imagesc(matrix, [colormap=])</code> (§ Image library, 2026-08-24) — false-color raster display of a plain numeric matrix: pure in-memory rendering, needing zero file-format decoding. Reuses the *exact* <code>Heatmap</code> grid renderer <code>heatmap</code> uses above, just in <code>dense: true</code> mode (no per-cell value label or gridline — the same mode <code>spectrogram</code> already established for "too many cells to label individually," which a raster image always is). Defaults to <code>viridis</code> (a perceptually-uniform read), not <code>heatmap</code>'s own <code>blues</code> default.</p>
+<p><code>imagesc(matrix, [colormap=])</code> (§ Image library, 2026-08-24) — false-color raster display of a plain numeric matrix: pure in-memory rendering, needing zero file-format decoding. Reuses the <em>exact</em> <code>Heatmap</code> grid renderer <code>heatmap</code> uses above, just in <code>dense: true</code> mode (no per-cell value label or gridline — the same mode <code>spectrogram</code> already established for "too many cells to label individually," which a raster image always is). Defaults to <code>viridis</code> (a perceptually-uniform read), not <code>heatmap</code>'s own <code>blues</code> default.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

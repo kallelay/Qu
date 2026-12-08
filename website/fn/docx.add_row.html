@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>docx.add_row(doc, table, [values], [at=])</code></pre>
 <p class="fnnote">Input: doc, table, values, at &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Inserts a row into body table <code>table</code> (0-based) so it becomes row <code>at</code> (default: appended). <code>values</code> is a list with one item per cell, the rest left blank. The new row copies its neighbour's layout -- cell widths, borders, shading, merges, and the first run's formatting -- but never a header row's "repeat on every page" flag or bold; a row inserted inside a vertically merged block joins the merge. *Added in v0.4.7*</p>
+<p>Inserts a row into body table <code>table</code> (0-based) so it becomes row <code>at</code> (default: appended). <code>values</code> is a list with one item per cell, the rest left blank. The new row copies its neighbour's layout -- cell widths, borders, shading, merges, and the first run's formatting -- but never a header row's "repeat on every page" flag or bold; a row inserted inside a vertically merged block joins the merge. <em>Added in v0.4.7</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -80,7 +80,7 @@
 <div class="ioitem"><code>table</code> <span class="iotype">&mdash;</span><span class="iodesc">Inserts a row into body table <code>table</code> (0-based) so it becomes row <code>at</code> (default: appended).</span></div>
 <div class="ioitem"><code>values</code> <span class="iotype">optional</span><span class="iodesc"><code>values</code> is a list with one item per cell, the rest left blank.</span></div>
 <div class="ioitem"><code>at</code> <span class="iotype">optional</span><span class="iodesc">as for <code>table</code> above</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>The new row copies its neighbour's layout -- cell widths, borders, shading, merges, and the first run's formatting -- but never a header row's "repeat on every page" flag or bold; a row inserted inside a vertically merged block joins the merge. *Added in v0.4.7*.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>The new row copies its neighbour's layout -- cell widths, borders, shading, merges, and the first run's formatting -- but never a header row's "repeat on every page" flag or bold; a row inserted inside a vertically merged block joins the merge. <em>Added in v0.4.7</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

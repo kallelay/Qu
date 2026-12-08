@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>Time-Frequency &amp; Wavelets — DSP course in Qu</title>
-<meta name="description" content="An ambulance siren does not have a frequency. It has a frequency *right now*, a different one a second ago, and a different one a second from now — the…">
+<meta name="description" content="An ambulance siren does not have a frequency. It has a frequency right now, a different one a second ago, and a different one a second from now — the…">
 <link rel="canonical" href="https://qu.kallelay.com/docs/dsp-06-time-frequency-wavelets.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Time-Frequency &amp; Wavelets — DSP course in Qu">
-<meta property="og:description" content="An ambulance siren does not have a frequency. It has a frequency *right now*, a different one a second ago, and a different one a second from now — the…">
+<meta property="og:description" content="An ambulance siren does not have a frequency. It has a frequency right now, a different one a second ago, and a different one a second from now — the…">
 <meta property="og:url" content="https://qu.kallelay.com/docs/dsp-06-time-frequency-wavelets.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Time-Frequency &amp; Wavelets — DSP course in Qu">
-<meta name="twitter:description" content="An ambulance siren does not have a frequency. It has a frequency *right now*, a different one a second ago, and a different one a second from now — the…">
+<meta name="twitter:description" content="An ambulance siren does not have a frequency. It has a frequency right now, a different one a second ago, and a different one a second from now — the…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Time-Frequency & Wavelets","item":"https://qu.kallelay.com/docs/dsp-06-time-frequency-wavelets.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Time-Frequency & Wavelets","description":"An ambulance siren does not have a frequency. It has a frequency *right now*, a different one a second ago, and a different one a second from now — the…","url":"https://qu.kallelay.com/docs/dsp-06-time-frequency-wavelets.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Time-Frequency & Wavelets","description":"An ambulance siren does not have a frequency. It has a frequency right now, a different one a second ago, and a different one a second from now — the…","url":"https://qu.kallelay.com/docs/dsp-06-time-frequency-wavelets.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -140,7 +140,7 @@
 <h1>Time-Frequency & Wavelets</h1>
 <nav class="onthispage"><a href="#s0">The idea</a><a href="#s26">In Qu</a></nav>
 <h2 id="s0">The idea</h2>
-<p>An ambulance siren does not have a frequency. It has a frequency *right now*, a different one a second ago, and a different one a second from now — the rising-then-falling wail your ear uses to tell whether it is approaching or receding. Ask "what frequency is the siren" and there is no single number to give back.</p>
+<p>An ambulance siren does not have a frequency. It has a frequency <em>right now</em>, a different one a second ago, and a different one a second from now — the rising-then-falling wail your ear uses to tell whether it is approaching or receding. Ask "what frequency is the siren" and there is no single number to give back.</p>
 <p>Lesson 5 closed on exactly this gap: the DFT, the FFT, poles sitting fixed on the s-plane or z-plane all describe signals and systems that hold still. A single Fourier transform of a whole recording collapses every instant into one spectrum, discarding whatever timing distinguished an early frequency from a later one in the same step that built the frequency axis.</p>
 <div class="example hasout"><pre class="hl"><code>fs = <span class="n">100</span>
 N = <span class="n">200</span>
@@ -275,7 +275,7 @@ f = (<span class="n">0</span> <span class="k">to</span> <span class="f">length</
 <p>The fix: instead of transforming the whole recording at once, slide a short window along it and take a separate spectrum of each slice. Line the spectra up side by side — time across, frequency up, brightness for energy — and you get a two-dimensional picture instead of a single curve. This is the <strong>short-time Fourier transform</strong> (STFT); the picture it produces is a <strong>spectrogram</strong>:</p>
 <p>\[ X(t, f) = \int x(\tau)\, w(\tau - t)\, e^{-j2\pi f \tau}\, d\tau \]</p>
 <p><code>w(\tau - t)</code> is the window, large near \(\tau = t\) and fading to zero away from it, sliding as <code>t</code> advances. Discretely this is nothing more exotic than a windowed FFT computed once per hop across the recording.</p>
-<p>The window length is not a free choice. Dennis Gabor showed, in 1946, that time resolution and frequency resolution trade off against each other by a fixed lower bound that no window shape escapes: a narrow window localizes *when* well and *what* poorly; a wide window does the reverse.</p>
+<p>The window length is not a free choice. Dennis Gabor showed, in 1946, that time resolution and frequency resolution trade off against each other by a fixed lower bound that no window shape escapes: a narrow window localizes <em>when</em> well and <em>what</em> poorly; a wide window does the reverse.</p>
 <p>Wavelets are the standard answer to wanting both at once — short windows for high frequencies, which change quickly and need fine time resolution, and long windows for low frequencies, which change slowly and need fine frequency resolution instead. A single family of basis functions is stretched and shifted rather than kept at one fixed width:</p>
 <p>\[ W(a, b) = \frac{1}{\sqrt{|a|}} \int x(t)\, \psi\!\left(\frac{t - b}{a}\right) dt \]</p>
 <p><code>a</code> scales the wavelet \(\psi\) (wide <code>a</code> for low frequencies, narrow <code>a</code> for high ones) and <code>b</code> slides it along the signal, giving a multi-resolution picture rather than one fixed window size.</p>
@@ -1068,7 +1068,7 @@ reconstructed = [1, 2, 3, 4]
 max reconstruction error = 8.88e-16
 </code></pre>
 <p>One level of Haar splits a length-4 signal into a length-2 "approx" band (each pair's sum, scaled by \(1/\sqrt{2}\)) and a length-2 "detail" band (each pair's difference) — orthogonal, so <code>idwt</code> reconstructs the original exactly, to floating-point precision. Run it again on the approx band and you get a coarser decomposition layered on top, the genuine multi-resolution structure a fixed STFT window cannot give. What one wavelet shape does not buy you is the smoothness and frequency selectivity real audio and image work usually wants — Haar's sharp rectangular shape shows up as blocky artifacts wherever a signal is smooth. Treat today's <code>dwt</code> as a correct, honestly limited first tool, not a finished wavelet library.</p>
-<p>You can now see *what* is in a signal (Lesson 4), *whether a system stays under control* (Lesson 5), and *when* content occurs (this lesson). None of that has let you act — remove the hum, keep the speech, reject the interference. Every transform so far has been a way of looking. Lesson 7 starts building the tools that reach into a signal and change it.</p>
+<p>You can now see <em>what</em> is in a signal (Lesson 4), <em>whether a system stays under control</em> (Lesson 5), and <em>when</em> content occurs (this lesson). None of that has let you act — remove the hum, keep the speech, reject the interference. Every transform so far has been a way of looking. Lesson 7 starts building the tools that reach into a signal and change it.</p>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="dsp-05-laplace-z-transforms.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Laplace &amp; Z-Transforms</span></a><a class="next" href="dsp-07-analog-digital-filters.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Analog and Digital Filters</span></a></nav>
 </main>
 </div>

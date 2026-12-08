@@ -204,7 +204,7 @@ state = state.<span class="f">update</span>([<span class="n">1</span>], [<span c
 <p><code>predict</code> and <code>update</code> dispatch on the state's own <code>.kind</code>, and within a Kalman state on whether the second argument is a matrix or a function name — so the same two verbs give you the extended filter (<code>state.predict("f", Q, jac = "J")</code>) and the unscented one (<code>method = "ukf"</code>). <code>particle_filter_init</code> starts a particle filter and <code>state.estimate()</code> reads the weighted mean back out.</p>
 <p><strong>Boundary:</strong> there is no control input (<code>B*u</code> in the time update), so every system here is driftless or purely measurement-driven.</p>
 <h2 id="s87">3. Impedance spectroscopy: regularized linear Kramers-Kronig</h2>
-<p>A port of Kallel &amp; Kanoun, *Regularized linear Kramers-Kronig transform for consistency check of noisy impedance spectra with logarithmic frequency distribution*, IWIS 2021.</p>
+<p>A port of Kallel &amp; Kanoun, <em>Regularized linear Kramers-Kronig transform for consistency check of noisy impedance spectra with logarithmic frequency distribution</em>, IWIS 2021.</p>
 <p>Boukamp's Lin-KK test checks whether a measured impedance spectrum <code>Z(f)</code> is causal, linear, stable and finite by fitting a Distribution-of-Relaxation- Times model and inspecting the residual. rLKK adds Tikhonov regularization on the DRT, so the fit tolerates noisy or truncated data without assuming any particular equivalent circuit.</p>
 <div class="example hasout"><pre class="hl"><code>Z = [<span class="n">100</span> - <span class="n">20i</span>, <span class="n">80</span> - <span class="n">45i</span>, <span class="n">50</span> - <span class="n">55i</span>, <span class="n">30</span> - <span class="n">35i</span>, <span class="n">22</span> - <span class="n">12i</span>]   <span class="c"># measured impedance</span>
 freqs = [<span class="n">0.1</span>, <span class="n">1</span>, <span class="n">10</span>, <span class="n">100</span>, <span class="n">1000</span>]                          <span class="c"># Hz</span>
@@ -345,7 +345,7 @@ out = (<span class="n">0</span> <span class="k">to</span> <span class="n">9</spa
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>warning: function `extract` replaces the builtin `extract`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning extract` before it if the override is deliberate
 [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]</pre></div></div>
-<p>Only a function *you* defined can be <code>pmap</code>'d or <code>spawn</code>'d, not a builtin — it has to run inside the worker's own environment.</p>
+<p>Only a function <em>you</em> defined can be <code>pmap</code>'d or <code>spawn</code>'d, not a builtin — it has to run inside the worker's own environment.</p>
 <p>When you genuinely need shared state — a counter, a bounded resource — you opt in:</p>
 <div class="example hasout"><pre class="hl"><code>counter = <span class="f">mutex</span>(<span class="n">0</span>)
 parallel <span class="k">for</span> i <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> <span class="n">100</span>

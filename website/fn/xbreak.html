@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>xbreak — Qu function reference</title>
-<meta name="description" content="xbreak(lo, hi) in the Qu programming language. Reshapes the *main* x-axis's coordinate mapping with a fixed-width &quot;//&quot; jag that squeezes out the skipped…">
+<meta name="description" content="xbreak(lo, hi) in the Qu programming language. Reshapes the main x-axis's coordinate mapping with a fixed-width &quot;//&quot; jag that squeezes out the skipped range…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/xbreak.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="xbreak — Qu function reference">
-<meta property="og:description" content="xbreak(lo, hi) in the Qu programming language. Reshapes the *main* x-axis's coordinate mapping with a fixed-width &quot;//&quot; jag that squeezes out the skipped…">
+<meta property="og:description" content="xbreak(lo, hi) in the Qu programming language. Reshapes the main x-axis's coordinate mapping with a fixed-width &quot;//&quot; jag that squeezes out the skipped range…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/xbreak.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="xbreak — Qu function reference">
-<meta name="twitter:description" content="xbreak(lo, hi) in the Qu programming language. Reshapes the *main* x-axis's coordinate mapping with a fixed-width &quot;//&quot; jag that squeezes out the skipped…">
+<meta name="twitter:description" content="xbreak(lo, hi) in the Qu programming language. Reshapes the main x-axis's coordinate mapping with a fixed-width &quot;//&quot; jag that squeezes out the skipped range…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"xbreak","item":"https://qu.kallelay.com/fn/xbreak.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"xbreak","description":"xbreak(lo, hi) in the Qu programming language. Reshapes the *main* x-axis's coordinate mapping with a fixed-width \"//\" jag that squeezes out the skipped…","url":"https://qu.kallelay.com/fn/xbreak.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"xbreak","description":"xbreak(lo, hi) in the Qu programming language. Reshapes the main x-axis's coordinate mapping with a fixed-width \"//\" jag that squeezes out the skipped range…","url":"https://qu.kallelay.com/fn/xbreak.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>xbreak(lo, hi)</code></pre>
 <p class="fnnote">Input: lo, hi &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Reshapes the *main* x-axis's coordinate mapping with a fixed-width "//" jag that squeezes out the skipped range <code>[lo, hi]</code> (numbers, data units) — linear-scale axes only. Not a sub-panel (unlike <code>zoom_inset</code>).</p>
+<p>Reshapes the <em>main</em> x-axis's coordinate mapping with a fixed-width "//" jag that squeezes out the skipped range <code>[lo, hi]</code> (numbers, data units) — linear-scale axes only. Not a sub-panel (unlike <code>zoom_inset</code>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -263,7 +263,7 @@ $\begin{bmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{bmatrix}$</pre></div><figure class=
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
-<p><code>xbreak(lo, hi)</code>/<code>ybreak(lo, hi)</code> — a sibling of <code>zoom_inset</code>, not the same feature: this reshapes the *main* axis's own coordinate mapping (a fixed-width "//" jag squeezes the skipped <code>(lo, hi)</code> range instead of giving it pixel space proportional to its span), it doesn't add a sub-panel. See <code>plotting::Panel.x_break</code>'s doc comment for the linear-scale- only scope limit.</p>
+<p><code>xbreak(lo, hi)</code>/<code>ybreak(lo, hi)</code> — a sibling of <code>zoom_inset</code>, not the same feature: this reshapes the <em>main</em> axis's own coordinate mapping (a fixed-width "//" jag squeezes the skipped <code>(lo, hi)</code> range instead of giving it pixel space proportional to its span), it doesn't add a sub-panel. See <code>plotting::Panel.x_break</code>'s doc comment for the linear-scale- only scope limit.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>pdf.decrypt — Qu function reference</title>
-<meta name="description" content="pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed (*Added in v0.4.15*), given the user or owner…">
+<meta name="description" content="pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed ( Added in v0.4.15), given the user or owner…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/pdf.decrypt.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="pdf.decrypt — Qu function reference">
-<meta property="og:description" content="pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed (*Added in v0.4.15*), given the user or owner…">
+<meta property="og:description" content="pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed ( Added in v0.4.15), given the user or owner…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/pdf.decrypt.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pdf.decrypt — Qu function reference">
-<meta name="twitter:description" content="pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed (*Added in v0.4.15*), given the user or owner…">
+<meta name="twitter:description" content="pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed ( Added in v0.4.15), given the user or owner…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"pdf.decrypt","item":"https://qu.kallelay.com/fn/pdf.decrypt.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"pdf.decrypt","description":"pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed (*Added in v0.4.15*), given the user or owner…","url":"https://qu.kallelay.com/fn/pdf.decrypt.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"pdf.decrypt","description":"pdf.decrypt(src, password, [out=]) in the Qu programming language. The document with its encryption removed ( Added in v0.4.15), given the user or owner…","url":"https://qu.kallelay.com/fn/pdf.decrypt.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,13 +71,13 @@
 <pre class="fnsig">result = <code>pdf.decrypt(src, password, [out=])</code></pre>
 <p class="fnnote">Input: src, password, out &middot; Output: result</p>
 <h2>What it is</h2>
-<p>The document with its encryption removed (*Added in v0.4.15*), given the user or owner password; reads RC4, AES-128 and AES-256 files. A wrong password is an error, as is a file that is not encrypted. A file that opens without a password and only restricts printing or copying is unlocked whatever <code>password</code> says. <code>pdf.compress</code>, <code>pdf.fill_form</code> and <code>pdf.encrypt</code> refuse such a file until it has been through <code>pdf.decrypt</code>; the other <code>pdf</code> functions read it directly, and what they write from it carries no restrictions. Every other function refuses a file that needs a password and says to decrypt it first.</p>
+<p>The document with its encryption removed (<em>Added in v0.4.15</em>), given the user or owner password; reads RC4, AES-128 and AES-256 files. A wrong password is an error, as is a file that is not encrypted. A file that opens without a password and only restricts printing or copying is unlocked whatever <code>password</code> says. <code>pdf.compress</code>, <code>pdf.fill_form</code> and <code>pdf.encrypt</code> refuse such a file until it has been through <code>pdf.decrypt</code>; the other <code>pdf</code> functions read it directly, and what they write from it carries no restrictions. Every other function refuses a file that needs a password and says to decrypt it first.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = pdf.decrypt(src, password, [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>password</code> <span class="iotype">&mdash;</span><span class="iodesc">The document with its encryption removed (*Added in v0.4.15*), given the user or owner password.</span></div>
+<div class="ioitem"><code>password</code> <span class="iotype">&mdash;</span><span class="iodesc">The document with its encryption removed (<em>Added in v0.4.15</em>), given the user or owner password.</span></div>
 <div class="ioitem"><code>out</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec</span></div>
 </td><td>Returns a <code>Vec</code> of bytes.</td></tr>

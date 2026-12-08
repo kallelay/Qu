@@ -316,9 +316,9 @@ deadline_demo = <span class="n">5</span>
 <line x1="750.99" y1="77.01" x2="776.30" y2="77.01" stroke="#ff0000" stroke-width="2.2"/>
 <text x="783.90" y="80.51" font-size="16.2" text-anchor="start" fill="#222">deadline</text>
 </svg></figure></div>
-<p>Seven blocks finish comfortably under budget; the sixth does not. Nothing about that sixth block's *output* is wrong — it computed the right numbers. It computed them too slowly, which in a real-time system is the only kind of wrong that matters.</p>
+<p>Seven blocks finish comfortably under budget; the sixth does not. Nothing about that sixth block's <em>output</em> is wrong — it computed the right numbers. It computed them too slowly, which in a real-time system is the only kind of wrong that matters.</p>
 <h2 id="s26">In Qu</h2>
-<p>Qu has no interrupt handler and no DMA controller — it is a scripting language, not a real-time OS. What it has, from the concurrency chapter of the standard library, is the closest working analog: <code>timer()</code> for lap-accurate wall-clock measurement, and <code>pmap</code>/<code>spawn</code>/<code>pool</code> for spreading work across threads. That is enough to measure whether a piece of DSP code *would* meet a deadline, even without the hardware that would enforce one.</p>
+<p>Qu has no interrupt handler and no DMA controller — it is a scripting language, not a real-time OS. What it has, from the concurrency chapter of the standard library, is the closest working analog: <code>timer()</code> for lap-accurate wall-clock measurement, and <code>pmap</code>/<code>spawn</code>/<code>pool</code> for spreading work across threads. That is enough to measure whether a piece of DSP code <em>would</em> meet a deadline, even without the hardware that would enforce one.</p>
 <p>The example below filters an 8000 Hz stream through a 9-tap moving-average filter, 64 samples at a time — a 64/8000 = 8 ms deadline per block — and laps a <code>timer()</code> after every block to record how long that block actually took:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">3</span>)
 fs = <span class="n">8000</span>
@@ -357,8 +357,8 @@ misses = <span class="f">length</span>(<span class="f">where</span>(times &gt; d
 <span class="f">legend</span>()
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>deadline per block (s): 0.008
-mean block time (s): 3.12e-06
-max block time (s): 1.17e-05
+mean block time (s): 3.18e-06
+max block time (s): 1.23e-05
 deadline misses: 0 of 40
 · plot: figure 4 (40 points)
 · plot: figure 5 (2 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -424,45 +424,45 @@ deadline misses: 0 of 40
 <line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
 <clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
 <circle cx="104.06" cy="528.84" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0, y=0</title></circle>
-<circle cx="122.67" cy="528.17" r="4.05" fill="none" stroke="#5B7CFA"><title>x=1, y=0.012</title></circle>
-<circle cx="141.28" cy="528.62" r="4.05" fill="none" stroke="#5B7CFA"><title>x=2, y=0.004</title></circle>
-<circle cx="159.88" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=3, y=0.003</title></circle>
-<circle cx="178.49" cy="528.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=4, y=0.003</title></circle>
+<circle cx="122.67" cy="528.14" r="4.05" fill="none" stroke="#5B7CFA"><title>x=1, y=0.012</title></circle>
+<circle cx="141.28" cy="528.64" r="4.05" fill="none" stroke="#5B7CFA"><title>x=2, y=0.004</title></circle>
+<circle cx="159.88" cy="528.64" r="4.05" fill="none" stroke="#5B7CFA"><title>x=3, y=0.004</title></circle>
+<circle cx="178.49" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=4, y=0.003</title></circle>
 <circle cx="197.10" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=5, y=0.003</title></circle>
-<circle cx="215.70" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=6, y=0.003</title></circle>
-<circle cx="234.31" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=7, y=0.003</title></circle>
-<circle cx="252.91" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=8, y=0.003</title></circle>
+<circle cx="215.70" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=6, y=0.003</title></circle>
+<circle cx="234.31" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=7, y=0.003</title></circle>
+<circle cx="252.91" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=8, y=0.003</title></circle>
 <circle cx="271.52" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9, y=0.003</title></circle>
-<circle cx="290.13" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10, y=0.003</title></circle>
+<circle cx="290.13" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10, y=0.003</title></circle>
 <circle cx="308.73" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=11, y=0.003</title></circle>
 <circle cx="327.34" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=12, y=0.003</title></circle>
-<circle cx="345.95" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=13, y=0.003</title></circle>
-<circle cx="364.55" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=14, y=0.003</title></circle>
-<circle cx="383.16" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=15, y=0.003</title></circle>
+<circle cx="345.95" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=13, y=0.003</title></circle>
+<circle cx="364.55" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=14, y=0.003</title></circle>
+<circle cx="383.16" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=15, y=0.003</title></circle>
 <circle cx="401.77" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=16, y=0.003</title></circle>
 <circle cx="420.37" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=17, y=0.003</title></circle>
-<circle cx="438.98" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=18, y=0.003</title></circle>
+<circle cx="438.98" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=18, y=0.003</title></circle>
 <circle cx="457.59" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=19, y=0.003</title></circle>
 <circle cx="476.19" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=20, y=0.003</title></circle>
 <circle cx="494.80" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=21, y=0.003</title></circle>
-<circle cx="513.41" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=22, y=0.003</title></circle>
-<circle cx="532.01" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=23, y=0.003</title></circle>
+<circle cx="513.41" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=22, y=0.003</title></circle>
+<circle cx="532.01" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=23, y=0.003</title></circle>
 <circle cx="550.62" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=24, y=0.003</title></circle>
 <circle cx="569.23" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=25, y=0.003</title></circle>
-<circle cx="587.83" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=26, y=0.003</title></circle>
+<circle cx="587.83" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=26, y=0.003</title></circle>
 <circle cx="606.44" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=27, y=0.003</title></circle>
 <circle cx="625.05" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=28, y=0.003</title></circle>
 <circle cx="643.65" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=29, y=0.003</title></circle>
 <circle cx="662.26" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=30, y=0.003</title></circle>
 <circle cx="680.87" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=31, y=0.003</title></circle>
-<circle cx="699.47" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=32, y=0.003</title></circle>
-<circle cx="718.08" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=33, y=0.003</title></circle>
-<circle cx="736.68" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=34, y=0.003</title></circle>
+<circle cx="699.47" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=32, y=0.003</title></circle>
+<circle cx="718.08" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=33, y=0.003</title></circle>
+<circle cx="736.68" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=34, y=0.003</title></circle>
 <circle cx="755.29" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=35, y=0.003</title></circle>
-<circle cx="773.90" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=36, y=0.003</title></circle>
-<circle cx="792.50" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=37, y=0.003</title></circle>
-<circle cx="811.11" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=38, y=0.003</title></circle>
-<circle cx="829.72" cy="528.69" r="4.05" fill="none" stroke="#5B7CFA"><title>x=39, y=0.003</title></circle>
+<circle cx="773.90" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=36, y=0.003</title></circle>
+<circle cx="792.50" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=37, y=0.003</title></circle>
+<circle cx="811.11" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=38, y=0.003</title></circle>
+<circle cx="829.72" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=39, y=0.003</title></circle>
 <polyline points="104.06,70.90 829.72,70.90" fill="none" stroke="#228833" stroke-width="1.5"/>
 </g>
 <text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Per-block processing time vs. real-time deadline</text>
@@ -566,45 +566,45 @@ seq_time = <span class="f">toc</span>()
 <line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
 <clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
 <circle cx="104.06" cy="528.84" r="4.05" fill="none" stroke="#5B7CFA"><title>x=0, y=0</title></circle>
-<circle cx="122.67" cy="528.19" r="4.05" fill="none" stroke="#5B7CFA"><title>x=1, y=0.011</title></circle>
-<circle cx="141.28" cy="528.63" r="4.05" fill="none" stroke="#5B7CFA"><title>x=2, y=0.004</title></circle>
-<circle cx="159.88" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=3, y=0.003</title></circle>
+<circle cx="122.67" cy="528.11" r="4.05" fill="none" stroke="#5B7CFA"><title>x=1, y=0.013</title></circle>
+<circle cx="141.28" cy="528.62" r="4.05" fill="none" stroke="#5B7CFA"><title>x=2, y=0.004</title></circle>
+<circle cx="159.88" cy="528.62" r="4.05" fill="none" stroke="#5B7CFA"><title>x=3, y=0.004</title></circle>
 <circle cx="178.49" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=4, y=0.003</title></circle>
-<circle cx="197.10" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=5, y=0.003</title></circle>
-<circle cx="215.70" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=6, y=0.003</title></circle>
-<circle cx="234.31" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=7, y=0.003</title></circle>
+<circle cx="197.10" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=5, y=0.003</title></circle>
+<circle cx="215.70" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=6, y=0.003</title></circle>
+<circle cx="234.31" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=7, y=0.003</title></circle>
 <circle cx="252.91" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=8, y=0.003</title></circle>
-<circle cx="271.52" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9, y=0.003</title></circle>
+<circle cx="271.52" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=9, y=0.003</title></circle>
 <circle cx="290.13" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=10, y=0.003</title></circle>
-<circle cx="308.73" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=11, y=0.003</title></circle>
-<circle cx="327.34" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=12, y=0.003</title></circle>
+<circle cx="308.73" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=11, y=0.003</title></circle>
+<circle cx="327.34" cy="528.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=12, y=0.003</title></circle>
 <circle cx="345.95" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=13, y=0.003</title></circle>
 <circle cx="364.55" cy="528.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=14, y=0.003</title></circle>
-<circle cx="383.16" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=15, y=0.003</title></circle>
+<circle cx="383.16" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=15, y=0.003</title></circle>
 <circle cx="401.77" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=16, y=0.003</title></circle>
 <circle cx="420.37" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=17, y=0.003</title></circle>
-<circle cx="438.98" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=18, y=0.003</title></circle>
+<circle cx="438.98" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=18, y=0.003</title></circle>
 <circle cx="457.59" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=19, y=0.003</title></circle>
-<circle cx="476.19" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=20, y=0.003</title></circle>
-<circle cx="494.80" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=21, y=0.003</title></circle>
-<circle cx="513.41" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=22, y=0.003</title></circle>
+<circle cx="476.19" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=20, y=0.003</title></circle>
+<circle cx="494.80" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=21, y=0.003</title></circle>
+<circle cx="513.41" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=22, y=0.003</title></circle>
 <circle cx="532.01" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=23, y=0.003</title></circle>
 <circle cx="550.62" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=24, y=0.003</title></circle>
-<circle cx="569.23" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=25, y=0.003</title></circle>
-<circle cx="587.83" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=26, y=0.003</title></circle>
-<circle cx="606.44" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=27, y=0.003</title></circle>
-<circle cx="625.05" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=28, y=0.003</title></circle>
+<circle cx="569.23" cy="528.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=25, y=0.003</title></circle>
+<circle cx="587.83" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=26, y=0.003</title></circle>
+<circle cx="606.44" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=27, y=0.003</title></circle>
+<circle cx="625.05" cy="528.65" r="4.05" fill="none" stroke="#5B7CFA"><title>x=28, y=0.003</title></circle>
 <circle cx="643.65" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=29, y=0.003</title></circle>
-<circle cx="662.26" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=30, y=0.003</title></circle>
-<circle cx="680.87" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=31, y=0.003</title></circle>
-<circle cx="699.47" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=32, y=0.003</title></circle>
-<circle cx="718.08" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=33, y=0.003</title></circle>
+<circle cx="662.26" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=30, y=0.003</title></circle>
+<circle cx="680.87" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=31, y=0.003</title></circle>
+<circle cx="699.47" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=32, y=0.003</title></circle>
+<circle cx="718.08" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=33, y=0.003</title></circle>
 <circle cx="736.68" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=34, y=0.003</title></circle>
 <circle cx="755.29" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=35, y=0.003</title></circle>
 <circle cx="773.90" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=36, y=0.003</title></circle>
-<circle cx="792.50" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=37, y=0.003</title></circle>
-<circle cx="811.11" cy="528.66" r="4.05" fill="none" stroke="#5B7CFA"><title>x=38, y=0.003</title></circle>
-<circle cx="829.72" cy="528.68" r="4.05" fill="none" stroke="#5B7CFA"><title>x=39, y=0.003</title></circle>
+<circle cx="792.50" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=37, y=0.003</title></circle>
+<circle cx="811.11" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=38, y=0.003</title></circle>
+<circle cx="829.72" cy="528.67" r="4.05" fill="none" stroke="#5B7CFA"><title>x=39, y=0.003</title></circle>
 <polyline points="104.06,70.90 829.72,70.90" fill="none" stroke="#228833" stroke-width="1.5"/>
 </g>
 <text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Per-block processing time vs. real-time deadline</text>
@@ -620,7 +620,7 @@ seq_time = <span class="f">toc</span>()
 sequential wall time (s): 0.000179
 results match: true
 </code></pre>
-<p>The parallel version is *slower* — roughly five times slower, on this run — because dispatching forty tiny jobs onto <code>rayon</code>'s work-stealing pool costs more than the 64-sample RMS calculation each job actually does. This is a real, measured result, not a caveat added for balance: parallelism has a fixed per-job overhead, and a real-time block small enough to make its deadline in the first place is frequently too small to be worth parallelizing at all. It also exposes why a work-stealing pool is the wrong tool for hard real-time regardless of speed: nothing about <code>pmap</code> bounds *worst-case* latency for any one job, which is what a deadline actually demands, only average throughput across many.</p>
+<p>The parallel version is <em>slower</em> — roughly five times slower, on this run — because dispatching forty tiny jobs onto <code>rayon</code>'s work-stealing pool costs more than the 64-sample RMS calculation each job actually does. This is a real, measured result, not a caveat added for balance: parallelism has a fixed per-job overhead, and a real-time block small enough to make its deadline in the first place is frequently too small to be worth parallelizing at all. It also exposes why a work-stealing pool is the wrong tool for hard real-time regardless of speed: nothing about <code>pmap</code> bounds <em>worst-case</em> latency for any one job, which is what a deadline actually demands, only average throughput across many.</p>
 <p>Finally, splitting a filter across block boundaries is not free even when timing is not the concern:</p>
 <div class="example hasout"><pre class="hl"><code>y_whole = <span class="f">conv</span>(sig, h, <span class="a">mode</span>=<span class="s">"same"</span>)
 zoom = <span class="n">60</span> <span class="k">to</span> <span class="n">75</span>
@@ -708,7 +708,7 @@ zoom = <span class="n">60</span> <span class="k">to</span> <span class="n">75</s
 <pre><code>max diff at boundary window: 0.4507
 </code></pre>
 <p>Filtering block 0 and block 1 independently throws away the samples each one would have needed from its neighbor, and the seam at sample 64 shows it: a real, measurable discrepancy against filtering the same signal whole. (Production systems fix this with overlap-add or overlap-save, already covered in Lesson 8 — the point here is that block processing reopens a problem the filter-design lessons had already closed, the moment the block boundary is real rather than theoretical.)</p>
-<p>None of this — a comfortable timing margin, a pool that does not help, a seam that is fixable — says anything about whether the *scheduler* underneath ever guarantees a worst case. <code>rayon</code>'s pool gives none: no priority, no bounded latency, no promise that this measurement replays identically under load. A real embedded system replaces it with a real-time OS or a bare interrupt handler for exactly that reason. Lesson 24 assumes that guarantee already holds and builds on top of it: a radar return that must be timestamped precisely, a biomedical measurement taken on a fixed cadence, and a control loop that only stays stable if its correction arrives on schedule, every time.</p>
+<p>None of this — a comfortable timing margin, a pool that does not help, a seam that is fixable — says anything about whether the <em>scheduler</em> underneath ever guarantees a worst case. <code>rayon</code>'s pool gives none: no priority, no bounded latency, no promise that this measurement replays identically under load. A real embedded system replaces it with a real-time OS or a bare interrupt handler for exactly that reason. Lesson 24 assumes that guarantee already holds and builds on top of it: a radar return that must be timestamped precisely, a biomedical measurement taken on a fixed cadence, and a control loop that only stays stable if its correction arrives on schedule, every time.</p>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="dsp-22-dsp-hardware-fixed-point.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">DSP Hardware and Fixed Point</span></a><a class="next" href="dsp-24-radar-biomedical-control.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Radar, Biomedical, and Control</span></a></nav>
 </main>
 </div>

@@ -58,3 +58,7 @@ done
 
 rm -rf "$TMP" 2>/dev/null || true
 echo "published $(ls website/fn/*.html | wc -l) pages"
+
+# The Refs page lists the same builtins; a release that rebuilt the function
+# pages but not this one left it stale (found 2026-12-08).
+"$QU" run tools/gen_refs.qu

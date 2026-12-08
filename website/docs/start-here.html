@@ -143,7 +143,7 @@
 <p>This page assumes you have never programmed. If you have, skip to <a href="from-zero.html">From Zero</a>, which moves faster.</p>
 <p>You will need about twenty minutes. By the end you will have measured something and drawn a graph of it.</p>
 <h2 id="s0">Why do this at all</h2>
-<p>You probably already do this work in a spreadsheet, and spreadsheets are good. They stop being good at a particular point: when you have forty files instead of one, when you need the same twelve steps done to each, or when someone asks six months later *exactly* what you did and the answer is buried in a cell you cannot find.</p>
+<p>You probably already do this work in a spreadsheet, and spreadsheets are good. They stop being good at a particular point: when you have forty files instead of one, when you need the same twelve steps done to each, or when someone asks six months later <em>exactly</em> what you did and the answer is buried in a cell you cannot find.</p>
 <p>A program is a written-down recipe. It says what to do, in order, in a file you can read, keep, send to someone, and run again next year on new data and get the same answer. That is the whole idea.</p>
 <h2 id="s36">Opening the door</h2>
 <p>Install Qu (see the downloads page), then open a terminal and type:</p>
@@ -201,7 +201,7 @@ total_samples = sample_rate * duration
 <span class="f">print</span>(<span class="s">"clean {rms(signal):.3f}, noisy {rms(noisy):.3f}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>clean 0.707, noisy 0.768</pre></div></div>
-<p><code>randn</code> makes random numbers. <code>seed = 1</code> means *the same* random numbers every time you run it — which sounds like it defeats the point, and is exactly right: you want your results to be reproducible. <code>rms</code> is the root-mean-square, a standard measure of how big a wobbling signal is.</p>
+<p><code>randn</code> makes random numbers. <code>seed = 1</code> means <em>the same</em> random numbers every time you run it — which sounds like it defeats the point, and is exactly right: you want your results to be reproducible. <code>rms</code> is the root-mean-square, a standard measure of how big a wobbling signal is.</p>
 <p>Now draw it:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">plot</span>(t, noisy, <span class="a">color</span> = <span class="s">"#b0b0b0"</span>)
 <span class="f">plot</span>(t, signal, <span class="a">color</span> = <span class="s">"#0072BD"</span>)

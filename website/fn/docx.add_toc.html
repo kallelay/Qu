@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>docx.add_toc(doc, [levels=3], [at=], [title=])</code></pre>
 <p class="fnnote">Input: doc, levels, at, title &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Inserts a table-of-contents field for heading levels 1 to <code>levels</code>, before body paragraph <code>at</code> (or at the end), optionally under a <code>title</code> paragraph. Qu does not lay out pages, so it does not invent entries: the field is marked dirty and the document asks Word to update fields on open. LibreOffice does not rebuild a TOC when it opens a <code>.docx</code> (so neither does <code>docx.to_pdf</code>): until someone updates it (Tools &gt; Update &gt; Update All), it shows a line saying so. *Added in v0.4.5*</p>
+<p>Inserts a table-of-contents field for heading levels 1 to <code>levels</code>, before body paragraph <code>at</code> (or at the end), optionally under a <code>title</code> paragraph. Qu does not lay out pages, so it does not invent entries: the field is marked dirty and the document asks Word to update fields on open. LibreOffice does not rebuild a TOC when it opens a <code>.docx</code> (so neither does <code>docx.to_pdf</code>): until someone updates it (Tools &gt; Update &gt; Update All), it shows a line saying so. <em>Added in v0.4.5</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -80,7 +80,7 @@
 <div class="ioitem"><code>levels</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">Inserts a table-of-contents field for heading levels 1 to <code>levels</code>, before body paragraph <code>at</code> (or at the end), optionally under a <code>title</code> paragraph.</span></div>
 <div class="ioitem"><code>at</code> <span class="iotype">optional</span><span class="iodesc">as for <code>levels</code> above</span></div>
 <div class="ioitem"><code>title</code> <span class="iotype">optional</span><span class="iodesc">as for <code>levels</code> above</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Qu does not lay out pages, so it does not invent entries: the field is marked dirty and the document asks Word to update fields on open. LibreOffice does not rebuild a TOC when it opens a <code>.docx</code> (so neither does <code>docx.to_pdf</code>): until someone updates it (Tools &gt; Update &gt; Update All), it shows a line saying so. *Added in v0.4.5*.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Qu does not lay out pages, so it does not invent entries: the field is marked dirty and the document asks Word to update fields on open. LibreOffice does not rebuild a TOC when it opens a <code>.docx</code> (so neither does <code>docx.to_pdf</code>): until someone updates it (Tools &gt; Update &gt; Update All), it shows a line saying so. <em>Added in v0.4.5</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>

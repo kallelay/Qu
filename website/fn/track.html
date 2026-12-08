@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>param(v)</code> / <code>track(v)</code></pre>
 <p class="fnnote">Input: v &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Wraps a plain number, vector, or matrix <code>v</code> as a fresh, differentiable Tensor — a new leaf node on the autodiff tape with no inputs of its own, so <code>grad</code> treats it as something to differentiate *with respect to* rather than something computed. <code>param</code> and <code>track</code> do exactly the same thing; the two names exist so a program can say which values are trainable weights (<code>param</code>) versus intermediate values you also want a gradient through (<code>track</code>) — a note to the reader, not a mechanical difference.</p>
+<p>Wraps a plain number, vector, or matrix <code>v</code> as a fresh, differentiable Tensor — a new leaf node on the autodiff tape with no inputs of its own, so <code>grad</code> treats it as something to differentiate <em>with respect to</em> rather than something computed. <code>param</code> and <code>track</code> do exactly the same thing; the two names exist so a program can say which values are trainable weights (<code>param</code>) versus intermediate values you also want a gradient through (<code>track</code>) — a note to the reader, not a mechanical difference.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">

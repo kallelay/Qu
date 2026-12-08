@@ -377,6 +377,8 @@ function para_html(text, q)
     return "<p>" + inline(text) + "</p>\n"
 end function
 
+import "lib/text.qu"
+
 function inline(s)
     out = ""
     parts = split(esc(s), BT)
@@ -396,7 +398,7 @@ function inline(s)
                     end if
                 end for
             end if
-            out = out + seg
+            out = out + md_marks(seg)
         end if
     end for
     # [text](target) -- and a .md target becomes its rendered .html page.
@@ -418,7 +420,7 @@ function inline(s)
         end for
         out = built
     end if
-    return out
+    return md_notes(out)
 end function
 
 # Markdown -> HTML for the subset the documentation actually uses.

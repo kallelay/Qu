@@ -143,11 +143,11 @@
 <p>The sampling theorem says: to recover a signal with no ambiguity, sample at twice its highest frequency, no less. That bound is airtight under one assumption it is easy to forget is being made — that nothing beyond the signal's bandwidth is known in advance.</p>
 <p>Compressed sensing adds a second assumption and the bound changes completely. Suppose a signal of length \(n\) is <strong>sparse</strong> in some basis: almost all its coefficients are exactly zero, and only \(k \ll n\) are not. A spectrum that is a handful of tones among thousands of frequency bins is sparse in the Fourier basis; a natural image is sparse in a wavelet basis, which is the actual mechanism a JPEG-family codec exploits.</p>
 <p>In symbols, take \(m\) linear measurements of an \(n\)-vector \(x\):</p>
-<p>\[ y = Ax, \qquad A \in \mathbb{R}^{m \times n},\ m \ll n,\ \|x\|_0 = k \]</p>
+<p>\[ y = Ax, \qquad A \in \mathbb{R}^{m \times n},\ m \ll n,\ |x|_0 = k \]</p>
 <p>An ordinary \(m \times n\) system with \(m &lt; n\) has infinitely many solutions and reveals nothing. Add the sparsity constraint, and under a condition on \(A\) called the restricted isometry property — that for every \(k\)-sparse vector \(v\),</p>
-<p>\[ (1 - \delta_k)\,\|v\|_2^2 \le \|Av\|_2^2 \le (1 + \delta_k)\,\|v\|_2^2 \]</p>
+<p>\[ (1 - \delta_k)\,|v|_2^2 \le |Av|_2^2 \le (1 + \delta_k)\,|v|_2^2 \]</p>
 <p>holds with \(\delta_k\) small — there is exactly one sparse \(x\) consistent with \(y\), recoverable in principle by</p>
-<p>\[ \hat{x} = \arg\min_{x} \|x\|_1 \quad \text{subject to} \quad y = Ax, \]</p>
+<p>\[ \hat{x} = \arg\min_{x} |x|_1 \quad \text{subject to} \quad y = Ax, \]</p>
 <p>or, more cheaply, by a greedy method that builds up the support one column at a time. Recovery needs not "twice the bandwidth" but roughly \(m \sim k \log(n/k)\) measurements — a number that can be far smaller than \(n\) itself. Emmanuel Candès, Justin Romberg and Terence Tao, and independently David Donoho, published the founding results within months of each other in 2006; Nyquist's bound is from 1928.</p>
 <p>What makes a vector a candidate for this at all is how fast its sorted coefficients decay — a genuinely sparse or compressible signal collapses to near-zero after a handful of terms, where unstructured noise does not:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">3</span>)
@@ -671,7 +671,7 @@ true support:   (18, 63, 122, 201, 267)
 recovery error: 0
 </code></pre>
 <p>Zero, not approximately zero. <code>cs_recover(..., method = "omp")</code> — orthogonal matching pursuit — adds one column of <code>A</code> to its working support per iteration, the one most correlated with whatever of <code>y</code> is not yet explained, then re-solves an ordinary least-squares problem on exactly those columns once it has found all five. With the true support in hand, that solve is exact to floating point. The 90-row sensing matrix never knew where the five nonzero bins were. It did not need to.</p>
-<p>Before trusting a result this clean, <code>coherence(A)</code> measures the worst-case similarity between any two columns of <code>A</code> (small is good), and <code>cs_guarantee(A)</code> turns that into a sparsity bound the theory can actually *prove* recoverable:</p>
+<p>Before trusting a result this clean, <code>coherence(A)</code> measures the worst-case similarity between any two columns of <code>A</code> (small is good), and <code>cs_guarantee(A)</code> turns that into a sparsity bound the theory can actually <em>prove</em> recoverable:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"coherence {round(coherence(A), 3)}, provable sparsity {cs_guarantee(A)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>coherence 0.439, provable sparsity 1</pre></div></div>
@@ -793,7 +793,7 @@ m=10: recovery error 0.387586
 m=8: recovery error 0.437739
 </code></pre>
 <p>The textbook rule of thumb is \(m \approx 4k = 20\) measurements. The curve is not perfectly monotonic — <code>m=20</code> lands slightly better than <code>m=30</code>, sampling jitter this close to the transition, not a contradiction — but the shape is unmistakable: exact recovery through <code>m=60</code>, then a real collapse, not a graceful fade, well before <code>m</code> reaches the sparsity count itself. The rule of thumb is a starting point for "try it and check," not a guarantee; the coherence bound is the only number here that comes with one attached, and it was the more pessimistic of the two by a wide margin.</p>
-<p>Nothing about <code>cs_recover</code> reconstructed a *generic* 300-number vector from 90 measurements — that is impossible, and no algorithm changes the linear algebra of an underdetermined system. What made it possible was the sparsity assumption, checked after the fact by the recovered residual and never smuggled in as a free lunch. That trade — structure for sample count — is also the trade a classifier makes: rather than reconstructing every sample of a signal faithfully, it bets that a few well-chosen numbers extracted from it already carry everything a decision needs. Lesson 21 takes that bet and measures whether it pays off.</p>
+<p>Nothing about <code>cs_recover</code> reconstructed a <em>generic</em> 300-number vector from 90 measurements — that is impossible, and no algorithm changes the linear algebra of an underdetermined system. What made it possible was the sparsity assumption, checked after the fact by the recovered residual and never smuggled in as a free lunch. That trade — structure for sample count — is also the trade a classifier makes: rather than reconstructing every sample of a signal faithfully, it bets that a few well-chosen numbers extracted from it already carry everything a decision needs. Lesson 21 takes that bet and measures whether it pays off.</p>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="dsp-19-multirate-filter-banks.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Multirate DSP and Filter Banks</span></a><a class="next" href="dsp-21-ml-for-signals.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Machine Learning for Signals</span></a></nav>
 </main>
 </div>

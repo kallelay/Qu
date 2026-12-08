@@ -278,7 +278,7 @@ monthly_profile: 12 bins, values = [0.258528, 0.701187, 0.950701, 0.941434, 0.71
 </div>
 </div>
 <h2>How it works</h2>
-<p>selection: <code>where(cond)</code> -&gt; indices where the mask is true. <code>find(collection, fnName)</code> — predicate search (§ collections, 2026-08-24), a *different* 2-argument form distinguished by arity (a mask and a (collection, function-name) pair can't be confused): returns the first element for which <code>fnName</code> is truthy, via <code>find_predicate</code>. <code>where</code> keeps its original 1-argument-only meaning — <code>where(xs, "fn")</code> is a clear error rather than silently reinterpreted, since <code>where</code> never meant "search a collection".</p>
+<p>selection: <code>where(cond)</code> -&gt; indices where the mask is true. <code>find(collection, fnName)</code> — predicate search (§ collections, 2026-08-24), a <em>different</em> 2-argument form distinguished by arity (a mask and a (collection, function-name) pair can't be confused): returns the first element for which <code>fnName</code> is truthy, via <code>find_predicate</code>. <code>where</code> keeps its original 1-argument-only meaning — <code>where(xs, "fn")</code> is a clear error rather than silently reinterpreted, since <code>where</code> never meant "search a collection".</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

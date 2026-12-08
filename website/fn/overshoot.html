@@ -81,7 +81,7 @@
 <div class="ioitem"><code>initial_level</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>settle_level</code> above</span></div>
 <div class="ioitem"><code>settle_frac</code> <span class="iotype">number, optional (default <code>0.1</code>)</span><span class="iodesc">as for <code>settle_level</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
-</td><td>Returns a single number, a <strong>percent</strong> of the step's own size <code>abs(final - initial)</code>: <code>overshoot</code> is how far the response travels *past its settled value* in the direction the step was going, <code>undershoot</code> how far it backs up *past where it started* (the pre-shoot), which is MATLAB <code>stepinfo</code>'s convention. Both clamp at zero. A falling step works the same way with min and max exchanged. Errors when the record contains no step to be a percentage of.</td></tr>
+</td><td>Returns a single number, a <strong>percent</strong> of the step's own size <code>abs(final - initial)</code>: <code>overshoot</code> is how far the response travels <em>past its settled value</em> in the direction the step was going, <code>undershoot</code> how far it backs up <em>past where it started</em> (the pre-shoot), which is MATLAB <code>stepinfo</code>'s convention. Both clamp at zero. A falling step works the same way with min and max exchanged. Errors when the record contains no step to be a percentage of.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/signal-processing.html">Signal processing</a> chapter is where one belongs.</p>

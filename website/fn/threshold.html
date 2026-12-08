@@ -140,7 +140,7 @@ mask = <span class="f">threshold</span>(img, <span class="n">128</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[F, T, T, F]
 true</pre></div></div>
-<p><code>multithreshold</code> branches on <code>x</code>'s type the same way, but the results differ more: its <code>Image</code> case returns a posterized *image* (evenly-spaced gray bands), while its <code>Signal</code>/plain-numeric case returns a raw 0-based *band index* rather than anything image-shaped.</p>
+<p><code>multithreshold</code> branches on <code>x</code>'s type the same way, but the results differ more: its <code>Image</code> case returns a posterized <em>image</em> (evenly-spaced gray bands), while its <code>Signal</code>/plain-numeric case returns a raw 0-based <em>band index</em> rather than anything image-shaped.</p>
 
 </div>
 </div>

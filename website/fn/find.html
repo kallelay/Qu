@@ -105,11 +105,11 @@ xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</spa
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = find(collection, fnName)</code></td><td><div class="ioitem"><code>collection</code> <span class="iotype">Str</span><span class="iodesc"><code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate) — returns the *first element* of <code>collection</code> for which that predicate is truthy, not an index.</span></div>
+<tr><td class="iocode"><code>result = find(collection, fnName)</code></td><td><div class="ioitem"><code>collection</code> <span class="iotype">Str</span><span class="iodesc"><code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate) — returns the first element of <code>collection</code> for which that predicate is truthy, not an index.</span></div>
 <div class="ioitem"><code>fnName</code> <span class="iotype">Str</span><span class="iodesc">Two arguments: <code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate function).</span></div>
 </td><td><div class="ioitem"><code>collection</code> <span class="iotype">&mdash;</span><span class="iodesc">any indexable/iterable value</span></div>
 <div class="ioitem"><code>fnName</code> <span class="iotype">Str</span><span class="iodesc">a <code>Str</code> naming an already-defined one-argument predicate</span></div>
-</td><td><code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate) — returns the *first element* of <code>collection</code> for which that predicate is truthy, not an index.</td></tr>
+</td><td><code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate) — returns the first element of <code>collection</code> for which that predicate is truthy, not an index.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -131,7 +131,7 @@ xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</spa
 </div>
 </div>
 <h2>How it works</h2>
-<p>selection: <code>where(cond)</code> -&gt; indices where the mask is true. <code>find(collection, fnName)</code> — predicate search (§ collections, 2026-08-24), a *different* 2-argument form distinguished by arity (a mask and a (collection, function-name) pair can't be confused): returns the first element for which <code>fnName</code> is truthy, via <code>find_predicate</code>. <code>where</code> keeps its original 1-argument-only meaning — <code>where(xs, "fn")</code> is a clear error rather than silently reinterpreted, since <code>where</code> never meant "search a collection".</p>
+<p>selection: <code>where(cond)</code> -&gt; indices where the mask is true. <code>find(collection, fnName)</code> — predicate search (§ collections, 2026-08-24), a <em>different</em> 2-argument form distinguished by arity (a mask and a (collection, function-name) pair can't be confused): returns the first element for which <code>fnName</code> is truthy, via <code>find_predicate</code>. <code>where</code> keeps its original 1-argument-only meaning — <code>where(xs, "fn")</code> is a clear error rather than silently reinterpreted, since <code>where</code> never meant "search a collection".</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

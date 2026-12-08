@@ -80,7 +80,7 @@
 <div class="ioitem"><code>out_dim</code> <span class="iotype">string</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>activation</code> <span class="iotype">string, optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
-</td><td>Returns a layer-spec Record with no weights yet — <code>sequential</code> does the actual initialization. Piping several calls together (<code>dense_layer(2, 8, activation = "relu") |&gt; dense_layer(8, 1)</code>) accumulates them into a single list, ready for <code>sequential</code>. With <code>sequential(..., input=)</code>, <code>dense_layer(out_dim)</code> infers the input size. *(Added in v0.4.28)*</td></tr>
+</td><td>Returns a layer-spec Record with no weights yet — <code>sequential</code> does the actual initialization. Piping several calls together (<code>dense_layer(2, 8, activation = "relu") |&gt; dense_layer(8, 1)</code>) accumulates them into a single list, ready for <code>sequential</code>. With <code>sequential(..., input=)</code>, <code>dense_layer(out_dim)</code> infers the input size. <em>(Added in v0.4.28)</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>

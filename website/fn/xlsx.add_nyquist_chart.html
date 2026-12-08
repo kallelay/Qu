@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>xlsx.add_nyquist_chart(wb, sheet, re, im, [negate=true], [helper=], [name=], [color=], [title=], [x_title="Z' / Ω"], [y_title="-Z'' / Ω"], [at=], [width=150], [height=110], [lines=false], [markers=], [legend=])</code></pre>
 <p class="fnnote">Input: wb, sheet, re, im, negate, helper, name, color, title, x_title, y_title, at, width, height, lines, markers, legend &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>A Nyquist plot for impedance spectroscopy: Z' (range <code>re</code>) along x, -Z'' up, the axes on the SAME scale with square gridlines, so a semicircle stays round. With <code>negate=true</code> (Z'' stored with its sign, negative for a capacitive arc) a helper column of <code>=-Z''</code> formulas is written -- in column <code>helper=</code> (a letter), default the first free column right of the used range, with a <code>-&lt;header&gt;</code> label above it when there is a header row -- and its range is returned, e.g. <code>"D2:D40"</code>; with <code>negate=false</code> <code>im</code> is plotted as it is, no cell changes, and <code>none</code> is returned. The axis limits follow the data at save time. *Added in v0.4.5*</p>
+<p>A Nyquist plot for impedance spectroscopy: Z' (range <code>re</code>) along x, -Z'' up, the axes on the SAME scale with square gridlines, so a semicircle stays round. With <code>negate=true</code> (Z'' stored with its sign, negative for a capacitive arc) a helper column of <code>=-Z''</code> formulas is written -- in column <code>helper=</code> (a letter), default the first free column right of the used range, with a <code>-&lt;header&gt;</code> label above it when there is a header row -- and its range is returned, e.g. <code>"D2:D40"</code>; with <code>negate=false</code> <code>im</code> is plotted as it is, no cell changes, and <code>none</code> is returned. The axis limits follow the data at save time. <em>Added in v0.4.5</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -93,7 +93,7 @@
 <div class="ioitem"><code>lines</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>markers</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>legend</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>*Added in v0.4.5*.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td><em>Added in v0.4.5</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = h5read(path, dataset)</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>dataset</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number, vector, matrix, string, or scalar</span></div>
-</td><td>Returns a number, vector or matrix (integers and floats become numbers; HDF5 stores row-major, so a 2-d dataset keeps its shape), a string for a scalar string dataset, or a list of strings for a 1-d one. Contiguous, compact and chunked storage with the deflate, shuffle and fletcher32 filters are supported. Anything else -- compound, array or reference types, other filters (szip, LZF, Blosc, ...), dense link storage, external links -- is an error that names it; datasets over 2^27 elements are refused. *Added in v0.4.7*</td></tr>
+</td><td>Returns a number, vector or matrix (integers and floats become numbers; HDF5 stores row-major, so a 2-d dataset keeps its shape), a string for a scalar string dataset, or a list of strings for a 1-d one. Contiguous, compact and chunked storage with the deflate, shuffle and fletcher32 filters are supported. Anything else -- compound, array or reference types, other filters (szip, LZF, Blosc, ...), dense link storage, external links -- is an error that names it; datasets over 2^27 elements are refused. <em>Added in v0.4.7</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

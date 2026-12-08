@@ -91,7 +91,7 @@ p = <span class="f">gpu_probe_info</span>()
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 <h2>How it works</h2>
-<p><code>device_used()</code> -- whether this run has actually dispatched anything to the GPU, and how many times. Distinct from <code>sysinfo().gpu</code>, which says a GPU *exists*. Qu dispatches to it only above a measured crossover, so a machine with a GPU can easily complete a whole script on the CPU -- and reporting "GPU: RTX 4070" next to a timing that never touched it is exactly the misleading claim this exists to prevent.</p>
+<p><code>device_used()</code> -- whether this run has actually dispatched anything to the GPU, and how many times. Distinct from <code>sysinfo().gpu</code>, which says a GPU <em>exists</em>. Qu dispatches to it only above a measured crossover, so a machine with a GPU can easily complete a whole script on the CPU -- and reporting "GPU: RTX 4070" next to a timing that never touched it is exactly the misleading claim this exists to prevent.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

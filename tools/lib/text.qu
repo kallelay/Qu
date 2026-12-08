@@ -355,3 +355,20 @@ function desc_column(header)
     end if
     return 2
 end function
+
+# The two marks table cells use besides code and bold: a `<br>` line break
+# and *italic* (the "Added in v..." notes). Call it on already-escaped text
+# that is OUTSIDE code spans. The asterisks must hug the words, so a
+# product such as `n * m` is left alone.
+function md_marks(html)
+    html = replace(html, "&lt;br&gt;", "<br>")
+    html = replace(html, "&lt;br/&gt;", "<br>")
+    return regex_replace(html, "(^|[\s(\[>—])\*([^\s*](?:[^*<]*[^\s*<])?)\*($|[\s).,;:\]!?<])", "$1<em>$2</em>$3")
+end function
+
+# Run on the assembled HTML: a "*Added in v..*" note that contains a code
+# span, and a ` <br> ` written inside one signature span.
+function md_notes(html)
+    html = replace(html, " &lt;br&gt; ", "</code><br><code>")
+    return regex_replace(html, "\*((?:added|Added|Changed|Fixed) in v(?:[^*<]|</?code>)*)\*", "<em>$1</em>")
+end function

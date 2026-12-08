@@ -139,9 +139,9 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Reference</span></nav>
 <h1>Agent Guide</h1>
 <nav class="onthispage"><a href="#s0">First: is the binary you are about to trust current?</a><a href="#s70">Quick arithmetic</a><a href="#s105">Reading files</a><a href="#s138">Text</a><a href="#s162">Collections</a><a href="#s193">Timing</a><a href="#s219">Finding your way without leaving Qu</a><a href="#s274">When you get the arguments wrong</a><a href="#s326">A worked example</a><a href="#s362">Traps</a><a href="#s387">When you edit this file</a></nav>
-<p>Qu is the language for tooling in this repository — parsing a file, summarising a CSV, checking an assumption, doing arithmetic you would otherwise do in your head. Python is reserved for what it is uniquely for here: running the *other* side of a cross-language comparison.</p>
+<p>Qu is the language for tooling in this repository — parsing a file, summarising a CSV, checking an assumption, doing arithmetic you would otherwise do in your head. Python is reserved for what it is uniquely for here: running the <em>other</em> side of a cross-language comparison.</p>
 <p>That rule erodes for one reason. Reaching for Python is a reflex, and the reflex wins whenever "how do I do this in Qu?" takes longer to answer than just writing the Python. So this guide is organised around the tasks people reach for Python for, not around the language's features.</p>
-<p><strong>Every example here was run before it was written</strong>, from <code>docs/guide_probe.qu</code>, which contains them all in one file. If you change an example, run it. The rule exists because the failure mode in this document is not a broken example — it is a *plausible* one.</p>
+<p><strong>Every example here was run before it was written</strong>, from <code>docs/guide_probe.qu</code>, which contains them all in one file. If you change an example, run it. The rule exists because the failure mode in this document is not a broken example — it is a <em>plausible</em> one.</p>
 <hr>
 <h2 id="s0">First: is the binary you are about to trust current?</h2>
 <p>Stale artefacts are the most productive source of wrong conclusions in this project — a stale binary and a stale source tree both answer every question fluently and never mention being stale. <strong>Timestamps do not tell you.</strong> Ask the binary something only a current one answers:</p>
@@ -316,7 +316,7 @@ dt = <span class="f">toc</span>()          <span class="c"># a number, in second
 <p>Everything below produces a <strong>wrong answer or a confusing error</strong>, not an obvious failure. They are here because they cost real time.</p>
 <p><strong>The dangerous failure is not the one that returns nothing — it is the one that returns something believable.</strong> Read that twice before writing a smoke test.</p>
 <h3>A variable named <code>where</code> cannot be subscripted</h3>
-<p><code>where</code> is a builtin, and assigning to it is accepted. The variable is <strong>fine</strong> — it is the *indexing* that breaks, because <code>where[...]</code> reads as the masking builtin rather than as an index into your value:</p>
+<p><code>where</code> is a builtin, and assigning to it is accepted. The variable is <strong>fine</strong> — it is the <em>indexing</em> that breaks, because <code>where[...]</code> reads as the masking builtin rather than as an index into your value:</p>
 <div class="example hasout"><pre class="hl"><code>where = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>]
 <span class="f">print</span>(<span class="f">len</span>(where))        <span class="c"># 3       &lt;- the list is intact</span>
 <span class="f">print</span>(where[<span class="n">0</span>])          <span class="c"># []      &lt;- no error, no warning</span>
@@ -352,7 +352,7 @@ true</pre></div></div>
 <p><code>render_math_svg</code> splits text into runs wherever styling changes, so the input string does not appear contiguously in the output. A test asserting that it does <strong>fails against correct output</strong> — the renderer is right and the assertion is wrong, which is the expensive direction.</p>
 <p>Assert on a property that survives the split — the script font-size, say — rather than on the input string appearing in the result.</p>
 <h3><code>%</code>, <code>$</code> and <code>!</code> against a name are type suffixes</h3>
-<p>*Added in v0.4.29.* <code>x%</code> is <code>x</code> as a whole number, <code>x$</code> as text, <code>x!</code> as a decimal number. <code>x% = 3.7</code> stores 4 and fixes the type, so a later <code>x = 2.5</code> is an error. They are not remainder or factorial: write <code>a mod b</code> and <code>factorial(n)</code>. Write <code>a! = 1</code> with the space; <code>a!=1</code> means not-equal.</p>
+<p><em>Added in v0.4.29.</em> <code>x%</code> is <code>x</code> as a whole number, <code>x$</code> as text, <code>x!</code> as a decimal number. <code>x% = 3.7</code> stores 4 and fixes the type, so a later <code>x = 2.5</code> is an error. They are not remainder or factorial: write <code>a mod b</code> and <code>factorial(n)</code>. Write <code>a! = 1</code> with the space; <code>a!=1</code> means not-equal.</p>
 <h3><code>step</code> is a keyword and fails loudly</h3>
 <p>Not a silent trap — filed here so it is not confused with one:</p>
 <pre><code>step = [10, 20, 30]
@@ -366,7 +366,7 @@ true</pre></div></div>
 </div>
 <p>Same for <code>and</code>, <code>or</code>, <code>not</code>, <code>in</code>, <code>to</code>, <code>step</code>, <code>by</code>.</p>
 <h3>Define functions before you use them</h3>
-<p>A function defined *below* its first use is not found:</p>
+<p>A function defined <em>below</em> its first use is not found:</p>
 <pre><code>where: no user function named `is_even`
 </code></pre>
 <p>Hoist definitions to the top of a probe script. This bites specifically when you add a helper while debugging and append it at the bottom.</p>
@@ -377,7 +377,7 @@ true</pre></div></div>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>the 42 of values</pre></div></div>
 <p>That is the form that bites, because the words most likely to appear in a sentence — <code>set</code>, <code>value</code>, <code>n</code>, <code>x</code> — are also the names most likely to be live variables.</p>
-<p>If the name does *not* exist you get a <strong>runtime</strong> error, not a parse error:</p>
+<p>If the name does <em>not</em> exist you get a <strong>runtime</strong> error, not a parse error:</p>
 <div class="example norun"><pre class="hl"><code><span class="f">print</span>(<span class="s">"literal {braces} here"</span>)
 <span class="c"># qu: runtime error: `braces` is not defined</span>
 </code></pre>
@@ -676,8 +676,8 @@ show plot   <span class="c"># a second, separate figure -- NOT the first plot pl
 <h2 id="s387">When you edit this file</h2>
 <p>Two rules, both learned by nearly getting them wrong:</p>
 <p>1. <strong>Run every example, before and after.</strong> An earlier draft of the shadowing entry said <code>where</code> was a reserved keyword — which is what the failure looks like. Running it showed <code>where = 1</code> is fine and the real mechanism is builtin shadowing with silent empty results: different, and worse. A guide whose purpose is stopping confidently-wrong probes cannot itself be confidently wrong.</p>
-<p>2. <strong>A correct example can conceal a trap by being correct.</strong> The nested-literal entry used <code>as matrix</code> — correct, and therefore it never showed the form *without* it, which is the one that bites. Look for places your examples do the right thing in a way that never demonstrates the adjacent wrong thing.</p>
-<p>3. <strong>Testing the mechanism is not testing the claim.</strong> The sharpest example is this file's own history. An earlier draft said <code>where</code> was a reserved keyword; that was tested, found wrong, and corrected to builtin shadowing — good work. The corrected *mechanism* was then applied to four more builtin names without testing any of them. Three of the four are innocent, and the fourth (<code>step</code>) is a keyword, which is what the original discarded instinct had said. A later edit repeated the same move: it copied the list of five forward on the strength of having verified one.</p>
+<p>2. <strong>A correct example can conceal a trap by being correct.</strong> The nested-literal entry used <code>as matrix</code> — correct, and therefore it never showed the form <em>without</em> it, which is the one that bites. Look for places your examples do the right thing in a way that never demonstrates the adjacent wrong thing.</p>
+<p>3. <strong>Testing the mechanism is not testing the claim.</strong> The sharpest example is this file's own history. An earlier draft said <code>where</code> was a reserved keyword; that was tested, found wrong, and corrected to builtin shadowing — good work. The corrected <em>mechanism</em> was then applied to four more builtin names without testing any of them. Three of the four are innocent, and the fourth (<code>step</code>) is a keyword, which is what the original discarded instinct had said. A later edit repeated the same move: it copied the list of five forward on the strength of having verified one.</p>
 <p>Getting the mechanism right does not license generalising past the evidence. Run each name.</p>
 <p>4. <strong>And the mirror: disproving a claim is not disproving the mechanism behind it.</strong> The <code>where</code> entry went the other way too. Someone proposed that <code>help</code> answers for command verbs but not for real builtins — a correct model. Their example was wrong (<code>tic</code> is in the stub class, not the command-verb class), and when the example fell, the model was discarded with it and rewritten as "help is uniformly useless". It is not: <code>help("hold")</code> returns a real description.</p>
 <p>That mattered practically. "Uniformly useless" tells whoever fixes it they are starting from zero; "works for one class, not the other" tells them to extend a path that already exists. Different job, different size. When an example fails, check whether it took the rule down with it or only itself.</p>

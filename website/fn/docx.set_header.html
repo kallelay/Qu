@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>docx.set_header(doc, text, [section=], [kind="default"], [align=])</code></pre>
 <p class="fnnote">Input: doc, text, section, kind, align &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Sets a header's text, replacing its content (creating the header part if there is none). <code>#page</code> and <code>#pages</code> in <code>text</code> become page-number and page-count fields (<code>"Page #page of #pages"</code>) -- not <code>{page}</code>, which a Qu string would interpolate. <code>kind</code> is <code>default</code>, <code>first</code> (first page of the section; turns on "different first page") or <code>even</code> (turns on different odd/even pages). Without <code>section</code> every header of that kind is set (section 0 gets one if the document has none); with it, only that section's, which gets its own if it was inheriting one. <code>docx.set_footer</code> is the same for footers. *Added in v0.4.5*</p>
+<p>Sets a header's text, replacing its content (creating the header part if there is none). <code>#page</code> and <code>#pages</code> in <code>text</code> become page-number and page-count fields (<code>"Page #page of #pages"</code>) -- not <code>{page}</code>, which a Qu string would interpolate. <code>kind</code> is <code>default</code>, <code>first</code> (first page of the section; turns on "different first page") or <code>even</code> (turns on different odd/even pages). Without <code>section</code> every header of that kind is set (section 0 gets one if the document has none); with it, only that section's, which gets its own if it was inheriting one. <code>docx.set_footer</code> is the same for footers. <em>Added in v0.4.5</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -81,7 +81,7 @@
 <div class="ioitem"><code>section</code> <span class="iotype">optional</span><span class="iodesc"><code>kind</code> is <code>default</code>, <code>first</code> (first page of the section.</span></div>
 <div class="ioitem"><code>kind</code> <span class="iotype">optional (default <code>"default"</code>)</span><span class="iodesc">as for <code>section</code> above</span></div>
 <div class="ioitem"><code>align</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td><code>docx.set_footer</code> is the same for footers. *Added in v0.4.5*.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td><code>docx.set_footer</code> is the same for footers. <em>Added in v0.4.5</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

@@ -370,7 +370,7 @@ qpsk_q = [<span class="n">1</span>, <span class="n">1</span>, -<span class="n">1
 <text x="492.01" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 492.01 288.42)">quadrature</text>
 </svg></figure></div>
 <h2 id="s26">In Qu</h2>
-<p><strong>Recovering an AM message.</strong> The receiver must pull \(m(t)\) back out of \(y(t)\) without already knowing it. Qu's <code>hilbert</code> builds the *analytic signal* \(a(t) = x(t) + j\,\mathcal{H}\{x(t)\}\), whose magnitude at every instant is exactly the input's envelope, whatever the carrier phase is doing underneath. For the AM signal above, that envelope is \(1 + 0.5\,m(t)\), so undoing the known offset and scale hands back the message:</p>
+<p><strong>Recovering an AM message.</strong> The receiver must pull \(m(t)\) back out of \(y(t)\) without already knowing it. Qu's <code>hilbert</code> builds the <em>analytic signal</em> \(a(t) = x(t) + j\,\mathcal{H}\{x(t)\}\), whose magnitude at every instant is exactly the input's envelope, whatever the carrier phase is doing underneath. For the AM signal above, that envelope is \(1 + 0.5\,m(t)\), so undoing the known offset and scale hands back the message:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">1</span>)
 fs = <span class="n">48000</span>
 t = (<span class="n">0</span> <span class="k">to</span> <span class="n">4799</span>) / fs
@@ -479,7 +479,7 @@ recovered[0:5] = [-7.105427e-15, 0.026177, 0.052336, 0.078459, 0.104528, 0.13052
 m[0:5]         = [0, 0.026177, 0.052336, 0.078459, 0.104528, 0.130526]
 rms recovery error = 1.32e-13
 </code></pre>
-<p>An idealized, noiseless channel gives the message back to fourteen decimal places. This is *envelope detection*, historically done with a diode and a capacitor rather than a Hilbert transform — the analytic signal is the same idea done exactly instead of approximately.</p>
+<p>An idealized, noiseless channel gives the message back to fourteen decimal places. This is <em>envelope detection</em>, historically done with a diode and a capacitor rather than a Hilbert transform — the analytic signal is the same idea done exactly instead of approximately.</p>
 <p><strong>A noisy QPSK link.</strong> Add channel noise directly to complex symbols and watch the constellation blur:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">3</span>)
 bits_i = <span class="f">randi</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">200</span>)

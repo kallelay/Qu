@@ -71,14 +71,14 @@
 <pre class="fnsig">result = <code>append_text(path, s, [encoding=], [errors=])</code> / <code>append_all(path, s, ...)</code></pre>
 <p class="fnnote">Input: path, s, encoding, errors &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>path</code>/<code>s</code> are <code>Str</code>s. Appends <code>s</code> to the end of the file at <code>path</code>, creating it if absent. <code>encoding=</code> and <code>errors=</code> (*added in v0.4.24*) are those of <code>write_text</code>; a byte-order mark (<code>"utf-8-sig"</code>, <code>"utf-16"</code>) is written only when the append starts a new or empty file, so repeated appends never put a BOM in the middle. <code>write_text</code> replaces the whole file instead. <code>append_all</code> is the same builtin under the name that pairs with <code>read_all_text</code> — whole file in, whole string out, no handle in either direction — and both spellings stay, since <code>append_text</code> is already in scripts.</p>
+<p><code>path</code>/<code>s</code> are <code>Str</code>s. Appends <code>s</code> to the end of the file at <code>path</code>, creating it if absent. <code>encoding=</code> and <code>errors=</code> (<em>added in v0.4.24</em>) are those of <code>write_text</code>; a byte-order mark (<code>"utf-8-sig"</code>, <code>"utf-16"</code>) is written only when the append starts a new or empty file, so repeated appends never put a BOM in the middle. <code>write_text</code> replaces the whole file instead. <code>append_all</code> is the same builtin under the name that pairs with <code>read_all_text</code> — whole file in, whole string out, no handle in either direction — and both spellings stay, since <code>append_text</code> is already in scripts.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = append_text(path, s, [encoding=], [errors=]) / append_all(path, s, ...)</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">Str</span><span class="iodesc"><code>path</code>/<code>s</code> are <code>Str</code>s.</span></div>
 <div class="ioitem"><code>s</code> <span class="iotype">Str</span><span class="iodesc">as for <code>path</code> above</span></div>
-<div class="ioitem"><code>encoding</code> <span class="iotype">optional</span><span class="iodesc"><code>encoding=</code> and <code>errors=</code> (*added in v0.4.24*) are those of <code>write_text</code>.</span></div>
+<div class="ioitem"><code>encoding</code> <span class="iotype">optional</span><span class="iodesc"><code>encoding=</code> and <code>errors=</code> (<em>added in v0.4.24</em>) are those of <code>write_text</code>.</span></div>
 <div class="ioitem"><code>errors</code> <span class="iotype">optional</span><span class="iodesc">as for <code>encoding</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
 </td><td>Returns a <code>number</code>: the bytes written.</td></tr>

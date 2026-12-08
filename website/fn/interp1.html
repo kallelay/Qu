@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>interp1(x, y, xq, [method="linear"|"spline"|"nearest"])</code></pre>
 <p class="fnnote">Input: x, y, xq, method &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>x</code>, <code>y</code>: matching length-N vectors (the known points, <code>x</code> strictly increasing); <code>xq</code>: a number or length-M vector, the query point(s); <code>method</code> (optional string). 1-D interpolation through <code>(x, y)</code> (MATLAB's <code>interp1</code>). Extrapolation beyond <code>x</code>'s range is always on — <code>"linear"</code> continues the boundary segment's own slope, <code>"spline"</code> extends the natural cubic spline's boundary segment, <code>"nearest"</code> just keeps returning the nearest endpoint's <code>y</code> — never a clamp or an error, matching what "interpolation *and* extrapolation" implies.</p>
+<p><code>x</code>, <code>y</code>: matching length-N vectors (the known points, <code>x</code> strictly increasing); <code>xq</code>: a number or length-M vector, the query point(s); <code>method</code> (optional string). 1-D interpolation through <code>(x, y)</code> (MATLAB's <code>interp1</code>). Extrapolation beyond <code>x</code>'s range is always on — <code>"linear"</code> continues the boundary segment's own slope, <code>"spline"</code> extends the natural cubic spline's boundary segment, <code>"nearest"</code> just keeps returning the nearest endpoint's <code>y</code> — never a clamp or an error, matching what "interpolation <em>and</em> extrapolation" implies.</p>
 <h2>Overloads</h2>
 <p>The <code>method</code> string picks between three genuinely different curve shapes through the same six points — worth plotting side by side rather than trusting the names alone.</p>
 <p class="ioacross"><code>xq</code> can be number or vector.</p>
@@ -401,7 +401,7 @@ xq = <span class="n">0</span> <span class="k">to</span> <span class="n">10</span
 </div>
 </div>
 <h2>How it works</h2>
-<p><code>interp1(x, y, xq, [method])</code> — <code>method</code> is <code>"linear"</code> (default, extrapolates via the boundary segment's slope), <code>"spline"</code> (natural cubic, shares <code>splineplot</code>'s solver), or <code>"nearest"</code>. <code>xq</code> may be a scalar or a vector; extrapolation beyond <code>x</code>'s range is always on (there's no separate flag to opt in — a query point outside the data is still answered, never an error), matching what "interpolation *and* extrapolation" implies.</p>
+<p><code>interp1(x, y, xq, [method])</code> — <code>method</code> is <code>"linear"</code> (default, extrapolates via the boundary segment's slope), <code>"spline"</code> (natural cubic, shares <code>splineplot</code>'s solver), or <code>"nearest"</code>. <code>xq</code> may be a scalar or a vector; extrapolation beyond <code>x</code>'s range is always on (there's no separate flag to opt in — a query point outside the data is still answered, never an error), matching what "interpolation <em>and</em> extrapolation" implies.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

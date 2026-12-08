@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>docx.merge_cells(doc, table, row1, col1, row2, col2)</code></pre>
 <p class="fnnote">Input: doc, table, row1, col1, row2, col2 &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Merges the rectangle of cells from (<code>row1</code>,<code>col1</code>) to (<code>row2</code>,<code>col2</code>), inclusive and 0-based, into one cell (a column span across, a vertical merge down). The top-left cell's formatting wins and the other cells' text follows it, one paragraph each (empty ones dropped). Columns are *grid* columns -- the columns <code>docx.tables</code> shows until cells are merged. A range that cuts through an existing merged cell is refused. *Added in v0.4.7*</p>
+<p>Merges the rectangle of cells from (<code>row1</code>,<code>col1</code>) to (<code>row2</code>,<code>col2</code>), inclusive and 0-based, into one cell (a column span across, a vertical merge down). The top-left cell's formatting wins and the other cells' text follows it, one paragraph each (empty ones dropped). Columns are <em>grid</em> columns -- the columns <code>docx.tables</code> shows until cells are merged. A range that cuts through an existing merged cell is refused. <em>Added in v0.4.7</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -82,7 +82,7 @@
 <div class="ioitem"><code>col1</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>row1</code> above</span></div>
 <div class="ioitem"><code>row2</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>row1</code> above</span></div>
 <div class="ioitem"><code>col2</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>row1</code> above</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>The top-left cell's formatting wins and the other cells' text follows it, one paragraph each (empty ones dropped). Columns are *grid* columns -- the columns <code>docx.tables</code> shows until cells are merged. A range that cuts through an existing merged cell is refused. *Added in v0.4.7*.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>The top-left cell's formatting wins and the other cells' text follows it, one paragraph each (empty ones dropped). Columns are <em>grid</em> columns -- the columns <code>docx.tables</code> shows until cells are merged. A range that cuts through an existing merged cell is refused. <em>Added in v0.4.7</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>imdilate — Qu function reference</title>
-<meta name="description" content="imdilate(img, radius) &lt;br&gt; imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…">
+<meta name="description" content="imdilate(img, radius) imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/imdilate.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="imdilate — Qu function reference">
-<meta property="og:description" content="imdilate(img, radius) &lt;br&gt; imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…">
+<meta property="og:description" content="imdilate(img, radius) imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/imdilate.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="imdilate — Qu function reference">
-<meta name="twitter:description" content="imdilate(img, radius) &lt;br&gt; imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…">
+<meta name="twitter:description" content="imdilate(img, radius) imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"imdilate","item":"https://qu.kallelay.com/fn/imdilate.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"imdilate","description":"imdilate(img, radius) \u003cbr> imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…","url":"https://qu.kallelay.com/fn/imdilate.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"imdilate","description":"imdilate(img, radius) imdilate(img, se=) in the Qu programming language. img is a binary (0/255 mask-style) Image; radius is a positive integer, the…","url":"https://qu.kallelay.com/fn/imdilate.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,7 +68,7 @@
 <h1>imdilate</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/images.html">Images</a></p>
-<pre class="fnsig">result = <code>imdilate(img, radius)</code> &lt;br&gt; <code>imdilate(img, se=)</code></pre>
+<pre class="fnsig">result = <code>imdilate(img, radius)</code> <br> <code>imdilate(img, se=)</code></pre>
 <p class="fnnote">Input: img, radius &middot; Output: result</p>
 <h2>What it is</h2>
 <p><code>img</code> is a binary (0/255 mask-style) <code>Image</code>; <code>radius</code> is a positive integer, the half-width of a square structuring element of side <code>2*radius+1</code> (a documented choice over a disk element). Performs binary morphological dilation, growing foreground regions.</p>
@@ -85,7 +85,7 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = imdilate(img, radius) &lt;br&gt; imdilate(img, se=)</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> a binary (0/255) <code>Image</code>.</span></div>
+<tr><td class="iocode"><code>result = imdilate(img, radius)</code><br><code>imdilate(img, se=)</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> a binary (0/255) <code>Image</code>.</span></div>
 <div class="ioitem"><code>radius</code> <span class="iotype">&mdash;</span><span class="iodesc">Dilation/erosion/opening/closing/top-hat/bottom-hat all reduce to their textbook binary definitions on a genuine mask: the foreground blob grows outward by <code>radius</code>, and every output pixel stays exactly <code>0</code> or <code>255</code> — no new grey levels ever appear.</span></div>
 </td><td><div class="ioitem"><code>Image</code> <span class="iotype">&mdash;</span><span class="iodesc">from <code>disk()</code>/<code>line()</code>, or hand-built</span></div>
 </td><td>&mdash;</td></tr>
@@ -103,7 +103,7 @@ grown = <span class="f">imdilate</span>(binary_img, <span class="n">1</span>)
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = imdilate(img, radius) &lt;br&gt; imdilate(img, se=)</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> a genuine grayscale (or color) <code>Image</code> with more than two intensity levels.</span></div>
+<tr><td class="iocode"><code>result = imdilate(img, radius)</code><br><code>imdilate(img, se=)</code></td><td><div class="ioitem"><code>img</code> <span class="iotype">Image</span><span class="iodesc"><code>img</code> a genuine grayscale (or color) <code>Image</code> with more than two intensity levels.</span></div>
 <div class="ioitem"><code>radius</code> <span class="iotype">Image</span><span class="iodesc"><code>radius</code> is a positive integer, the half-width of a square structuring element of side <code>2*radius+1</code> (a documented choice over a disk element).</span></div>
 </td><td><div class="ioitem"><code>Image</code> <span class="iotype">&mdash;</span><span class="iodesc">from <code>disk()</code>/<code>line()</code>, or hand-built</span></div>
 </td><td><code>imdilate</code>/<code>imerode</code>/<code>imopen</code>/<code>imclose</code>/<code>imtophat</code>/<code>imbothat</code> are all implemented as a per-channel MAX (dilate) or MIN (erode) over the structuring window — true grayscale morphology, not "threshold then grow." Fed a smooth image, the intermediate grey levels shift around instead of snapping everything to black/white.</td></tr>

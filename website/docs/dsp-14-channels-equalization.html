@@ -242,9 +242,9 @@ y = <span class="f">conv</span>(x, h, <span class="a">mode</span>=<span class="s
 <line x1="699.02" y1="101.31" x2="724.33" y2="101.31" stroke="#228833" stroke-width="2.2"/>
 <text x="731.93" y="104.81" font-size="16.2" text-anchor="start" fill="#222">received y(t)</text>
 </svg></figure></div>
-<p><strong>Equalization</strong> is the receiver's attempt to undo \(h\). Convolution in time is multiplication in frequency, \(Y(f) = X(f)H(f)\), so the most direct inverse — *zero-forcing* equalization — simply divides it back out:</p>
+<p><strong>Equalization</strong> is the receiver's attempt to undo \(h\). Convolution in time is multiplication in frequency, \(Y(f) = X(f)H(f)\), so the most direct inverse — <em>zero-forcing</em> equalization — simply divides it back out:</p>
 <p>\[ \hat{X}(f) = \frac{Y(f)}{H(f)} \]</p>
-<p>This inverts \(h\) exactly wherever \(H(f)\) is well away from zero. It also inverts \(h\) at frequencies where \(H(f)\) is *near* zero — a deep fade from two paths cancelling — and dividing by a near-zero number amplifies whatever noise lives at that frequency by the same huge factor:</p>
+<p>This inverts \(h\) exactly wherever \(H(f)\) is well away from zero. It also inverts \(h\) at frequencies where \(H(f)\) is <em>near</em> zero — a deep fade from two paths cancelling — and dividing by a near-zero number amplifies whatever noise lives at that frequency by the same huge factor:</p>
 <div class="example hasout"><pre class="hl"><code>f = (<span class="n">0</span> <span class="k">to</span> <span class="n">255</span>) / <span class="n">256</span>
 h_mild = [<span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">0.5</span>]
 h_null = [<span class="n">1</span>, <span class="n">0</span>, -<span class="n">0.999</span>]
@@ -352,7 +352,7 @@ Hn = <span class="f">abs</span>(<span class="f">fft</span>(h_null, <span class="
 <line x1="621.30" y1="101.31" x2="646.62" y2="101.31" stroke="#228833" stroke-width="2.2"/>
 <text x="654.21" y="104.81" font-size="16.2" text-anchor="start" fill="#222">near-cancelling multipath</text>
 </svg></figure></div>
-<p>A receiver rarely knows \(h\) in advance — multipath depends on geometry, weather, and traffic — so real systems estimate it first, typically from a *training sequence* the transmitter sends and the receiver already knows the answer to. Every Wi-Fi packet and cellular frame spends part of its airtime this way, telling the receiver nothing about the message, only about the channel the message is about to travel through.</p>
+<p>A receiver rarely knows \(h\) in advance — multipath depends on geometry, weather, and traffic — so real systems estimate it first, typically from a <em>training sequence</em> the transmitter sends and the receiver already knows the answer to. Every Wi-Fi packet and cellular frame spends part of its airtime this way, telling the receiver nothing about the message, only about the channel the message is about to travel through.</p>
 <h2 id="s26">In Qu</h2>
 <p><strong>Undoing a known channel.</strong> Send a chirp through a three-tap multipath channel, corrupt it with a little noise, and equalize with the channel's own inverse spectrum:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">5</span>)

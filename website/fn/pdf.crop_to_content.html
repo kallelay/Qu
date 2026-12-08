@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>pdf.crop_to_content(src, [pages], [pages=], [padding=0], [method="objects"], [dpi=150], [threshold=0.99], [out=])</code></pre>
 <p class="fnnote">Input: src, pages, pages, padding, method, dpi, threshold, out &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Auto-crops (*Added in v0.4.15*): sets each page's <code>/CropBox</code> to its <code>pdf.content_box</code> grown by <code>padding</code> points and kept inside the media box; every page when <code>pages</code> is omitted. Rotated pages and media boxes with a non-zero origin are handled. Nothing is deleted: the content outside is hidden, and <code>/MediaBox</code> is unchanged. A page that shows nothing is an error naming it (leave it out with <code>pages=</code>).</p>
+<p>Auto-crops (<em>Added in v0.4.15</em>): sets each page's <code>/CropBox</code> to its <code>pdf.content_box</code> grown by <code>padding</code> points and kept inside the media box; every page when <code>pages</code> is omitted. Rotated pages and media boxes with a non-zero origin are handled. Nothing is deleted: the content outside is hidden, and <code>/MediaBox</code> is unchanged. A page that shows nothing is an error naming it (leave it out with <code>pages=</code>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = pdf.crop_to_content(src, [pages], [pages=], [padding=0], [method="objects"], [dpi=150], [threshold=0.99], [out=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>pages</code> <span class="iotype">optional</span><span class="iodesc">every page when <code>pages</code> is omitted.</span></div>
 <div class="ioitem"><code>pages</code> <span class="iotype">optional</span><span class="iodesc">as for <code>pages</code> above</span></div>
-<div class="ioitem"><code>padding</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">Auto-crops (*Added in v0.4.15*): sets each page's <code>/CropBox</code> to its <code>pdf.content_box</code> grown by <code>padding</code> points and kept inside the media box.</span></div>
+<div class="ioitem"><code>padding</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">Auto-crops (<em>Added in v0.4.15</em>): sets each page's <code>/CropBox</code> to its <code>pdf.content_box</code> grown by <code>padding</code> points and kept inside the media box.</span></div>
 <div class="ioitem"><code>method</code> <span class="iotype">optional (default <code>"objects"</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>dpi</code> <span class="iotype">optional (default <code>150</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>threshold</code> <span class="iotype">optional (default <code>0.99</code>)</span><span class="iogap">not documented yet</span></div>

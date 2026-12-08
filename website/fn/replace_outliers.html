@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>replace_outliers(x, [method=], [threshold=], [window=], [fill_method="linear"], [value=])</code></pre>
 <p class="fnnote">Input: x, method, threshold, window, fill_method, value &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>The same criterion, with the flagged samples patched in place. Length-preserving, so a <code>Signal</code> keeps its <code>Fs</code>. <code>fill_method</code> is a named string taking <code>fill_missing</code>'s own method set plus <code>"nan"</code> (mark them missing and stop, leaving the decision to you); <code>value</code> is a named number that overrides it with a constant. Samples that were *already* missing stay missing — this replaces outliers, not dropouts. <strong>The keyword is </strong><code>fill_method=</code>, not <code>fill=</code><strong>: </strong><code>fill</code> is a plotting colour keyword engine-wide, so <code>fill="median"</code> would be rejected as a colour name.</p>
+<p>The same criterion, with the flagged samples patched in place. Length-preserving, so a <code>Signal</code> keeps its <code>Fs</code>. <code>fill_method</code> is a named string taking <code>fill_missing</code>'s own method set plus <code>"nan"</code> (mark them missing and stop, leaving the decision to you); <code>value</code> is a named number that overrides it with a constant. Samples that were <em>already</em> missing stay missing — this replaces outliers, not dropouts. <strong>The keyword is </strong><code>fill_method=</code>, not <code>fill=</code><strong>: </strong><code>fill</code> is a plotting colour keyword engine-wide, so <code>fill="median"</code> would be rejected as a colour name.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -82,7 +82,7 @@
 <div class="ioitem"><code>window</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>fill_method</code> <span class="iotype">string, optional (default <code>"linear"</code>)</span><span class="iodesc">as for <code>method</code> above</span></div>
 <div class="ioitem"><code>value</code> <span class="iotype">number, optional</span><span class="iodesc"><code>value</code> is a named number that overrides it with a constant.</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>The same criterion, with the flagged samples patched in place. Length-preserving, so a <code>Signal</code> keeps its <code>Fs</code>. Samples that were *already* missing stay missing — this replaces outliers, not dropouts.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>The same criterion, with the flagged samples patched in place. Length-preserving, so a <code>Signal</code> keeps its <code>Fs</code>. Samples that were <em>already</em> missing stay missing — this replaces outliers, not dropouts.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>

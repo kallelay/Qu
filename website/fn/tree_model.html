@@ -143,7 +143,7 @@ tcm = <span class="f">tree_model</span>(Xtrc, ytrc, <span class="a">max_depth</s
 </div>
 </div>
 <h2>How it works</h2>
-<p><code>tree_model(X, y, [max_depth=], [min_samples_split=], [kind=])</code> — a single CART-style tree (see <code>TreeArrays</code>'s own doc comment for the flat array representation, and <code>build_tree</code>'s for the splitting rule). <code>kind=</code> is explicit, not auto-detected from <code>y</code> ("looks categorical" is genuinely ambiguous — a 0/1 target and a small integer *count* regression target look identical at the type level): <code>kind="regression"</code> (default, variance/SSE reduction) or <code>kind="classification"</code> (Gini impurity).</p>
+<p><code>tree_model(X, y, [max_depth=], [min_samples_split=], [kind=])</code> — a single CART-style tree (see <code>TreeArrays</code>'s own doc comment for the flat array representation, and <code>build_tree</code>'s for the splitting rule). <code>kind=</code> is explicit, not auto-detected from <code>y</code> ("looks categorical" is genuinely ambiguous — a 0/1 target and a small integer <em>count</em> regression target look identical at the type level): <code>kind="regression"</code> (default, variance/SSE reduction) or <code>kind="classification"</code> (Gini impurity).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

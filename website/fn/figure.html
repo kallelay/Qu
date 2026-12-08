@@ -409,7 +409,7 @@ true</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" view
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
 <h2>How it works</h2>
-<p>Starts a genuinely new, separate figure -- unlike the bare <code>clear</code>/<code>clear figure</code> *command* (<code>exec_clear_command</code>'s <code>[] | ["figure"]</code> arm), which discards the current figure's content outright, <code>figure()</code> finalizes it into <code>self.figure_history</code> first (if it actually has content -- two back-to-back <code>figure()</code> calls with nothing plotted between them shouldn't record an empty figure) so it can still be recovered later for reports. See <code>figure_history</code>'s field doc comment.</p>
+<p>Starts a genuinely new, separate figure -- unlike the bare <code>clear</code>/<code>clear figure</code> <em>command</em> (<code>exec_clear_command</code>'s <code>[] | ["figure"]</code> arm), which discards the current figure's content outright, <code>figure()</code> finalizes it into <code>self.figure_history</code> first (if it actually has content -- two back-to-back <code>figure()</code> calls with nothing plotted between them shouldn't record an empty figure) so it can still be recovered later for reports. See <code>figure_history</code>'s field doc comment.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

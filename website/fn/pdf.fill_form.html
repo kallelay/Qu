@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>pdf.fill_form — Qu function reference</title>
-<meta name="description" content="pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields (*Added in v0.4.15*). values is a record, {name = &quot;Ada&quot;…">
+<meta name="description" content="pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields ( Added in v0.4.15). values is a record, {name = &quot;Ada&quot;…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/pdf.fill_form.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="pdf.fill_form — Qu function reference">
-<meta property="og:description" content="pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields (*Added in v0.4.15*). values is a record, {name = &quot;Ada&quot;…">
+<meta property="og:description" content="pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields ( Added in v0.4.15). values is a record, {name = &quot;Ada&quot;…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/pdf.fill_form.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pdf.fill_form — Qu function reference">
-<meta name="twitter:description" content="pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields (*Added in v0.4.15*). values is a record, {name = &quot;Ada&quot;…">
+<meta name="twitter:description" content="pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields ( Added in v0.4.15). values is a record, {name = &quot;Ada&quot;…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"pdf.fill_form","item":"https://qu.kallelay.com/fn/pdf.fill_form.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"pdf.fill_form","description":"pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields (*Added in v0.4.15*). values is a record, {name = \"Ada\"…","url":"https://qu.kallelay.com/fn/pdf.fill_form.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"pdf.fill_form","description":"pdf.fill_form(src, values, [all=false], [out=]) in the Qu programming language. Fills form fields ( Added in v0.4.15). values is a record, {name = \"Ada\"…","url":"https://qu.kallelay.com/fn/pdf.fill_form.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>pdf.fill_form(src, values, [all=false], [out=])</code></pre>
 <p class="fnnote">Input: src, values, all, out &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Fills form fields (*Added in v0.4.15*). <code>values</code> is a record, <code>{name = "Ada", agree = true}</code>, or a dict for names a record cannot spell, <code>dict(("address.city", "name"), ("Sfax", "Ada"))</code>. A text field takes text or a number; a check box <code>true</code>/<code>false</code>; a radio group one of its options (<code>false</code> clears it); a choice one of its options, or a <code>List</code> of them where it allows several. A name that belongs to more than one SEPARATE field (see <code>pdf.fix_field_names</code>) is refused with a message saying so; <code>all=true</code> fills every field of that name, which is what a viewer does. (Up to v0.4.15 this filled all of them silently; from v0.4.16 it is an error unless you pass <code>all=true</code>.) An unknown field name, a value the field cannot hold, or text over the field's length limit is an error, and then nothing is changed. Text and choice fields get a new appearance drawn in Helvetica (a list box's shows the selected entries; characters outside WinAnsi and rotated fields get none), and <code>/NeedAppearances</code> is set, which asks a viewer to redraw them itself. An XFA packet, if the form has one, is removed. An encrypted file is refused (<code>pdf.decrypt</code> it first). Fields stay fillable (they are not flattened).</p>
+<p>Fills form fields (<em>Added in v0.4.15</em>). <code>values</code> is a record, <code>{name = "Ada", agree = true}</code>, or a dict for names a record cannot spell, <code>dict(("address.city", "name"), ("Sfax", "Ada"))</code>. A text field takes text or a number; a check box <code>true</code>/<code>false</code>; a radio group one of its options (<code>false</code> clears it); a choice one of its options, or a <code>List</code> of them where it allows several. A name that belongs to more than one SEPARATE field (see <code>pdf.fix_field_names</code>) is refused with a message saying so; <code>all=true</code> fills every field of that name, which is what a viewer does. (Up to v0.4.15 this filled all of them silently; from v0.4.16 it is an error unless you pass <code>all=true</code>.) An unknown field name, a value the field cannot hold, or text over the field's length limit is an error, and then nothing is changed. Text and choice fields get a new appearance drawn in Helvetica (a list box's shows the selected entries; characters outside WinAnsi and rotated fields get none), and <code>/NeedAppearances</code> is set, which asks a viewer to redraw them itself. An XFA packet, if the form has one, is removed. An encrypted file is refused (<code>pdf.decrypt</code> it first). Fields stay fillable (they are not flattened).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">

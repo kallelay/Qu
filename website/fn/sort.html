@@ -166,7 +166,7 @@ vector</pre></div></div><p class="fnfrom">from <a href="../docs/collections-stri
 </div>
 </div>
 <h2>How it works</h2>
-<p><code>sort(x, [descending])</code> — ascending by default, matching <code>sort_by(table, col, [descending])</code>'s own positional-bool convention rather than a <code>desc=</code>/<code>order=</code> kwarg. Uses <code>f64::total_cmp</code> rather than <code>partial_cmp().unwrap_or( Equal)</code> — the latter isn't a valid total order (it treats a NaN as "equal" to everything), which doesn't just leave the NaN in an arbitrary spot but silently corrupts the ordering of the *other*, perfectly sortable elements around it too: <code>sort([5, 3, nan, 1, 4, 2])</code> used to return <code>[3, 5, NaN, 1, 2, 4]</code> (genuinely unsorted), not merely "sorted except for where NaN landed."</p>
+<p><code>sort(x, [descending])</code> — ascending by default, matching <code>sort_by(table, col, [descending])</code>'s own positional-bool convention rather than a <code>desc=</code>/<code>order=</code> kwarg. Uses <code>f64::total_cmp</code> rather than <code>partial_cmp().unwrap_or( Equal)</code> — the latter isn't a valid total order (it treats a NaN as "equal" to everything), which doesn't just leave the NaN in an arbitrary spot but silently corrupts the ordering of the <em>other</em>, perfectly sortable elements around it too: <code>sort([5, 3, nan, 1, 4, 2])</code> used to return <code>[3, 5, NaN, 1, 2, 4]</code> (genuinely unsorted), not merely "sorted except for where NaN landed."</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

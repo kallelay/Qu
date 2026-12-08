@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>docx.track_insert(doc, i, text, [after=], [before=], [author="Qu"], [date=])</code></pre>
 <p class="fnnote">Input: doc, i, text, after, before, author, date &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Inserts <code>text</code> into body paragraph <code>i</code> as a tracked insertion (<code>w:ins</code> by <code>author</code>, ISO 8601 <code>date</code>, default now): directly after the first occurrence of <code>after</code>, directly before the first occurrence of <code>before</code>, or at the end. The text takes the formatting of the run next to it. <code>docx.accept_changes</code> keeps it, <code>docx.reject_changes</code> removes it. Refused inside a field or another tracked insertion. *Added in v0.4.7*</p>
+<p>Inserts <code>text</code> into body paragraph <code>i</code> as a tracked insertion (<code>w:ins</code> by <code>author</code>, ISO 8601 <code>date</code>, default now): directly after the first occurrence of <code>after</code>, directly before the first occurrence of <code>before</code>, or at the end. The text takes the formatting of the run next to it. <code>docx.accept_changes</code> keeps it, <code>docx.reject_changes</code> removes it. Refused inside a field or another tracked insertion. <em>Added in v0.4.7</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -83,7 +83,7 @@
 <div class="ioitem"><code>before</code> <span class="iotype">optional</span><span class="iodesc">as for <code>i</code> above</span></div>
 <div class="ioitem"><code>author</code> <span class="iotype">optional (default <code>"Qu"</code>)</span><span class="iodesc">as for <code>i</code> above</span></div>
 <div class="ioitem"><code>date</code> <span class="iotype">optional</span><span class="iodesc">as for <code>i</code> above</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td><code>docx.accept_changes</code> keeps it, <code>docx.reject_changes</code> removes it. Refused inside a field or another tracked insertion. *Added in v0.4.7*.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td><code>docx.accept_changes</code> keeps it, <code>docx.reject_changes</code> removes it. Refused inside a field or another tracked insertion. <em>Added in v0.4.7</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

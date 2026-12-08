@@ -145,7 +145,7 @@
 <p><strong>Continuous-time or discrete-time.</strong> A continuous-time signal is defined at every instant and written \(x(t)\), with round brackets and a real \(t\). A discrete-time signal exists only at a countable set of instants and is written \(x[n]\), with square brackets and an integer \(n\). The two are related by sampling at rate \(f_s\):</p>
 <p>\[ x[n] = x(nT), \qquad T = \frac{1}{f_s} \]</p>
 <p><strong>Continuous-valued or discrete-valued.</strong> A voltage can sit at any level in its range. A 12-bit converter's output cannot — it has 4096 rungs and nothing between them.</p>
-<p>Crossing the two axes gives four quadrants, not two. *Analog* is continuous on both. *Digital* is discrete on both. The other corners are real: a sample-and-hold circuit holds an exact voltage at discrete instants, and a logic gate's output is discrete in value but can change at any instant it likes. Sampling moves a signal along one axis; quantization moves it along the other. Lesson 3 covers both.</p>
+<p>Crossing the two axes gives four quadrants, not two. <em>Analog</em> is continuous on both. <em>Digital</em> is discrete on both. The other corners are real: a sample-and-hold circuit holds an exact voltage at discrete instants, and a logic gate's output is discrete in value but can change at any instant it likes. Sampling moves a signal along one axis; quantization moves it along the other. Lesson 3 covers both.</p>
 <div class="example hasout"><pre class="hl"><code>tc = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">0.04</span>, <span class="n">400</span>)
 fs = <span class="n">200</span>
 n  = <span class="n">0</span> <span class="k">to</span> <span class="n">7</span>

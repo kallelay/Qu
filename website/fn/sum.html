@@ -106,7 +106,7 @@
 <div class="ioitem"><code>axis</code> <span class="iotype">CVec or CMat, optional</span><span class="iodesc">On a <code>Mat</code>, the optional <code>axis=</code> keyword (<code>0</code> or <code>1</code>) reduces along just that dimension instead, returning a <code>Vec</code> of length <code>cols</code> (<code>axis=0</code>) or <code>rows</code> (<code>axis=1</code>).</span></div>
 <div class="ioitem"><code>on_invalid</code> <span class="iotype">CVec or CMat, optional</span><span class="iodesc"><code>on_invalid=</code> (<code>"propagate"</code>/<code>"ignore"</code>/<code>"error"</code>, see this section's intro) controls NaN/Inf handling, including for a <code>CVec</code>'s complex elements — a NaN/Inf in either the real or the imaginary part counts.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Complex, scalar, or Num</span></div>
-</td><td>Returns a <code>Complex</code> scalar instead of a <code>Num</code> — the one reduction in this table that changes its own return *type* based on its input, rather than just its shape.</td></tr>
+</td><td>Returns a <code>Complex</code> scalar instead of a <code>Num</code> — the one reduction in this table that changes its own return type based on its input, rather than just its shape.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>

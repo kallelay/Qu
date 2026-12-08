@@ -168,10 +168,10 @@ function md_inline(s)
                     end if
                 end for
             end if
-            out = out + seg
+            out = out + md_marks(seg)
         end if
     end for
-    return out
+    return md_notes(out)
 end function
 
 # Pulls the trailing "Returns ..." sentence(s) off a description, so
@@ -1139,7 +1139,7 @@ end function
 function io_table(code, incell, outcell, desc)
     out = "<div class=\"tablewrap\"><table class=\"iotable\">\n"
     out = out + "<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>\n"
-    out = out + "<tr><td class=\"iocode\"><code>" + esc(code) + "</code></td>"
+    out = out + "<tr><td class=\"iocode\"><code>" + replace(esc(code), " &lt;br&gt; ", "</code><br><code>") + "</code></td>"
     out = out + "<td>" + incell + "</td><td>" + outcell + "</td>"
     out = out + "<td>" + desc + "</td></tr>\n"
     return out + "</table></div>\n"

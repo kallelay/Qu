@@ -71,13 +71,13 @@
 <pre class="fnsig"><code>spl(s)</code></pre>
 <p class="fnnote">Input: s &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Added in v0.2.4. Sound pressure level of a <strong>calibrated</strong> <code>Signal</code>: <code>20*log10(rms/reference)</code> using the calibration's own reference (20 µPa for pressure), AC-coupled. On an <strong>uncalibrated</strong> signal it refuses — and the error carries the dBFS reading the signal *can* support plus the <code>calibrate(...)</code> call that would fix it. That refusal is the point: an uncalibrated signal answers in dBFS and says so, and will not pretend to know pascals.</p>
+<p>Added in v0.2.4. Sound pressure level of a <strong>calibrated</strong> <code>Signal</code>: <code>20*log10(rms/reference)</code> using the calibration's own reference (20 µPa for pressure), AC-coupled. On an <strong>uncalibrated</strong> signal it refuses — and the error carries the dBFS reading the signal <em>can</em> support plus the <code>calibrate(...)</code> call that would fix it. That refusal is the point: an uncalibrated signal answers in dBFS and says so, and will not pretend to know pascals.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>spl(s)</code></td><td><div class="ioitem"><code>s</code> <span class="iotype">Signal</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Added in v0.2.4. On an <strong>uncalibrated</strong> signal it refuses — and the error carries the dBFS reading the signal *can* support plus the <code>calibrate(...)</code> call that would fix it. That refusal is the point: an uncalibrated signal answers in dBFS and says so, and will not pretend to know pascals.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Added in v0.2.4. On an <strong>uncalibrated</strong> signal it refuses — and the error carries the dBFS reading the signal <em>can</em> support plus the <code>calibrate(...)</code> call that would fix it. That refusal is the point: an uncalibrated signal answers in dBFS and says so, and will not pretend to know pascals.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/signal-processing.html">Signal processing</a> chapter is where one belongs.</p>

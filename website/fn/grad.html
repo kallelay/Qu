@@ -185,7 +185,7 @@ dL/dwf: [0.0001, 0; 0.0005, 0; 0.0021, -0.0002]</pre></div></div><p class="fnfro
 </div>
 </div>
 <h2>How it works</h2>
-<p><code>grad(loss, wrt=X)</code> / <code>grad(loss, wrt=[X, ...])</code> — see <code>Interp::eval_grad</code>'s own doc comment for the backprop walk. <code>grad(loss, wrt=X)</code> differentiates against one tensor; <code>grad(loss, X, Y, ...)</code> (multiple *positional* tensors after <code>loss</code>) differentiates against all of them at once, returning a <code>Value::List</code> of gradients in the same order — the positional form rather than <code>wrt=[X, Y]</code> because Qu's <code>[...]</code> bracket literal is numeric-matrix syntax (see <code>block_to_value</code>) and would silently flatten a list of <code>Tensor</code>s down to their plain numbers, losing exactly the node identity <code>grad</code> needs.</p>
+<p><code>grad(loss, wrt=X)</code> / <code>grad(loss, wrt=[X, ...])</code> — see <code>Interp::eval_grad</code>'s own doc comment for the backprop walk. <code>grad(loss, wrt=X)</code> differentiates against one tensor; <code>grad(loss, X, Y, ...)</code> (multiple <em>positional</em> tensors after <code>loss</code>) differentiates against all of them at once, returning a <code>Value::List</code> of gradients in the same order — the positional form rather than <code>wrt=[X, Y]</code> because Qu's <code>[...]</code> bracket literal is numeric-matrix syntax (see <code>block_to_value</code>) and would silently flatten a list of <code>Tensor</code>s down to their plain numbers, losing exactly the node identity <code>grad</code> needs.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

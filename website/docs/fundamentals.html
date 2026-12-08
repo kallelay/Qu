@@ -222,7 +222,7 @@ b = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</s
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>1</pre></div></div>
 <h2 id="s195">5. Elementwise arithmetic</h2>
-<p>Ordinary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> on two 1-D vectors of the same length are elementwise (this is the *orientation-free* vector shape — see §6 for when <code>*</code> switches to matrix multiplication):</p>
+<p>Ordinary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> on two 1-D vectors of the same length are elementwise (this is the <em>orientation-free</em> vector shape — see §6 for when <code>*</code> switches to matrix multiplication):</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"a+b = {a+b}"</span>)
 <span class="f">print</span>(<span class="s">"a.*b = {a .* b}"</span>)
 <span class="f">print</span>(<span class="s">"a.^2 = {a .^ 2}"</span>)
@@ -234,7 +234,7 @@ a.^2 = [1, 4, 9]</pre></div></div>
 a.*b = [10, 40, 90]
 a.^2 = [1, 4, 9]
 </code></pre>
-<p><code>.*</code>, <code>./</code>, <code>.^</code> are the *explicitly* elementwise spellings — always elementwise, never matrix multiplication, matmul-solve, or matrix power, even on a genuine 2-D matrix. Bare <code>*</code> and <code>^</code> change meaning once you're working with an oriented 2-D matrix (next section) — this is the single most important thing to internalize coming from NumPy, where <code>*</code> is always elementwise and <code>@</code> is matmul.</p>
+<p><code>.*</code>, <code>./</code>, <code>.^</code> are the <em>explicitly</em> elementwise spellings — always elementwise, never matrix multiplication, matmul-solve, or matrix power, even on a genuine 2-D matrix. Bare <code>*</code> and <code>^</code> change meaning once you're working with an oriented 2-D matrix (next section) — this is the single most important thing to internalize coming from NumPy, where <code>*</code> is always elementwise and <code>@</code> is matmul.</p>
 <h2 id="s240">6. Matrices: literals, indexing, orientation</h2>
 <p>A matrix literal uses <code>;</code> to separate rows:</p>
 <div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
@@ -306,7 +306,7 @@ rot90(A, -1) = [3, 1; 4, 2]</pre></div></div>
 <h3>Orientation-free vectors vs. explicit shape</h3>
 <p>A bare <code>Vec</code> like <code>a = [1, 2, 3]</code> has <strong>no</strong> orientation — it's neither a row nor a column, and two vectors in an elementwise op don't care. It only gains an orientation when it meets a matrix, and the rule depends on what kind of operator it meets:</p>
 <ul>
-<li><strong>Elementwise operators</strong> (<code>+ - .* ./ .^ mod</code>, the comparisons, and the two-argument builtins <code>max</code>, <code>min</code>, <code>clip</code>, <code>atan2</code>, <code>hypot</code>, <code>rem</code>) read it as a <strong>row</strong>, as MATLAB and NumPy do. *Changed in v0.4.22.*</li>
+<li><strong>Elementwise operators</strong> (<code>+ - .* ./ .^ mod</code>, the comparisons, and the two-argument builtins <code>max</code>, <code>min</code>, <code>clip</code>, <code>atan2</code>, <code>hypot</code>, <code>rem</code>) read it as a <strong>row</strong>, as MATLAB and NumPy do. <em>Changed in v0.4.22.</em></li>
 <li><strong>Linear algebra</strong> (<code>M * a</code>, <code>M \ a</code>, <code>solve</code>, <code>lstsq</code>) reads it as a <strong>column</strong>, so <code>M * a</code> is a matrix-vector product with a <code>(3,1)</code> column.</li>
 </ul>
 <div class="example hasout"><pre class="hl"><code>Mb = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
@@ -320,7 +320,7 @@ colwise = Mb + [<span class="n">10</span>, <span class="n">20</span>].T        <
 [11, 22; 13, 24]
 [11, 12; 23, 24]
 [50; 110]</pre></div></div>
-<p>Before v0.4.22 a plain vector next to a *square* matrix in an elementwise operator was read as a column, so <code>Mb + [10, 20]</code> answered <code>[11, 12; 23, 24]</code>. It now answers <code>[11, 22; 13, 24]</code> and says so once per run (<code>ignore warning broadcast</code> silences the note). A vector whose length matches the matrix's *rows* but not its columns (<code>[1,2,3;4,5,6] + [10,20]</code>) cannot be a row; it is still read as a column, as before, and warns. When the matrix is itself a single column (<code>X*beta + noise</code>, <code>A*x - b</code>) the vector is read as a column too, with no warning, and the result stays <code>(n,1)</code>; NumPy and MATLAB would give <code>(n,n)</code> there, which you spell with a row: <code>c + v.T.T</code>. A plain vector that matches neither is an error that names both shapes. The literal <code>[1; 2; 3]</code> is a plain vector too, not a <code>(3,1)</code> matrix — write a column as <code>[1, 2, 3].T</code> or <code>u as vector(3, 1)</code>.</p>
+<p>Before v0.4.22 a plain vector next to a <em>square</em> matrix in an elementwise operator was read as a column, so <code>Mb + [10, 20]</code> answered <code>[11, 12; 23, 24]</code>. It now answers <code>[11, 22; 13, 24]</code> and says so once per run (<code>ignore warning broadcast</code> silences the note). A vector whose length matches the matrix's <em>rows</em> but not its columns (<code>[1,2,3;4,5,6] + [10,20]</code>) cannot be a row; it is still read as a column, as before, and warns. When the matrix is itself a single column (<code>X*beta + noise</code>, <code>A*x - b</code>) the vector is read as a column too, with no warning, and the result stays <code>(n,1)</code>; NumPy and MATLAB would give <code>(n,n)</code> there, which you spell with a row: <code>c + v.T.T</code>. A plain vector that matches neither is an error that names both shapes. The literal <code>[1; 2; 3]</code> is a plain vector too, not a <code>(3,1)</code> matrix — write a column as <code>[1, 2, 3].T</code> or <code>u as vector(3, 1)</code>.</p>
 <p>Two orientation-free vectors multiplied together at a <code>*</code> boundary can give a shape-mismatch error if the column default doesn't fit your intent — fix it with an explicit contract:</p>
 <div class="example"><pre class="hl"><code>u = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]
 v = [<span class="n">10</span>, <span class="n">20</span>]
@@ -370,7 +370,7 @@ odd
 </code></pre>
 <p><code>mod</code> is the keyword for remainder (not <code>%</code>). <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> all work as compound assignment, including on indexed/masked targets (<code>x[mask] += 1</code>).</p>
 <h2 id="s430">9. Functions: three forms, declaration always optional</h2>
-<p><strong>One-line functions</strong> use <code>:=</code> — "is defined as." They take a single expression body, are non-recursive, and are *elemental*: call one on a vector and it maps over every element automatically (FORTRAN's <code>ELEMENTAL</code>, minus the ceremony):</p>
+<p><strong>One-line functions</strong> use <code>:=</code> — "is defined as." They take a single expression body, are non-recursive, and are <em>elemental</em>: call one on a vector and it maps over every element automatically (FORTRAN's <code>ELEMENTAL</code>, minus the ceremony):</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">square</span>(x) := x^<span class="n">2</span>
 <span class="f">print</span>(<span class="s">"square(5) = {square(5)}"</span>)
 v = <span class="n">1</span> <span class="k">to</span> <span class="n">5</span>
@@ -394,7 +394,7 @@ square(v) = [1, 4, 9, 16, 25]
 <div class="out"><span class="lbl">output</span><pre>fact(5) = 120</pre></div></div>
 <pre><code>fact(5) = 120
 </code></pre>
-<p>There is no <code>def</code>/<code>function</code> *keyword requirement* to introduce a name before using it, and no forward-declaration step — a function is simply a statement that can appear anywhere a statement can, and it's visible from that point on, same as an ordinary variable assignment.</p>
+<p>There is no <code>def</code>/<code>function</code> <em>keyword requirement</em> to introduce a name before using it, and no forward-declaration step — a function is simply a statement that can appear anywhere a statement can, and it's visible from that point on, same as an ordinary variable assignment.</p>
 <h2 id="s504">10. Strings and interpolation</h2>
 <p>Double-quoted strings interpolate <code>{expr}</code> directly, with an optional <code>:spec</code> — <code>.Nf</code> fixed-point, <code>.Ne</code> scientific, <code>d</code> integer:</p>
 <div class="example hasout"><pre class="hl"><code>name = <span class="s">"Qu"</span>
@@ -436,7 +436,7 @@ q3 = <span class="f">quantile</span>(y, <span class="n">0.75</span>)
 <span class="f">print</span>(<span class="s">"median = {median(y)}, IQR = {q3 - q1}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>median = 3.5, IQR = 6.75</pre></div></div>
-<p>There's no <code>argmean</code> in NumPy or MATLAB — the mean generally isn't any actual data point — but Qu's own <code>argmean(x)</code> is still a well-defined, useful question: *which* sample sits closest to the mean.</p>
+<p>There's no <code>argmean</code> in NumPy or MATLAB — the mean generally isn't any actual data point — but Qu's own <code>argmean(x)</code> is still a well-defined, useful question: <em>which</em> sample sits closest to the mean.</p>
 <p><code>sort(x, [descending])</code> and its index-returning sibling <code>argsort(x, [descending])</code> both default to ascending, matching <code>sort_by(table, col, [descending])</code>'s own positional-boolean convention rather than a <code>desc=</code>/<code>order=</code> keyword:</p>
 <div class="example hasout"><pre class="hl"><code>y = [<span class="n">5</span>, <span class="n">2</span>, <span class="n">9</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">9</span>]
 <span class="f">print</span>(<span class="s">"sort ascending  = {sort(y)}"</span>)
@@ -686,8 +686,8 @@ PI_ISH = <span class="n">3.14159</span>
 <span class="f">print</span>(<span class="f">area</span>(<span class="n">2</span>))            <span class="c"># 12.56636</span>
 </code></pre>
 </div>
-<p>The path is relative <strong>to the file doing the importing</strong>, not to wherever you happened to run the program from. A module in <code>tools/lib/</code> can name its neighbour as <code>"text.qu"</code>, and a tool in <code>tools/</code> can say <code>import "lib/text.qu"</code> and still work when you run it from somewhere else. Data paths are the opposite and deliberately so: <code>read_csv("data.csv")</code> names a file relative to where *you* are standing, because that is a file you chose at the moment you ran the thing. An import is a fixed relationship between two source files.</p>
-<p>A file runs <strong>once per path</strong>, however many times it is imported. That is what makes two files that import each other terminate rather than spin, and it is why a module's top level should *define* things rather than *do* them — the second import will not re-run it.</p>
+<p>The path is relative <strong>to the file doing the importing</strong>, not to wherever you happened to run the program from. A module in <code>tools/lib/</code> can name its neighbour as <code>"text.qu"</code>, and a tool in <code>tools/</code> can say <code>import "lib/text.qu"</code> and still work when you run it from somewhere else. Data paths are the opposite and deliberately so: <code>read_csv("data.csv")</code> names a file relative to where <em>you</em> are standing, because that is a file you chose at the moment you ran the thing. An import is a fixed relationship between two source files.</p>
+<p>A file runs <strong>once per path</strong>, however many times it is imported. That is what makes two files that import each other terminate rather than spin, and it is why a module's top level should <em>define</em> things rather than <em>do</em> them — the second import will not re-run it.</p>
 <h3><code>as</code> names the namespace</h3>
 <div class="example"><pre class="hl"><code><span class="k">import</span> <span class="s">"geometry.qu"</span> <span class="k">as</span> g
 <span class="f">print</span>(g.<span class="f">area</span>(<span class="n">2</span>))          <span class="c"># 12.56636</span>
@@ -767,8 +767,8 @@ drop the import to get the builtin back
 <ul>
 <li><strong></strong><code>*</code> is matrix multiplication at a 2-D boundary<strong>, not elementwise. This is MATLAB's convention, chosen deliberately (§13 of the spec) because Qu treats linear algebra as load-bearing, not an afterthought. Use </strong><code>.*</code> when you mean elementwise.</li>
 <li><strong>Indexing is zero-based</strong>, not one-based — MATLAB users, take note.</li>
-<li><strong>Assignment has value semantics.</strong> <code>b = a</code> does not alias <code>a</code>; mutating one never mutates the other. This is closer to how you'd *want* NumPy to behave than how it actually behaves (NumPy slices are views by default).</li>
-<li><strong>A bare 1-D vector has no orientation</strong> until it meets a matrix. In an elementwise operator (<code>M + v</code>, <code>M .* v</code>, <code>max(M, v)</code>) it is a <strong>row</strong>; in linear algebra (<code>M * v</code>, <code>M \ v</code>) it is a <strong>column</strong> (*the elementwise rule changed in v0.4.22*). If an outer product or matmul isn't doing what you expect, add an explicit <code>as vector(r, c)</code> contract, or write a column as <code>[a, b].T</code>.</li>
+<li><strong>Assignment has value semantics.</strong> <code>b = a</code> does not alias <code>a</code>; mutating one never mutates the other. This is closer to how you'd <em>want</em> NumPy to behave than how it actually behaves (NumPy slices are views by default).</li>
+<li><strong>A bare 1-D vector has no orientation</strong> until it meets a matrix. In an elementwise operator (<code>M + v</code>, <code>M .* v</code>, <code>max(M, v)</code>) it is a <strong>row</strong>; in linear algebra (<code>M * v</code>, <code>M \ v</code>) it is a <strong>column</strong> (<em>the elementwise rule changed in v0.4.22</em>). If an outer product or matmul isn't doing what you expect, add an explicit <code>as vector(r, c)</code> contract, or write a column as <code>[a, b].T</code>.</li>
 <li><strong>Complex values don't silently demote to real</strong> even when their imaginary part is exactly zero — call <code>real(...)</code> explicitly.</li>
 </ul>
 <h2 id="s939">What's next</h2>

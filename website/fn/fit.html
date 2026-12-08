@@ -100,7 +100,7 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>held-out R2: 0.9943</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
-<p><code>fit(pipelineSpec, X, y)</code> — callable as <code>pipe.fit(X, y)</code>. Runs every transform stage in order (each stage's output feeds the next), then calls the final stage with <code>(transformed_X, y)</code> and wraps whatever <code>Model</code> it returns — <code>.predict</code>/<code>.score</code> on the *fitted* pipeline replay the same transform stages before delegating to that wrapped model.</p>
+<p><code>fit(pipelineSpec, X, y)</code> — callable as <code>pipe.fit(X, y)</code>. Runs every transform stage in order (each stage's output feeds the next), then calls the final stage with <code>(transformed_X, y)</code> and wraps whatever <code>Model</code> it returns — <code>.predict</code>/<code>.score</code> on the <em>fitted</em> pipeline replay the same transform stages before delegating to that wrapped model.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>

@@ -490,7 +490,7 @@ two's-complement wraparound: -25536
 saturating clamp: 32767
 </code></pre>
 <p>A sum of <code>40000</code> does not exist in a 16-bit signed range. Wraparound turns it into <code>-25536</code> — a wildly wrong value with the wrong sign, propagated forward as if it were legitimate data. Saturation instead clamps to <code>32767</code>, wrong in magnitude but at least the right sign and the right side of correct. A FIR filter's accumulator that is sized correctly for saturating hardware will alias badly on wrapping hardware, silently.</p>
-<p>None of this — resolution, dither, saturation policy — says anything about *when* the arithmetic has to finish. A fixed-point multiply- accumulate that is numerically perfect is still wrong if it has not produced a sample before the next one from the ADC arrives. Lesson 23 takes up exactly that constraint: processing a signal that never stops arriving, in a time budget that never extends.</p>
+<p>None of this — resolution, dither, saturation policy — says anything about <em>when</em> the arithmetic has to finish. A fixed-point multiply- accumulate that is numerically perfect is still wrong if it has not produced a sample before the next one from the ADC arrives. Lesson 23 takes up exactly that constraint: processing a signal that never stops arriving, in a time budget that never extends.</p>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="dsp-21-ml-for-signals.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Machine Learning for Signals</span></a><a class="next" href="dsp-23-realtime-embedded-dsp.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Real-Time Embedded DSP</span></a></nav>
 </main>
 </div>

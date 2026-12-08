@@ -145,9 +145,9 @@
 <p><strong>Linearity.</strong> Scaling the input scales the output by the same factor, and the response to a sum of inputs is the sum of the responses:</p>
 <p>\[ S(a\,x_1[n] + b\,x_2[n]) = a\,S(x_1[n]) + b\,S(x_2[n]). \]</p>
 <p><strong>Time-invariance.</strong> Delaying the input only delays the output, unchanged: if \(S(x[n]) = y[n]\), then \(S(x[n-d]) = y[n-d]\).</p>
-<p>A system with both is <strong>LTI</strong>, and nearly everything not deliberately built otherwise qualifies, at least over the range it is used in. The payoff is an equivalence: any discrete signal is a sum of scaled, shifted impulses — that is what a list of numbers *means*. By time-invariance, the system's response to a unit impulse at sample \(k\) is its <strong>impulse response</strong> \(h[n]\), shifted by \(k\). By linearity, the response to any input is a sum of shifted, scaled copies of \(h[n]\):</p>
+<p>A system with both is <strong>LTI</strong>, and nearly everything not deliberately built otherwise qualifies, at least over the range it is used in. The payoff is an equivalence: any discrete signal is a sum of scaled, shifted impulses — that is what a list of numbers <em>means</em>. By time-invariance, the system's response to a unit impulse at sample \(k\) is its <strong>impulse response</strong> \(h[n]\), shifted by \(k\). By linearity, the response to any input is a sum of shifted, scaled copies of \(h[n]\):</p>
 <p>\[ y[n] = \sum_{k=-\infty}^{\infty} h[k]\,x[n-k] = (x * h)[n]. \]</p>
-<p>This operation is <strong>convolution</strong>. Flip one sequence, slide it to position \(n\), multiply the overlap, sum — once per output sample. The German name, *Faltung*, means folding, and the fold is visible in the formula: as \(k\) runs forward through \(h\), the index into \(x\) runs backward.</p>
+<p>This operation is <strong>convolution</strong>. Flip one sequence, slide it to position \(n\), multiply the overlap, sum — once per output sample. The German name, <em>Faltung</em>, means folding, and the fold is visible in the formula: as \(k\) runs forward through \(h\), the index into \(x\) runs backward.</p>
 <div class="example hasout"><pre class="hl"><code>n = <span class="n">0</span> <span class="k">to</span> <span class="n">15</span>
 h = <span class="n">0.7</span> .^ n
 

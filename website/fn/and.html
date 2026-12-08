@@ -71,12 +71,12 @@
 <pre class="fnsig"><code>a and b</code></pre>
 <p class="fnnote">Input: no input &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Single values are read by truthiness and give a <code>bool</code>; they <strong>short-circuit</strong>: the right side is not evaluated when the left already decides the answer, so <code>i &lt; len(xs) and xs[i] &gt; 0</code> is a safe guard. Arrays combine element by element with the length rules of <code>&gt;</code> and give a mask (a 0/1 matrix for a matrix). <code>&amp;&amp;</code> and <code>||</code> are the single-values-only spellings. *Arrays element by element since v0.4.28.*</p>
+<p>Single values are read by truthiness and give a <code>bool</code>; they <strong>short-circuit</strong>: the right side is not evaluated when the left already decides the answer, so <code>i &lt; len(xs) and xs[i] &gt; 0</code> is a safe guard. Arrays combine element by element with the length rules of <code>&gt;</code> and give a mask (a 0/1 matrix for a matrix). <code>&amp;&amp;</code> and <code>||</code> are the single-values-only spellings. <em>Arrays element by element since v0.4.28.</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>a and b</code></td><td><span class="ionone">no input</span></td><td><span class="ionone">not documented yet</span></td><td>Single values are read by truthiness and give a <code>bool</code>; they <strong>short-circuit</strong>: the right side is not evaluated when the left already decides the answer, so <code>i &lt; len(xs) and xs[i] &gt; 0</code> is a safe guard. Arrays combine element by element with the length rules of <code>&gt;</code> and give a mask (a 0/1 matrix for a matrix). <code>&amp;&amp;</code> and <code>||</code> are the single-values-only spellings. *Arrays element by element since v0.4.28.*.</td></tr>
+<tr><td class="iocode"><code>a and b</code></td><td><span class="ionone">no input</span></td><td><span class="ionone">not documented yet</span></td><td>Single values are read by truthiness and give a <code>bool</code>; they <strong>short-circuit</strong>: the right side is not evaluated when the left already decides the answer, so <code>i &lt; len(xs) and xs[i] &gt; 0</code> is a safe guard. Arrays combine element by element with the length rules of <code>&gt;</code> and give a mask (a 0/1 matrix for a matrix). <code>&amp;&amp;</code> and <code>||</code> are the single-values-only spellings. <em>Arrays element by element since v0.4.28.</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/collections-strings.html">Collections & strings</a> chapter is where one belongs.</p>

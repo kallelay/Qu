@@ -147,7 +147,7 @@
 <p>This is the convolution sum, unchanged. Nothing about it can ever feed back on itself, because \(y\) never appears on the right. Its impulse response has exactly \(M+1\) nonzero samples, hence "finite."</p>
 <p>An <strong>IIR</strong> filter (infinite impulse response) adds a second sum, over its own past output:</p>
 <p>\[ a_0\, y[n] = \sum_{k=0}^{M} b_k\, x[n-k] \;-\; \sum_{k=1}^{N} a_k\, y[n-k]. \]</p>
-<p>That second sum is the microphone-and-speaker loop, written as arithmetic. "Infinite" describes the *shape* of a well-designed response — it rings and decays, in principle forever — not a warning that it necessarily grows. It grows only when the loop gain is wrong, and that is exactly one line to build:</p>
+<p>That second sum is the microphone-and-speaker loop, written as arithmetic. "Infinite" describes the <em>shape</em> of a well-designed response — it rings and decays, in principle forever — not a warning that it necessarily grows. It grows only when the loop gain is wrong, and that is exactly one line to build:</p>
 <div class="example hasout"><pre class="hl"><code>b = [<span class="n">1</span>]
 a = [<span class="n">1</span>, -<span class="n">1.5</span>]                 <span class="c"># y[n] = x[n] + 1.5*y[n-1]</span>
 x = <span class="f">impulse</span>(<span class="n">20</span>)
@@ -460,7 +460,7 @@ IIR sections: 28 (140 multiply-adds/sample)</pre></div><figure class="fig"><svg 
 <pre><code>FIR taps: 224
 IIR sections: 28 (140 multiply-adds/sample)
 </code></pre>
-<p>224 multiply-adds per sample against 140 — the FIR estimate that looked cheaper at matched order is now the more expensive filter, because sharpness, not order, is what a real spec asks for, and IIR sharpness grows from the *ratio* of stopband to passband edge rather than the raw gap. What the extra FIR cost buys is on the phase axis, not the magnitude one:</p>
+<p>224 multiply-adds per sample against 140 — the FIR estimate that looked cheaper at matched order is now the more expensive filter, because sharpness, not order, is what a real spec asks for, and IIR sharpness grows from the <em>ratio</em> of stopband to passband edge rather than the raw gap. What the extra FIR cost buys is on the phase axis, not the magnitude one:</p>
 <div class="example hasout"><pre class="hl"><code>gd_fir = <span class="f">group_delay</span>(fir_sharp, <span class="n">512</span>)
 gd_iir = <span class="f">group_delay</span>(iir_sharp, <span class="n">512</span>)
 <span class="f">figure</span>()
