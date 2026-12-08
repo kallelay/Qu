@@ -233,7 +233,7 @@ for ci in 0 to len(chapters) - 1
         end for
         # `data-n` is what the filter matches on: the names and the
         # description, lower-cased once here rather than on every keystroke.
-        hay = lower(label + " " + strip_ticks(sig) + " " + replace(desc, "<br>", " "))
+        hay = lower(label + " " + strip_ticks(sig) + " " + replace(desc, "<br>", " ") + " " + strip_ticks(replace(vnote, "*", "")))
         rows = rows + "<tr data-n=\"" + attr(hay) + "\">"
         rows = rows + "<td class=\"nm\"><code>" + label + "</code>"
         if len(vnote) > 0
