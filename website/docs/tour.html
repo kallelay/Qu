@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>Language Tour — Qu documentation</title>
-<meta name="description" content="Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…">
-<link rel="canonical" href="https://qu.kallelay.com/docs/tour.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="Language Tour — Qu documentation">
-<meta property="og:description" content="Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…">
-<meta property="og:url" content="https://qu.kallelay.com/docs/tour.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Language Tour — Qu documentation">
-<meta name="twitter:description" content="Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Language Tour","item":"https://qu.kallelay.com/docs/tour.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Language Tour","description":"Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…","url":"https://qu.kallelay.com/docs/tour.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>Language Tour — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
-    <a href="../docs.html" aria-current="page">Docs</a>
-    <a href="../refs.html">Reference</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 <nav class="side">
@@ -149,7 +111,7 @@
 <p>1. <a href="#1-core-types--literals">Core types &amp; literals</a> 2. <a href="#2-variables--assignment">Variables &amp; assignment</a> 3. <a href="#3-operators">Operators</a> 4. <a href="#4-control-flow">Control flow</a> 5. <a href="#5-functions">Functions</a> 6. <a href="#6-indexing--slicing">Indexing &amp; slicing</a> 7. <a href="#7-the-model-multi-return-protocol">The Model multi-return protocol</a> 8. <a href="#8-tables">Tables</a> 9. <a href="#9-multiple-dispatch">Multiple dispatch</a> 10. <a href="#10-string-interpolation">String interpolation</a> 11. <a href="#11-comments--%25-cells">Comments &amp; <code>#%%</code> cells</a> 12. <a href="#12-timer-sugar-and-the--reshape-operator"><code>timer.</code> sugar and the <code>-&gt;</code> reshape operator</a> 13. <a href="#13-error-handling">Error handling</a> 14. <a href="#14-unsafe-blocks--continue-past-a-failure"><code>unsafe</code> blocks — continue past a failure</a> 15. <a href="#15-parallel-for-and-the-poolqueue-job-system"><code>parallel for</code> and the pool/queue job system</a> 16. <a href="#16-cast-and-resample_to"><code>cast</code> and <code>resample_to</code></a> 17. <a href="#17-advanced-multiple-dispatch">Advanced multiple dispatch</a> 18. <a href="#18-dsp-builtins--a-signal-processing-tour">DSP builtins — a signal-processing tour</a> 19. <a href="#19-memoize-function--function-result-caching"><code>memoize function</code> — function-result caching</a> 20. <a href="#20-file-io-extensions--touch-streaming-reads-and-memory-mapped-files">File I/O extensions — <code>touch</code>, streaming reads, and memory-mapped files</a> 21. <a href="#21-http_geturl--real-http-get"><code>http_get(url)</code> — real HTTP GET</a> 22. <a href="#22-lazy--deferred-variable-evaluation"><code>lazy</code> — deferred variable evaluation</a> 23. <a href="#23-streamfilestreamurl--unified-polymorphic-streams"><code>StreamFile</code>/<code>StreamURL</code> — unified polymorphic streams</a> 24. <a href="#24-three-new-signal-builtins--interpolate_at-apply-cut">Three new Signal builtins — <code>interpolate_at</code>, <code>apply</code>, <code>cut</code></a> 25. <a href="#25-watch--filevariableurl-change-detection"><code>watch</code> — file/variable/URL change detection</a> 26. <a href="#26-summary-of-mismatches-found">Summary of mismatches found</a></p>
 <hr>
 <h2 id="s35">1. Core types &amp; literals</h2>
-<div class="example hasout"><pre class="hl"><code>x = <span class="n">42</span>
+<div class="example"><pre class="hl"><code>x = <span class="n">42</span>
 y = <span class="n">3.14</span>
 b = <span class="k">true</span>
 s = <span class="s">"hello"</span>
@@ -167,14 +129,7 @@ z = <span class="n">3</span> + <span class="n">4i</span>
 <span class="f">print</span>(<span class="s">"M  = {M}"</span>)
 <span class="f">print</span>(<span class="s">"z  = {z}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>x  = 42
-y  = 3.14
-b  = true
-s  = hello
-hi world, x=42
-v  = [1, 2, 3]
-M  = [1, 2; 3, 4]
-z  = 3 + 4j</pre></div></div>
+</div>
 <p>Output:</p>
 <pre><code>x  = 42
 y  = 3.14
@@ -186,7 +141,7 @@ M  = [1, 2; 3, 4]
 z  = 3 + 4i
 </code></pre>
 <p>Record, List (via <code>split</code>), CVec (via <code>fft</code>), and Signal:</p>
-<div class="example hasout"><pre class="hl"><code>r = {x = <span class="n">1</span>, y = <span class="n">2</span>}
+<div class="example"><pre class="hl"><code>r = {x = <span class="n">1</span>, y = <span class="n">2</span>}
 <span class="f">print</span>(<span class="s">"r = {r}"</span>)
 <span class="f">print</span>(<span class="s">"r.x = {r.x}"</span>)
 
@@ -199,11 +154,7 @@ X = <span class="f">fft</span>([<span class="n">1</span>,<span class="n">2</span
 sig = <span class="f">signal</span>([<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>], <span class="n">100</span>)
 <span class="f">print</span>(<span class="s">"sig = {sig}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>r = {x = 1, y = 2}
-r.x = 1
-parts = ("a", "b", "c")
-X = [10, -2 + 2j, -2, -2 - 2j]
-sig = signal(Fs=100) [1, 2, 3, 4]</pre></div></div>
+</div>
 <p>Output:</p>
 <pre><code>r = {x = 1, y = 2}
 r.x = 1
@@ -219,13 +170,12 @@ sig = signal(Fs=100) [1, 2, 3, 4]
 <li><code>Signal</code> carries its sample rate; printing shows <code>signal(Fs=100) [...]</code>. Field access: <code>sig.Fs</code>, <code>sig.N</code>, <code>sig.dt</code>, <code>sig.t</code> (all confirmed — see §6).</li>
 </ul>
 <p>CVec/CMat literal syntax (a single complex cell promotes the whole literal):</p>
-<div class="example hasout"><pre class="hl"><code>cv = [<span class="n">1</span>+<span class="n">2i</span>, <span class="n">3</span>-<span class="n">1i</span>, <span class="n">0</span>+<span class="n">1i</span>]
+<div class="example"><pre class="hl"><code>cv = [<span class="n">1</span>+<span class="n">2i</span>, <span class="n">3</span>-<span class="n">1i</span>, <span class="n">0</span>+<span class="n">1i</span>]
 <span class="f">print</span>(<span class="s">"cv = {cv}"</span>)
 cm = [<span class="n">1</span>+<span class="n">1i</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>-<span class="n">2i</span>]
 <span class="f">print</span>(<span class="s">"cm = {cm}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>cv = [1 + 2j, 3 - 1j, 1j]
-cm = [1 + 1j, 2; 3, 4 - 2j]</pre></div></div>
+</div>
 <p>Output:</p>
 <pre><code>cv = [1 + 2i, 3 - 1i, 1i]
 cm = [1 + 1i, 2; 3, 4 - 2i]
@@ -234,7 +184,7 @@ cm = [1 + 1i, 2; 3, 4 - 2i]
 <hr>
 <h2 id="s82">2. Variables &amp; assignment</h2>
 <p>Indexed assignment, and the <code>@</code> self-mutation prefix:</p>
-<div class="example hasout"><pre class="hl"><code>v = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>]
+<div class="example"><pre class="hl"><code>v = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>]
 v[<span class="n">0</span>] = <span class="n">99</span>
 <span class="f">print</span>(<span class="s">"v = {v}"</span>)
 
@@ -246,13 +196,7 @@ df = <span class="f">table</span>(<span class="a">x</span>=[<span class="n">1</s
 @df.<span class="f">drop_row</span>(<span class="n">1</span>)
 <span class="f">print</span>(df)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>v = [99, 20, 30, 40, 50]
-M = [1, 77; 3, 4]
-x   y
--  --
-1  10
-3  30
-4  40</pre></div></div>
+</div>
 <p>Output:</p>
 <pre><code>v = [99, 20, 30, 40, 50]
 M = [1, 77; 3, 4]
@@ -264,7 +208,7 @@ x   y
 </code></pre>
 <p><code>@expr</code> desugars at parse time to <code>root = expr</code>, where <code>root</code> is the plain-variable root of the chain (<code>@data.drop_row(1)</code> → <code>data = data.drop_row(1)</code>). <code>@(a+b)</code> or <code>@foo()</code> (not rooted in a variable) is a parse-time error naming the problem, per <code>qu-syntax/src/lib.rs:801-817</code>.</p>
 <p>Compound assignment — <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> all work:</p>
-<div class="example hasout"><pre class="hl"><code>a = <span class="n">5</span>
+<div class="example"><pre class="hl"><code>a = <span class="n">5</span>
 a += <span class="n">3</span>
 <span class="f">print</span>(<span class="s">"a += 3 -&gt; {a}"</span>)
 a -= <span class="n">2</span>
@@ -274,10 +218,7 @@ a *= <span class="n">4</span>
 a /= <span class="n">2</span>
 <span class="f">print</span>(<span class="s">"a /= 2 -&gt; {a}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>a += 3 -&gt; 8
-a -= 2 -&gt; 6
-a *= 4 -&gt; 24
-a /= 2 -&gt; 12</pre></div></div>
+</div>
 <p>Output:</p>
 <pre><code>a += 3 -&gt; 8
 a -= 2 -&gt; 6
@@ -285,7 +226,7 @@ a *= 4 -&gt; 24
 a /= 2 -&gt; 12
 </code></pre>
 <p>Type suffixes (<em>added in v0.4.29</em>, spec §11.1): <code>$</code> text, <code>%</code> whole number, <code>!</code> decimal number. On the left of <code>=</code> the variable keeps that type; in an expression only the value read is converted.</p>
-<div class="example hasout"><pre class="hl"><code>count% = <span class="n">3.7</span>
+<div class="example"><pre class="hl"><code>count% = <span class="n">3.7</span>
 <span class="f">print</span>(count)
 count% = count% + <span class="n">1</span>
 <span class="f">print</span>(count)
@@ -300,11 +241,7 @@ v = [<span class="s">"1.4"</span>, <span class="s">"2.6"</span>]
     <span class="f">print</span>(err.message)
 <span class="k">end</span> <span class="k">try</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>4
-5
-13 12.8
-(1, 3)
-`count` holds a whole number (it was set through `count%`), and 2.5 is not a whole number; write `count% = ...` to convert</pre></div></div>
+</div>
 <p>Output:</p>
 <pre><code>4
 5
@@ -313,10 +250,10 @@ v = [<span class="s">"1.4"</span>, <span class="s">"2.6"</span>]
 `count` holds a whole number (it was set through `count%`), and 2.5 is not a whole number; write `count% = ...` to convert
 </code></pre>
 <p>Units normalize to SI on construction:</p>
-<div class="example hasout"><pre class="hl"><code>Fs = <span class="n">5</span> kHz
+<div class="example"><pre class="hl"><code>Fs = <span class="n">5</span> kHz
 <span class="f">print</span>(<span class="s">"Fs = {Fs}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>Fs = 5 kHz</pre></div></div>
+</div>
 <pre><code>Fs = 5000
 </code></pre>
 <blockquote><p><strong>MISMATCH — found and fixed same-day (commit </strong><code>f77713c</code>).<strong> This pass originally found </strong><code>.*=</code>/<code>./=</code>/<code>^=</code> failing to parse (<code>unexpected Op("=") in expression</code>) despite the spec documenting them — root cause was two bugs at once: the lexer's <code>match_operator</code> only ever compared an operator's first two characters (so a genuine 3-char token like <code>.*=</code> could never match), and <code>^=</code>/<code>.* =</code>/<code>./=</code> weren't in the <code>OPERATORS</code> table at all. Both fixed; all three now work, wired through the exact same compound-assign desugaring <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=</code> already used, so they inherit <code>binop</code>'s real semantics automatically:</p></blockquote>
@@ -1926,16 +1863,10 @@ ticks, so it has no actual precision difference from plain `timer()` today).
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="agent-guide.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Agent Guide</span></a><a class="next" href="spec.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Language Specification</span></a></nav>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.32 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

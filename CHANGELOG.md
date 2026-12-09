@@ -10,6 +10,30 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.32]
+
+One set of readers and writers for every byte source, virtual serial ports, and named layouts for `unpack`.
+
+### Added
+
+- **`byte_stream(b)`**: an in-memory stream over bytes or text, read and written like a file. (*Added in v0.4.32*)
+- **`serial_pair()`** and **`serial_mock(fn)`**: virtual serial ports, so serial code runs with no hardware. `timeout_ms=`, `corrupt=` (flip one received bit), and `lines=false` for binary commands. (*Added in v0.4.32*)
+- **`unpack(b, spec, at=offset)`**, and named layouts: `"{f: f32, re: f32}"` gives a record, `"21{f: f32, re: f32}"` a table. `pack` takes the same layouts. (*Added in v0.4.32*)
+- **`read_int8`, `read_uint8`, `write_int8`, `write_uint8`.** (*Added in v0.4.32*)
+
+### Changed
+
+- All readers and writers work on files, streams, serial ports, TCP connections and process output (output is read only). Most took only a file: `read_float(port)` and `write_line(port, s)` were errors. (*v0.4.32*)
+- A fixed-size read that does not get all its bytes returns `none` and consumes none of them. `read_struct`/`read_structs` used to consume the fields of a half record. (*Changed in v0.4.32*)
+
+### Changed (may break scripts)
+
+- `read_bytes` on a silent serial port returns `none`; it returned `[]`. (*Changed in v0.4.32*)
+- `write(conn, data)` on a TCP connection sends the data; it printed to the console. (*Changed in v0.4.32*)
+- `write(port, bytes)` rejects values outside 0-255; they were clamped. (*Changed in v0.4.32*)
+- `write(f, v)` on a file opened `"wb"`/`"ab"` writes a vector as bytes; it wrote the printed text. (*Changed in v0.4.32*)
+- In a string, a brace group that is a layout (`"{x: u8}"`) stays as text; it printed `x`. (*Changed in v0.4.32*)
+
 ## [0.4.31]
 
 Arrays with units work, signal generators no longer invent missing arguments, and training gains file datasets, checkpoints and reinforcement learning.

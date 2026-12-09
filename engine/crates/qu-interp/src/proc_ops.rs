@@ -663,6 +663,37 @@ impl ProcessHandleState {
         s
     }
 
+    /// The next stdout byte, waiting for the process to print one. `None`
+    /// once its output has ended. Shares `process_read`'s cursor.
+    pub(crate) fn next_stdout_byte(&mut self) -> Option<u8> {
+        loop {
+            // Checked before looking at the buffer, so a last chunk written
+            // just before the reader thread finished is not missed.
+            let finished = self.stdout_thread.as_ref().map_or(true, |t| t.is_finished());
+            if let Some(&b) = self.stdout_buf.lock().unwrap().get(self.stdout_read_pos) {
+                self.stdout_read_pos += 1;
+                return Some(b);
+            }
+            if finished {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    pub(crate) fn unread_stdout(&mut self, n: usize) {
+        self.stdout_read_pos -= n;
+    }
+
+    pub(crate) fn stdout_pending(&self) -> usize {
+        self.stdout_buf.lock().unwrap().len().saturating_sub(self.stdout_read_pos)
+    }
+
+    pub(crate) fn stdout_ended(&self) -> bool {
+        let finished = self.stdout_thread.as_ref().map_or(true, |t| t.is_finished());
+        finished && self.stdout_pending() == 0
+    }
+
     /// `process_read_stderr`'s counterpart to `read_new_stdout`.
     fn read_new_stderr(&mut self) -> String {
         let buf = self.stderr_buf.lock().unwrap();

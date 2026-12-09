@@ -49,15 +49,13 @@
 //! task's final report since it's a real, unusual repo-safety incident
 //! worth the user knowing about, not something to quietly paper over.
 
-use std::io::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::{
-    arg0, as_file, as_mmap, display_value, e, file_align_to_byte, file_check_open, file_check_readable,
-    file_check_writable, file_read_byte_raw, file_read_char_lossy, file_read_exact, file_read_upto,
-    file_remaining, file_seek_to, int_arg, style_entry, style_num, style_str, text_arg, to_vec,
-    truthy, EvalError, FileHandleState, MmapState, Value, R,
+    arg0, as_file, as_mmap, display_value, e, file_align_to_byte, file_check_open, file_remaining,
+    file_seek_to, int_arg, style_entry, style_str, text_arg, to_vec, truthy, EvalError,
+    FileHandleState, MmapState, Value, R,
 };
 
 /// Single dispatch entry point, called from `lib.rs`'s big builtin match
@@ -71,10 +69,6 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         "tell" => tell(args),
         "rewind" => rewind(args),
         "eof" => eof(args),
-        "read_int" => read_int(args, style),
-        "write_int" => write_int(args, style),
-        "read_bin" => read_bin(args),
-        "write_bin" => write_bin(args),
         "cd" => cd(args),
         // `cur_dir` says what it gives back; `pwd` is what a shell user
         // will type first. Both, rather than a rename that breaks scripts.
@@ -116,9 +110,6 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         "mmap_open" => mmap_open(args),
         "mmap_read" => mmap_read(args),
         "mmap_len" => mmap_len(args),
-        "peek_line" => peek_line(args),
-        "peek_char" => peek_char(args),
-        "peek_byte" => peek_byte(args),
         other => e(format!("fs_ops: internal dispatch error, unhandled `{other}`")),
     }
 }
@@ -332,8 +323,8 @@ fn seek(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     }
     // § real streaming reads (2026-08-31): repositions the ACTUAL
     // underlying reader (not just the `read_pos` tracking variable) —
-    // `file_seek_to` also resets `read_bit_pos`/`pending_bit_byte`/
-    // `pushback`, replacing this function's own old direct `read_bit_pos =
+    // `file_seek_to` also resets `read_bit_pos`/`pending_bit_byte`,
+    // replacing this function's own old direct `read_bit_pos =
     // 0` line.
     file_seek_to(&mut st, target as usize)?;
     Ok(Value::Nothing)
@@ -368,361 +359,6 @@ fn eof(args: &[Value]) -> R<Value> {
     require_positionable(&st, "eof")?;
     file_align_to_byte(&mut st);
     Ok(Value::Bool(file_remaining(&st) == 0))
-}
-
-// ================= non-advancing peeks: peek_line/peek_char/peek_byte =================
-//
-// § peek without advancing (2026-09-01) — reads the next unit exactly the
-// way `read_line`/`read_char`/`read_byte` would, WITHOUT moving the
-// handle's read cursor: a second `peek_*` call, or the next real `read_*`
-// call, sees the identical data again. Three distinct names, matching
-// `read_line`/`read_char`/`read_byte`'s own existing three granularities
-// one-for-one, rather than a single generic `peek()` — this codebase
-// already made that exact naming choice for reads (there is no bare
-// `read()`), and a single `peek()` would additionally collide with
-// `fifo`'s own `.peek()` method name (§ data structures pass, same date),
-// which answers a completely different question (the oldest queued value,
-// not "the next unit of a file").
-//
-// Implemented via a real save-position/read/restore-position round trip
-// around the existing buffered reader — `tell`'s own `read_pos` field for
-// "save", the corresponding `read_*` logic for "read", and `file_seek_to`
-// (the same real `Seek::seek` `seek`/`rewind` already use) for "restore" —
-// rather than consuming and needing to un-consume: a genuine reposition of
-// the underlying `BufReader` is simpler AND more obviously correct than
-// hand-rolling a one-item lookahead buffer that every OTHER read builtin
-// would then also need to check on every call.
-//
-// Deliberately restricted to READABLE handles, same as `seek`/`tell`/
-// `rewind`/`eof` — `file_check_readable` is the same check `read_line`/
-// `read_char`/`read_byte` themselves already use (not `require_positionable`'s
-// own wording, which talks specifically about *why seek is restricted*;
-// peeking's read-only restriction is just "this is a read", not a separate
-// user-facing position-control concept).
-
-/// `peek_line(f)` — exactly `read_line(f)`'s result (one line, without its
-/// trailing newline, or `Nothing` at EOF), but the read cursor ends up
-/// back where it started: the very next `read_line(f)` (or another
-/// `peek_line(f)`) returns the SAME line again.
-fn peek_line(args: &[Value]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let mut st = fh.lock().unwrap();
-    file_check_readable(&st)?;
-    file_align_to_byte(&mut st);
-    let start = st.read_pos;
-    if file_remaining(&st) == 0 {
-        return Ok(Value::Nothing);
-    }
-    let mut line_bytes: Vec<u8> = Vec::new();
-    loop {
-        match file_read_byte_raw(&mut st) {
-            Some(b'\n') => break,
-            Some(b) => line_bytes.push(b),
-            None => break,
-        }
-    }
-    if line_bytes.last() == Some(&b'\r') {
-        line_bytes.pop();
-    }
-    file_seek_to(&mut st, start)?;
-    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned().into()))
-}
-
-/// `peek_char(f)` — exactly `read_char(f)`'s result (one UTF-8 character,
-/// or `Nothing` at EOF), cursor restored afterward.
-fn peek_char(args: &[Value]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let mut st = fh.lock().unwrap();
-    file_check_readable(&st)?;
-    file_align_to_byte(&mut st);
-    let start = st.read_pos;
-    if file_remaining(&st) == 0 {
-        return Ok(Value::Nothing);
-    }
-    let result = match file_read_char_lossy(&mut st) {
-        Some(c) => Value::Str(c.to_string().into()),
-        None => Value::Nothing,
-    };
-    file_seek_to(&mut st, start)?;
-    Ok(result)
-}
-
-/// `peek_byte(f)` — exactly `read_byte(f)`'s result (one raw byte 0-255, or
-/// `Nothing` at EOF), cursor restored afterward.
-fn peek_byte(args: &[Value]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let mut st = fh.lock().unwrap();
-    file_check_readable(&st)?;
-    file_align_to_byte(&mut st);
-    let start = st.read_pos;
-    match file_read_exact(&mut st, 1) {
-        Some(b) => {
-            file_seek_to(&mut st, start)?;
-            Ok(Value::Num(b[0] as f64))
-        }
-        None => Ok(Value::Nothing),
-    }
-}
-
-// ================= generic typed binary I/O: read_int/write_int =================
-//
-// Distinct from the pre-existing fixed-width `read_int16`/`read_uint16`/
-// `read_int32`/`read_uint32`/`read_float`/`read_double` family (and their
-// `write_*` mirrors) in `lib.rs`: those encode width+signedness in the
-// function NAME (one name per (width, signed) pair) and always resolve
-// `endian=` against a hardcoded `"little"` default when the kwarg is
-// omitted. `read_int`/`write_int` instead take `bytes=`/`signed=` as
-// parameters of ONE function — more convenient for parsing a binary format
-// whose field widths are looked up at runtime (a header byte saying "this
-// field is 2 bytes," say) rather than known at script-writing time.
-//
-// Per-call `signed=`/`endian=` kwargs are optional and fall back to
-// *per-handle* defaults set once at `fopen(path, mode, [signed=], [endian=])`
-// time (`FileHandleState::default_signed`/`default_little_endian`, parsed in
-// `lib.rs`'s `fopen` arm) — deliberately scoped to the one file it
-// naturally belongs to, not a global/sticky interpreter setting, so two
-// files with different native endianness open at the same time don't step
-// on each other. An explicit per-call kwarg still overrides the handle
-// default for that one call, same precedence order any keyword-argument-
-// with-a-default convention uses. The pre-existing `read_int16`/etc. family
-// deliberately does NOT consult these new handle defaults — it keeps its
-// original hardcoded-little-endian-unless-overridden behavior exactly as
-// shipped 2026-08-24, so this pass changes zero already-tested behavior;
-// only the new `bytes=`-parametrized functions are default-aware.
-//
-// Both `read_int` and `write_int` consume/produce EXACTLY `bytes` bytes
-// per call, advancing the handle's position by exactly that many bytes —
-// load-bearing for sequential binary parsing (read a fixed-width header
-// field, then immediately read the next one, or a length-prefixed payload)
-// — `file_read_exact` (read side) and a single `write_all` of exactly
-// `bytes` bytes (write side) both already guarantee this; there is no
-// partial-consume path.
-
-fn valid_int_width(bytes: i64) -> bool {
-    matches!(bytes, 1 | 2 | 4 | 8)
-}
-
-fn resolve_signed(style: &[(String, Value)], default_signed: bool) -> bool {
-    crate::style_entry(style, "signed")
-        .map(|(_, v)| truthy(v))
-        .unwrap_or(default_signed)
-}
-
-fn resolve_endian(style: &[(String, Value)], default_little: bool) -> R<bool> {
-    match style_str(style, "endian").as_deref() {
-        None => Ok(default_little),
-        Some("little") => Ok(true),
-        Some("big") => Ok(false),
-        Some(other) => e(format!("endian must be \"little\" or \"big\", got \"{other}\"")),
-    }
-}
-
-/// `read_int(f, [bytes=4], [signed=], [endian=])` — reads `bytes` bytes
-/// from the current position (1/2/4/8 only) and decodes them as a signed
-/// or unsigned integer of that width in the given byte order, advancing the
-/// position by exactly `bytes`. `Value::Nothing` if fewer than `bytes`
-/// bytes remain (same "exhausted" convention as `read_int16`/etc. and every
-/// other typed read). Values are always returned as `Value::Num` (`f64`) —
-/// this codebase has no separate integer type — so an 8-byte unsigned
-/// read above 2^53 already loses exact precision inside the `f64`; that is
-/// an inherent `Value::Num` limitation shared by `read_double`/`write_double`
-/// and the pre-existing `read_uint32`, not something new introduced here.
-/// The 8-byte width exists for byte-LAYOUT fidelity (matching a protocol's
-/// or C struct's declared field width) more than for full 64-bit numeric
-/// range.
-fn read_int(args: &[Value], style: &[(String, Value)]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let bytes = style_num(style, "bytes").map(|n| n as i64).unwrap_or(4);
-    if !valid_int_width(bytes) {
-        return e(format!("read_int: bytes must be 1, 2, 4, or 8, got {bytes}"));
-    }
-    let mut st = fh.lock().unwrap();
-    file_check_readable(&st)?;
-    let signed = resolve_signed(style, st.default_signed);
-    let little = resolve_endian(style, st.default_little_endian)?;
-    let Some(raw) = file_read_exact(&mut st, bytes as usize) else {
-        return Ok(Value::Nothing);
-    };
-    let n = match (bytes, signed) {
-        (1, true) => raw[0] as i8 as f64,
-        (1, false) => raw[0] as f64,
-        (2, true) => {
-            let b: [u8; 2] = raw.try_into().unwrap();
-            (if little { i16::from_le_bytes(b) } else { i16::from_be_bytes(b) }) as f64
-        }
-        (2, false) => {
-            let b: [u8; 2] = raw.try_into().unwrap();
-            (if little { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) }) as f64
-        }
-        (4, true) => {
-            let b: [u8; 4] = raw.try_into().unwrap();
-            (if little { i32::from_le_bytes(b) } else { i32::from_be_bytes(b) }) as f64
-        }
-        (4, false) => {
-            let b: [u8; 4] = raw.try_into().unwrap();
-            (if little { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) }) as f64
-        }
-        (8, true) => {
-            let b: [u8; 8] = raw.try_into().unwrap();
-            (if little { i64::from_le_bytes(b) } else { i64::from_be_bytes(b) }) as f64
-        }
-        (8, false) => {
-            let b: [u8; 8] = raw.try_into().unwrap();
-            (if little { u64::from_le_bytes(b) } else { u64::from_be_bytes(b) }) as f64
-        }
-        _ => unreachable!("bytes validated to be 1/2/4/8 above"),
-    };
-    Ok(Value::Num(n))
-}
-
-/// `write_int(f, value, [bytes=4], [signed=], [endian=])` — the mirror of
-/// `read_int`. Unlike the pre-existing `write_int16`/`write_int32`/etc.
-/// (which just `as i16`/`as i32` cast with no range check, silently
-/// wrapping an out-of-range value), `write_int` DOES validate `value` fits
-/// in the requested width/signedness before writing, erroring clearly
-/// otherwise. Deliberate divergence from the older functions' behavior,
-/// not an oversight: those are narrower, already-shipped, per-width-named
-/// functions where picking the wrong one is a script-author mistake at
-/// the CALL SITE (`write_int16` vs `write_int32` is visually obvious);
-/// `write_int`'s `bytes=`/`signed=` are runtime VALUES that can come from
-/// anywhere (a variable, a computed field width), so a silently-wrapped
-/// value here is a much easier and much harder to notice mistake — worth
-/// the extra check per this library's own "specific and actionable errors,
-/// never a silent wrong-value fallback" convention.
-fn write_int(args: &[Value], style: &[(String, Value)]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let v = args.get(1).ok_or_else(|| EvalError {
-        msg: "write_int(file, value, [bytes=], [signed=], [endian=]) needs a value".to_string(),
-    })?;
-    let n = v.as_num().map_err(|m| EvalError { msg: m })?;
-    if !n.is_finite() || n.fract() != 0.0 {
-        return e(format!("write_int: value must be a whole number, got {n}"));
-    }
-    let bytes = style_num(style, "bytes").map(|b| b as i64).unwrap_or(4);
-    if !valid_int_width(bytes) {
-        return e(format!("write_int: bytes must be 1, 2, 4, or 8, got {bytes}"));
-    }
-    let mut st = fh.lock().unwrap();
-    file_check_writable(&st)?;
-    let signed = resolve_signed(style, st.default_signed);
-    let little = resolve_endian(style, st.default_little_endian)?;
-    let (min, max): (f64, f64) = match (bytes, signed) {
-        (1, true) => (i8::MIN as f64, i8::MAX as f64),
-        (1, false) => (0.0, u8::MAX as f64),
-        (2, true) => (i16::MIN as f64, i16::MAX as f64),
-        (2, false) => (0.0, u16::MAX as f64),
-        (4, true) => (i32::MIN as f64, i32::MAX as f64),
-        (4, false) => (0.0, u32::MAX as f64),
-        (8, true) => (i64::MIN as f64, i64::MAX as f64),
-        (8, false) => (0.0, u64::MAX as f64),
-        _ => unreachable!("bytes validated to be 1/2/4/8 above"),
-    };
-    if n < min || n > max {
-        return e(format!(
-            "write_int: {n} does not fit in {bytes} byte(s) {}(valid range {min}..={max})",
-            if signed { "signed " } else { "unsigned " }
-        ));
-    }
-    let out: Vec<u8> = match (bytes, signed) {
-        (1, true) => vec![(n as i8) as u8],
-        (1, false) => vec![n as u8],
-        (2, true) => {
-            let x = n as i16;
-            if little { x.to_le_bytes().to_vec() } else { x.to_be_bytes().to_vec() }
-        }
-        (2, false) => {
-            let x = n as u16;
-            if little { x.to_le_bytes().to_vec() } else { x.to_be_bytes().to_vec() }
-        }
-        (4, true) => {
-            let x = n as i32;
-            if little { x.to_le_bytes().to_vec() } else { x.to_be_bytes().to_vec() }
-        }
-        (4, false) => {
-            let x = n as u32;
-            if little { x.to_le_bytes().to_vec() } else { x.to_be_bytes().to_vec() }
-        }
-        (8, true) => {
-            let x = n as i64;
-            if little { x.to_le_bytes().to_vec() } else { x.to_be_bytes().to_vec() }
-        }
-        (8, false) => {
-            let x = n as u64;
-            if little { x.to_le_bytes().to_vec() } else { x.to_be_bytes().to_vec() }
-        }
-        _ => unreachable!("bytes validated to be 1/2/4/8 above"),
-    };
-    // Exactly `bytes` bytes, one `write_all` — the handle's OS-level write
-    // cursor advances by exactly that many bytes, matching `read_int`'s own
-    // "advances by exactly `bytes`" contract on the read side.
-    st.writer.as_mut().unwrap().write_all(&out).map_err(|err| EvalError {
-        msg: format!("write_int: could not write `{}`: {err}", st.path),
-    })?;
-    Ok(Value::Nothing)
-}
-
-// ================= raw byte buffers: read_bin/write_bin =================
-
-/// `read_bin(f, n)` — reads up to `n` raw bytes from the current position,
-/// returned as a `Value::Vec` of numbers 0-255 (this codebase's plain
-/// numeric-array type; there is no separate "bytes" `Value` variant, and a
-/// homogeneous 0-255 numeric array is exactly what `read_byte`'s own
-/// single-byte return already establishes as "how one byte looks as a
-/// `Value`" — `read_bin` is just that, N at a time). Deliberately mirrors
-/// `read_chars`/`read_byte`'s "graceful partial read" convention, not the
-/// typed-int family's "`Nothing` unless the FULL width is available":
-/// `read_bin` is a general "give me the next up-to-`n` raw bytes" op, not a
-/// fixed-width typed decode where a partial value would be meaningless, so
-/// hitting EOF partway through just returns however many bytes were
-/// actually available (composable for "drain a file in chunks" loops
-/// without a separate `eof` check on every iteration). `Value::Nothing`
-/// only when zero bytes remain at all — the same "exhausted" signal every
-/// other read here uses.
-fn read_bin(args: &[Value]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let n = int_arg(args, 1)?;
-    if n < 0 {
-        return e(format!("read_bin: n must be non-negative, got {n}"));
-    }
-    let mut st = fh.lock().unwrap();
-    file_check_readable(&st)?;
-    file_align_to_byte(&mut st);
-    let avail = file_remaining(&st);
-    if avail == 0 {
-        return Ok(Value::Nothing);
-    }
-    let take = (n as usize).min(avail);
-    // § real streaming reads (2026-08-31): reads exactly `take` bytes off
-    // the stream rather than slicing a whole-file buffer.
-    let bytes = file_read_upto(&mut st, take);
-    Ok(Value::Vec(Arc::new(bytes.into_iter().map(|b| b as f64).collect())))
-}
-
-/// `write_bin(f, bytes)` — the inverse of `read_bin`/binary-mode `read_all`:
-/// accepts the same representation those return (a numeric `Value::Vec`,
-/// each element 0-255 — also accepts a plain `List`/`Signal`/etc. via the
-/// existing `to_vec` coercion, so e.g. a `List` literal of byte values
-/// works too), validates every element is an integer 0-255, and writes the
-/// raw bytes.
-fn write_bin(args: &[Value]) -> R<Value> {
-    let fh = as_file(arg0(args)?)?;
-    let v = args.get(1).ok_or_else(|| EvalError {
-        msg: "write_bin(file, bytes) needs a byte array, e.g. from read_bin/read_all".to_string(),
-    })?;
-    let nums = to_vec(v)?;
-    let mut out = Vec::with_capacity(nums.len());
-    for (i, x) in nums.iter().enumerate() {
-        if !x.is_finite() || x.fract() != 0.0 || *x < 0.0 || *x > 255.0 {
-            return e(format!("write_bin: element {i} ({x}) is not a byte (must be a whole number 0-255)"));
-        }
-        out.push(*x as u8);
-    }
-    let mut st = fh.lock().unwrap();
-    file_check_writable(&st)?;
-    st.writer.as_mut().unwrap().write_all(&out).map_err(|err| EvalError {
-        msg: format!("write_bin: could not write `{}`: {err}", st.path),
-    })?;
-    Ok(Value::Nothing)
 }
 
 // ================= directory / filesystem =================

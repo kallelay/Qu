@@ -3,64 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--qu:head-->
-<title>File I/O — Qu documentation</title>
-<meta name="description" content="The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.">
-<link rel="canonical" href="https://qu.kallelay.com/docs/file-io.html">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Qu programming language">
-<meta property="og:type" content="article">
-<meta property="og:title" content="File I/O — Qu documentation">
-<meta property="og:description" content="The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.">
-<meta property="og:url" content="https://qu.kallelay.com/docs/file-io.html">
-<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="File I/O — Qu documentation">
-<meta name="twitter:description" content="The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.">
-<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
-<link rel="apple-touch-icon" href="../assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"File I/O","item":"https://qu.kallelay.com/docs/file-io.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"File I/O","description":"The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.","url":"https://qu.kallelay.com/docs/file-io.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
-<!--/qu:head-->
-
-
+<title>File I/O — Qu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<!--qu:top--><a class="skip" href="#main">Skip to content</a>
-<header class="topbar" id="top"><div class="wrap">
-  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
-  <nav class="topnav" id="topnav" aria-label="Main">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="../index.html">Q<span>u</span></a>
+  <nav class="topnav">
     <a href="../learn.html">Learn</a>
-    <a href="../docs.html" aria-current="page">Docs</a>
-    <a href="../refs.html">Reference</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Refs</a>
     <a href="../demos.html">Demos</a>
-    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">AI agents</a>
+    <a href="../agents.html">For AI agents</a>
+    <a href="../download.html">Download</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <div class="bartools">
-    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <a class="dlbtn" href="../download.html">Download</a>
-    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  </div>
-</div></header>
-<div id="main" tabindex="-1"></div><!--/qu:top-->
-
-
+  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
+</div></div>
 
 <div class="doclayout">
 <nav class="side">
@@ -138,9 +100,9 @@
 <main class="docmain">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>File I/O</h1>
-<nav class="onthispage"><a href="#s0">Opening &amp; Closing Files</a><a href="#s45">Text I/O</a><a href="#s72">Interactive input</a><a href="#s108">Position Control &amp; Non-Advancing Peeks</a><a href="#s170">Binary I/O</a><a href="#s200">Compression &amp; Entropy Coding</a><a href="#s252">Directories &amp; Paths</a><a href="#s295">Running Other Programs</a><a href="#s337">Memory-Mapped Files</a><a href="#s376">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></a><a href="#s465">CSV</a><a href="#s488">Native Modules: <code>xlsx</code>, <code>codec</code>, <code>pdf</code>, <code>docx</code> and <code>pptx</code></a><a href="#s620">Data-Format Conversion (JSON / CSV / XML)</a><a href="#s681">Worked examples</a><a href="#s716">Saving work, recording data, resuming (v0.4.30)</a><a href="#s783">More functions</a><a href="#s817">Archives and compressed files</a></nav>
+<nav class="onthispage"><a href="#s0">Opening &amp; Closing Files</a><a href="#s45">One set of readers for every byte source</a><a href="#s104">Text I/O</a><a href="#s132">Interactive input</a><a href="#s169">Position Control &amp; Non-Advancing Peeks</a><a href="#s231">Binary I/O</a><a href="#s261">Compression &amp; Entropy Coding</a><a href="#s313">Directories &amp; Paths</a><a href="#s356">Running Other Programs</a><a href="#s398">Memory-Mapped Files</a><a href="#s437">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></a><a href="#s526">CSV</a><a href="#s549">Native Modules: <code>xlsx</code>, <code>codec</code>, <code>pdf</code>, <code>docx</code> and <code>pptx</code></a><a href="#s681">Data-Format Conversion (JSON / CSV / XML)</a><a href="#s742">Worked examples</a><a href="#s777">Saving work, recording data, resuming (v0.4.30)</a><a href="#s844">More functions</a><a href="#s878">Archives and compressed files</a></nav>
 <p>The tables below list the interpreter's builtins for files. Every function listed here exists in the current engine.</p>
-<p><strong>What reaches beyond the local disk.</strong> Qu reads and writes local paths with <code>fopen</code> and friends. <code>serial_open</code> opens a real serial port, which you then read with <code>read_line</code>/<code>read_bytes</code>, write with <code>write</code>, and <code>close</code> (see <a href="concurrency.html">Concurrency</a>, "Serial Port I/O"). Raw TCP is <code>tcp_listen</code>/<code>tcp_accept</code>/<code>tcp_connect</code>/<code>tcp_send</code>/<code>tcp_recv</code>, and <code>http_get</code> fetches over HTTP(S). There is no FTP, SFTP, SSH or SMB client, no UDP and no <code>http_post</code>. A network share the operating system has already mounted (a drive letter or a UNC path) is just a path to <code>fopen</code>; that is the OS's doing and nothing in Qu's tests covers it.</p>
+<p><strong>What reaches beyond the local disk.</strong> Qu reads and writes local paths with <code>fopen</code> and friends. <code>serial_open</code> opens a real serial port, which takes the same readers and writers as a file (see <a href="concurrency.html">Concurrency</a>, "Serial Port I/O"). Raw TCP is <code>tcp_listen</code>/<code>tcp_accept</code>/<code>tcp_connect</code>/<code>tcp_send</code>/<code>tcp_recv</code>, and <code>http_get</code> fetches over HTTP(S). There is no FTP, SFTP, SSH or SMB client, no UDP and no <code>http_post</code>. A network share the operating system has already mounted (a drive letter or a UNC path) is just a path to <code>fopen</code>; that is the OS's doing and nothing in Qu's tests covers it.</p>
 <blockquote><p><strong>Note — WASM has no filesystem at all.</strong> Qu's browser target (<code>wasm32-unknown-unknown</code>) has no native filesystem access — that's an Emscripten-target feature, not this one. Every builtin on this page that touches a PATH (<code>fopen</code>, <code>read_csv</code>, <code>write_csv</code>, ...) is native-only; a browser build can only reach files through JS-mediated mechanisms like the File System Access API or a plain <code>&lt;input type=file&gt;</code> read. See Book 3, "A hard platform boundary," for the full reasoning. The "Data-Format Conversion" builtins below (<code>jsonify</code>/<code>csvify</code>/<code>xmlify</code>/<code>parse_json</code>/ <code>parse_csv</code>/<code>parse_xml</code> and the pairwise converters) are the one exception on this page: they only ever touch in-memory strings, no path/file involved, so this platform boundary doesn't apply to them.</p></blockquote>
 <h2 id="s0">Opening &amp; Closing Files</h2>
 <p><code>fopen</code>/<code>close</code> are a general-purpose text/binary file-handling pair, returning/consuming an opaque <code>Value::File</code> handle. <code>mode</code> follows MATLAB's own <code>fopen</code> convention. Text and binary modes are treated identically at the byte level — the <code>b</code> suffix is accepted for MATLAB-familiar scripts, but <code>"r"</code> and <code>"rb"</code> behave the same way internally.</p>
@@ -152,41 +114,72 @@
 </table></div>
 <blockquote><p><strong>Note — </strong><code>"r"</code> mode reads are a real stream, not a whole-file buffer.<strong> Opening a file for reading no longer loads its entire contents into memory up front — </strong><code>fopen(path, "r")</code> opens a real buffered stream (<code>std::io::BufReader</code>) and only reads as many bytes as <code>read_line</code>/ <code>read_all</code>/<code>read_char</code>/<code>seek</code>/etc. actually ask for. This matters for large files: a multi-hundred-MB (or larger) file can be opened and processed line-by-line or byte-by-byte without ever holding the whole thing in memory at once. Every read builtin's return values are unaffected — this is purely an internal memory-use improvement, not a behavior change (<code>write</code>/<code>append</code> modes were never eager-loading anything and are untouched).</p></blockquote>
 <blockquote><p><strong>Note — a different </strong><code>close</code> exists for plotting.<strong> The bare command </strong><code>close</code> (no parentheses, used as a plot-window verb alongside <code>pan</code>/<code>zoom</code>/ <code>colorbar</code>) is a separate, unrelated no-op accepted for GUI-script compatibility in headless static exports. It lives in a completely different match statement (the plot-command dispatch) from the <code>close(f)</code> file-handle builtin documented here.</p></blockquote>
-<h2 id="s45">Text I/O</h2>
+<h2 id="s45">One set of readers for every byte source</h2>
+<p><em>Since v0.4.32.</em> The readers and writers below take any byte source, not only a file:</p>
+<div class="tablewrap"><table>
+<tr><td>Source</td><td>Made by</td><td>"Nothing more" means</td><td>Write</td></tr>
+<tr><td>file</td><td><code>fopen</code>, <code>StreamFile</code></td><td>end of file</td><td>by mode</td></tr>
+<tr><td>in-memory stream</td><td><code>byte_stream(b)</code></td><td>end of the bytes</td><td>appends</td></tr>
+<tr><td>URL stream</td><td><code>StreamURL</code></td><td>end of the body</td><td>no</td></tr>
+<tr><td>serial port</td><td><code>serial_open</code>, <code>serial_pair</code>, <code>serial_mock</code></td><td>silent for <code>timeout_ms</code></td><td>yes</td></tr>
+<tr><td>TCP connection</td><td><code>tcp_connect</code>, <code>tcp_accept</code></td><td>the other side closed</td><td>yes</td></tr>
+<tr><td>process output</td><td><code>process_spawn</code></td><td>the output ended</td><td>no</td></tr>
+</table></div>
+<p>Two rules hold on all of them:</p>
+<ul>
+<li>A fixed-size read (<code>read_float</code>, <code>read_int</code>, <code>read_byte</code>, <code>read_struct</code>) gives the whole value or <code>none</code>. It never builds a number from part of the bytes. On <code>none</code> nothing is consumed: the bytes that did arrive are read by the next call (<code>read_bytes(p, available(p))</code> takes them out).</li>
+<li>A variable-size read (<code>read_line</code>, <code>read_until</code>, <code>read_chars</code>, <code>read_bytes</code>) gives what there is, and <code>none</code> when there is nothing.</li>
+</ul>
+<p>A TCP or process read waits until something arrives or the other side ends; it has no timeout. What a source cannot do is an error that says what to use instead: a serial port cannot <code>seek</code>.</p>
+<p><code>byte_stream</code> reads bytes you already hold, one field after another:</p>
+<div class="example"><pre class="hl"><code>frame = <span class="f">pack</span>([<span class="n">170</span>, <span class="n">1</span>, <span class="n">50.0</span>], <span class="s">"u8,u8,f32"</span>)
+s = <span class="f">byte_stream</span>(frame)
+head = <span class="f">read_byte</span>(s)
+kind = <span class="f">read_byte</span>(s)
+freq = <span class="f">read_float</span>(s)
+<span class="f">print</span>(<span class="s">"{head} {kind} {freq}"</span>)     <span class="c"># 170 1 50</span>
+<span class="f">print</span>(<span class="f">read_float</span>(s))              <span class="c"># none</span>
+</code></pre>
+</div>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>byte_stream</code></td><td><code>byte_stream([data])</code></td><td>Makes an in-memory stream over <code>data</code> (a vector of bytes 0-255, or text), read with the same <code>read_*</code>, <code>peek_*</code>, <code>seek</code> and <code>eof</code> as a file. <code>write</code> and <code>write_*</code> append to its end, so <code>byte_stream()</code> can collect a frame; <code>read_all</code> gives bytes. <em>Added in v0.4.32.</em></td></tr>
+</table></div>
+<h2 id="s104">Text I/O</h2>
 <p>Every read returns <code>Nothing</code> — Qu's "absent" marker (composes with <code>??</code>, e.g. <code>read_line(f) ?? "done"</code>) — once nothing is left to read, except <code>read_all</code>, where an empty string is itself a legitimate non-exceptional result.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>read_line</code></td><td><code>read_line(f)</code></td><td>Reads one line from <code>f</code> (file handle, opened readable). Returns a string holding the line's content without its trailing newline (<code>\r\n</code> or <code>\n</code>), or <code>Nothing</code> once there is no more content to read.</td></tr>
-<tr><td><code>read_all</code></td><td><code>read_all(f)</code></td><td>Reads every remaining byte from <code>f</code> (file handle, opened readable). Returns the remaining content as one string — possibly the empty string <code>""</code> if called right at EOF, which is a legitimate result here, not the <code>Nothing</code> sentinel every other read in this section returns.</td></tr>
-<tr><td><code>read_until</code></td><td><code>read_until(f, delimiter)</code></td><td>Reads from <code>f</code> (file handle, opened readable) up to and including the next occurrence of <code>delimiter</code> (string), consuming it. Returns a string of everything read, with <code>delimiter</code> stripped off the end. If <code>delimiter</code> never appears again before EOF, returns everything remaining instead of erroring.</td></tr>
-<tr><td><code>read_chars</code></td><td><code>read_chars(f, n)</code></td><td>Reads exactly <code>n</code> (number, count of Unicode characters, UTF-8 aware) characters from <code>f</code> (file handle, opened readable). Returns a string of up to <code>n</code> characters — fewer than <code>n</code> if the file ends first — or <code>Nothing</code> if already at EOF.</td></tr>
-<tr><td><code>read_char</code></td><td><code>read_char(f)</code></td><td>Reads one character from <code>f</code> (file handle, opened readable), UTF-8 aware. Returns a one-character string, or <code>Nothing</code> at EOF.</td></tr>
-<tr><td><code>write_line</code></td><td><code>write_line(f, s)</code></td><td>Writes <code>s</code> (string) to <code>f</code> (file handle, opened writable/appendable) plus a trailing <code>\n</code>. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_char</code></td><td><code>write_char(f, s)</code></td><td>Writes <code>s</code> (string) to <code>f</code> (file handle, opened writable/appendable) with no newline added. Returns <code>Nothing</code>.</td></tr>
+<tr><td><code>read_line</code></td><td><code>read_line(f)</code></td><td>Reads one line from <code>f</code> (any readable byte source). Returns a string holding the line's content without its trailing newline (<code>\r\n</code> or <code>\n</code>), or <code>Nothing</code> once there is no more content to read. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_all</code></td><td><code>read_all(f)</code></td><td>Reads every remaining byte from <code>f</code> (any readable byte source). Returns the remaining content as one string — possibly the empty string <code>""</code> if called right at EOF, which is a legitimate result here, not the <code>Nothing</code> sentinel every other read in this section returns. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_until</code></td><td><code>read_until(f, delimiter)</code></td><td>Reads from <code>f</code> (any readable byte source) up to and including the next occurrence of <code>delimiter</code> (string), consuming it. Returns a string of everything read, with <code>delimiter</code> stripped off the end. If <code>delimiter</code> never appears again before EOF, returns everything remaining instead of erroring. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_chars</code></td><td><code>read_chars(f, n)</code></td><td>Reads exactly <code>n</code> (number, count of Unicode characters, UTF-8 aware) characters from <code>f</code> (any readable byte source). Returns a string of up to <code>n</code> characters — fewer than <code>n</code> if the file ends first — or <code>Nothing</code> if already at EOF. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_char</code></td><td><code>read_char(f)</code></td><td>Reads one character from <code>f</code> (any readable byte source), UTF-8 aware. Returns a one-character string, or <code>Nothing</code> at EOF. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_line</code></td><td><code>write_line(f, s)</code></td><td>Writes <code>s</code> (string) to <code>f</code> (any writable byte source) plus a trailing <code>\n</code>. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_char</code></td><td><code>write_char(f, s)</code></td><td>Writes <code>s</code> (string) to <code>f</code> (any writable byte source) with no newline added. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
-<h2 id="s72">Interactive input</h2>
+<h2 id="s132">Interactive input</h2>
 <p>Not a file handle at all — reads one line typed by whoever is running the script right now, the way MATLAB's <code>input</code>/Python's <code>input()</code> do. Added in v0.3.0.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>read_input</code></td><td><code>read_input([prompt])</code></td><td>Reads one line of interactive input, returned as a string with its trailing newline stripped. <code>prompt</code> (string, optional), if given, is printed first with no added newline. In a real terminal (<code>qu run</code>/<code>qu repl</code>) this reads real stdin directly; a host that isn't a terminal (e.g. a Jupyter kernel) can wire its own prompt/reply round-trip instead — see that host's own documentation for what "interactive" means there. Not called <code>input</code> (already the machine-learning pipeline's input-layer builtin) or <code>read_line</code> (already "read one line from an open file/URL-stream/serial handle") — both are unrelated existing meanings, not available for this.</td></tr>
 </table></div>
 <p>Writing to a handle opened in <code>"r"</code> mode errors clearly rather than silently no-op'ing or panicking; the same holds for every write builtin below.</p>
-<h2 id="s108">Position Control &amp; Non-Advancing Peeks</h2>
-<p><code>seek</code>/<code>tell</code>/<code>rewind</code>/<code>eof</code> control a readable handle's read cursor directly; <code>peek_line</code>/<code>peek_char</code>/<code>peek_byte</code> (§ 2026-09-01) read the next unit exactly the way <code>read_line</code>/<code>read_char</code>/<code>read_byte</code> would, WITHOUT moving that cursor — a second <code>peek_*</code> call, or the very next real <code>read_*</code> call, sees the identical data again. Implemented as a real save-position/read/restore-position round trip around the same buffered reader <code>seek</code>/<code>tell</code> already control (not a hand-rolled one-item lookahead buffer), so it composes correctly with everything else that touches the cursor.</p>
-<p>All of these are restricted to <strong>readable</strong> handles (the same restriction <code>seek</code>/<code>tell</code>/<code>rewind</code> already have) — a write-only or append-mode handle has no tracked read cursor to save/restore or report.</p>
+<h2 id="s169">Position Control &amp; Non-Advancing Peeks</h2>
+<p><code>seek</code>/<code>tell</code>/<code>rewind</code>/<code>eof</code> control a readable handle's read cursor directly; <code>peek_line</code>/<code>peek_char</code>/<code>peek_byte</code> (§ 2026-09-01) read the next unit exactly the way <code>read_line</code>/<code>read_char</code>/<code>read_byte</code> would, without consuming it: the next <code>peek_*</code> or <code>read_*</code> call sees the same data.</p>
+<p><code>peek_*</code> works on every readable byte source. <code>seek</code>, <code>tell</code> and <code>rewind</code> work on files opened for reading and on in-memory streams.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>seek</code></td><td><code>seek(f, offset, [whence="start"])</code></td><td>Moves <code>f</code>'s (file handle, opened readable) read cursor. <code>offset</code> (number, byte count) is the distance to move. <code>whence</code> (string, optional, default <code>"start"</code>) is <code>"start"</code>, <code>"current"</code>, or <code>"end"</code>, matching C's <code>fseek</code> — the point <code>offset</code> is measured from. Returns <code>Nothing</code>; errors if the resulting position falls outside <code>[0, file length]</code>.</td></tr>
-<tr><td><code>tell</code></td><td><code>tell(f)</code></td><td>Reports <code>f</code>'s (file handle, opened readable) current read position. Returns a number: the current byte-aligned offset from the start of the file.</td></tr>
-<tr><td><code>rewind</code></td><td><code>rewind(f)</code></td><td>Resets <code>f</code>'s (file handle, opened readable) read cursor to the beginning — exactly <code>seek(f, 0)</code>. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>eof</code></td><td><code>eof(f)</code></td><td>Checks whether <code>f</code> (file handle, opened readable) has any bytes left to read from the current position. Returns a boolean: <code>true</code> iff none remain.</td></tr>
-<tr><td><code>peek_line</code></td><td><code>peek_line(f)</code></td><td>Looks at the next line of <code>f</code> (file handle, opened readable) without consuming it. Returns exactly what <code>read_line(f)</code> would return (a string, or <code>Nothing</code> at EOF), but leaves the read cursor exactly where it was.</td></tr>
-<tr><td><code>peek_char</code></td><td><code>peek_char(f)</code></td><td>Looks at the next character of <code>f</code> (file handle, opened readable) without consuming it. Returns exactly what <code>read_char(f)</code> would return (a one-character string, or <code>Nothing</code> at EOF), cursor restored.</td></tr>
-<tr><td><code>peek_byte</code></td><td><code>peek_byte(f)</code></td><td>Looks at the next raw byte of <code>f</code> (file handle, opened readable) without consuming it. Returns exactly what <code>read_byte(f)</code> would return (a number 0-255, or <code>Nothing</code> at EOF), cursor restored.</td></tr>
+<tr><td><code>seek</code></td><td><code>seek(f, offset, [whence="start"])</code></td><td>Moves <code>f</code>'s (a readable file or in-memory stream) read cursor. <code>offset</code> (number, byte count) is the distance to move. <code>whence</code> (string, optional, default <code>"start"</code>) is <code>"start"</code>, <code>"current"</code>, or <code>"end"</code>, matching C's <code>fseek</code> — the point <code>offset</code> is measured from. Returns <code>Nothing</code>; errors if the resulting position falls outside <code>[0, file length]</code>. <em>Files and in-memory streams since v0.4.32.</em></td></tr>
+<tr><td><code>tell</code></td><td><code>tell(f)</code></td><td>Reports <code>f</code>'s (a readable file or in-memory stream) current read position. Returns a number: the current byte-aligned offset from the start of the file. <em>Files and in-memory streams since v0.4.32.</em></td></tr>
+<tr><td><code>rewind</code></td><td><code>rewind(f)</code></td><td>Resets <code>f</code>'s (a readable file or in-memory stream) read cursor to the beginning — exactly <code>seek(f, 0)</code>. Returns <code>Nothing</code>. <em>Files and in-memory streams since v0.4.32.</em></td></tr>
+<tr><td><code>eof</code></td><td><code>eof(f)</code></td><td>Checks whether <code>f</code> (a readable file or in-memory stream) has any bytes left to read from the current position. Returns a boolean: <code>true</code> iff none remain. <em>Files and in-memory streams since v0.4.32.</em></td></tr>
+<tr><td><code>peek_line</code></td><td><code>peek_line(f)</code></td><td>Looks at the next line of <code>f</code> (any readable byte source) without consuming it. Returns exactly what <code>read_line(f)</code> would return (a string, or <code>Nothing</code> at EOF), but leaves the read cursor exactly where it was. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>peek_char</code></td><td><code>peek_char(f)</code></td><td>Looks at the next character of <code>f</code> (any readable byte source) without consuming it. Returns exactly what <code>read_char(f)</code> would return (a one-character string, or <code>Nothing</code> at EOF), cursor restored. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>peek_byte</code></td><td><code>peek_byte(f)</code></td><td>Looks at the next raw byte of <code>f</code> (any readable byte source) without consuming it. Returns exactly what <code>read_byte(f)</code> would return (a number 0-255, or <code>Nothing</code> at EOF), cursor restored. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
 <p>Three distinct peek functions — matching <code>read_line</code>/<code>read_char</code>/ <code>read_byte</code>'s own three existing granularities one-for-one — rather than a single generic <code>peek()</code>: this codebase already made that same naming choice on the read side (there is no bare <code>read()</code>), and a lone <code>peek()</code> would additionally collide with the unrelated <code>fifo</code> collection's own <code>.peek()</code> method (see <a href="collections-strings.html#data-structures">Data Structures</a>), which answers a completely different question.</p>
 <p>Reach for <code>peek_line</code> whenever a parser needs to look at the next line before deciding whether to actually consume it — a "does this file start with a header row?" check, or a loop that groups lines until it sees one that doesn't belong. The example below opens a three-line log file and shows that <code>peek_line</code> and the following <code>read_line</code> see the identical first line, and only the read cursor moves once a real <code>read_line</code> call happens:</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
+<div class="example"><pre class="hl"><code><span class="c"># The three-line file this reads is written here. It used to open a</span>
 <span class="c"># log.txt that the chapter does not create until 700 lines further down,</span>
 <span class="c"># so this block failed and was dropped from the page while the build</span>
 <span class="c"># reported success.</span>
@@ -204,9 +197,9 @@ next_line  = <span class="f">read_line</span>(f)          <span class="c"># only
 <span class="f">close</span>(f)
 <span class="c"># a | a | b</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>a | a | b</pre></div></div>
+</div>
 <p><code>peek_char</code>/<code>peek_byte</code> work the same way at their own granularity — a character peek for text decisions, a byte peek for binary ones — and both compose cleanly with <code>read_until</code>/<code>read_chars</code>/<code>read_byte</code> on the same handle, because every one of these calls shares the same underlying cursor. The example below writes <code>"Hello,World"</code> to a file with no newline, then walks it back with a mix of consuming reads and non-consuming peeks, printing every intermediate value so each call's effect (or lack of one) on the cursor is visible:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"greeting.txt"</span>, <span class="s">"w"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"greeting.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_char</span>(f, <span class="s">"Hello,World"</span>)
 <span class="f">close</span>(f)
 
@@ -223,38 +216,42 @@ rest        = <span class="f">read_all</span>(g)          <span class="c"># "orl
 <span class="f">print</span>(<span class="s">"{first}{next}{chunk} peeked={peeked} next_byte={next_byte} before_comma=\"{before_comma}\" w_byte={w_byte} rest={rest}"</span>)
 <span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</pre></div></div>
-<h2 id="s170">Binary I/O</h2>
+</div>
+<h2 id="s231">Binary I/O</h2>
 <p>Typed reads/writes accept an <code>endian=</code> keyword argument (<code>"little"</code> default, or <code>"big"</code>), implemented with Rust's own <code>from_le_bytes</code>/<code>to_le_bytes</code> (and their <code>_be_</code> counterparts) — no hand-rolled byte shuffling. A typed read returns <code>Nothing</code> if fewer bytes remain than the type needs.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>read_byte</code></td><td><code>read_byte(f)</code></td><td>Reads one raw byte from <code>f</code> (file handle, opened readable). Returns a number in <code>0..=255</code>, or <code>Nothing</code> at EOF.</td></tr>
-<tr><td><code>read_bit</code></td><td><code>read_bit(f)</code></td><td>Reads one bit from <code>f</code> (file handle, opened readable), MSB-first, advancing a sub-byte cursor that only moves to the next byte once all 8 bits of it are consumed. Returns a number, <code>0</code> or <code>1</code>, or <code>Nothing</code> at EOF.</td></tr>
-<tr><td><code>read_int16</code></td><td><code>read_int16(f, [endian=])</code></td><td>Reads a signed 16-bit integer from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 2 bytes remain.</td></tr>
-<tr><td><code>read_uint16</code></td><td><code>read_uint16(f, [endian=])</code></td><td>Reads an unsigned 16-bit integer from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 2 bytes remain.</td></tr>
-<tr><td><code>read_int32</code></td><td><code>read_int32(f, [endian=])</code></td><td>Reads a signed 32-bit integer from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 4 bytes remain.</td></tr>
-<tr><td><code>read_uint32</code></td><td><code>read_uint32(f, [endian=])</code></td><td>Reads an unsigned 32-bit integer from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 4 bytes remain.</td></tr>
-<tr><td><code>read_int64</code></td><td><code>read_int64(f, [endian=])</code></td><td>Reads a signed 64-bit integer from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 8 bytes remain. Every <code>Value</code> here is an <code>f64</code>, exact only up to <code>2^53</code> — a value outside <code>-2^53..=2^53</code> (about 9 quadrillion) comes back rounded to the nearest representable double, silently losing its low bits, the same limitation any language whose only numeric type is a double has (JavaScript's <code>Number</code>, for one).</td></tr>
-<tr><td><code>read_uint64</code></td><td><code>read_uint64(f, [endian=])</code></td><td>Reads an unsigned 64-bit integer from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 8 bytes remain. Same <code>2^53</code> exact-precision ceiling as <code>read_int64</code>.</td></tr>
-<tr><td><code>read_float</code></td><td><code>read_float(f, [endian=])</code></td><td>Reads a 32-bit IEEE-754 float from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 4 bytes remain.</td></tr>
-<tr><td><code>read_double</code></td><td><code>read_double(f, [endian=])</code></td><td>Reads a 64-bit IEEE-754 float from <code>f</code> (file handle, opened readable). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 8 bytes remain.</td></tr>
-<tr><td><code>write_byte</code></td><td><code>write_byte(f, b)</code></td><td>Writes one raw byte to <code>f</code> (file handle, opened writable/appendable). <code>b</code> (number) must be in <code>0..=255</code>, or the call errors. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_bit</code></td><td><code>write_bit(f, b)</code></td><td>Writes one bit to <code>f</code> (file handle, opened writable/appendable). <code>b</code> (number) must be <code>0</code> or <code>1</code>, accumulated MSB-first into a pending byte and flushed to disk every 8 bits (<code>close(f)</code> flushes any final partial byte, zero-padded). Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_int16</code></td><td><code>write_int16(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as a signed 16-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_uint16</code></td><td><code>write_uint16(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as an unsigned 16-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_int32</code></td><td><code>write_int32(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as a signed 32-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_uint32</code></td><td><code>write_uint32(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as an unsigned 32-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_int64</code></td><td><code>write_int64(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as a signed 64-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. Same <code>2^53</code> exact-precision ceiling on <code>n</code> as <code>read_int64</code>.</td></tr>
-<tr><td><code>write_uint64</code></td><td><code>write_uint64(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as an unsigned 64-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. Same <code>2^53</code> exact-precision ceiling on <code>n</code> as <code>read_int64</code>.</td></tr>
-<tr><td><code>write_float</code></td><td><code>write_float(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as a 32-bit IEEE-754 float. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>write_double</code></td><td><code>write_double(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (file handle, opened writable/appendable) as a 64-bit IEEE-754 float. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>read_int</code></td><td><code>read_int(f, [bytes=4], [signed=true], [endian="little"])</code></td><td>The width-as-a-value counterpart of the fixed-width family above: reads <code>bytes</code> (a number, <code>1</code>/<code>2</code>/<code>4</code>/<code>8</code> only) from <code>f</code> (file handle, opened readable) and decodes them as an integer, with <code>signed</code> (boolean) and <code>endian</code> (string) chosen at runtime rather than by which function you called. Reach for it when a format declares its field width in a header instead of in its spec. Returns a number, or <code>Nothing</code> if fewer than <code>bytes</code> bytes remain. Every number here is an <code>f64</code>, so an 8-byte value above <code>2^53</code> comes back rounded — the same ceiling <code>read_int64</code> documents.</td></tr>
-<tr><td><code>write_int</code></td><td><code>write_int(f, value, [bytes=4], [signed=true], [endian="little"])</code></td><td>The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (file handle, opened writable/appendable) in the given width and byte order. <strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function. Returns <code>Nothing</code>.</td></tr>
-<tr><td><code>read_bin</code></td><td><code>read_bin(f, n)</code></td><td>Reads up to <code>n</code> (a number) raw bytes from <code>f</code> (file handle, opened readable). A partial read is not an error — hitting the end partway gives however many bytes were there, which is what makes a "drain this file in chunks" loop composable without an <code>eof</code> check each time round. Returns a <code>Vec</code> of numbers 0-255, or <code>Nothing</code> only when no bytes remain at all.</td></tr>
-<tr><td><code>write_bin</code></td><td><code>write_bin(f, bytes)</code></td><td>The inverse of <code>read_bin</code>: writes raw bytes to <code>f</code> (file handle, opened writable/appendable). <code>bytes</code> is a <code>Vec</code>/<code>List</code> of numbers, every one of them a whole number in <code>0..=255</code> — anything else errors rather than being truncated into range. Returns <code>Nothing</code>.</td></tr>
+<tr><td><code>read_byte</code></td><td><code>read_byte(f)</code></td><td>Reads one raw byte from <code>f</code> (any readable byte source). Returns a number in <code>0..=255</code>, or <code>Nothing</code> at EOF. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_bit</code></td><td><code>read_bit(f)</code></td><td>Reads one bit from <code>f</code> (any readable byte source), MSB-first, advancing a sub-byte cursor that only moves to the next byte once all 8 bits of it are consumed. Returns a number, <code>0</code> or <code>1</code>, or <code>Nothing</code> at EOF. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_int8</code></td><td><code>read_int8(f)</code></td><td>Reads a signed 8-bit integer from <code>f</code> (any readable byte source). Returns a number <code>-128..=127</code>, or <code>Nothing</code> if no byte is left. <em>Added in v0.4.32.</em></td></tr>
+<tr><td><code>read_uint8</code></td><td><code>read_uint8(f)</code></td><td>Reads an unsigned 8-bit integer from <code>f</code> (any readable byte source). Returns a number <code>0..=255</code>, or <code>Nothing</code> if no byte is left. <em>Added in v0.4.32.</em></td></tr>
+<tr><td><code>read_int16</code></td><td><code>read_int16(f, [endian=])</code></td><td>Reads a signed 16-bit integer from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 2 bytes remain. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_uint16</code></td><td><code>read_uint16(f, [endian=])</code></td><td>Reads an unsigned 16-bit integer from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 2 bytes remain. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_int32</code></td><td><code>read_int32(f, [endian=])</code></td><td>Reads a signed 32-bit integer from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 4 bytes remain. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_uint32</code></td><td><code>read_uint32(f, [endian=])</code></td><td>Reads an unsigned 32-bit integer from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 4 bytes remain. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_int64</code></td><td><code>read_int64(f, [endian=])</code></td><td>Reads a signed 64-bit integer from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 8 bytes remain. Every <code>Value</code> here is an <code>f64</code>, exact only up to <code>2^53</code> — a value outside <code>-2^53..=2^53</code> (about 9 quadrillion) comes back rounded to the nearest representable double, silently losing its low bits, the same limitation any language whose only numeric type is a double has (JavaScript's <code>Number</code>, for one). <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_uint64</code></td><td><code>read_uint64(f, [endian=])</code></td><td>Reads an unsigned 64-bit integer from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 8 bytes remain. Same <code>2^53</code> exact-precision ceiling as <code>read_int64</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_float</code></td><td><code>read_float(f, [endian=])</code></td><td>Reads a 32-bit IEEE-754 float from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 4 bytes remain. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_double</code></td><td><code>read_double(f, [endian=])</code></td><td>Reads a 64-bit IEEE-754 float from <code>f</code> (any readable byte source). <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns a number, or <code>Nothing</code> if fewer than 8 bytes remain. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_byte</code></td><td><code>write_byte(f, b)</code></td><td>Writes one raw byte to <code>f</code> (any writable byte source). <code>b</code> (number) must be in <code>0..=255</code>, or the call errors. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_bit</code></td><td><code>write_bit(f, b)</code></td><td>Writes one bit to <code>f</code> (any writable byte source). <code>b</code> (number) must be <code>0</code> or <code>1</code>, accumulated MSB-first into a pending byte and flushed to disk every 8 bits (<code>close(f)</code> flushes any final partial byte, zero-padded). Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_int8</code></td><td><code>write_int8(f, n)</code></td><td>Writes <code>n</code> to <code>f</code> (any writable byte source) as a signed 8-bit integer. A value outside <code>-128..=127</code> is an error. <em>Added in v0.4.32.</em></td></tr>
+<tr><td><code>write_uint8</code></td><td><code>write_uint8(f, n)</code></td><td>Writes <code>n</code> to <code>f</code> (any writable byte source) as an unsigned 8-bit integer. A value outside <code>0..=255</code> is an error. <em>Added in v0.4.32.</em></td></tr>
+<tr><td><code>write_int16</code></td><td><code>write_int16(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as a signed 16-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_uint16</code></td><td><code>write_uint16(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as an unsigned 16-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_int32</code></td><td><code>write_int32(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as a signed 32-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_uint32</code></td><td><code>write_uint32(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as an unsigned 32-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_int64</code></td><td><code>write_int64(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as a signed 64-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. Same <code>2^53</code> exact-precision ceiling on <code>n</code> as <code>read_int64</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_uint64</code></td><td><code>write_uint64(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as an unsigned 64-bit integer. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. Same <code>2^53</code> exact-precision ceiling on <code>n</code> as <code>read_int64</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_float</code></td><td><code>write_float(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as a 32-bit IEEE-754 float. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_double</code></td><td><code>write_double(f, n, [endian=])</code></td><td>Writes <code>n</code> (number) to <code>f</code> (any writable byte source) as a 64-bit IEEE-754 float. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) selects byte order. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_int</code></td><td><code>read_int(f, [bytes=4], [signed=true], [endian="little"])</code></td><td>The width-as-a-value counterpart of the fixed-width family above: reads <code>bytes</code> (a number, <code>1</code>/<code>2</code>/<code>4</code>/<code>8</code> only) from <code>f</code> (any readable byte source) and decodes them as an integer, with <code>signed</code> (boolean) and <code>endian</code> (string) chosen at runtime rather than by which function you called. Reach for it when a format declares its field width in a header instead of in its spec. Returns a number, or <code>Nothing</code> if fewer than <code>bytes</code> bytes remain. Every number here is an <code>f64</code>, so an 8-byte value above <code>2^53</code> comes back rounded — the same ceiling <code>read_int64</code> documents. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_int</code></td><td><code>write_int(f, value, [bytes=4], [signed=true], [endian="little"])</code></td><td>The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (any writable byte source) in the given width and byte order. <strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_bin</code></td><td><code>read_bin(f, n)</code></td><td>Reads up to <code>n</code> (a number) raw bytes from <code>f</code> (any readable byte source). A partial read is not an error — hitting the end partway gives however many bytes were there, which is what makes a "drain this file in chunks" loop composable without an <code>eof</code> check each time round. Returns a <code>Vec</code> of numbers 0-255, or <code>Nothing</code> only when no bytes remain at all. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>write_bin</code></td><td><code>write_bin(f, bytes)</code></td><td>The inverse of <code>read_bin</code>: writes raw bytes to <code>f</code> (any writable byte source). <code>bytes</code> is a <code>Vec</code>/<code>List</code> of numbers, every one of them a whole number in <code>0..=255</code> — anything else errors rather than being truncated into range. Returns <code>Nothing</code>. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
 <p>Reach for <code>write_bit</code>/<code>read_bit</code> when a format is defined at the bit level rather than the byte level — status-flag registers, packed boolean arrays, anything from an instrument or protocol spec that talks about individual bits rather than whole bytes. They pack individual bits into bytes MSB-first; <code>close(f)</code> flushes and zero-pads any partial byte left pending. The example below writes four bits (<code>1,0,1,1</code>), which is not a whole byte, closes the file to force that flush, then reads the same four bits back and confirms only one byte was actually written to disk:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"flags.bin"</span>, <span class="s">"wb"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"flags.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_bit</span>(f, <span class="n">1</span>)
 <span class="f">write_bit</span>(f, <span class="n">0</span>)
 <span class="f">write_bit</span>(f, <span class="n">1</span>)
@@ -270,10 +267,9 @@ b3 = <span class="f">read_bit</span>(g)
 <span class="f">print</span>(<span class="s">"{b0}{b1}{b2}{b3}"</span>)      <span class="c"># 1011</span>
 <span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"flags.bin"</span>))  <span class="c"># 1 -- one byte on disk for 4 bits</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>1011
-1</pre></div></div>
+</div>
 <p>The other fixed-width types round-trip the same way, each with its own <code>read_*</code>/<code>write_*</code> pair — this is the toolset for reading and writing a binary format with a known, fixed layout: a data-logger capture, a device's native save file, or any interchange format built around fixed-width integers and floats rather than text. The example below writes one value of each width (a signed 16-bit int, an unsigned 16-bit int, an unsigned 32-bit int, and a 64-bit double) back to back, then reads them back in the same order to show the round trip is exact:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"sample.bin"</span>, <span class="s">"wb"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"sample.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_int16</span>(f, -<span class="n">5</span>)
 <span class="f">write_uint16</span>(f, <span class="n">300</span>)
 <span class="f">write_uint32</span>(f, <span class="n">70000</span>)
@@ -288,9 +284,9 @@ d = <span class="f">read_double</span>(g)
 <span class="f">close</span>(g)
 <span class="f">print</span>(<span class="s">"{a} {b} {c} {d}"</span>)       <span class="c"># -5 300 70000 3.14159</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>-5 300 70000 3.14159</pre></div></div>
+</div>
 <p><code>read_int64</code>/<code>write_int64</code> and their unsigned counterparts round-trip the same way, with one real caveat worth seeing rather than just stating: every <code>Value</code> here is an <code>f64</code>, exact only up to <code>2^53</code>, so a 64-bit integer past that (about 9 quadrillion) comes back rounded, not exact. <code>write_array</code>/<code>read_array</code> are the block versions of the fixed-width functions above — a whole <code>Vec</code> or <code>Mat</code> written or read in one call instead of one element at a time; a <code>Mat</code> is written in its own column-major order, so reading it back needs a <code>reshape</code>/<code>-&gt; (r, c)</code> to recover the original shape (a flat file has no shape of its own):</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"sample64.bin"</span>, <span class="s">"wb"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"sample64.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_int64</span>(f, -<span class="n">123456789012</span>)
 <span class="f">write_uint64</span>(f, <span class="n">9007199254740993</span>)   <span class="c"># 1 past 2^53 -- the exact-precision edge</span>
 <span class="f">close</span>(f)
@@ -306,9 +302,8 @@ M = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span
 back = <span class="f">read_array</span>(<span class="s">"matrix.bin"</span>, <span class="a">type</span> = <span class="s">"int32"</span>) -&gt; (<span class="n">2</span>, <span class="n">3</span>)
 <span class="f">print</span>(back)                    <span class="c"># [1, 2, 3; 4, 5, 6] -- shape recovered via reshape</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>-123456789012 9007199254740992
-[1, 2, 3; 4, 5, 6]</pre></div></div>
-<h2 id="s200">Compression &amp; Entropy Coding</h2>
+</div>
+<h2 id="s261">Compression &amp; Entropy Coding</h2>
 <p>Three from-scratch entropy coders — Huffman, adaptive range coding, and rANS — plus the zlib/DEFLATE decoder <code>read_mat</code> and <code>load_image</code> already carried internally, exposed as script-callable builtins rather than left as an implementation detail only those two readers could reach.</p>
 <p>All four take their input the same way: a <code>Str</code> (its UTF-8 bytes) or a <code>Vec</code> of numbers in <code>0..=255</code>. All four decoders hand bytes back the same way too — a <code>Vec</code> of 0-255 numbers by default, or the decoded text as a <code>Str</code> with <code>as_str = true</code>. An encoder returns a <code>Record</code> rather than a bare byte string because a decoder needs the model as well as the payload; pass the whole record straight back to the matching decoder.</p>
 <p>There is no compressor to pair with <code>zlib_decompress</code> yet. That is a real gap, named here rather than implied away.</p>
@@ -323,14 +318,13 @@ back = <span class="f">read_array</span>(<span class="s">"matrix.bin"</span>, <s
 <tr><td><code>zlib_decompress</code></td><td><code>zlib_decompress(data, [as_str=false])</code></td><td>Inflates a zlib stream (RFC 1950 wrapper around RFC 1951 DEFLATE): <code>data</code> is a <code>Str</code> or a <code>Vec</code> of 0-255 byte values; <code>as_str</code> (named boolean, default <code>false</code>) asks for text instead of bytes. Errors clearly on a stream it cannot parse rather than returning partial output. Returns a <code>Vec</code> of 0-255 numbers, or the decompressed text as a <code>Str</code> when <code>as_str = true</code>.</td></tr>
 </table></div>
 <p>A round trip through any of the three coders returns exactly what went in:</p>
-<div class="example hasout"><pre class="hl"><code>s = <span class="s">"hello hello hello compression world"</span>
+<div class="example"><pre class="hl"><code>s = <span class="s">"hello hello hello compression world"</span>
 enc = <span class="f">rans_encode</span>(s)
 <span class="f">print</span>(<span class="f">numel</span>(enc.bytes))                    <span class="c"># coded length, in bytes</span>
 <span class="f">print</span>(<span class="f">rans_decode</span>(enc, <span class="a">as_str</span> = <span class="k">true</span>) == s)  <span class="c"># true</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>18
-true</pre></div></div>
-<h2 id="s252">Directories &amp; Paths</h2>
+</div>
+<h2 id="s313">Directories &amp; Paths</h2>
 <p>A script that reads a file usually has to find it first. These are the builtins that answer "where am I", "what is in here" and "which of these files do I actually want" — the last of which is <code>list_files</code>, and it is the one worth reading about.</p>
 <p><code>list_dir</code> and <code>list_files</code> divide the work between them. <code>list_dir</code> gives the bare names inside one directory, files and subdirectories alike, and stops there. <code>list_files</code> takes a whole-path pattern, walks as deep as the pattern tells it to, returns <strong>paths you can open</strong>, and never returns a directory. The second is what you want for <code>"every HTML page under website/"</code>; the first is what you want when you are about to look at each entry and decide.</p>
 <div class="tablewrap"><table>
@@ -423,7 +417,7 @@ list_files("website/**/*.html")       the whole subtree
 <p><strong></strong><code>KB</code>/<code>MB</code>/<code>GB</code> are 1024-based here<strong>, the way a file manager reports a size rather than the 1000-based SI reading. </strong><code>KiB</code>/<code>MiB</code>/<code>GiB</code> are accepted as explicit spellings of those same values. A unit that is not one of these errors, rather than being read as bytes: <code>"&gt;2Mb"</code> is a typo worth hearing about, and answering it as "2 bytes" would give a wrong answer that looks like a right one.</p>
 <p>The filters run in the order that reads the fewest bytes — the name pattern first, which opens nothing; then <code>size=</code>, one metadata call; then <code>contains=</code>, which has to read the file. Pairing <code>contains=</code> with a pattern or a size bound is what keeps a search over a large tree cheap.</p>
 <p>The example below makes its own files first, so it finds the same thing wherever it is run — and note what it does <strong>not</strong> do: print <code>cur_dir()</code>. That would put this machine's absolute path into the page, since the documentation build runs every example and keeps what it printed.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">mkdir</span>(<span class="s">"list_demo"</span>)
+<div class="example"><pre class="hl"><code><span class="f">mkdir</span>(<span class="s">"list_demo"</span>)
 <span class="f">write_text</span>(<span class="s">"list_demo/report.qu"</span>, <span class="s">"print(1)"</span>)
 <span class="f">write_text</span>(<span class="s">"list_demo/plot.qu"</span>, <span class="s">"print(2)"</span>)
 <span class="f">write_text</span>(<span class="s">"list_demo/notes.txt"</span>, <span class="s">"the needle is here"</span>)
@@ -440,10 +434,8 @@ carrying = <span class="f">list_files</span>(<span class="s">"list_demo/*"</span
 blank = <span class="f">list_files</span>(<span class="s">"list_demo/*"</span>, <span class="a">size</span> = <span class="s">"0"</span>)
 <span class="f">print</span>(<span class="s">"{length(blank)} empty file"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>2 Qu files
-carries the needle: list_demo\notes.txt
-1 empty file</pre></div></div>
-<h2 id="s295">Running Other Programs</h2>
+</div>
+<h2 id="s356">Running Other Programs</h2>
 <p>Qu could already run <em>code</em> in another language — <code>python_exec</code>, <code>js_exec</code>, <code>matlab_exec</code> — but not a <em>program</em>. That is a strange hole for a language whose own build tooling is written in itself: the shell scripts under <code>tools/</code> exist largely because the Qu program inside each one could not ask git a question.</p>
 <p>Two builtins, because there are two different jobs and one call does not do both well.</p>
 <div class="tablewrap"><table>
@@ -457,17 +449,15 @@ carries the needle: list_demo\notes.txt
 <p><strong></strong><code>shell</code>'s process id is not always the program's own.<strong> </strong><code>"minimized"</code> and <code>"maximized"</code> have no API reachable from Rust's <code>Command</code>, so they go through <code>cmd /C start /MIN|/MAX</code>, and the id that comes back belongs to that launcher — which exits as soon as it has started the program. <code>"normal"</code> and <code>"hidden"</code> spawn directly and give a real, live id. Worth knowing before you store one.</p>
 <p>On anything other than Windows, <code>"normal"</code> and <code>"hidden"</code> behave (there is no window to hide, so hidden simply means no terminal is borrowed), and <code>"minimized"</code>/<code>"maximized"</code> error rather than being quietly ignored. They are window-manager instructions with no meaning to <code>sh</code>, and accepting them in silence would mean a script that looks portable and is not.</p>
 <p>Both are refused under <code>qu run --sandbox</code>, alongside <code>python_exec</code>, <code>js_exec</code> and <code>matlab_exec</code>. Starting a process is the most capability-bearing thing a script can do, and a sandbox that let one through would not be one.</p>
-<div class="example hasout"><pre class="hl"><code>r = <span class="f">exec</span>(<span class="s">"echo hello from a program"</span>, <span class="a">shell</span> = <span class="k">true</span>)
+<div class="example"><pre class="hl"><code>r = <span class="f">exec</span>(<span class="s">"echo hello from a program"</span>, <span class="a">shell</span> = <span class="k">true</span>)
 <span class="f">print</span>(<span class="s">"said: {trim(r.stdout)}"</span>)
 <span class="f">print</span>(<span class="s">"success {r.success}, exit code {r.exit_code}"</span>)
 
 failed = <span class="f">exec</span>(<span class="s">"exit 3"</span>, <span class="a">shell</span> = <span class="k">true</span>)
 <span class="f">print</span>(<span class="s">"a failure is data, not an error: success {failed.success}, code {failed.exit_code}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>said: hello from a program
-success true, exit code 0
-a failure is data, not an error: success false, code 3</pre></div></div>
-<h2 id="s337">Memory-Mapped Files</h2>
+</div>
+<h2 id="s398">Memory-Mapped Files</h2>
 <p>Read-only, random-access mapping of a file's bytes via the <code>memmap2</code> crate, without loading the file into a <code>Vec</code> up front — useful for jumping around inside a large file (a header at a known offset, a fixed-width record at an arbitrary index) without either an eager full read or a chain of <code>seek</code> calls on a <code>fopen</code> handle. Distinct from <code>Value::File</code>: an <code>mmap</code> handle has no read cursor to advance — every <code>mmap_read</code> call takes an explicit byte range. Writable mapping is out of scope; use <code>fopen</code>/the write builtins above for writing.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -476,7 +466,7 @@ a failure is data, not an error: success false, code 3</pre></div></div>
 <tr><td><code>mmap_read</code></td><td><code>mmap_read(m, start, len)</code></td><td>Reads a byte range out of a mapping without moving any cursor. <code>m</code> (mmap handle, from <code>mmap_open</code>) is the mapping to read from. <code>start</code> (number, byte offset from the beginning of the file) and <code>len</code> (number, byte count) select the range. Returns a <code>Vec</code> of <code>len</code> numbers, each 0-255 — the same representation <code>read_bin</code> uses. A range that runs past the end of the file is a <strong>clear error</strong>, not a silent truncation (unlike <code>read_bin</code>'s "graceful partial read" — an <code>mmap</code> handle always knows its own length up front via <code>mmap_len</code>, so a past-EOF range is far more likely a caller bug than an intentional "give me whatever's left").</td></tr>
 </table></div>
 <p>Reach for <code>mmap_open</code>/<code>mmap_read</code> instead of <code>fopen</code>/<code>seek</code>/<code>read_bin</code> when a program needs to jump around inside a large file at arbitrary offsets — a header at a known position, or one record out of a huge array of fixed-width records — without either reading the whole file up front or issuing a <code>seek</code> call for every access. The example below maps a binary file, reads its first 16 bytes as a "header," then reads 64 bytes starting at byte offset <code>5 * 64</code> as if the file were a flat array of 64-byte records, and prints both to show a single mapping serves any number of independent, arbitrary-offset reads:</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># The file is written here first. Mapping one the repository does not</span>
+<div class="example"><pre class="hl"><code><span class="c"># The file is written here first. Mapping one the repository does not</span>
 <span class="c"># carry would make this block fail, and a block that fails is dropped</span>
 <span class="c"># from the page while the build still reports success.</span>
 <span class="f">write_array</span>(<span class="s">"big_dataset.bin"</span>, <span class="n">0</span> <span class="k">to</span> <span class="n">511</span>, <span class="a">type</span> = <span class="s">"u8"</span>)
@@ -489,10 +479,8 @@ record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span c
 <span class="f">print</span>(header)
 <span class="f">print</span>(record5)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>512
-[0, 1, 2, 3, 4, 5, 6, 7, ... (16 elements)]
-[255, 255, 255, 255, 255, 255, 255, 255, ... (64 elements)]</pre></div></div>
-<h2 id="s376">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></h2>
+</div>
+<h2 id="s437">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></h2>
 <p><code>StreamFile(path, [mode])</code> and <code>StreamURL(url)</code> (§ StreamFile/StreamURL polymorphic streams, 2026-08-31) are two constructors that produce values exposing the <strong>same</strong> method names — <code>read_line</code>/<code>read_all</code>/<code>eof</code>/<code>close</code> — so code written against "a stream" doesn't need to know or check which concrete kind it was handed:</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -505,7 +493,7 @@ record5 = <span class="f">mmap_read</span>(m, <span class="n">5</span> * <span c
 </table></div>
 <p><strong></strong><code>StreamURL</code> is fetch-then-wrap, not incremental network streaming<strong> — a deliberate, investigated choice, not a shortcut. </strong><code>ureq</code>'s response body IS a real <code>Read</code>-implementing stream, but reusing <code>fopen</code>'s exact streaming-reader plumbing against it would require widening <code>FileHandleState</code>'s reader field to a boxed trait object AND handling HTTP responses that have no <code>Content- Length</code> at all (chunked transfer encoding) — a real <code>FileHandleState</code> redesign, not a reasonable extension of it. So <code>StreamURL</code> fetches the whole body up front (exactly what <code>http_get</code> already does) and serves it back through the same method names as a read-only in-memory stream — every method above behaves identically to the file side, just without the "hasn't downloaded yet" state a genuinely incremental reader would have.</p>
 <p>The whole point: one function, written once against the shared method names, works unmodified against either kind. The example below defines a <code>drain</code> function once, using only <code>eof</code>/<code>read_line</code>/<code>close</code>, and calls it against a local file opened with <code>StreamFile</code> and a remote resource opened with <code>StreamURL</code> — neither the function body nor the caller needs to know which kind of stream it was handed:</p>
-<div class="example hasout"><pre class="hl"><code>n = <span class="f">fopen</span>(<span class="s">"notes.txt"</span>, <span class="s">"w"</span>)
+<div class="example"><pre class="hl"><code>n = <span class="f">fopen</span>(<span class="s">"notes.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(n, <span class="s">"line one"</span>)
 <span class="f">write_line</span>(n, <span class="s">"line two"</span>)
 <span class="f">close</span>(n)
@@ -525,9 +513,8 @@ a = <span class="f">drain</span>(<span class="f">StreamFile</span>(<span class="
 b = <span class="f">drain</span>(<span class="f">StreamURL</span>(<span class="s">"https://example.com/"</span>))
 <span class="f">print</span>(<span class="f">length</span>(b) &gt; <span class="n">0</span>)                        <span class="c"># true -- some HTML came back</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>line one|line two|
-true</pre></div></div>
-<h2 id="s465">CSV</h2>
+</div>
+<h2 id="s526">CSV</h2>
 <p><code>read_csv</code>/<code>write_csv</code> operate directly on a path — no <code>fopen</code> handle involved; they open/read/write the file internally in one call.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -536,7 +523,7 @@ true</pre></div></div>
 </table></div>
 <p><code>table.load</code>/<code>table.write</code> are part of a small, closed <code>table.</code>/<code>timer.</code> "namespace-dot" alias set (§ ergonomic API layer, 2026-08-31): the parser recognizes exactly the token sequence <code>table . load (</code> / <code>table . write (</code> and rewrites it, at parse time, straight to <code>read_csv(...)</code>/<code>write_csv(...)</code> — evaluation is byte-identical, since it's literally the same call. <code>table</code> is not a real namespace value; it still works as an ordinary variable name (<code>table = 5</code>) and the existing <code>table(...)</code> table-constructor call is completely unaffected (that's a different token shape — no <code>.</code> involved).</p>
 <p><em>Added in v0.4.0:</em> for a <strong>real</strong> module rather than this fixed three-name alias set, see the <code>with &lt;module&gt; ... end</code> block form in the <a href="stdlib-overview.html#module-block-sugar-with">Standard Library Reference overview</a> — <code>with xlsx ... .read(path) ... end</code> reaches <code>xlsx.read</code>, <code>xlsx.write</code>, etc. the same way, for any module and any of its functions, not just <code>table</code>/<code>timer</code>/<code>signals</code>.</p>
-<h2 id="s488">Native Modules: <code>xlsx</code>, <code>codec</code>, <code>pdf</code>, <code>docx</code> and <code>pptx</code></h2>
+<h2 id="s549">Native Modules: <code>xlsx</code>, <code>codec</code>, <code>pdf</code>, <code>docx</code> and <code>pptx</code></h2>
 <p>These are not builtins, and <code>builtins()</code> does not list them. They are modules compiled into the engine, and a program reaches them through <code>import</code>, which opens their names and leaves the qualified path available at the same time:</p>
 <div class="example norun"><pre class="hl"><code><span class="k">import</span> xlsx
 names = <span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)        <span class="c"># opened by the import</span>
@@ -552,7 +539,7 @@ names = xlsx.<span class="f">sheets</span>(<span class="s">"book.xlsx"</span>)  
 <tr><td><code>xlsx.write</code></td><td><code>xlsx.write(path, df, [sheet="Sheet1"])</code></td><td>Writes a <code>Table</code> out as a one-worksheet workbook. <code>path</code> (string) is the destination, overwritten if it exists. <code>df</code> (Table) is the data. <code>sheet</code> (string, optional, positional or <code>sheet=</code>, default <code>"Sheet1"</code>) names the worksheet inside the file. Returns <code>Nothing</code>.</td></tr>
 </table></div>
 <p>A round trip, which is also the way to see what <code>headers=false</code> does — the header row comes back as data under positional column names:</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">import</span> xlsx
+<div class="example"><pre class="hl"><code><span class="k">import</span> xlsx
 
 t = <span class="f">table</span>(<span class="a">city</span> = (<span class="s">"Aachen"</span>, <span class="s">"Bonn"</span>, <span class="s">"Cologne"</span>), <span class="a">pop</span> = (<span class="n">249</span>, <span class="n">331</span>, <span class="n">1087</span>))
 xlsx.<span class="f">write</span>(<span class="s">"cities.xlsx"</span>, t, <span class="a">sheet</span> = <span class="s">"Cities"</span>)
@@ -561,18 +548,7 @@ xlsx.<span class="f">write</span>(<span class="s">"cities.xlsx"</span>, t, <span
 <span class="f">print</span>(xlsx.<span class="f">read</span>(<span class="s">"cities.xlsx"</span>))            <span class="c"># a Table, city/pop</span>
 <span class="f">print</span>(xlsx.<span class="f">read</span>(<span class="s">"cities.xlsx"</span>, <span class="a">headers</span> = <span class="k">false</span>))
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>("Cities")
-city      pop
--------  ----
-Aachen    249
-Bonn      331
-Cologne  1087
-A        B   
--------  ----
-city     pop 
-Aachen   249 
-Bonn     331 
-Cologne  1087</pre></div></div>
+</div>
 <h3>Audio: <code>codec</code></h3>
 <p>The readers take <code>src</code> as either a path (string) or the file's bytes as a <code>Vec</code> of whole numbers 0-255 — a script that already has the bytes, from a socket or an archive, should not have to write a temporary file to use them, and the two can never be confused because a FLAC stream starts with the bytes <code>fLaC</code>.</p>
 <p>The WAV writer is split in two for the same reason, pointed the other way: <code>codec.write_wav</code> writes a file, and <code>codec.encode_wav</code> hands back the bytes for a script that is going to send them somewhere rather than store them. Only WAV is written — see the note below the table for what is not.</p>
@@ -655,7 +631,7 @@ a = codec.<span class="f">decode_flac</span>(<span class="s">"stereo.flac"</span
 <tr><td>save bytes you were given</td><td><code>bytes_write("file.pdf", doc)</code>, or pass <code>out=</code> to the call</td></tr>
 </table></div>
 <p>This example makes its own input, so it runs as it stands:</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">import</span> pdf
+<div class="example"><pre class="hl"><code><span class="k">import</span> pdf
 
 <span class="c"># A figure saved as a PDF to work on.</span>
 t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">100</span>)
@@ -686,91 +662,7 @@ locked = pdf.<span class="f">encrypt</span>(small, <span class="s">"a long passp
 <span class="f">print</span>(pdf.<span class="f">info</span>(locked).encrypted)
 <span class="f">print</span>(pdf.<span class="f">page_count</span>(pdf.<span class="f">decrypt</span>(locked, <span class="s">"a long passphrase"</span>)))
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (100 points)
-· savefig demo_figure.pdf
-  note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)
-255.119995 x 170.080002 pt -&gt; 238.586175 x 161.754507 pt
-2
-true
-true
-1</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
-
-<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<line x1="104.06" y1="507.24" x2="866.00" y2="507.24" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="507.24" x2="104.06" y2="507.24" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="512.91" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1.0</text>
-<line x1="104.06" y1="463.47" x2="866.00" y2="463.47" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="463.47" x2="104.06" y2="463.47" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="469.14" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.8</text>
-<line x1="104.06" y1="419.71" x2="866.00" y2="419.71" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="419.71" x2="104.06" y2="419.71" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="425.38" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.6</text>
-<line x1="104.06" y1="375.95" x2="866.00" y2="375.95" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="375.95" x2="104.06" y2="375.95" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="381.62" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.4</text>
-<line x1="104.06" y1="332.18" x2="866.00" y2="332.18" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="332.18" x2="104.06" y2="332.18" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="337.85" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.2</text>
-<line x1="104.06" y1="288.42" x2="866.00" y2="288.42" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="288.42" x2="104.06" y2="288.42" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="294.09" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
-<line x1="104.06" y1="244.66" x2="866.00" y2="244.66" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="244.66" x2="104.06" y2="244.66" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="250.33" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.2</text>
-<line x1="104.06" y1="200.90" x2="866.00" y2="200.90" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="200.90" x2="104.06" y2="200.90" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="206.57" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.4</text>
-<line x1="104.06" y1="157.13" x2="866.00" y2="157.13" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="157.13" x2="104.06" y2="157.13" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="162.80" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.6</text>
-<line x1="104.06" y1="113.37" x2="866.00" y2="113.37" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="113.37" x2="104.06" y2="113.37" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="119.04" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.8</text>
-<line x1="104.06" y1="69.61" x2="866.00" y2="69.61" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="99.56" y1="69.61" x2="104.06" y2="69.61" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="92.81" y="75.28" font-size="16.2" text-anchor="end" fill="#4d4d4d">1.0</text>
-<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
-<line x1="176.63" y1="48.00" x2="176.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="176.63" y1="528.84" x2="176.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="176.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.1</text>
-<line x1="249.19" y1="48.00" x2="249.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="249.19" y1="528.84" x2="249.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="249.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.2</text>
-<line x1="321.76" y1="48.00" x2="321.76" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="321.76" y1="528.84" x2="321.76" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="321.76" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.3</text>
-<line x1="394.32" y1="48.00" x2="394.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="394.32" y1="528.84" x2="394.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="394.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.4</text>
-<line x1="466.89" y1="48.00" x2="466.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="466.89" y1="528.84" x2="466.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="466.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.5</text>
-<line x1="539.46" y1="48.00" x2="539.46" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="539.46" y1="528.84" x2="539.46" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="539.46" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.6</text>
-<line x1="612.02" y1="48.00" x2="612.02" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="612.02" y1="528.84" x2="612.02" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="612.02" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.7</text>
-<line x1="684.59" y1="48.00" x2="684.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="684.59" y1="528.84" x2="684.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="684.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.8</text>
-<line x1="757.15" y1="48.00" x2="757.15" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="757.15" y1="528.84" x2="757.15" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="757.15" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.9</text>
-<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
-<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
-<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.0</text>
-<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
-<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
-<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
-<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
-<polyline points="104.06,288.42 111.39,247.01 118.72,207.10 126.05,170.12 133.38,137.42 140.71,110.18 148.04,89.38 155.37,75.78 162.70,69.86 170.03,71.84 177.36,81.64 184.69,98.92 192.02,123.05 199.35,153.16 206.68,188.16 214.01,226.78 221.34,267.62 228.67,309.22 236.00,350.07 243.33,388.69 250.66,423.68 257.99,453.79 265.32,477.92 272.65,495.20 279.98,505.01 287.31,506.99 294.64,501.07 301.97,487.46 309.30,466.66 316.63,439.42 323.96,406.72 331.29,369.75 338.62,329.83 345.95,288.42 353.28,247.01 360.61,207.10 367.94,170.12 375.27,137.42 382.60,110.18 389.93,89.38 397.26,75.78 404.59,69.86 411.92,71.84 419.25,81.64 426.58,98.92 433.91,123.05 441.24,153.16 448.57,188.16 455.90,226.78 463.22,267.62 470.55,309.22 477.88,350.07 485.21,388.69 492.54,423.68 499.87,453.79 507.20,477.92 514.53,495.20 521.86,505.01 529.19,506.99 536.52,501.07 543.85,487.46 551.18,466.66 558.51,439.42 565.84,406.72 573.17,369.75 580.50,329.83 587.83,288.42 595.16,247.01 602.49,207.10 609.82,170.12 617.15,137.42 624.48,110.18 631.81,89.38 639.14,75.78 646.47,69.86 653.80,71.84 661.13,81.64 668.46,98.92 675.79,123.05 683.12,153.16 690.45,188.16 697.78,226.78 705.11,267.62 712.44,309.22 719.77,350.07 727.10,388.69 734.43,423.68 741.76,453.79 749.09,477.92 756.42,495.20 763.75,505.01 771.08,506.99 778.41,501.07 785.74,487.46 793.07,466.66 800.40,439.42 807.73,406.72 815.06,369.75 822.39,329.83 829.72,288.42" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
-</g>
-<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Demo signal</text>
-</svg></figure></div>
+</div>
 <p>A function that builds a new PDF hands back its <strong>bytes</strong>. To have it on disk as well, pass <code>out="file.pdf"</code> (added in v0.4.15): the file is written and the return value is still the bytes, so the type never depends on whether a keyword was passed. <code>bytes_write(path, bytes)</code> writes bytes you already have. <code>pdf.write_merge</code> and <code>pdf.write_pages</code> are the older writing forms of <code>pdf.merge</code> and <code>pdf.extract_pages</code>, path first, returning nothing. A sandboxed script is refused <code>out=</code> and both writing forms, and keeps the byte-returning calls, as with <code>codec.write_wav</code>/<code>codec.encode_wav</code>.</p>
 <p>Every function takes its source the way <code>codec</code> does: a <strong>path</strong>, or the file's <strong>bytes</strong> as a <code>Vec</code> of whole numbers 0-255. That is what lets the output of <code>pdf.merge</code> go straight back into <code>pdf.page_count</code> or <code>pdf.extract_pages</code> without ever touching disk.</p>
 <p>Pages are numbered <strong>from 1</strong>, the number printed on the page. <code>0</code> is a named error rather than a silent synonym for the first page.</p>
@@ -1094,7 +986,7 @@ xlsx.<span class="f">save_as</span>(wb, <span class="s">"results_new.xlsx"</span
 <tr><td><code>xlsx.add_comment</code></td><td><code>xlsx.add_comment(wb, sheet, cell, text, [author="Qu"])</code></td><td>Attaches a note to a cell (the red corner; the text shows on hover). A second note on the same cell replaces the first. Written into the saved file as its own parts (comments + legacy drawing), so the sheet, its charts and everything else are untouched. Returns <code>none</code>. <em>Added in v0.4.7</em></td></tr>
 <tr><td><code>xlsx.add_image</code></td><td><code>xlsx.add_image(wb, sheet, path, [at=], [width=], [height=], [alt=])</code></td><td>Places a PNG, JPEG or GIF with its top-left corner at cell <code>at</code> (default: two columns right of the used range, row 2, like <code>add_chart</code>). With neither size given it is shown at its pixel size at 96 dpi, scaled down to at most 160 mm wide; with one of <code>width=</code>/<code>height=</code> (millimetres or lengths) the other follows the aspect ratio. It is anchored to cells with a two-cell anchor (it moves with them), the form every reader keeps, and <code>alt=</code> is its description for screen readers. Returns <code>none</code>. <em>Added in v0.4.7</em></td></tr>
 </table></div>
-<h2 id="s620">Data-Format Conversion (JSON / CSV / XML)</h2>
+<h2 id="s681">Data-Format Conversion (JSON / CSV / XML)</h2>
 <p><code>read_csv</code>/<code>write_csv</code> above and <code>save</code>/<code>save_all</code>/<code>load</code> (see <a href="collections-strings.html">Collections, Strings &amp; Data Frames</a> for the <code>json_to_value</code>/<code>"type"</code>-tag shape <code>save</code>/<code>load</code> use) all read/write a FILE. The builtins below (§ data-format conversion builtins, 2026-09-01) are the same conversions as plain in-memory STRINGS instead — for building a request body, embedding data in another format's document, or converting between formats without ever touching disk. Two primitives per format (<code>xify(value) -&gt; str</code> / <code>parse_x(str) -&gt; value</code>), plus six pairwise converters. Four of the six are one-line compositions of those primitives — e.g. <code>json2csv(s)</code> is exactly <code>csvify(parse_json(s))</code> — not four independent implementations. The other two, <code>csv2json</code> and <code>xml2json</code>, deliberately do <strong>not</strong> go through <code>jsonify</code>: they produce a plain JSON array of row objects (the shape most external JSON consumers expect) rather than <code>jsonify</code>'s own <code>{"type":"table", ...}</code> envelope — see their table entries below for the exact contract. A conversion that doesn't make sense for the input's shape (a bare number has no CSV shape; a live handle like a worker or mutex has no meaning in any of these formats) is a clear, named error, not a panic or a silently wrong result.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1114,25 +1006,22 @@ xlsx.<span class="f">save_as</span>(wb, <span class="s">"results_new.xlsx"</span
 <h4>Overloads: <code>parse_json</code></h4>
 <h4>Case: a <code>jsonify</code>/<code>save</code> envelope</h4>
 <p><code>str</code> carries a top-level <code>"type"</code> string field — the tag <code>jsonify</code>/<code>save</code> attach. Returns the exact typed <code>Value</code> that tag names, reconstructed in full, not a generic guess from the JSON's own shape.</p>
-<div class="example hasout"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
+<div class="example"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
 back = <span class="f">parse_json</span>(env)
 <span class="f">print</span>(env)          <span class="c"># {"type":"complex","re":3.0,"im":4.0}</span>
 <span class="f">print</span>(<span class="f">type</span>(back))   <span class="c"># complex</span>
 <span class="f">print</span>(back)         <span class="c"># 3 + 4j</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>{"type":"complex","re":3.0,"im":4.0}
-complex
-3 + 4j</pre></div></div>
+</div>
 <h4>Case: ordinary JSON, no envelope</h4>
 <p><code>str</code> is plain JSON from anywhere else — an HTTP API response, hand-written JSON, or the same envelope with its <code>"type"</code> tag stripped off. Mapped in generically instead: a bare object becomes a record field-for-field, so the identical <code>re</code>/<code>im</code> pair that named a <code>Complex</code> above comes back as a plain record once the tag naming it is gone.</p>
-<div class="example hasout"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
+<div class="example"><pre class="hl"><code>env = <span class="f">jsonify</span>(<span class="n">3</span> + <span class="n">4j</span>)
 plain = <span class="f">replace</span>(env, <span class="s">"\"type\":\"complex\","</span>, <span class="s">""</span>)
 v = <span class="f">parse_json</span>(plain)
 <span class="f">print</span>(plain)         <span class="c"># {"re":3.0,"im":4.0}</span>
 <span class="f">print</span>(<span class="f">type</span>(v))       <span class="c"># record</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>{"re":3.0,"im":4.0}
-record</pre></div></div>
+</div>
 <h3>The <code>Value</code>&lt;-&gt;XML mapping</h3>
 <p>XML had no support anywhere in Qu before this (via the <code>quick-xml</code> crate — see <code>engine/crates/qu-interp/Cargo.toml</code>'s own comment for why). Every value serializes to one XML element named after its type (<code>&lt;num&gt;</code>, <code>&lt;vec&gt;</code>, <code>&lt;table&gt;</code>, ...) — the direct analogue of <code>jsonify</code>'s own <code>"type"</code> tag, just moved from a JSON object key to the thing XML tags things with (an element name). A few shapes get a genuinely XML-native structure instead of a mechanical port of the JSON one:</p>
 <ul>
@@ -1142,7 +1031,7 @@ record</pre></div></div>
 </ul>
 <p>See <code>engine/crates/qu-interp/src/xml_ops.rs</code>'s own module doc comment for the complete variant-by-variant mapping table.</p>
 <p>The example below builds a small two-row <code>Table</code> from CSV text, converts it to XML with <code>xmlify</code> to show the <code>&lt;columns&gt;</code>/<code>&lt;row&gt;</code> shape described above, parses it back with <code>parse_xml</code> to confirm the round trip preserves the data, and then runs the same CSV text through <code>csv2json</code> — printed here to make the point from the table above concrete: the result is a plain array of row objects, not <code>jsonify</code>'s type-tagged envelope:</p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"name,age\nAlice,30\nBob,25\n"</span>)
+<div class="example"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"name,age\nAlice,30\nBob,25\n"</span>)
 <span class="f">print</span>(<span class="f">xmlify</span>(t))
 <span class="c"># &lt;table&gt;</span>
 <span class="c">#   &lt;columns&gt;</span>
@@ -1165,24 +1054,10 @@ back = <span class="f">parse_xml</span>(<span class="f">xmlify</span>(t))
 j = <span class="f">csv2json</span>(<span class="s">"product,price\nWidget,9.99\n"</span>)
 <span class="f">print</span>(j)               <span class="c"># [{"product":"Widget","price":9.99}]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>&lt;table&gt;
-  &lt;columns&gt;
-    &lt;column kind="str"&gt;name&lt;/column&gt;
-    &lt;column kind="num"&gt;age&lt;/column&gt;
-  &lt;/columns&gt;
-  &lt;row&gt;
-    &lt;name&gt;Alice&lt;/name&gt;
-    &lt;age&gt;30&lt;/age&gt;
-  &lt;/row&gt;
-  &lt;row&gt;
-    &lt;name&gt;Bob&lt;/name&gt;
-    &lt;age&gt;25&lt;/age&gt;
-  &lt;/row&gt;
-&lt;/table&gt;
-    ... 2 more lines</pre></div></div>
+</div>
 <p><code>jsonify</code>/<code>parse_json</code> are the JSON side of the same pair <code>csvify</code>/<code>parse_csv</code> and <code>xmlify</code>/<code>parse_xml</code> already show above. Of the pairwise converters not shown elsewhere on this page, <code>json2xml</code>, <code>xml2csv</code>, and <code>csv2xml</code> are each exactly the one-line composition their own table entry says they are; <code>xml2json</code> is the row-object conversion <code>csv2json</code> just demonstrated, applied to XML input instead of CSV:</p>
 <p>The next example chains every converter on this page against the same two-row table, in both directions, to demonstrate that the whole set forms a connected graph — CSV to JSON, JSON back to CSV, CSV to XML and back, JSON to XML and back — and that <code>parse_json</code> at the very end can still recover a real <code>Table</code> even though the JSON it's reading came from <code>xml2json</code>'s row-object shape rather than <code>jsonify</code>'s own envelope:</p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"product,price\nWidget,9.99\nGadget,4.50\n"</span>)
+<div class="example"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"product,price\nWidget,9.99\nGadget,4.50\n"</span>)
 
 csv_text = <span class="f">csvify</span>(t)
 json_text = <span class="f">jsonify</span>(t)
@@ -1199,27 +1074,19 @@ json_from_xml = <span class="f">xml2json</span>(xml_from_json) <span class="c">#
 parsed = <span class="f">parse_json</span>(json_from_xml)      <span class="c"># parse_json accepts that shape too -- back to a real Table</span>
 <span class="f">print</span>(<span class="f">nrow</span>(parsed))                     <span class="c"># 2</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>product,price
-Widget,9.99
-Gadget,4.5
-
-product,price
-Widget,9.99
-Gadget,4.5
-
-2</pre></div></div>
+</div>
 <p>See <code>catalog/qu_format_conversion.qu</code> for a fuller worked demo (JSON/CSV/XML round trips plus two pairwise converters on real sample data, with printed output proving correctness field-by-field).</p>
-<h2 id="s681">Worked examples</h2>
+<h2 id="s742">Worked examples</h2>
 <p>The most basic file-writing pattern in Qu: open a handle in <code>"w"</code> mode (truncate-or-create), write one line at a time with <code>write_line</code>, and close the handle when done to flush it to disk. This is the shape almost every logging or report-writing script starts from. The example prints <code>file_size</code> afterward just to make the write's effect on disk visible:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"w"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(f, <span class="s">"run started"</span>)
 <span class="f">write_line</span>(f, <span class="s">"value = "</span> + <span class="f">str</span>(<span class="n">42</span>))
 <span class="f">close</span>(f)
 <span class="f">print</span>(<span class="f">file_size</span>(<span class="s">"log.txt"</span>))    <span class="c"># 23 -- "run started\n" + "value = 42\n"</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>23</pre></div></div>
+</div>
 <p>Reading it back: <code>read_line</code> returns <code>Nothing</code> at EOF, but Qu today has neither a source-level <code>nothing</code> literal nor <code>==</code>/<code>!=</code> support for two <code>Str</code> operands (<code>compare</code>'s catch-all falls back to <code>as_num()</code>, which errors on a string — the same pre-existing gap noted next to <code>contains</code>/<code>indexof</code> in <a href="collections-strings.html">Collections, Strings &amp; Data Frames</a>), so an EOF-sentinel-comparison loop isn't expressible yet. For a known number of lines, a bounded loop works cleanly; for an unknown number, <code>read_all</code> is the more honest tool today:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
 <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1</span>
     <span class="f">print</span>(<span class="f">read_line</span>(f))
 <span class="k">end</span> <span class="k">for</span>
@@ -1229,13 +1096,10 @@ g = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="
 <span class="f">print</span>(<span class="f">read_all</span>(g))
 <span class="f">close</span>(g)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>run started
-value = 42
-run started
-value = 42</pre></div></div>
+</div>
 <p>Reading a whole CSV straight into a <code>Table</code> (no <code>fopen</code> needed) and working with it using the Data Frame builtins from <a href="collections-strings.html">Collections, Strings &amp; Data Frames</a>, then writing a filtered subset back out to a second CSV file:</p>
 <p>The file is written here before it is read, so the example runs anywhere — including a fresh clone. It used to open a <code>measurements.csv</code> that no part of the repository created, which meant the block could not run, and a block that cannot run is dropped from the rendered page <strong>without the build reporting anything</strong>: the page shipped with the example missing and the build said it succeeded.</p>
-<div class="example hasout"><pre class="hl"><code>measurements = <span class="f">table</span>(
+<div class="example"><pre class="hl"><code>measurements = <span class="f">table</span>(
     <span class="a">x</span> = [-<span class="n">1.5</span>, <span class="n">0.5</span>, <span class="n">2.0</span>, -<span class="n">0.25</span>, <span class="n">3.75</span>],
     <span class="a">sensor</span> = [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"a"</span>, <span class="s">"c"</span>, <span class="s">"b"</span>]
 )
@@ -1247,23 +1111,9 @@ df = <span class="f">read_csv</span>(<span class="s">"measurements.csv"</span>)
 <span class="f">write_csv</span>(<span class="f">filter</span>(df, df.x &gt; <span class="n">0</span>), <span class="s">"positive_only.csv"</span>)
 <span class="f">print</span>(<span class="f">read_all_text</span>(<span class="s">"positive_only.csv"</span>))
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>5
-stat         x
------  -------
-count        5
-mean       0.9
-std    2.03562
-min       -1.5
-25%      -0.25
-50%        0.5
-75%          2
-max       3.75
-x,sensor
-0.5,b
-2,a
-    ... 1 more lines</pre></div></div>
+</div>
 <p>A minimal binary I/O round trip: open a handle in <code>"wb"</code> mode, write a 32-bit integer followed by a 32-bit float, close it, then reopen the same file in <code>"rb"</code> mode and read the two values back in the same order they were written. This is the pattern every other binary example on this page builds on — the typed <code>read_*</code>/<code>write_*</code> pairs only work correctly when the read order matches the write order, since there's no type tag on disk to check against:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"record.bin"</span>, <span class="s">"wb"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"record.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_int32</span>(f, <span class="n">12345</span>)
 <span class="f">write_float</span>(f, <span class="n">3.5</span>)
 <span class="f">close</span>(f)
@@ -1274,9 +1124,9 @@ x = <span class="f">read_float</span>(g)
 <span class="f">close</span>(g)
 <span class="f">print</span>(<span class="s">"n = {n}, x = {x}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>n = 12345, x = 3.5</pre></div></div>
+</div>
 <p><code>read_all_text(path)</code> is the one-call shortcut for "give me this whole file as a string" — no <code>fopen</code>/<code>close</code> pair needed when a script only ever wants to read a file once, in full, such as loading a small config or notes file at startup. The example below writes a two-line file the normal way, then reads the whole thing back in one call:</p>
-<div class="example hasout"><pre class="hl"><code>n = <span class="f">fopen</span>(<span class="s">"notes.txt"</span>, <span class="s">"w"</span>)
+<div class="example"><pre class="hl"><code>n = <span class="f">fopen</span>(<span class="s">"notes.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(n, <span class="s">"line one"</span>)
 <span class="f">write_line</span>(n, <span class="s">"line two"</span>)
 <span class="f">close</span>(n)
@@ -1284,10 +1134,9 @@ x = <span class="f">read_float</span>(g)
 <span class="c"># line one</span>
 <span class="c"># line two</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>line one
-line two</pre></div></div>
+</div>
 <p>When a file holds a run of same-typed numbers rather than one fixed-width record, <code>read_values</code>/<code>read_array</code> read all of them in a single call instead of looping over <code>read_double</code>/<code>read_int32</code>/etc. one value at a time. <code>read_values(f, type, n)</code> reads <code>n</code> values of the given type from an already-open handle (useful mid-stream, alongside other reads on the same file); <code>read_array(path, type=)</code> skips <code>fopen</code> entirely and reads a whole file as one typed array in one call. The example below writes three 64-bit doubles, checks the file's size with <code>file_size</code> before opening anything, then reads the same three numbers back both ways to show they agree:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"temps.bin"</span>, <span class="s">"wb"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"temps.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_double</span>(f, <span class="n">20.5</span>)
 <span class="f">write_double</span>(f, <span class="n">21.0</span>)
 <span class="f">write_double</span>(f, <span class="n">19.8</span>)
@@ -1303,11 +1152,9 @@ vals = <span class="f">read_values</span>(g, <span class="s">"f64"</span>, <span
 whole = <span class="f">read_array</span>(<span class="s">"temps.bin"</span>, <span class="a">type</span>=<span class="s">"f64"</span>)
 <span class="f">print</span>(whole)                             <span class="c"># [20.5, 21, 19.8]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>24
-[20.5, 21, 19.8]
-[20.5, 21, 19.8]</pre></div></div>
+</div>
 <p>A file of fixed-size records — logger output, an instrument's native save format, anything with a repeating struct layout — is read with <code>read_struct</code>/<code>read_structs</code> instead of unpacking each field by hand. <code>fields</code> is a list of <code>(name, type)</code> pairs describing one record's layout, in byte order; <code>read_struct(f, fields)</code> reads exactly one record and returns it as a record value with one field per name, while <code>read_structs(f, fields, n)</code> reads <code>n</code> of them into a <code>Table</code>, one column per field, which is the more useful shape once there are enough records to want to work on them column-wise. The example below writes two <code>(f64, u16)</code> records back to back, then reads first one and then both, column-wise:</p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"records.bin"</span>, <span class="s">"wb"</span>)
+<div class="example"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"records.bin"</span>, <span class="s">"wb"</span>)
 <span class="f">write_double</span>(f, <span class="n">0.0</span>)
 <span class="f">write_uint16</span>(f, <span class="n">12</span>)
 <span class="f">write_double</span>(f, <span class="n">0.5</span>)
@@ -1328,10 +1175,7 @@ tbl = <span class="f">read_structs</span>(h, fields, <span class="n">2</span>)
 <span class="f">print</span>(<span class="f">nrow</span>(tbl))                         <span class="c"># 2</span>
 <span class="f">print</span>(tbl.ch)                            <span class="c"># [12, 15]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>0
-12
-2
-[12, 15]</pre></div></div>
+</div>
 <p>Interop with MATLAB doesn't require a MATLAB installation just to read data it produced: <code>read_mat(path)</code> reads a <code>.mat</code> file directly (via the <code>matfile</code> crate) and hands back every saved variable as a field on one record, named after the variable, so <code>.mat</code> files from a lab instrument or an existing MATLAB pipeline can be consumed without leaving Qu. The example below reads a <code>.mat</code> file containing a single saved variable named <code>temperature</code> and prints its values:</p>
 <p>Not run by the build, and it cannot be: Qu reads MATLAB files but has no writer for them, so this example cannot create its own input the way the CSV one above does. It needs a <code>.mat</code> produced by MATLAB or SciPy.</p>
 <div class="example norun"><pre class="hl"><code>vars = <span class="f">read_mat</span>(<span class="s">"measurements.mat"</span>)
@@ -1339,26 +1183,23 @@ tbl = <span class="f">read_structs</span>(h, fields, <span class="n">2</span>)
 </code></pre>
 </div>
 <p><code>argv()</code> and <code>getenv(name)</code> are how a Qu script reads its own invocation context — command-line arguments and environment variables — the same information a shell script would get from <code>$1</code>/<code>$2</code> and <code>$MY_VAR</code>. Every argument after a literal <code>--</code> on the command line becomes one element of <code>argv()</code>'s list; <code>getenv</code> reads one named environment variable, coming back as <code>none</code> (Qu's absent-value marker, composing with <code>??</code>) if it isn't set. The example below assumes the script was invoked as <code>qu run analyse.qu -- data.csv 1000</code>:</p>
-<div class="example hasout"><pre class="hl"><code>args = <span class="f">argv</span>()
+<div class="example"><pre class="hl"><code>args = <span class="f">argv</span>()
 <span class="f">print</span>(<span class="f">length</span>(args))                      <span class="c"># 2 -- "data.csv" and "1000"</span>
 <span class="f">print</span>(args)                              <span class="c"># ("data.csv", "1000")</span>
 
 level = <span class="f">getenv</span>(<span class="s">"QU_LOG"</span>) ?? <span class="s">"info"</span>
 <span class="f">print</span>(level)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>0
-()
-info</pre></div></div>
+</div>
 <p><code>write_report(path)</code> bundles everything a script has printed and plotted so far — printed output, tables, and any figures produced up to that point in execution — into one standalone HTML file with nothing linked from outside it, suitable for emailing or archiving without also shipping a folder of image files. The example below computes a small sum, prints it, then writes and confirms the report file:</p>
-<div class="example hasout"><pre class="hl"><code>x = <span class="n">1</span>:<span class="n">10</span>
+<div class="example"><pre class="hl"><code>x = <span class="n">1</span>:<span class="n">10</span>
 <span class="f">print</span>(<span class="s">"sum = "</span> + <span class="f">str</span>(<span class="f">sum</span>(x)))
 <span class="f">write_report</span>(<span class="s">"summary.html"</span>)
 <span class="f">print</span>(<span class="f">file_exists</span>(<span class="s">"summary.html"</span>))       <span class="c"># true</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>sum = 55
-true</pre></div></div>
+</div>
 <p>Running another language inline is for the case where a library or routine simply has no Qu equivalent yet: <code>python_exec</code>/<code>js_exec</code>/<code>matlab_exec</code> all share one contract. <code>code</code> (string) is the guest-language source to run. <code>vars=</code> (optional, a Record/Dict) arrives as ordinary variables in the guest — built with Qu's <code>{name=value, ...}</code> record syntax, not JSON-style <code>{"name": value}</code>. An injected output-path variable (<code>_qu_output_path</code> for Python and JavaScript, <code>qu_output_path</code> for MATLAB — see the note above on why that one can't take a leading underscore) is where the guest writes a JSON result, and the call always returns a record of <code>{stdout, stderr, success, exit_code, result}</code>. The example below runs a one-line Python snippet with no injected variables, then a second Python snippet that receives <code>x</code> via <code>vars=</code> and returns a computed result, then the same pattern once in JavaScript:</p>
-<div class="example hasout"><pre class="hl"><code>py = <span class="f">python_exec</span>(<span class="s">"result = 1 + 1\nimport json\njson.dump(result, open(_qu_output_path, 'w'))"</span>)
+<div class="example"><pre class="hl"><code>py = <span class="f">python_exec</span>(<span class="s">"result = 1 + 1\nimport json\njson.dump(result, open(_qu_output_path, 'w'))"</span>)
 <span class="f">print</span>(py.result)                         <span class="c"># 2</span>
 
 py2 = <span class="f">python_exec</span>(<span class="s">"import json\nresult = x * 2\njson.dump(result, open(_qu_output_path, 'w'))"</span>, <span class="a">vars</span>={<span class="a">x</span>=<span class="n">21</span>})
@@ -1367,11 +1208,9 @@ py2 = <span class="f">python_exec</span>(<span class="s">"import json\nresult = 
 js = <span class="f">js_exec</span>(<span class="s">"const fs = require('fs'); fs.writeFileSync(_qu_output_path, JSON.stringify(1 + 1));"</span>)
 <span class="f">print</span>(js.result)                         <span class="c"># 2</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>2
-42
-2</pre></div></div>
+</div>
 <p><code>matlab_exec</code> follows the exact same contract — <code>matlab_exec(code, [vars=])</code>, same <code>{stdout, stderr, success, exit_code, result}</code> return shape, <code>code</code> writing its result to the injected <code>qu_output_path</code> variable — but actually running it requires a working local MATLAB installation with a valid license, which this environment does not currently have (the license here has expired), so no runnable example is included for it. A failed run does not panic: <code>success</code> comes back <code>false</code> and <code>stderr</code> carries MATLAB's own error text (a license error, in this environment's case), the same "describe the failure, don't crash" contract every other guest-language failure follows.</p>
-<h2 id="s716">Saving work, recording data, resuming (v0.4.30)</h2>
+<h2 id="s777">Saving work, recording data, resuming (v0.4.30)</h2>
 <p><em>Added in v0.4.30.</em> Three jobs, one call each.</p>
 <div class="tablewrap"><table>
 <tr><td>Job</td><td>Write</td><td>Read back</td></tr>
@@ -1380,7 +1219,7 @@ js = <span class="f">js_exec</span>(<span class="s">"const fs = require('fs'); f
 <tr><td>Stop a long run and carry on later</td><td><code>checkpoint(path)</code></td><td><code>restore(path)</code></td></tr>
 </table></div>
 <h3>Variables: <code>save</code> and <code>load</code></h3>
-<div class="example hasout"><pre class="hl"><code>s = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="n">1000</span>)
+<div class="example"><pre class="hl"><code>s = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="n">1000</span>)
 count% = <span class="n">3.7</span>
 M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
 <span class="f">save</span>(<span class="s">"run.qu-data"</span>)                       <span class="c"># whole workspace</span>
@@ -1388,7 +1227,7 @@ M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span
 <span class="f">save</span>(<span class="s">"part.qu-data"</span>, count, <span class="a">append</span>=<span class="k">true</span>)  <span class="c"># one more, added to the file</span>
 <span class="f">load</span>(<span class="s">"part.qu-data"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>warning: save: not saved, having no stored form: f (file), g (file), h (file), m (mmap), n (file), pdf (module), w (file), xlsx (module)</pre></div></div>
+</div>
 <p>What an argument of <code>save</code> means:</p>
 <ul>
 <li>A bare name is that variable, including a function's local.</li>
@@ -1419,7 +1258,7 @@ s = <span class="f">read_data</span>(<span class="s">"rec.bin"</span>)       <sp
 <p>Whole-file writes go to a temporary file that then replaces the target. A <code>.bin</code> append writes past the end and then records the new length, so an interrupted append leaves the earlier samples readable (<code>read_data</code> warns about the leftover bytes). Two programs appending to one file at the same time are not coordinated.</p>
 <h3>Resuming: <code>checkpoint</code> and <code>restore</code></h3>
 <p><code>checkpoint(path)</code> stores the module-level variables, the state of timers, and the state of <code>on</code> handlers (switched off, removed, firings left). It stores no code. So a script resumes by running its definitions and registrations again and then calling <code>restore</code>:</p>
-<div class="example hasout"><pre class="hl"><code>total = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>total = <span class="n">0</span>
 on total &gt; <span class="n">5</span> once
   <span class="f">print</span>(<span class="s">"passed 5"</span>)
 <span class="k">end</span> on
@@ -1432,11 +1271,11 @@ state = <span class="s">"state.qu-data"</span>
 total += <span class="n">4</span>
 <span class="f">checkpoint</span>(state)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>warning: checkpoint: not stored, having no stored form: f (file), g (file), h (file), m (mmap), n (file), pdf (module), w (file), xlsx (module)</pre></div></div>
+</div>
 <p>Run it three times: <code>passed 5</code> appears on the second run only.</p>
 <p><code>restore</code> prints what it restored and warns about each thing it could not: a variable that could not be stored (a function, an open file, ...), a handler in the file that the script has not registered, a handler the file does not know, a changed <code>once</code> / <code>repeat=</code>. It returns <code>{variables, timers, handlers, missing}</code>; <code>restore(path, strict=true)</code> changes nothing when anything is missing. Handlers are matched by their header text and order. Restoring a value does not fire a handler.</p>
 <p>Not stored: functions and handler bodies, <code>every</code> / <code>after</code> / <code>at</code> blocks (they are code), <code>watch</code> blocks, local variables of a running function, the random-number stream, figures, open files, workers. A timer that was running continues from the time it had; the time between <code>checkpoint</code> and <code>restore</code> is not counted. A <code>now=true</code> handler fires when it is registered, which is before <code>restore</code>.</p>
-<h2 id="s783">More functions</h2>
+<h2 id="s844">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>save</code></td><td><code>save(path, [x, ...], [append=false], [replace=false])</code></td><td>Writes variables to <code>path</code> (string) as type-tagged JSON; with no variables, the whole workspace. A bare name is that variable; a string is a variable's name. <code>append=true</code> adds to an existing save file, refusing to change a value already there unless <code>replace=true</code>. See "Saving work" above. *Bare names, <code>save(path)</code>, <code>append=</code> and <code>replace=</code> added in v0.4.30.*</td></tr>
@@ -1449,7 +1288,7 @@ total += <span class="n">4</span>
 <tr><td><code>save_sim</code> <br> <em>Added in v0.4.18</em></td><td><code>save_sim(path, sim)</code></td><td>Writes the data of an interactive simulation (the dict <code>sim_data(s)</code> of the <code>sim</code> module, see <a href="sim.html">Interactive simulations</a>) to <code>path</code> as a <code>.qusim</code> file: a versioned JSON (<code>{"qusim":1,"sim":{...}}</code>) holding title, parameters, controls, signal names, panel layout, scene shapes, the initial state and every recorded run. The dict is checked first (names unique and resolvable, array lengths, shape sizes, finite step); an inconsistent one is an error and no file is written. <code>NaN</code> and the infinities are stored as the strings <code>"NaN"</code>, <code>"inf"</code>, <code>"-inf"</code>; finite numbers survive a save/load cycle bit for bit. Functions cannot be saved. A script run with <code>qu run --sandbox</code> cannot write it. Returns nothing.</td></tr>
 <tr><td><code>load_sim</code> <br> <em>Added in v0.4.18</em></td><td><code>load_sim(path)</code></td><td>Reads a <code>.qusim</code> file back into the same dict <code>save_sim</code> was given. An unknown format version, an unknown or missing field, damaged JSON and an inconsistent file are each an error that names the path; nothing is loaded partially. The <code>sim</code> module's <code>sim_load</code> wraps it. Reading is allowed under <code>--sandbox</code>.</td></tr>
 <tr><td><code>read_all_text</code></td><td><code>read_all_text(path, [encoding=], [errors=])</code></td><td>Reads <code>path</code> (string) in full. Returns the whole file's content as one string. <em>Changed in v0.4.24:</em> a UTF-8 or UTF-16 byte-order mark at the start of the file is honoured and removed (the text starts after it), and bytes that are not valid text are an <strong>error</strong> that names the byte offset and what to try, where they used to turn into U+FFFD silently. <code>encoding=</code> (a plain string, <em>added in v0.4.24</em>) reads a specific encoding instead: <code>"utf-8"</code> (strict, a BOM is kept as U+FEFF), <code>"utf-8-sig"</code> (BOM removed if present), <code>"utf-16le"</code>, <code>"utf-16be"</code>, <code>"utf-16"</code> (needs a BOM) or <code>"latin-1"</code>. <code>errors="replace"</code> (<em>added in v0.4.24</em>) substitutes U+FFFD for undecodable input instead of failing. A non-string <code>path</code> is an error. Files with a UTF-32 BOM are refused.  To split it into lines use <code>splitlines(read_all_text(path))</code>; for a file too big to hold in memory open a handle with <code>fopen</code> and loop over <code>read_line</code>; for a file that isn't text, read it as raw bytes instead — <code>read_bin(f, n)</code> on a handle opened in binary mode, or <code>read_array</code>/<code>mmap_read</code> for typed/binary data.</td></tr>
-<tr><td><code>read_values</code></td><td><code>read_values(f, type, n)</code></td><td>Reads <code>n</code> (number, count) typed values from an already-open handle. <code>f</code> (file handle, opened readable, positioned wherever the caller left it) is the source. <code>type</code> (string, one of <code>f64</code>/<code>f32</code>/<code>i64</code>/<code>u64</code>/<code>i32</code>/<code>u32</code>/<code>i16</code>/<code>u16</code>/<code>i8</code>/<code>u8</code>/<code>byte</code>, with the aliases <code>double</code>, <code>float</code>, <code>int64</code>, <code>uint64</code>, <code>int32</code>, <code>uint32</code>, <code>int16</code>, <code>uint16</code> for the first eight respectively) is the element type. Returns a <code>Vec</code> of up to <code>n</code> numbers (fewer if the file runs out first). Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use <code>read_array</code> instead.</td></tr>
+<tr><td><code>read_values</code></td><td><code>read_values(f, type, n)</code></td><td>Reads <code>n</code> (number, count) typed values from an already-open handle. <code>f</code> (any readable byte source, positioned wherever the caller left it) is the source. <code>type</code> (string, one of <code>f64</code>/<code>f32</code>/<code>i64</code>/<code>u64</code>/<code>i32</code>/<code>u32</code>/<code>i16</code>/<code>u16</code>/<code>i8</code>/<code>u8</code>/<code>byte</code>, with the aliases <code>double</code>, <code>float</code>, <code>int64</code>, <code>uint64</code>, <code>int32</code>, <code>uint32</code>, <code>int16</code>, <code>uint16</code> for the first eight respectively) is the element type. Returns a <code>Vec</code> of up to <code>n</code> numbers (fewer if the source runs out first; part of a value stays unread). <em>Any byte source since v0.4.32.</em> Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use <code>read_array</code> instead.</td></tr>
 <tr><td><code>read_array</code></td><td><code>read_array(path, [type="f64"], [endian="little"])</code></td><td>Reads a whole binary file as one typed array, without an explicit <code>fopen</code>. <code>path</code> (string) is the file. <code>type</code> (string, optional, default <code>"f64"</code>, same type names as <code>read_values</code>) is the element type. <code>endian</code> (string, optional, default <code>"little"</code>, or <code>"big"</code>) is the byte order. Returns a <code>Vec</code> of numbers — one per element in the file. Errors if the file's byte length isn't a whole multiple of the element width, rather than silently truncating a partial trailing element.</td></tr>
 <tr><td><code>write_array</code></td><td><code>write_array(path, data, [type="f64"], [endian="little"])</code></td><td>Writes a whole <code>Vec</code>/<code>Mat</code>/<code>Signal</code> (or a bare number/<code>bool</code>) to a binary file in one call, without an explicit <code>fopen</code> — the write-side counterpart <code>read_array</code> never had. <code>path</code> (string) is the destination, overwritten if it exists. <code>data</code> is the value to write; a <code>Mat</code> is flattened in its own column-major storage order (the same order <code>A -&gt; (r, c)</code> fills), not row-major — reading it back with <code>read_array</code> and reshaping recovers the original matrix, since a flat binary file carries no shape of its own. <code>type</code>/<code>endian</code> as in <code>read_array</code>. Returns <code>Nothing</code>.</td></tr>
 <tr><td><code>read_mat</code></td><td><code>read_mat(path)</code></td><td>Reads a MATLAB <code>.mat</code> file (via the <code>matfile</code> crate) without needing a MATLAB installation. <code>path</code> (string) is the file. Returns a record with one field per saved variable, named after the variable, each holding that variable's data (a scalar, vector, or matrix depending on what was saved). MATLAB v7.3 files (HDF5 containers) are read through the built-in HDF5 reader: numeric and logical arrays, char row vectors and scalar structs come through; cell arrays, complex, sparse and N-d variables read as <code>&lt;unsupported ...&gt;</code> text.</td></tr>
@@ -1459,8 +1298,8 @@ total += <span class="n">4</span>
 <tr><td><code>write_npz</code></td><td><code>write_npz(path, record)</code></td><td>Writes the fields of a record as an uncompressed <code>.npz</code> (what <code>numpy.savez</code> makes); each field is stored as <code>write_npy</code> would store it. Refused under <code>--sandbox</code>. <em>Added in v0.4.7</em></td></tr>
 <tr><td><code>h5read</code></td><td><code>h5read(path, dataset)</code></td><td>Reads one dataset from an HDF5 file with a built-in pure-Rust reader (no HDF5 library needed). <code>dataset</code> is its path inside the file, e.g. <code>"/results/trace"</code>. Returns a number, vector or matrix (integers and floats become numbers; HDF5 stores row-major, so a 2-d dataset keeps its shape), a string for a scalar string dataset, or a list of strings for a 1-d one. Contiguous, compact and chunked storage with the deflate, shuffle and fletcher32 filters are supported. Anything else -- compound, array or reference types, other filters (szip, LZF, Blosc, ...), dense link storage, external links -- is an error that names it; datasets over 2^27 elements are refused. <em>Added in v0.4.7</em></td></tr>
 <tr><td><code>h5info</code></td><td><code>h5info(path)</code></td><td>Lists what is inside an HDF5 file. Returns a list of records, one per group, dataset or link, depth-first, each with <code>path</code>, <code>kind</code> (<code>"group"</code>, <code>"dataset"</code>, <code>"datatype"</code>, <code>"softlink"</code>, <code>"externallink"</code>), <code>dtype</code> (e.g. <code>"float64"</code>, <code>"int32"</code>, <code>"string[8]"</code>) and <code>shape</code> (a vector; empty for a scalar). <em>Added in v0.4.7</em></td></tr>
-<tr><td><code>read_struct</code></td><td><code>read_struct(f, fields)</code></td><td>Reads one fixed-width binary record from <code>f</code> (file handle, opened readable). <code>fields</code> (list of <code>[name, type]</code> pairs, e.g. <code>[["t", "f64"], ["ch", "u16"]]</code>) describes the record's layout in byte order, using the same type names as <code>read_values</code>. Returns a record with one field per entry in <code>fields</code>, or <code>Nothing</code> if fewer bytes remain than a full record needs.</td></tr>
-<tr><td><code>read_structs</code></td><td><code>read_structs(f, fields, n)</code></td><td>Reads up to <code>n</code> (number) fixed-width binary records from <code>f</code> (file handle, opened readable), using the same <code>fields</code> layout <code>read_struct</code> takes. Returns a <code>Table</code> with one column per field (not one row-record per call) — the more useful shape once there are enough records to work on column-wise, stopping early (with however many complete records were read) if the file runs out.</td></tr>
+<tr><td><code>read_struct</code></td><td><code>read_struct(f, fields)</code></td><td>Reads one fixed-width binary record from <code>f</code> (any readable byte source). <code>fields</code> (list of <code>[name, type]</code> pairs, e.g. <code>[["t", "f64"], ["ch", "u16"]]</code>) describes the record's layout in byte order, using the same type names as <code>read_values</code>. Returns a record with one field per entry in <code>fields</code>, or <code>Nothing</code> if fewer bytes remain than a full record needs. <em>Any byte source since v0.4.32.</em></td></tr>
+<tr><td><code>read_structs</code></td><td><code>read_structs(f, fields, n)</code></td><td>Reads up to <code>n</code> (number) fixed-width binary records from <code>f</code> (any readable byte source), using the same <code>fields</code> layout <code>read_struct</code> takes. Returns a <code>Table</code> with one column per field (not one row-record per call) — the more useful shape once there are enough records to work on column-wise, stopping early (with however many complete records were read) if the file runs out. <em>Any byte source since v0.4.32.</em></td></tr>
 <tr><td><code>file_size</code></td><td><code>file_size(path)</code></td><td>Reports a file's size without opening it. <code>path</code> (string) is the file to stat. Returns a number: the size in bytes on disk. Worth asking before you read something you did not write.</td></tr>
 <tr><td><code>argv</code></td><td><code>argv()</code></td><td>Takes no arguments. Returns a list of strings: the command-line arguments given after a literal <code>--</code> in the invocation (e.g. <code>qu run analyse.qu -- data.csv 1000</code> gives <code>("data.csv", "1000")</code>).</td></tr>
 <tr><td><code>getenv</code></td><td><code>getenv(name)</code></td><td>Reads one environment variable. <code>name</code> (string) is the variable's name. Returns its value as a string, or <code>none</code> if it isn't set — so <code>getenv("HOME") ?? "/tmp"</code> is the idiom for a default.</td></tr>
@@ -1473,7 +1312,7 @@ total += <span class="n">4</span>
 <tr><td><code>python_exec</code>, <code>js_exec</code></td><td><code>python_exec(code, [vars=])</code> / <code>js_exec(code, [vars=])</code></td><td>Runs <code>code</code> (string, source in the guest language) as a subprocess. <code>vars</code> (optional, a Record) is injected into the guest as ordinary variables. The guest writes its result as JSON to an injected output-path variable (<code>_qu_output_path</code>), which this call reads back. Returns a record <code>{stdout, stderr, success, exit_code, result}</code>: captured output streams, whether the process exited cleanly, its exit code, and the parsed JSON result. For a library with no Qu equivalent yet — and a dependency to be honest about in anything published using it.</td></tr>
 <tr><td><code>matlab_exec</code></td><td><code>matlab_exec(code, [vars=])</code></td><td>The same contract as <code>python_exec</code>/<code>js_exec</code>, run through a local MATLAB installation instead: <code>code</code>'s result is written to an injected <code>qu_output_path</code> variable (no leading underscore — MATLAB identifiers can't start with one) and the call returns the same <code>{stdout, stderr, success, exit_code, result}</code> record. Requires a working, licensed local MATLAB install; a failure (e.g. an expired license) does not panic — it comes back as <code>success = false</code> with MATLAB's own error text in <code>stderr</code>. Returns a <code>Record</code> with fields <code>stdout</code> (a <code>Str</code>), <code>stderr</code> (a <code>Str</code>), <code>success</code> (a <code>Bool</code>), <code>exit_code</code> (a <code>Num</code>) and <code>result</code> (whatever the parsed JSON held, or <code>none</code> if MATLAB wrote no result).</td></tr>
 </table></div>
-<h2 id="s817">Archives and compressed files</h2>
+<h2 id="s878">Archives and compressed files</h2>
 <p><em>Added in v0.4.25.</em> Zip, tar (plain, gzip, bzip2, xz, zstd, brotli), 7z and the five single-stream codecs (gzip, bzip2, xz, zstd, brotli), read and written by pure-Rust code, so the Windows build needs nothing installed. One verb family covers every format and the format is found from the file's first bytes, then its extension, then <code>format=</code>. Every call that changes the disk returns a table of what it did, so the REPL shows it.</p>
 <p>The common case is one line:</p>
 <div class="example"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
@@ -1511,16 +1350,10 @@ r = <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp +
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="collections-strings.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Collections &amp; Strings</span></a><a class="next" href="concurrency.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Concurrency</span></a></nav>
 </main>
 </div>
-<!--qu:foot--><footer class="sitefoot"><div class="wrap">
-<div class="cols">
-<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
-<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
-<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
-<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
-<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
-</div>
-<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<footer><div class="wrap">
+  <div>Qu 0.4.32 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
+  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
 </div></footer>
-<script src="../assets/site.js"></script><!--/qu:foot-->
+<script src="../assets/site.js"></script>
 </body>
 </html>

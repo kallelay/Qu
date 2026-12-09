@@ -4,9 +4,9 @@ The tables below list the interpreter's builtins for files. Every function
 listed here exists in the current engine.
 
 **What reaches beyond the local disk.** Qu reads and writes local paths with
-`fopen` and friends. `serial_open` opens a real serial port, which you then
-read with `read_line`/`read_bytes`, write with `write`, and `close`
-(see [Concurrency](concurrency.html), "Serial Port I/O"). Raw TCP is
+`fopen` and friends. `serial_open` opens a real serial port, which takes the same
+readers and writers as a file (see [Concurrency](concurrency.html),
+"Serial Port I/O"). Raw TCP is
 `tcp_listen`/`tcp_accept`/`tcp_connect`/`tcp_send`/`tcp_recv`, and `http_get`
 fetches over HTTP(S). There is no FTP, SFTP, SSH or SMB client, no UDP and no
 `http_post`. A network share the operating system has already mounted (a
@@ -58,6 +58,49 @@ byte level — the `b` suffix is accepted for MATLAB-familiar scripts, but
 > different match statement (the plot-command dispatch) from the
 > `close(f)` file-handle builtin documented here.
 
+## One set of readers for every byte source
+
+*Since v0.4.32.* The readers and writers below take any byte source, not only
+a file:
+
+| Source | Made by | "Nothing more" means | Write |
+|---|---|---|---|
+| file | `fopen`, `StreamFile` | end of file | by mode |
+| in-memory stream | `byte_stream(b)` | end of the bytes | appends |
+| URL stream | `StreamURL` | end of the body | no |
+| serial port | `serial_open`, `serial_pair`, `serial_mock` | silent for `timeout_ms` | yes |
+| TCP connection | `tcp_connect`, `tcp_accept` | the other side closed | yes |
+| process output | `process_spawn` | the output ended | no |
+
+Two rules hold on all of them:
+
+- A fixed-size read (`read_float`, `read_int`, `read_byte`, `read_struct`)
+  gives the whole value or `none`. It never builds a number from part of the
+  bytes. On `none` nothing is consumed: the bytes that did arrive are read by
+  the next call (`read_bytes(p, available(p))` takes them out).
+- A variable-size read (`read_line`, `read_until`, `read_chars`,
+  `read_bytes`) gives what there is, and `none` when there is nothing.
+
+A TCP or process read waits until something arrives or the other side ends;
+it has no timeout. What a source cannot do is an error that says what to use
+instead: a serial port cannot `seek`.
+
+`byte_stream` reads bytes you already hold, one field after another:
+
+```qu
+frame = pack([170, 1, 50.0], "u8,u8,f32")
+s = byte_stream(frame)
+head = read_byte(s)
+kind = read_byte(s)
+freq = read_float(s)
+print("{head} {kind} {freq}")     # 170 1 50
+print(read_float(s))              # none
+```
+
+| Function | Signature | Description |
+|---|---|---|
+| `byte_stream` | `byte_stream([data])` | Makes an in-memory stream over `data` (a vector of bytes 0-255, or text), read with the same `read_*`, `peek_*`, `seek` and `eof` as a file. `write` and `write_*` append to its end, so `byte_stream()` can collect a frame; `read_all` gives bytes. *Added in v0.4.32.* |
+
 ## Text I/O
 
 Every read returns `Nothing` — Qu's "absent" marker (composes with `??`,
@@ -67,13 +110,13 @@ result.
 
 | Function | Signature | Description |
 |---|---|---|
-| `read_line` | `read_line(f)` | Reads one line from `f` (file handle, opened readable). Returns a string holding the line's content without its trailing newline (`\r\n` or `\n`), or `Nothing` once there is no more content to read. |
-| `read_all` | `read_all(f)` | Reads every remaining byte from `f` (file handle, opened readable). Returns the remaining content as one string — possibly the empty string `""` if called right at EOF, which is a legitimate result here, not the `Nothing` sentinel every other read in this section returns. |
-| `read_until` | `read_until(f, delimiter)` | Reads from `f` (file handle, opened readable) up to and including the next occurrence of `delimiter` (string), consuming it. Returns a string of everything read, with `delimiter` stripped off the end. If `delimiter` never appears again before EOF, returns everything remaining instead of erroring. |
-| `read_chars` | `read_chars(f, n)` | Reads exactly `n` (number, count of Unicode characters, UTF-8 aware) characters from `f` (file handle, opened readable). Returns a string of up to `n` characters — fewer than `n` if the file ends first — or `Nothing` if already at EOF. |
-| `read_char` | `read_char(f)` | Reads one character from `f` (file handle, opened readable), UTF-8 aware. Returns a one-character string, or `Nothing` at EOF. |
-| `write_line` | `write_line(f, s)` | Writes `s` (string) to `f` (file handle, opened writable/appendable) plus a trailing `\n`. Returns `Nothing`. |
-| `write_char` | `write_char(f, s)` | Writes `s` (string) to `f` (file handle, opened writable/appendable) with no newline added. Returns `Nothing`. |
+| `read_line` | `read_line(f)` | Reads one line from `f` (any readable byte source). Returns a string holding the line's content without its trailing newline (`\r\n` or `\n`), or `Nothing` once there is no more content to read. *Any byte source since v0.4.32.* |
+| `read_all` | `read_all(f)` | Reads every remaining byte from `f` (any readable byte source). Returns the remaining content as one string — possibly the empty string `""` if called right at EOF, which is a legitimate result here, not the `Nothing` sentinel every other read in this section returns. *Any byte source since v0.4.32.* |
+| `read_until` | `read_until(f, delimiter)` | Reads from `f` (any readable byte source) up to and including the next occurrence of `delimiter` (string), consuming it. Returns a string of everything read, with `delimiter` stripped off the end. If `delimiter` never appears again before EOF, returns everything remaining instead of erroring. *Any byte source since v0.4.32.* |
+| `read_chars` | `read_chars(f, n)` | Reads exactly `n` (number, count of Unicode characters, UTF-8 aware) characters from `f` (any readable byte source). Returns a string of up to `n` characters — fewer than `n` if the file ends first — or `Nothing` if already at EOF. *Any byte source since v0.4.32.* |
+| `read_char` | `read_char(f)` | Reads one character from `f` (any readable byte source), UTF-8 aware. Returns a one-character string, or `Nothing` at EOF. *Any byte source since v0.4.32.* |
+| `write_line` | `write_line(f, s)` | Writes `s` (string) to `f` (any writable byte source) plus a trailing `\n`. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_char` | `write_char(f, s)` | Writes `s` (string) to `f` (any writable byte source) with no newline added. Returns `Nothing`. *Any byte source since v0.4.32.* |
 
 ## Interactive input
 
@@ -93,27 +136,21 @@ below.
 
 `seek`/`tell`/`rewind`/`eof` control a readable handle's read cursor
 directly; `peek_line`/`peek_char`/`peek_byte` (§ 2026-09-01) read the next
-unit exactly the way `read_line`/`read_char`/`read_byte` would, WITHOUT
-moving that cursor — a second `peek_*` call, or the very next real
-`read_*` call, sees the identical data again. Implemented as a real
-save-position/read/restore-position round trip around the same buffered
-reader `seek`/`tell` already control (not a hand-rolled one-item lookahead
-buffer), so it composes correctly with everything else that touches the
-cursor.
+unit exactly the way `read_line`/`read_char`/`read_byte` would, without
+consuming it: the next `peek_*` or `read_*` call sees the same data.
 
-All of these are restricted to **readable** handles (the same restriction
-`seek`/`tell`/`rewind` already have) — a write-only or append-mode handle
-has no tracked read cursor to save/restore or report.
+`peek_*` works on every readable byte source. `seek`, `tell` and `rewind`
+work on files opened for reading and on in-memory streams.
 
 | Function | Signature | Description |
 |---|---|---|
-| `seek` | `seek(f, offset, [whence="start"])` | Moves `f`'s (file handle, opened readable) read cursor. `offset` (number, byte count) is the distance to move. `whence` (string, optional, default `"start"`) is `"start"`, `"current"`, or `"end"`, matching C's `fseek` — the point `offset` is measured from. Returns `Nothing`; errors if the resulting position falls outside `[0, file length]`. |
-| `tell` | `tell(f)` | Reports `f`'s (file handle, opened readable) current read position. Returns a number: the current byte-aligned offset from the start of the file. |
-| `rewind` | `rewind(f)` | Resets `f`'s (file handle, opened readable) read cursor to the beginning — exactly `seek(f, 0)`. Returns `Nothing`. |
-| `eof` | `eof(f)` | Checks whether `f` (file handle, opened readable) has any bytes left to read from the current position. Returns a boolean: `true` iff none remain. |
-| `peek_line` | `peek_line(f)` | Looks at the next line of `f` (file handle, opened readable) without consuming it. Returns exactly what `read_line(f)` would return (a string, or `Nothing` at EOF), but leaves the read cursor exactly where it was. |
-| `peek_char` | `peek_char(f)` | Looks at the next character of `f` (file handle, opened readable) without consuming it. Returns exactly what `read_char(f)` would return (a one-character string, or `Nothing` at EOF), cursor restored. |
-| `peek_byte` | `peek_byte(f)` | Looks at the next raw byte of `f` (file handle, opened readable) without consuming it. Returns exactly what `read_byte(f)` would return (a number 0-255, or `Nothing` at EOF), cursor restored. |
+| `seek` | `seek(f, offset, [whence="start"])` | Moves `f`'s (a readable file or in-memory stream) read cursor. `offset` (number, byte count) is the distance to move. `whence` (string, optional, default `"start"`) is `"start"`, `"current"`, or `"end"`, matching C's `fseek` — the point `offset` is measured from. Returns `Nothing`; errors if the resulting position falls outside `[0, file length]`. *Files and in-memory streams since v0.4.32.* |
+| `tell` | `tell(f)` | Reports `f`'s (a readable file or in-memory stream) current read position. Returns a number: the current byte-aligned offset from the start of the file. *Files and in-memory streams since v0.4.32.* |
+| `rewind` | `rewind(f)` | Resets `f`'s (a readable file or in-memory stream) read cursor to the beginning — exactly `seek(f, 0)`. Returns `Nothing`. *Files and in-memory streams since v0.4.32.* |
+| `eof` | `eof(f)` | Checks whether `f` (a readable file or in-memory stream) has any bytes left to read from the current position. Returns a boolean: `true` iff none remain. *Files and in-memory streams since v0.4.32.* |
+| `peek_line` | `peek_line(f)` | Looks at the next line of `f` (any readable byte source) without consuming it. Returns exactly what `read_line(f)` would return (a string, or `Nothing` at EOF), but leaves the read cursor exactly where it was. *Any byte source since v0.4.32.* |
+| `peek_char` | `peek_char(f)` | Looks at the next character of `f` (any readable byte source) without consuming it. Returns exactly what `read_char(f)` would return (a one-character string, or `Nothing` at EOF), cursor restored. *Any byte source since v0.4.32.* |
+| `peek_byte` | `peek_byte(f)` | Looks at the next raw byte of `f` (any readable byte source) without consuming it. Returns exactly what `read_byte(f)` would return (a number 0-255, or `Nothing` at EOF), cursor restored. *Any byte source since v0.4.32.* |
 
 Three distinct peek functions — matching `read_line`/`read_char`/
 `read_byte`'s own three existing granularities one-for-one — rather than a
@@ -182,30 +219,34 @@ returns `Nothing` if fewer bytes remain than the type needs.
 
 | Function | Signature | Description |
 |---|---|---|
-| `read_byte` | `read_byte(f)` | Reads one raw byte from `f` (file handle, opened readable). Returns a number in `0..=255`, or `Nothing` at EOF. |
-| `read_bit` | `read_bit(f)` | Reads one bit from `f` (file handle, opened readable), MSB-first, advancing a sub-byte cursor that only moves to the next byte once all 8 bits of it are consumed. Returns a number, `0` or `1`, or `Nothing` at EOF. |
-| `read_int16` | `read_int16(f, [endian=])` | Reads a signed 16-bit integer from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 2 bytes remain. |
-| `read_uint16` | `read_uint16(f, [endian=])` | Reads an unsigned 16-bit integer from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 2 bytes remain. |
-| `read_int32` | `read_int32(f, [endian=])` | Reads a signed 32-bit integer from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 4 bytes remain. |
-| `read_uint32` | `read_uint32(f, [endian=])` | Reads an unsigned 32-bit integer from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 4 bytes remain. |
-| `read_int64` | `read_int64(f, [endian=])` | Reads a signed 64-bit integer from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 8 bytes remain. Every `Value` here is an `f64`, exact only up to `2^53` — a value outside `-2^53..=2^53` (about 9 quadrillion) comes back rounded to the nearest representable double, silently losing its low bits, the same limitation any language whose only numeric type is a double has (JavaScript's `Number`, for one). |
-| `read_uint64` | `read_uint64(f, [endian=])` | Reads an unsigned 64-bit integer from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 8 bytes remain. Same `2^53` exact-precision ceiling as `read_int64`. |
-| `read_float` | `read_float(f, [endian=])` | Reads a 32-bit IEEE-754 float from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 4 bytes remain. |
-| `read_double` | `read_double(f, [endian=])` | Reads a 64-bit IEEE-754 float from `f` (file handle, opened readable). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 8 bytes remain. |
-| `write_byte` | `write_byte(f, b)` | Writes one raw byte to `f` (file handle, opened writable/appendable). `b` (number) must be in `0..=255`, or the call errors. Returns `Nothing`. |
-| `write_bit` | `write_bit(f, b)` | Writes one bit to `f` (file handle, opened writable/appendable). `b` (number) must be `0` or `1`, accumulated MSB-first into a pending byte and flushed to disk every 8 bits (`close(f)` flushes any final partial byte, zero-padded). Returns `Nothing`. |
-| `write_int16` | `write_int16(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a signed 16-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. |
-| `write_uint16` | `write_uint16(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 16-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. |
-| `write_int32` | `write_int32(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a signed 32-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. |
-| `write_uint32` | `write_uint32(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 32-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. |
-| `write_int64` | `write_int64(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a signed 64-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. Same `2^53` exact-precision ceiling on `n` as `read_int64`. |
-| `write_uint64` | `write_uint64(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 64-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. Same `2^53` exact-precision ceiling on `n` as `read_int64`. |
-| `write_float` | `write_float(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a 32-bit IEEE-754 float. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. |
-| `write_double` | `write_double(f, n, [endian=])` | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a 64-bit IEEE-754 float. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. |
-| `read_int` | `read_int(f, [bytes=4], [signed=true], [endian="little"])` | The width-as-a-value counterpart of the fixed-width family above: reads `bytes` (a number, `1`/`2`/`4`/`8` only) from `f` (file handle, opened readable) and decodes them as an integer, with `signed` (boolean) and `endian` (string) chosen at runtime rather than by which function you called. Reach for it when a format declares its field width in a header instead of in its spec. Returns a number, or `Nothing` if fewer than `bytes` bytes remain. Every number here is an `f64`, so an 8-byte value above `2^53` comes back rounded — the same ceiling `read_int64` documents. |
-| `write_int` | `write_int(f, value, [bytes=4], [signed=true], [endian="little"])` | The mirror of `read_int`, writing `value` (a number) to `f` (file handle, opened writable/appendable) in the given width and byte order. **Unlike `write_int16`/`write_int32`, this checks that `value` fits** and errors if it does not, rather than silently wrapping: `bytes=`/`signed=` are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function. Returns `Nothing`. |
-| `read_bin` | `read_bin(f, n)` | Reads up to `n` (a number) raw bytes from `f` (file handle, opened readable). A partial read is not an error — hitting the end partway gives however many bytes were there, which is what makes a "drain this file in chunks" loop composable without an `eof` check each time round. Returns a `Vec` of numbers 0-255, or `Nothing` only when no bytes remain at all. |
-| `write_bin` | `write_bin(f, bytes)` | The inverse of `read_bin`: writes raw bytes to `f` (file handle, opened writable/appendable). `bytes` is a `Vec`/`List` of numbers, every one of them a whole number in `0..=255` — anything else errors rather than being truncated into range. Returns `Nothing`. |
+| `read_byte` | `read_byte(f)` | Reads one raw byte from `f` (any readable byte source). Returns a number in `0..=255`, or `Nothing` at EOF. *Any byte source since v0.4.32.* |
+| `read_bit` | `read_bit(f)` | Reads one bit from `f` (any readable byte source), MSB-first, advancing a sub-byte cursor that only moves to the next byte once all 8 bits of it are consumed. Returns a number, `0` or `1`, or `Nothing` at EOF. *Any byte source since v0.4.32.* |
+| `read_int8` | `read_int8(f)` | Reads a signed 8-bit integer from `f` (any readable byte source). Returns a number `-128..=127`, or `Nothing` if no byte is left. *Added in v0.4.32.* |
+| `read_uint8` | `read_uint8(f)` | Reads an unsigned 8-bit integer from `f` (any readable byte source). Returns a number `0..=255`, or `Nothing` if no byte is left. *Added in v0.4.32.* |
+| `read_int16` | `read_int16(f, [endian=])` | Reads a signed 16-bit integer from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 2 bytes remain. *Any byte source since v0.4.32.* |
+| `read_uint16` | `read_uint16(f, [endian=])` | Reads an unsigned 16-bit integer from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 2 bytes remain. *Any byte source since v0.4.32.* |
+| `read_int32` | `read_int32(f, [endian=])` | Reads a signed 32-bit integer from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 4 bytes remain. *Any byte source since v0.4.32.* |
+| `read_uint32` | `read_uint32(f, [endian=])` | Reads an unsigned 32-bit integer from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 4 bytes remain. *Any byte source since v0.4.32.* |
+| `read_int64` | `read_int64(f, [endian=])` | Reads a signed 64-bit integer from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 8 bytes remain. Every `Value` here is an `f64`, exact only up to `2^53` — a value outside `-2^53..=2^53` (about 9 quadrillion) comes back rounded to the nearest representable double, silently losing its low bits, the same limitation any language whose only numeric type is a double has (JavaScript's `Number`, for one). *Any byte source since v0.4.32.* |
+| `read_uint64` | `read_uint64(f, [endian=])` | Reads an unsigned 64-bit integer from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 8 bytes remain. Same `2^53` exact-precision ceiling as `read_int64`. *Any byte source since v0.4.32.* |
+| `read_float` | `read_float(f, [endian=])` | Reads a 32-bit IEEE-754 float from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 4 bytes remain. *Any byte source since v0.4.32.* |
+| `read_double` | `read_double(f, [endian=])` | Reads a 64-bit IEEE-754 float from `f` (any readable byte source). `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns a number, or `Nothing` if fewer than 8 bytes remain. *Any byte source since v0.4.32.* |
+| `write_byte` | `write_byte(f, b)` | Writes one raw byte to `f` (any writable byte source). `b` (number) must be in `0..=255`, or the call errors. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_bit` | `write_bit(f, b)` | Writes one bit to `f` (any writable byte source). `b` (number) must be `0` or `1`, accumulated MSB-first into a pending byte and flushed to disk every 8 bits (`close(f)` flushes any final partial byte, zero-padded). Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_int8` | `write_int8(f, n)` | Writes `n` to `f` (any writable byte source) as a signed 8-bit integer. A value outside `-128..=127` is an error. *Added in v0.4.32.* |
+| `write_uint8` | `write_uint8(f, n)` | Writes `n` to `f` (any writable byte source) as an unsigned 8-bit integer. A value outside `0..=255` is an error. *Added in v0.4.32.* |
+| `write_int16` | `write_int16(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as a signed 16-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_uint16` | `write_uint16(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as an unsigned 16-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_int32` | `write_int32(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as a signed 32-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_uint32` | `write_uint32(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as an unsigned 32-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_int64` | `write_int64(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as a signed 64-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. Same `2^53` exact-precision ceiling on `n` as `read_int64`. *Any byte source since v0.4.32.* |
+| `write_uint64` | `write_uint64(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as an unsigned 64-bit integer. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. Same `2^53` exact-precision ceiling on `n` as `read_int64`. *Any byte source since v0.4.32.* |
+| `write_float` | `write_float(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as a 32-bit IEEE-754 float. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `write_double` | `write_double(f, n, [endian=])` | Writes `n` (number) to `f` (any writable byte source) as a 64-bit IEEE-754 float. `endian` (string, optional, default `"little"`, or `"big"`) selects byte order. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `read_int` | `read_int(f, [bytes=4], [signed=true], [endian="little"])` | The width-as-a-value counterpart of the fixed-width family above: reads `bytes` (a number, `1`/`2`/`4`/`8` only) from `f` (any readable byte source) and decodes them as an integer, with `signed` (boolean) and `endian` (string) chosen at runtime rather than by which function you called. Reach for it when a format declares its field width in a header instead of in its spec. Returns a number, or `Nothing` if fewer than `bytes` bytes remain. Every number here is an `f64`, so an 8-byte value above `2^53` comes back rounded — the same ceiling `read_int64` documents. *Any byte source since v0.4.32.* |
+| `write_int` | `write_int(f, value, [bytes=4], [signed=true], [endian="little"])` | The mirror of `read_int`, writing `value` (a number) to `f` (any writable byte source) in the given width and byte order. **Unlike `write_int16`/`write_int32`, this checks that `value` fits** and errors if it does not, rather than silently wrapping: `bytes=`/`signed=` are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function. Returns `Nothing`. *Any byte source since v0.4.32.* |
+| `read_bin` | `read_bin(f, n)` | Reads up to `n` (a number) raw bytes from `f` (any readable byte source). A partial read is not an error — hitting the end partway gives however many bytes were there, which is what makes a "drain this file in chunks" loop composable without an `eof` check each time round. Returns a `Vec` of numbers 0-255, or `Nothing` only when no bytes remain at all. *Any byte source since v0.4.32.* |
+| `write_bin` | `write_bin(f, bytes)` | The inverse of `read_bin`: writes raw bytes to `f` (any writable byte source). `bytes` is a `Vec`/`List` of numbers, every one of them a whole number in `0..=255` — anything else errors rather than being truncated into range. Returns `Nothing`. *Any byte source since v0.4.32.* |
 
 Reach for `write_bit`/`read_bit` when a format is defined at the bit level
 rather than the byte level — status-flag registers, packed boolean arrays,
@@ -1884,7 +1925,7 @@ Not stored: functions and handler bodies, `every` / `after` / `at` blocks (they 
 | `save_sim` <br> *Added in v0.4.18* | `save_sim(path, sim)` | Writes the data of an interactive simulation (the dict `sim_data(s)` of the `sim` module, see [Interactive simulations](sim.md)) to `path` as a `.qusim` file: a versioned JSON (`{"qusim":1,"sim":{...}}`) holding title, parameters, controls, signal names, panel layout, scene shapes, the initial state and every recorded run. The dict is checked first (names unique and resolvable, array lengths, shape sizes, finite step); an inconsistent one is an error and no file is written. `NaN` and the infinities are stored as the strings `"NaN"`, `"inf"`, `"-inf"`; finite numbers survive a save/load cycle bit for bit. Functions cannot be saved. A script run with `qu run --sandbox` cannot write it. Returns nothing. |
 | `load_sim` <br> *Added in v0.4.18* | `load_sim(path)` | Reads a `.qusim` file back into the same dict `save_sim` was given. An unknown format version, an unknown or missing field, damaged JSON and an inconsistent file are each an error that names the path; nothing is loaded partially. The `sim` module's `sim_load` wraps it. Reading is allowed under `--sandbox`. |
 | `read_all_text` | `read_all_text(path, [encoding=], [errors=])` | Reads `path` (string) in full. Returns the whole file's content as one string. *Changed in v0.4.24:* a UTF-8 or UTF-16 byte-order mark at the start of the file is honoured and removed (the text starts after it), and bytes that are not valid text are an **error** that names the byte offset and what to try, where they used to turn into U+FFFD silently. `encoding=` (a plain string, *added in v0.4.24*) reads a specific encoding instead: `"utf-8"` (strict, a BOM is kept as U+FEFF), `"utf-8-sig"` (BOM removed if present), `"utf-16le"`, `"utf-16be"`, `"utf-16"` (needs a BOM) or `"latin-1"`. `errors="replace"` (*added in v0.4.24*) substitutes U+FFFD for undecodable input instead of failing. A non-string `path` is an error. Files with a UTF-32 BOM are refused.  To split it into lines use `splitlines(read_all_text(path))`; for a file too big to hold in memory open a handle with `fopen` and loop over `read_line`; for a file that isn't text, read it as raw bytes instead — `read_bin(f, n)` on a handle opened in binary mode, or `read_array`/`mmap_read` for typed/binary data. |
-| `read_values` | `read_values(f, type, n)` | Reads `n` (number, count) typed values from an already-open handle. `f` (file handle, opened readable, positioned wherever the caller left it) is the source. `type` (string, one of `f64`/`f32`/`i64`/`u64`/`i32`/`u32`/`i16`/`u16`/`i8`/`u8`/`byte`, with the aliases `double`, `float`, `int64`, `uint64`, `int32`, `uint32`, `int16`, `uint16` for the first eight respectively) is the element type. Returns a `Vec` of up to `n` numbers (fewer if the file runs out first). Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use `read_array` instead. |
+| `read_values` | `read_values(f, type, n)` | Reads `n` (number, count) typed values from an already-open handle. `f` (any readable byte source, positioned wherever the caller left it) is the source. `type` (string, one of `f64`/`f32`/`i64`/`u64`/`i32`/`u32`/`i16`/`u16`/`i8`/`u8`/`byte`, with the aliases `double`, `float`, `int64`, `uint64`, `int32`, `uint32`, `int16`, `uint16` for the first eight respectively) is the element type. Returns a `Vec` of up to `n` numbers (fewer if the source runs out first; part of a value stays unread). *Any byte source since v0.4.32.* Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use `read_array` instead. |
 | `read_array` | `read_array(path, [type="f64"], [endian="little"])` | Reads a whole binary file as one typed array, without an explicit `fopen`. `path` (string) is the file. `type` (string, optional, default `"f64"`, same type names as `read_values`) is the element type. `endian` (string, optional, default `"little"`, or `"big"`) is the byte order. Returns a `Vec` of numbers — one per element in the file. Errors if the file's byte length isn't a whole multiple of the element width, rather than silently truncating a partial trailing element. |
 | `write_array` | `write_array(path, data, [type="f64"], [endian="little"])` | Writes a whole `Vec`/`Mat`/`Signal` (or a bare number/`bool`) to a binary file in one call, without an explicit `fopen` — the write-side counterpart `read_array` never had. `path` (string) is the destination, overwritten if it exists. `data` is the value to write; a `Mat` is flattened in its own column-major storage order (the same order `A -> (r, c)` fills), not row-major — reading it back with `read_array` and reshaping recovers the original matrix, since a flat binary file carries no shape of its own. `type`/`endian` as in `read_array`. Returns `Nothing`. |
 | `read_mat` | `read_mat(path)` | Reads a MATLAB `.mat` file (via the `matfile` crate) without needing a MATLAB installation. `path` (string) is the file. Returns a record with one field per saved variable, named after the variable, each holding that variable's data (a scalar, vector, or matrix depending on what was saved). MATLAB v7.3 files (HDF5 containers) are read through the built-in HDF5 reader: numeric and logical arrays, char row vectors and scalar structs come through; cell arrays, complex, sparse and N-d variables read as `<unsupported ...>` text. |
@@ -1894,8 +1935,8 @@ Not stored: functions and handler bodies, `every` / `after` / `at` blocks (they 
 | `write_npz` | `write_npz(path, record)` | Writes the fields of a record as an uncompressed `.npz` (what `numpy.savez` makes); each field is stored as `write_npy` would store it. Refused under `--sandbox`. *Added in v0.4.7* |
 | `h5read` | `h5read(path, dataset)` | Reads one dataset from an HDF5 file with a built-in pure-Rust reader (no HDF5 library needed). `dataset` is its path inside the file, e.g. `"/results/trace"`. Returns a number, vector or matrix (integers and floats become numbers; HDF5 stores row-major, so a 2-d dataset keeps its shape), a string for a scalar string dataset, or a list of strings for a 1-d one. Contiguous, compact and chunked storage with the deflate, shuffle and fletcher32 filters are supported. Anything else -- compound, array or reference types, other filters (szip, LZF, Blosc, ...), dense link storage, external links -- is an error that names it; datasets over 2^27 elements are refused. *Added in v0.4.7* |
 | `h5info` | `h5info(path)` | Lists what is inside an HDF5 file. Returns a list of records, one per group, dataset or link, depth-first, each with `path`, `kind` (`"group"`, `"dataset"`, `"datatype"`, `"softlink"`, `"externallink"`), `dtype` (e.g. `"float64"`, `"int32"`, `"string[8]"`) and `shape` (a vector; empty for a scalar). *Added in v0.4.7* |
-| `read_struct` | `read_struct(f, fields)` | Reads one fixed-width binary record from `f` (file handle, opened readable). `fields` (list of `[name, type]` pairs, e.g. `[["t", "f64"], ["ch", "u16"]]`) describes the record's layout in byte order, using the same type names as `read_values`. Returns a record with one field per entry in `fields`, or `Nothing` if fewer bytes remain than a full record needs. |
-| `read_structs` | `read_structs(f, fields, n)` | Reads up to `n` (number) fixed-width binary records from `f` (file handle, opened readable), using the same `fields` layout `read_struct` takes. Returns a `Table` with one column per field (not one row-record per call) — the more useful shape once there are enough records to work on column-wise, stopping early (with however many complete records were read) if the file runs out. |
+| `read_struct` | `read_struct(f, fields)` | Reads one fixed-width binary record from `f` (any readable byte source). `fields` (list of `[name, type]` pairs, e.g. `[["t", "f64"], ["ch", "u16"]]`) describes the record's layout in byte order, using the same type names as `read_values`. Returns a record with one field per entry in `fields`, or `Nothing` if fewer bytes remain than a full record needs. *Any byte source since v0.4.32.* |
+| `read_structs` | `read_structs(f, fields, n)` | Reads up to `n` (number) fixed-width binary records from `f` (any readable byte source), using the same `fields` layout `read_struct` takes. Returns a `Table` with one column per field (not one row-record per call) — the more useful shape once there are enough records to work on column-wise, stopping early (with however many complete records were read) if the file runs out. *Any byte source since v0.4.32.* |
 | `file_size` | `file_size(path)` | Reports a file's size without opening it. `path` (string) is the file to stat. Returns a number: the size in bytes on disk. Worth asking before you read something you did not write. |
 | `argv` | `argv()` | Takes no arguments. Returns a list of strings: the command-line arguments given after a literal `--` in the invocation (e.g. `qu run analyse.qu -- data.csv 1000` gives `("data.csv", "1000")`). |
 | `getenv` | `getenv(name)` | Reads one environment variable. `name` (string) is the variable's name. Returns its value as a string, or `none` if it isn't set — so `getenv("HOME") ?? "/tmp"` is the idiom for a default. |

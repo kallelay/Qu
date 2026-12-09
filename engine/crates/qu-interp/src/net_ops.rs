@@ -33,7 +33,7 @@ use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
 use std::time::Duration;
 
-use crate::{arg0, as_url_stream, e, text_arg, url_stream_check_open, EvalError, UrlStreamState, Value, R};
+use crate::{arg0, e, text_arg, EvalError, UrlStreamState, Value, R};
 
 pub fn call(f: &str, args: &[Value]) -> R<Value> {
     match f {
@@ -149,64 +149,7 @@ fn stream_url(args: &[Value]) -> R<Value> {
         data,
         pos: 0,
         closed: false,
+        memory: false,
+        bits: Default::default(),
     }))))
-}
-
-/// `read_line` dispatch for a `Value::UrlStream` receiver — see `lib.rs`'s
-/// `"read_line"` match arm, which calls this when `arg0` is a
-/// `Value::UrlStream` rather than a `Value::File`. Same observable contract
-/// as the file side: one line without its trailing `\n` (and a `\r`
-/// immediately before it, if present), or `Value::Nothing` at EOF.
-pub fn stream_read_line(v: &Value) -> R<Value> {
-    let s = as_url_stream(v)?;
-    let mut st = s.lock().unwrap();
-    url_stream_check_open(&st)?;
-    if st.pos >= st.data.len() {
-        return Ok(Value::Nothing);
-    }
-    let start = st.pos;
-    let rest = &st.data[start..];
-    let (line_end, next_pos) = match rest.iter().position(|&b| b == b'\n') {
-        Some(nl) => (nl, start + nl + 1),
-        None => (rest.len(), st.data.len()),
-    };
-    let mut line_bytes = rest[..line_end].to_vec();
-    if line_bytes.last() == Some(&b'\r') {
-        line_bytes.pop();
-    }
-    st.pos = next_pos;
-    Ok(Value::Str(String::from_utf8_lossy(&line_bytes).into_owned().into()))
-}
-
-/// `read_all` dispatch for a `Value::UrlStream` receiver — see `lib.rs`'s
-/// `"read_all"` match arm. Always text (`Value::Str`), matching `http_get`'s
-/// own "HTTP bodies are text" convention (see that builtin's module doc
-/// comment) — there is no binary-mode `StreamURL`, unlike `StreamFile`,
-/// which inherits `fopen`'s `"rb"` mode unchanged.
-pub fn stream_read_all(v: &Value) -> R<Value> {
-    let s = as_url_stream(v)?;
-    let mut st = s.lock().unwrap();
-    url_stream_check_open(&st)?;
-    let rest = st.data[st.pos..].to_vec();
-    st.pos = st.data.len();
-    Ok(Value::Str(String::from_utf8_lossy(&rest).into_owned().into()))
-}
-
-/// `eof` dispatch for a `Value::UrlStream` receiver — see `lib.rs`'s `"eof"`
-/// match arm.
-pub fn stream_eof(v: &Value) -> R<Value> {
-    let s = as_url_stream(v)?;
-    let st = s.lock().unwrap();
-    url_stream_check_open(&st)?;
-    Ok(Value::Bool(st.pos >= st.data.len()))
-}
-
-/// `close` dispatch for a `Value::UrlStream` receiver — see `lib.rs`'s
-/// `"close"` match arm. Idempotent, matching `Value::File`'s own `close`
-/// convention: closing an already-closed stream is a no-op, not an error.
-pub fn stream_close(v: &Value) -> R<Value> {
-    let s = as_url_stream(v)?;
-    let mut st = s.lock().unwrap();
-    st.closed = true;
-    Ok(Value::Nothing)
 }

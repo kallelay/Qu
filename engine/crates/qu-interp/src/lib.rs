@@ -264,6 +264,7 @@ pub mod net_ops;
 /// method-by-method design, including which `Value::File` method names
 /// deliberately do NOT apply to a serial handle and why.
 pub mod serial_ops;
+pub(crate) mod stream_ops;
 
 /// `xmlify(value)` / `parse_xml(str)` (§ data-format conversion builtins,
 /// 2026-09-01) — the genuinely new half of a small family of format
@@ -1612,11 +1613,9 @@ fn as_timer(v: &Value) -> R<&Arc<StdMutex<TimerState>>> {
 /// implementation-strategy swap, verified byte-for-byte identical against
 /// the old eager-buffer behavior for `read_line`/`read_all`/`read_char`/
 /// `read_chars`/`read_until`/`read_byte`/`read_bit`/`read_int*`/`read_bin`/
-/// `seek`/`tell`/`rewind`/`eof` (see this crate's own file-I/O tests). Two
-/// small pieces of derived state exist purely to make position tracking
-/// exact against a forward-only stream reader (impossible to fully hide
-/// behind `read_pos`/`read_bit_pos` alone, unlike the old direct-index-into-
-/// a-`Vec` approach):
+/// `seek`/`tell`/`rewind`/`eof` (see this crate's own file-I/O tests). One
+/// piece of derived state exists to make position tracking exact against a
+/// forward-only stream reader:
 ///
 /// - `pending_bit_byte`: while `read_bit_pos != 0` (mid-byte, via
 ///   `read_bit`), the current byte has already been consumed from the
@@ -1624,12 +1623,6 @@ fn as_timer(v: &Value) -> R<&Arc<StdMutex<TimerState>>> {
 ///   (matching the old buffer-indexing behavior exactly — see
 ///   `file_align_to_byte`) — this field is where that already-read byte's
 ///   remaining unconsumed bits live in the meantime.
-/// - `pushback`: a one-byte lookahead slot `file_read_char_lossy` uses when
-///   decoding a UTF-8 sequence forward from the stream: if a byte doesn't
-///   continue the multi-byte sequence in progress, it has already been
-///   consumed from the reader and must be "put back" for the NEXT read to
-///   see, which a forward-only `Read` stream can't do on its own.
-///
 /// `read_bit_pos` (0..=7, MSB-first — bit 0 is the 0x80 bit) is otherwise
 /// unchanged from before. Any non-bit read forces byte alignment first (if
 /// `read_bit_pos != 0`, it advances to the next byte, discarding the
@@ -1663,12 +1656,8 @@ pub struct FileHandleState {
     file_len: usize,
     read_pos: usize,
     read_bit_pos: u8,
-    /// See this struct's own doc comment's "two small pieces of derived
-    /// state" paragraph.
+    /// The byte `read_bit` is part-way through; see this struct's doc.
     pending_bit_byte: Option<u8>,
-    /// See this struct's own doc comment's "two small pieces of derived
-    /// state" paragraph.
-    pushback: Option<u8>,
     writer: Option<std::fs::File>,
     write_bit_buf: u8,
     write_bit_count: u8,
@@ -1776,7 +1765,6 @@ fn open_file_handle(label: &str, args: &[Value], style: &[(String, Value)]) -> R
         read_pos: 0,
         read_bit_pos: 0,
         pending_bit_byte: None,
-        pushback: None,
         writer,
         write_bit_buf: 0,
         write_bit_count: 0,
@@ -1834,6 +1822,9 @@ pub struct UrlStreamState {
     data: Vec<u8>,
     pos: usize,
     closed: bool,
+    /// `byte_stream` (writable, reads as bytes) rather than `StreamURL`.
+    memory: bool,
+    bits: stream_ops::Bits,
 }
 
 impl std::fmt::Debug for UrlStreamState {
@@ -1845,20 +1836,6 @@ impl std::fmt::Debug for UrlStreamState {
             .field("closed", &self.closed)
             .finish()
     }
-}
-
-fn as_url_stream(v: &Value) -> R<&Arc<StdMutex<UrlStreamState>>> {
-    match v {
-        Value::UrlStream(s) => Ok(s),
-        other => e(format!("expected a URL stream handle (from StreamURL), found {}", other.type_name())),
-    }
-}
-
-fn url_stream_check_open(st: &UrlStreamState) -> R<()> {
-    if st.closed {
-        return e(format!("stream `{}` is closed", st.url));
-    }
-    Ok(())
 }
 
 /// Backing state for `Value::Serial` (`serial_open`, § real serial port I/O,
@@ -1880,8 +1857,11 @@ fn url_stream_check_open(st: &UrlStreamState) -> R<()> {
 pub struct SerialState {
     port_name: String,
     baud_rate: u32,
-    port: Option<Box<dyn serialport::SerialPort>>,
+    port: Option<serial_ops::Link>,
     closed: bool,
+    /// Received but not yet read.
+    rx: std::collections::VecDeque<u8>,
+    bits: stream_ops::Bits,
 }
 
 impl std::fmt::Debug for SerialState {
@@ -1891,13 +1871,6 @@ impl std::fmt::Debug for SerialState {
             .field("baud_rate", &self.baud_rate)
             .field("closed", &self.closed)
             .finish()
-    }
-}
-
-fn as_serial(v: &Value) -> R<&Arc<StdMutex<SerialState>>> {
-    match v {
-        Value::Serial(s) => Ok(s),
-        other => e(format!("expected a serial port handle (from serial_open), found {}", other.type_name())),
     }
 }
 
@@ -1932,6 +1905,9 @@ pub struct TcpConnState {
     stream: std::net::TcpStream,
     closed: bool,
     peer: String,
+    /// Received but not yet read.
+    rx: std::collections::VecDeque<u8>,
+    bits: stream_ops::Bits,
 }
 
 impl std::fmt::Debug for TcpConnState {
@@ -1984,24 +1960,6 @@ fn file_remaining(st: &FileHandleState) -> usize {
     st.file_len.saturating_sub(st.read_pos)
 }
 
-/// Reads exactly `n` raw bytes from the current position, or `None` if
-/// fewer than `n` remain (the shared "exhausted" check every typed binary
-/// read below uses — `Value::Nothing` is Qu's existing "absent" marker,
-/// see `indexof`'s own doc comment). Streaming: reads straight from
-/// `st.reader` rather than indexing a whole-file buffer, so only these `n`
-/// bytes (plus `BufReader`'s own read-ahead chunk) ever enter memory.
-fn file_read_exact(st: &mut FileHandleState, n: usize) -> Option<Vec<u8>> {
-    file_align_to_byte(st);
-    if st.read_pos + n > st.file_len {
-        return None;
-    }
-    let reader = st.reader.as_mut()?;
-    let mut out = vec![0u8; n];
-    std::io::Read::read_exact(reader, &mut out).ok()?;
-    st.read_pos += n;
-    Some(out)
-}
-
 /// Reads up to `n` raw bytes from the current position, returning fewer
 /// (possibly zero) if the file ends first — `read_bin`'s own "graceful
 /// partial read" convention (see its doc comment in `fs_ops.rs`), now
@@ -2034,18 +1992,8 @@ fn file_read_upto(st: &mut FileHandleState, n: usize) -> Vec<u8> {
 }
 
 /// Reads one raw byte directly off the stream (bypassing `pending_bit_byte`
-/// — callers needing bit-cursor awareness use `read_bit`'s own logic
-/// instead), first checking the one-byte `pushback` lookahead slot
-/// `file_read_char_lossy` uses. Shared by `read_line`/`read_until`/
-/// `file_read_char_lossy` — every builtin that needs to scan forward byte
-/// by byte without knowing in advance how many bytes it'll need (so can't
-/// just call `file_read_exact` for a fixed count), the streaming
-/// replacement for indexing further into a fully-buffered `Vec<u8>`.
+/// — callers needing bit-cursor awareness use `read_bit`'s own logic).
 fn file_read_byte_raw(st: &mut FileHandleState) -> Option<u8> {
-    if let Some(b) = st.pushback.take() {
-        st.read_pos += 1;
-        return Some(b);
-    }
     if st.read_pos >= st.file_len {
         return None;
     }
@@ -2060,74 +2008,6 @@ fn file_read_byte_raw(st: &mut FileHandleState) -> Option<u8> {
     }
 }
 
-/// Un-reads one byte just pulled via `file_read_byte_raw`, for
-/// `file_read_char_lossy`'s "this byte didn't continue the UTF-8 sequence
-/// I was decoding, put it back for the next read" case — see
-/// `FileHandleState`'s own `pushback` doc comment.
-fn file_pushback_byte(st: &mut FileHandleState, b: u8) {
-    st.pushback = Some(b);
-    st.read_pos -= 1;
-}
-
-/// Decodes one character, UTF-8 aware, lossily (matching
-/// `String::from_utf8_lossy`'s "invalid byte(s) -> U+FFFD" convention for
-/// well-formed input; see the doc comment below for the one edge this
-/// doesn't reproduce bit-for-bit against `from_utf8_lossy`), reading only
-/// as many bytes off the stream as the one character needs — the streaming
-/// replacement for decoding a lossy string out of the whole remaining
-/// buffer and taking its first `char` (`read_char`'s/`read_chars`' old
-/// approach). `None` at EOF (no bytes at all read).
-///
-/// **Divergence from `from_utf8_lossy`, documented**: for a truly malformed
-/// byte sequence (an invalid continuation byte appearing where a valid one
-/// was expected), `from_utf8_lossy`'s own replacement-run-length rules are
-/// more intricate than this function reproduces (it can merge multiple bad
-/// bytes into a single replacement char in ways that depend on exactly
-/// which bytes follow). This function instead treats an invalid leading
-/// byte as one bad byte -> one `U+FFFD`, and an interrupted multi-byte
-/// sequence (a valid leading byte whose continuation bytes stop early) as
-/// replacement-for-what-was-read-so-far, pushing back any byte that didn't
-/// belong. For any WELL-FORMED UTF-8 input — the overwhelming common case,
-/// and what every real script's text files are — the output is identical
-/// to `from_utf8_lossy`; only pathologically malformed byte sequences can
-/// see a different (still reasonable, still lossy) replacement shape.
-fn file_read_char_lossy(st: &mut FileHandleState) -> Option<char> {
-    let b0 = file_read_byte_raw(st)?;
-    if b0 < 0x80 {
-        return Some(b0 as char);
-    }
-    let extra = if b0 & 0xE0 == 0xC0 {
-        1
-    } else if b0 & 0xF0 == 0xE0 {
-        2
-    } else if b0 & 0xF8 == 0xF0 {
-        3
-    } else {
-        // Not a valid UTF-8 leading byte (a stray continuation byte, or one
-        // of the two bytes 0xC0/0xC1 that can only ever start an overlong,
-        // rejected encoding) — one bad byte, one replacement char.
-        return Some('\u{FFFD}');
-    };
-    let mut bytes = vec![b0];
-    for _ in 0..extra {
-        match file_read_byte_raw(st) {
-            Some(b) if (b & 0xC0) == 0x80 => bytes.push(b),
-            Some(b) => {
-                // Doesn't continue this sequence — put it back for the next
-                // read and stop early; whatever was collected so far gets
-                // decoded (and will fail, below, since it's short).
-                file_pushback_byte(st, b);
-                break;
-            }
-            None => break, // EOF mid-sequence
-        }
-    }
-    match std::str::from_utf8(&bytes) {
-        Ok(s) => s.chars().next(),
-        Err(_) => Some('\u{FFFD}'),
-    }
-}
-
 /// Repositions a readable handle's read cursor to an absolute byte offset
 /// `pos` (already validated by the caller — `fs_ops::seek`/`rewind`) —
 /// both the logical `read_pos`/`read_bit_pos` bookkeeping AND a REAL
@@ -2137,8 +2017,8 @@ fn file_read_char_lossy(st: &mut FileHandleState) -> Option<char> {
 /// sequentially and so never needs to touch the reader's position
 /// directly). `std::io::BufReader`'s own `Seek` impl correctly discards
 /// its internal read-ahead buffer on seek, so this is always safe to call
-/// mid-stream. Also clears `pending_bit_byte`/`pushback` — both are
-/// meaningless (and would be WRONG to keep) once the stream has jumped.
+/// mid-stream. Also clears `pending_bit_byte`, which is meaningless once the
+/// stream has jumped.
 fn file_seek_to(st: &mut FileHandleState, pos: usize) -> R<()> {
     if let Some(reader) = st.reader.as_mut() {
         std::io::Seek::seek(reader, std::io::SeekFrom::Start(pos as u64)).map_err(|err| EvalError {
@@ -2148,7 +2028,6 @@ fn file_seek_to(st: &mut FileHandleState, pos: usize) -> R<()> {
     st.read_pos = pos;
     st.read_bit_pos = 0;
     st.pending_bit_byte = None;
-    st.pushback = None;
     Ok(())
 }
 
@@ -3525,12 +3404,20 @@ pub fn display_value(v: &Value) -> String {
         Value::UrlStream(s) => {
             let st = s.lock().unwrap();
             let status = if st.closed { "closed" } else { "open" };
-            format!("stream(\"{}\", {} bytes, {status})", st.url, st.data.len())
+            if st.memory {
+                format!("byte_stream({} bytes, {status})", st.data.len())
+            } else {
+                format!("stream(\"{}\", {} bytes, {status})", st.url, st.data.len())
+            }
         }
         Value::Serial(s) => {
             let st = s.lock().unwrap();
             let status = if st.closed { "closed" } else { "open" };
-            format!("serial(\"{}\", {} baud, {status})", st.port_name, st.baud_rate)
+            if st.baud_rate == 0 {
+                format!("serial(\"{}\", {status})", st.port_name)
+            } else {
+                format!("serial(\"{}\", {} baud, {status})", st.port_name, st.baud_rate)
+            }
         }
         Value::Fifo(f) => {
             let st = f.lock().unwrap();
@@ -22913,28 +22800,12 @@ self.eval_grad(loss, wrt)
                 self.drain_out(false);
                 Ok(Value::Nothing)
             }
-            // `write(f, s)` (§ file I/O, 2026-08-24) — raw string/bytes to
-            // an open `fopen` file handle, no added newline; dispatches on
-            // `arg0`'s type (the same "one name, arg-type decides" pattern
-            // `zeros`/`find`/`remove` already use in this file), so plain
-            // `write(...)` on ordinary values keeps its exact prior
-            // console-output meaning below, unchanged.
-            "write" if matches!(arg_get(&args, 0), Some(Value::File(_))) => {
-                let fh = as_file(arg0(&args)?)?;
-                let text = text_arg(&args, 1)?;
-                let mut st = fh.lock().unwrap();
-                file_check_writable(&st)?;
-                st.writer.as_mut().unwrap().write_all(text.as_bytes()).map_err(|err| EvalError {
-                    msg: format!("write: could not write `{}`: {err}", st.path),
-                })?;
-                Ok(Value::Nothing)
+            // `write(handle, data)` -- a file, stream, serial port or
+            // connection (`stream_ops.rs`). Plain `write(...)` on ordinary
+            // values keeps its console-output meaning below.
+            "write" if arg_get(&args, 0).is_some_and(stream_ops::is_handle) => {
+                stream_ops::call(self, f, &args, &style)
             }
-            // `write(serial, data)` (§ real serial port I/O, 2026-09-01) —
-            // see `serial_ops::serial_write`'s own doc comment. Checked
-            // before the generic `"write"` console-output fallback below,
-            // same "dispatch on arg0's type" pattern the `Value::File` arm
-            // just above already uses.
-            "write" if matches!(arg_get(&args, 0), Some(Value::Serial(_))) => serial_ops::serial_write(&args),
             // `write(double_buffer, value)` (§ data structures pass,
             // 2026-09-01) — writes ONLY the back buffer; see
             // `double_buffer::call`'s own doc comment. Checked before the
@@ -24886,6 +24757,8 @@ self.eval_grad(loss, wrt)
                     stream,
                     closed: false,
                     peer: peer.to_string(),
+                    rx: Default::default(),
+                    bits: Default::default(),
                 }))))
             }
             // `tcp_connect(host, port)` blocks until connected (or the OS
@@ -24908,6 +24781,8 @@ self.eval_grad(loss, wrt)
                     stream,
                     closed: false,
                     peer,
+                    rx: Default::default(),
+                    bits: Default::default(),
                 }))))
             }
             // `tcp_send(conn, data)` writes `data`'s UTF-8 bytes to the
@@ -24940,6 +24815,11 @@ self.eval_grad(loss, wrt)
                 let mut st = conn.lock().unwrap();
                 if st.closed {
                     return e("tcp_recv: connection is closed");
+                }
+                if !st.rx.is_empty() {
+                    let n = st.rx.len().min(max_bytes);
+                    let held: Vec<u8> = st.rx.drain(..n).collect();
+                    return Ok(Value::Str(String::from_utf8_lossy(&held).into_owned().into()));
                 }
                 let peer = st.peer.clone();
                 let mut buf = vec![0u8; max_bytes];
@@ -38900,144 +38780,14 @@ self.eval_grad(loss, wrt)
             // producing values that respond to the same method names, not
             // from a shared concrete type.
             "StreamFile" => open_file_handle("StreamFile", &args, &style),
-            // `close(f)` — flush and release the underlying OS file handle.
-            // Reading/writing a closed handle errors clearly afterward
-            // (`file_check_open`), never silently no-ops or panics. Any
-            // partial pending `write_bit` byte is flushed, zero-padded, so
-            // no bits are silently lost.
-            // `close(f)` on a `Value::UrlStream` (from `StreamURL`) — see
-            // `net_ops::stream_close`'s own doc comment. Checked first so
-            // the `Value::File` path below (with its own write-flush logic
-            // that only makes sense for a real OS file handle) is reached
-            // only for an actual file handle.
-            "close" if matches!(arg0(&args)?, Value::UrlStream(_)) => net_ops::stream_close(arg0(&args)?),
-            // `close(serial)` (§ real serial port I/O, 2026-09-01) — see
-            // `serial_ops::serial_close`'s own doc comment. Same "checked
-            // before the `Value::File` path below" reasoning as the
-            // `Value::UrlStream` arm just above.
-            "close" if matches!(arg0(&args)?, Value::Serial(_)) => serial_ops::serial_close(arg0(&args)?),
-            "close" => {
-                let fh = as_file(arg0(&args)?)?;
-                let mut st = fh.lock().unwrap();
-                if st.closed {
-                    return Ok(Value::Nothing);
-                }
-                if st.write_bit_count > 0 {
-                    let byte = st.write_bit_buf;
-                    st.write_bit_buf = 0;
-                    st.write_bit_count = 0;
-                    if let Some(w) = st.writer.as_mut() {
-                        std::io::Write::write_all(w, &[byte]).map_err(|err| EvalError {
-                            msg: format!("close: could not write `{}`: {err}", st.path),
-                        })?;
-                    }
-                }
-                if let Some(w) = st.writer.as_mut() {
-                    std::io::Write::flush(w).map_err(|err| EvalError {
-                        msg: format!("close: could not flush `{}`: {err}", st.path),
-                    })?;
-                }
-                st.writer = None;
-                st.reader = None;
-                st.closed = true;
-                Ok(Value::Nothing)
+            // Every reader and writer, for every byte source: one module,
+            // so a file, a stream, a serial port and a connection follow the
+            // same rules. See `stream_ops.rs`.
+            n if n != "write" && stream_ops::NAMES.contains(&n) => {
+                stream_ops::call(self, f, &args, &style)
             }
-            // ---- reads (§ file I/O) ----
-            //
-            // `read_line(f)` — one line, WITHOUT its trailing newline
-            // (matching how `print`/most languages' own readline hand you
-            // the line, not the delimiter), or `Value::Nothing` at EOF —
-            // Qu's existing "absent" marker (see `indexof`'s doc comment),
-            // chosen for consistency and because it composes with `??`
-            // (`read_line(f) ?? "done"`).
-            // § real streaming reads (2026-08-31): scans forward one byte at
-            // a time via `file_read_byte_raw` until `\n` or EOF, rather than
-            // indexing into a whole-file buffer for the next newline — only
-            // the bytes of THIS line (not the rest of the file) are ever
-            // collected. Same observable result as before: the trailing
-            // `\n` (and a `\r` immediately before it) is stripped either
-            // way, whether a newline was actually found or EOF was hit
-            // first — matching the old code's `line_end > start` check,
-            // which applied unconditionally too.
-            // `read_line(f)` on a `Value::UrlStream` (from `StreamURL`) —
-            // see `net_ops::stream_read_line`'s own doc comment; same
-            // observable contract (line without trailing `\n`/`\r`, or
-            // `Value::Nothing` at EOF) as the `Value::File` path below, the
-            // whole point of `StreamFile`/`StreamURL` sharing method names.
-            "read_line" if matches!(arg0(&args)?, Value::UrlStream(_)) => net_ops::stream_read_line(arg0(&args)?),
-            // `read_line(serial)` (§ real serial port I/O, 2026-09-01) — see
-            // `serial_ops::serial_read_line`'s own doc comment for exactly
-            // how this differs from the file/URL-stream contract above
-            // (no natural EOF, a timeout instead).
-            "read_line" if matches!(arg0(&args)?, Value::Serial(_)) => serial_ops::serial_read_line(arg0(&args)?),
-            "read_line" => {
-                let fh = as_file(arg0(&args)?)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                file_align_to_byte(&mut st);
-                if file_remaining(&st) == 0 {
-                    return Ok(Value::Nothing);
-                }
-                let mut line_bytes: Vec<u8> = Vec::new();
-                loop {
-                    match file_read_byte_raw(&mut st) {
-                        Some(b'\n') => break,
-                        Some(b) => line_bytes.push(b),
-                        None => break,
-                    }
-                }
-                if line_bytes.last() == Some(&b'\r') {
-                    line_bytes.pop();
-                }
-                let line = String::from_utf8_lossy(&line_bytes).into_owned();
-                Ok(Value::Str(line.into()))
-            }
-            // `read_all(f)` — the remaining content (possibly empty at EOF —
-            // an empty read is a legitimate, non-exceptional result here,
-            // unlike the "is there anything at all" question `read_line`/
-            // `read_char`/`read_byte`/`read_bit` answer). For a `"r"` (text)
-            // handle: one `Value::Str`, same as always. For an `"rb"`
-            // (binary) handle: a `Value::Vec` of raw bytes (0-255), same
-            // representation `read_bin` uses — see the bug note below.
-            //
-            // § position-control + typed-binary-I/O pass (2026-08-26): this
-            // used to run EVERY remaining byte through
-            // `String::from_utf8_lossy` regardless of `st.binary`, silently
-            // replacing any byte sequence that wasn't valid UTF-8 with
-            // U+FFFD replacement characters — real, silent data corruption
-            // for exactly the "open a binary file, read it all" case this
-            // pass was asked to check. Fixed here: binary-mode `read_all`
-            // now returns the exact bytes, never decoded as text; text-mode
-            // `read_all` is UNCHANGED (still `Value::Str`), so every
-            // existing script/test that opens `"r"`/`"w"` text handles sees
-            // no behavior difference.
-            // `read_all(f)` on a `Value::UrlStream` (from `StreamURL`) — see
-            // `net_ops::stream_read_all`'s own doc comment. Always
-            // `Value::Str` (no binary-mode `StreamURL`), matching
-            // `http_get`'s own "HTTP bodies are text" convention.
-            "read_all" if matches!(arg0(&args)?, Value::UrlStream(_)) => net_ops::stream_read_all(arg0(&args)?),
-            "read_all" => {
-                let fh = as_file(arg0(&args)?)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                file_align_to_byte(&mut st);
-                // Streaming note: `read_all` still has to produce one
-                // `Value` holding everything remaining (that IS the
-                // operation's own contract — a script asking for "all of
-                // it" gets all of it back as one value), so there is no
-                // memory win to be had for THIS specific call; the real
-                // fix is that a script which never calls `read_all` at all
-                // (the common case for a large file processed line-by-line
-                // or byte-by-byte) no longer pays for it at `fopen` time —
-                // see `FileHandleState`'s own doc comment.
-                let avail = file_remaining(&st);
-                let rest = file_read_upto(&mut st, avail);
-                if st.binary {
-                    Ok(Value::Vec(Arc::new(rest.into_iter().map(|b| b as f64).collect())))
-                } else {
-                    Ok(Value::Str(String::from_utf8_lossy(&rest).into_owned().into()))
-                }
-            }
+            "byte_stream" => stream_ops::byte_stream(&args),
+            "serial_mock" => stream_ops::serial_mock(self, &args, &style),
             // `read_all_text(path)` (§ wait until / sleep, scoped
             // 2026-08-26) — a one-shot convenience for the single most
             // common file-I/O idiom, "read this whole text file into a
@@ -39059,384 +38809,6 @@ self.eval_grad(loss, wrt)
             // bytes are an ERROR (not a silent U+FFFD), and `encoding=` /
             // `errors=` choose another reading -- see `text_file_ops`.
             "read_all_text" => text_file_ops::read_text(&args, &style),
-            // `read_until(f, delimiter)` — reads up to (and consuming) the
-            // next occurrence of `delimiter`; if `delimiter` never appears
-            // before EOF, returns everything remaining (not an error —
-            // there's nothing exceptional about a delimiter simply not
-            // being there again).
-            "read_until" => {
-                let fh = as_file(arg0(&args)?)?;
-                let delim = text_arg(&args, 1)?;
-                if delim.is_empty() {
-                    return e("read_until: delimiter must not be empty");
-                }
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                file_align_to_byte(&mut st);
-                if file_remaining(&st) == 0 {
-                    return Ok(Value::Nothing);
-                }
-                // § real streaming reads (2026-08-31): scans forward byte by
-                // byte, checking a sliding window against `dbytes` — the
-                // streaming replacement for `windows(dbytes.len()).position`
-                // over a whole-file buffer. If the delimiter is never found,
-                // this necessarily accumulates everything remaining (same
-                // as the old behavior — there is no way to know the
-                // delimiter is absent without reading to EOF).
-                let dbytes = delim.as_bytes();
-                let mut acc: Vec<u8> = Vec::new();
-                loop {
-                    match file_read_byte_raw(&mut st) {
-                        Some(b) => {
-                            acc.push(b);
-                            if acc.len() >= dbytes.len() && &acc[acc.len() - dbytes.len()..] == dbytes {
-                                acc.truncate(acc.len() - dbytes.len());
-                                break;
-                            }
-                        }
-                        None => break,
-                    }
-                }
-                let text = String::from_utf8_lossy(&acc).into_owned();
-                Ok(Value::Str(text.into()))
-            }
-            // `read_chars(f, n)` — exactly `n` characters, UTF-8 aware (not
-            // a naive byte slice — decodes forward from the current byte
-            // position, same discipline as this session's string-utilities
-            // work). Returns fewer than `n` if the file ends first (like a
-            // plain `read(n)` in most languages), or `Value::Nothing` if
-            // already at EOF (zero available) — same "exhausted" signal as
-            // every other read here.
-            "read_chars" => {
-                let fh = as_file(arg0(&args)?)?;
-                let n = int_arg(&args, 1)? as usize;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                file_align_to_byte(&mut st);
-                if file_remaining(&st) == 0 {
-                    return Ok(Value::Nothing);
-                }
-                // § real streaming reads (2026-08-31): decodes one char at a
-                // time straight off the stream (`file_read_char_lossy`)
-                // instead of lossy-decoding the whole remainder up front —
-                // see that function's own doc comment for the one
-                // pathological-malformed-UTF-8 edge it doesn't reproduce
-                // bit-for-bit against `from_utf8_lossy`.
-                let mut s = String::new();
-                for _ in 0..n {
-                    match file_read_char_lossy(&mut st) {
-                        Some(c) => s.push(c),
-                        None => break,
-                    }
-                }
-                Ok(Value::Str(s.into()))
-            }
-            // `read_char(f)` — one character (UTF-8 aware), or `Nothing` at EOF.
-            "read_char" => {
-                let fh = as_file(arg0(&args)?)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                file_align_to_byte(&mut st);
-                if file_remaining(&st) == 0 {
-                    return Ok(Value::Nothing);
-                }
-                match file_read_char_lossy(&mut st) {
-                    Some(c) => Ok(Value::Str(Text::from(c.encode_utf8(&mut [0u8; 4]) as &str))),
-                    None => Ok(Value::Nothing),
-                }
-            }
-            // `read_byte(f)` — one raw byte, 0-255, or `Nothing` at EOF.
-            "read_byte" => {
-                let fh = as_file(arg0(&args)?)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                match file_read_exact(&mut st, 1) {
-                    Some(b) => Ok(Value::Num(b[0] as f64)),
-                    None => Ok(Value::Nothing),
-                }
-            }
-            // `read_bit(f)` — one bit (0 or 1) from the current byte,
-            // MSB-first (the conventional default — bit 0 of a byte is its
-            // 0x80 bit), advancing a sub-byte cursor that only moves to the
-            // next byte once all 8 bits are consumed. An EE/embedded-
-            // flavored primitive most languages don't have, matching this
-            // project's explicitly targeted audience. `Nothing` at EOF.
-            // § real streaming reads (2026-08-31): the underlying byte is
-            // read off the stream ONCE (into `pending_bit_byte`) the first
-            // time a bit of it is requested (`read_bit_pos == 0`), then
-            // re-examined from that cached byte for the remaining 7 bits —
-            // a forward-only reader can't be re-indexed the way the old
-            // whole-file buffer could, so the byte has to be cached
-            // somewhere for its own 8-bit lifetime. `read_pos` intentionally
-            // still points AT this byte the whole time (matching the old
-            // behavior exactly), only advancing once bit 7 is consumed.
-            "read_bit" => {
-                let fh = as_file(arg0(&args)?)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                if st.read_pos >= st.file_len {
-                    return Ok(Value::Nothing);
-                }
-                if st.pending_bit_byte.is_none() {
-                    let Some(b) = file_read_byte_raw(&mut st) else {
-                        return Ok(Value::Nothing);
-                    };
-                    st.read_pos -= 1; // stay "on" this byte until fully consumed
-                    st.pending_bit_byte = Some(b);
-                }
-                let byte = st.pending_bit_byte.unwrap();
-                let bit = (byte >> (7 - st.read_bit_pos)) & 1;
-                if st.read_bit_pos == 7 {
-                    st.read_bit_pos = 0;
-                    st.read_pos += 1;
-                    st.pending_bit_byte = None;
-                } else {
-                    st.read_bit_pos += 1;
-                }
-                Ok(Value::Num(bit as f64))
-            }
-            // Typed binary reads: `read_int16`/`read_uint16`/`read_int32`/
-            // `read_uint32`/`read_float` (32-bit)/`read_double` (64-bit),
-            // each with an `endian=` kwarg (`"little"` default, matching
-            // x86/most common convention, or `"big"`), via Rust's own
-            // `from_le_bytes`/`from_be_bytes` (no hand-rolled byte
-            // shuffling). `Nothing` if fewer bytes remain than the type
-            // needs — the same "exhausted" signal as every read above.
-            // `read_values(f, type, n)` -- n values of one type, from an
-            // open handle, in one call.
-            //
-            // The single-value reads above are the right shape for a
-            // header and the wrong one for a payload: a raw instrument
-            // capture is 100 000 float64 samples per channel, and reading
-            // it a value at a time is 100 000 builtin calls per file. That
-            // is not a slow way to read a measurement, it is a reason not
-            // to read one. `read_array` covers a whole file; this covers a
-            // RUN inside a file, which is what a record with a length
-            // prefix, an interleaved channel, or a header-then-payload
-            // layout actually needs.
-            //
-            // Short at EOF rather than an error, matching every other read
-            // here: the caller checks `len`.
-            "read_values" => {
-                let fh = as_file(arg0(&args)?)?;
-                let ty = arg_get(&args, 1).map(display_value).unwrap_or_else(|| "f64".into());
-                let count = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                if count < 0.0 {
-                    return e(format!("read_values: count must be non-negative, got {count}"));
-                }
-                let little = file_endian(&style)?;
-                let width = binary_type_width(&ty)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                let mut out = Vec::with_capacity(count as usize);
-                for _ in 0..count as usize {
-                    let Some(bytes) = file_read_exact(&mut st, width) else { break };
-                    out.push(decode_binary_value(&ty, &bytes, little));
-                }
-                Ok(Value::Vec(Arc::new(out)))
-            }
-            // `read_struct(f, fields)` / `read_structs(f, fields, n)` --
-            // one binary record, or n of them.
-            //
-            // `fields` is a list of `(name, type)` pairs, which is the
-            // layout written down: `(("t", "f64"), ("ch", "u16"))` reads a
-            // ten-byte record and hands back `{t = ..., ch = ...}`. A file
-            // of fixed-size records is the commonest binary format there
-            // is -- logger output, a scope's native save, anything with a
-            // header struct -- and Qu could only read one by counting
-            // bytes by hand.
-            //
-            // `read_structs` returns a TABLE, one column per field, rather
-            // than a list of records: the reason to read a thousand
-            // records is to work on the columns.
-            "read_struct" | "read_structs" => {
-                let fh = as_file(arg0(&args)?)?;
-                let spec = arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: format!("{f}(file, fields) needs a list of (name, type) pairs"),
-                })?;
-                let fields = binary_struct_fields(spec)?;
-                let count = if f == "read_structs" {
-                    arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0).max(0.0) as usize
-                } else {
-                    1
-                };
-                let little = file_endian(&style)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                let mut cols: Vec<Vec<f64>> = vec![Vec::with_capacity(count); fields.len()];
-                let mut got = 0usize;
-                'records: for _ in 0..count {
-                    // A record is all-or-nothing: a half-read one at EOF is
-                    // not a record, and keeping its first fields would put
-                    // a torn row into the table.
-                    let mut row = Vec::with_capacity(fields.len());
-                    for (_, ty) in &fields {
-                        let width = binary_type_width(ty)?;
-                        let Some(bytes) = file_read_exact(&mut st, width) else { break 'records };
-                        row.push(decode_binary_value(ty, &bytes, little));
-                    }
-                    for (i, v) in row.into_iter().enumerate() {
-                        cols[i].push(v);
-                    }
-                    got += 1;
-                }
-                if f == "read_struct" {
-                    if got == 0 {
-                        return Ok(Value::Nothing);
-                    }
-                    let rec: Vec<(String, Value)> = fields
-                        .iter()
-                        .zip(cols.iter())
-                        .map(|((name, _), col)| (name.clone(), Value::Num(col[0])))
-                        .collect();
-                    return Ok(Value::Record(Arc::new(rec)));
-                }
-                let columns: Vec<(String, Column)> = fields
-                    .into_iter()
-                    .zip(cols)
-                    .map(|((name, _), col)| (name, Column::Num(col)))
-                    .collect();
-                Ok(Value::Table(Arc::new(
-                    Table::from_columns(columns).map_err(|msg| EvalError { msg })?,
-                )))
-            }
-            "read_int16" | "read_uint16" | "read_int32" | "read_uint32" | "read_int64" | "read_uint64"
-            | "read_float" | "read_double" => {
-                let fh = as_file(arg0(&args)?)?;
-                let little = file_endian(&style)?;
-                let mut st = fh.lock().unwrap();
-                file_check_readable(&st)?;
-                let size = match f {
-                    "read_int16" | "read_uint16" => 2,
-                    "read_int32" | "read_uint32" | "read_float" => 4,
-                    "read_int64" | "read_uint64" | "read_double" => 8,
-                    _ => unreachable!(),
-                };
-                let Some(bytes) = file_read_exact(&mut st, size) else {
-                    return Ok(Value::Nothing);
-                };
-                // `read_int64`/`read_uint64` share `decode_binary_value`'s type
-                // table with `read_array`/`read_values` rather than repeating
-                // the same `from_le_bytes`/`from_be_bytes` match arms a third
-                // time -- see that function's own doc comment for the real
-                // "f64 has only 53 exact integer bits" caveat this inherits.
-                let ty = match f {
-                    "read_int16" => "i16",
-                    "read_uint16" => "u16",
-                    "read_int32" => "i32",
-                    "read_uint32" => "u32",
-                    "read_int64" => "i64",
-                    "read_uint64" => "u64",
-                    "read_float" => "f32",
-                    "read_double" => "f64",
-                    _ => unreachable!(),
-                };
-                let n = decode_binary_value(ty, &bytes, little);
-                Ok(Value::Num(n))
-            }
-            // ---- writes: the mirror of every read above ----
-            //
-            // `write(f, s)` (file form, above) — raw string/bytes, no added
-            // newline. `write_line(f, s)` — the same, plus a trailing `\n`.
-            // Writing to a handle opened in `"r"` mode errors clearly
-            // (`file_check_writable`), never silently no-ops or panics.
-            "write_line" => {
-                let fh = as_file(arg0(&args)?)?;
-                let text = text_arg(&args, 1)?;
-                let mut st = fh.lock().unwrap();
-                file_check_writable(&st)?;
-                let mut bytes = text.into_bytes();
-                bytes.push(b'\n');
-                st.writer.as_mut().unwrap().write_all(&bytes).map_err(|err| EvalError {
-                    msg: format!("{f}: could not write `{}`: {err}", st.path),
-                })?;
-                Ok(Value::Nothing)
-            }
-            "write_char" => {
-                let fh = as_file(arg0(&args)?)?;
-                let text = text_arg(&args, 1)?;
-                let mut st = fh.lock().unwrap();
-                file_check_writable(&st)?;
-                st.writer
-                    .as_mut()
-                    .unwrap()
-                    .write_all(text.as_bytes())
-                    .map_err(|err| EvalError {
-                        msg: format!("write_char: could not write `{}`: {err}", st.path),
-                    })?;
-                Ok(Value::Nothing)
-            }
-            // `write_byte(f, b)` — one raw byte, 0-255.
-            "write_byte" => {
-                let fh = as_file(arg0(&args)?)?;
-                let b = int_arg(&args, 1)?;
-                if !(0..=255).contains(&b) {
-                    return e(format!("write_byte: value must be 0-255, got {b}"));
-                }
-                let mut st = fh.lock().unwrap();
-                file_check_writable(&st)?;
-                st.writer.as_mut().unwrap().write_all(&[b as u8]).map_err(|err| EvalError {
-                    msg: format!("write_byte: could not write `{}`: {err}", st.path),
-                })?;
-                Ok(Value::Nothing)
-            }
-            // `write_bit(f, b)` — one bit (0 or 1), MSB-first, accumulated
-            // into a pending byte and flushed to the file every 8 bits
-            // (`close(f)` flushes any final partial byte, zero-padded).
-            "write_bit" => {
-                let fh = as_file(arg0(&args)?)?;
-                let b = int_arg(&args, 1)?;
-                if b != 0 && b != 1 {
-                    return e(format!("write_bit: value must be 0 or 1, got {b}"));
-                }
-                let mut st = fh.lock().unwrap();
-                file_check_writable(&st)?;
-                let shift = 7 - st.write_bit_count;
-                st.write_bit_buf |= (b as u8) << shift;
-                st.write_bit_count += 1;
-                if st.write_bit_count == 8 {
-                    let byte = st.write_bit_buf;
-                    st.write_bit_buf = 0;
-                    st.write_bit_count = 0;
-                    st.writer.as_mut().unwrap().write_all(&[byte]).map_err(|err| EvalError {
-                        msg: format!("write_bit: could not write `{}`: {err}", st.path),
-                    })?;
-                }
-                Ok(Value::Nothing)
-            }
-            // Typed binary writes: the mirror of the typed reads above,
-            // same `endian=` convention, via Rust's own `to_le_bytes`/
-            // `to_be_bytes`.
-            "write_int16" | "write_uint16" | "write_int32" | "write_uint32" | "write_int64" | "write_uint64"
-            | "write_float" | "write_double" => {
-                let fh = as_file(arg0(&args)?)?;
-                let n = arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: format!("{f}(file, value) needs a value").into(),
-                })?;
-                let n = n.as_num().map_err(|msg| EvalError { msg })?;
-                let little = file_endian(&style)?;
-                let mut st = fh.lock().unwrap();
-                file_check_writable(&st)?;
-                // Shares `encode_binary_value`'s type table with
-                // `write_array`/`write_int` rather than a third copy of the
-                // same `to_le_bytes`/`to_be_bytes` match.
-                let ty = match f {
-                    "write_int16" => "i16",
-                    "write_uint16" => "u16",
-                    "write_int32" => "i32",
-                    "write_uint32" => "u32",
-                    "write_int64" => "i64",
-                    "write_uint64" => "u64",
-                    "write_float" => "f32",
-                    "write_double" => "f64",
-                    _ => unreachable!(),
-                };
-                let bytes: Vec<u8> = encode_binary_value(ty, n, little);
-                st.writer.as_mut().unwrap().write_all(&bytes).map_err(|err| EvalError {
-                    msg: format!("{f}: could not write `{}`: {err}", st.path),
-                })?;
-                Ok(Value::Nothing)
-            }
             // `read_csv(path, [headers=], [sep=], [decimal=])` — `headers`
             // (default `true`) treats the first line as data instead of
             // column names when `false` (columns auto-named `col1`, `col2`,
@@ -44808,21 +44180,12 @@ self.eval_grad(loss, wrt)
             // keep this already-large match's diff footprint small while
             // another pass concurrently edits this same file. See
             // `fs_ops::call`'s own doc comment for what each name does.
-            // `eof(f)` on a `Value::UrlStream` (from `StreamURL`) — see
-            // `net_ops::stream_eof`'s own doc comment. Pulled out of the
-            // combined `fs_ops` arm just below (which only knows about
-            // `Value::File`) so `eof` dispatches across both stream kinds,
-            // the same "same method name, same behavior" polymorphism
-            // `read_line`/`read_all`/`close` above already give.
-            "eof" if matches!(arg0(&args)?, Value::UrlStream(_)) => net_ops::stream_eof(arg0(&args)?),
-
             // § file/directory I/O extensions + type casts (2026-08-26,
             // `fs_ops.rs`) — one combined arm (rather than one per name) to
             // keep this already-large match's diff footprint small while
             // another pass concurrently edits this same file. See
             // `fs_ops::call`'s own doc comment for what each name does.
-            "seek" | "tell" | "rewind" | "eof" | "read_int" | "write_int" | "read_bin" | "write_bin"
-            | "cd" | "pwd" | "exists" | "file_exists" | "dir_exists" | "mkdir" | "make_file" | "tmp_file" | "list_dir"
+            "cd" | "pwd" | "exists" | "file_exists" | "dir_exists" | "mkdir" | "make_file" | "tmp_file" | "list_dir"
             | "to_int" | "to_float" | "to_bool"
             // `touch(path)` (§ file I/O extensions, 2026-08-31) and
             // `mmap_open`/`mmap_read`/`mmap_len` (§ memory-mapped file
@@ -44938,24 +44301,9 @@ self.eval_grad(loss, wrt)
             // 2026-08-31) — see `net_ops::stream_url`'s own doc comment.
             "http_get" | "StreamURL" => net_ops::call(f, arg_all(&args)),
 
-            // `serial_open(port, baud_rate, ...)` / `serial_ports()` (§ real
-            // serial port I/O, 2026-09-01, `serial_ops.rs`) — see that
-            // module's own doc comment for the full builtin-by-builtin
-            // design. `read_bytes`/`available` are new method names (no
-            // other `Value` kind answers to them, unlike `read_line`/
-            // `close`/`write` above, which are shared with `Value::File`/
-            // `Value::UrlStream` and so are guarded arms further up this
-            // match instead).
-            "serial_open" | "serial_ports" | "read_bytes" | "available" => serial_ops::call(f, arg_all(&args), &style),
-
-            // `peek_line`/`peek_char`/`peek_byte` (§ file I/O extensions,
-            // 2026-09-01, `fs_ops.rs`) — save-position/read/restore-position
-            // wrappers around `read_line`/`read_char`/`read_byte`; see
-            // `fs_ops::call`'s own doc comment for the full design (why
-            // three distinct names rather than one generic `peek()`, and
-            // why this is implemented via a real `seek` round-trip rather
-            // than a buffered "un-read").
-            "peek_line" | "peek_char" | "peek_byte" => fs_ops::call(f, arg_all(&args), &style),
+            // Serial ports (`serial_ops.rs`); reading and writing them is
+            // `stream_ops.rs`.
+            "serial_open" | "serial_ports" | "serial_pair" => serial_ops::call(f, arg_all(&args), &style),
 
             // `fifo(capacity)` (§ data structures pass, 2026-09-01,
             // `fifo.rs`) — a bounded circular FIFO buffer. `"push"` on a
@@ -45298,7 +44646,9 @@ self.eval_grad(loss, wrt)
                 // turned `"^\d{3}$"` into `^\d3$` (a pattern that never
                 // matches). Write `{{3}}` for the same text in any other
                 // position; `{x}` and `{3 + 1}` still interpolate.
-                if is_regex_quantifier(&inner) {
+                // v0.4.32: so is a binary layout (`{f: f32, re: f32}`, for
+                // `pack`/`unpack`): `f32` and friends are not format specs.
+                if is_regex_quantifier(&inner) || bytes_ops::is_layout_body(&inner) {
                     out.push('{');
                     out.push_str(&inner);
                     out.push('}');
@@ -49295,7 +48645,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "binopdf", "binornd", "binostat", "bitand", "bitcmp", "bitor", "bitshift", "bitxor", "blackman",
     "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
     "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
-    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "capacitor",
+    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "capacitor",
     "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
     "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
@@ -49408,8 +48758,8 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
     "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_input",
-    "read_int", "read_int16", "read_int32", "read_int64", "read_line", "read_mat", "read_npy",
-    "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64",
+    "read_int", "read_int16", "read_int32", "read_int64", "read_int8", "read_line", "read_mat", "read_npy",
+    "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64", "read_uint8",
     "read_until", "read_values", "read_version", "real", "rearm", "recall", "rect", "rectangle", "reduce",
     "reflection_coefficient", "regex_count", "regex_find", "regex_find_all", "regex_groups",
     "regex_match", "regex_replace", "regex_split", "regionprops", "regions", "reinforce", "relu", "rem", "remez",
@@ -49426,7 +48776,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
     "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
-    "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_open", "serial_ports",
+    "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_mock", "serial_open", "serial_pair", "serial_ports",
     "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256",
     "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
     "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
@@ -49459,9 +48809,9 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
     "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
     "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_data", "write_double",
-    "write_float", "write_int", "write_int16", "write_int32", "write_int64", "write_line",
+    "write_float", "write_int", "write_int16", "write_int32", "write_int64", "write_int8", "write_line",
     "write_npy", "write_npz", "write_report", "write_text", "write_uint16", "write_uint32",
-    "write_uint64", "writeline", "xbreak", "xception_net", "xcorr", "xlabel", "xlim", "xml2csv", "xml2json",
+    "write_uint64", "write_uint8", "writeline", "xbreak", "xception_net", "xcorr", "xlabel", "xlim", "xml2csv", "xml2json",
     "xmlify", "xor", "xscale", "xspan", "xticklabels", "xticks", "ybreak", "ylabel", "ylim",
     "yscale", "yspan", "yticklabels", "yticks", "zeros", "zeros_like", "zeta", "zip",
     "zlib_decompress",
@@ -83719,14 +83069,14 @@ end for");
     fn serial_read_bytes_on_a_non_serial_value_is_a_clear_type_error() {
         let mut it = Interp::new();
         let err = it.run("x = read_bytes(5, 3)").unwrap_err();
-        assert!(err.msg.contains("serial port handle"), "got: {}", err.msg);
+        assert!(err.msg.contains("byte source"), "got: {}", err.msg);
     }
 
     #[test]
     fn serial_available_on_a_non_serial_value_is_a_clear_type_error() {
         let mut it = Interp::new();
         let err = it.run("x = available(5)").unwrap_err();
-        assert!(err.msg.contains("serial port handle"), "got: {}", err.msg);
+        assert!(err.msg.contains("byte source"), "got: {}", err.msg);
     }
 
     // ---- TCP sockets (§ socket I/O, 2026-08-26) ----

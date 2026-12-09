@@ -252,9 +252,22 @@ does not exist or the OS refuses it. Every blocking read is bounded by
 different, and a device that is simply slow must not look like a device that
 has hung up. `?? default` is how you handle it in one line.
 
-`read_line`, `read_until`, `read_byte`, `read_bytes`, `peek_line` and
-`peek_byte` are the read surface; `write`, `write_line`, `write_byte` the
-write side.
+A port takes the same readers and writers as a file: `read_line`,
+`read_bytes`, `read_float`, `read_int`, `write`, `write_line`, `write_float`
+and the rest. A fixed-size read gives the whole value or `none`.
+
+No hardware? `serial_mock` answers like a device would (v0.4.32):
+
+```qu
+function device(cmd)
+    return "TUC,EIS-Mini,0001,1.0"
+end function
+
+port = serial_mock(device)
+write_line(port, "*IDN?")
+print(read_line(port))      # TUC,EIS-Mini,0001,1.0
+close(port)
+```
 
 ### A hard platform boundary: the browser has no serial or filesystem
 

@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1449 builtins, 1372 described.** The rest are
+**1456 builtins, 1379 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -90,7 +90,7 @@ program, and a misspelled call suggests the nearest match.
 | [`atan`](../fn/atan.html) | Inverse trigonometric functions, single-argument only (the two-argument form is `atan2`, below) | [Core maths](core-math.md) |
 | [`atan2`](../fn/atan2.html) | Four-quadrant arctangent in radians, `(-π, π]`: the angle of the point `(x, y)`, so `atan2(1, -1)` is `3π/4` where `atan(1/-1)` would say `-π/4` | [Core maths](core-math.md) |
 | [`atanh`](../fn/atanh.html) | Inverse hyperbolics. `asinh` is defined and finite on the whole real line | [Core maths](core-math.md) |
-| [`available`](../fn/available.html) | Returns an integer: bytes waiting on the OS's serial input buffer right now, without blocking | [Concurrency](concurrency.md) |
+| [`available`](../fn/available.html) | How many bytes can be read from `src` (any byte source) right now, without waiting | [Concurrency](concurrency.md) |
 | [`avgpool2d`](../fn/avgpool2d.html) | Downsamples an `(H, W)` matrix `x` the same way as `maxpool2d` — `size` x `size` windows, `stride` defaulting to `size` — but takes the mean of each window instead of the max | [Statistics & ML](statistics-ml.md) |
 | [`avgpool_layer`](../fn/avgpool_layer.html) | Average pooling over an image sample; `stride` defaults to `size` | [Statistics & ML](statistics-ml.md) |
 
@@ -161,6 +161,7 @@ program, and a misspelled call suggests the nearest match.
 | [`bvp_eval`](../fn/bvp_eval.html) | Evaluates a `bvp` solution at the query point(s) `xq` (a number or a vector) with the cubic Hermite interpolant that the residual estimate is based on, so it is as accurate as the solution.. | [Signal processing](signal-processing.md) |
 | [`bwareaopen`](../fn/bwareaopen.html) | Labels internally (8-connectivity, matching MATLAB's default) and zeroes out every blob whose pixel count is below `min_area` | [Images](images.md) |
 | [`bwlabel`](../fn/bwlabel.html) | Connected-component labeling. Returns a `Model` (kind `"blobs"`) with fields `.labels` (a `Mat` of the same height/width as `binary_img`, integer label ids, background = 0), `.count` (a.. | [Images](images.md) |
+| [`byte_stream`](../fn/byte_stream.html) | Makes an in-memory stream over `data` (a vector of bytes 0-255, or text), read with the same `read_*`, `peek_*`, `seek` and `eof` as a file | [File I/O](file-io.md) |
 
 ## C
 
@@ -364,7 +365,7 @@ program, and a misspelled call suggests the nearest match.
 | [`enob_estimate`](../fn/enob_estimate.html) | Returns a single number, bits — effective number of bits, inverting `6.02·bits + 1.76` on the measured SINAD | [Signal processing](signal-processing.md) |
 | [`enum_values`](../fn/enum_values.html) | Returns a `List` of `EnumVal`s: every variant of the declared type, in declaration order — makes the type a real enumeration rather than just a handful of named constants, and lets code.. | [Collections & strings](collections-strings.md) |
 | [`envelope`](../fn/envelope.html) | The amplitude envelope of a real signal: exactly `abs(hilbert(x))`, the magnitude of the analytic signal | [Signal processing](signal-processing.md) |
-| [`eof`](../fn/eof.html) | Checks whether `f` (file handle, opened readable) has any bytes left to read from the current position | [File I/O](file-io.md) |
+| [`eof`](../fn/eof.html) | Checks whether `f` (a readable file or in-memory stream) has any bytes left to read from the current position | [File I/O](file-io.md) |
 | [`eps`](../fn/eps.html) | Machine epsilon: `eps()` is `2.220446049250313e-16`, the gap between `1` and the next double, and `eps(x)` is the spacing of doubles at `abs(x)` (as MATLAB): `eps(1) = 2^-52`, `eps(1e10) =.. | [Core maths](core-math.md) |
 | [`erf`](../fn/erf.html) | The error function and its complement (`erfc(x) = 1 - erf(x)`, computed directly rather than by subtraction so it stays accurate for large `x`, where `erf(x)` itself has already saturated.. | [Core maths](core-math.md) |
 | [`erfc`](../fn/erfc.html) | The error function and its complement (`erfc(x) = 1 - erf(x)`, computed directly rather than by subtraction so it stays accurate for large `x`, where `erf(x)` itself has already saturated.. | [Core maths](core-math.md) |
@@ -938,9 +939,9 @@ program, and a misspelled call suggests the nearest match.
 | [`pchip`](../fn/pchip.html) | Returns a FUNCTION (call it: `p = pchip(x, y)`, then `p(0.5)` or `p([0.1, 0.2])`) that is the shape-preserving piecewise cubic Hermite interpolant (Fritsch-Carlson, SciPy's end formula).. | [Signal processing](signal-processing.md) |
 | [`peak`](../fn/peak.html) | `max(abs(x))` over every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`, flattened | [Core maths](core-math.md) |
 | [`peek`](../fn/peek.html) | On a `fifo` handle `q`: `push(q, x)` adds `x` at the back (returns `Nothing`); `pop(q)` removes and returns the front element; `peek(q)` looks at it without removing | [Collections & strings](collections-strings.md) |
-| [`peek_byte`](../fn/peek_byte.html) | Looks at the next raw byte of `f` (file handle, opened readable) without consuming it | [File I/O](file-io.md) |
-| [`peek_char`](../fn/peek_char.html) | Looks at the next character of `f` (file handle, opened readable) without consuming it | [File I/O](file-io.md) |
-| [`peek_line`](../fn/peek_line.html) | Looks at the next line of `f` (file handle, opened readable) without consuming it | [File I/O](file-io.md) |
+| [`peek_byte`](../fn/peek_byte.html) | Looks at the next raw byte of `f` (any readable byte source) without consuming it | [File I/O](file-io.md) |
+| [`peek_char`](../fn/peek_char.html) | Looks at the next character of `f` (any readable byte source) without consuming it | [File I/O](file-io.md) |
+| [`peek_line`](../fn/peek_line.html) | Looks at the next line of `f` (any readable byte source) without consuming it | [File I/O](file-io.md) |
 | [`percentile`](../fn/percentile.html) | Same computation as `quantile`, with `p` on a `0..100` scale instead of `0..1` (`p=50` is the median) | [Core maths](core-math.md) |
 | [`periodic_profile`](../fn/periodic_profile.html) | Returns a length-`n_bins` real vector, one summary statistic per bin | [Signal processing](signal-processing.md) |
 | [`periodogram`](../fn/periodogram.html) | Returns a `spectrum` of `N/2 + 1` one-sided bins stamped `norm = "density"`, same scaling as `welch` (changed in v0.2.4 from a bare vector, back-compatibly — see `welch`) | [Signal processing](signal-processing.md) |
@@ -1048,35 +1049,37 @@ program, and a misspelled call suggests the nearest match.
 | [`rcond`](../fn/rcond.html) | Reciprocal condition number of a square matrix in the 1-norm, `1 / (norm(A, 1) * norm(inv(A), 1))`, between `0` (singular) and `1` (perfectly conditioned, `rcond(eye(n)) = 1`), the quantity.. | [Core maths](core-math.md) |
 | [`re`](../fn/re.html) | Real component of a `Complex`/`CVec`/`CMat` (identity — `x` passed through unchanged — when `x` is already real) | [Core maths](core-math.md) |
 | [`read`](../fn/read.html) | `swap` atomically exchanges front and back (returns `Nothing`); `read` returns the stable front value | [Collections & strings](collections-strings.md) |
-| [`read_all`](../fn/read_all.html) | Reads every remaining byte from `f` (file handle, opened readable) | [File I/O](file-io.md) |
+| [`read_all`](../fn/read_all.html) | Reads every remaining byte from `f` (any readable byte source) | [File I/O](file-io.md) |
 | [`read_all_text`](../fn/read_all_text.html) | Reads `path` (string) in full. Returns the whole file's content as one string | [File I/O](file-io.md) |
 | [`read_array`](../fn/read_array.html) | Reads a whole binary file as one typed array, without an explicit `fopen` | [File I/O](file-io.md) |
-| [`read_bin`](../fn/read_bin.html) | Reads up to `n` (a number) raw bytes from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_bit`](../fn/read_bit.html) | Reads one bit from `f` (file handle, opened readable), MSB-first, advancing a sub-byte cursor that only moves to the next byte once all 8 bits of it are consumed | [File I/O](file-io.md) |
-| [`read_byte`](../fn/read_byte.html) | Reads one raw byte from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_bytes`](../fn/read_bytes.html) | Blocks up to the handle's `timeout_ms`, returning a `Vec` of 0-255 integer values — possibly fewer than `n` if the timeout elapses first | [Concurrency](concurrency.md) |
-| [`read_char`](../fn/read_char.html) | Reads one character from `f` (file handle, opened readable), UTF-8 aware | [File I/O](file-io.md) |
-| [`read_chars`](../fn/read_chars.html) | Reads exactly `n` (number, count of Unicode characters, UTF-8 aware) characters from `f` (file handle, opened readable) | [File I/O](file-io.md) |
+| [`read_bin`](../fn/read_bin.html) | Reads up to `n` (a number) raw bytes from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_bit`](../fn/read_bit.html) | Reads one bit from `f` (any readable byte source), MSB-first, advancing a sub-byte cursor that only moves to the next byte once all 8 bits of it are consumed | [File I/O](file-io.md) |
+| [`read_byte`](../fn/read_byte.html) | Reads one raw byte from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_bytes`](../fn/read_bytes.html) | Reads up to `n` bytes from any byte source, as a vector of 0-255 | [Concurrency](concurrency.md) |
+| [`read_char`](../fn/read_char.html) | Reads one character from `f` (any readable byte source), UTF-8 aware | [File I/O](file-io.md) |
+| [`read_chars`](../fn/read_chars.html) | Reads exactly `n` (number, count of Unicode characters, UTF-8 aware) characters from `f` (any readable byte source) | [File I/O](file-io.md) |
 | [`read_csv`](../fn/read_csv.html) | Reads a CSV file into a `Table` | [File I/O](file-io.md) |
 | [`read_data`](../fn/read_data.html) | Reads a `.csv`, `.json`, `.bin`, `.npy`, `.npz` or `.mat` file, chosen by the ending | [File I/O](file-io.md) |
-| [`read_double`](../fn/read_double.html) | Reads a 64-bit IEEE-754 float from `f` (file handle, opened readable) | [File I/O](file-io.md) |
+| [`read_double`](../fn/read_double.html) | Reads a 64-bit IEEE-754 float from `f` (any readable byte source) | [File I/O](file-io.md) |
 | [`read_entry`](../fn/read_entry.html) | Reads one member without unpacking anything | [File I/O](file-io.md) |
-| [`read_float`](../fn/read_float.html) | Reads a 32-bit IEEE-754 float from `f` (file handle, opened readable) | [File I/O](file-io.md) |
+| [`read_float`](../fn/read_float.html) | Reads a 32-bit IEEE-754 float from `f` (any readable byte source) | [File I/O](file-io.md) |
 | [`read_input`](../fn/read_input.html) | Reads one line of interactive input, returned as a string with its trailing newline stripped | [File I/O](file-io.md) |
-| [`read_int`](../fn/read_int.html) | The width-as-a-value counterpart of the fixed-width family above: reads `bytes` (a number, `1`/`2`/`4`/`8` only) from `f` (file handle, opened readable) and decodes them as an integer, with.. | [File I/O](file-io.md) |
-| [`read_int16`](../fn/read_int16.html) | Reads a signed 16-bit integer from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_int32`](../fn/read_int32.html) | Reads a signed 32-bit integer from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_int64`](../fn/read_int64.html) | Reads a signed 64-bit integer from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_line`](../fn/read_line.html) | Reads one line from `f` (file handle, opened readable) | [File I/O](file-io.md) |
+| [`read_int`](../fn/read_int.html) | The width-as-a-value counterpart of the fixed-width family above: reads `bytes` (a number, `1`/`2`/`4`/`8` only) from `f` (any readable byte source) and decodes them as an integer, with.. | [File I/O](file-io.md) |
+| [`read_int16`](../fn/read_int16.html) | Reads a signed 16-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_int32`](../fn/read_int32.html) | Reads a signed 32-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_int64`](../fn/read_int64.html) | Reads a signed 64-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_int8`](../fn/read_int8.html) | Reads a signed 8-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_line`](../fn/read_line.html) | Reads one line from `f` (any readable byte source) | [File I/O](file-io.md) |
 | [`read_mat`](../fn/read_mat.html) | Reads a MATLAB `.mat` file (via the `matfile` crate) without needing a MATLAB installation | [File I/O](file-io.md) |
 | [`read_npy`](../fn/read_npy.html) | Reads a NumPy `.npy` file (format versions 1-3, little- or big-endian, C or Fortran order) without NumPy | [File I/O](file-io.md) |
 | [`read_npz`](../fn/read_npz.html) | Reads a NumPy `.npz` archive (stored or DEFLATE members, CRC-checked) as a record with one field per array, named without the `.npy` suffix; each array is converted as `read_npy` does | [File I/O](file-io.md) |
-| [`read_struct`](../fn/read_struct.html) | Reads one fixed-width binary record from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_structs`](../fn/read_structs.html) | Reads up to `n` (number) fixed-width binary records from `f` (file handle, opened readable), using the same `fields` layout `read_struct` takes | [File I/O](file-io.md) |
-| [`read_uint16`](../fn/read_uint16.html) | Reads an unsigned 16-bit integer from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_uint32`](../fn/read_uint32.html) | Reads an unsigned 32-bit integer from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_uint64`](../fn/read_uint64.html) | Reads an unsigned 64-bit integer from `f` (file handle, opened readable) | [File I/O](file-io.md) |
-| [`read_until`](../fn/read_until.html) | Reads from `f` (file handle, opened readable) up to and including the next occurrence of `delimiter` (string), consuming it | [File I/O](file-io.md) |
+| [`read_struct`](../fn/read_struct.html) | Reads one fixed-width binary record from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_structs`](../fn/read_structs.html) | Reads up to `n` (number) fixed-width binary records from `f` (any readable byte source), using the same `fields` layout `read_struct` takes | [File I/O](file-io.md) |
+| [`read_uint16`](../fn/read_uint16.html) | Reads an unsigned 16-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_uint32`](../fn/read_uint32.html) | Reads an unsigned 32-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_uint64`](../fn/read_uint64.html) | Reads an unsigned 64-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_uint8`](../fn/read_uint8.html) | Reads an unsigned 8-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_until`](../fn/read_until.html) | Reads from `f` (any readable byte source) up to and including the next occurrence of `delimiter` (string), consuming it | [File I/O](file-io.md) |
 | [`read_values`](../fn/read_values.html) | Reads `n` (number, count) typed values from an already-open handle | [File I/O](file-io.md) |
 | [`read_version`](../fn/read_version.html) | The content of one saved version of `path` as a `Str` | [File I/O](file-io.md) |
 | [`real`](../fn/real.html) | Real component of a `Complex`/`CVec`/`CMat` (identity — `x` passed through unchanged — when `x` is already real) | [Core maths](core-math.md) |
@@ -1124,7 +1127,7 @@ program, and a misspelled call suggests the nearest match.
 | [`restore_version`](../fn/restore_version.html) | Writes that version back to `path`, first keeping the current content as a new version, so a restore can itself be undone | [File I/O](file-io.md) |
 | [`return_loss`](../fn/return_loss.html) | Returns `-20 log10 \|Γ\|` in dB, positive for a passive load — the engineering convention in which "20 dB return loss" means well matched | [Signal processing](signal-processing.md) |
 | [`reverse`](../fn/reverse.html) | Unicode-aware character reversal for a `Str` (same type back); element-order reversal for a `List`/`Vec`/`Mask` (same type and shape back) | [Collections & strings](collections-strings.md) |
-| [`rewind`](../fn/rewind.html) | Resets `f`'s (file handle, opened readable) read cursor to the beginning — exactly `seek(f, 0)` | [File I/O](file-io.md) |
+| [`rewind`](../fn/rewind.html) | Resets `f`'s (a readable file or in-memory stream) read cursor to the beginning — exactly `seek(f, 0)` | [File I/O](file-io.md) |
 | [`rfe`](../fn/rfe.html) | Recursive feature elimination on an `N`-row, `D`-column `X` and length-`N` `y`, down to an integer target `n_features`: repeatedly drops the weakest-scoring remaining column and refits | [Statistics & ML](statistics-ml.md) |
 | [`rfft`](../fn/rfft.html) | Real-optimized half-spectrum FFT | [Signal processing](signal-processing.md) |
 | [`rgb`](../fn/rgb.html) | Builds a colour from channel numbers: `r`, `g`, `b` (and, for `rgba`, a fourth channel `a`) | [Plotting](plotting.md) |
@@ -1187,7 +1190,7 @@ program, and a misspelled call suggests the nearest match.
 | [`score`](../fn/score.html) | Scores a fitted model Record `model` against an `N`-row feature matrix `X` and, for a supervised kind, the matching length-`N` target vector `y` | [Statistics & ML](statistics-ml.md) |
 | [`sech`](../fn/sech.html) | The other three hyperbolics: `coth(x) = cosh(x)/sinh(x)`, `sech(x) = 1/cosh(x)`, `csch(x) = 1/sinh(x)` | [Core maths](core-math.md) |
 | [`seed`](../fn/seed.html) | Reseeds the shared random stream with integer `n`, so subsequent calls to `rand`/`randn`/etc | [Statistics & ML](statistics-ml.md) |
-| [`seek`](../fn/seek.html) | Moves `f`'s (file handle, opened readable) read cursor | [File I/O](file-io.md) |
+| [`seek`](../fn/seek.html) | Moves `f`'s (a readable file or in-memory stream) read cursor | [File I/O](file-io.md) |
 | [`select`](../fn/select.html) | Returns a `Table` containing only the named columns, in the order given | [Collections & strings](collections-strings.md) |
 | [`semaphore`](../fn/semaphore.html) | Creates a counting semaphore with `n` (integer, must be non-negative) initial permits | [Concurrency](concurrency.md) |
 | [`semaphore_acquire`](../fn/semaphore_acquire.html) | Blocks the calling thread until a permit is free on semaphore handle `s`, then takes it (decrementing the available count by one) | [Concurrency](concurrency.md) |
@@ -1198,7 +1201,9 @@ program, and a misspelled call suggests the nearest match.
 | [`separable_conv_layer`](../fn/separable_conv_layer.html) | Depthwise then 1x1 convolution (the Xception building block), same options as `conv_layer` | [Statistics & ML](statistics-ml.md) |
 | [`sequential`](../fn/sequential.html) | Initializes a stack of layer specs (a list of `dense_layer`/`dropout_layer` Records, or a single one) into a trainable model: weights use He initialization (`sqrt(2/in_dim)`) on a layer.. | [Statistics & ML](statistics-ml.md) |
 | [`sequential_split`](../fn/sequential_split.html) | The same shape as `train_test_split` on `X`/`y`/`test_size`, but never shuffles: the first rows become the training set, the last rows the test set, in their original order | [Statistics & ML](statistics-ml.md) |
+| [`serial_mock`](../fn/serial_mock.html) | Makes a virtual port with a scripted device on it | [Concurrency](concurrency.md) |
 | [`serial_open`](../fn/serial_open.html) | Opens a real OS serial port. `port` (string) is the OS device name, e.g. `"COM3"` on Windows or `"/dev/ttyUSB0"` on Linux/macOS | [Concurrency](concurrency.md) |
+| [`serial_pair`](../fn/serial_pair.html) | Makes two connected virtual ports and returns them as a list: what one writes, the other reads | [Concurrency](concurrency.md) |
 | [`serial_ports`](../fn/serial_ports.html) | Lists the short names of every serial device the OS currently reports (e.g. `"COM3"` on Windows, `"/dev/ttyUSB0"` on Linux/macOS) | [Concurrency](concurrency.md) |
 | [`series`](../fn/series.html) | Two or more circuits in series; impedances add | [Signal processing](signal-processing.md) |
 | [`set`](../fn/set.html) | `get` returns the stored value (any type) or `default` (`none` when you give none) if `key` is absent -- the optional third argument is new in v0.4.7; before it was accepted and ignored | [Collections & strings](collections-strings.md) |
@@ -1318,7 +1323,7 @@ program, and a misspelled call suggests the nearest match.
 | [`tcp_port`](../fn/tcp_port.html) | `tcp_connect(host, port)`: `host` (string, hostname or IP) and `port` (integer 0-65535) — blocks until connected (or the OS gives up and errors), returning a `TcpConn` handle, the.. | [Concurrency](concurrency.md) |
 | [`tcp_recv`](../fn/tcp_recv.html) | Neither call frames the message for you — TCP is a stream, so a length prefix or delimiter is yours to add if you need distinct messages | [Concurrency](concurrency.md) |
 | [`tcp_send`](../fn/tcp_send.html) | Neither call frames the message for you — TCP is a stream, so a length prefix or delimiter is yours to add if you need distinct messages | [Concurrency](concurrency.md) |
-| [`tell`](../fn/tell.html) | Reports `f`'s (file handle, opened readable) current read position | [File I/O](file-io.md) |
+| [`tell`](../fn/tell.html) | Reports `f`'s (a readable file or in-memory stream) current read position | [File I/O](file-io.md) |
 | [`tex`](../fn/tex.html) | Not figure export — converts a single Qu value `x` (number, Vec, Mat, or complex) to a LaTeX math-mode string (e.g. a matrix becomes a `bmatrix` environment) and returns it as a string | [Plotting](plotting.md) |
 | [`text`](../fn/text.html) | Plain text label `text` (string) placed at `(x, y)` (numbers, data units), no marker dot -- by default just up and to the right of the point | [Plotting](plotting.md) |
 | [`tf`](../fn/tf.html) | Returns a record `{b, a}`: the transfer-function coefficients in ascending powers of `z^-1`, with `a[0] = 1` (an FIR filter's `a` is `[1]`) | [Signal processing](signal-processing.md) |
@@ -1452,26 +1457,28 @@ program, and a misspelled call suggests the nearest match.
 | [`write`](../fn/write.html) | Dispatches on the type of the first argument | [REPL & diagnostics](repl-diagnostics.md) |
 | [`write_array`](../fn/write_array.html) | Writes a whole `Vec`/`Mat`/`Signal` (or a bare number/`bool`) to a binary file in one call, without an explicit `fopen` — the write-side counterpart `read_array` never had | [File I/O](file-io.md) |
 | [`write_atomic`](../fn/write_atomic.html) | Like `write_text`, but the file is never left half-written: the text goes to a temporary file in the same folder and is then renamed over `path`, so a reader (or a crash, or a full disk).. | [Collections & strings](collections-strings.md) |
-| [`write_bin`](../fn/write_bin.html) | The inverse of `read_bin`: writes raw bytes to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
-| [`write_bit`](../fn/write_bit.html) | Writes one bit to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
-| [`write_byte`](../fn/write_byte.html) | Writes one raw byte to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
-| [`write_char`](../fn/write_char.html) | Writes `s` (string) to `f` (file handle, opened writable/appendable) with no newline added | [File I/O](file-io.md) |
+| [`write_bin`](../fn/write_bin.html) | The inverse of `read_bin`: writes raw bytes to `f` (any writable byte source) | [File I/O](file-io.md) |
+| [`write_bit`](../fn/write_bit.html) | Writes one bit to `f` (any writable byte source) | [File I/O](file-io.md) |
+| [`write_byte`](../fn/write_byte.html) | Writes one raw byte to `f` (any writable byte source) | [File I/O](file-io.md) |
+| [`write_char`](../fn/write_char.html) | Writes `s` (string) to `f` (any writable byte source) with no newline added | [File I/O](file-io.md) |
 | [`write_csv`](../fn/write_csv.html) | Writes a `Table` to a CSV file | [File I/O](file-io.md) |
 | [`write_data`](../fn/write_data.html) | Writes data to `path` in the format its ending names: `.csv`, `.json`, `.bin` or `.npy` | [File I/O](file-io.md) |
-| [`write_double`](../fn/write_double.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a 64-bit IEEE-754 float | [File I/O](file-io.md) |
-| [`write_float`](../fn/write_float.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a 32-bit IEEE-754 float | [File I/O](file-io.md) |
-| [`write_int`](../fn/write_int.html) | The mirror of `read_int`, writing `value` (a number) to `f` (file handle, opened writable/appendable) in the given width and byte order | [File I/O](file-io.md) |
-| [`write_int16`](../fn/write_int16.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a signed 16-bit integer | [File I/O](file-io.md) |
-| [`write_int32`](../fn/write_int32.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a signed 32-bit integer | [File I/O](file-io.md) |
-| [`write_int64`](../fn/write_int64.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a signed 64-bit integer | [File I/O](file-io.md) |
-| [`write_line`](../fn/write_line.html) | Writes `s` (string) to `f` (file handle, opened writable/appendable) plus a trailing `\n` | [File I/O](file-io.md) |
+| [`write_double`](../fn/write_double.html) | Writes `n` (number) to `f` (any writable byte source) as a 64-bit IEEE-754 float | [File I/O](file-io.md) |
+| [`write_float`](../fn/write_float.html) | Writes `n` (number) to `f` (any writable byte source) as a 32-bit IEEE-754 float | [File I/O](file-io.md) |
+| [`write_int`](../fn/write_int.html) | The mirror of `read_int`, writing `value` (a number) to `f` (any writable byte source) in the given width and byte order | [File I/O](file-io.md) |
+| [`write_int16`](../fn/write_int16.html) | Writes `n` (number) to `f` (any writable byte source) as a signed 16-bit integer | [File I/O](file-io.md) |
+| [`write_int32`](../fn/write_int32.html) | Writes `n` (number) to `f` (any writable byte source) as a signed 32-bit integer | [File I/O](file-io.md) |
+| [`write_int64`](../fn/write_int64.html) | Writes `n` (number) to `f` (any writable byte source) as a signed 64-bit integer | [File I/O](file-io.md) |
+| [`write_int8`](../fn/write_int8.html) | Writes `n` to `f` (any writable byte source) as a signed 8-bit integer | [File I/O](file-io.md) |
+| [`write_line`](../fn/write_line.html) | Writes `s` (string) to `f` (any writable byte source) plus a trailing `\n` | [File I/O](file-io.md) |
 | [`write_npy`](../fn/write_npy.html) | Writes a number, bool, vector, matrix or complex form of those as a version-1 `.npy` file NumPy can load: `float64`, `bool` or `complex128`, C order, bit-exact (NaN, infinities and `-0.0`.. | [File I/O](file-io.md) |
 | [`write_npz`](../fn/write_npz.html) | Writes the fields of a record as an uncompressed `.npz` (what `numpy.savez` makes); each field is stored as `write_npy` would store it | [File I/O](file-io.md) |
 | [`write_report`](../fn/write_report.html) | Writes a standalone HTML report to `path` (string) — every figure, table, and printed line the script has produced up to this point in execution, bundled into one file with nothing linked.. | [File I/O](file-io.md) |
 | [`write_text`](../fn/write_text.html) | Writes the whole string to a file, overwriting it, as UTF-8 with no byte-order mark | [Collections & strings](collections-strings.md) |
-| [`write_uint16`](../fn/write_uint16.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 16-bit integer | [File I/O](file-io.md) |
-| [`write_uint32`](../fn/write_uint32.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 32-bit integer | [File I/O](file-io.md) |
-| [`write_uint64`](../fn/write_uint64.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as an unsigned 64-bit integer | [File I/O](file-io.md) |
+| [`write_uint16`](../fn/write_uint16.html) | Writes `n` (number) to `f` (any writable byte source) as an unsigned 16-bit integer | [File I/O](file-io.md) |
+| [`write_uint32`](../fn/write_uint32.html) | Writes `n` (number) to `f` (any writable byte source) as an unsigned 32-bit integer | [File I/O](file-io.md) |
+| [`write_uint64`](../fn/write_uint64.html) | Writes `n` (number) to `f` (any writable byte source) as an unsigned 64-bit integer | [File I/O](file-io.md) |
+| [`write_uint8`](../fn/write_uint8.html) | Writes `n` to `f` (any writable byte source) as an unsigned 8-bit integer | [File I/O](file-io.md) |
 | [`writeline`](../fn/writeline.html) | Writes its arguments, space-separated, and a newline, to stdout | [Collections & strings](collections-strings.md) |
 
 ## X

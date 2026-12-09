@@ -675,11 +675,55 @@ constructor returns a live handle, and `handle.method(...)` sugar makes
 |---|---|---|
 | `serial_open` | `serial_open(port, baud_rate, [data_bits=8, stop_bits=1, parity="none", timeout_ms=1000])` | Opens a real OS serial port. `port` (string) is the OS device name, e.g. `"COM3"` on Windows or `"/dev/ttyUSB0"` on Linux/macOS. `baud_rate` (integer, must be positive) is the line speed. `data_bits` (optional integer, default `8`) accepts 5/6/7/8. `stop_bits` (optional integer, default `1`) accepts 1 or 2 (the underlying crate has no 1.5-stop-bit option). `parity` (optional string, default `"none"`) accepts `"none"`/`"even"`/`"odd"`. `timeout_ms` (optional number, default `1000`, milliseconds) bounds every blocking read below — see the note on timeouts vs. EOF further down. Returns a `Serial` handle. Errors clearly (naming the port) if the port doesn't exist, is already open elsewhere, or the OS refuses it. |
 | `serial_ports` | `serial_ports()` | Takes no arguments. Lists the short names of every serial device the OS currently reports (e.g. `"COM3"` on Windows, `"/dev/ttyUSB0"` on Linux/macOS). Returns a `List` of strings. An empty list on a machine with no serial hardware attached is a correct, honest result, not an error. |
-| `.read_line()` | `read_line(conn)` | `conn` (a `Serial` handle from `serial_open`). Reads one line without its trailing newline, same contract as `Value::File`'s own `read_line` — **except** at end of data: a serial device has no natural EOF, so a read that times out with nothing at all collected yet returns `Nothing` (a string otherwise; composes with `??`, same as EOF elsewhere), while a timeout after some bytes already arrived returns that partial line as-is (a string). |
-| `.read_bytes(n)` | `read_bytes(conn, n)` | `conn` (a `Serial` handle); `n` (integer, the maximum number of bytes to collect). Blocks (bounded by the handle's own `timeout_ms`) collecting up to `n` bytes; may return FEWER than `n` if the timeout elapses first — an honest short read, not an error or a hang. Returns a `Vec` of 0-255 integer values (length between 0 and `n`), the same representation `read_bin` uses. |
-| `.available()` | `available(conn)` | `conn` (a `Serial` handle). Returns an integer: how many bytes are currently waiting in the OS's input buffer, without blocking. |
-| `.write()` | `write(conn, data)` | `conn` (a `Serial` handle); `data` may be a string (written as UTF-8 bytes) or a `Vec` of byte values 0-255. Writes straight through to the wire, no added newline. Returns `none`. |
-| `.close()` | `close(conn)` | `conn` (a `Serial` handle). Releases the OS handle. Returns `none`. Idempotent, like `Value::File`'s own `close` — calling it again on an already-closed handle is a harmless no-op. |
+| `serial_pair` | `serial_pair([timeout_ms=1000, corrupt=])` | Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. `corrupt=k` flips bit `k` of what the second port receives, once. *Added in v0.4.32.* |
+| `serial_mock` | `serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true])` | Makes a virtual port with a scripted device on it. `fn` gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or `none` for silence. `lines=false` hands `fn` the bytes of each write instead, for binary commands. `corrupt=k` flips bit `k` of what the port receives, once. *Added in v0.4.32.* |
+| `read_bytes` | `read_bytes(src, n)` | Reads up to `n` bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing more (a serial port: silent for `timeout_ms`), and `none` if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave `[]` before.* |
+| `available` | `available(src)` | How many bytes can be read from `src` (any byte source) right now, without waiting. *Any byte source since v0.4.32.* |
+
+A port, real or virtual, takes the readers and writers of the
+[File I/O](file-io.md) chapter: `read_line`, `read_until`, `read_bytes`,
+`read_float`, `read_int`, `read_struct`, `peek_line`, `write`, `write_line`,
+`write_float`, `write_int` and the rest, then `close`. `write(p, data)` takes
+text or a byte vector and adds nothing. A read waits at most `timeout_ms` for
+the next byte. `read_all`, `eof` and `seek` are errors on a port.
+
+### Without hardware
+
+```qu
+function device(cmd)
+    if cmd == "*IDN?"
+        return "TUC,EIS-Mini,0001,1.0"
+    end if
+    return none                     # silence
+end function
+
+port = serial_mock(device, timeout_ms=100)
+write_line(port, "*IDN?")
+print(read_line(port))              # TUC,EIS-Mini,0001,1.0
+write_line(port, "*RST")
+print(read_line(port))              # none, after 100 ms
+close(port)
+```
+
+A pair is two ends of one cable. Damage a bit and a CRC check fails:
+
+```qu
+ends = serial_pair(timeout_ms=100, corrupt=12)
+tx = ends[0]
+rx = ends[1]
+body = [170, 1, 2, 41, 9]
+frame = [body, pack([crc32(body)], "u32")]
+
+function frame_ok(f)
+    sent = unpack(f, "u32", at=5)
+    return crc32(f[0:4]) == sent[0]
+end function
+
+write(tx, frame)
+print(frame_ok(read_bytes(rx, 9)))   # false: one bit was flipped
+write(tx, frame)                     # send again: only one bit is damaged
+print(frame_ok(read_bytes(rx, 9)))   # true
+```
 
 `serial_open` plus `.read_line()` is the everyday pattern for talking to a
 line-oriented device — a sensor board that streams one text reading per
@@ -724,15 +768,6 @@ else
     print("no serial hardware attached")
 end if
 ```
-
-**What does NOT apply to a serial handle, and why.** `read_all`/`eof` are
-deliberately not implemented: both assume a fixed, knowable total length
-(a file's byte count, or an HTTP response's fully-fetched body) so that
-"everything remaining" and "have I reached the end" are honest questions —
-a live serial device has neither, since data arrives whenever the far end
-sends it, or never. Calling either on a serial handle falls through to the
-existing `Value::File` error path, which already reports a clear "expected
-a file handle ... found serial" rather than a fabricated answer.
 
 **A genuine real-time capture-and-process demo** —
 `catalog/qu_serial_realtime.qu` — opens a serial port, reads incoming lines

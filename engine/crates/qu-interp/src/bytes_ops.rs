@@ -27,7 +27,9 @@
 //! several sessions edit `lib.rs` concurrently and a small footprint is the
 //! difference between a clean merge and a conflict.
 
-use crate::{e, int_arg, style_num, style_str, text_arg, to_vec, EvalError, Value, R};
+use std::sync::Arc;
+
+use crate::{e, int_arg, style_entry, style_num, style_str, text_arg, to_vec, Column, EvalError, Table, Value, R};
 
 pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     match f {
@@ -495,55 +497,279 @@ fn parse_spec(spec: &str, who: &str) -> R<Vec<Ty>> {
     Ok(out)
 }
 
+/// `{name: type, ...}`, optionally with a record count in front
+/// (`21{f: f32, re: f32, im: f32}`).
+struct Named {
+    count: Option<usize>,
+    fields: Vec<(String, Ty)>,
+}
+
+/// Is the text between two braces `name: type, ...`? String interpolation
+/// leaves such a group alone, so a layout can be written in a plain string.
+pub(crate) fn is_layout_body(body: &str) -> bool {
+    let mut parts = body.split(',').map(str::trim).filter(|p| !p.is_empty()).peekable();
+    parts.peek().is_some()
+        && parts.all(|part| {
+            part.split_once(':').is_some_and(|(name, ty)| {
+                let name = name.trim();
+                let ty = ty.trim().trim_start_matches(|c: char| c.is_ascii_digit());
+                name.starts_with(|c: char| c.is_alphabetic() || c == '_')
+                    && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+                    && parse_spec(ty, "unpack").is_ok_and(|t| t.len() == 1)
+            })
+        })
+}
+
+/// `None` when the spec has no braces, so it is a plain field list.
+fn parse_named(spec: &str, who: &str) -> R<Option<Named>> {
+    let spec = spec.trim();
+    if !spec.contains(['{', '}', ':']) {
+        return Ok(None);
+    }
+    let bad = || EvalError {
+        msg: format!(
+            "{who}: `{spec}` is not a named layout -- write `{{name: type, ...}}`, or \
+             `21{{name: type, ...}}` for 21 records"
+        ),
+    };
+    let open = spec.find('{').ok_or_else(bad)?;
+    let body = spec[open + 1..].strip_suffix('}').ok_or_else(bad)?;
+    let count = match spec[..open].trim() {
+        "" => None,
+        n => Some(n.parse::<usize>().map_err(|_| bad())?),
+    };
+    let mut fields: Vec<(String, Ty)> = Vec::new();
+    for part in body.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (name, ty) = part.split_once(':').ok_or_else(bad)?;
+        let name = name.trim();
+        let ident = name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            && name.starts_with(|c: char| c.is_alphabetic() || c == '_');
+        if !ident {
+            return e(format!("{who}: `{name}` is not a field name"));
+        }
+        if fields.iter().any(|(n, _)| n == name) {
+            return e(format!("{who}: the field `{name}` is named twice"));
+        }
+        let types = parse_spec(ty, who)?;
+        if types.len() != 1 {
+            return e(format!(
+                "{who}: field `{name}` holds one value -- name each one, e.g. `{name}1: f32, {name}2: f32`"
+            ));
+        }
+        fields.push((name.to_string(), types[0]));
+    }
+    if fields.is_empty() {
+        return Err(bad());
+    }
+    Ok(Some(Named { count, fields }))
+}
+
+fn decode_field(t: Ty, bytes: &[u8], big: bool) -> f64 {
+    let w = t.width();
+    let mut buf = [0u8; 8];
+    buf[..w].copy_from_slice(&bytes[..w]);
+    if big {
+        buf[..w].reverse();
+    }
+    let raw = u64::from_le_bytes(buf);
+    match t {
+        Ty::U8 => raw as u8 as f64,
+        Ty::I8 => raw as u8 as i8 as f64,
+        Ty::U16 => raw as u16 as f64,
+        Ty::I16 => raw as u16 as i16 as f64,
+        Ty::U32 => raw as u32 as f64,
+        Ty::I32 => raw as u32 as i32 as f64,
+        Ty::U64 => raw as f64,
+        Ty::I64 => raw as i64 as f64,
+        Ty::F32 => f32::from_bits(raw as u32) as f64,
+        Ty::F64 => f64::from_bits(raw),
+    }
+}
+
+/// `what` names the value in an error: `value 3`, `field `re``.
+fn encode_field(t: Ty, v: f64, big: bool, what: &str, out: &mut Vec<u8>) -> R<()> {
+    let w = t.width();
+    let raw: u64 = match t {
+        Ty::F32 => (v as f32).to_bits() as u64,
+        Ty::F64 => v.to_bits(),
+        _ => {
+            if v.fract() != 0.0 || !v.is_finite() {
+                return e(format!(
+                    "pack: {what} is for an integer field and is `{v}`, which is not a whole number"
+                ));
+            }
+            let iv = v as i64;
+            let (lo, hi) = match t {
+                Ty::U8 => (0i64, 255i64),
+                Ty::I8 => (-128, 127),
+                Ty::U16 => (0, 65535),
+                Ty::I16 => (-32768, 32767),
+                Ty::U32 => (0, 4_294_967_295),
+                Ty::I32 => (-2_147_483_648, 2_147_483_647),
+                Ty::U64 => (0, i64::MAX),
+                Ty::I64 => (i64::MIN, i64::MAX),
+                _ => unreachable!(),
+            };
+            if iv < lo || iv > hi {
+                return e(format!(
+                    "pack: {what} is {iv}, outside the range {lo}..{hi} of its field -- \
+                     this is an error rather than a wrap, because a silently wrapped \
+                     field is a wrong answer that looks like a right one"
+                ));
+            }
+            iv as u64
+        }
+    };
+    let mut buf = raw.to_le_bytes();
+    if big {
+        buf[..w].reverse();
+    }
+    out.extend_from_slice(&buf[..w]);
+    Ok(())
+}
+
+/// `at=` -- the byte offset where decoding starts.
+fn offset_option(style: &[(String, Value)], len: usize) -> R<usize> {
+    let Some((_, v)) = style_entry(style, "at") else { return Ok(0) };
+    let n = v.as_num().map_err(|m| EvalError { msg: format!("unpack: at= {m}") })?;
+    if n < 0.0 || n.fract() != 0.0 {
+        return e(format!("unpack: `at={n}` must be a whole number >= 0"));
+    }
+    if n as usize > len {
+        return e(format!("unpack: `at={n}` is past the end of the {len}-byte buffer"));
+    }
+    Ok(n as usize)
+}
+
 fn unpack(args: &[Value], style: &[(String, Value)]) -> R<Value> {
-    let b = bytes_arg(args, 0, "unpack")?;
+    let all = bytes_arg(args, 0, "unpack")?;
     let spec = text_arg(args, 1)?;
-    let fields = parse_spec(&spec, "unpack")?;
     let big = endian_big(style, "unpack")?;
-    let need: usize = fields.iter().map(|t| t.width()).sum();
+    let at = offset_option(style, all.len())?;
+    let b = &all[at..];
+    let named = parse_named(&spec, "unpack")?;
+    let fields = match &named {
+        Some(n) => n.fields.iter().map(|(_, t)| *t).collect(),
+        None => parse_spec(&spec, "unpack")?,
+    };
+    let record: usize = fields.iter().map(|t| t.width()).sum();
+    let count = named.as_ref().and_then(|n| n.count).unwrap_or(1);
+    let need = record.checked_mul(count).unwrap_or(usize::MAX);
     if b.len() < need {
+        let from = if at > 0 { format!(" from offset {at}") } else { String::new() };
         return e(format!(
-            "unpack: layout `{spec}` needs {need} bytes but the buffer has {} -- \
+            "unpack: layout `{spec}` needs {need} bytes but the buffer has {}{from} -- \
              short reads are an error here, not a zero fill",
             b.len()
         ));
     }
-    let mut out = Vec::with_capacity(fields.len());
+    let mut columns: Vec<Vec<f64>> = vec![Vec::new(); fields.len()];
     let mut off = 0usize;
-    for t in &fields {
-        let w = t.width();
-        let s = &b[off..off + w];
-        let mut buf = [0u8; 8];
-        buf[..w].copy_from_slice(s);
-        if big {
-            buf[..w].reverse();
+    for _ in 0..count {
+        for (i, t) in fields.iter().enumerate() {
+            columns[i].push(decode_field(*t, &b[off..], big));
+            off += t.width();
         }
-        let raw = u64::from_le_bytes(buf);
-        let v = match t {
-            Ty::U8 => raw as u8 as f64,
-            Ty::I8 => raw as u8 as i8 as f64,
-            Ty::U16 => raw as u16 as f64,
-            Ty::I16 => raw as u16 as i16 as f64,
-            Ty::U32 => raw as u32 as f64,
-            Ty::I32 => raw as u32 as i32 as f64,
-            Ty::U64 => raw as f64,
-            Ty::I64 => raw as i64 as f64,
-            Ty::F32 => f32::from_bits(raw as u32) as f64,
-            Ty::F64 => f64::from_bits(raw),
-        };
-        out.push(v);
-        off += w;
     }
-    Ok(Value::Vec(out.into()))
+    match named {
+        None => Ok(Value::Vec(columns.iter().map(|c| c[0]).collect::<Vec<f64>>().into())),
+        Some(Named { count: None, fields }) => Ok(Value::Record(Arc::new(
+            fields.into_iter().zip(columns).map(|((n, _), c)| (n, Value::Num(c[0]))).collect(),
+        ))),
+        Some(Named { fields, .. }) => {
+            let cols = fields.into_iter().zip(columns).map(|((n, _), c)| (n, Column::Num(c))).collect();
+            Ok(Value::Table(Arc::new(Table::from_columns(cols).map_err(|msg| EvalError { msg })?)))
+        }
+    }
+}
+
+/// The values for a named layout, record by record, from a record, a list
+/// of records or a table.
+fn named_values(v: &Value, layout: &Named) -> R<Vec<f64>> {
+    let check = |have: &[&str]| -> R<()> {
+        for (name, _) in &layout.fields {
+            if !have.contains(&name.as_str()) {
+                return e(format!("pack: the data has no field `{name}`"));
+            }
+        }
+        match have.iter().find(|h| !layout.fields.iter().any(|(n, _)| n == *h)) {
+            Some(extra) => e(format!("pack: the field `{extra}` is not in the layout")),
+            None => Ok(()),
+        }
+    };
+    let one = |r: &Value, out: &mut Vec<f64>| -> R<()> {
+        let Some(pairs) = r.pair_slice() else {
+            return e(format!(
+                "pack: a named layout takes a record, a list of records or a table, found {}",
+                r.type_name()
+            ));
+        };
+        check(&pairs.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>())?;
+        for (name, _) in &layout.fields {
+            let value = &pairs.iter().find(|(k, _)| k == name).expect("checked").1;
+            out.push(value.as_num().map_err(|m| EvalError { msg: format!("pack: field `{name}` {m}") })?);
+        }
+        Ok(())
+    };
+    let mut out = Vec::new();
+    let records = match v {
+        Value::Table(t) => {
+            check(&t.column_names())?;
+            let columns = layout
+                .fields
+                .iter()
+                .map(|(name, _)| match t.col(name) {
+                    Some(Column::Num(c)) => Ok(c),
+                    _ => e(format!("pack: column `{name}` is not numeric")),
+                })
+                .collect::<R<Vec<_>>>()?;
+            let rows = columns.first().map_or(0, |c| c.len());
+            for row in 0..rows {
+                out.extend(columns.iter().map(|c| c[row]));
+            }
+            rows
+        }
+        Value::List(items) => {
+            for item in items.iter() {
+                one(item, &mut out)?;
+            }
+            items.len()
+        }
+        other => {
+            one(other, &mut out)?;
+            1
+        }
+    };
+    if let Some(want) = layout.count {
+        if want != records {
+            return e(format!("pack: the layout has {want} records but {records} were given"));
+        }
+    } else if records != 1 {
+        return e(format!(
+            "pack: the layout describes one record but {records} were given -- put the count in \
+             front, as in `{records}{{...}}`"
+        ));
+    }
+    Ok(out)
 }
 
 fn pack(args: &[Value], style: &[(String, Value)]) -> R<Value> {
-    let vals = to_vec(args.first().unwrap_or(&Value::Nothing)).map_err(|_| EvalError {
+    let data = args.first().unwrap_or(&Value::Nothing);
+    let spec = text_arg(args, 1)?;
+    let big = endian_big(style, "pack")?;
+    let mut out = Vec::new();
+    if let Some(layout) = parse_named(&spec, "pack")? {
+        let values = named_values(data, &layout)?;
+        for (i, v) in values.iter().enumerate() {
+            let (name, t) = &layout.fields[i % layout.fields.len()];
+            encode_field(*t, *v, big, &format!("field `{name}`"), &mut out)?;
+        }
+        return Ok(bytes_value(&out));
+    }
+    let vals = to_vec(data).map_err(|_| EvalError {
         msg: "pack: expected a vector of values as argument 1".to_string(),
     })?;
-    let spec = text_arg(args, 1)?;
     let fields = parse_spec(&spec, "pack")?;
-    let big = endian_big(style, "pack")?;
     if vals.len() != fields.len() {
         return e(format!(
             "pack: layout `{spec}` has {} fields but {} values were given",
@@ -551,47 +777,8 @@ fn pack(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             vals.len()
         ));
     }
-    let mut out = Vec::new();
     for (i, (t, v)) in fields.iter().zip(vals.iter()).enumerate() {
-        let w = t.width();
-        let raw: u64 = match t {
-            Ty::F32 => (*v as f32).to_bits() as u64,
-            Ty::F64 => v.to_bits(),
-            _ => {
-                if v.fract() != 0.0 || !v.is_finite() {
-                    return e(format!(
-                        "pack: value {} for an integer field is `{v}`, which is not a whole number",
-                        i + 1
-                    ));
-                }
-                let iv = *v as i64;
-                let (lo, hi) = match t {
-                    Ty::U8 => (0i64, 255i64),
-                    Ty::I8 => (-128, 127),
-                    Ty::U16 => (0, 65535),
-                    Ty::I16 => (-32768, 32767),
-                    Ty::U32 => (0, 4_294_967_295),
-                    Ty::I32 => (-2_147_483_648, 2_147_483_647),
-                    Ty::U64 => (0, i64::MAX),
-                    Ty::I64 => (i64::MIN, i64::MAX),
-                    _ => unreachable!(),
-                };
-                if iv < lo || iv > hi {
-                    return e(format!(
-                        "pack: value {} is {iv}, outside the range {lo}..{hi} of its field -- \
-                         this is an error rather than a wrap, because a silently wrapped \
-                         field is a wrong answer that looks like a right one",
-                        i + 1
-                    ));
-                }
-                iv as u64
-            }
-        };
-        let mut buf = raw.to_le_bytes();
-        if big {
-            buf[..w].reverse();
-        }
-        out.extend_from_slice(&buf[..w]);
+        encode_field(*t, *v, big, &format!("value {}", i + 1), &mut out)?;
     }
     Ok(bytes_value(&out))
 }

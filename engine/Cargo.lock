@@ -2883,7 +2883,7 @@ checksum = "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740"
 
 [[package]]
 name = "qu-archive"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "brotli",
  "bzip2 0.6.1",
@@ -2897,7 +2897,7 @@ dependencies = [
 
 [[package]]
 name = "qu-cli"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "qu-interp",
  "qu-lexer",
@@ -2930,7 +2930,7 @@ dependencies = [
 
 [[package]]
 name = "qu-docx"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "qu-ooxml",
 ]
@@ -2948,11 +2948,11 @@ dependencies = [
 
 [[package]]
 name = "qu-image"
-version = "0.4.31"
+version = "0.4.32"
 
 [[package]]
 name = "qu-interp"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "filetime",
  "flate2",
@@ -2994,7 +2994,7 @@ dependencies = [
 
 [[package]]
 name = "qu-jupyter"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "bytes",
  "futures-util",
@@ -3015,11 +3015,11 @@ dependencies = [
 
 [[package]]
 name = "qu-lexer"
-version = "0.4.31"
+version = "0.4.32"
 
 [[package]]
 name = "qu-llm"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -3030,14 +3030,14 @@ dependencies = [
 
 [[package]]
 name = "qu-ooxml"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "zip 9.9.0",
 ]
 
 [[package]]
 name = "qu-pdf"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "flate2",
  "getrandom 0.4.3",
@@ -3047,21 +3047,21 @@ dependencies = [
 
 [[package]]
 name = "qu-pptx"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "qu-ooxml",
 ]
 
 [[package]]
 name = "qu-syntax"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "qu-lexer",
 ]
 
 [[package]]
 name = "qu-xlsx"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "calamine",
  "qu-ooxml",
