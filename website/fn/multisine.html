@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>multisine — Qu function reference</title>
-<meta name="description" content="multisine(freqs, amps, fs, n, [phases=]) in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs: number (Hz); n: number…">
+<meta name="description" content="multisine(freqs, amps, fs, n, [phases=]), or duration= for n in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/multisine.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="multisine — Qu function reference">
-<meta property="og:description" content="multisine(freqs, amps, fs, n, [phases=]) in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs: number (Hz); n: number…">
+<meta property="og:description" content="multisine(freqs, amps, fs, n, [phases=]), or duration= for n in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/multisine.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="multisine — Qu function reference">
-<meta name="twitter:description" content="multisine(freqs, amps, fs, n, [phases=]) in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs: number (Hz); n: number…">
+<meta name="twitter:description" content="multisine(freqs, amps, fs, n, [phases=]), or duration= for n in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"multisine","item":"https://qu.kallelay.com/fn/multisine.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"multisine","description":"multisine(freqs, amps, fs, n, [phases=]) in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs: number (Hz); n: number…","url":"https://qu.kallelay.com/fn/multisine.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"multisine","description":"multisine(freqs, amps, fs, n, [phases=]), or duration= for n in the Qu programming language. freqs, amps: length-K vectors (Hz, amplitude per tone); fs…","url":"https://qu.kallelay.com/fn/multisine.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,7 +68,7 @@
 <h1>multisine</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/signal-processing.html">Signal processing</a></p>
-<pre class="fnsig">result = <code>multisine(freqs, amps, fs, n, [phases=])</code></pre>
+<pre class="fnsig">result = <code>multisine(freqs, amps, fs, n, [phases=])</code>, or <code>duration=</code> for <code>n</code></pre>
 <p class="fnnote">Input: freqs, amps, fs, n, phases &middot; Output: result</p>
 <h2>What it is</h2>
 <p><code>freqs</code>, <code>amps</code>: length-K vectors (Hz, amplitude per tone); <code>fs</code>: number (Hz); <code>n</code>: number (integer sample count); <code>phases</code> (optional length-K vector, radians).</p>
@@ -76,7 +76,7 @@
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = multisine(freqs, amps, fs, n, [phases=])</code></td><td><div class="ioitem"><code>freqs</code> <span class="iotype">vector</span><span class="iodesc"><code>freqs</code>, <code>amps</code>: length-K vectors (Hz, amplitude per tone).</span></div>
+<tr><td class="iocode"><code>result = multisine(freqs, amps, fs, n, [phases=]), or duration= for n</code></td><td><div class="ioitem"><code>freqs</code> <span class="iotype">vector</span><span class="iodesc"><code>freqs</code>, <code>amps</code>: length-K vectors (Hz, amplitude per tone).</span></div>
 <div class="ioitem"><code>amps</code> <span class="iotype">vector</span><span class="iodesc">as for <code>freqs</code> above</span></div>
 <div class="ioitem"><code>fs</code> <span class="iotype">number</span><span class="iodesc"><code>fs</code>: number (Hz).</span></div>
 <div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iodesc"><code>n</code>: number (integer sample count).</span></div>
@@ -112,7 +112,7 @@ dibs_sigma_delta = excitation |&gt; sigma_delta  <span class="c"># higher fideli
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

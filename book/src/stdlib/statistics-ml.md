@@ -1100,6 +1100,45 @@ residual block: loss 0.559 -> 0
 
 `example_codes/deep_learning_zoo.qu` runs every architecture on held-out data.
 
+## Training on large datasets
+
+A dataset describes files; samples are decoded only when a batch needs them,
+so `net.fit(data, ...)` (no `Y`) trains on more data than would fit in memory
+as numbers. Pixels are scaled by `scale` (default `1/255`) and then `mean` is
+subtracted; images are channel, height, width. `classes=` picks classes and
+renumbers them from 0 (`(3, 5)` keeps CIFAR's cats and dogs); `limit=` keeps an
+evenly spread subset; `flip=` and `shift=` augment training batches only.
+`.length`, `.sample_shape` and `.class_names` describe a dataset.
+
+| Function | Signature | Description |
+|---|---|---|
+| `idx_dataset` | `idx_dataset(images, labels, [classes=], [limit=], [scale=], [mean=], [flip=], [shift=])` | A dataset over a pair of IDX files (the MNIST format, `.gz` accepted), decoded batch by batch. *(Added in v0.4.31)* |
+| `binary_dataset` | `binary_dataset(files, shape, [label_bytes=1], [header=0], [classes=], [limit=], [scale=], [mean=], [flip=], [shift=])` | A dataset over files of fixed-size records, label byte(s) then pixel bytes (the CIFAR batch files); files are memory-mapped. *(Added in v0.4.31)* |
+| `image_folder_dataset` | `image_folder_dataset(dir, [size=(64, 64)], [classes=], [limit=], [scale=], [mean=], [flip=], [shift=])` | A dataset over a folder with one sub-folder of PNG/JPEG/BMP/TIFF images per class; each image is decoded and resized when its batch is needed. *(Added in v0.4.31)* |
+| `dataset_batch` | `dataset_batch(data, [start=0], [count=32])` | Decodes some samples of a dataset into a Record with `X` and `y`. *(Added in v0.4.31)* |
+| `save_weights` | `save_weights(net, path)` | Writes the weights of a `sequential` model to a compact binary file, replacing it only once the new one is complete. *(Added in v0.4.31)* |
+| `load_weights` | `load_weights(net, path)` | Returns `net` with the weights from a `save_weights` file; the architecture must match. *(Added in v0.4.31)* |
+| `net_evaluate` | `net_evaluate(net, data, [y], [loss="cross_entropy"])` | Loss, accuracy (classification losses) and sample count over a dataset or over `X` and `y`, in batches. *(Added in v0.4.31)* |
+
+Options of `.fit` for long runs:
+
+| Option | Meaning |
+|---|---|
+| `batch_size=` | With a dataset the default is 32. |
+| `validation=` | A dataset or `(X, Y)`; scored after every epoch into `val_loss_history` and `val_accuracy_history`. |
+| `verbose=true` | One progress line per epoch. |
+| `patience=` | Stop after this many epochs without a better validation loss (training loss without `validation=`), and return the best weights. |
+| `checkpoint=` | A file that always holds the best weights so far. |
+| `schedule="cosine"`, `warmup=` | Cosine decay of the learning rate, after `warmup` optimizer steps of linear ramp-up. |
+
+`dense_layer(units, per_step = true)` applies the same layer to every step of a
+sequence; with `loss = "cross_entropy"` and `Y` an `n x steps` matrix of class
+indices this trains next-token models.
+
+Three complete programs are in `example_codes/deep_learning/`: `mnist.qu`,
+`cats_vs_dogs.qu` (CIFAR-10 batch files) and `char_transformer.qu` (a small
+causal transformer that learns this book's text).
+
 ## Ready-made architectures
 
 One call each fits a whole network, for when the question is about your
@@ -1138,9 +1177,11 @@ rnn = rnn.fit((seq1, seq2), [0, 1], epochs = 5, lr = 0.1)
 print("simple_rnn_classifier predict rows: {rows(rnn.predict((seq1, seq2)))}")
 ```
 
-## Reinforcement learning: gridworld
+## Reinforcement learning
 
-A square grid, four actions, tabular temporal-difference learning.
+A built-in gridworld, environments you write yourself, tabular methods and
+neural-network agents. Actions are whole numbers (`0`, `1`, ...); continuous
+actions are not supported.
 
 | Function | Signature | Description |
 |---|---|---|
@@ -1178,6 +1219,26 @@ while done == false and steps < 20
 end while
 print("greedy policy reached the goal in {steps} steps")
 ```
+
+### Your own environment, and neural-network agents
+
+An environment is two functions: one returns a starting state, the other takes
+a state and an action and returns `(next_state, reward, done)`. A state is a
+number or a vector; pass `observe=` (a function from state to vector) for
+anything else. `q_learning` and `sarsa` also accept such an environment when it
+has `states=` (the number of whole-number states).
+
+| Function | Signature | Description |
+|---|---|---|
+| `rl_env` | `rl_env(reset, step, actions=, [states=], [observe=])` | Builds an environment from your functions `reset()` and `step(state, action)`, with `actions` possible actions. `env.reset()` and `env.step(state, action)` work as on the gridworld. *(Added in v0.4.31)* |
+| `dqn` | `dqn(env, [episodes=300], [net=], [gamma=0.99], [lr=0.001], [epsilon=1], [epsilon_end=0.05], [explore=0.5], [batch_size=64], [buffer=20000], [warmup=500], [train_every=1], [target_every=250], [double=true], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | Deep Q-network: replayed past steps, a target network and double Q-learning. Exploration falls from `epsilon` to `epsilon_end` over the first `explore` share of the episodes. `net=` replaces the default two-hidden-layer network with your own `sequential` model that has one output per action. Returns an agent with `.net`, `.rewards`, `.lengths` and `.predict(state)`. *(Added in v0.4.31)* |
+| `ppo` | `ppo(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=0.95], [lr=0.003], [clip=0.2], [entropy=0.01], [passes=8], [horizon=1024], [batch_size=64], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least `horizon` steps. `stop_at=` ends training once the last 20 episodes average that reward. Same agent fields as `dqn`, plus `.value_net`. *(Added in v0.4.31)* |
+| `reinforce` | `reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than `ppo` and usually slower to learn. *(Added in v0.4.31)* |
+| `rl_evaluate` | `rl_evaluate(env, policy, [episodes=10], [max_steps=500], [seed=])` | Plays without exploring or learning. `policy` is a trained agent, a `q_learning`/`sarsa` result, or your own function of the state. Returns `mean`, `rewards` and `lengths`. *(Added in v0.4.31)* |
+
+`keep_best` returns the weights from the best 20-episode stretch of training
+rather than the last ones. Training is random: if an agent does not learn, try
+another `seed=` or more episodes.
 
 ## Estimation: Kalman, EKF, UKF, particle filters
 

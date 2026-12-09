@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>sine — Qu function reference</title>
-<meta name="description" content="sine(freq, fs, n, [phase=0], [amplitude=1]) in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count); phase (optional number…">
+<meta name="description" content="sine(freq, fs, n, [phase=0], [amplitude=1]), or duration= for n in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count)…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/sine.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="sine — Qu function reference">
-<meta property="og:description" content="sine(freq, fs, n, [phase=0], [amplitude=1]) in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count); phase (optional number…">
+<meta property="og:description" content="sine(freq, fs, n, [phase=0], [amplitude=1]), or duration= for n in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count)…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/sine.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="sine — Qu function reference">
-<meta name="twitter:description" content="sine(freq, fs, n, [phase=0], [amplitude=1]) in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count); phase (optional number…">
+<meta name="twitter:description" content="sine(freq, fs, n, [phase=0], [amplitude=1]), or duration= for n in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count)…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"sine","item":"https://qu.kallelay.com/fn/sine.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sine","description":"sine(freq, fs, n, [phase=0], [amplitude=1]) in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count); phase (optional number…","url":"https://qu.kallelay.com/fn/sine.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sine","description":"sine(freq, fs, n, [phase=0], [amplitude=1]), or duration= for n in the Qu programming language. freq, fs: numbers (Hz); n: number (integer sample count)…","url":"https://qu.kallelay.com/fn/sine.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,7 +68,7 @@
 <h1>sine</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/signal-processing.html">Signal processing</a></p>
-<pre class="fnsig">result = <code>sine(freq, fs, n, [phase=0], [amplitude=1])</code></pre>
+<pre class="fnsig">result = <code>sine(freq, fs, n, [phase=0], [amplitude=1])</code>, or <code>duration=</code> for <code>n</code></pre>
 <p class="fnnote">Input: freq, fs, n, phase, amplitude &middot; Output: result</p>
 <h2>What it is</h2>
 <p><code>freq</code>, <code>fs</code>: numbers (Hz); <code>n</code>: number (integer sample count); <code>phase</code> (optional number, radians); <code>amplitude</code> (optional number).</p>
@@ -76,7 +76,7 @@
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = sine(freq, fs, n, [phase=0], [amplitude=1])</code></td><td><div class="ioitem"><code>freq</code> <span class="iotype">number</span><span class="iodesc"><code>freq</code>, <code>fs</code>: numbers (Hz).</span></div>
+<tr><td class="iocode"><code>result = sine(freq, fs, n, [phase=0], [amplitude=1]), or duration= for n</code></td><td><div class="ioitem"><code>freq</code> <span class="iotype">number</span><span class="iodesc"><code>freq</code>, <code>fs</code>: numbers (Hz).</span></div>
 <div class="ioitem"><code>fs</code> <span class="iotype">number</span><span class="iodesc">as for <code>freq</code> above</span></div>
 <div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iodesc"><code>n</code>: number (integer sample count).</span></div>
 <div class="ioitem"><code>phase</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iodesc"><code>phase</code> (optional number, radians).</span></div>
@@ -87,6 +87,10 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>x = <span class="f">sine</span>(<span class="n">50</span> Hz, <span class="n">1</span> kHz, <span class="a">duration</span>=<span class="n">20</span> ms)   <span class="c"># 20 samples</span>
+<span class="f">print</span>(<span class="f">length</span>(x))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>20</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <div class="example"><pre class="hl"><code>s = <span class="f">sine</span>(<span class="n">1</span> kHz, <span class="n">48</span> kHz, <span class="n">4800</span>)             <span class="c"># a single tone</span>
 c = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>)       <span class="c"># linear sweep, 20Hz to 20kHz</span>
 lc = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">48000</span>, <span class="a">method</span>=<span class="s">"logarithmic"</span>)
@@ -122,7 +126,7 @@ signal_slice_time(0.2, 0.6) -&gt; signal(Fs=10) [2, 3, 4, 5, 6]</pre></div></div
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

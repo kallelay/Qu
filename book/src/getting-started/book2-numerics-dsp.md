@@ -566,6 +566,10 @@ p = pwm(modulator, 5000, 48000)           # natural-sampling PWM against
                                            # follows the modulator's value)
 ```
 
+The length can also be a time, `duration=100 ms`, in place of `n`
+(v0.4.31). Every other argument shown is required; leaving one out is an
+error.
+
 `impulse(n, [index=], [amplitude=])` is the one exception — it returns a
 plain `Vec` (a Kronecker delta doesn't inherently need a sample rate to
 mean something; wrap it in `signal(impulse(n), fs)` if you need one).

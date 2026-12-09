@@ -245,7 +245,7 @@ fn strings_format_specs_math_and_units_are_untouched() {
     assert_eq!(lines("a = 2\nprint(\"$\\alpha = {a}$ \\$5\")"), ["$\\alpha = 2$ $5"]);
     assert_eq!(lines("n = \"2.6\"\nprint(\"{n%} {n!:.2f} {n% + 1} {n! != 1}\")"), ["3 2.60 4 true"]);
     assert_eq!(lines("f = 5 kHz\nprint(f! / 1000)"), ["5 Hz"]);
-    assert_eq!(lines("v = [1.4 V, 2.6 V]\nw% = v\nprint(w)"), ["[1, 3]"]);
+    assert_eq!(lines("v = [1.4 V, 2.6 V]\nw% = v\nprint(w)"), ["[1, 3] V"]);
     assert_eq!(lines("q = 1.5 V\nprint(q$ + \"!\")"), ["1.5 V!"]);
 }
 

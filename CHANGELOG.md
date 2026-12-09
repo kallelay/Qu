@@ -10,6 +10,40 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.31]
+
+Arrays with units work, signal generators no longer invent missing arguments, and training gains file datasets, checkpoints and reinforcement learning.
+
+### Fixed
+
+- Units that cancel in a product give a plain number: `10 Hz * 2 s` was `20 dimensionless`, and `cos(2*pi*50 Hz*t)` with `t` in seconds failed. (*v0.4.31*)
+- `print` and `str` of an array with a unit dropped the unit: `[1 V, 2 V]` showed as `[1, 2]`. (*v0.4.31*)
+- Arrays with units can be indexed, sliced, assigned into, looped over, joined, compared, converted with `in`, and used in `+ - * /`. Most of these were errors. (*v0.4.31*)
+- A value converted with `in` gave wrong arithmetic: `(5 V in mV) + 1 V` was `5001 mV`; it is `6 V`. (*v0.4.31*)
+- `save_model` refuses a `sequential(..., input=)` model before creating the file. Not tested: it needs the `h5-models` build. (*v0.4.31*)
+
+### Changed (may break scripts)
+
+- **`sine`, `multisine`, `chirp`/`sweep`, `square`, `sawtooth`, `triangle`, `impulse`, `pwm`: a missing required argument is an error.** `sine(5, 100)` used to make a one-sample signal. (*Changed in v0.4.31*)
+- A generator argument with the wrong unit is an error, and so is a negative `n`. (*Changed in v0.4.31*)
+- A function that cannot keep an array's unit (`sin`, `sqrt`, `fft`, ...) is an error; it returned bare numbers. Divide by the unit first: `x / (1 V)`. (*Changed in v0.4.31*)
+- Writing a quantity into an element of a plain array is an error; the unit was dropped. (*Changed in v0.4.31*)
+- `min`, `max`, `append` with a mix of quantities and bare numbers is an error. (*Changed in v0.4.31*)
+
+### Changed
+
+- Convolution layers train faster: the MNIST example went from about 15 s to about 8 s per epoch. (*v0.4.31*)
+- Convolution now runs on the matrix-multiply kernel and batch normalization was rewritten: one training batch of the cats-vs-dogs network went from about 205 ms to 65-85 ms in a layer-engine benchmark. (*v0.4.31*)
+
+### Added
+
+- `duration=` gives a generator's length as a time: `sine(50 Hz, 1 kHz, duration=20 ms)`. (*Added in v0.4.31*)
+- **File-backed datasets** `idx_dataset`, `binary_dataset`, `image_folder_dataset` and `dataset_batch`: `net.fit(data)` decodes one batch at a time, with random flip/shift augmentation. (*Added in v0.4.31*)
+- **Long training runs**: `.fit` takes `validation=`, `verbose=`, `patience=` (early stopping with the best weights), `checkpoint=`, `schedule="cosine"` and `warmup=`; plus `save_weights`, `load_weights` and `net_evaluate`. (*Added in v0.4.31*)
+- **`dense_layer(units, per_step=true)`** for next-token models. (*Added in v0.4.31*)
+- **Examples** in `example_codes/deep_learning/`: MNIST, cats vs dogs, and a character-level transformer.
+- **Reinforcement learning on your own environments**: `rl_env(reset, step, actions=)` turns two Qu functions into an environment; `dqn`, `ppo` and `reinforce` train a network on it (or on `gridworld_env`), and `rl_evaluate` plays it. `q_learning` and `sarsa` accept an `rl_env` built with `states=`. Example: `example_codes/deep_learning/cartpole_rl.qu`. (*Added in v0.4.31*)
+
 ## [0.4.30]
 
 Saving work, data files with checked appending, checkpoint and restore, and `pause()`. See the File I/O chapter, "Saving work, recording data, resuming".

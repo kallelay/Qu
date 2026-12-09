@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1437 builtins, 1360 described.** The rest are
+**1449 builtins, 1372 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -129,6 +129,7 @@ program, and a misspelled call suggests the nearest match.
 | [`betarnd`](../fn/betarnd.html) | Random draws from the beta distribution | [Statistics & ML](statistics-ml.md) |
 | [`betastat`](../fn/betastat.html) | Mean and variance of the beta distribution with these parameters, as a result with fields `.mean` and `.var` | [Statistics & ML](statistics-ml.md) |
 | [`bin2dec`](../fn/bin2dec.html) | Reads a binary digit string as a number | [Collections & strings](collections-strings.md) |
+| [`binary_dataset`](../fn/binary_dataset.html) | A dataset over files of fixed-size records, label byte(s) then pixel bytes (the CIFAR batch files); files are memory-mapped | [Statistics & ML](statistics-ml.md) |
 | [`binocdf`](../fn/binocdf.html) | Cumulative binomial distribution `P(X <= k)`, a step function of `floor(k)` | [Statistics & ML](statistics-ml.md) |
 | [`binofit`](../fn/binofit.html) | Maximum-likelihood fit: a result with the named parameters `p`, plus `.params` (the same as a vector), `.n` and `.loglik` (the log-likelihood at the estimate) | [Statistics & ML](statistics-ml.md) |
 | [`binoinv`](../fn/binoinv.html) | Inverse of `binocdf`: the smallest support point whose CDF reaches `p` (so `binoinv(binocdf(k, ...), ...)` is `k`), for `p` in `[0, 1]` (outside is an error) | [Statistics & ML](statistics-ml.md) |
@@ -277,6 +278,7 @@ program, and a misspelled call suggests the nearest match.
 | | | |
 |---|---|---|
 | [`daily_profile`](../fn/daily_profile.html) | Returns a length-7 real vector, one bin per day-of-week -- so a weekday-against-weekend difference separates out | [Signal processing](signal-processing.md) |
+| [`dataset_batch`](../fn/dataset_batch.html) | Decodes some samples of a dataset into a Record with `X` and `y` | [Statistics & ML](statistics-ml.md) |
 | [`db`](../fn/db.html) | Alias of `mag2db(x)` above (`20*log10(x)`, amplitude convention) — the bare SciPy/general-DSP-flavored spelling | [Signal processing](signal-processing.md) |
 | [`db2mag`](../fn/db2mag.html) | Returns the same shape: `10^(db/20)` — inverse of `mag2db` | [Signal processing](signal-processing.md) |
 | [`db2pow`](../fn/db2pow.html) | Returns the same shape: `10^(db/10)` — inverse of `pow2db`/`db_power` | [Signal processing](signal-processing.md) |
@@ -320,6 +322,7 @@ program, and a misspelled call suggests the nearest match.
 | [`dot`](../fn/dot.html) | Dot product of two equal-length vectors `a`, `b` (each a `Vec`; a length mismatch errors) | [Core maths](core-math.md) |
 | [`double_buffer`](../fn/double_buffer.html) | Returns a `double_buffer` handle; front AND back both start equal to `initial` | [Collections & strings](collections-strings.md) |
 | [`downsample`](../fn/downsample.html) | Lowers the sample rate by an integer factor, anti-aliasing first: applies a lowpass at the new Nyquist (`fs/(2*M)`, at the input rate) and only then keeps every `M`th sample | [Signal processing](signal-processing.md) |
+| [`dqn`](../fn/dqn.html) | Deep Q-network: replayed past steps, a target network and double Q-learning | [Statistics & ML](statistics-ml.md) |
 | [`draw_arrow`](../fn/draw_arrow.html) | A zero-length shaft draws only the (single-point) shaft, with no head, since it has no defined direction | [Images](images.md) |
 | [`draw_circle`](../fn/draw_circle.html) | `filled=true` fills the digital disk (every pixel with `dx^2+dy^2 <= radius^2`); `filled=false` (default) strokes the boundary using the textbook midpoint (Bresenham) circle algorithm at.. | [Images](images.md) |
 | [`draw_line`](../fn/draw_line.html) | Returns a new `Image`, same dimensions as `img` | [Images](images.md) |
@@ -576,11 +579,13 @@ program, and a misspelled call suggests the nearest match.
 | [`identity`](../fn/identity.html) | The `n×n` identity matrix (ones on the diagonal, zeros elsewhere) | [Core maths](core-math.md) |
 | [`idft`](../fn/idft.html) | Returns a length-N `CVec`. Inverse of `dft`, same O(n²) direct implementation | [Signal processing](signal-processing.md) |
 | [`idwt`](../fn/idwt.html) | Returns a length-`2N` real vector, reconstructing the original signal | [Signal processing](signal-processing.md) |
+| [`idx_dataset`](../fn/idx_dataset.html) | A dataset over a pair of IDX files (the MNIST format, `.gz` accepted), decoded batch by batch | [Statistics & ML](statistics-ml.md) |
 | [`ifft`](../fn/ifft.html) | Inverse DFT, same underlying kernel as `fft` run in reverse | [Signal processing](signal-processing.md) |
 | [`ifftshift`](../fn/ifftshift.html) | Undoes `fftshift` for odd and even lengths alike: element 0 goes to index `ceil(n/2)` | [Signal processing](signal-processing.md) |
 | [`im`](../fn/im.html) | Imaginary component of a `Complex`/`CVec`/`CMat` (`0` elementwise when `x` is real) | [Core maths](core-math.md) |
 | [`imadjust`](../fn/imadjust.html) | MATLAB-style contrast stretch, applied identically and independently to each of R/G/B | [Images](images.md) |
 | [`imag`](../fn/imag.html) | Imaginary component of a `Complex`/`CVec`/`CMat` (`0` elementwise when `x` is real) | [Core maths](core-math.md) |
+| [`image_folder_dataset`](../fn/image_folder_dataset.html) | A dataset over a folder with one sub-folder of PNG/JPEG/BMP/TIFF images per class; each image is decoded and resized when its batch is needed | [Statistics & ML](statistics-ml.md) |
 | [`image_from_matrix`](../fn/image_from_matrix.html) | Builds a grayscale `Image` directly from `matrix`, a 2-D `Mat` of numbers; each value is rounded and clamped to 0–255 and written to R=G=B for that pixel (matrix rows become image rows,.. | [Images](images.md) |
 | [`image_new`](../fn/image_new.html) | Creates a blank solid-color canvas | [Images](images.md) |
 | [`imagesc`](../fn/imagesc.html) | False-color raster display of the plain numeric matrix (no pixel buffer produced) — pushes a dense `Heatmap` onto the current plot panel, reusing the same renderer as `heatmap`, just.. | [Images](images.md) |
@@ -719,6 +724,7 @@ program, and a misspelled call suggests the nearest match.
 | [`load_model`](../fn/load_model.html) | Reads a model previously written by `save_model` back from the HDF5 file at the string `path` | [Statistics & ML](statistics-ml.md) |
 | [`load_sim`](../fn/load_sim.html) | Reads a `.qusim` file back into the same dict `save_sim` was given | [File I/O](file-io.md) |
 | [`load_svg`](../fn/load_svg.html) | Reads an SVG file back. Returns a `Record` with fields `width`, `height` (from the `width`/`height` attributes, falling back to the `viewBox` when those are absent or a percentage; absolute.. | [Images](images.md) |
+| [`load_weights`](../fn/load_weights.html) | Returns `net` with the weights from a `save_weights` file; the architecture must match | [Statistics & ML](statistics-ml.md) |
 | [`log`](../fn/log.html) | Natural logarithm, elementwise (`log` is an alias for `ln` — it is not base-10; see `log10` for that) | [Core maths](core-math.md) |
 | [`log10`](../fn/log10.html) | Base-10 / base-2 logarithm, elementwise, same domain behavior as `ln` on a non-positive element | [Core maths](core-math.md) |
 | [`log1p`](../fn/log1p.html) | `ln(1 + x)`, computed so it stays accurate for `x` near zero (`log1p(1e-15)` does not underflow to exactly `0`, unlike naively computing `1.0 + x` first) | [Core maths](core-math.md) |
@@ -854,6 +860,7 @@ program, and a misspelled call suggests the nearest match.
 | [`ncol`](../fn/ncol.html) | Returns a `number`: the column count | [Collections & strings](collections-strings.md) |
 | [`neighbors`](../fn/neighbors.html) | `has_edge(g, a, b)` returns a `bool`; `neighbors(g, name)` returns a `List` of `Str` node ids | [Collections & strings](collections-strings.md) |
 | [`nesterov_sgd`](../fn/nesterov_sgd.html) | Plain stochastic gradient descent (`sgd`) and its look-ahead variant (`nesterov_sgd`, which evaluates the gradient after applying the momentum step rather than before it), given `params` (a.. | [Statistics & ML](statistics-ml.md) |
+| [`net_evaluate`](../fn/net_evaluate.html) | Loss, accuracy (classification losses) and sample count over a dataset or over `X` and `y`, in batches | [Statistics & ML](statistics-ml.md) |
 | [`newton`](../fn/newton.html) | Returns a single number, the root | [Signal processing](signal-processing.md) |
 | [`nmf`](../fn/nmf.html) | Non-negative matrix factorization `X ≈ W H` of an `N`-row, `D`-column non-negative matrix `X`, by Lee & Seung's multiplicative updates on the Frobenius objective (a negative or non-finite.. | [Statistics & ML](statistics-ml.md) |
 | [`nnls`](../fn/nnls.html) | Non-negative least squares by Lawson-Hanson, for when a negative coefficient would be physically meaningless — a concentration, a mass, a relaxation strength | [Core maths](core-math.md) |
@@ -974,6 +981,7 @@ program, and a misspelled call suggests the nearest match.
 | [`pow`](../fn/pow.html) | The operators as named functions, so an operation can be passed where a name is what you can pass | [Core maths](core-math.md) |
 | [`pow2db`](../fn/pow2db.html) | Returns the same shape: `10*log10(x)` | [Signal processing](signal-processing.md) |
 | [`powerset`](../fn/powerset.html) | All `2^n` subsets of `xs` as a `List` of rows: by size (the empty set first), and within a size in input-position order: `powerset([1, 2, 3])` is `([], [1], [2], [3], [1,2], [1,3], [2,3],.. | [Collections & strings](collections-strings.md) |
+| [`ppo`](../fn/ppo.html) | Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least `horizon` steps | [Statistics & ML](statistics-ml.md) |
 | [`pr_curve`](../fn/pr_curve.html) | Precision-recall curve of `score` against 0/1 labels `actual` | [Statistics & ML](statistics-ml.md) |
 | [`precision`](../fn/precision.html) | Classification metrics on a length-`N` vector of true labels `actual` and a length-`N` vector of predicted labels `predicted`, each returning a single number macro-averaged over every class.. | [Statistics & ML](statistics-ml.md) |
 | [`predict`](../fn/predict.html) | Applies a fitted model Record `model` to a new `M`-row (same `D` columns as it was fitted on) matrix or vector `Xnew` | [Statistics & ML](statistics-ml.md) |
@@ -1087,6 +1095,7 @@ program, and a misspelled call suggests the nearest match.
 | [`regex_split`](../fn/regex_split.html) | Returns a `List` of `Str`, split on every match of the pattern | [Collections & strings](collections-strings.md) |
 | [`regionprops`](../fn/regionprops.html) | Takes that result and returns a `List` of one `Record` per blob, in label-id order, each with fields: `label` (integer id), `area` (pixel count), `centroid_x`, `centroid_y` (real.. | [Images](images.md) |
 | [`regions`](../fn/regions.html) | Added in v0.2.4. The signal's regions as a list of records with `start`, `end` and `label`, in start order | [Signal processing](signal-processing.md) |
+| [`reinforce`](../fn/reinforce.html) | The plain policy gradient with a value-network baseline: one update per round, no clipping | [Statistics & ML](statistics-ml.md) |
 | [`relu`](../fn/relu.html) | Elementwise activation applied to a number, vector, or matrix `x` of any shape — `relu` clips negative values to zero, `sigmoid` squashes to `(0, 1)` | [Statistics & ML](statistics-ml.md) |
 | [`rem`](../fn/rem.html) | Remainder with the sign of the dividend (MATLAB `rem`, C `fmod`): `rem(-7, 3)` is `-1`, `rem(7, -3)` is `1` | [Core maths](core-math.md) |
 | [`remez`](../fn/remez.html) | Returns the Parks-McClellan equiripple linear-phase FIR filter as a `Model` (kind `"filter"`, field `b`), like `fir1` | [Signal processing](signal-processing.md) |
@@ -1126,6 +1135,8 @@ program, and a misspelled call suggests the nearest match.
 | [`rise_time`](../fn/rise_time.html) | Returns a single number: the transition time of the first complete rising (resp | [Signal processing](signal-processing.md) |
 | [`rising_edges`](../fn/rising_edges.html) | Returns a vector of the interpolated crossing positions of one polarity only — seconds for a `Signal`, samples otherwise (the same convention `find_pulses`'s `widths` field uses) | [Signal processing](signal-processing.md) |
 | [`rk4`](../fn/rk4.html) | Classical fixed-step Runge-Kutta of order 4 with step `h > 0`; the last step is shortened to land exactly on `tf`, and every step is reported | [Signal processing](signal-processing.md) |
+| [`rl_env`](../fn/rl_env.html) | Builds an environment from your functions `reset()` and `step(state, action)`, with `actions` possible actions | [Statistics & ML](statistics-ml.md) |
+| [`rl_evaluate`](../fn/rl_evaluate.html) | Plays without exploring or learning | [Statistics & ML](statistics-ml.md) |
 | [`rlkk_extrapolate`](../fn/rlkk_extrapolate.html) | Returns a single length-M `CVec`, not a model | [Signal processing](signal-processing.md) |
 | [`rlkk_reconstruct`](../fn/rlkk_reconstruct.html) | Returns a `Model` (kind `"rlkk"`) with fields `z` (a length-N `CVec`, the reconstructed spectrum) and `gamma` (a length-M real vector, the fitted DRT coefficients) | [Signal processing](signal-processing.md) |
 | [`rlkk_validate`](../fn/rlkk_validate.html) | Returns a `Model` (kind `"rlkk_validation"`) with fields `valid` (a boolean, true iff every point's percent residual is under `threshold`), `residuals` (a length-N real vector, percent),.. | [Signal processing](signal-processing.md) |
@@ -1163,6 +1174,7 @@ program, and a misspelled call suggests the nearest match.
 | [`save_model`](../fn/save_model.html) | Writes a fitted `kind="sequential"` model Record `m` (from `sequential`/`compile`/`quick_mlp`/`mlp_classifier`/etc.) to an HDF5 file at the string `path`, weights and all, in a.. | [Statistics & ML](statistics-ml.md) |
 | [`save_sim`](../fn/save_sim.html) | Writes the data of an interactive simulation (the dict `sim_data(s)` of the `sim` module, see [Interactive simulations](sim.md)) to `path` as a `.qusim` file: a versioned JSON.. | [File I/O](file-io.md) |
 | [`save_svg`](../fn/save_svg.html) | Writes a standalone SVG document with an XML declaration, the SVG namespace, and both `width`/`height` and a matching `viewBox` — a `viewBox` alone renders at the container's size rather.. | [Images](images.md) |
+| [`save_weights`](../fn/save_weights.html) | Writes the weights of a `sequential` model to a compact binary file, replacing it only once the new one is complete | [Statistics & ML](statistics-ml.md) |
 | [`savefig`](../fn/savefig.html) | Exports the current figure to `path` (string, a filesystem path); format is chosen by the file extension | [Plotting](plotting.md) |
 | [`savgol`](../fn/savgol.html) | Savitzky-Golay: fits a degree-`order` polynomial over each `window`-wide neighbourhood and keeps its centre value, preserving peak height/width that a moving average would flatten | [Noise](noise.md) |
 | [`sawtooth`](../fn/sawtooth.html) | Each generates one period-repeating waveform: `freq` (number, Hz), `fs` (number, sample rate in Hz), `n` (integer, sample count) are all scalars, in that order | [Plotting](plotting.md) |

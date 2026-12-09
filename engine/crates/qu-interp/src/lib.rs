@@ -36,6 +36,8 @@ pub mod dsp_info;
 pub mod ml_eval;
 mod nn;
 mod nn_bridge;
+mod nn_data;
+mod nn_rl;
 pub mod pdf_font;
 /// Signatures and one-line descriptions for the builtins, joined from the
 /// stdlib chapters at build time by `tools/gen_builtin_docs.qu`. This is
@@ -212,6 +214,7 @@ mod name_hints;
 mod algo_ops;
 mod suffix;
 mod logic_ops;
+mod unit_ops;
 mod num_ops;
 mod numerics4_ops;
 mod sig_ops;
@@ -3005,30 +3008,6 @@ fn flatten_labels(args: &[Value]) -> Vec<String> {
 ///
 /// One place, so a message and a printed value cannot disagree about what
 /// a quantity is called.
-/// Builtins that hand back a value in the SAME unit they were given
-/// (§ units on containers, 2026-09-09).
-///
-/// The policy is PERMISSIVE by default and tightened by this table, which
-/// is Ahmed's call: strip the tag, run the builtin on plain numbers, and
-/// give the tag back only where that is unambiguously right. So nothing
-/// that works today stops working, and the guarantee grows one row at a
-/// time instead of arriving all at once on top of code that was ported
-/// without it.
-///
-/// The test is "would a physicist write the same unit on the answer?".
-/// `mean` of volts is volts. `sqrt` of volts is not volts (it is
-/// volts^1/2, which this has no way to say) so it is absent and its
-/// result comes back plain. `sin` of volts is meaningless and belongs in
-/// a REFUSES list, once there is one -- deliberately not started here,
-/// because refusing is the half that can break a working program.
-const UNIT_PRESERVING: &[&str] = &[
-    // Reductions and selections: pick or average elements, so the unit of
-    // an element is the unit of the answer.
-    "sum", "mean", "median", "min", "max", "first", "last", "abs",
-    "cumsum", "sort", "reverse", "take", "drop", "std", "ste", "rms",
-    "percentile", "quantile", "iqr", "range",
-];
-
 /// How a unit tag prints: `V`, `Ohm`, `degC`.
 ///
 /// One place, so a message and a printed value cannot disagree about what
@@ -3051,27 +3030,6 @@ const UNIT_REFUSING: &[&str] = &[
     "jsonify", "xmlify", "csvify", "write_csv", "write_report",
     "report", "h1", "h2", "h3", "p", "flush", "span", "element_at",
 ];
-
-/// Builtins that COMPARE rather than compute, so the tag has to still be on
-/// the value when they run (§ units in search, 2026-09-10).
-///
-/// The chokepoint below strips a `Quantity` before dispatch, which is what
-/// lets ~700 builtins keep working unchanged on plain numbers. For anything
-/// that computes on magnitudes that is exactly right. For anything that
-/// COMPARES it is exactly wrong, because stripping the container's tag
-/// erases the FAMILY -- and the family is the only thing that makes the
-/// comparison mean anything. Watched, not reasoned about --
-/// `contains([5000 V], 5 km)` answered TRUE before this list existed.
-///
-/// The container arrived as `Vec[5000]` and the needle as `Unit(5000, m)`,
-/// so `unit_binop` read a bare 5000 as metres and answered yes. 5000 volts
-/// is not 5 kilometres.
-///
-/// Note which way that error runs. A search that misses something present
-/// gets investigated -- the person knows what they put in the list. A
-/// search that FINDS something absent gets used. So this is the surface
-/// where being wrong is least affordable, and the tag stays on.
-const UNIT_TAG_AWARE: &[&str] = &["contains", "indexof", "index_of", "find", "write_data"];
 
 /// What each bare command verb does, for `help` (§ help for commands,
 /// 2026-09-09).
@@ -6339,6 +6297,7 @@ fn is_operator_overload_candidate(v: &Value) -> bool {
             // than paying the `binop_or_user_method` indirection for no
             // behavioral difference.
             | Value::Unit(..)
+            | Value::Quantity(..)
     )
 }
 
@@ -8864,7 +8823,11 @@ impl Interp {
                     // `ref`-aliased names are excluded: they mutate a slot
                     // directly and never go through `var_set`, so taking
                     // the value out would strand the alias.
-                    if !self.is_ref_aliased(name) {
+                    // A unit error must leave `name` as it was, so values
+                    // with units are not taken out of their slot first.
+                    let tagged = matches!(v, Value::Unit(..) | Value::Quantity(..))
+                        || matches!(self.var_get(name), Some(Value::Unit(..) | Value::Quantity(..)));
+                    if !tagged && !self.is_ref_aliased(name) {
                         if let Some(cur) = self.var_take(name) {
                             let out = self.binop_into(op, cur, v)?;
                             self.var_set(name, out)?;
@@ -10629,29 +10592,45 @@ impl Interp {
         let mut any_complex = false;
         let mut any_block = false;
         let mut any_nonnumeric = false;
+        let mut raw: Vec<Vec<Value>> = Vec::with_capacity(rows.len());
         for row in rows {
+            raw.push(row.iter().map(|cell| self.eval(cell)).collect::<R<_>>()?);
+        }
+        // A literal with a string or a record in it is a list, and a list
+        // keeps every element as it is, unit and all.
+        let numeric = raw.iter().flatten().all(|v| match v {
+            Value::Unit(..) => true,
+            Value::Quantity(inner, _) => matrix_literal_cell_is_numeric(inner),
+            other => matrix_literal_cell_is_numeric(other),
+        });
+        let tagged = raw.iter().flatten().any(|v| matches!(v, Value::Quantity(..)));
+        for row in raw {
             let mut r = Vec::with_capacity(row.len());
-            for cell in row {
-                let mut v = self.eval(cell)?;
-                // Untagged cells are allowed alongside tagged ones and
-                // take the literal's unit -- `[1 V, 2]` is two volts, the
-                // same permissiveness `1 V + 1` already has. Two DIFFERENT
-                // families is the `1 A + 1 V` error, applied to a literal:
-                // there is no honest single tag for it.
-                if let Value::Unit(n, tag) = &v {
-                    match &*literal_tag {
-                        None => *literal_tag = Some(tag.clone()),
-                        Some(seen) if seen != tag => {
-                            return e(format!(
-                                "this literal mixes {} and {} — a vector has one unit, \
-                                 so there is no single thing it could measure",
-                                unit_tag_name(seen),
-                                unit_tag_name(tag)
-                            ))
+            for mut v in row {
+                // Plain numbers are allowed beside tagged cells and take the
+                // literal's unit (`[1 V, 2]`). A plain ARRAY beside them is
+                // not: those numbers came from somewhere else. Two
+                // dimensions is the `1 A + 1 V` error.
+                if numeric {
+                    if matches!(v, Value::Quantity(..) | Value::Unit(..)) {
+                        let (mut plain, tag) = unit_ops::split(v);
+                        let tag = tag.expect("matched a tagged value");
+                        match &*literal_tag {
+                            None => *literal_tag = Some(tag),
+                            Some(seen) if *seen != tag => {
+                                return e(format!(
+                                    "this literal mixes {} and {} — a vector has one unit, \
+                                     so there is no single thing it could measure",
+                                    unit_tag_name(seen),
+                                    unit_tag_name(&tag)
+                                ))
+                            }
+                            Some(seen) => plain = self.convert_between(plain, tag, *seen)?,
                         }
-                        Some(_) => {}
+                        v = plain;
+                    } else if tagged && matches!(&v, Value::Vec(x) if !x.is_empty()) {
+                        return e("this literal joins an array with a unit and an array without one -- give both the same unit");
                     }
-                    v = Value::Num(*n);
                 }
                 any_complex |= v.is_complexish();
                 any_block |= matches!(v, Value::Vec(_) | Value::Mat(_) | Value::Mask(_));
@@ -10966,6 +10945,14 @@ impl Interp {
     fn eval_field(&mut self, v: Value, name: &str) -> R<Value> {
         // method-call sugar `x.f` is handled in eval_call; a bare field on a
         // vector supports a few readable accessors.
+        if let Value::Quantity(inner, tag) = v {
+            let out = self.eval_field((*inner).clone(), name)?;
+            return match name {
+                "len" | "length" | "size" | "shape" | "rows" | "cols" | "numel" => Ok(out),
+                "T" | "H" | "first" | "last" | "real" | "imag" => Ok(unit_ops::wrap(out, tag)),
+                _ => e(format!("`.{name}` is not defined for an array in {}", unit_tag_name(&tag))),
+            };
+        }
         match (&v, name) {
             (Value::Artist(a), _) => return artist_get(&self.figure, *a, name),
             (Value::Vec(_), "len") | (Value::Vec(_), "length") => {
@@ -11122,6 +11109,7 @@ impl Interp {
     /// imaginary part to negate).
     fn transpose_value(&mut self, v: Value, conjugate: bool) -> R<Value> {
         match v {
+            Value::Quantity(inner, tag) => Ok(unit_ops::wrap(self.transpose_value(*inner, conjugate)?, tag)),
             // transposing a 1-D vector gives it an explicit orientation:
             // `[1,2,3].T` / `[1,2,3]'` is the column vector (K,1).
             Value::Vec(xs) => Ok(Value::Mat(Arc::new(Matrix::from_column(&xs)))),
@@ -11910,6 +11898,7 @@ impl Interp {
             return e(format!("index {p} out of bounds (len {len})"));
         }
         let value = self.eval(rhs)?;
+        unit_ops::refuse_unit_into_plain(name, &value)?;
         let count = |n: usize| -> R<()> {
             if n == positions.len() {
                 Ok(())
@@ -11977,6 +11966,7 @@ impl Interp {
         match self.var_get(name) {
             Some(Value::Vec(_)) | Some(Value::Signal(_, _, _)) => {}
             Some(Value::Mask(_)) => return self.exec_mask_index_assign(name, indices, op, rhs),
+            Some(Value::Quantity(..)) => return self.exec_quantity_index_assign(name, indices, op, rhs),
             // `Value::Mat`/`Value::CVec` follow the identical pattern in
             // their own functions — no value is cloned/passed down here.
             Some(Value::Mat(_)) => return self.exec_matrix_index_assign(name, indices, op, rhs, typed),
@@ -12051,6 +12041,7 @@ impl Interp {
             Some(v) => v,
             None => self.eval(rhs)?,
         };
+        unit_ops::refuse_unit_into_plain(name, &rhs_v)?;
         let rhs_v = demask(rhs_v);
         let rhs_v = match typed {
             Some((s, true)) if op.is_empty() => suffix::convert(Some(name), rhs_v, s)?,
@@ -12239,6 +12230,7 @@ impl Interp {
 
         // build the replacement values (scalar broadcasts; vector must match)
         let rhs_v = self.eval(rhs)?;
+        unit_ops::refuse_unit_into_plain(name, &rhs_v)?;
         let repl_base: Vec<Complex64> = match &rhs_v {
             Value::CVec(v) => {
                 if v.len() != positions.len() {
@@ -12363,6 +12355,7 @@ impl Interp {
         };
 
         let rhs_v = self.eval(rhs)?;
+        unit_ops::refuse_unit_into_plain(name, &rhs_v)?;
         // A real right-hand side promotes, so `E[0, :] = ones(m)` works on
         // a complex matrix the way it reads.
         let repl_base: Vec<Complex64> = match &rhs_v {
@@ -12526,6 +12519,7 @@ impl Interp {
                 if let (Sel::Scalar(r), Sel::Scalar(c), true) = (&rsel, &csel, op.is_empty()) {
                     let (r, c) = (*r, *c);
                     let rhs_v = self.eval(rhs)?;
+                    unit_ops::refuse_unit_into_plain(name, &rhs_v)?;
                     if let Value::Num(s) = rhs_v {
                         let s = match typed {
                             Some((t, convert)) => suffix::element(name, s, t, convert)?,
@@ -12566,6 +12560,7 @@ impl Interp {
             Some(v) => v,
             None => self.eval(rhs)?,
         };
+        unit_ops::refuse_unit_into_plain(name, &rhs_v)?;
         let rhs_v = demask(rhs_v);
         let rhs_v = match typed {
             Some((s, true)) if op.is_empty() => suffix::convert(Some(name), rhs_v, s)?,
@@ -12738,6 +12733,15 @@ impl Interp {
 
     fn eval_index(&mut self, value: &Expr, indices: &[Idx]) -> R<Value> {
         let v = self.eval(value)?;
+        match v {
+            // The element, slice or mask selection of a unit array is in
+            // the same unit.
+            Value::Quantity(inner, tag) => Ok(unit_ops::wrap(self.index_value(*inner, indices)?, tag)),
+            other => self.index_value(other, indices),
+        }
+    }
+
+    fn index_value(&mut self, v: Value, indices: &[Idx]) -> R<Value> {
         match v {
             Value::Mask(m) => {
                 if indices.len() != 1 {
@@ -13415,6 +13419,7 @@ impl Interp {
             Value::Signal(xs, _, _) => Ok(ForIterable::Nums(xs.to_vec())),
             Value::List(items) => Ok(ForIterable::Values(items.to_vec())),
             Value::Mask(m) => Ok(ForIterable::Values(m.into_iter().map(Value::Bool).collect())),
+            v @ Value::Quantity(..) => Ok(ForIterable::Values(collection_elems(&v)?)),
             // `for row in table` walks the rows as records (feedback item 14: a
             // JSON array of objects parses to a Table, which could not be looped).
             Value::Table(t) => Ok(ForIterable::Values((0..t.nrows()).map(|r| table_row_record(t.row_values(r))).collect())),
@@ -13437,6 +13442,8 @@ impl Interp {
                 // isn't meaningful, same reason `*`/`/` aren't in
                 // `unit_binop`).
                 Value::Unit(n, tag @ UnitTag::Dim(..)) => Ok(Value::Unit(-n, tag)),
+                Value::Quantity(inner, tag @ UnitTag::Dim(..)) => Ok(unit_ops::wrap(self.unop("-", *inner)?, tag)),
+                Value::Quantity(_, UnitTag::Temp(_)) => e("a temperature cannot be negated"),
                 Value::Signal(xs, fs, m) => Ok(negate_signal(&xs, fs, &m)),
                 other => map1(other, |x| -x),
             },
@@ -13622,7 +13629,37 @@ impl Interp {
         // checks doesn't matter, but it must run before the plain numeric
         // `match op` at the bottom, which doesn't know about `Value::Unit`
         // at all.
+        let array = |v: &Value| {
+            matches!(v, Value::Vec(_) | Value::Mat(_) | Value::Mask(_) | Value::Complex(_) | Value::CVec(_) | Value::CMat(_))
+        };
+        if matches!(a, Value::Quantity(..)) || matches!(b, Value::Quantity(..))
+            || (matches!(a, Value::Unit(..)) && array(&b))
+            || (matches!(b, Value::Unit(..)) && array(&a))
+        {
+            // `x == none` stays a plain question.
+            if !matches!(a, Value::Nothing) && !matches!(b, Value::Nothing) {
+                return self.array_unit_binop(op, a, b);
+            }
+            return compare(op, a, b);
+        }
         if matches!(a, Value::Unit(..)) || matches!(b, Value::Unit(..)) {
+            // After `in`, a number is no longer in SI (`5 V in mV` holds
+            // 5000), so mixed spellings are brought to SI first.
+            let additive = matches!(op, "+" | "-" | "==" | "!=" | "<" | ">" | "<=" | ">=");
+            let (a, b) = match (a, b) {
+                (Value::Unit(x, tx), Value::Unit(y, ty))
+                    if !(additive && unit_tag_name(&tx) == unit_tag_name(&ty)) =>
+                {
+                    let (x, tx) = self.to_si(Value::Num(x), tx);
+                    let (y, ty) = self.to_si(Value::Num(y), ty);
+                    (unit_ops::wrap(x, tx), unit_ops::wrap(y, ty))
+                }
+                (Value::Num(n), Value::Unit(y, ty)) if op == "/" => {
+                    let (y, ty) = self.to_si(Value::Num(y), ty);
+                    (Value::Num(n), unit_ops::wrap(y, ty))
+                }
+                other => other,
+            };
             return unit_binop(op, a, b);
         }
         // A DENSITY spectrum (`welch`/`periodogram`/`psd`) is a real,
@@ -18424,7 +18461,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // the class was. See `AXIS_HONOURING` below for the guard that
             // makes the next omission loud instead of plausible.
             f if axis.is_some() && AXIS_HONOURING.contains(&f) => {
-                if let Some(Value::Mat(m)) = args.first() {
+                if let Some((m, unit)) = args.first().and_then(unit_ops::matrix_and_unit) {
                     // `quantile`/`argquantile` take a second positional
                     // argument (`q`) that `sum`/`std`/... do not have --
                     // passed through unchanged, so reduce_axis reduces
@@ -18442,13 +18479,16 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     // path.
                     let keys: Vec<String> = style.iter().map(|(k, _)| k.clone()).collect();
                     let kw = StyleFrame::push();
-                    let out = reduce_axis(f, m, axis.unwrap(), args.get(1), &style);
+                    let out = reduce_axis(f, &m, axis.unwrap(), args.get(1), &style);
                     let read = kw.keys_read();
                     drop(kw);
                     if out.is_ok() && !keys.is_empty() {
                         reject_unread_kwargs(f, &keys, &read)?;
                     }
-                    return out;
+                    return match unit {
+                        Some(tag) => self.reduction_unit(f, out?, tag),
+                        None => out,
+                    };
                 }
                 // NOT a matrix, so `reduce_axis` -- which is where "axis
                 // must be 0 or 1" is checked -- is never reached. Before
@@ -18517,7 +18557,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // `axis=`/`dim=` call site in the repo -- 40 in `.qu` files, all
             // `sum` or `mean`, plus `flip`/`argmax`/`argmin` in tests -- is
             // already honoured, so nothing that works today starts erroring.
-            f if axis.is_some() && !matches!(args.first(), Some(Value::Mat(_))) => {
+            f if axis.is_some() && args.first().and_then(unit_ops::matrix_and_unit).is_none() => {
                 self.call_builtin_unwrapping_units(f, args, seed, style)
             }
             f if axis.is_some() => e(format!(
@@ -18723,6 +18763,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "xlsx::save_as",
             "xlsx::to_pdf",
             "write_csv",
+            "save_weights",
             "write_npy",
             "write_npz",
             "touch",
@@ -18984,7 +19025,82 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         }
     }
 
+    /// A frequency a signal generator cannot do without. A plain number is
+    /// in Hz; a value with another unit is an error.
+    fn gen_frequency(
+        &self,
+        args: &[Value],
+        idx: usize,
+        style: &[(String, Value)],
+        key: &str,
+        func: &str,
+        usage: &str,
+    ) -> R<f64> {
+        let Some(v) = style_entry(style, key).map(|(_, v)| v).or_else(|| arg_get(args, idx)) else {
+            return e(format!("{func}: missing `{key}` -- write {usage}"));
+        };
+        match v {
+            Value::Unit(n, tag @ UnitTag::Dim(d, _)) if Some(*d) == dim_for_name("Hz") => Ok(n * self.si_factor(tag)),
+            Value::Unit(_, tag) => e(format!("{func}: `{key}` is a frequency, found a value in {}", unit_tag_name(tag))),
+            other => other
+                .as_num()
+                .map_err(|_| EvalError { msg: format!("{func}: {key} must be a number, found {}", other.type_name()) }),
+        }
+    }
+
+    /// How many samples: `n`, or `duration=` (a time; a plain number is
+    /// seconds) rounded to the nearest sample. One of the two, not both.
+    fn gen_samples(
+        &self,
+        args: &[Value],
+        idx: usize,
+        style: &[(String, Value)],
+        fs: f64,
+        func: &str,
+        usage: &str,
+    ) -> R<usize> {
+        let n = style_entry(style, "n").map(|(_, v)| v).or_else(|| arg_get(args, idx));
+        let duration = style_entry(style, "duration").map(|(_, v)| v);
+        match (n, duration) {
+            (Some(_), Some(_)) => e(format!("{func}: give `n` or `duration=`, not both")),
+            (None, None) => e(format!("{func}: missing the length (`n` or `duration=`) -- write {usage}")),
+            (Some(v), None) => {
+                let count = v
+                    .as_num()
+                    .map_err(|_| EvalError { msg: format!("{func}: n must be a number, found {}", v.type_name()) })?;
+                sample_count(count, Some(v), func)
+            }
+            (None, Some(d)) => {
+                let seconds = match d {
+                    Value::Unit(t, tag @ UnitTag::Dim(dim, _)) if Some(*dim) == dim_for_name("s") => t * self.si_factor(tag),
+                    Value::Unit(_, tag) => {
+                        return e(format!("{func}: `duration` is a time, found a value in {}", unit_tag_name(tag)))
+                    }
+                    other => other.as_num().map_err(|_| EvalError {
+                        msg: format!("{func}: duration must be a time, found {}", other.type_name()),
+                    })?,
+                };
+                let count = (seconds * fs).round();
+                if !(count >= 1.0 && count.is_finite()) {
+                    return e(format!("{func}: duration={} s at fs={} Hz is no samples", fmt_num(seconds), fmt_num(fs)));
+                }
+                Ok(count as usize)
+            }
+        }
+    }
+
     fn eval_in_unit(&self, v: Value, unit: &str) -> R<Value> {
+        if let Value::Quantity(inner, tag) = v {
+            return self.array_in_unit(*inner, tag, unit);
+        }
+        // A value already converted once is no longer in SI.
+        let v = match v {
+            Value::Unit(n, tag @ UnitTag::Dim(..)) => {
+                let (x, t) = self.to_si(Value::Num(n), tag);
+                unit_ops::wrap(x, t)
+            }
+            other => other,
+        };
         match unit {
             // Affine temperatures are not part of the `Dim` exponent-vector
             // system (never will be — see `Value::Unit`'s doc comment) and
@@ -19117,19 +19233,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         Ok(Some(format!("{ns}::{f}")))
     }
 
-    /// Run a builtin with unit tags taken off, and put one back if the
-    /// builtin is in `UNIT_PRESERVING`.
+    /// Run a builtin that may have been handed values with units.
     ///
-    /// THE CHOKEPOINT. All ~700 builtins keep working unchanged on plain
-    /// numbers because a `Quantity` is unwrapped before dispatch and never
-    /// reaches them -- which is what makes one wrapper variant affordable
-    /// against 283 catch-all match arms, and why this is not seven tagged
-    /// container variants.
-    ///
-    /// The tag is taken from the FIRST tagged argument. Every builtin in
-    /// the list above is a reduction or a selection over one collection,
-    /// so there is only ever one; a builtin taking two tagged arguments of
-    /// different units would need a rule of its own and is not in the list.
+    /// THE CHOKEPOINT. The ~700 builtins work on plain numbers; `unit_ops`
+    /// decides what unit the answer has and refuses where there is none.
     fn call_builtin_unwrapping_units(
         &mut self,
         f: &str,
@@ -19137,52 +19244,19 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         seed: Option<u64>,
         style: Vec<(String, Value)>,
     ) -> R<Value> {
-        // Refused BEFORE stripping: see `UNIT_REFUSING`. Stripping first
-        // hands the serializer plain numbers and loses the unit to a file,
-        // which is the one loss that outlives the expression.
-        if args.iter().any(|a| matches!(a, Value::Quantity(_, _))) && UNIT_REFUSING.contains(&f) {
-            if let Some(Value::Quantity(_, tag)) =
-                args.iter().find(|a| matches!(a, Value::Quantity(_, _)))
-            {
+        if !args.iter().any(|a| matches!(a, Value::Quantity(..) | Value::Unit(..))) {
+            return self.call_builtin(f, args, seed, style);
+        }
+        // Writers with nowhere to put a unit refuse it (see `UNIT_REFUSING`).
+        if UNIT_REFUSING.contains(&f) {
+            if let Some(Value::Quantity(_, tag)) = args.iter().find(|a| matches!(a, Value::Quantity(..))) {
                 return e(format!(
                     "{f}: this value is in {} and there is no way to write that down yet -- the unit would be lost silently. Strip it first if that is what you want",
                     unit_tag_name(tag)
                 ));
             }
         }
-        // Comparison builtins are handed their arguments UNSTRIPPED: see
-        // `UNIT_TAG_AWARE` for why erasing the family before a comparison
-        // turns a wrong `false` into a wrong `true`. `collection_elems`
-        // knows how to take a tagged container apart into tagged elements.
-        if UNIT_TAG_AWARE.contains(&f) {
-            return self.call_builtin(f, args, seed, style);
-        }
-        let mut tag = None;
-        let args: Vec<Value> = args
-            .into_iter()
-            .map(|a| match a {
-                Value::Quantity(inner, t) => {
-                    if tag.is_none() {
-                        tag = Some(t);
-                    }
-                    *inner
-                }
-                other => other,
-            })
-            .collect();
-        let out = self.call_builtin(f, args, seed, style)?;
-        match tag {
-            Some(t) if UNIT_PRESERVING.contains(&f) => {
-                // Never double-wrap: a builtin that already returned a
-                // tagged value knows better than this table does.
-                if matches!(out, Value::Quantity(_, _) | Value::Unit(_, _)) {
-                    Ok(out)
-                } else {
-                    Ok(Value::Quantity(Box::new(out), t))
-                }
-            }
-            _ => Ok(out),
-        }
+        self.call_builtin_with_units(f, args, seed, style)
     }
 
     /// Builtins that only reorder, pick or repeat elements: given a mask,
@@ -21160,6 +21234,7 @@ self.eval_grad(loss, wrt)
                     ("out_dim".to_string(), Value::Num(out_dim as f64)),
                     ("activation".to_string(), Value::Str(activation.into())),
                     ("alpha".to_string(), Value::Num(alpha)),
+                    ("per_step".to_string(), Value::Bool(matches!(style_entry(&style, "per_step"), Some((_, Value::Bool(true)))))),
                 ]));
                 match chain {
                     Some(mut layers) => {
@@ -21174,6 +21249,9 @@ self.eval_grad(loss, wrt)
             // spec `sequential_forward` turns into a `dropout(...)` call
             // during training and a no-op passthrough during `predict`.
             n if nn_bridge::NAMES.contains(&n) => nn_bridge::builtin(self, n, arg_all(&args), &style, seed),
+            n if nn_bridge::IO_NAMES.contains(&n) => nn_bridge::io_builtin(self, n, arg_all(&args), &style),
+            n if nn_data::NAMES.contains(&n) => nn_data::builtin(n, arg_all(&args), &style, &mut self.rng),
+            n if nn_rl::NAMES.contains(&n) => nn_rl::builtin(self, n, arg_all(&args), &style, seed),
             "dropout_layer" => {
                 let rate = if arg_all(&args).is_empty() {
                     style_num(&style, "rate").unwrap_or(0.5)
@@ -29187,6 +29265,12 @@ self.eval_grad(loss, wrt)
                 // This is the "run the learned policy" half of verifying RL
                 // actually worked, alongside `.rewards` improving over
                 // training.
+                if nn_rl::is_agent(&m.kind) {
+                    let state = arg_get(&args, 1).ok_or_else(|| EvalError {
+                        msg: "predict(agent, state) needs a state as the second argument".into(),
+                    })?.clone();
+                    return nn_rl::predict(self, &m, &state);
+                }
                 if m.kind == "q_learning" || m.kind == "sarsa" {
                     let state = arg_get(&args, 1).ok_or_else(|| EvalError {
                         msg: "predict(policy, state) needs a state index as the second argument".into(),
@@ -37544,9 +37628,10 @@ self.eval_grad(loss, wrt)
             // arguably should — this generator family is where `Fs`
             // metadata earns its keep).
             "sine" => {
-                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "sine")?;
-                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "sine")?;
-                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "sine")? as usize;
+                let usage = "sine(freq, fs, n) or sine(freq, fs, duration=20 ms)";
+                let freq = self.gen_frequency(&args, 0, &style, "freq", "sine", usage)?;
+                let fs = self.gen_frequency(&args, 1, &style, "fs", "sine", usage)?;
+                let n = self.gen_samples(&args, 2, &style, fs, "sine", usage)?;
                 let amplitude = style_num(&style, "amplitude").unwrap_or(1.0);
                 // the shared kernel is cosine-based; shift by -pi/2 so
                 // `sine` actually means sin(2*pi*f*t + phase), not cos.
@@ -37555,7 +37640,12 @@ self.eval_grad(loss, wrt)
                     .map_err(|se| EvalError { msg: se.to_string() })?;
                 let ys = numeric::signal::synthesize_cpu(&plan, &[phase])
                     .map_err(|se| EvalError { msg: se.to_string() })?;
-                Ok(Value::Signal(ys.into(), fs, SigMeta::none()))
+                let out = Value::Signal(ys.into(), fs, SigMeta::none());
+                // `amplitude=1 V` makes a signal in volts.
+                Ok(match style_entry(&style, "amplitude") {
+                    Some((_, Value::Unit(_, tag))) => unit_ops::with_sample_unit(out, unit_tag_name(tag)),
+                    _ => out,
+                })
             }
             // `multisine(freqs, amps, fs, n, [phases=])` — sum of cosines
             // at the given frequencies/amplitudes, wiring up
@@ -37572,14 +37662,15 @@ self.eval_grad(loss, wrt)
                     match style_entry(&style, key) {
                         Some((_, v)) => to_vec(v),
                         None => to_vec(arg_get(&args, idx).ok_or_else(|| EvalError {
-                            msg: "multisine(freqs, amps, fs, n) needs 4 arguments".into(),
+                            msg: format!("multisine: missing `{key}` -- write multisine(freqs, amps, fs, n) or multisine(freqs, amps, fs, duration=1 s)"),
                         })?),
                     }
                 };
                 let freqs = vector(0, "freqs")?;
                 let amps = vector(1, "amps")?;
-                let fs = positional_or_named_num(&args, 2, &style, "fs", 1.0, "multisine")?;
-                let n = positional_or_named_num(&args, 3, &style, "n", 1.0, "multisine")? as usize;
+                let usage = "multisine(freqs, amps, fs, n) or multisine(freqs, amps, fs, duration=1 s)";
+                let fs = self.gen_frequency(&args, 2, &style, "fs", "multisine", usage)?;
+                let n = self.gen_samples(&args, 3, &style, fs, "multisine", usage)?;
                 let plan = numeric::signal::MultisinePlan::new(fs, n, freqs, amps)
                     .map_err(|se| EvalError { msg: se.to_string() })?;
                 let phases = match style_vec(&style, "phases") {
@@ -37599,10 +37690,11 @@ self.eval_grad(loss, wrt)
             // frequency-then-numerically-integrate approximation, which
             // would accumulate phase error over a long sweep).
             "chirp" | "sweep" => {
-                let f0 = positional_or_named_num(&args, 0, &style, "f0", 0.0, "chirp")?;
-                let f1 = positional_or_named_num(&args, 1, &style, "f1", 1.0, "chirp")?;
-                let fs = positional_or_named_num(&args, 2, &style, "fs", 1.0, "chirp")?;
-                let n = positional_or_named_num(&args, 3, &style, "n", 1.0, "chirp")? as usize;
+                let usage = "chirp(f0, f1, fs, n) or chirp(f0, f1, fs, duration=1 s)";
+                let f0 = self.gen_frequency(&args, 0, &style, "f0", f, usage)?;
+                let f1 = self.gen_frequency(&args, 1, &style, "f1", f, usage)?;
+                let fs = self.gen_frequency(&args, 2, &style, "fs", f, usage)?;
+                let n = self.gen_samples(&args, 3, &style, fs, f, usage)?;
                 let logarithmic = matches!(
                     style_str(&style, "method").as_deref(),
                     Some("logarithmic") | Some("log") | Some("exponential")
@@ -37616,7 +37708,11 @@ self.eval_grad(loss, wrt)
             // doesn't change what this sequence *is*; wrap it in
             // `signal(impulse(n), fs)` if you need one.
             "impulse" => {
-                let n = positional_or_named_num(&args, 0, &style, "n", 1.0, "impulse")? as usize;
+                if style_entry(&style, "n").is_none() && args.is_empty() {
+                    return e("impulse: missing `n` -- write impulse(n), for example impulse(100)");
+                }
+                let n = positional_or_named_num(&args, 0, &style, "n", f64::NAN, "impulse")?;
+                let n = sample_count(n, args.first().or_else(|| style_entry(&style, "n").map(|(_, v)| v)), "impulse")?;
                 let index = style_num_checked(&style, "index", 0.0, "impulse")? as usize;
                 let amplitude = style_num_checked(&style, "amplitude", 1.0, "impulse")?;
                 if n == 0 {
@@ -37633,9 +37729,10 @@ self.eval_grad(loss, wrt)
             // pulse train ("binary pulses"), `duty` (default 0.5) the
             // fraction of each period spent at `+1`.
             "square" => {
-                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "square")?;
-                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "square")?;
-                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "square")? as usize;
+                let usage = "square(freq, fs, n) or square(freq, fs, duration=20 ms)";
+                let freq = self.gen_frequency(&args, 0, &style, "freq", "square", usage)?;
+                let fs = self.gen_frequency(&args, 1, &style, "fs", "square", usage)?;
+                let n = self.gen_samples(&args, 2, &style, fs, "square", usage)?;
                 let duty = style_num_checked(&style, "duty", 0.5, "square")?;
                 if !(0.0..=1.0).contains(&duty) {
                     return e("square: duty must be between 0 and 1");
@@ -37666,10 +37763,12 @@ self.eval_grad(loss, wrt)
                     Value::Signal(_, fs, _) => Some(*fs),
                     _ => None,
                 };
-                let carrier_freq =
-                    positional_or_named_num(&args, 1, &style, "carrier_freq", 1.0, "pwm")?;
-                let fs =
-                    positional_or_named_num(&args, 2, &style, "fs", own_fs.unwrap_or(1.0), "pwm")?;
+                let usage = "pwm(modulator, carrier_freq, fs), or pwm(signal, carrier_freq) for a signal modulator";
+                let carrier_freq = self.gen_frequency(&args, 1, &style, "carrier_freq", "pwm", usage)?;
+                let fs = match own_fs {
+                    Some(own) if style_entry(&style, "fs").is_none() && args.get(2).is_none() => own,
+                    _ => self.gen_frequency(&args, 2, &style, "fs", "pwm", usage)?,
+                };
                 let triangle = !matches!(style_str(&style, "carrier").as_deref(), Some("sawtooth") | Some("saw"));
                 let ys = pwm_wave(&modulator, carrier_freq, fs, triangle)?;
                 let meta = match source {
@@ -37687,9 +37786,10 @@ self.eval_grad(loss, wrt)
             // codebase already exposes separately as its own `triangle`
             // builtin rather than as a `sawtooth(..., width=)` kwarg).
             "sawtooth" => {
-                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "sawtooth")?;
-                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "sawtooth")?;
-                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "sawtooth")? as usize;
+                let usage = "sawtooth(freq, fs, n) or sawtooth(freq, fs, duration=20 ms)";
+                let freq = self.gen_frequency(&args, 0, &style, "freq", "sawtooth", usage)?;
+                let fs = self.gen_frequency(&args, 1, &style, "fs", "sawtooth", usage)?;
+                let n = self.gen_samples(&args, 2, &style, fs, "sawtooth", usage)?;
                 if freq <= 0.0 || fs <= 0.0 {
                     return e("sawtooth: freq and fs must be positive");
                 }
@@ -37708,9 +37808,10 @@ self.eval_grad(loss, wrt)
             // the second half. Unlike `sawtooth`, there's no discontinuous
             // jump anywhere in the waveform.
             "triangle" => {
-                let freq = positional_or_named_num(&args, 0, &style, "freq", 1.0, "triangle")?;
-                let fs = positional_or_named_num(&args, 1, &style, "fs", 1.0, "triangle")?;
-                let n = positional_or_named_num(&args, 2, &style, "n", 1.0, "triangle")? as usize;
+                let usage = "triangle(freq, fs, n) or triangle(freq, fs, duration=20 ms)";
+                let freq = self.gen_frequency(&args, 0, &style, "freq", "triangle", usage)?;
+                let fs = self.gen_frequency(&args, 1, &style, "fs", "triangle", usage)?;
+                let n = self.gen_samples(&args, 2, &style, fs, "triangle", usage)?;
                 if freq <= 0.0 || fs <= 0.0 {
                     return e("triangle: freq and fs must be positive");
                 }
@@ -44571,6 +44672,9 @@ self.eval_grad(loss, wrt)
             // (see this section's own doc comment above).
             "reset" => {
                 let m = as_model(arg0(&args)?)?;
+                if m.kind == "rl_env" {
+                    return nn_rl::Env::new(arg0(&args)?, "reset")?.reset(self);
+                }
                 if m.kind != "gridworld_env" {
                     return e(format!("reset: no reset operation defined for `{}` models", m.kind));
                 }
@@ -44585,18 +44689,27 @@ self.eval_grad(loss, wrt)
             // methods.
             "step" => {
                 let m = as_model(arg0(&args)?)?;
-                if m.kind != "gridworld_env" {
+                if m.kind != "gridworld_env" && m.kind != "rl_env" {
                     return e(format!("step: no step operation defined for `{}` models", m.kind));
                 }
                 let state = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "step(env, state, action) needs 3 arguments".into(),
-                })?.as_index().map_err(|msg| EvalError { msg })?;
+                })?.clone();
                 let action = arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: "step(env, state, action) needs 3 arguments".into(),
                 })?.as_num().map_err(|msg| EvalError { msg })? as i64;
-                let (next_state, reward, done) = gridworld_transition(&m, state, action)?;
+                let (next_state, reward, done) = if m.kind == "rl_env" {
+                    if action < 0 {
+                        return e(format!("step: action must be 0 or more, got {action}"));
+                    }
+                    nn_rl::Env::new(arg0(&args)?, "step")?.step(self, &state, action as usize)?
+                } else {
+                    let at = state.as_index().map_err(|msg| EvalError { msg })?;
+                    let (next, reward, done) = gridworld_transition(&m, at, action)?;
+                    (Value::Num(next as f64), reward, done)
+                };
                 Ok(Value::Record(Arc::new(vec![
-                    ("next_state".to_string(), Value::Num(next_state as f64)),
+                    ("next_state".to_string(), next_state),
                     ("reward".to_string(), Value::Num(reward)),
                     ("done".to_string(), Value::Bool(done)),
                 ])))
@@ -44619,9 +44732,10 @@ self.eval_grad(loss, wrt)
             // crashing").
             "q_learning" | "sarsa" => {
                 let m = as_model(arg0(&args)?)?;
-                if m.kind != "gridworld_env" {
-                    return e(format!("{f}: needs a gridworld_env, found a `{}` model", m.kind));
+                if m.kind != "gridworld_env" && !(m.kind == "rl_env" && m.field("n_states").is_some()) {
+                    return e(format!("{f}: needs a gridworld_env, or an rl_env built with states=, found a `{}` model", m.kind));
                 }
+                let env = nn_rl::Env::new(arg0(&args)?, f)?;
                 let episodes = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: format!("{f}(env, episodes) needs an episode count as the second argument"),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
@@ -44631,21 +44745,26 @@ self.eval_grad(loss, wrt)
                 let alpha = style_num(&style, "alpha").unwrap_or(0.1);
                 let gamma = style_num(&style, "gamma").unwrap_or(0.9);
                 let epsilon = style_num(&style, "epsilon").unwrap_or(0.1);
-                let n = m.field("n").expect("gridworld_env always has n").as_num().unwrap() as usize;
-                let n_states = n * n;
-                let n_actions = 4usize;
+                let n_states = m.field("n_states").and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
+                let n_actions = env.actions;
                 let max_steps = style_num(&style, "max_steps").unwrap_or((4 * n_states) as f64) as usize;
-                let start = m.field("start").expect("gridworld_env always has start").as_num().unwrap() as usize;
                 let mut rng = Rng::new(seed.unwrap_or(0));
+                let index = |v: &Value| -> R<usize> {
+                    match v.as_index() {
+                        Ok(s) if s < n_states => Ok(s),
+                        _ => e(format!("{f}: states must be whole numbers 0..{}", n_states - 1)),
+                    }
+                };
                 let mut q = Matrix::zeros(n_states, n_actions);
                 let mut rewards = Vec::with_capacity(episodes);
                 let on_policy = f == "sarsa";
                 for _ in 0..episodes {
-                    let mut state = start;
+                    let mut state = index(&env.reset(self)?)?;
                     let mut action = epsilon_greedy_action(&q, state, epsilon, &mut rng);
                     let mut total_reward = 0.0;
                     for _ in 0..max_steps {
-                        let (next_state, reward, done) = gridworld_transition(&m, state, action as i64)?;
+                        let (next, reward, done) = env.step(self, &Value::Num(state as f64), action)?;
+                        let next_state = index(&next)?;
                         total_reward += reward;
                         // The action (if any) the trajectory continues with
                         // after this step — computed here, not resampled
@@ -44679,7 +44798,7 @@ self.eval_grad(loss, wrt)
                 let fields = vec![
                     ("q_table".to_string(), Value::Mat(Arc::new(q))),
                     ("rewards".to_string(), Value::Vec(Arc::new(rewards))),
-                    ("n".to_string(), Value::Num(n as f64)),
+                    ("n".to_string(), m.field("n").cloned().unwrap_or(Value::Num(n_states as f64))),
                 ];
                 Ok(Value::Model(Arc::new(ModelHandle::new(f, fields))))
             }
@@ -46082,6 +46201,7 @@ fn collection_elems(v: &Value) -> R<Vec<Value>> {
             .into_iter()
             .map(|el| match el {
                 Value::Num(n) => Value::Unit(n, tag.clone()),
+                Value::Complex(z) => Value::Quantity(Box::new(Value::Complex(z)), tag.clone()),
                 other => other,
             })
             .collect()),
@@ -47354,6 +47474,10 @@ fn rolling_window(args: &[Value], style: &[(String, Value)], default: usize) -> 
 
 fn to_cow(v: &Value) -> R<Cow<'_, [f64]>> {
     match v {
+        Value::Quantity(_, tag) => e(format!(
+            "expected plain numbers, found an array in {unit} -- `x / (1 {unit})` gives the numbers alone",
+            unit = unit_tag_name(tag)
+        )),
         Value::Tensor(t) => to_cow(&t.value),
         Value::Vec(xs) => Ok(Cow::Borrowed(xs.as_slice())),
         Value::Num(n) => Ok(Cow::Owned(vec![*n])),
@@ -48051,6 +48175,20 @@ fn style_num_checked(style: &[(String, Value)], key: &str, default: f64, func: &
 /// silently ignored `drift=0.05` and used `0.0`, ONLY `random_walk(n,
 /// 0.05)` positionally actually worked, contradicting the builtin's own
 /// documented `[drift=0]` signature).
+/// `n` as a sample count: not a quantity, not negative.
+fn sample_count(n: f64, given: Option<&Value>, func: &str) -> R<usize> {
+    if let Some(Value::Unit(_, tag)) = given {
+        return e(format!(
+            "{func}: `n` is a number of samples, found a value in {} -- for a length in time write `duration=`",
+            unit_tag_name(tag)
+        ));
+    }
+    if !(n >= 0.0 && n.is_finite()) {
+        return e(format!("{func}: n must be a number of samples, 0 or more, found {}", fmt_num(n)));
+    }
+    Ok(n as usize)
+}
+
 fn positional_or_named_num(
     args: &[Value],
     idx: usize,
@@ -49153,7 +49291,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "basin_hopping", "batchnorm_layer", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
     "berninv", "bernpdf", "bernrnd", "bernstat", "bessel", "besseli", "besselj", "besselk",
     "bessely", "beta", "betacdf", "betafit", "betainc", "betainv",
-    "betapdf", "betarnd", "betastat", "bin2dec", "binocdf", "binofit", "binoinv", "binomial",
+    "betapdf", "betarnd", "betastat", "bin2dec", "binary_dataset", "binocdf", "binofit", "binoinv", "binomial",
     "binopdf", "binornd", "binostat", "bitand", "bitcmp", "bitor", "bitshift", "bitxor", "blackman",
     "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
     "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
@@ -49170,12 +49308,12 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "crc_check", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
     "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
     "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
-    "daily_profile", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
+    "daily_profile", "dataset_batch", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
     "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "decompress_bytes", "deconv", "dedent", "delay",
     "delta_e", "denoise", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
     "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
-    "dot", "double_buffer", "downsample", "draw_arrow", "draw_circle", "draw_line", "draw_rect",
+    "dot", "double_buffer", "downsample", "dqn", "draw_arrow", "draw_circle", "draw_line", "draw_rect",
     "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "duty_cycle",
     "dwt", "ecdf", "echo", "eda", "edge_detect", "edges", "eig", "elapsed", "elastic_net_model", "elediv", "elemul",
     "elepow", "ellip", "ellipke", "ellipord", "ellipse", "embedding_layer", "emd", "emf", "end_time", "ends_with",
@@ -49208,7 +49346,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "histogram", "hit_miss", "hline", "hmm", "hourly_profile", "hsl", "hstack", "hsv", "html2md",
     "http_get", "huffman_decode", "huffman_encode", "hum", "hurst_exponent", "hygecdf", "hygeinv",
     "hygepdf", "hygernd", "hygestat", "hypot", "ica", "ica_model", "idct", "identity", "idft",
-    "idwt", "ifft", "ifftshift", "im", "imadjust", "imag", "image", "image_from_matrix", "image_new",
+    "idwt", "idx_dataset", "ifft", "ifftshift", "im", "imadjust", "imag", "image", "image_folder_dataset", "image_from_matrix", "image_new",
     "image_regions", "imagesc", "imbothat", "imclose", "imdilate", "imequalize", "imerode",
     "imfilter", "imhist", "imnoise", "imopen", "impedance", "impedance_from_reflection", "impulse",
     "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "indent",
@@ -49227,7 +49365,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "line_range", "line_set", "linearize", "lines", "linked_list", "linprog",
     "linspace", "list_archive", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
-    "load_model", "load_sim", "load_svg", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
+    "load_model", "load_sim", "load_svg", "load_weights", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
     "low_time", "lower", "lqr", "lr_adaptive", "lr_plateau", "lse", "lstm_cell", "lstm_forward",
     "lstm_init", "lstm_layer", "lstsq", "lti_bode", "lti_c2d", "lti_d2c", "lti_dcgain", "lti_feedback",
@@ -49244,7 +49382,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "multithreshold", "mutex", "mutex_add", "mutex_get", "mutex_set", "mutex_update",
     "mutual_info_classif", "mvnpdf", "n_permutations", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
     "nbinfit", "nbininv", "nbinpdf", "nbinrnd", "nbinstat", "nbytes", "nchoosek", "ncol",
-    "neighbors", "nesterov_sgd", "newton", "nmf", "nnls", "nnz", "nor", "norm", "normal",
+    "neighbors", "nesterov_sgd", "net_evaluate", "newton", "nmf", "nnls", "nnz", "nor", "norm", "normal",
     "normalize", "normcdf", "normfit", "norminv", "normpdf", "normrnd", "normstat", "notch", "now",
     "nrow", "null", "numel", "nyquist", "ode23", "ode45", "ode_stiff", "ols_model", "one_hot", "ones",
     "ones_like", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
@@ -49257,7 +49395,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
-    "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "pr_curve",
+    "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "ppo", "pr_curve",
     "preciseTimer", "precision", "predict", "primes", "print", "printf", "printtex", "process",
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
     "process_read_stderr", "process_spawn", "process_wait", "processor", "prod", "profile_end",
@@ -49274,17 +49412,17 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64",
     "read_until", "read_values", "read_version", "real", "rearm", "recall", "rect", "rectangle", "reduce",
     "reflection_coefficient", "regex_count", "regex_find", "regex_find_all", "regex_groups",
-    "regex_match", "regex_replace", "regex_split", "regionprops", "regions", "relu", "rem", "remez",
+    "regex_match", "regex_replace", "regex_split", "regionprops", "regions", "reinforce", "relu", "rem", "remez",
     "remove", "remove_dir", "remove_file", "remove_nan", "remove_noise", "remove_outliers",
     "remove_small_blobs", "rename_file", "repeat_str", "replace", "replace_bytes",
     "replace_outliers", "repmat", "resample_int", "resample_to", "reset", "reshape", "residual_acf",
     "residual_layer", "resistor", "resize", "resnet", "restart", "restore", "restore_version", "return_loss", "reverse", "reverse_bytes",
     "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "rise_time",
-    "rising_edges", "rk4", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
+    "rising_edges", "rk4", "rl_env", "rl_evaluate", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
     "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
     "rolling_rms", "rolling_std", "roots", "rot90", "round", "row_mean", "row_sum", "rows", "rtrim",
     "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
-    "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "savefig", "savgol", "sawtooth",
+    "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "save_weights", "savefig", "savgol", "sawtooth",
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
     "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
@@ -59107,9 +59245,19 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     let x_val = args.get(1).ok_or_else(|| EvalError {
         msg: "fit(net, X, Y) needs a model, X, and Y".into(),
     })?.clone();
-    let y_val = args.get(2).ok_or_else(|| EvalError {
-        msg: "fit(net, X, Y) needs a model, X, and Y".into(),
-    })?.clone();
+    // `fit(net, dataset)` reads samples from files batch by batch; otherwise
+    // X and Y are in memory.
+    let source = match &x_val {
+        Value::Model(m) if m.kind == "dataset" => Some(nn_data::open(m)?),
+        _ => None,
+    };
+    let y_val = match &source {
+        Some(_) if args.len() > 2 => return e("fit: a dataset carries its own labels; do not pass Y"),
+        Some(_) => Value::Nothing,
+        None => args.get(2).ok_or_else(|| EvalError {
+            msg: "fit(net, X, Y) needs a model, X, and Y".into(),
+        })?.clone(),
+    };
     let epochs = style_num(style, "epochs").unwrap_or(100.0) as usize;
     if epochs == 0 {
         return e("fit: epochs must be at least 1");
@@ -59163,6 +59311,9 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     }
     if backend != "native" && backend != "pytorch" {
         return e(format!("fit: backend must be \"native\" or \"pytorch\", got \"{backend}\""));
+    }
+    if source.is_some() && backend == "pytorch" {
+        return e("fit: datasets train on the native backend only");
     }
     if backend == "pytorch" {
         return sequential_fit_pytorch(interp, spec, &x_val, &y_val, epochs, &loss_kind, style);
@@ -59326,8 +59477,12 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // Minibatching / gradient clipping (see `fit`'s book entry): one optimizer
     // step per batch, `global_step` is Adam-family bias correction's `t`
     // (with no `batch_size=` that is the epoch number, exactly as before).
-    let n_rows = match &x_val { Value::Mat(m) => m.rows(), _ => 0 };
-    let batch_size = style_num(style, "batch_size");
+    let n_rows = match (&source, &x_val) {
+        (Some(s), _) => s.len(),
+        (None, Value::Mat(m)) => m.rows(),
+        _ => 0,
+    };
+    let batch_size = style_num(style, "batch_size").or_else(|| source.is_some().then_some(32.0));
     let shuffle_given = style_entry(style, "shuffle").is_some();
     let shuffle = match style_entry(style, "shuffle") {
         Some((_, Value::Bool(b))) => *b,
@@ -59358,7 +59513,42 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         }
         None => n_rows.max(1),
     };
-    let minibatched = batch_size.is_some() && (bs < n_rows || shuffle);
+    let minibatched = source.is_some() || (batch_size.is_some() && (bs < n_rows || shuffle));
+    // Long runs: validation data, progress lines, early stopping, checkpoints
+    // and a learning-rate schedule.
+    let validation = style_entry(style, "validation").map(|(_, v)| v.clone());
+    let verbose = matches!(style_entry(style, "verbose"), Some((_, Value::Bool(true))));
+    let patience = match style_num(style, "patience") {
+        Some(p) if p >= 1.0 && p.fract() == 0.0 => Some(p as usize),
+        Some(_) => return e("fit: patience must be a positive number of epochs"),
+        None => None,
+    };
+    let checkpoint = style_str(style, "checkpoint");
+    let schedule = style_str(style, "schedule").unwrap_or_else(|| "constant".to_string());
+    if schedule != "constant" && schedule != "cosine" {
+        return e(format!("fit: schedule must be \"constant\" or \"cosine\", got \"{schedule}\""));
+    }
+    let warmup = style_num(style, "warmup").unwrap_or(0.0).max(0.0);
+    let scheduled = schedule == "cosine" || warmup > 0.0;
+    if scheduled && controller.is_some() {
+        return e("fit: schedule/warmup cannot be combined with lr_adaptive/lr_plateau");
+    }
+    let base_lr = lr;
+    let total_steps = (epochs * if minibatched { (n_rows + bs - 1) / bs.max(1) } else { 1 }) as f64;
+    let (mut val_loss_history, mut val_accuracy_history) = (Vec::new(), Vec::new());
+    let mut best = f64::INFINITY;
+    let mut best_params: Option<Vec<Value>> = None;
+    let mut stale = 0usize;
+    let snapshot = |params: &[Value]| -> ModelHandle {
+        let mut fields = vec![
+            ("layers".to_string(), Value::List(layers.clone())),
+            ("params".to_string(), Value::List(Arc::new(params.to_vec()))),
+        ];
+        if let Some(shape) = spec.field("input_shape") {
+            fields.push(("input_shape".to_string(), shape.clone()));
+        }
+        ModelHandle::new("sequential", fields)
+    };
     let native = match spec.field("input_shape") {
         Some(shape) => {
             if matches!(controller, Some(LrController::Adaptive { .. })) {
@@ -59369,7 +59559,8 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         None => None,
     };
     let mut global_step: i32 = 0;
-    for _ep in 0..epochs {
+    for ep in 0..epochs {
+        let started = std::time::Instant::now();
         let order: Vec<usize> = if minibatched {
             let mut o: Vec<usize> = (0..n_rows).collect();
             if shuffle {
@@ -59388,11 +59579,29 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         for bi in 0..n_batches {
             let (xb, yb) = if minibatched {
                 let idx = &order[bi * bs..((bi + 1) * bs).min(n_rows)];
-                (seq_take_rows(&x_val, idx)?, seq_take_rows(&y_val, idx)?)
+                match &source {
+                    Some(src) => {
+                        let (xb, yb) = src.batch(idx, Some(&mut interp.rng))?;
+                        let yb = if loss_kind == "cross_entropy" { sequential_labels_to_one_hot(spec, &xb, yb)? } else { yb };
+                        (xb, yb)
+                    }
+                    None => (seq_take_rows(&x_val, idx)?, seq_take_rows(&y_val, idx)?),
+                }
             } else {
                 (x_val.clone(), y_val.clone())
             };
             global_step += 1;
+            if scheduled {
+                let step = global_step as f64;
+                lr = if step <= warmup {
+                    base_lr * step / warmup
+                } else if schedule == "cosine" {
+                    let progress = ((step - warmup) / (total_steps - warmup).max(1.0)).min(1.0);
+                    base_lr * 0.5 * (1.0 + (std::f64::consts::PI * progress).cos())
+                } else {
+                    base_lr
+                };
+            }
             let mut leaves: Vec<(usize, &'static str, Value)> = Vec::new();
             let mut norm_stats = Vec::new();
             let (loss_num, grads) = if let Some(native) = &native {
@@ -59554,14 +59763,60 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             lr_history.truncate(lr_start);
             lr_history.push(last);
         }
+        let train_loss = loss_history.last().copied().unwrap_or(f64::NAN);
+        let mut monitored = train_loss;
+        let mut report = format!("epoch {}/{epochs}  loss {train_loss:.4}", ep + 1);
+        if let Some(data) = &validation {
+            let s = nn_bridge::score(interp, &snapshot(&current_params), data, None, &loss_kind, huber_delta)?;
+            monitored = s.loss;
+            val_loss_history.push(s.loss);
+            report.push_str(&format!("  val_loss {:.4}", s.loss));
+            if let Some(a) = s.accuracy {
+                val_accuracy_history.push(a);
+                report.push_str(&format!("  val_accuracy {a:.4}"));
+            }
+        }
+        if verbose {
+            report.push_str(&format!("  ({:.1} s)\n", started.elapsed().as_secs_f64()));
+            interp.out.push_str(&report);
+            if let Some(cb) = interp.on_print.as_mut() {
+                cb(&report);
+            }
+            interp.drain_out(false);
+        }
+        let improved = monitored < best;
+        if improved {
+            best = monitored;
+            stale = 0;
+            if patience.is_some() {
+                best_params = Some(current_params.clone());
+            }
+        } else {
+            stale += 1;
+        }
+        // The checkpoint always holds the best weights seen so far.
+        if let (Some(path), true) = (&checkpoint, improved) {
+            let model = Value::Model(Arc::new(snapshot(&current_params)));
+            interp.call_builtin("save_weights", vec![model, Value::Str(path.clone().into())], None, Vec::new())?;
+        }
+        if patience.is_some_and(|p| stale >= p) {
+            break;
+        }
     }
-    let new_fields = vec![
+    // With early stopping the returned model is the best one, not the last.
+    if let Some(best_params) = best_params {
+        current_params = best_params;
+    }
+    let mut new_fields = vec![
         ("layers".to_string(), Value::List(layers)),
         ("params".to_string(), Value::List(Arc::new(current_params))),
         ("loss_history".to_string(), Value::Vec(Arc::new(loss_history))),
         ("lr_history".to_string(), Value::Vec(Arc::new(lr_history))),
     ];
-    let mut new_fields = new_fields;
+    if validation.is_some() {
+        new_fields.push(("val_loss_history".to_string(), Value::Vec(Arc::new(val_loss_history))));
+        new_fields.push(("val_accuracy_history".to_string(), Value::Vec(Arc::new(val_accuracy_history))));
+    }
     if let Some(shape) = spec.field("input_shape") {
         new_fields.push(("input_shape".to_string(), shape.clone()));
     }
@@ -64805,8 +65060,13 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
                              See docs/design/physical-units.md §8."
                         ),
                     })?;
-                    let sp = name_for_dim(d);
-                    Ok(Value::Unit(x * y, UnitTag::Dim(d, sp)))
+                    // `Hz * s` is a plain number, like `V / V` below.
+                    if d.is_dimensionless() {
+                        Ok(Value::Num(x * y))
+                    } else {
+                        let sp = name_for_dim(d);
+                        Ok(Value::Unit(x * y, UnitTag::Dim(d, sp)))
+                    }
                 }
                 "/" | "./" => {
                     let d = dx.div(dy).ok_or_else(|| EvalError {
@@ -73079,12 +73339,10 @@ out = both.x");
     }
 
     #[test]
-    fn square_omitted_arguments_still_use_documented_defaults() {
-        // Legitimate omission (nothing supplied at that position at all)
-        // must behave exactly as before: freq/fs/n all default to 1.0 (n
-        // truncated to usize 1), duty defaults to 0.5.
-        let it = run("x = square()");
-        assert_eq!(vec_of(&it, "x"), vec![1.0]);
+    fn square_missing_arguments_are_an_error() {
+        // v0.4.31: freq/fs/n used to default to 1.
+        let err = Interp::new().run("x = square()").unwrap_err();
+        assert!(err.msg.contains("missing `freq`"), "got: {}", err.msg);
     }
 
     #[test]
@@ -73104,11 +73362,9 @@ out = both.x");
     }
 
     #[test]
-    fn impulse_omitted_arguments_still_use_documented_defaults() {
-        // n omitted -> defaults to 1.0 -> a single-sample impulse; index/
-        // amplitude omitted -> index 0, amplitude 1.0 (unchanged defaults).
-        let it = run("x = impulse()");
-        assert_eq!(vec_of(&it, "x"), vec![1.0]);
+    fn impulse_without_n_is_an_error() {
+        let err = Interp::new().run("x = impulse()").unwrap_err();
+        assert!(err.msg.contains("missing `n`"), "got: {}", err.msg);
     }
 
     #[test]
@@ -73121,11 +73377,9 @@ out = both.x");
     }
 
     #[test]
-    fn pwm_omitted_carrier_freq_and_fs_still_use_documented_defaults() {
-        // Omitting carrier_freq/fs entirely must still default both to 1.0,
-        // exactly as before this audit.
-        let it = run("x = pwm([0.9, 0.9, 0.9])\ny = pwm([0.9, 0.9, 0.9], 1.0, 1.0)");
-        assert_eq!(vec_of(&it, "x"), vec_of(&it, "y"));
+    fn pwm_missing_carrier_freq_is_an_error() {
+        let err = Interp::new().run("x = pwm([0.9, 0.9, 0.9])").unwrap_err();
+        assert!(err.msg.contains("missing `carrier_freq`"), "got: {}", err.msg);
     }
 
     // ---- sawtooth/triangle waveform generators (2026-09-01) ----
@@ -93733,6 +93987,128 @@ net.fit(reshape([1.0, 2.0], 2, 1), [1.0, 2.0], epochs=1, {bad})"
         assert!(err.msg.contains("token ids"), "got: {}", err.msg);
     }
 
+    /// A scratch folder with a tiny IDX pair and a tiny record file: 24
+    /// 4x4 "images", class 0 bright on the left, class 1 bright on top.
+    fn tiny_dataset_dir(tag: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("qu-nn-data-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mut images, mut labels, mut records) = (vec![0, 0, 8, 3], vec![0, 0, 8, 1], Vec::new());
+        for v in [24u32, 4, 4] {
+            images.extend(v.to_be_bytes());
+        }
+        labels.extend(24u32.to_be_bytes());
+        for i in 0..24usize {
+            let class = (i % 2) as u8;
+            let px: Vec<u8> = (0..16).map(|k| if (class == 0 && k % 4 < 2) || (class == 1 && k < 8) { 200 + (i % 5) as u8 } else { 10 }).collect();
+            images.extend(&px);
+            labels.push(class);
+            records.push(if class == 0 { 3 } else { 5 });
+            records.extend(&px);
+        }
+        std::fs::write(dir.join("images"), images).unwrap();
+        std::fs::write(dir.join("labels"), labels).unwrap();
+        std::fs::write(dir.join("records.bin"), records).unwrap();
+        dir.to_string_lossy().replace('\\', "/")
+    }
+
+    #[test]
+    fn datasets_decode_batches_and_train_with_validation_and_checkpoints() {
+        let dir = tiny_dataset_dir("fit");
+        let it = run(&format!(
+            "a = idx_dataset(\"{dir}/images\", \"{dir}/labels\")\n\
+             b = binary_dataset(\"{dir}/records.bin\", (1, 4, 4), classes=(3, 5))\n\
+             n_a = a.length\n n_b = b.length\n\
+             s = dataset_batch(b, 0, 2)\n\
+             px = s.X[0, 0]\n second = s.y[1]\n\
+             few = binary_dataset(\"{dir}/records.bin\", (1, 4, 4), classes=(3, 5), limit=6)\n\
+             n_few = few.length\n both = sum(dataset_batch(few, 0, 6).y)\n\
+             mk(s) := sequential((conv_layer(3), maxpool_layer(2), dense_layer(2)), input=(1, 4, 4), seed=s)\n\
+             net = mk(1).fit(b, epochs=15, batch_size=6, loss=\"cross_entropy\", optimizer=adam(lr=0.03), validation=a, checkpoint=\"{dir}/best.quw\")\n\
+             acc = net.val_accuracy_history[14]\n\
+             ev = net_evaluate(net, a)\n eacc = ev.accuracy\n\
+             back = load_weights(mk(9), \"{dir}/best.quw\")\n\
+             lacc = net_evaluate(back, a).accuracy\n\
+             stop = mk(1).fit(b, epochs=50, patience=2, lr=0.0)\n"
+        ).replace("patience=2, lr=0.0)", "patience=2, lr=1e-30, loss=\"cross_entropy\", validation=a)\n n_stop = length(stop.loss_history)"));
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert_eq!((n("n_a"), n("n_b"), n("n_few")), (24.0, 24.0, 6.0));
+        assert!((n("px") - 200.0 / 255.0).abs() < 1e-12, "pixels are scaled by 1/255, got {}", n("px"));
+        assert_eq!(n("second"), 1.0, "CIFAR-style class 5 is renumbered to 1");
+        assert!(n("both") > 0.0 && n("both") < 6.0, "limit= keeps both classes");
+        assert_eq!((n("acc"), n("eacc"), n("lacc")), (1.0, 1.0, 1.0));
+        assert!(n("n_stop") <= 4.0, "patience stops a model that cannot improve, ran {}", n("n_stop"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn per_step_outputs_learn_the_next_token_and_bad_datasets_are_refused() {
+        // Next token of 0 1 2 0 1 2 ...
+        let it = run(
+            "X = [0,1,2,0; 1,2,0,1; 2,0,1,2]\n\
+             Y = [1,2,0,1; 2,0,1,2; 0,1,2,0]\n\
+             net = sequential((embedding_layer(3, 8), dense_layer(3, per_step=true)), input=4, seed=1)\n\
+             net = net.fit(X, Y, epochs=60, loss=\"cross_entropy\", optimizer=adam(lr=0.1), schedule=\"cosine\", warmup=3)\n\
+             acc = net_evaluate(net, X, Y).accuracy\n\
+             last_lr = net.lr_history[59]",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert_eq!(n("acc"), 1.0);
+        assert!(n("last_lr") < 1e-3, "cosine schedule ends near zero, got {}", n("last_lr"));
+        let err = run_err("idx_dataset(\"no-such-images\", \"no-such-labels\")");
+        assert!(err.msg.contains("no-such-images"), "got: {}", err.msg);
+    }
+
+    /// A corridor of six cells: action 1 steps right, 0 steps left; reaching
+    /// the right end pays 1, every other step costs 0.05 (best return 0.8).
+    const CORRIDOR: &str = "function enter()\n return 0\n end function\n\
+        function walk(s, a)\n\
+            n = max(0, s + 2 * a - 1)\n\
+            if n >= 5\n return (n, 1.0, true)\n end if\n\
+            return (n, -0.05, false)\n\
+        end function\n\
+        function see(s)\n return [s / 5, 1 - s / 5]\n end function\n\
+        env = rl_env(enter, walk, actions=2, states=6, observe=see)\n";
+
+    #[test]
+    fn agents_learn_a_user_written_environment() {
+        let it = run(&format!(
+            "{CORRIDOR}\
+             left(s) := 0\n\
+             bad = rl_evaluate(env, left, 3, max_steps=20).mean\n\
+             a = dqn(env, 60, seed=1, max_steps=40, warmup=64, lr=0.005, hidden=16)\n\
+             b = ppo(env, 120, seed=1, max_steps=40, horizon=128, lr=0.01, hidden=16)\n\
+             c = reinforce(env, 200, seed=1, max_steps=40, horizon=128, lr=0.03, hidden=16)\n\
+             t = q_learning(env, 200, seed=1)\n\
+             q_dqn = rl_evaluate(env, a, 3, max_steps=40).mean\n\
+             q_ppo = rl_evaluate(env, b, 3, max_steps=40).mean\n\
+             q_rf = rl_evaluate(env, c, 3, max_steps=40).mean\n\
+             q_tab = rl_evaluate(env, t, 3, max_steps=40).mean\n\
+             first = a.predict(0)\n\
+             again = dqn(env, 60, seed=1, max_steps=40, warmup=64, lr=0.005, hidden=16)\n\
+             same = sum(abs(again.rewards - a.rewards))\n\
+             r = env.step(env.reset(), 1)\n\
+             moved = r.next_state\n"
+        ));
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!((n("bad") + 1.0).abs() < 1e-9, "walking left earns -0.05 for 20 steps, got {}", n("bad"));
+        for k in ["q_dqn", "q_ppo", "q_rf", "q_tab"] {
+            assert!((n(k) - 0.8).abs() < 1e-9, "{k} did not learn to walk right: {}", n(k));
+        }
+        assert_eq!((n("first"), n("same"), n("moved")), (1.0, 0.0, 1.0));
+    }
+
+    #[test]
+    fn bad_environments_and_networks_are_refused() {
+        let err = run_err(&format!("{CORRIDOR}net = sequential((dense_layer(3),), input=2)\n a = dqn(env, 5, net=net)"));
+        assert!(err.msg.contains("3 outputs but needs 2"), "got: {}", err.msg);
+        let err = run_err("enter() := 0\n walk(s, a) := s\n a = ppo(rl_env(enter, walk, actions=2), 2)");
+        assert!(err.msg.contains("(next_state, reward, done)"), "got: {}", err.msg);
+        let err = run_err(&format!("{CORRIDOR}a = ppo(env, 2, gamma=2)"));
+        assert!(err.msg.contains("gamma"), "got: {}", err.msg);
+        let err = run_err("enter() := 0\n walk(s, a) := (s, 0, false)\n a = q_learning(rl_env(enter, walk, actions=2), 2)");
+        assert!(err.msg.contains("states="), "got: {}", err.msg);
+    }
+
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----
 
     #[test]
@@ -97005,26 +97381,16 @@ a = map(names, upper)"#);
         );
     }
 
-    /// The permissive default, which is what keeps existing programs
-    /// running: strip the tag, run the builtin on plain numbers, give the
-    /// tag back only where the table says it is unambiguously right.
+    /// A builtin keeps the unit where it is right and refuses where there
+    /// is none to give (v0.4.31; it used to hand back bare numbers).
     #[test]
-    fn a_builtin_keeps_the_unit_only_when_the_table_says_so() {
-        let it = run(
-            "Z = [1 ohm, 2 ohm, 3 ohm]\n\
-             a = mean(Z)\nb = sum(Z)\nc = max(Z)\nd = sqrt(Z)",
-        );
+    fn a_builtin_keeps_the_unit_or_refuses() {
+        let it = run("Z = [1 ohm, 2 ohm, 3 ohm]\na = mean(Z)\nb = sum(Z)\nc = max(Z)");
         assert_eq!(display_value(it.get("a").unwrap()), "2 Ohm", "mean of ohms is ohms");
         assert_eq!(display_value(it.get("b").unwrap()), "6 Ohm");
         assert_eq!(display_value(it.get("c").unwrap()), "3 Ohm");
-        // Not in UNIT_PRESERVING: the square root of an ohm is not an ohm,
-        // and this has no way to say what it is, so it comes back plain
-        // rather than wrongly labelled.
-        assert!(
-            !display_value(it.get("d").unwrap()).contains("Ohm"),
-            "got {}",
-            display_value(it.get("d").unwrap())
-        );
+        let err = run_err("Z = [1 ohm, 2 ohm]\nd = sqrt(Z)");
+        assert!(err.msg.contains("could not keep the unit"), "got: {}", err.msg);
     }
 
     /// An untagged literal must produce byte-identical results to before.

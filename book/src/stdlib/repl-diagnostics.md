@@ -247,6 +247,38 @@ by `3 dB` evaluating to plain `3`.
 | `p` | Bare SI prefix, no base unit (×1e-12) |
 | `a` | Bare SI prefix, no base unit (×1e-18) |
 
+### Arrays with units
+
+Added in v0.4.31. A literal of quantities is one array with one unit.
+
+```qu
+v = [1 V, 2 V, 500 mV]
+print(v)                 # [1, 2, 0.5] V
+print(v[1])              # 2 V
+v[0] = 1500 mV
+print(v)                 # [1.5, 2, 0.5] V
+print(v * (2 A))         # [3, 4, 1] W
+print(v > 1 V)           # [T, T, F]
+print(mean(v / (1 V)))   # plain numbers: divide by the unit
+```
+
+- Indexing, slices, masks, `for`, `+ - * /`, comparisons, `in`, `[a, b]`,
+  `append`, `save`, `write_data` (`.csv`, `.json`, `.bin`) keep the unit.
+- `sum`, `mean`, `median`, `min`, `max`, `abs`, `sort`, `diff`, `std`,
+  `round` and similar selections and averages keep it. `var` squares it.
+- `length`, `shape`, `argmax`, `argsort`, `sign`, `isnan` and plots read
+  the numbers.
+- A different dimension, or a plain number where a quantity is needed
+  (`v + 1`, `v > 1`, `v[0] = 5`), is an error. So is putting a quantity
+  into a plain array: start it with `zeros(n) * 1 V`.
+- A function that cannot give a correct unit (`sin`, `sqrt`, `fft`, ...)
+  is an error. Divide by the unit first if you want the numbers alone; for
+  temperatures subtract `0 degC`.
+- A literal may mix quantities and bare numbers: `[1 V, 2]` is two volts.
+- A **single** quantity passed to a function such as `sqrt` is still read
+  as its number, as before. A range or `linspace` built from quantities
+  gives plain numbers.
+
 ### User-defined units
 
 `unit <name> = <expr>` declares a named scale factor, for a physical unit

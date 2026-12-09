@@ -84,6 +84,21 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span> V, <span class="n">2</span> V, <span class="n">500</span> mV]
+<span class="f">print</span>(v)                 <span class="c"># [1, 2, 0.5] V</span>
+<span class="f">print</span>(v[<span class="n">1</span>])              <span class="c"># 2 V</span>
+v[<span class="n">0</span>] = <span class="n">1500</span> mV
+<span class="f">print</span>(v)                 <span class="c"># [1.5, 2, 0.5] V</span>
+<span class="f">print</span>(v * (<span class="n">2</span> A))         <span class="c"># [3, 4, 1] W</span>
+<span class="f">print</span>(v &gt; <span class="n">1</span> V)           <span class="c"># [T, T, F]</span>
+<span class="f">print</span>(<span class="f">mean</span>(v / (<span class="n">1</span> V)))   <span class="c"># plain numbers: divide by the unit</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>[1, 2, 0.5] V
+2 V
+[1.5, 2, 0.5] V
+[3, 4, 1] W
+[T, T, F]
+1.333333</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 <div class="example hasout"><pre class="hl"><code>readings = [<span class="n">2.1</span>, <span class="n">2.3</span>, <span class="n">2.2</span>, <span class="n">2.6</span>, <span class="n">2.4</span>]
 <span class="f">print</span>(<span class="s">"{len(readings)} readings, average {mean(readings):.2f}"</span>)
 </code></pre>
@@ -107,11 +122,6 @@
       2     0.508    0.301
       3     0.377    0.219
 0.432333</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
-<div class="example hasout"><pre class="hl"><code>  emg_signal = <span class="f">randn</span>(<span class="n">2048</span>, <span class="a">seed</span> = <span class="n">3</span>)
-  h = <span class="f">spectral_entropy</span>(emg_signal, <span class="n">256</span>, <span class="n">128</span>)
-  <span class="f">print</span>(<span class="s">"mean spectral entropy: {mean(h)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>mean spectral entropy: 0.916231</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -123,7 +133,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

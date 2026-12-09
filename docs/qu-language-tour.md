@@ -1742,9 +1742,8 @@ New output (this fix):
 qu: runtime error: square: freq must be a number, found vector
 ```
 
-Genuinely omitted arguments are unaffected — `square()` with nothing
-supplied still defaults exactly as before; only a *present-but-wrong-type*
-argument is now an error. `impulse` and `pwm` got the identical fix for
+Since v0.4.31 a missing required argument is an error too: `square()` and
+`sine(5, 100)` used to make a one-sample signal. `impulse` and `pwm` got the identical fix for
 their own required numeric arguments (`n`/`index`/`amplitude` and
 `carrier_freq`/`fs` respectively).
 

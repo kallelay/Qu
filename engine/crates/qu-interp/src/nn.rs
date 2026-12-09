@@ -115,6 +115,8 @@ impl Cell {
 #[derive(Debug, Clone)]
 pub(crate) enum Kind {
     Dense { units: usize, act: Act },
+    /// The same dense layer applied to every time step of a sequence.
+    StepDense { units: usize, act: Act },
     Dropout { rate: f64 },
     Conv { filters: usize, k: usize, stride: usize, pad: usize, act: Act },
     /// Depthwise `k x k` then pointwise `1 x 1` (the Xception building block).
@@ -149,7 +151,7 @@ impl Param {
 }
 
 pub(crate) type Params = BTreeMap<&'static str, Param>;
-type Grads = BTreeMap<&'static str, Vec<f64>>;
+pub(crate) type Grads = BTreeMap<&'static str, Vec<f64>>;
 
 /// Names of every trainable parameter and of the batch-norm running statistics.
 pub(crate) const TRAINABLE: &[&str] = &[
@@ -203,6 +205,10 @@ pub(crate) fn build(kinds: &[Kind], input: &[usize]) -> Result<Vec<Layer>, Strin
         let mut skip = Vec::new();
         shape = match *kind {
             Kind::Dense { units, .. } => vec![units],
+            Kind::StepDense { units, .. } => {
+                let (t, _) = sequence(&before, "dense_layer(per_step=true)").map_err(at)?;
+                vec![t, units]
+            }
             Kind::Dropout { .. } | Kind::LayerNorm | Kind::BatchNorm => before.clone(),
             Kind::Conv { filters, k, stride, pad, .. } | Kind::SepConv { filters, k, stride, pad, .. } => {
                 let (_, h, w) = image(&before, "a convolution").map_err(at)?;
@@ -286,6 +292,11 @@ pub(crate) fn init(layer: &Layer, normal: &mut dyn FnMut() -> f64) -> Params {
             p.insert("w", rand(n, units, he(act, n)));
             p.insert("b", Param::zeros(1, units));
         }
+        Kind::StepDense { units, act } => {
+            let f = layer.input[1];
+            p.insert("w", rand(f, units, he(act, f)));
+            p.insert("b", Param::zeros(1, units));
+        }
         Kind::Conv { filters, k, act, .. } => {
             let c = layer.input[0];
             p.insert("w", rand(filters, c * k * k, he(act, c * k * k)));
@@ -358,8 +369,35 @@ pub(crate) fn init(layer: &Layer, normal: &mut dyn FnMut() -> f64) -> Params {
 
 // ---------------------------------------------------------------- kernels
 
+/// A strided matrix operand: `(data, row step, column step)`.
+type View<'a> = (&'a [f64], usize, usize);
+
+/// `c += a @ b` for `a` (m, k), `b` (k, n) and a row-major `c` (m, n), using
+/// the SIMD kernel behind `*` on matrices. A transpose is a swap of steps.
+fn gemm(m: usize, k: usize, n: usize, a: View, b: View, c: &mut [f64]) {
+    if m == 0 || k == 0 || n == 0 {
+        return;
+    }
+    let last = |rows: usize, cols: usize, v: &View| (rows - 1) * v.1 + (cols - 1) * v.2;
+    assert!(last(m, k, &a) < a.0.len() && last(k, n, &b) < b.0.len() && m * n <= c.len(), "gemm: operand too short");
+    // SAFETY: the assertion above bounds every element the kernel can touch,
+    // and `c` is borrowed mutably so it cannot alias `a` or `b`.
+    unsafe {
+        matrixmultiply::dgemm(
+            m, k, n, 1.0,
+            a.0.as_ptr(), a.1 as isize, a.2 as isize,
+            b.0.as_ptr(), b.1 as isize, b.2 as isize,
+            1.0, c.as_mut_ptr(), n as isize, 1,
+        );
+    }
+}
+
 /// `y += x @ w` for `x` (rows, a), `w` (a, b).
 fn mm(x: &[f64], w: &[f64], rows: usize, a: usize, b: usize, y: &mut [f64]) {
+    // A few rows (a single dense sample) are faster in the plain loop.
+    if rows >= 4 {
+        return gemm(rows, a, b, (x, a, 1), (w, b, 1), y);
+    }
     for r in 0..rows {
         let out = &mut y[r * b..(r + 1) * b];
         for i in 0..a {
@@ -375,6 +413,11 @@ fn mm(x: &[f64], w: &[f64], rows: usize, a: usize, b: usize, y: &mut [f64]) {
 
 /// Backward of [`mm`]: adds `dw += x' @ dy` and `dx += dy @ w'`.
 fn mm_back(x: &[f64], w: &[f64], dy: &[f64], rows: usize, a: usize, b: usize, dw: &mut [f64], dx: &mut [f64]) {
+    if rows >= 4 {
+        gemm(a, rows, b, (x, 1, a), (dy, b, 1), dw);
+        gemm(rows, b, a, (dy, b, 1), (w, 1, b), dx);
+        return;
+    }
     for r in 0..rows {
         let d = &dy[r * b..(r + 1) * b];
         for i in 0..a {
@@ -388,6 +431,12 @@ fn mm_back(x: &[f64], w: &[f64], dy: &[f64], rows: usize, a: usize, b: usize, dw
             dx[r * a + i] += acc;
         }
     }
+}
+
+thread_local! {
+    /// Column image and its gradient, reused between samples: a fresh buffer
+    /// of this size per sample costs more than the product it feeds.
+    static COLUMNS: std::cell::RefCell<(Vec<f64>, Vec<f64>)> = Default::default();
 }
 
 struct ConvGeom {
@@ -406,27 +455,176 @@ impl ConvGeom {
         ConvGeom { c: l.input[0], h: l.input[1], w: l.input[2], h2: l.output[1], w2: l.output[2], k, stride, pad }
     }
 
-    /// Calls `f(out_index, kernel_index, in_index)` for every in-bounds tap
-    /// of one input channel / one output position grid.
-    fn taps(&self, mut f: impl FnMut(usize, usize, usize)) {
+    /// Calls `f(out_start, kernel_index, in_start, count)` for every run of
+    /// in-bounds taps along an output row: output `out_start + n` reads input
+    /// `in_start + n * stride`. Whole runs keep the inner loops tight enough
+    /// for the compiler to vectorise.
+    fn runs(&self, mut f: impl FnMut(usize, usize, usize, usize)) {
         for oy in 0..self.h2 {
             for ky in 0..self.k {
                 let iy = (oy * self.stride + ky) as isize - self.pad as isize;
                 if iy < 0 || iy >= self.h as isize {
                     continue;
                 }
-                for ox in 0..self.w2 {
-                    for kx in 0..self.k {
-                        let ix = (ox * self.stride + kx) as isize - self.pad as isize;
-                        if ix < 0 || ix >= self.w as isize {
-                            continue;
-                        }
-                        f(oy * self.w2 + ox, ky * self.k + kx, iy as usize * self.w + ix as usize);
+                for kx in 0..self.k {
+                    let first = self.pad.saturating_sub(kx).div_ceil(self.stride);
+                    let Some(room) = (self.w + self.pad).checked_sub(kx + 1) else { continue };
+                    let end = (room / self.stride + 1).min(self.w2);
+                    if first >= end {
+                        continue;
                     }
+                    let ix = first * self.stride + kx - self.pad;
+                    f(oy * self.w2 + first, ky * self.k + kx, iy as usize * self.w + ix, end - first);
                 }
             }
         }
     }
+
+    /// One column per output pixel holding the `c * k * k` inputs it sees (in
+    /// the order the kernel weights are stored), zero where padding reaches.
+    /// A convolution is then one matrix product with the weights.
+    fn columns(&self, x: &[f64], cols: &mut Vec<f64>) {
+        let (area, kk, plane, s) = (self.h2 * self.w2, self.k * self.k, self.h * self.w, self.stride);
+        cols.clear();
+        cols.resize(self.c * kk * area, 0.0);
+        for c in 0..self.c {
+            let src = &x[c * plane..][..plane];
+            self.runs(|o, tap, i, n| {
+                let out = &mut cols[(c * kk + tap) * area + o..][..n];
+                if s == 1 {
+                    out.copy_from_slice(&src[i..i + n]);
+                } else {
+                    for (a, b) in out.iter_mut().zip(src[i..].iter().step_by(s)) {
+                        *a = *b;
+                    }
+                }
+            });
+        }
+    }
+
+    /// The transpose of [`columns`]: adds a column gradient back onto the image.
+    fn uncolumns(&self, d: &[f64], dx: &mut [f64]) {
+        let (area, kk, plane, s) = (self.h2 * self.w2, self.k * self.k, self.h * self.w, self.stride);
+        for c in 0..self.c {
+            let out = &mut dx[c * plane..][..plane];
+            self.runs(|o, tap, i, n| {
+                let g = &d[(c * kk + tap) * area + o..][..n];
+                if s == 1 {
+                    for (a, b) in out[i..i + n].iter_mut().zip(g) {
+                        *a += b;
+                    }
+                } else {
+                    for (k, b) in g.iter().enumerate() {
+                        out[i + k * s] += b;
+                    }
+                }
+            });
+        }
+    }
+
+    /// `dst += kernel (*) src` for one input channel and one output channel.
+    fn correlate(&self, kernel: &[f64], src: &[f64], dst: &mut [f64]) {
+        let s = self.stride;
+        self.runs(|o, kk, i, n| {
+            let w = kernel[kk];
+            let out = &mut dst[o..o + n];
+            if s == 1 {
+                for (a, b) in out.iter_mut().zip(&src[i..i + n]) {
+                    *a += w * b;
+                }
+            } else {
+                for (a, b) in out.iter_mut().zip(src[i..].iter().step_by(s)) {
+                    *a += w * b;
+                }
+            }
+        });
+    }
+
+    /// Backward of [`correlate`]: `d` is the gradient at the output.
+    fn correlate_back(&self, kernel: &[f64], src: &[f64], d: &[f64], dk: &mut [f64], dsrc: &mut [f64]) {
+        let s = self.stride;
+        self.runs(|o, kk, i, n| {
+            let w = kernel[kk];
+            let d = &d[o..o + n];
+            if s == 1 {
+                dk[kk] += dot(d, &src[i..i + n]);
+                for (a, b) in dsrc[i..i + n].iter_mut().zip(d) {
+                    *a += w * b;
+                }
+            } else {
+                for (k, b) in d.iter().enumerate() {
+                    dk[kk] += b * src[i + k * s];
+                    dsrc[i + k * s] += w * b;
+                }
+            }
+        });
+    }
+
+    /// Every tap one at a time (pooling).
+    fn taps(&self, mut f: impl FnMut(usize, usize)) {
+        self.runs(|o, _, i, n| {
+            for k in 0..n {
+                f(o + k, i + k * self.stride);
+            }
+        });
+    }
+}
+
+/// Dot product in four lanes (a plain float sum is not auto-vectorised).
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    let mut lanes = [0.0; 4];
+    let (a4, b4) = (a.chunks_exact(4), b.chunks_exact(4));
+    let tail: f64 = a4.remainder().iter().zip(b4.remainder()).map(|(x, y)| x * y).sum();
+    for (x, y) in a4.zip(b4) {
+        for k in 0..4 {
+            lanes[k] += x[k] * y[k];
+        }
+    }
+    lanes.iter().sum::<f64>() + tail
+}
+
+/// Sums `f(channel, value index)` per channel over a batch whose samples hold
+/// `ni` values, `block` consecutive ones per channel.
+fn channel_sums(len: usize, ni: usize, block: usize, f: impl Fn(usize, usize) -> f64 + Sync) -> Vec<f64> {
+    // One partial sum per sample, added in order: the same result on any
+    // number of threads.
+    let one = |s: usize| {
+        (0..ni / block)
+            .map(|j| {
+                let from = s * ni + j * block;
+                (from..from + block).map(|i| f(j, i)).sum::<f64>()
+            })
+            .collect::<Vec<_>>()
+    };
+    let parts: Vec<Vec<f64>> = if len > GRAIN {
+        (0..len / ni).into_par_iter().map(one).collect()
+    } else {
+        (0..len / ni).map(one).collect()
+    };
+    let mut sums = vec![0.0; ni / block];
+    for part in parts {
+        sums.iter_mut().zip(part).for_each(|(a, b)| *a += b);
+    }
+    sums
+}
+
+/// A new batch with value `i` of channel `j` given by `f(j, i)`.
+fn per_channel(len: usize, ni: usize, block: usize, f: impl Fn(usize, usize) -> f64 + Sync) -> Vec<f64> {
+    let mut out = vec![0.0; len];
+    let fill = |(s, sample): (usize, &mut [f64])| {
+        for (j, ch) in sample.chunks_mut(block).enumerate() {
+            let from = s * ni + j * block;
+            for (k, o) in ch.iter_mut().enumerate() {
+                *o = f(j, from + k);
+            }
+        }
+    };
+    if len > GRAIN {
+        out.par_chunks_mut(ni).enumerate().for_each(fill);
+    } else {
+        out.chunks_mut(ni).enumerate().for_each(fill);
+    }
+    out
 }
 
 fn layer_norm_fwd(x: &[f64], d: usize, g: &[f64], e: &[f64]) -> (Vec<f64>, Vec<f64>) {
@@ -490,19 +688,22 @@ fn forward_one(l: &Layer, p: &Params, x: &[f64], skip: Option<&[f64]>) -> (Vec<f
             mm(x, &p["w"].v, 1, x.len(), units, &mut z);
             (z.iter().map(|&v| act.f(v)).collect(), vec![z])
         }
+        Kind::StepDense { units, act } => {
+            let (t, f) = (l.input[0], l.input[1]);
+            let mut z: Vec<f64> = (0..t).flat_map(|_| p["b"].v.iter().cloned()).collect();
+            mm(x, &p["w"].v, t, f, units, &mut z);
+            (z.iter().map(|&v| act.f(v)).collect(), vec![z])
+        }
         Kind::Conv { filters, k, stride, pad, act } => {
             let g = ConvGeom::new(l, k, stride, pad);
             let area = g.h2 * g.w2;
             let (w, b) = (&p["w"].v, &p["b"].v);
             let mut z: Vec<f64> = (0..n_out).map(|i| b[i / area]).collect();
-            for f in 0..filters {
-                for c in 0..g.c {
-                    let kern = &w[f * g.c * k * k + c * k * k..][..k * k];
-                    let src = &x[c * g.h * g.w..][..g.h * g.w];
-                    let dst = &mut z[f * area..][..area];
-                    g.taps(|o, kk, i| dst[o] += kern[kk] * src[i]);
-                }
-            }
+            let depth = g.c * k * k;
+            COLUMNS.with_borrow_mut(|(cols, _)| {
+                g.columns(x, cols);
+                gemm(filters, depth, area, (w, depth, 1), (cols, area, 1), &mut z);
+            });
             (z.iter().map(|&v| act.f(v)).collect(), vec![z])
         }
         Kind::SepConv { filters, k, stride, pad, act } => {
@@ -513,19 +714,11 @@ fn forward_one(l: &Layer, p: &Params, x: &[f64], skip: Option<&[f64]>) -> (Vec<f
             for c in 0..g.c {
                 let kern = &w[c * k * k..][..k * k];
                 let src = &x[c * g.h * g.w..][..g.h * g.w];
-                let dst = &mut mid[c * area..][..area];
-                g.taps(|o, kk, i| dst[o] += kern[kk] * src[i]);
+                g.correlate(kern, src, &mut mid[c * area..][..area]);
             }
             let (pw, pb) = (&p["pw"].v, &p["pb"].v);
             let mut z: Vec<f64> = (0..n_out).map(|i| pb[i / area]).collect();
-            for f in 0..filters {
-                for c in 0..g.c {
-                    let wv = pw[f * g.c + c];
-                    for o in 0..area {
-                        z[f * area + o] += wv * mid[c * area + o];
-                    }
-                }
-            }
+            gemm(filters, g.c, area, (pw, g.c, 1), (&mid, area, 1), &mut z);
             (z.iter().map(|&v| act.f(v)).collect(), vec![z, mid])
         }
         Kind::Pool { k, stride, max } => {
@@ -536,7 +729,7 @@ fn forward_one(l: &Layer, p: &Params, x: &[f64], skip: Option<&[f64]>) -> (Vec<f
             for c in 0..g.c {
                 let base = c * g.h * g.w;
                 let o0 = c * area;
-                g.taps(|o, _, i| {
+                g.taps(|o, i| {
                     let v = x[base + i];
                     if !max {
                         y[o0 + o] += v / (k * k) as f64;
@@ -638,6 +831,16 @@ fn backward_one(l: &Layer, p: &Params, x: &[f64], cache: &Cache, dy: &[f64], g: 
             mm_back(x, &p["w"].v, &dz, 1, x.len(), units, g.get_mut("w").unwrap(), &mut dx);
             dx
         }
+        Kind::StepDense { units, act } => {
+            let (t, f) = (l.input[0], l.input[1]);
+            let dz: Vec<f64> = dy.iter().zip(&cache[0]).map(|(d, &z)| d * act.df(z)).collect();
+            for (i, d) in dz.iter().enumerate() {
+                g.get_mut("b").unwrap()[i % units] += d;
+            }
+            let mut dx = vec![0.0; x.len()];
+            mm_back(x, &p["w"].v, &dz, t, f, units, g.get_mut("w").unwrap(), &mut dx);
+            dx
+        }
         Kind::Conv { filters, k, stride, pad, act } => {
             let gm = ConvGeom::new(l, k, stride, pad);
             let area = gm.h2 * gm.w2;
@@ -646,19 +849,17 @@ fn backward_one(l: &Layer, p: &Params, x: &[f64], cache: &Cache, dy: &[f64], g: 
                 g.get_mut("b").unwrap()[i / area] += d;
             }
             let w = &p["w"].v;
+            let depth = gm.c * k * k;
             let dw = g.get_mut("w").unwrap();
             let mut dx = vec![0.0; x.len()];
-            for f in 0..filters {
-                for c in 0..gm.c {
-                    let off = f * gm.c * k * k + c * k * k;
-                    let base = c * gm.h * gm.w;
-                    gm.taps(|o, kk, i| {
-                        let d = dz[f * area + o];
-                        dw[off + kk] += d * x[base + i];
-                        dx[base + i] += d * w[off + kk];
-                    });
-                }
-            }
+            COLUMNS.with_borrow_mut(|(cols, dcols)| {
+                gm.columns(x, cols);
+                gemm(filters, area, depth, (&dz, area, 1), (cols, 1, area), dw);
+                dcols.clear();
+                dcols.resize(cols.len(), 0.0);
+                gemm(depth, filters, area, (w, 1, depth), (&dz, area, 1), dcols);
+                gm.uncolumns(dcols, &mut dx);
+            });
             dx
         }
         Kind::SepConv { filters, k, stride, pad, act } => {
@@ -671,27 +872,21 @@ fn backward_one(l: &Layer, p: &Params, x: &[f64], cache: &Cache, dy: &[f64], g: 
             }
             let pw = &p["pw"].v;
             let mut dmid = vec![0.0; mid.len()];
-            for f in 0..filters {
-                for c in 0..gm.c {
-                    let mut acc = 0.0;
-                    for o in 0..area {
-                        acc += dz[f * area + o] * mid[c * area + o];
-                        dmid[c * area + o] += dz[f * area + o] * pw[f * gm.c + c];
-                    }
-                    g.get_mut("pw").unwrap()[f * gm.c + c] += acc;
-                }
-            }
+            gemm(filters, area, gm.c, (&dz, area, 1), (mid, 1, area), g.get_mut("pw").unwrap());
+            gemm(gm.c, filters, area, (pw, 1, gm.c), (&dz, area, 1), &mut dmid);
             let w = &p["w"].v;
             let dw = g.get_mut("w").unwrap();
             let mut dx = vec![0.0; x.len()];
             for c in 0..gm.c {
                 let off = c * k * k;
                 let base = c * gm.h * gm.w;
-                gm.taps(|o, kk, i| {
-                    let d = dmid[c * area + o];
-                    dw[off + kk] += d * x[base + i];
-                    dx[base + i] += d * w[off + kk];
-                });
+                gm.correlate_back(
+                    &w[off..off + k * k],
+                    &x[base..base + gm.h * gm.w],
+                    &dmid[c * area..(c + 1) * area],
+                    &mut dw[off..off + k * k],
+                    &mut dx[base..base + gm.h * gm.w],
+                );
             }
             dx
         }
@@ -706,7 +901,7 @@ fn backward_one(l: &Layer, p: &Params, x: &[f64], cache: &Cache, dy: &[f64], g: 
             } else {
                 for c in 0..gm.c {
                     let base = c * gm.h * gm.w;
-                    gm.taps(|o, _, i| dx[base + i] += dy[c * area + o] / (k * k) as f64);
+                    gm.taps(|o, i| dx[base + i] += dy[c * area + o] / (k * k) as f64);
                 }
             }
             dx
@@ -1058,6 +1253,7 @@ fn chunk_len(l: &Layer) -> usize {
     let (ni, no) = (size(&l.input), size(&l.output));
     let work = match l.kind {
         Kind::Dense { units, .. } => ni * units,
+        Kind::StepDense { units, .. } => ni * units,
         Kind::Conv { k, .. } => no * k * k * l.input[0],
         Kind::SepConv { k, .. } => size(&l.input) * k * k + no * l.input[0],
         Kind::Recurrent { cell, hidden, .. } => l.input[0] * cell.gates() * hidden * (hidden + l.input[1]),
@@ -1067,7 +1263,7 @@ fn chunk_len(l: &Layer) -> usize {
     (GRAIN / work.max(1)).max(1)
 }
 
-fn zero_grads(p: &Params) -> Grads {
+pub(crate) fn zero_grads(p: &Params) -> Grads {
     p.iter().filter(|(k, _)| TRAINABLE.contains(*k)).map(|(k, v)| (*k, vec![0.0; v.v.len()])).collect()
 }
 
@@ -1110,15 +1306,8 @@ pub(crate) fn forward(layers: &[Layer], params: &[Params], x: &[f64], n: usize, 
                 let block = ni / c;
                 let count = (n * block) as f64;
                 let (mean, var) = if training {
-                    let mut mean = vec![0.0; c];
-                    for (i, v) in h.iter().enumerate() {
-                        mean[(i % ni) / block] += v / count;
-                    }
-                    let mut var = vec![0.0; c];
-                    for (i, v) in h.iter().enumerate() {
-                        let j = (i % ni) / block;
-                        var[j] += (v - mean[j]) * (v - mean[j]) / count;
-                    }
+                    let mean: Vec<f64> = channel_sums(h.len(), ni, block, |_, i| h[i]).iter().map(|v| v / count).collect();
+                    let var: Vec<f64> = channel_sums(h.len(), ni, block, |j, i| (h[i] - mean[j]) * (h[i] - mean[j])).iter().map(|v| v / count).collect();
                     let blend = |old: &[f64], new: &[f64]| old.iter().zip(new).map(|(o, n)| 0.9 * o + 0.1 * n).collect::<Vec<_>>();
                     stats.push((idx, blend(&p["running_mean"].v, &mean), blend(&p["running_var"].v, &var)));
                     (mean, var)
@@ -1126,8 +1315,9 @@ pub(crate) fn forward(layers: &[Layer], params: &[Params], x: &[f64], n: usize, 
                     (p["running_mean"].v.clone(), p["running_var"].v.clone())
                 };
                 let inv: Vec<f64> = var.iter().map(|v| 1.0 / (v + 1e-5).sqrt()).collect();
-                let xhat: Vec<f64> = h.iter().enumerate().map(|(i, v)| { let j = (i % ni) / block; (v - mean[j]) * inv[j] }).collect();
-                h = xhat.iter().enumerate().map(|(i, v)| { let j = (i % ni) / block; p["gamma"].v[j] * v + p["beta"].v[j] }).collect();
+                let xhat = per_channel(h.len(), ni, block, |j, i| (h[i] - mean[j]) * inv[j]);
+                let (gamma, beta) = (&p["gamma"].v, &p["beta"].v);
+                h = per_channel(h.len(), ni, block, |j, i| gamma[j] * xhat[i] + beta[j]);
                 caches.push(BatchCache::Norm { xhat, inv_std: inv, train: training });
             }
             _ => {
@@ -1172,20 +1362,17 @@ pub(crate) fn backward(layers: &[Layer], params: &[Params], pass: &Pass, dout: &
                 let c = l.input[0];
                 let block = ni / c;
                 let count = (n * block) as f64;
-                let channel = |i: usize| (i % ni) / block;
-                for (i, v) in d.iter().enumerate() {
-                    grads[idx].get_mut("gamma").unwrap()[channel(i)] += v * xhat[i];
-                    grads[idx].get_mut("beta").unwrap()[channel(i)] += v;
-                }
-                let dh: Vec<f64> = d.iter().enumerate().map(|(i, v)| v * p["gamma"].v[channel(i)]).collect();
+                let add = |into: &mut Vec<f64>, v: Vec<f64>| into.iter_mut().zip(v).for_each(|(a, b)| *a += b);
+                add(grads[idx].get_mut("gamma").unwrap(), channel_sums(d.len(), ni, block, |_, i| d[i] * xhat[i]));
+                add(grads[idx].get_mut("beta").unwrap(), channel_sums(d.len(), ni, block, |_, i| d[i]));
+                let gamma = &p["gamma"].v;
+                let dh = per_channel(d.len(), ni, block, |j, i| d[i] * gamma[j]);
                 let (mut m1, mut m2) = (vec![0.0; c], vec![0.0; c]);
                 if *train {
-                    for (i, v) in dh.iter().enumerate() {
-                        m1[channel(i)] += v / count;
-                        m2[channel(i)] += v * xhat[i] / count;
-                    }
+                    m1 = channel_sums(d.len(), ni, block, |_, i| dh[i]).iter().map(|v| v / count).collect();
+                    m2 = channel_sums(d.len(), ni, block, |_, i| dh[i] * xhat[i]).iter().map(|v| v / count).collect();
                 }
-                d = dh.iter().enumerate().map(|(i, v)| inv_std[channel(i)] * (v - m1[channel(i)] - xhat[i] * m2[channel(i)])).collect();
+                d = per_channel(d.len(), ni, block, |j, i| inv_std[j] * (dh[i] - m1[j] - xhat[i] * m2[j]));
             }
             BatchCache::PerSample { x, caches } => {
                 let no = size(&l.output);
@@ -1229,7 +1416,9 @@ pub(crate) fn backward(layers: &[Layer], params: &[Params], pass: &Pass, dout: &
 }
 
 /// Mean loss over the batch and `d loss / d out`.
-pub(crate) fn loss(kind: &str, delta: f64, out: &[f64], y: &[f64], n: usize) -> Result<(f64, Vec<f64>), String> {
+/// `classes` is the width of one softmax (the output's last dimension), so a
+/// per-step output is averaged over every step of every sample.
+pub(crate) fn loss(kind: &str, delta: f64, out: &[f64], y: &[f64], n: usize, classes: usize) -> Result<(f64, Vec<f64>), String> {
     if out.len() != y.len() {
         return Err(format!(
             "Y has {} values per sample but the network outputs {}",
@@ -1263,15 +1452,16 @@ pub(crate) fn loss(kind: &str, delta: f64, out: &[f64], y: &[f64], n: usize) -> 
             }
         }
         "cross_entropy" => {
-            let k = out.len() / n;
-            for s in 0..n {
+            let k = classes.max(1);
+            let rows = out.len() / k;
+            for s in 0..rows {
                 let row = &out[s * k..(s + 1) * k];
                 let m = row.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
                 let z: f64 = row.iter().map(|v| (v - m).exp()).sum();
                 for j in 0..k {
                     let logp = row[j] - m - z.ln();
-                    value -= y[s * k + j] * logp / n as f64;
-                    d[s * k + j] = (logp.exp() - y[s * k + j]) / n as f64;
+                    value -= y[s * k + j] * logp / rows as f64;
+                    d[s * k + j] = (logp.exp() - y[s * k + j]) / rows as f64;
                 }
             }
         }
@@ -1433,6 +1623,44 @@ mod tests {
             &[6],
             true,
         );
+    }
+
+    #[test]
+    fn gradients_of_a_per_step_output_layer() {
+        check("step dense", vec![Kind::StepDense { units: 3, act: Act::Tanh }, Kind::StepDense { units: 2, act: Act::None }], &[4, 3], false);
+    }
+
+    #[test]
+    fn convolution_matches_the_textbook_definition() {
+        let mut u = rng(5);
+        for (k, stride, pad, h, w) in [(1, 1, 0, 3, 4), (3, 1, 1, 5, 7), (3, 2, 1, 6, 5), (5, 1, 2, 4, 3), (2, 3, 0, 8, 9), (3, 1, 3, 2, 2)] {
+            let kind = Kind::Conv { filters: 2, k, stride, pad, act: Act::None };
+            let layers = build(&[kind], &[2, h, w]).unwrap();
+            let params: Vec<Params> = layers.iter().map(|l| init(l, &mut || u() - 0.5)).collect();
+            let x: Vec<f64> = (0..2 * h * w).map(|_| u() - 0.5).collect();
+            let got = forward(&layers, &params, &x, 1, false, &mut || 0.0).out;
+            let (h2, w2) = (layers[0].output[1], layers[0].output[2]);
+            for f in 0..2 {
+                for oy in 0..h2 {
+                    for ox in 0..w2 {
+                        let mut want = 0.0;
+                        for c in 0..2 {
+                            for ky in 0..k {
+                                for kx in 0..k {
+                                    let iy = (oy * stride + ky) as isize - pad as isize;
+                                    let ix = (ox * stride + kx) as isize - pad as isize;
+                                    if iy >= 0 && iy < h as isize && ix >= 0 && ix < w as isize {
+                                        want += params[0]["w"].v[f * 2 * k * k + c * k * k + ky * k + kx] * x[c * h * w + iy as usize * w + ix as usize];
+                                    }
+                                }
+                            }
+                        }
+                        let v = got[f * h2 * w2 + oy * w2 + ox];
+                        assert!((v - want).abs() < 1e-12, "k={k} stride={stride} pad={pad} {h}x{w} at ({f},{oy},{ox}): {v} vs {want}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

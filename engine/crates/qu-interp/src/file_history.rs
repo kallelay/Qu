@@ -51,6 +51,7 @@ pub const WRITERS: &[(&str, usize)] = &[
     ("save_all", 0),
     ("save_image", 0),
     ("save_model", 1),
+    ("save_weights", 1),
     ("save_svg", 0),
     ("savefig", 0),
     ("write_report", 0),

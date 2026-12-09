@@ -486,6 +486,7 @@ p = <span class="f">pwm</span>(modulator, <span class="n">5000</span>, <span cla
                                            <span class="c"># follows the modulator's value)</span>
 </code></pre>
 </div>
+<p>The length can also be a time, <code>duration=100 ms</code>, in place of <code>n</code> (v0.4.31). Every other argument shown is required; leaving one out is an error.</p>
 <p><code>impulse(n, [index=], [amplitude=])</code> is the one exception — it returns a plain <code>Vec</code> (a Kronecker delta doesn't inherently need a sample rate to mean something; wrap it in <code>signal(impulse(n), fs)</code> if you need one).</p>
 <p><strong>Binarized excitation signals</strong> compose from the pieces above with <code>|&gt;</code>, rather than needing dedicated builtins — <code>sign</code> (already real, elementwise ±1) and the new <code>sigma_delta</code> (a first-order noise-shaping 1-bit quantizer, better signal fidelity at the cost of a higher switching rate — the standard tradeoff in the literature) are both general DSP primitives, not signal-specific ones:</p>
 <div class="example"><pre class="hl"><code>signum_chirp = <span class="f">chirp</span>(<span class="n">20</span>, <span class="n">20000</span>, <span class="n">48</span> kHz, <span class="n">4800</span>) |&gt; sign
@@ -708,7 +709,7 @@ smoothed = spectrum_mag |&gt; dct |&gt; idct
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

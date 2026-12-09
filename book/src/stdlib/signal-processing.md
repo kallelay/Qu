@@ -830,23 +830,30 @@ Since v0.4.26 the generators here accept their parameters by name as well: `sine
 > namespace, which exists purely for this disambiguation and is otherwise
 > 100% identical to the bare name.
 >
-> Every generator below validates its numeric arguments strictly: an
-> argument that's simply omitted still uses its documented default, but an
-> argument that IS supplied with the wrong type (e.g. a `Vec`/`Signal`
-> where a plain number was expected) is a clear error naming the function,
-> the argument, and what was actually given — never a silent fallback to
-> the default.
+> Every argument without a default in the table is required (v0.4.31).
+> Leaving one out is an error that says what to write; before v0.4.31
+> `sine(5, 100)` silently made a one-sample signal. A wrong type or unit
+> is an error too.
+
+**Length** (v0.4.31): give `n`, a number of samples, or `duration=`, a
+time. Not both. `duration=` is rounded to the nearest sample; a plain
+number means seconds.
+
+```qu
+x = sine(50 Hz, 1 kHz, duration=20 ms)   # 20 samples
+print(length(x))
+```
 
 | Function | Signature | Description |
 |---|---|---|
-| `sine` | `sine(freq, fs, n, [phase=0], [amplitude=1])` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count); `phase` (optional number, radians); `amplitude` (optional number). Returns a length-`n` `Signal` (carries `Fs=fs`). Single-tone generator built on the same synthesis kernel as `multisine` (a sine is a one-tone multisine). |
-| `multisine` | `multisine(freqs, amps, fs, n, [phases=])` | `freqs`, `amps`: length-K vectors (Hz, amplitude per tone); `fs`: number (Hz); `n`: number (integer sample count); `phases` (optional length-K vector, radians). Returns a length-`n` `Signal`. Sum of cosines at the given frequencies/amplitudes. Defaults to Schroeder's phase formula (`phi_k = -k(k-1)*pi/K`) when `phases` isn't given — keeps crest factor low without iterative optimization. |
-| `chirp` / `sweep` | `chirp(f0, f1, fs, n, [method="linear"])` | `f0`, `f1`, `fs`: numbers (Hz); `n`: number (integer sample count); `method` (optional string: `"linear"` or `"logarithmic"`/`"log"`/`"exponential"`). Returns a length-`n` `Signal`. Frequency sweep from `f0` to `f1` over `n` samples, reaching `f1` exactly at the last sample (MATLAB's `chirp` convention), using exact analytic-phase formulas (not per-sample numerical integration). `sweep` is an alias with the same signature and return. |
+| `sine` | `sine(freq, fs, n, [phase=0], [amplitude=1])`, or `duration=` for `n` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count); `phase` (optional number, radians); `amplitude` (optional number). Returns a length-`n` `Signal` (carries `Fs=fs`). Single-tone generator built on the same synthesis kernel as `multisine` (a sine is a one-tone multisine). |
+| `multisine` | `multisine(freqs, amps, fs, n, [phases=])`, or `duration=` for `n` | `freqs`, `amps`: length-K vectors (Hz, amplitude per tone); `fs`: number (Hz); `n`: number (integer sample count); `phases` (optional length-K vector, radians). Returns a length-`n` `Signal`. Sum of cosines at the given frequencies/amplitudes. Defaults to Schroeder's phase formula (`phi_k = -k(k-1)*pi/K`) when `phases` isn't given — keeps crest factor low without iterative optimization. |
+| `chirp` / `sweep` | `chirp(f0, f1, fs, n, [method="linear"])`, or `duration=` for `n` | `f0`, `f1`, `fs`: numbers (Hz); `n`: number (integer sample count); `method` (optional string: `"linear"` or `"logarithmic"`/`"log"`/`"exponential"`). Returns a length-`n` `Signal`. Frequency sweep from `f0` to `f1` over `n` samples, reaching `f1` exactly at the last sample (MATLAB's `chirp` convention), using exact analytic-phase formulas (not per-sample numerical integration). `sweep` is an alias with the same signature and return. |
 | `impulse` | `impulse(n, [index=0], [amplitude=1])` | `n`: number (integer length); `index` (optional number, integer sample position); `amplitude` (optional number). Returns a length-`n` plain vector (not a `Signal`, since no `fs` is given — wrap in `signal(impulse(n), fs)` if a sample rate is needed): a Kronecker delta, all zeros except `amplitude` at `index`. Also reachable as `signals.impulse`. |
-| `square` (`signals.square`) | `square(freq, fs, n, [duty=0.5])` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count); `duty` (optional number in `(0,1)`, fraction of each period spent at `+1`). Returns a length-`n` `Signal`, a bipolar (±1) periodic pulse train. **Not** elementwise squaring — see the warning above. |
-| `pwm` (`signals.pwm`) | `pwm(modulator, carrier_freq, fs, [carrier="triangle"])` | `modulator`: a length-N vector or `Signal` (the message waveform, expected roughly in `[-1,1]`); `carrier_freq`, `fs`: numbers (Hz); `carrier` (optional string: `"triangle"` default, or `"sawtooth"`/`"saw"`). Returns a length-N `Signal` (same length as `modulator`). Natural-sampling pulse-width modulation: `+1` where `modulator` exceeds the carrier wave oscillating in `[-1,1]` at `carrier_freq`, else `-1`. |
-| `sawtooth` (`signals.sawtooth`) | `sawtooth(freq, fs, n)` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count). Returns a length-`n` `Signal`. Periodic linear ramp from -1 up to (but not including) +1 over each period, then an instant drop back to -1 (MATLAB's default `sawtooth` convention). |
-| `triangle` (`signals.triangle`) | `triangle(freq, fs, n)` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count). Returns a length-`n` `Signal`. Periodic, continuous triangle wave: linear rise from -1 to +1 over the first half of each period, linear fall back to -1 over the second half — no discontinuity anywhere, unlike `sawtooth`. |
+| `square` (`signals.square`) | `square(freq, fs, n, [duty=0.5])`, or `duration=` for `n` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count); `duty` (optional number in `(0,1)`, fraction of each period spent at `+1`). Returns a length-`n` `Signal`, a bipolar (±1) periodic pulse train. **Not** elementwise squaring — see the warning above. |
+| `pwm` (`signals.pwm`) | `pwm(modulator, carrier_freq, fs, [carrier="triangle"])`; `fs` may be left out when `modulator` is a `Signal` | `modulator`: a length-N vector or `Signal` (the message waveform, expected roughly in `[-1,1]`); `carrier_freq`, `fs`: numbers (Hz); `carrier` (optional string: `"triangle"` default, or `"sawtooth"`/`"saw"`). Returns a length-N `Signal` (same length as `modulator`). Natural-sampling pulse-width modulation: `+1` where `modulator` exceeds the carrier wave oscillating in `[-1,1]` at `carrier_freq`, else `-1`. |
+| `sawtooth` (`signals.sawtooth`) | `sawtooth(freq, fs, n)`, or `duration=` for `n` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count). Returns a length-`n` `Signal`. Periodic linear ramp from -1 up to (but not including) +1 over each period, then an instant drop back to -1 (MATLAB's default `sawtooth` convention). |
+| `triangle` (`signals.triangle`) | `triangle(freq, fs, n)`, or `duration=` for `n` | `freq`, `fs`: numbers (Hz); `n`: number (integer sample count). Returns a length-`n` `Signal`. Periodic, continuous triangle wave: linear rise from -1 to +1 over the first half of each period, linear fall back to -1 over the second half — no discontinuity anywhere, unlike `sawtooth`. |
 | `sigma_delta` | `sigma_delta(x)` | `x`: a length-N vector or `Signal`. Returns a same-length vector or `Signal` (preserving `x`'s `Fs` when it's a `Signal`), each sample `+1`/`-1`. First-order (error-feedback) 1-bit noise-shaping quantizer: binarizes `x`, pushing quantization error to higher frequencies instead of spreading it evenly like plain `sign(x)` — the technique behind "DIBS-ΔΣ" excitation signals (`multisine(...) |> sigma_delta`) and 1-bit DACs. |
 
 ### `signals.` sugar

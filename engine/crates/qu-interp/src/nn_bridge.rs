@@ -76,7 +76,7 @@ fn conv_spec(kind: &str, filters: usize, kernel: usize, stride: usize, padding: 
     ])
 }
 
-fn dense_spec(units: usize, act: &str) -> Value {
+pub(crate) fn dense_spec(units: usize, act: &str) -> Value {
     record("dense", vec![("in_dim", num(0)), ("out_dim", num(units)), ("activation", text(act)), ("alpha", Value::Num(0.01))])
 }
 
@@ -237,7 +237,7 @@ fn kind_name(r: &Value) -> R<String> {
 pub(crate) fn needs_native(layers: &[Value]) -> bool {
     layers.iter().any(|l| {
         let k = kind_name(l).unwrap_or_default();
-        !matches!(k.as_str(), "dense" | "dropout") || field(l, "in_dim").and_then(|v| v.as_num().ok()) == Some(0.0)
+        !matches!(k.as_str(), "dense" | "dropout") || matches!(field(l, "per_step"), Some(Value::Bool(true))) || field(l, "in_dim").and_then(|v| v.as_num().ok()) == Some(0.0)
     })
 }
 
@@ -275,6 +275,7 @@ fn parse_kind(r: &Value) -> R<Kind> {
         Act::parse(&a, alpha).ok_or_else(|| EvalError { msg: format!("sequential: unknown activation \"{a}\"") })
     };
     Ok(match name.as_str() {
+        "dense" if yes("per_step") => Kind::StepDense { units: int("out_dim")?, act: act()? },
         "dense" => Kind::Dense { units: int("out_dim")?, act: act()? },
         "dropout" => Kind::Dropout { rate: field(r, "rate").and_then(|v| v.as_num().ok()).unwrap_or(0.5) },
         "conv" => Kind::Conv { filters: int("filters")?, k: int("kernel")?, stride: int("stride")?, pad: int("padding")?, act: act()? },
@@ -384,6 +385,45 @@ fn params_of(layers: &[Layer], values: &[Value]) -> R<Vec<Params>> {
     Ok(out)
 }
 
+/// The native layers and weights of a `sequential` model fed `inputs` values.
+pub(crate) fn native(m: &ModelHandle, inputs: usize) -> R<(Vec<Layer>, Vec<Params>)> {
+    let (specs, params) = match (m.field("layers"), m.field("params")) {
+        (Some(Value::List(l)), Some(Value::List(p))) => (l.clone(), p.clone()),
+        _ => return e("sequential model is missing its layers or params"),
+    };
+    let shape = match m.field("input_shape") {
+        Some(_) => shape_field(m)?,
+        None => vec![inputs],
+    };
+    if nn::size(&shape) != inputs {
+        return e(format!("the network takes {} values but a state has {inputs}", nn::size(&shape)));
+    }
+    let layers = layers_of(&specs, &shape)?;
+    let params = params_of(&layers, &params)?;
+    Ok((layers, params))
+}
+
+/// `m` with other weights, as a layer model over `inputs` values.
+pub(crate) fn with_params(m: &ModelHandle, params: &[Params], inputs: usize) -> R<Value> {
+    let mut records = Vec::with_capacity(params.len());
+    for layer in params {
+        let mut rec = Vec::with_capacity(layer.len());
+        for (k, p) in layer {
+            rec.push((k.to_string(), param_value(p)?));
+        }
+        records.push(Value::Record(Arc::new(rec)));
+    }
+    let mut fields: Vec<(String, Value)> = m
+        .fields
+        .iter()
+        .map(|(k, v)| (k.clone(), if k == "params" { Value::List(Arc::new(records.clone())) } else { v.clone() }))
+        .collect();
+    if m.field("input_shape").is_none() {
+        fields.push(("input_shape".to_string(), Value::Vec(Arc::new(vec![inputs as f64]))));
+    }
+    Ok(Value::Model(Arc::new(ModelHandle::new("sequential", fields))))
+}
+
 /// `X` as `n` flattened samples, checked against the input shape.
 fn samples(layers: &[Layer], x: &Value) -> R<(usize, Vec<f64>)> {
     let per = nn::size(&layers[0].input);
@@ -449,15 +489,11 @@ pub(crate) fn step(interp: &mut Interp, layers: &[Layer], params: &[Value], x: &
     let native = params_of(layers, params)?;
     let (n, data) = samples(layers, x)?;
     let k = layers.last().map(|l| nn::size(&l.output)).unwrap_or(0);
-    let (yr, yc, ydata) = row_major(y)?;
-    // A plain label/target vector is n samples of one value.
-    let ok = (yr == n && yc == k) || (k == 1 && yr == 1 && yc == n);
-    if !ok {
-        return e(format!("fit: Y must be {n} x {k} (one row per sample), got {yr} x {yc}"));
-    }
+    let classes = layers.last().and_then(|l| l.output.last().copied()).unwrap_or(1);
+    let ydata = targets(y, n, k, classes, loss)?;
     let rng = &mut interp.rng;
     let pass = nn::forward(layers, &native, &data, n, true, &mut || rng.uniform());
-    let (value, dout) = nn::loss(loss, delta, &pass.out, &ydata, n).map_err(|msg| EvalError { msg: format!("fit: {msg}") })?;
+    let (value, dout) = nn::loss(loss, delta, &pass.out, &ydata, n, classes).map_err(|msg| EvalError { msg: format!("fit: {msg}") })?;
     let (grads, _) = nn::backward(layers, &native, &pass, &dout, n);
     let mut out = Step { loss: value, leaves: Vec::new(), grads: Vec::new(), stats: Vec::new() };
     for (i, g) in grads.into_iter().enumerate() {
@@ -487,5 +523,221 @@ pub(crate) fn store_stats(params: &mut [Value], stats: Vec<(usize, Value, Value)
             }
             params[i] = Value::Record(Arc::new(rec));
         }
+    }
+}
+
+/// Names handled by [`io_builtin`].
+pub(crate) const IO_NAMES: &[&str] = &["load_weights", "net_evaluate", "save_weights"];
+
+const MAGIC: &[u8; 4] = b"QUW1";
+
+fn sequential_arg<'a>(args: &'a [Value], who: &str) -> R<&'a Arc<ModelHandle>> {
+    match arg_get(args, 0) {
+        Some(Value::Model(m)) if m.kind == "sequential" => Ok(m),
+        _ => e(format!("{who}: the first argument must be a sequential model")),
+    }
+}
+
+fn param_records(m: &ModelHandle) -> R<Arc<Vec<Value>>> {
+    match m.field("params") {
+        Some(Value::List(l)) => Ok(l.clone()),
+        _ => e("the model has no parameters"),
+    }
+}
+
+/// `QUW1`, entry count, then per parameter: layer, name, value count, f64s.
+fn encode_weights(m: &ModelHandle) -> R<Vec<u8>> {
+    let mut body = Vec::new();
+    let mut entries = 0u32;
+    for (i, rec) in param_records(m)?.iter().enumerate() {
+        if let Value::Record(fields) = rec {
+            for (name, v) in fields.iter() {
+                let (_, _, data) = row_major(v)?;
+                body.extend((i as u32).to_le_bytes());
+                body.extend((name.len() as u16).to_le_bytes());
+                body.extend(name.as_bytes());
+                body.extend((data.len() as u32).to_le_bytes());
+                for x in data {
+                    body.extend(x.to_le_bytes());
+                }
+                entries += 1;
+            }
+        }
+    }
+    let mut out = MAGIC.to_vec();
+    out.extend(entries.to_le_bytes());
+    out.extend(body);
+    Ok(out)
+}
+
+/// The model with its parameters replaced by those in `bytes`.
+fn decode_weights(m: &ModelHandle, bytes: &[u8], path: &str) -> R<Value> {
+    let bad = || EvalError { msg: format!("load_weights: `{path}` is not a weights file written by save_weights") };
+    let mut at = 0usize;
+    let mut take = |n: usize| -> R<&[u8]> {
+        let s = bytes.get(at..at.saturating_add(n)).ok_or_else(bad)?;
+        at += n;
+        Ok(s)
+    };
+    if take(4)? != MAGIC {
+        return Err(bad());
+    }
+    let u32_of = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize;
+    let entries = u32_of(take(4)?);
+    let mut records: Vec<Value> = param_records(m)?.as_ref().clone();
+    let expected: usize = records.iter().map(|r| match r { Value::Record(f) => f.len(), _ => 0 }).sum();
+    let mismatch = |what: String| EvalError { msg: format!("load_weights: `{path}` was saved from a different architecture ({what})") };
+    if entries != expected {
+        return Err(mismatch(format!("{entries} parameters, this model has {expected}")));
+    }
+    for _ in 0..entries {
+        let layer = u32_of(take(4)?);
+        let b = take(2)?;
+        let len = u16::from_le_bytes([b[0], b[1]]) as usize;
+        let name = String::from_utf8(take(len)?.to_vec()).map_err(|_| bad())?;
+        let count = u32_of(take(4)?);
+        let data: Vec<f64> = take(count.checked_mul(8).ok_or_else(bad)?)?
+            .chunks_exact(8)
+            .map(|c| f64::from_le_bytes(c.try_into().expect("8 bytes")))
+            .collect();
+        let Some(Value::Record(rec)) = records.get(layer) else {
+            return Err(mismatch(format!("no layer {}", layer + 1)));
+        };
+        let mut rec = rec.as_ref().clone();
+        let slot = rec.iter_mut().find(|(k, _)| *k == name).ok_or_else(|| mismatch(format!("layer {} has no `{name}`", layer + 1)))?;
+        let (rows, cols, old) = row_major(&slot.1)?;
+        if old.len() != data.len() {
+            return Err(mismatch(format!("`{name}` of layer {} has {} values, the file {}", layer + 1, old.len(), data.len())));
+        }
+        // Keep the value's own form (matrix or vector).
+        slot.1 = match &slot.1 {
+            Value::Mat(_) => param_value(&Param { rows, cols, v: data })?,
+            Value::Num(_) => Value::Num(data[0]),
+            _ => Value::Vec(Arc::new(data)),
+        };
+        records[layer] = Value::Record(Arc::new(rec));
+    }
+    let fields: Vec<(String, Value)> = m
+        .fields
+        .iter()
+        .map(|(k, v)| (k.clone(), if k == "params" { Value::List(Arc::new(records.clone())) } else { v.clone() }))
+        .collect();
+    Ok(Value::Model(Arc::new(ModelHandle::new("sequential", fields))))
+}
+
+pub(crate) struct Score {
+    pub loss: f64,
+    pub accuracy: Option<f64>,
+    pub count: usize,
+}
+
+/// Loss (and accuracy, for the classification losses) of `model` over a
+/// dataset or an `(X, Y)` pair, a few hundred samples at a time.
+pub(crate) fn score(interp: &mut Interp, model: &ModelHandle, data: &Value, y: Option<&Value>, loss: &str, delta: f64) -> R<Score> {
+    let source = match data {
+        Value::Model(m) if m.kind == "dataset" => Some(crate::nn_data::open(m)?),
+        _ => None,
+    };
+    let (x, y) = match (&source, data, y) {
+        (Some(_), _, _) => (Value::Nothing, Value::Nothing),
+        (None, x, Some(y)) => (x.clone(), y.clone()),
+        (None, Value::List(pair), None) if pair.len() == 2 => (pair[0].clone(), pair[1].clone()),
+        _ => return e("expected a dataset, or X and Y"),
+    };
+    let n = match &source {
+        Some(s) => s.len(),
+        None => row_major(&x)?.0,
+    };
+    // Width of one softmax: the last dimension of the network's output.
+    let classes = match model.field("input_shape") {
+        Some(_) => {
+            let specs = match model.field("layers") { Some(Value::List(l)) => l.clone(), _ => return e("model has no layers") };
+            let layers = layers_of(&specs, &shape_field(model)?)?;
+            layers.last().and_then(|l| l.output.last().copied()).unwrap_or(1)
+        }
+        None => 0,
+    };
+    let (mut total, mut hits, mut rows) = (0.0, 0usize, 0usize);
+    for start in (0..n).step_by(256) {
+        let idx: Vec<usize> = (start..n.min(start + 256)).collect();
+        let (xb, yb) = match &source {
+            Some(s) => s.batch(&idx, None)?,
+            None => (crate::seq_take_rows(&x, &idx)?, crate::seq_take_rows(&y, &idx)?),
+        };
+        let out = crate::sequential_predict(interp, model, &xb)?;
+        let (_, width, out) = row_major(&out)?;
+        let k = if classes == 0 { width } else { classes };
+        let target = targets(&yb, idx.len(), width, k, loss)?;
+        let (value, _) = nn::loss(loss, delta, &out, &target, idx.len(), k).map_err(|msg| EvalError { msg })?;
+        total += value * idx.len() as f64;
+        match loss {
+            "cross_entropy" => {
+                let best = |row: &[f64]| row.iter().enumerate().fold(0, |m, (i, v)| if *v > row[m] { i } else { m });
+                for (a, b) in out.chunks(k).zip(target.chunks(k)) {
+                    hits += (best(a) == best(b)) as usize;
+                    rows += 1;
+                }
+            }
+            "bce" => {
+                for (a, b) in out.iter().zip(&target) {
+                    hits += ((*a > 0.0) == (*b > 0.5)) as usize;
+                    rows += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(Score { loss: total / n.max(1) as f64, accuracy: (rows > 0).then(|| hits as f64 / rows as f64), count: n })
+}
+
+/// `Y` as a flat `n x width` target. For cross-entropy a vector of class
+/// indices (or `n x steps` indices for per-step outputs) becomes one-hot.
+fn targets(y: &Value, n: usize, width: usize, classes: usize, loss: &str) -> R<Vec<f64>> {
+    let (yr, yc, data) = row_major(y)?;
+    if (yr == n && yc == width) || (width == 1 && yr == 1 && yc == n) {
+        return Ok(data);
+    }
+    let positions = width / classes.max(1);
+    let indices = loss == "cross_entropy" && classes >= 2 && data.len() == n * positions;
+    if !indices {
+        return e(format!("fit: Y must be {n} x {width} (one row per sample), got {yr} x {yc}"));
+    }
+    let mut out = vec![0.0; n * width];
+    for (i, &c) in data.iter().enumerate() {
+        if c.fract() != 0.0 || c < 0.0 || c >= classes as f64 {
+            return e(format!("fit: class indices must be 0..{}, got {c}", classes - 1));
+        }
+        out[i * classes + c as usize] = 1.0;
+    }
+    Ok(out)
+}
+
+pub(crate) fn io_builtin(interp: &mut Interp, name: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
+    let model = sequential_arg(args, name)?.clone();
+    if name == "net_evaluate" {
+        let data = arg_get(args, 1).ok_or_else(|| EvalError { msg: "net_evaluate(net, data, [y]): needs data".into() })?;
+        let loss = style_str(style, "loss").unwrap_or_else(|| "cross_entropy".to_string());
+        let delta = style_num(style, "delta").unwrap_or(1.0);
+        let s = score(interp, &model, data, arg_get(args, 2), &loss, delta)?;
+        let mut rec = vec![("loss".to_string(), Value::Num(s.loss))];
+        if let Some(a) = s.accuracy {
+            rec.push(("accuracy".to_string(), Value::Num(a)));
+        }
+        rec.push(("count".to_string(), Value::Num(s.count as f64)));
+        return Ok(Value::Record(Arc::new(rec)));
+    }
+    let path = crate::text_arg(args, 1)?.to_string();
+    let io = |err: std::io::Error| EvalError { msg: format!("{name}: `{path}`: {err}") };
+    if name == "save_weights" {
+        // Write beside the target and rename, so an interrupted checkpoint
+        // never destroys the previous one.
+        let target = crate::qfs::path(&path);
+        let mut tmp = target.clone().into_os_string();
+        tmp.push(".part");
+        std::fs::write(&tmp, encode_weights(&model)?).map_err(io)?;
+        std::fs::rename(&tmp, &target).map_err(io)?;
+        Ok(Value::Nothing)
+    } else {
+        decode_weights(&model, &crate::qfs::read(&path).map_err(io)?, &path)
     }
 }

@@ -138,7 +138,7 @@
 <main class="docmain">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>Statistics & ML</h1>
-<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Ready-made architectures</a><a href="#s690">Reinforcement learning: gridworld</a><a href="#s743">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s809">Markov chains and hidden Markov models</a><a href="#s867">Computational geometry</a><a href="#s909">Feature scaling</a><a href="#s944">Splitting and evaluation</a><a href="#s988">Random distributions</a><a href="#s1028">Distribution families</a><a href="#s1070">Choosing k, reading learning curves, and preparing data</a><a href="#s1146">Sparse regression, more clustering and classification reports</a><a href="#s1228">Putting it together</a><a href="#s1268">More functions</a></nav>
+<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Training on large datasets</a><a href="#s692">Ready-made architectures</a><a href="#s736">Reinforcement learning</a><a href="#s778">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s844">Markov chains and hidden Markov models</a><a href="#s902">Computational geometry</a><a href="#s944">Feature scaling</a><a href="#s979">Splitting and evaluation</a><a href="#s1023">Random distributions</a><a href="#s1064">Distribution families</a><a href="#s1106">Choosing k, reading learning curves, and preparing data</a><a href="#s1182">Sparse regression, more clustering and classification reports</a><a href="#s1264">Putting it together</a><a href="#s1304">More functions</a></nav>
 <p>Every statistics, machine-learning and estimation builtin that runs today. The list is read off the interpreter's own dispatch table, so nothing here is aspirational. Plain descriptive statistics — <code>mean</code>, <code>std</code>, <code>var</code>, <code>median</code> — are in <a href="core-math.html">Core Maths</a>; this chapter starts at correlation and goes up.</p>
 <h2 id="s0">Example data</h2>
 <p>A regression problem and a held-out set. Every example below runs against these.</p>
@@ -1646,7 +1646,31 @@ LSTM regression: mse 2.409 -&gt; 0.001
 residual block: loss 0.559 -&gt; 0
 </code></pre>
 <p><code>example_codes/deep_learning_zoo.qu</code> runs every architecture on held-out data.</p>
-<h2 id="s646">Ready-made architectures</h2>
+<h2 id="s646">Training on large datasets</h2>
+<p>A dataset describes files; samples are decoded only when a batch needs them, so <code>net.fit(data, ...)</code> (no <code>Y</code>) trains on more data than would fit in memory as numbers. Pixels are scaled by <code>scale</code> (default <code>1/255</code>) and then <code>mean</code> is subtracted; images are channel, height, width. <code>classes=</code> picks classes and renumbers them from 0 (<code>(3, 5)</code> keeps CIFAR's cats and dogs); <code>limit=</code> keeps an evenly spread subset; <code>flip=</code> and <code>shift=</code> augment training batches only. <code>.length</code>, <code>.sample_shape</code> and <code>.class_names</code> describe a dataset.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>idx_dataset</code></td><td><code>idx_dataset(images, labels, [classes=], [limit=], [scale=], [mean=], [flip=], [shift=])</code></td><td>A dataset over a pair of IDX files (the MNIST format, <code>.gz</code> accepted), decoded batch by batch. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>binary_dataset</code></td><td><code>binary_dataset(files, shape, [label_bytes=1], [header=0], [classes=], [limit=], [scale=], [mean=], [flip=], [shift=])</code></td><td>A dataset over files of fixed-size records, label byte(s) then pixel bytes (the CIFAR batch files); files are memory-mapped. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>image_folder_dataset</code></td><td><code>image_folder_dataset(dir, [size=(64, 64)], [classes=], [limit=], [scale=], [mean=], [flip=], [shift=])</code></td><td>A dataset over a folder with one sub-folder of PNG/JPEG/BMP/TIFF images per class; each image is decoded and resized when its batch is needed. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>dataset_batch</code></td><td><code>dataset_batch(data, [start=0], [count=32])</code></td><td>Decodes some samples of a dataset into a Record with <code>X</code> and <code>y</code>. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>save_weights</code></td><td><code>save_weights(net, path)</code></td><td>Writes the weights of a <code>sequential</code> model to a compact binary file, replacing it only once the new one is complete. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>load_weights</code></td><td><code>load_weights(net, path)</code></td><td>Returns <code>net</code> with the weights from a <code>save_weights</code> file; the architecture must match. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>net_evaluate</code></td><td><code>net_evaluate(net, data, [y], [loss="cross_entropy"])</code></td><td>Loss, accuracy (classification losses) and sample count over a dataset or over <code>X</code> and <code>y</code>, in batches. <em>(Added in v0.4.31)</em></td></tr>
+</table></div>
+<p>Options of <code>.fit</code> for long runs:</p>
+<div class="tablewrap"><table>
+<tr><td>Option</td><td>Meaning</td></tr>
+<tr><td><code>batch_size=</code></td><td>With a dataset the default is 32.</td></tr>
+<tr><td><code>validation=</code></td><td>A dataset or <code>(X, Y)</code>; scored after every epoch into <code>val_loss_history</code> and <code>val_accuracy_history</code>.</td></tr>
+<tr><td><code>verbose=true</code></td><td>One progress line per epoch.</td></tr>
+<tr><td><code>patience=</code></td><td>Stop after this many epochs without a better validation loss (training loss without <code>validation=</code>), and return the best weights.</td></tr>
+<tr><td><code>checkpoint=</code></td><td>A file that always holds the best weights so far.</td></tr>
+<tr><td><code>schedule="cosine"</code>, <code>warmup=</code></td><td>Cosine decay of the learning rate, after <code>warmup</code> optimizer steps of linear ramp-up.</td></tr>
+</table></div>
+<p><code>dense_layer(units, per_step = true)</code> applies the same layer to every step of a sequence; with <code>loss = "cross_entropy"</code> and <code>Y</code> an <code>n x steps</code> matrix of class indices this trains next-token models.</p>
+<p>Three complete programs are in <code>example_codes/deep_learning/</code>: <code>mnist.qu</code>, <code>cats_vs_dogs.qu</code> (CIFAR-10 batch files) and <code>char_transformer.qu</code> (a small causal transformer that learns this book's text).</p>
+<h2 id="s692">Ready-made architectures</h2>
 <p>One call each fits a whole network, for when the question is about your data rather than about the network.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1677,8 +1701,8 @@ rnn = rnn.<span class="f">fit</span>((seq1, seq2), [<span class="n">0</span>, <s
 <div class="out"><span class="lbl">output</span><pre>simple_cnn predict rows: 2
 warning: elementwise matrix op: a plain vector of length 6 next to a 6x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
 simple_rnn_classifier predict rows: 2</pre></div></div>
-<h2 id="s690">Reinforcement learning: gridworld</h2>
-<p>A square grid, four actions, tabular temporal-difference learning.</p>
+<h2 id="s736">Reinforcement learning</h2>
+<p>A built-in gridworld, environments you write yourself, tabular methods and neural-network agents. Actions are whole numbers (<code>0</code>, <code>1</code>, ...); continuous actions are not supported.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>gridworld_env</code></td><td><code>gridworld_env(n, [start=], [goal=], [step_reward=-1], [goal_reward=10])</code></td><td>Builds an <code>n x n</code> grid environment (integer <code>n</code>), with <code>start</code>/<code>goal</code> (optional integer state indices, defaulting to opposite corners), <code>step_reward</code> (number, default -1, given on every non-terminal move) and <code>goal_reward</code> (number, default 10, given on reaching the goal). Actions are the integers 0 to 3: up, right, down, left; walking into an edge leaves the agent where it was. Returns a <code>kind="gridworld_env"</code> Model (an environment handle, not a fitted model) with <code>.reset()</code>/<code>.step(state, action)</code>.</td></tr>
@@ -1712,7 +1736,18 @@ done = <span class="k">false</span>
 q_learning reward: early -4 -&gt; late 4.45
 sarsa reward:      early -1.5 -&gt; late 4.6
 greedy policy reached the goal in 6 steps</pre></div></div>
-<h2 id="s743">Estimation: Kalman, EKF, UKF, particle filters</h2>
+<h3>Your own environment, and neural-network agents</h3>
+<p>An environment is two functions: one returns a starting state, the other takes a state and an action and returns <code>(next_state, reward, done)</code>. A state is a number or a vector; pass <code>observe=</code> (a function from state to vector) for anything else. <code>q_learning</code> and <code>sarsa</code> also accept such an environment when it has <code>states=</code> (the number of whole-number states).</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>rl_env</code></td><td><code>rl_env(reset, step, actions=, [states=], [observe=])</code></td><td>Builds an environment from your functions <code>reset()</code> and <code>step(state, action)</code>, with <code>actions</code> possible actions. <code>env.reset()</code> and <code>env.step(state, action)</code> work as on the gridworld. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>dqn</code></td><td><code>dqn(env, [episodes=300], [net=], [gamma=0.99], [lr=0.001], [epsilon=1], [epsilon_end=0.05], [explore=0.5], [batch_size=64], [buffer=20000], [warmup=500], [train_every=1], [target_every=250], [double=true], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>Deep Q-network: replayed past steps, a target network and double Q-learning. Exploration falls from <code>epsilon</code> to <code>epsilon_end</code> over the first <code>explore</code> share of the episodes. <code>net=</code> replaces the default two-hidden-layer network with your own <code>sequential</code> model that has one output per action. Returns an agent with <code>.net</code>, <code>.rewards</code>, <code>.lengths</code> and <code>.predict(state)</code>. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>ppo</code></td><td><code>ppo(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=0.95], [lr=0.003], [clip=0.2], [entropy=0.01], [passes=8], [horizon=1024], [batch_size=64], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least <code>horizon</code> steps. <code>stop_at=</code> ends training once the last 20 episodes average that reward. Same agent fields as <code>dqn</code>, plus <code>.value_net</code>. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>reinforce</code></td><td><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than <code>ppo</code> and usually slower to learn. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>rl_evaluate</code></td><td><code>rl_evaluate(env, policy, [episodes=10], [max_steps=500], [seed=])</code></td><td>Plays without exploring or learning. <code>policy</code> is a trained agent, a <code>q_learning</code>/<code>sarsa</code> result, or your own function of the state. Returns <code>mean</code>, <code>rewards</code> and <code>lengths</code>. <em>(Added in v0.4.31)</em></td></tr>
+</table></div>
+<p><code>keep_best</code> returns the weights from the best 20-episode stretch of training rather than the last ones. Training is random: if an agent does not learn, try another <code>seed=</code> or more episodes.</p>
+<h2 id="s778">Estimation: Kalman, EKF, UKF, particle filters</h2>
 <p>The whole family goes through three verbs — <code>predict</code>, <code>update</code>, <code>estimate</code> — dispatching on the state's <code>.kind</code> and, within <code>"kalman"</code>, on whether the second argument is a matrix (linear) or a function name (nonlinear, <code>method="ekf"</code> by default or <code>"ukf"</code>). Each call returns a <strong>new</strong> state; nothing is mutated.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1886,7 +1921,7 @@ filtered error:    1.193
 <line x1="120.92" y1="125.61" x2="146.23" y2="125.61" stroke="#e11d48" stroke-width="2.2"/>
 <text x="153.83" y="129.11" font-size="16.2" text-anchor="start" fill="#222">Kalman</text>
 </svg></figure></div>
-<h2 id="s809">Markov chains and hidden Markov models</h2>
+<h2 id="s844">Markov chains and hidden Markov models</h2>
 <p>Their own verbs — <code>simulate</code>/<code>stationary</code>, <code>forward</code>/<code>viterbi</code> — because neither model has an <code>X</code> to predict from.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1914,7 +1949,7 @@ h = <span class="f">hmm</span>(trans, emit, [<span class="n">0.6</span>, <span c
 3-step:     [0.844, 0.156; 0.78, 0.22]
 P(normal, cold, dizzy) = 0.03628
 most likely path       = [0, 0, 1]</pre></div></div>
-<h2 id="s867">Computational geometry</h2>
+<h2 id="s902">Computational geometry</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>voronoi</code></td><td><code>voronoi(points)</code></td><td>Computes the Voronoi diagram of an <code>(N, 2)</code> point matrix <code>points</code>, built on a real Delaunay triangulation. Returns a Record with fields <code>points</code> (the input <code>(N, 2)</code> matrix, unchanged), <code>cells</code> (a length-<code>N</code> list, one entry per input point, each a list of <code>(x, y)</code> vertex coordinates outlining that point's Voronoi cell), and <code>bounded</code> (a length-<code>N</code> vector of 0/1 flags, one per point).</td></tr>
@@ -1927,7 +1962,7 @@ v = <span class="f">voronoi</span>(pts)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounded: [0, 0, 0, 0]
 cell 0:  [1, 1]</pre></div></div>
-<h2 id="s909">Feature scaling</h2>
+<h2 id="s944">Feature scaling</h2>
 <p><code>fit_scaler</code> with <code>.transform</code>/<code>.inverse_transform</code> is the fit-once path — fit on training data, apply unchanged to a test set. The four one-shot verbs fit and apply in the same call, with nothing kept. All of them work column-wise on a matrix, whole on a vector, and per numeric column on a table.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1978,7 +2013,7 @@ robust_scale: [-1.67, -0.33, -0.33, -0.33, 0.33, 0.33, 1.67, 597]</pre></div></d
  0   0  y    
  1   1  z    </pre></div></div>
 <p><code>normalize</code>, <code>robust_scale</code> and <code>quantile_normalize</code> all branch the same three ways.</p>
-<h2 id="s944">Splitting and evaluation</h2>
+<h2 id="s979">Splitting and evaluation</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>train_test_split</code></td><td><code>train_test_split(X, y, [test_size=0.2], [seed=], [shuffle=true])</code></td><td>Splits an <code>N</code>-row feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> into training and test sets, <code>X</code> and <code>y</code> permuted together by the same random order (unless <code>shuffle=false</code>). <code>test_size</code> is a number in <code>(0, 1)</code> giving the test fraction (default 0.2), and <code>seed=</code> an optional integer. Returns a Record with <code>X_train</code>, <code>X_test</code> (matrices), <code>y_train</code>, <code>y_test</code> (vectors).</td></tr>
@@ -2020,7 +2055,7 @@ train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http
 <text x="485.03" y="30.00" font-size="21.599999999999998" text-anchor="middle" fill="#444" font-weight="700">constant-velocity Kalman filter</text>
 </svg></figure></div>
 <p><code>confusion_matrix</code> draws its heatmap and returns nothing, which is why it sits alone on its own line rather than feeding a <code>print</code>.</p>
-<h2 id="s988">Random distributions</h2>
+<h2 id="s1023">Random distributions</h2>
 <p>The parameters come first and the size (<code>rows</code>, <code>cols</code>, both defaulting to 1) after. An explicit <code>seed=</code> gives a fresh reproducible stream; without one, the shared stream advances.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2183,7 +2218,7 @@ walk = <span class="f">random_walk</span>(<span class="n">20</span>, <span class
 chi2pdf(2, 3):  0.2076
 normpdf(0):     0.3989
 random walk, last value: -3.552</pre></div></div>
-<h2 id="s1028">Distribution families</h2>
+<h2 id="s1064">Distribution families</h2>
 <p>Every family on the usual distribution-relationships chart has the same five operations under MATLAB's names: <code>&lt;fam&gt;pdf</code> (for a discrete family, the probability mass), <code>&lt;fam&gt;cdf</code>, <code>&lt;fam&gt;inv</code>, <code>&lt;fam&gt;rnd</code> and <code>&lt;fam&gt;stat</code>, plus <code>&lt;fam&gt;fit</code> for the maximum-likelihood fits. <code>pdf</code>/<code>cdf</code>/<code>inv</code> broadcast over a vector or matrix first argument; the parameters are numbers. A parameter outside its range, or a probability outside <code>[0, 1]</code>, is an error that names it, not a NaN. (<code>normpdf</code>, <code>normcdf</code>, <code>norminv</code>, <code>tcdf</code>/<code>tinv</code>/<code>tpdf</code>, <code>chi2pdf</code>/<code>chi2cdf</code>/<code>chi2inv</code>, <code>fcdf</code>/<code>finv</code>/<code>fpdf</code>, <code>gam*</code>, <code>beta*</code> and <code>exp*</code> are listed under <em>Random distributions</em> above.)</p>
 <div class="tablewrap"><table>
 <tr><td>Family</td><td>Prefix</td><td>Parameters</td><td>Support</td></tr>
@@ -2310,7 +2345,7 @@ bino -&gt; poiss: 0.433431 vs 0.43347
 hypergeometric mean 2.4, variance 1.489
 gamfit: a = 2.55, b = 1.47, loglik = -10647.1
 95% of Binomial(20, 0.3) draws are &lt;= 9: binocdf = 0.952</pre></div></div>
-<h2 id="s1070">Choosing k, reading learning curves, and preparing data</h2>
+<h2 id="s1106">Choosing k, reading learning curves, and preparing data</h2>
 <p>Added in v0.4.15. Each block below was run as written.</p>
 <p><strong>Pick the number of clusters by silhouette.</strong> <code>silhouette_score</code> is the mean silhouette over all points; the <code>k</code> with the largest value fits best. Three blobs, so <code>k = 3</code> should win, and it does:</p>
 <div class="example hasout"><pre class="hl"><code>G = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">40</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">31</span>) + <span class="n">4</span>,
@@ -2399,7 +2434,7 @@ train accuracy: 0.667
 [1, 1, 1, 2, 3, 3]
 [2, 1, 0]
 </code></pre>
-<h2 id="s1146">Sparse regression, more clustering and classification reports</h2>
+<h2 id="s1182">Sparse regression, more clustering and classification reports</h2>
 <p>Added in v0.4.15.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2468,7 +2503,7 @@ classification: accuracy 0.667, f1 0.667
 [2, 1; 1, 2]
 regression: rmse 0.375, R2 0.925
 </code></pre>
-<h2 id="s1228">Putting it together</h2>
+<h2 id="s1264">Putting it together</h2>
 <p>Everything above shows one call at a time. Two things only make sense as a sequence: reusing a scaler that was fitted somewhere else, and composing a transform with an estimator.</p>
 <p><strong>Fit the scaling on the training set, apply it unchanged to the test set.</strong> This is the whole reason <code>fit_scaler</code> exists as a separate step — scaling the test set on its own statistics leaks it into the model.</p>
 <div class="example hasout"><pre class="hl"><code>split = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
@@ -2494,7 +2529,7 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>held-out R2: 0.9943</pre></div></div>
 <p><code>.predict</code> and <code>.score</code> on the fitted pipeline replay <code>standardize_cols</code> before delegating, so the test set goes through exactly the transform the training set did.</p>
-<h2 id="s1268">More functions</h2>
+<h2 id="s1304">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>corrcoef</code></td><td><code>corrcoef(M)</code></td><td>Called on an <code>N</code>-row, <code>D</code>-column matrix or table <code>M</code>, returns the full <code>(D, D)</code> matrix of pairwise Pearson correlations between its columns. For two length-<code>N</code> vectors <code>x</code>/<code>y</code>, use <code>corr(x, y)</code> instead, which returns their correlation as a single number. <code>corr_heatmap</code> draws the same <code>corrcoef</code> numbers as a plot. Returns a <code>(D, D)</code> <code>Mat</code>, symmetric with ones down the diagonal.</td></tr>
@@ -2626,7 +2661,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.31 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

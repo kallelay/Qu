@@ -18,7 +18,7 @@ scikit-learn 1.8.
 | Clustering | present: `kmeans_model`, `gmm_model`, `dbscan`, `agglomerative` | absent: spectral clustering, OPTICS |
 | Dimensionality reduction | present: `pca_model`, `tsne` | absent: UMAP |
 | Gaussian processes | present: `gaussian_process` | |
-| Model selection / metrics | present: `cross_val`, `train_test_split`, `stratified_split`, `train_val_test_split`, `confusion_matrix`, `roc_auc`, `roc_curve`, `classification_report`, `precision`, `recall`, `f1`, `log_loss` | absent: grid/random search, pipelines |
+| Model selection / metrics | present: `cross_val`, `train_test_split`, `stratified_split`, `train_val_test_split`, `confusion_matrix`, `roc_auc`, `roc_curve`, `classification_report`, `precision`, `recall`, `f1`, `log_loss`, `grid_search`, `pipeline` | absent: random search |
 
 Verdict: breadth is close to scikit-learn's core. Depth (solver options,
 sparse input, sample weights, calibration) was not audited.
@@ -31,12 +31,12 @@ sparse input, sample weights, calibration) was not audited.
 | Activations | in `dense_layer`: `relu`, `leaky_relu`, `gelu`, `silu`, `tanh`, `sigmoid` (v0.4.28); `softmax` as a function | absent: ELU, softplus, GLU variants |
 | Losses | `"mse"`, `"cross_entropy"` (index labels or one-hot, since v0.4.25), `"huber"`, `"bce"` (v0.4.28) | absent: NLL, cosine, focal, hinge |
 | Optimizers | `sgd`, `adam`, `adamw`, `adamax`, `nadam`, `rmsprop`, `adagrad`, `adadelta`, `nesterov_sgd` | comparable set |
-| LR control | `lr_plateau`, `lr_adaptive` | absent: cosine/step/warmup schedules |
+| LR control | `lr_plateau`, `lr_adaptive`; `fit(schedule="cosine", warmup=)` (v0.4.31) | absent: step and one-cycle schedules |
 | Autodiff | `grad`, `value_and_grad`, `jacobian`, `hessian`, `param`, `stop_grad`, `check_grads` | comparable core; Qu also has `hessian` built in |
-| Training loop extras | `train_loop`; `.fit(batch_size=, shuffle=, clip_grad=)` (v0.4.28) | absent: early stopping, data loader objects, mixed precision |
+| Training loop extras | `train_loop`; `.fit(batch_size=, shuffle=, clip_grad=)` (v0.4.28); `validation=`, `patience=`, `checkpoint=`, `verbose=` and file-backed `idx_dataset`, `binary_dataset`, `image_folder_dataset` (v0.4.31) | absent: mixed precision, background prefetch workers, user-written dataset classes, distributed training |
 
-Verdict: the fundamentals work; minibatching and clipping landed in v0.4.28.
-Schedules and early stopping are the remaining ergonomic gaps.
+Verdict: the fundamentals and the usual training-loop controls work. These
+v0.4.31 options apply to `sequential` models.
 
 ## Tier 3: convolutional and recurrent
 
@@ -54,7 +54,7 @@ Schedules and early stopping are the remaining ergonomic gaps.
 | Embedding, positional encoding | `embedding_layer`, `positional_layer` (sinusoidal) | plus learned, RoPE |
 | Transformer block | `transformer_layer(heads=, ff=, causal=)`, trainable | `nn.TransformerEncoderLayer` / Keras equivalent |
 | Sequence classification | works (see the zoo example) | standard |
-| Language modelling | not yet: `dense_layer` flattens the sequence, there is no per-token output head | standard |
+| Language modelling | `dense_layer(units, per_step=true)` gives a per-token head; a character-level model trains (**run**, below). No KV cache or tokenizer training here | standard |
 | Pretrained models | `llm_load` present (not exercised here) | Hugging Face ecosystem |
 
 Everything in tiers 3 and 4 is CPU only. Gradients are checked against finite
@@ -66,7 +66,7 @@ PyTorch.
 | | Qu | PyTorch / TF |
 |---|---|---|
 | GPU | `gpu_matmul`, `device_used`, `gpu_probe_info` (matmul only) | full tensor/autograd on CUDA |
-| Model I/O | `save_model`, `load_model` | plus ONNX/SavedModel/TorchScript export (absent in Qu) |
+| Model I/O | `save_model`, `load_model`; `save_weights`, `load_weights` for layer models (v0.4.31, own format, architecture is rebuilt in code) | plus ONNX/SavedModel/TorchScript export (absent in Qu) |
 | Interop | `backend="pytorch"` per-call fit (dense+relu only, mse/cross_entropy, sgd/adam), optional libtorch engine | n/a |
 
 ## Measured: small MLP training speed (**run**)
@@ -86,10 +86,34 @@ minibatch workloads, where PyTorch/TF's kernels and CUDA backend win by orders
 of magnitude. Final losses differ because the initialisations differ; this is
 a speed comparison, not an accuracy one.
 
+## Measured: the three examples (**run**, 2026-12-08, release build, CPU)
+
+Scripts are in `example_codes/deep_learning/`. Shared 16-thread machine.
+
+| Example | Result | Time per epoch |
+|---|---|---|
+| `mnist.qu` (CNN) | 98.77% test accuracy after 3 epochs | about 8 s |
+| `cats_vs_dogs.qu` (CIFAR-10 cat and dog classes) | 79.75% on 2000 unseen images after 12 epochs | about 17-23 s |
+| `char_transformer.qu` | held-out loss 2.485 (uniform guess 4.575), next-character accuracy 0.393 | about 4.5 s |
+
+On the same cats-and-dogs CNN, PyTorch on CPU took 1.7 s per epoch with 8
+threads and 3.8 s with 1.
+
+Since then (v0.4.31) convolution uses the matrix-multiply kernel and batch
+normalisation was rewritten: a layer-engine benchmark of one training batch
+went from about 205 ms to 65-85 ms. The epoch times above have not been
+re-measured on an idle machine, so no new ratio against PyTorch is claimed.
+
+## Reinforcement learning (v0.4.31)
+
+Tabular `q_learning` and `sarsa`; `dqn`, `ppo` and `reinforce` on user-written
+environments (`rl_env`). On CartPole (**run**) PPO reached 500 of 500 steps;
+DQN reached 125 to 335 over four seeds. Not available: continuous actions,
+parallel environments, SAC/TD3, an environment library such as Gymnasium.
+
 ## What to build next, in order of payoff
 
-1. ~~Minibatching, gradient clipping~~ and ~~`gelu`/`leaky_relu`, Huber/BCE~~ (done, v0.4.28). Early stopping and cosine/warmup LR schedules next.
-2. NLL/hinge losses, ELU/softplus.
-3. A per-token output head, so a small GPT-style model can train.
-4. Early stopping, validation data and saving these models without HDF5.
-5. Faster kernels and GPU training for the native layers.
+1. Faster layers still: 32-bit floats, less copying between layers.
+2. GPU training for the native layers.
+3. Compare forward outputs of each layer number for number with PyTorch.
+4. NLL/hinge losses, ELU/softplus.

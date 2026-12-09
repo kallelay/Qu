@@ -247,6 +247,7 @@
   <url><loc>https://qu.kallelay.com/fn/betarnd.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/betastat.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bin2dec.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/binary_dataset.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binocdf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binofit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binoinv.html</loc></url>
@@ -402,6 +403,7 @@
   <url><loc>https://qu.kallelay.com/fn/cv_stability.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cwt.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/daily_profile.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/dataset_batch.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/db.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/db2mag.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/db2pow.html</loc></url>
@@ -503,6 +505,7 @@
   <url><loc>https://qu.kallelay.com/fn/dot.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/double_buffer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/downsample.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/dqn.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/draw_arrow.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/draw_circle.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/draw_line.html</loc></url>
@@ -743,6 +746,7 @@
   <url><loc>https://qu.kallelay.com/fn/identity.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/idft.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/idwt.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/idx_dataset.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ifft.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ifftshift.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/im.html</loc></url>
@@ -769,6 +773,7 @@
   <url><loc>https://qu.kallelay.com/fn/image.skeleton.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/image.sobel.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/image.watershed.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/image_folder_dataset.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/image_from_matrix.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/image_new.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/image_regions.html</loc></url>
@@ -909,6 +914,7 @@
   <url><loc>https://qu.kallelay.com/fn/load_model.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_sim.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/load_svg.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/load_weights.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/log.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/log10.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/log1p.html</loc></url>
@@ -1036,6 +1042,7 @@
   <url><loc>https://qu.kallelay.com/fn/ncol.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/neighbors.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nesterov_sgd.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/net_evaluate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/newton.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nmf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nnls.html</loc></url>
@@ -1199,6 +1206,7 @@
   <url><loc>https://qu.kallelay.com/fn/pow.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pow2db.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/powerset.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/ppo.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pptx.add_chart.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pptx.add_image.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pptx.add_nyquist_chart.html</loc></url>
@@ -1358,6 +1366,7 @@
   <url><loc>https://qu.kallelay.com/fn/regex_split.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/regionprops.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/regions.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/reinforce.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/relu.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rem.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/remez.html</loc></url>
@@ -1400,6 +1409,8 @@
   <url><loc>https://qu.kallelay.com/fn/rise_time.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rising_edges.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rk4.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/rl_env.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/rl_evaluate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rlkk_extrapolate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rlkk_reconstruct.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rlkk_validate.html</loc></url>
@@ -1434,6 +1445,7 @@
   <url><loc>https://qu.kallelay.com/fn/save_model.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/save_sim.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/save_svg.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/save_weights.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/savefig.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/savgol.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sawtooth.html</loc></url>

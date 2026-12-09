@@ -189,6 +189,10 @@ pub fn save_model(m: &ModelHandle, path: &str) -> Result<(), String> {
             m.kind
         ));
     }
+    // Refuse before `File::create`, which would truncate whatever is at `path`.
+    if m.field("input_shape").is_some() {
+        return Err("save_model: layer models built with `sequential(..., input=)` are saved with save_weights(model, path)".to_string());
+    }
     let layers = match m.field("layers") {
         Some(Value::List(l)) => l.clone(),
         _ => return Err("save_model: model is missing its `layers` field (corrupt model)".to_string()),

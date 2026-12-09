@@ -99,6 +99,9 @@ qu-core = { path = "../../../qu-core", features = ["parallel", "fast-matmul"] }
 # used directly here (not just via `qu-core`) for `randn`/`rand`'s
 # multi-core generation path (`generate_random_fill` in `src/lib.rs`).
 rayon = "1.10"
+# Convolution and recurrent/attention products in `nn.rs` (the same kernel
+# `qu-core`'s `fast-matmul` already pulls in).
+matrixmultiply = "0.3"
 # Optional, default-off: keeps this crate (and the rest of engine/) dependency
 # -free by default, per its own stated policy. Enable with `--features gpu`
 # to pull in qu-gpu (and, transitively, wgpu) for the `gpu_matmul` builtin —
