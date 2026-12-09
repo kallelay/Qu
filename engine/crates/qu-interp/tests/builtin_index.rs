@@ -12,6 +12,10 @@ fn every_listed_builtin_is_a_real_builtin() {
     let mut bogus = Vec::new();
     for name in BUILTIN_NAMES {
         let mut it = Interp::new();
+        // `read_input()` and `pause()` would otherwise wait on whatever the
+        // test run's stdin is; an open pipe once hung a release for hours.
+        it.on_input = Some(Box::new(|_| String::new()));
+        it.nobody_to_ask = true;
         // Called with no arguments on purpose: a real builtin complains
         // about ARGUMENTS (or succeeds), while a name that does not exist
         // says so. Either way nothing here depends on what it computes.

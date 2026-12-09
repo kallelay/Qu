@@ -10,6 +10,33 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.30]
+
+Saving work, data files with checked appending, checkpoint and restore, and `pause()`. See the File I/O chapter, "Saving work, recording data, resuming".
+
+### Added
+
+- **`write_data(path, x)` / `read_data(path)`**: the ending picks `.csv`, `.json`, `.bin` or `.npy` (`.npz` and `.mat` read only). `append=true` adds to a file and refuses a different kind, shape, rate, unit, calibration or start time. (*Added in v0.4.30*)
+- **`checkpoint(path)` / `restore(path)`**: variables, timer state and `on` handler state. No code is stored; `restore` names everything it could not restore, and `strict=true` makes that an error. (*Added in v0.4.30*)
+- **`save(path)`** saves the whole workspace; **`save(path, s, M)`** takes variables by bare name, function locals included; **`append=true`** (with `replace=true`) adds to a file. (*Added in v0.4.30*)
+- **`pause()`** waits for Enter and **`pause(2 s)`** waits that long. It never blocks when input is not a terminal. (*Added in v0.4.30*)
+
+### Fixed
+
+- `load` keeps the type fixed by `$`, `%`, `!`. (*v0.4.30*)
+- `save` keeps units on vectors and matrices (it refused them), a table's row index, and complex numbers holding NaN or infinity (such a file could not be loaded). (*v0.4.30*)
+- `save_all` no longer fails because one variable is a function; it names what it left out. (*v0.4.30*)
+- A damaged save file with a matrix or complex array of the wrong length is an error, not a crash. (*v0.4.30*)
+- `save`, `save_all`, `write_csv`, `write_npy` and `write_npz` replace the target only once the new content is fully written. (*v0.4.30*)
+- `load` updates `ref` aliases of the variables it writes. (*v0.4.30*)
+- The VS Code, Sublime, Vim and Notepad++ grammars no longer colour `restore` as a keyword; the language never had it. (*v0.4.30*)
+
+### Changed (may break scripts)
+
+- **`pause` alone on a line waits for Enter.** It did nothing. (*Changed in v0.4.30*)
+- `save(path)` with no names wrote an empty file; it now saves the workspace. (*Changed in v0.4.30*)
+- Inside a function, `save(path, "x")` is an error when a local `x` and a module `x` differ; it wrote the module one. (*Changed in v0.4.30*)
+
 ## [0.4.29]
 
 Type suffixes on names.

@@ -87,7 +87,7 @@ fn same_slice(a: &[f64], b: &[f64]) -> bool {
 /// "Has this value changed?" Stricter than `==` about the kind (`1` to `true`
 /// is a change) and, unlike `==`, NaN is the same as NaN -- otherwise a
 /// handler on a NaN would fire after every statement.
-fn same_value(a: &Value, b: &Value) -> bool {
+pub(crate) fn same_value(a: &Value, b: &Value) -> bool {
     if std::mem::discriminant(a) != std::mem::discriminant(b) {
         return false;
     }
@@ -240,10 +240,12 @@ impl Interp {
     /// (a re-run cell) replaces the old handler instead of leaving one
     /// nothing can reach.
     pub(crate) fn bind_handler(&mut self, h: &str, control: &Arc<StdMutex<TimerState>>) -> R<()> {
-        if let Some(Value::Timer(old)) = self.var_get(h) {
+        if let Some(Value::Timer(old)) = self.var_get(h).cloned() {
             let mut st = old.lock().unwrap();
             if st.handler.is_some() {
                 st.removed = true;
+                // replaced, not removed: it is not part of the script's state
+                self.handler_log.retain(|(_, c)| !Arc::ptr_eq(c, &old));
             }
         }
         self.var_set(h, Value::Timer(control.clone()))
@@ -342,6 +344,7 @@ impl Interp {
         if let Some(h) = name {
             self.bind_handler(h, &control)?;
         }
+        self.handler_log.push((label.clone(), control.clone()));
         self.on_handlers.push(OnHandler {
             label: label.into(),
             kind,
@@ -417,6 +420,35 @@ impl Interp {
             *was = is;
         }
         Ok((is && !was).then_some(Value::Bool(true)))
+    }
+
+    /// Take every handler's baseline again, firing nothing (`restore`).
+    pub(crate) fn rebaseline_handlers(&mut self) {
+        for i in 0..self.on_handlers.len() {
+            let (target, cond) = match &self.on_handlers[i].kind {
+                OnKind::Change { target, .. } => (Some(target.clone()), None),
+                OnKind::Condition { cond, .. } => (None, Some(cond.clone())),
+            };
+            // a trigger that cannot be read now will say so at the next check
+            if let Some(target) = target {
+                if let Ok(now) = self.eval_trigger(&target) {
+                    if let OnKind::Change { base, .. } = &mut self.on_handlers[i].kind {
+                        *base = now;
+                    }
+                }
+            } else if let Some(cond) = cond {
+                let label = self.on_handlers[i].label.clone();
+                if let Ok(is) = self.condition_value(&label, &cond) {
+                    let env = &self.env;
+                    if let OnKind::Condition { was, deps, .. } = &mut self.on_handlers[i].kind {
+                        *was = is;
+                        for (n, old) in deps.iter_mut().flatten() {
+                            *old = env.get(n.as_str()).cloned().unwrap_or(Value::Nothing);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Called after a statement while any handler is registered.

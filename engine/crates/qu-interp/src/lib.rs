@@ -422,6 +422,8 @@ pub mod trace_ops;
 mod pace;
 /// `on change(x)` / `on <condition>` handlers.
 mod on_events;
+mod data_io;
+mod store_ops;
 mod diff_ops;
 pub mod dict_data;
 mod fxhash;
@@ -3046,7 +3048,7 @@ const UNIT_PRESERVING: &[&str] = &[
 /// ohms with nothing saying so. Everywhere else the tag is only lost for
 /// the rest of the expression.
 const UNIT_REFUSING: &[&str] = &[
-    "jsonify", "xmlify", "csvify", "save", "save_all", "write_csv", "write_report",
+    "jsonify", "xmlify", "csvify", "write_csv", "write_report",
     "report", "h1", "h2", "h3", "p", "flush", "span", "element_at",
 ];
 
@@ -3069,7 +3071,7 @@ const UNIT_REFUSING: &[&str] = &[
 /// gets investigated -- the person knows what they put in the list. A
 /// search that FINDS something absent gets used. So this is the surface
 /// where being wrong is least affordable, and the tag stays on.
-const UNIT_TAG_AWARE: &[&str] = &["contains", "indexof", "index_of", "find"];
+const UNIT_TAG_AWARE: &[&str] = &["contains", "indexof", "index_of", "find", "write_data"];
 
 /// What each bare command verb does, for `help` (§ help for commands,
 /// 2026-09-09).
@@ -4263,6 +4265,13 @@ pub struct Interp {
     /// almost every script, which is the only thing statement execution
     /// tests.
     on_handlers: Vec<on_events::OnHandler>,
+    /// Every registered handler's header and switch, in registration order
+    /// (kept after a handler is used up): what `checkpoint` stores.
+    handler_log: Vec<(String, Arc<StdMutex<TimerState>>)>,
+    /// Set by `eval_save` for the `save` call it makes: which arguments
+    /// were written as bare names, and whether any was a non-text variable.
+    save_bare: Vec<usize>,
+    save_by_name: bool,
     /// Indices into `frames` of the frames that belong to a running handler.
     handler_frames: Vec<usize>,
     /// Set while a trigger is being evaluated, so it cannot fire handlers.
@@ -4494,6 +4503,9 @@ pub struct Interp {
     /// own UI instead — same "optional hook, zero change unless a caller
     /// opts in" shape as `on_print` just above.
     pub on_input: Option<Box<dyn FnMut(&str) -> String + Send>>,
+    /// Set by a host that knows nobody can answer (a notebook run with
+    /// `allow_stdin` false): `pause()` then goes on without asking.
+    pub nobody_to_ask: bool,
     /// Cooperative cancellation flag, checked once per statement in
     /// `exec_block` (the slow tree-walking path's funnel for loop bodies,
     /// function bodies and blocks — see its own comment). The register
@@ -6778,6 +6790,9 @@ impl Interp {
             typed_any: false,
             frozen_types: None,
             on_handlers: Vec::new(),
+            handler_log: Vec::new(),
+            save_bare: Vec::new(),
+            save_by_name: false,
             handler_frames: Vec::new(),
             on_polling: false,
             on_depth: 0,
@@ -6803,6 +6818,7 @@ impl Interp {
             transcript: String::new(),
             office_handles: Vec::new(),
             on_input: None,
+            nobody_to_ask: false,
             interrupt: None,
             exit_code: None,
             screen_export_warned: false,
@@ -7598,6 +7614,9 @@ impl Interp {
         for (i, s) in prog.stmts.iter().enumerate() {
             if Some(i) == last_idx {
                 match s {
+                    Stmt::Expr(ex) if self.is_bare_pause(ex) => {
+                        self.wait_for_enter(None)?;
+                    }
                     Stmt::Expr(ex) => {
                         let v = self.eval(ex)?;
                         if !matches!(v, Value::Nothing) {
@@ -9264,6 +9283,7 @@ impl Interp {
                     }
                     self.bind_handler(h, &control)?;
                 }
+                self.handler_log.push((what.clone(), control.clone()));
                 self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), control: Some(control), what });
                 Ok(())
             }
@@ -9421,11 +9441,21 @@ impl Interp {
             }
             Stmt::Command { verb, words } => self.exec_plot_command(verb, words),
             Stmt::Expr(ex) => {
+                if self.is_bare_pause(ex) {
+                    self.wait_for_enter(None)?;
+                    return Ok(());
+                }
                 let value = self.eval(ex)?;
                 self.warn_if_discarded_method_call(ex, &value);
                 Ok(())
             }
         }
+    }
+
+    /// `pause` alone on a line is `pause()`, unless the name is the
+    /// script's own. It used to do nothing at all.
+    fn is_bare_pause(&self, ex: &Expr) -> bool {
+        matches!(ex, Expr::Name(n) if n == "pause") && !self.var_contains("pause") && !self.has_user_fn("pause")
     }
 
     /// `v.append(3)` as a whole statement: computes the right answer and
@@ -11280,6 +11310,10 @@ impl Interp {
             if let Some(fv) = held {
                 let (argv, ..) = self.eval_call_args(args)?;
                 return self.call_func_value(&fv, argv);
+            }
+            // `save(path, x)` needs the NAME `x`, not its value.
+            if f == "save" && !self.has_user_fn(f) {
+                return self.eval_save(args);
             }
             let (argv, seed, axis, style) = self.eval_call_args(args)?;
             if f == "Frame" { return self.gui_call(f, argv, style); }
@@ -19172,7 +19206,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         // a number vector: option readers have no mask arm and would take the
         // whole mask for one flag.
         let style: Vec<(String, Value)> = style.into_iter().map(|(k, v)| (k, demask(v))).collect();
-        if !args.iter().any(|a| matches!(a, Value::Mask(_))) {
+        // `write_data` stores a mask as a mask, and must not be retried with
+        // numbers when it refuses one.
+        if f == "write_data" || !args.iter().any(|a| matches!(a, Value::Mask(_))) {
             return self.call_builtin_checked(f, args, seed, style);
         }
         let mask_first = matches!(args.first(), Some(Value::Mask(_)));
@@ -23430,18 +23466,33 @@ self.eval_grad(loss, wrt)
                 }
                 Ok(Value::Nothing)
             }
-            // `pause(t)` — freeze the count, keeping the accumulated total
-            // (`start` resumes from where it left off). Idempotent on an
-            // already-paused timer.
+            // `pause(t)` — freeze a timer's count, keeping the accumulated
+            // total (`start` resumes from where it left off); idempotent.
+            // `pause()` waits for Enter and `pause(2 s)` for a time
+            // (v0.4.30).
             "pause" => {
-                let t = as_timer(arg0(&args)?)?;
-                let mut st = t.lock().unwrap();
-                if st.running {
-                    st.accumulated = timer_elapsed_secs(&st);
-                    st.started_at = None;
-                    st.running = false;
+                const TIME: Dim = Dim([1, 0, 0, 0, 0, 0, 0]);
+                match arg_get(&args, 0) {
+                    None => {
+                        let prompt = style_str(&style, "prompt");
+                        self.wait_for_enter(prompt)
+                    }
+                    Some(Value::Timer(t)) => {
+                        let mut st = t.lock().unwrap();
+                        if st.running {
+                            st.accumulated = timer_elapsed_secs(&st);
+                            st.started_at = None;
+                            st.running = false;
+                        }
+                        Ok(Value::Nothing)
+                    }
+                    Some(Value::Unit(sec, UnitTag::Dim(d, _))) if *d == TIME => self.wait_seconds(*sec),
+                    Some(other) => e(format!(
+                        "pause: takes nothing (wait for Enter), a time with its unit such as `pause(2 s)` or `pause(500 ms)`, or a timer; found {} {}",
+                        other.type_name(),
+                        display_value(other)
+                    )),
                 }
-                Ok(Value::Nothing)
             }
             // `rearm(h)` (v0.4.28): one more firing for a `once` / `repeat=`
             // handler that has used up its count. `true` if it was used up,
@@ -39358,7 +39409,7 @@ self.eval_grad(loss, wrt)
                     return e("write_csv(table, path) needs a table as its first argument");
                 };
                 let path = text_arg(&args, 1)?;
-                crate::qfs::write(&path, t.to_csv()).map_err(|err| EvalError {
+                crate::qfs::write_replacing(&path, t.to_csv().as_bytes()).map_err(|err| EvalError {
                     msg: format!("write_csv: could not write `{path}`: {err}"),
                 })?;
                 Ok(Value::Nothing)
@@ -44192,76 +44243,47 @@ self.eval_grad(loss, wrt)
                 Ok(Value::Nothing)
             }
 
-            // `save(path, "name1", "name2", ...)` — save specific top-level
-            // variables (by name, as strings — the same "name, not a
-            // value" convention `pmap`/`spawn` already use) to a JSON
-            // file. `save_all(path)` saves every top-level variable.
-            // Neither reaches into an active function's local frame — like
-            // MATLAB's own `save`, this operates on the base workspace.
-            // JSON so a saved file is human-readable/diffable, not a
-            // custom binary format (see the `serde_json` dependency's own
-            // Cargo.toml comment for the full reasoning). `Worker`/
-            // `Mutex`/`Semaphore` values (live runtime handles, not data)
-            // fail the whole `save` clearly rather than silently dropping
-            // just that one variable.
-            "save" | "save_all" => {
-                let path = text_arg(&args, 0)?;
-                let names: Vec<String> = if f == "save_all" {
-                    let mut names: Vec<String> = self.env.keys().cloned().collect();
-                    names.sort(); // deterministic file contents across runs
-                    names
-                } else {
-                    arg_all(&args)[1..]
-                        .iter()
-                        .map(|v| match v {
-                            Value::Str(s) => Ok(s.to_string()),
-                            other => e(format!(
-                                "save: expected a variable name (a string), found {}",
-                                other.type_name()
-                            )),
-                        })
-                        .collect::<R<Vec<String>>>()?
-                };
-                let mut obj = serde_json::Map::new();
-                for name in &names {
-                    let v = self.env.get(name).ok_or_else(|| EvalError {
-                        msg: format!("save: no variable named `{name}`"),
-                    })?;
-                    obj.insert(name.clone(), value_to_json(v)?);
-                }
-                let text = serde_json::to_string_pretty(&serde_json::Value::Object(obj))
-                    .map_err(|err| EvalError { msg: format!("save: {err}") })?;
-                crate::qfs::write(&path, text)
-                    .map_err(|err| EvalError { msg: format!("save: couldn't write `{path}`: {err}") })?;
-                Ok(Value::Nothing)
-            }
-            // `load(path)` — restore every variable a `save`/`save_all`
-            // call wrote, under the same names, into the top-level
-            // workspace (overwriting any existing variable of the same
-            // name, the same "load replaces" semantics MATLAB's own
-            // `load` has).
+            // `save(path, x, ...)` / `save(path)` / `load(path)`, and
+            // `checkpoint` / `restore` (v0.4.30) -- see `store_ops.rs`.
+            "save" | "save_all" => self.builtin_save(f, &args, &style),
             "load" => {
                 let path = text_arg(&args, 0)?;
-                let text = crate::qfs::read_to_string_auto(&path)
-                    .map_err(|err| EvalError { msg: format!("load: couldn't read `{path}`: {err}") })?;
-                let json: serde_json::Value = serde_json::from_str(&text)
-                    .map_err(|err| EvalError { msg: format!("load: `{path}` isn't valid JSON: {err}") })?;
-                let obj = json.as_object().ok_or_else(|| EvalError {
-                    msg: format!("load: `{path}` isn't a saved-workspace file (expected a JSON object)"),
-                })?;
-                let mut loaded = Vec::with_capacity(obj.len());
-                for (name, v) in obj {
-                    let value = json_to_value(v)?;
-                    if let Some(s) = self.global_types.get(name) {
-                        suffix::check(name, &value, *s)?;
-                    }
-                    loaded.push((name.clone(), value));
-                }
-                // all or nothing: a refused value leaves the workspace as is
-                for (name, value) in loaded {
-                    self.env.insert(name, value);
-                }
+                self.builtin_load(&path)
+            }
+            "checkpoint" => {
+                let path = text_arg(&args, 0)?;
+                self.builtin_checkpoint(&path)
+            }
+            "restore" => {
+                let path = text_arg(&args, 0)?;
+                self.builtin_restore(&path, &style)
+            }
+            // `write_data(path, x, [append=], [strict_time=])` -- see `data_io.rs`.
+            "write_data" => {
+                let Some(Value::Str(path)) = arg_get(&args, 0) else {
+                    return e("write_data(path, x): the first argument is the file's path");
+                };
+                let Some(x) = arg_get(&args, 1) else {
+                    return e("write_data(path, x) needs the data as the second argument");
+                };
+                let flag = |key: &str| match style_entry(&style, key) {
+                    None => Ok(false),
+                    Some((_, Value::Bool(b))) => Ok(*b),
+                    Some((_, other)) => e(format!("write_data: {key}= is true or false, found {}", display_value(other))),
+                };
+                let (append, strict_time) = (flag("append")?, flag("strict_time")?);
+                data_io::write_data(path, x, append, strict_time)
+                    .map_err(|why| EvalError { msg: format!("write_data: `{path}`: {why}") })?;
                 Ok(Value::Nothing)
+            }
+            "read_data" => {
+                let path = text_arg(&args, 0)?;
+                let (value, note) = data_io::read_data(&path)
+                    .map_err(|why| EvalError { msg: format!("read_data: `{path}`: {why}") })?;
+                if let Some(note) = note {
+                    self.note(&format!("warning: read_data: `{path}`: {note}"));
+                }
+                Ok(value)
             }
 
             // § data-format conversion builtins (2026-09-01, Ahmed's ask —
@@ -49138,7 +49160,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "capacitor",
     "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
     "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
-    "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
+    "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
     "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
     "coherence", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
@@ -49247,7 +49269,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "queue", "quick_mlp", "r2", "raincloud", "rand", "randi", "randn", "random_forest_model",
     "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
-    "read_bytes", "read_char", "read_chars", "read_csv", "read_double", "read_entry", "read_float", "read_input",
+    "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_input",
     "read_int", "read_int16", "read_int32", "read_int64", "read_line", "read_mat", "read_npy",
     "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64",
     "read_until", "read_values", "read_version", "real", "rearm", "recall", "rect", "rectangle", "reduce",
@@ -49256,7 +49278,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "remove", "remove_dir", "remove_file", "remove_nan", "remove_noise", "remove_outliers",
     "remove_small_blobs", "rename_file", "repeat_str", "replace", "replace_bytes",
     "replace_outliers", "repmat", "resample_int", "resample_to", "reset", "reshape", "residual_acf",
-    "residual_layer", "resistor", "resize", "resnet", "restart", "restore_version", "return_loss", "reverse", "reverse_bytes",
+    "residual_layer", "resistor", "resize", "resnet", "restart", "restore", "restore_version", "return_loss", "reverse", "reverse_bytes",
     "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "rise_time",
     "rising_edges", "rk4", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
     "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
@@ -49298,7 +49320,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
     "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
-    "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_double",
+    "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_data", "write_double",
     "write_float", "write_int", "write_int16", "write_int32", "write_int64", "write_line",
     "write_npy", "write_npz", "write_report", "write_text", "write_uint16", "write_uint32",
     "write_uint64", "writeline", "xbreak", "xception_net", "xcorr", "xlabel", "xlim", "xml2csv", "xml2json",
@@ -56136,6 +56158,27 @@ fn signal_meta_from_json(j: &serde_json::Value) -> R<SigMeta> {
     Ok(m)
 }
 
+/// A unit tag on its own, for a stored quantity: the same spelling of it as
+/// the `unit_temp` / `unit_dim` values use.
+fn unit_tag_to_json(tag: &UnitTag) -> serde_json::Value {
+    match tag {
+        UnitTag::Temp(scale) => serde_json::json!({"scale": scale.unit_name()}),
+        UnitTag::Dim(dim, spelling) => serde_json::json!({"dim": dim.0, "spelling": spelling}),
+    }
+}
+
+fn unit_tag_from_json(j: &serde_json::Value) -> R<UnitTag> {
+    let mut whole = j.clone();
+    let Some(o) = whole.as_object_mut() else { return e("load: malformed unit") };
+    let kind = if o.contains_key("scale") { "unit_temp" } else { "unit_dim" };
+    o.insert("type".into(), serde_json::json!(kind));
+    o.insert("v".into(), serde_json::json!(0.0));
+    match json_to_value(&whole)? {
+        Value::Unit(_, tag) => Ok(tag),
+        _ => e("load: malformed unit"),
+    }
+}
+
 /// `Value` -> JSON, for `save`/`save_all`. A hand-written conversion (not
 /// `#[derive(Serialize)]` on `Value` itself) specifically so
 /// `Worker`/`Mutex`/`Semaphore` — live runtime handles, not data — can
@@ -56154,14 +56197,10 @@ fn value_to_json(v: &Value) -> R<serde_json::Value> {
         // Code, not data: a body and the variables it closed over mean
         // nothing to a reader on the other side of the file.
         Value::Func(_) => return e("a function cannot be serialized"),
-        // No serialized form YET. Refusing beats writing the numbers and
-        // dropping the unit -- a failure that would only surface when
-        // someone loaded the file and got bare numbers that used to be
-        // ohms. Nothing can hit this today (the variant is new), so it
-        // breaks nothing and is well-marked follow-up.
-        Value::Quantity(_, _) => {
-            return e("a value with a unit cannot be serialized yet -- strip it first \
-                      (the unit would be lost silently otherwise)")
+        // The unit travels with the numbers (v0.4.30); dropping it would
+        // only surface when someone loaded bare numbers that were ohms.
+        Value::Quantity(inner, tag) => {
+            json!({"type": "quantity", "unit": unit_tag_to_json(tag), "v": value_to_json(inner)?})
         }
         Value::Num(n) => json!({"type": "num", "v": f64_to_json(*n)}),
         Value::Bool(b) => json!({"type": "bool", "v": b}),
@@ -56219,7 +56258,14 @@ fn value_to_json(v: &Value) -> R<serde_json::Value> {
                 };
                 columns.insert(name.to_string(), entry);
             }
-            json!({"type": "table", "columns": t.column_names(), "data": columns})
+            if columns.len() != t.ncols() {
+                return e("save: a table with two columns of the same name cannot be saved");
+            }
+            let mut j = json!({"type": "table", "columns": t.column_names(), "data": columns});
+            if let Some(index) = t.index_col_name() {
+                j["index"] = json!(index);
+            }
+            j
         }
         Value::Model(m) => {
             let mut fields = serde_json::Map::new();
@@ -56379,6 +56425,14 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
         j.as_u64().map(|n| n as usize).ok_or_else(|| EvalError { msg: "load: expected a non-negative integer".into() })
     }
 
+    fn as_complex_vec(j: &serde_json::Value) -> R<Vec<Complex64>> {
+        let flat = as_f64_vec(j)?;
+        if flat.len() % 2 != 0 {
+            return e("load: malformed complex data: a part is missing");
+        }
+        Ok(flat.chunks(2).map(|c| Complex64 { re: c[0], im: c[1] }).collect())
+    }
+
     let kind = field(j, "type")?
         .as_str()
         .ok_or_else(|| EvalError { msg: "load: malformed saved value, `type` is not a string".into() })?;
@@ -56392,21 +56446,25 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
         "mat" => {
             let rows = as_usize(field(j, "rows")?)?;
             let cols = as_usize(field(j, "cols")?)?;
-            Value::Mat(Arc::new(Matrix::from_col_major(rows, cols, as_f64_vec(field(j, "v")?)?)))
+            let data = as_f64_vec(field(j, "v")?)?;
+            if rows.checked_mul(cols) != Some(data.len()) {
+                return e("load: malformed matrix: the data does not fill its shape");
+            }
+            Value::Mat(Arc::new(Matrix::from_col_major(rows, cols, data)))
         }
-        "complex" => Value::Complex(Complex64 {
-            re: field(j, "re")?.as_f64().ok_or_else(|| EvalError { msg: "load: malformed complex".into() })?,
-            im: field(j, "im")?.as_f64().ok_or_else(|| EvalError { msg: "load: malformed complex".into() })?,
-        }),
-        "cvec" => {
-            let flat = as_f64_vec(field(j, "v")?)?;
-            Value::CVec(Arc::new(flat.chunks(2).map(|c| Complex64 { re: c[0], im: c[1] }).collect()))
-        }
+        "complex" => Value::Complex(Complex64 { re: as_f64(field(j, "re")?)?, im: as_f64(field(j, "im")?)? }),
+        "cvec" => Value::CVec(Arc::new(as_complex_vec(field(j, "v")?)?)),
+        "quantity" => Value::Quantity(
+            Box::new(json_to_value(field(j, "v")?)?),
+            unit_tag_from_json(field(j, "unit")?)?,
+        ),
         "cmat" => {
             let rows = as_usize(field(j, "rows")?)?;
             let cols = as_usize(field(j, "cols")?)?;
-            let flat = as_f64_vec(field(j, "v")?)?;
-            let data: Vec<Complex64> = flat.chunks(2).map(|c| Complex64 { re: c[0], im: c[1] }).collect();
+            let data = as_complex_vec(field(j, "v")?)?;
+            if rows.checked_mul(cols) != Some(data.len()) {
+                return e("load: malformed matrix: the data does not fill its shape");
+            }
             Value::CMat(Arc::new(CMatrix::from_col_major(rows, cols, data)))
         }
         "signal" => {
@@ -56427,7 +56485,7 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
             ))
         }
         "spectrum" => {
-            let flat = as_f64_vec(field(j, "v")?)?;
+            let bins = as_complex_vec(field(j, "v")?)?;
             let fs = field(j, "fs")?.as_f64().ok_or_else(|| EvalError { msg: "load: malformed spectrum".into() })?;
             let n = as_usize(field(j, "n")?)?;
             // An unrecognised convention is refused rather than defaulted:
@@ -56445,7 +56503,7 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
                 }
             };
             Value::Spectrum(
-                Arc::new(flat.chunks(2).map(|c| Complex64 { re: c[0], im: c[1] }).collect()),
+                Arc::new(bins),
                 fs,
                 n,
                 norm,
@@ -56453,7 +56511,8 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
         }
         "mask" => {
             let arr = field(j, "v")?.as_array().ok_or_else(|| EvalError { msg: "load: malformed mask".into() })?;
-            Value::Mask(arr.iter().map(|b| b.as_bool().unwrap_or(false)).collect())
+            let bools: Option<Vec<bool>> = arr.iter().map(|b| b.as_bool()).collect();
+            Value::Mask(bools.ok_or_else(|| EvalError { msg: "load: malformed mask".into() })?)
         }
         "table" => {
             let names: Vec<String> = field(j, "columns")?
@@ -56480,14 +56539,19 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
                             .as_array()
                             .ok_or_else(|| EvalError { msg: "load: malformed table column".into() })?
                             .iter()
-                            .map(|v| v.as_str().unwrap_or("").to_string())
-                            .collect(),
+                            .map(|v| v.as_str().map(str::to_string))
+                            .collect::<Option<Vec<_>>>()
+                            .ok_or_else(|| EvalError { msg: "load: malformed table column".into() })?,
                     ),
                     other => return e(format!("load: unknown table column kind `{other}`")),
                 };
                 columns.push((name, col));
             }
-            Value::Table(Arc::new(Table::from_columns(columns).map_err(|msg| EvalError { msg })?))
+            let mut t = Table::from_columns(columns).map_err(|msg| EvalError { msg })?;
+            if let Some(index) = j.get("index").and_then(|v| v.as_str()) {
+                t = t.index_by(index).map_err(|msg| EvalError { msg })?;
+            }
+            Value::Table(Arc::new(t))
         }
         "model" => {
             let model_kind = field(j, "kind")?

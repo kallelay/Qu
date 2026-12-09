@@ -401,6 +401,8 @@ impl KernelState {
     async fn handle_execute(&mut self, shell: &mut RouterSocket, msg: &Message) {
         let code = msg.content.get("code").and_then(Json::as_str).unwrap_or("").to_string();
         let silent = msg.content.get("silent").and_then(Json::as_bool).unwrap_or(false);
+        // false for a headless run (nbconvert): nobody can press Enter
+        let allow_stdin = msg.content.get("allow_stdin").and_then(Json::as_bool).unwrap_or(true);
 
         if !silent {
             self.execution_count += 1;
@@ -447,6 +449,7 @@ impl KernelState {
         let input_req_tx = self.input_req_tx.clone();
         let input_parent = msg.header.clone();
         let mut interp = self.interp.take().expect("qu-jupyter: interp missing between cells");
+        interp.nobody_to_ask = !allow_stdin;
         let (interp, run_result, fig_svgs, echo) = tokio::task::spawn_blocking(move || {
             let fig_hist_before = interp.figure_history.len();
             let live_svg_before = live_figure_svg(&interp);

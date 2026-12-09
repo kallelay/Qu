@@ -87,13 +87,13 @@ txt = <span class="f">read_all_text</span>(path)
 <span class="f">print</span>(<span class="s">"chars: {len(txt)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>chars: 23</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
-<div class="example hasout"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
+<div class="example"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
 <span class="f">archive</span>(tmp + <span class="s">".zip"</span>, <span class="a">data</span>=<span class="f">dict</span>([<span class="s">"a.txt"</span>, <span class="s">"dir/b.txt"</span>], [<span class="s">"alpha"</span>, <span class="s">"beta"</span>]))
 <span class="f">list_archive</span>(tmp + <span class="s">".zip"</span>)
 <span class="f">extract</span>(tmp + <span class="s">".zip"</span>, tmp + <span class="s">"_out"</span>)
 <span class="f">print</span>(<span class="f">read_all_text</span>(tmp + <span class="s">"_out/dir/b.txt"</span>))
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>beta</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
+</div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>tmp_svg = <span class="f">tmp_file</span>() + <span class="s">".svg"</span>
 <span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#ff0000"</span>)
@@ -180,7 +180,7 @@ true</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" view
 <polygon points="104.06,528.84 829.72,528.84 829.72,70.90" fill="#ff0000" stroke="none" stroke-width="1.40" opacity="0.18"/>
 </g>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
-<div class="example hasout"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
+<div class="example"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
 <span class="f">archive</span>(tmp + <span class="s">".tar.gz"</span>, <span class="a">data</span>=<span class="f">dict</span>([<span class="s">"a.csv"</span>, <span class="s">"b.txt"</span>, <span class="s">"sub/c.csv"</span>], [<span class="s">"1"</span>, <span class="s">"2"</span>, <span class="s">"3"</span>]), <span class="a">level</span>=<span class="n">9</span>)
 keep = (name) := <span class="f">ends_with</span>(name, <span class="s">".csv"</span>)
 r = <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp + <span class="s">"_csv"</span>, <span class="a">filter</span>=keep, <span class="a">dry_run</span>=<span class="k">true</span>)
@@ -189,7 +189,7 @@ r = <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp +
 <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp + <span class="s">"_csv"</span>, <span class="a">filter</span>=<span class="s">"*.csv"</span>)
 <span class="f">archive_defaults</span>(<span class="a">reset</span>=<span class="k">true</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>("a.csv", "sub/c.csv")</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
+</div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -201,7 +201,7 @@ r = <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp +
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

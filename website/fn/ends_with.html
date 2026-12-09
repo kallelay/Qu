@@ -83,7 +83,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
+<div class="example"><pre class="hl"><code>tmp = <span class="f">tmp_file</span>()
 <span class="f">archive</span>(tmp + <span class="s">".tar.gz"</span>, <span class="a">data</span>=<span class="f">dict</span>([<span class="s">"a.csv"</span>, <span class="s">"b.txt"</span>, <span class="s">"sub/c.csv"</span>], [<span class="s">"1"</span>, <span class="s">"2"</span>, <span class="s">"3"</span>]), <span class="a">level</span>=<span class="n">9</span>)
 keep = (name) := <span class="f">ends_with</span>(name, <span class="s">".csv"</span>)
 r = <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp + <span class="s">"_csv"</span>, <span class="a">filter</span>=keep, <span class="a">dry_run</span>=<span class="k">true</span>)
@@ -92,7 +92,7 @@ r = <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp +
 <span class="f">extract</span>(tmp + <span class="s">".tar.gz"</span>, tmp + <span class="s">"_csv"</span>, <span class="a">filter</span>=<span class="s">"*.csv"</span>)
 <span class="f">archive_defaults</span>(<span class="a">reset</span>=<span class="k">true</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>("a.csv", "sub/c.csv")</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
+</div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>path = <span class="s">"report_final_v2.txt"</span>
 <span class="f">print</span>(<span class="f">ends_with</span>(path, <span class="s">".txt"</span>))         <span class="c"># true</span>
 <span class="f">print</span>(<span class="f">index_of</span>(path, <span class="s">"_"</span>))              <span class="c"># 6</span>
@@ -126,7 +126,7 @@ a/b</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

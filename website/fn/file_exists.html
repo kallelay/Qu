@@ -82,6 +82,20 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>total = <span class="n">0</span>
+on total &gt; <span class="n">5</span> once
+  <span class="f">print</span>(<span class="s">"passed 5"</span>)
+<span class="k">end</span> on
+
+state = <span class="s">"state.qu-data"</span>
+<span class="k">if</span> <span class="f">file_exists</span>(state)
+  <span class="f">restore</span>(state)
+<span class="k">end</span> <span class="k">if</span>
+
+total += <span class="n">4</span>
+<span class="f">checkpoint</span>(state)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>warning: checkpoint: not stored, having no stored form: f (file), g (file), h (file), m (mmap), n (file), pdf (module), w (file), xlsx (module)</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>x = <span class="n">1</span>:<span class="n">10</span>
 <span class="f">print</span>(<span class="s">"sum = "</span> + <span class="f">str</span>(<span class="f">sum</span>(x)))
 <span class="f">write_report</span>(<span class="s">"summary.html"</span>)
@@ -102,7 +116,7 @@ true</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

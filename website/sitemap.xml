@@ -308,6 +308,7 @@
   <url><loc>https://qu.kallelay.com/fn/cheby1.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cheby2.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/check_grads.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/checkpoint.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chi2cdf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chi2inv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chi2pdf.html</loc></url>
@@ -1320,6 +1321,7 @@
   <url><loc>https://qu.kallelay.com/fn/read_char.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_chars.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_csv.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/read_data.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_double.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_entry.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_float.html</loc></url>
@@ -1382,6 +1384,7 @@
   <url><loc>https://qu.kallelay.com/fn/resize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/resnet.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/restart.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/restore.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/restore_version.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/return_loss.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/reverse.html</loc></url>
@@ -1734,6 +1737,7 @@
   <url><loc>https://qu.kallelay.com/fn/write_byte.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_char.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_csv.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/write_data.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_double.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_float.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_int.html</loc></url>

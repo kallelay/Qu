@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1433 builtins, 1356 described.** The rest are
+**1437 builtins, 1360 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -190,6 +190,7 @@ program, and a misspelled call suggests the nearest match.
 | [`cheby1`](../fn/cheby1.html) | Returns a `Model` (kind `"filter"`, field `sos`) | [Signal processing](signal-processing.md) |
 | [`cheby2`](../fn/cheby2.html) | Returns a `Model` (kind `"filter"`, field `sos`) | [Signal processing](signal-processing.md) |
 | [`check_grads`](../fn/check_grads.html) | Verifies the analytic reverse-mode gradient of scalar-valued `f` at `x` against central finite differences of `f` itself — an independent route to the same number, which is the point: a.. | [REPL & diagnostics](repl-diagnostics.md) |
+| [`checkpoint`](../fn/checkpoint.html) | Stores module variables and the state of timers and `on` handlers | [File I/O](file-io.md) |
 | [`chi2cdf`](../fn/chi2cdf.html) | Chi-square cumulative distribution `P(X <= x)` at `x` (a number or vector, elementwise) with `k` degrees of freedom | [Statistics & ML](statistics-ml.md) |
 | [`chi2inv`](../fn/chi2inv.html) | Inverse of `chi2cdf`: the chi-square critical value with `k` degrees of freedom, `chi2inv(0.95, 1)` = 3.841 | [Statistics & ML](statistics-ml.md) |
 | [`chi2pdf`](../fn/chi2pdf.html) | Chi-square probability density at `x` (a number or vector, elementwise) with `k` degrees of freedom (a positive number), computed in log space so it survives modest `k` without overflowing | [Statistics & ML](statistics-ml.md) |
@@ -922,7 +923,7 @@ program, and a misspelled call suggests the nearest match.
 | [`path_relative_to`](../fn/path_relative_to.html) | The relative path from `base` to `path`, e.g. `../b/x.txt`; `.` for the same location | [File I/O](file-io.md) |
 | [`path_split_ext`](../fn/path_split_ext.html) | `(root, ext)` as a two-element `List`: the path without its last extension and that extension without its dot, so `path_split_ext("dir/c.tar.gz")` is `("dir/c.tar", "gz")` | [File I/O](file-io.md) |
 | [`path_stem`](../fn/path_stem.html) | The last component without its extension: `"c"` for `a/b/c.txt`; a leading dot is not an extension (`.gitignore` stays whole) | [File I/O](file-io.md) |
-| [`pause`](../fn/pause.html) | Freezes the count, keeping the accumulated total so `start` resumes from where it left off | [REPL & diagnostics](repl-diagnostics.md) |
+| [`pause`](../fn/pause.html) | Waits for Enter, waits for a time, or freezes a timer | [REPL & diagnostics](repl-diagnostics.md) |
 | [`pca`](../fn/pca.html) | Projects an `N`-row, `D`-column matrix `X` onto its top `k` principal components (columns mean-centered first) | [Statistics & ML](statistics-ml.md) |
 | [`pca_components`](../fn/pca_components.html) | Fits the same PCA as `pca` on `X` and `k`, returning the `(k, D)` loading matrix instead — each row is a unit-length direction in the original `D`-dimensional feature space | [Statistics & ML](statistics-ml.md) |
 | [`pca_explained_variance`](../fn/pca_explained_variance.html) | Fits the same PCA as `pca` on `X` and `k`, returning a length-`k` vector giving the fraction of the total variance in `X` that each kept component carries, in decreasing order | [Statistics & ML](statistics-ml.md) |
@@ -1049,6 +1050,7 @@ program, and a misspelled call suggests the nearest match.
 | [`read_char`](../fn/read_char.html) | Reads one character from `f` (file handle, opened readable), UTF-8 aware | [File I/O](file-io.md) |
 | [`read_chars`](../fn/read_chars.html) | Reads exactly `n` (number, count of Unicode characters, UTF-8 aware) characters from `f` (file handle, opened readable) | [File I/O](file-io.md) |
 | [`read_csv`](../fn/read_csv.html) | Reads a CSV file into a `Table` | [File I/O](file-io.md) |
+| [`read_data`](../fn/read_data.html) | Reads a `.csv`, `.json`, `.bin`, `.npy`, `.npz` or `.mat` file, chosen by the ending | [File I/O](file-io.md) |
 | [`read_double`](../fn/read_double.html) | Reads a 64-bit IEEE-754 float from `f` (file handle, opened readable) | [File I/O](file-io.md) |
 | [`read_entry`](../fn/read_entry.html) | Reads one member without unpacking anything | [File I/O](file-io.md) |
 | [`read_float`](../fn/read_float.html) | Reads a 32-bit IEEE-754 float from `f` (file handle, opened readable) | [File I/O](file-io.md) |
@@ -1109,6 +1111,7 @@ program, and a misspelled call suggests the nearest match.
 | [`resize`](../fn/resize.html) | Returns a new `Image` of exactly `width` x `height` pixels | [Images](images.md) |
 | [`resnet`](../fn/resnet.html) | Small untrained ResNet-style classifier: three stages of residual blocks with batch normalization | [Statistics & ML](statistics-ml.md) |
 | [`restart`](../fn/restart.html) | Returns a number: the elapsed time up to this call (the completed "lap"), then resets the object to zero and immediately starts it running again — a one-call lap/checkpoint pattern for.. | [REPL & diagnostics](repl-diagnostics.md) |
+| [`restore`](../fn/restore.html) | Puts a checkpoint back onto the running script: variables, timers, and the state of the handlers it has registered | [File I/O](file-io.md) |
 | [`restore_version`](../fn/restore_version.html) | Writes that version back to `path`, first keeping the current content as a new version, so a restore can itself be undone | [File I/O](file-io.md) |
 | [`return_loss`](../fn/return_loss.html) | Returns `-20 log10 \|Γ\|` in dB, positive for a passive load — the engineering convention in which "20 dB return loss" means well matched | [Signal processing](signal-processing.md) |
 | [`reverse`](../fn/reverse.html) | Unicode-aware character reversal for a `Str` (same type back); element-order reversal for a `List`/`Vec`/`Mask` (same type and shape back) | [Collections & strings](collections-strings.md) |
@@ -1154,8 +1157,8 @@ program, and a misspelled call suggests the nearest match.
 | [`sandbox_mode`](../fn/sandbox_mode.html) | Refuses file and network access for the rest of the session and returns `none` | [REPL & diagnostics](repl-diagnostics.md) |
 | [`sarsa`](../fn/sarsa.html) | Tabular temporal-difference learning on a `gridworld_env` `env` for an integer number of `episodes`, with learning rate `alpha`, discount factor `gamma`, and epsilon-greedy exploration rate.. | [Statistics & ML](statistics-ml.md) |
 | [`sauvola_threshold`](../fn/sauvola_threshold.html) | Sauvola's local threshold, `T = mean * (1 + k * (stddev/r - 1))` computed per pixel over `window_size`, purpose-built for document/text images whose illumination drifts across the frame — a.. | [Images](images.md) |
-| [`save`](../fn/save.html) | Writes the named variables — `path` (string, destination file) plus one or more variable names (strings) given explicitly as extra arguments — to a JSON file, each tagged with its own type | [File I/O](file-io.md) |
-| [`save_all`](../fn/save_all.html) | Saves literally every current binding — every user variable plus Qu's own built-in constants (`pi`, `e`, `tau`, `none`, the `Qu*` escape-character constants, ...) — to `path` (string) | [File I/O](file-io.md) |
+| [`save`](../fn/save.html) | Writes variables to `path` (string) as type-tagged JSON; with no variables, the whole workspace | [File I/O](file-io.md) |
+| [`save_all`](../fn/save_all.html) | Like `save(path)`, but also writes Qu's built-in constants (`pi`, `e`, `tau`, `none`, the `Qu*` characters) | [File I/O](file-io.md) |
 | [`save_image`](../fn/save_image.html) | Encodes `img` and writes it to `path`, dispatching on the path's own extension: `.png` writes a real (if uncompressed) PNG; `.jpg`/`.jpeg` writes a baseline JPEG; `.tif`/`.tiff` writes an.. | [Images](images.md) |
 | [`save_model`](../fn/save_model.html) | Writes a fitted `kind="sequential"` model Record `m` (from `sequential`/`compile`/`quick_mlp`/`mlp_classifier`/etc.) to an HDF5 file at the string `path`, weights and all, in a.. | [Statistics & ML](statistics-ml.md) |
 | [`save_sim`](../fn/save_sim.html) | Writes the data of an interactive simulation (the dict `sim_data(s)` of the `sim` module, see [Interactive simulations](sim.md)) to `path` as a `.qusim` file: a versioned JSON.. | [File I/O](file-io.md) |
@@ -1442,6 +1445,7 @@ program, and a misspelled call suggests the nearest match.
 | [`write_byte`](../fn/write_byte.html) | Writes one raw byte to `f` (file handle, opened writable/appendable) | [File I/O](file-io.md) |
 | [`write_char`](../fn/write_char.html) | Writes `s` (string) to `f` (file handle, opened writable/appendable) with no newline added | [File I/O](file-io.md) |
 | [`write_csv`](../fn/write_csv.html) | Writes a `Table` to a CSV file | [File I/O](file-io.md) |
+| [`write_data`](../fn/write_data.html) | Writes data to `path` in the format its ending names: `.csv`, `.json`, `.bin` or `.npy` | [File I/O](file-io.md) |
 | [`write_double`](../fn/write_double.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a 64-bit IEEE-754 float | [File I/O](file-io.md) |
 | [`write_float`](../fn/write_float.html) | Writes `n` (number) to `f` (file handle, opened writable/appendable) as a 32-bit IEEE-754 float | [File I/O](file-io.md) |
 | [`write_int`](../fn/write_int.html) | The mirror of `read_int`, writing `value` (a number) to `f` (file handle, opened writable/appendable) in the given width and byte order | [File I/O](file-io.md) |

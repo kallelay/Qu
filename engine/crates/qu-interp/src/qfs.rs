@@ -110,6 +110,48 @@ pub fn read_to_string(p: impl AsRef<Path>) -> io::Result<String> {
 pub fn write(p: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
     std::fs::write(norm(p.as_ref()), contents)
 }
+/// Replace the file at `p` with `bytes` so that it is always either the old
+/// content or the new: the bytes go to a temporary file beside it, which is
+/// then renamed over it. A link keeps pointing at the same file, and
+/// something that is not a regular file (a device) is written to directly.
+pub fn write_replacing(p: impl AsRef<Path>, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write as _;
+    static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut target = path(p);
+    let mut permissions = None;
+    match std::fs::metadata(&target) {
+        Ok(m) if m.is_file() => {
+            permissions = Some(m.permissions());
+            if std::fs::symlink_metadata(&target)?.file_type().is_symlink() {
+                target = std::fs::canonicalize(&target)?;
+            }
+        }
+        Ok(_) => return std::fs::write(&target, bytes),
+        Err(_) => {}
+    }
+    if permissions.as_ref().is_some_and(|p| p.readonly()) {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the file is read-only"));
+    }
+    let Some(name) = target.file_name() else { return std::fs::write(&target, bytes) };
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let serial = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = target.with_file_name(format!(".{}.{}.{nanos}.{serial}.tmp", name.to_string_lossy(), std::process::id()));
+    let result = (|| {
+        let mut h = File::create(&tmp)?;
+        h.write_all(bytes)?;
+        h.sync_all()?;
+        drop(h);
+        if let Some(p) = permissions {
+            std::fs::set_permissions(&tmp, p)?;
+        }
+        std::fs::rename(&tmp, &target)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
 pub fn create_dir(p: impl AsRef<Path>) -> io::Result<()> {
     std::fs::create_dir(norm(p.as_ref()))
 }

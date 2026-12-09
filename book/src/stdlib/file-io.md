@@ -1788,13 +1788,99 @@ error text (a license error, in this environment's case), the same
 "describe the failure, don't crash" contract every other guest-language
 failure follows.
 
+## Saving work, recording data, resuming (v0.4.30)
+
+*Added in v0.4.30.* Three jobs, one call each.
+
+| Job | Write | Read back |
+|---|---|---|
+| Keep variables | `save(path)` or `save(path, a, b)` | `load(path)` |
+| Keep measurement data in a format other tools read | `write_data(path, x)` | `read_data(path)` |
+| Stop a long run and carry on later | `checkpoint(path)` | `restore(path)` |
+
+### Variables: `save` and `load`
+
+```qu
+s = signal([1, 2, 3], 1000)
+count% = 3.7
+M = [1, 2; 3, 4]
+save("run.qu-data")                       # whole workspace
+save("part.qu-data", s, M)                # these two
+save("part.qu-data", count, append=true)  # one more, added to the file
+load("part.qu-data")
+```
+
+What an argument of `save` means:
+
+- A bare name is that variable, including a function's local.
+- Text written in the call is a variable's name, as it always was: `save(path, "s", "M")`.
+- One older form is kept: when every bare name in the call holds text, each text is a variable's name (`which = "M"` then `save(path, which)` saves `M`). To save the variable `which` itself, write `save(path, "which")`.
+
+Signals keep their rate, start time, unit, calibration, metadata and markers; quantities keep their unit; a variable fixed by `$`, `%` or `!` stays fixed after `load`. `save(path)` leaves out what has no stored form (functions, timers, open files and other handles) and prints their names; naming one of them is an error and nothing is written. `append=true` never replaces a different value already in the file unless `replace=true` is given too. A file that is truncated, damaged or not a save file is an error and nothing is loaded. The file is JSON and holds no code, so loading a file from somebody else cannot run anything.
+
+### Data files: `write_data` and `read_data`
+
+The ending picks the format.
+
+```qu
+s = signal([0.1, 0.2, 0.3], 1000)
+write_data("rec.bin", s)
+write_data("rec.bin", signal([0.4, 0.5], 1000), append=true)
+s = read_data("rec.bin")       # 5 samples at 1000 Hz
+write_data("rec.csv", s)
+write_data("rec.json", s)
+```
+
+| Ending | Holds | `append=true` | Notes |
+|---|---|---|---|
+| `.bin` | signal, vector, matrix, complex, true/false, with units | yes, in place | Qu's own binary layout: `float64`, checksummed. The format for long recordings. |
+| `.csv` | table; or the same numbers as `.bin` | yes (rewrites the file) | A table is plain CSV. Numbers get a first line starting `# qu:` that keeps the rate and unit; `read_csv(path, comment="#")` reads such a file as a table. |
+| `.json` | anything `save` can store | numbers, tables, lists (rewrites the file) | `jsonify`'s type-tagged form. Other JSON is read the way `parse_json` reads it. |
+| `.npy` | number, vector, matrix, complex, true/false | yes (rewrites the file) | No rate or units, so a signal is refused. A true/false array reads back as 0 and 1. |
+| `.npz`, `.mat` | | | read only |
+
+An append is an error, and the file stays as it was, when the kind, column count or names, column types, sample rate, unit, calibration or metadata differ, or the new signal starts somewhere other than just after the last sample. A signal whose start time is 0 (one nobody dated) continues the file; `strict_time=true` requires its start time to be the next sample's as well. Appending to a file that does not exist creates it.
+
+A table with a comma or line break in a text, or text that looks like a number, cannot be written as CSV and read back unchanged (Qu's CSV has no quoting): `write_data` refuses it. Use `.json`. A table's row index is not kept in CSV. A plain CSV has no record of its length, so a truncated one cannot always be detected; the other formats are checked.
+
+Whole-file writes go to a temporary file that then replaces the target. A `.bin` append writes past the end and then records the new length, so an interrupted append leaves the earlier samples readable (`read_data` warns about the leftover bytes). Two programs appending to one file at the same time are not coordinated.
+
+### Resuming: `checkpoint` and `restore`
+
+`checkpoint(path)` stores the module-level variables, the state of timers, and the state of `on` handlers (switched off, removed, firings left). It stores no code. So a script resumes by running its definitions and registrations again and then calling `restore`:
+
+```qu
+total = 0
+on total > 5 once
+  print("passed 5")
+end on
+
+state = "state.qu-data"
+if file_exists(state)
+  restore(state)
+end if
+
+total += 4
+checkpoint(state)
+```
+
+Run it three times: `passed 5` appears on the second run only.
+
+`restore` prints what it restored and warns about each thing it could not: a variable that could not be stored (a function, an open file, ...), a handler in the file that the script has not registered, a handler the file does not know, a changed `once` / `repeat=`. It returns `{variables, timers, handlers, missing}`; `restore(path, strict=true)` changes nothing when anything is missing. Handlers are matched by their header text and order. Restoring a value does not fire a handler.
+
+Not stored: functions and handler bodies, `every` / `after` / `at` blocks (they are code), `watch` blocks, local variables of a running function, the random-number stream, figures, open files, workers. A timer that was running continues from the time it had; the time between `checkpoint` and `restore` is not counted. A `now=true` handler fires when it is registered, which is before `restore`.
+
 ## More functions
 
 | Function | Signature | Description |
 |---|---|---|
-| `save` | `save(path, name1, [name2, ...])` | Writes the named variables — `path` (string, destination file) plus one or more variable names (strings) given explicitly as extra arguments — to a JSON file, each tagged with its own type. Returns `Nothing`. Unlike `save_all`, `save` only ever writes the variables it is explicitly told to; there is no implicit "the whole workspace" behavior. |
-| `load` | `load(path)` | Restores every variable a `save`/`save_all` call wrote. `path` (string) is the file to read. Returns `Nothing`; each saved variable is written back into the current workspace under its original name, overwriting any existing variable of the same name (the same "load replaces" semantics MATLAB's own `load` has). |
-| `save_all` | `save_all(path)` | Saves literally every current binding — every user variable plus Qu's own built-in constants (`pi`, `e`, `tau`, `none`, the `Qu*` escape-character constants, ...) — to `path` (string). Returns `Nothing`. There is no "scratch" filtering; use `save` with an explicit name list to save only specific variables. |
+| `save` | `save(path, [x, ...], [append=false], [replace=false])` | Writes variables to `path` (string) as type-tagged JSON; with no variables, the whole workspace. A bare name is that variable; a string is a variable's name. `append=true` adds to an existing save file, refusing to change a value already there unless `replace=true`. See "Saving work" above. *Bare names, `save(path)`, `append=` and `replace=` added in v0.4.30.* |
+| `load` | `load(path)` | Restores every variable a `save`/`save_all` call wrote. `path` (string) is the file to read. Returns `Nothing`; each saved variable is written into the module workspace under its original name, overwriting any existing variable of the same name, and a variable saved with a type suffix keeps it (*v0.4.30*). Nothing is loaded when any entry is bad. A file never contains code. |
+| `save_all` | `save_all(path)` | Like `save(path)`, but also writes Qu's built-in constants (`pi`, `e`, `tau`, `none`, the `Qu*` characters). What has no stored form is left out and named (*changed in v0.4.30*: it used to fail). |
+| `write_data` <br> *Added in v0.4.30* | `write_data(path, x, [append=false], [strict_time=false])` | Writes data to `path` in the format its ending names: `.csv`, `.json`, `.bin` or `.npy`. `append=true` adds to the file after checking that kind, shape, rate, unit and start time agree. See "Saving work" above. Refused under `--sandbox`. |
+| `read_data` <br> *Added in v0.4.30* | `read_data(path)` | Reads a `.csv`, `.json`, `.bin`, `.npy`, `.npz` or `.mat` file, chosen by the ending. Returns the value (a signal comes back with its rate and start time); a plain CSV is a table. A truncated, damaged or foreign file is an error. |
+| `checkpoint` <br> *Added in v0.4.30* | `checkpoint(path)` | Stores module variables and the state of timers and `on` handlers. No code is stored; what cannot be stored is named. Refused under `--sandbox`. |
+| `restore` <br> *Added in v0.4.30* | `restore(path, [strict=false])` | Puts a checkpoint back onto the running script: variables, timers, and the state of the handlers it has registered. Warns about everything it could not restore; returns `{variables, timers, handlers, missing}`. |
 | `save_sim` <br> *Added in v0.4.18* | `save_sim(path, sim)` | Writes the data of an interactive simulation (the dict `sim_data(s)` of the `sim` module, see [Interactive simulations](sim.md)) to `path` as a `.qusim` file: a versioned JSON (`{"qusim":1,"sim":{...}}`) holding title, parameters, controls, signal names, panel layout, scene shapes, the initial state and every recorded run. The dict is checked first (names unique and resolvable, array lengths, shape sizes, finite step); an inconsistent one is an error and no file is written. `NaN` and the infinities are stored as the strings `"NaN"`, `"inf"`, `"-inf"`; finite numbers survive a save/load cycle bit for bit. Functions cannot be saved. A script run with `qu run --sandbox` cannot write it. Returns nothing. |
 | `load_sim` <br> *Added in v0.4.18* | `load_sim(path)` | Reads a `.qusim` file back into the same dict `save_sim` was given. An unknown format version, an unknown or missing field, damaged JSON and an inconsistent file are each an error that names the path; nothing is loaded partially. The `sim` module's `sim_load` wraps it. Reading is allowed under `--sandbox`. |
 | `read_all_text` | `read_all_text(path, [encoding=], [errors=])` | Reads `path` (string) in full. Returns the whole file's content as one string. *Changed in v0.4.24:* a UTF-8 or UTF-16 byte-order mark at the start of the file is honoured and removed (the text starts after it), and bytes that are not valid text are an **error** that names the byte offset and what to try, where they used to turn into U+FFFD silently. `encoding=` (a plain string, *added in v0.4.24*) reads a specific encoding instead: `"utf-8"` (strict, a BOM is kept as U+FEFF), `"utf-8-sig"` (BOM removed if present), `"utf-16le"`, `"utf-16be"`, `"utf-16"` (needs a BOM) or `"latin-1"`. `errors="replace"` (*added in v0.4.24*) substitutes U+FFFD for undecodable input instead of failing. A non-string `path` is an error. Files with a UTF-32 BOM are refused.  To split it into lines use `splitlines(read_all_text(path))`; for a file too big to hold in memory open a handle with `fopen` and loop over `read_line`; for a file that isn't text, read it as raw bytes instead — `read_bin(f, n)` on a handle opened in binary mode, or `read_array`/`mmap_read` for typed/binary data. |

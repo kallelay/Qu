@@ -81,6 +81,15 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>s = <span class="f">signal</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="n">1000</span>)
+count% = <span class="n">3.7</span>
+M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
+<span class="f">save</span>(<span class="s">"run.qu-data"</span>)                       <span class="c"># whole workspace</span>
+<span class="f">save</span>(<span class="s">"part.qu-data"</span>, s, M)                <span class="c"># these two</span>
+<span class="f">save</span>(<span class="s">"part.qu-data"</span>, count, <span class="a">append</span>=<span class="k">true</span>)  <span class="c"># one more, added to the file</span>
+<span class="f">load</span>(<span class="s">"part.qu-data"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>warning: save: not saved, having no stored form: f (file), g (file), h (file), m (mmap), n (file), pdf (module), w (file), xlsx (module)</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example"><pre class="hl"><code>x = <span class="n">1</span> <span class="k">to</span> <span class="n">5</span>
 A = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
 m = <span class="f">ols_model</span>([<span class="n">1</span>;<span class="n">2</span>;<span class="n">3</span>;<span class="n">4</span>], [<span class="n">2</span>;<span class="n">4</span>;<span class="n">6</span>;<span class="n">8</span>])   <span class="c"># a fitted model round-trips too</span>
@@ -100,9 +109,6 @@ g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">25
 <span class="k">end</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/stdlib-overview.html">stdlib-overview</a></p>
-<h2>How it works</h2>
-<p><code>load(path)</code> — restore every variable a <code>save</code>/<code>save_all</code> call wrote, under the same names, into the top-level workspace (overwriting any existing variable of the same name, the same "load replaces" semantics MATLAB's own <code>load</code> has).</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -114,7 +120,7 @@ g = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">25
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.29 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.30 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

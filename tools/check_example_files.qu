@@ -59,7 +59,8 @@ CHAPTERS = ("book/src/stdlib/core-math.md",
 # silently matching nothing forever.
 READERS = ("read_csv", "read_all_text", "read_all", "read_array", "read_bin",
            "read_mat", "read_struct", "read_structs", "read_values",
-           "read_line", "load", "load_image", "load_model")
+           "read_line", "load", "load_image", "load_model", "read_data",
+           "restore")
 
 # Namespaced readers, checked separately: a dotted name is not in
 # BUILTIN_NAMES (it lives in MODULE_EXPORTS), so the assertion skips it.
@@ -71,7 +72,7 @@ NS_READERS = ("xlsx.read", "codec.decode_wav", "codec.decode_flac",
 # dependency on somebody's leftover.
 WRITERS = ("write_csv", "write_bin", "write_text", "write_array", "save",
            "save_all", "save_image", "save_model", "savefig", "make_file",
-           "append_text", "write_report")
+           "append_text", "write_report", "write_data", "checkpoint")
 
 NS_WRITERS = ("xlsx.write",)
 

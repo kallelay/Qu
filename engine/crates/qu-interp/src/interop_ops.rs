@@ -59,7 +59,7 @@ fn real_value(shape: &[usize], data: Vec<f64>, what: &str) -> R<Value> {
     }
 }
 
-fn to_value(a: NpyArray) -> R<Value> {
+pub(crate) fn to_value(a: NpyArray) -> R<Value> {
     let shape = a.shape;
     match a.data {
         NpyData::Real(d) => real_value(&shape, d, "array"),
@@ -83,7 +83,7 @@ fn to_value(a: NpyArray) -> R<Value> {
     }
 }
 
-fn from_value(v: &Value, what: &str) -> R<NpyArray> {
+pub(crate) fn from_value(v: &Value, what: &str) -> R<NpyArray> {
     let cplx = |z: &Complex64| (z.re, z.im);
     Ok(match v {
         Value::Num(x) => NpyArray { shape: vec![], data: NpyData::Real(vec![*x]) },
@@ -163,7 +163,7 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
             let path = path_arg(f, args, 0)?;
             let v = crate::arg_get(args, 1).ok_or("write_npy(path, x) needs the value to write")?;
             let bytes = npy::write_npy(&from_value(v, f)?);
-            crate::qfs::write(path, bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
+            crate::qfs::write_replacing(path, &bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
             Ok(Value::Nothing)
         }
         "write_npz" => {
@@ -179,7 +179,7 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
                 arrays.push((k.clone(), from_value(v, &format!("write_npz: field `{k}`"))?));
             }
             let bytes = npy::write_npz(&arrays).map_err(|e| format!("{f}: {e}"))?;
-            crate::qfs::write(path, bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
+            crate::qfs::write_replacing(path, &bytes).map_err(|e| format!("{f}: could not write `{path}`: {e}"))?;
             Ok(Value::Nothing)
         }
         "h5read" => {
