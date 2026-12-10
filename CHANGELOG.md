@@ -10,6 +10,26 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.33]
+
+Serial and acquisition groundwork: a frame parser that no longer slows down as its buffer grows, a timeout for `channel_recv`, and error messages that say what Qu does instead.
+
+### Added
+
+- **`channel_recv(ch, timeout=seconds)`** waits at most that long and returns `none` if nothing arrived. (*Added in v0.4.33*)
+- **Serial cookbook** in the concurrency chapter: request with retry, a resynchronising frame reader, one worker per instrument, waiting on several sources. All examples run on virtual ports; none was run against real hardware. The chapter now says a serial handle can be passed to `spawn`ed workers (verified on `serial_pair`). (*Added in v0.4.33*)
+
+### Changed
+
+- `unpack(buf, spec, at=k)` copies and checks only the bytes it decodes, so a call costs the same on a 1 MB buffer as on a 1 kB one. It used to check the whole buffer on every call (2.1 ms per call at 1 MB), which made a frame parser quadratic. (*Changed in v0.4.33*)
+- Error messages that point to the Qu way: `async`/`await` (use `spawn`, channels, `on`), `%` as remainder (write `7 mod 3`), `mod(7, 3)` (write `7 mod 3`), a `timeout=` on `read_line` and the other readers (the timeout belongs to the port), and `s[1]` on a string (use `substr`, `mid`, `chars`). (*Changed in v0.4.33*)
+
+### Changed (may break scripts)
+
+- `channel_recv(ch, timeout_ms=...)` and any keyword other than `timeout=` is an error. They were ignored and the call waited forever. (*Changed in v0.4.33*)
+- `read_line(p, timeout=...)` and the other readers: the message now says where the timeout lives; it was an error before too.
+- `unpack` no longer reports a value that is not a whole number in 0..255 when it lies outside the bytes being decoded; it used to refuse the whole buffer. A bad byte inside the decoded bytes is still an error. (*Changed in v0.4.33*)
+
 ## [0.4.32]
 
 One set of readers and writers for every byte source, virtual serial ports, and named layouts for `unpack`.

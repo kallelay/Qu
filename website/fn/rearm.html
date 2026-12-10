@@ -81,7 +81,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>level = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
 on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
 <span class="k">end</span>
@@ -95,9 +95,7 @@ level = <span class="n">8</span>               <span class="c"># nothing: it was
 level = <span class="n">0</span>
 level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>alarm at 6
-handler(on level &gt; 5, used up)
-alarm at 9</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>rearm(h)</code> (v0.4.28): one more firing for a <code>once</code> / <code>repeat=</code> handler that has used up its count. <code>true</code> if it was used up, <code>false</code> (and nothing added) if it still had a firing left.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -112,7 +110,7 @@ alarm at 9</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

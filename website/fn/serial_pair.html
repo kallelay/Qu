@@ -81,23 +81,73 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
-body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
-frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)], <span class="s">"u32"</span>)]
-
-<span class="k">function</span> <span class="f">frame_ok</span>(f)
-    sent = <span class="f">unpack</span>(f, <span class="s">"u32"</span>, <span class="a">at</span>=<span class="n">5</span>)
-    <span class="k">return</span> <span class="f">crc32</span>(f[<span class="n">0</span>:<span class="n">4</span>]) == sent[<span class="n">0</span>]
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="f">write</span>(tx, frame)
-<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># false: one bit was flipped</span>
-<span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
-<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
+<span class="f">print</span>(<span class="f">available</span>(rx))            <span class="c"># 0</span>
+<span class="f">write</span>(tx, [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>])
+<span class="f">print</span>(<span class="f">available</span>(rx))            <span class="c"># 5</span>
+<span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># [1, 2, 3, 4, 5]</span>
+<span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># none, after 30 ms</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
+    <span class="k">return</span> <span class="f">read_bytes</span>(port, <span class="n">4</span>)
+<span class="k">end</span> <span class="k">function</span>
+
+ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">500</span>)
+w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span class="n">1</span>])
+<span class="f">write</span>(ends[<span class="n">0</span>], [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>])
+<span class="f">print</span>(<span class="f">join</span>(w))                  <span class="c"># [1, 2, 3, 4]</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">wait_any</span>(ports, seconds)
+    <span class="f">tic</span>()
+    <span class="k">while</span> <span class="k">true</span>
+        <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> (<span class="f">length</span>(ports) - <span class="n">1</span>)
+            <span class="k">if</span> <span class="f">available</span>(ports[i]) &gt; <span class="n">0</span>
+                <span class="k">return</span> i
+            <span class="k">end</span> <span class="k">if</span>
+        <span class="k">end</span> <span class="k">for</span>
+        <span class="k">if</span> <span class="f">toc</span>() &gt;= seconds
+            <span class="k">return</span> <span class="k">none</span>
+        <span class="k">end</span> <span class="k">if</span>
+        <span class="f">sleep</span>(<span class="n">1</span>)
+    <span class="k">end</span> <span class="k">while</span>
+<span class="k">end</span> <span class="k">function</span>
+
+p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<span class="f">print</span>(<span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>]], <span class="n">0.05</span>))     <span class="c"># none</span>
+<span class="f">write</span>(q[<span class="n">0</span>], [<span class="n">9</span>])
+<span class="f">print</span>(<span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>]], <span class="n">0.05</span>))     <span class="c"># 1</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<span class="k">function</span> <span class="f">pump</span>(port, out, n)
+    <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
+        v = <span class="f">read_line</span>(port)
+        <span class="k">if</span> v == <span class="k">none</span>
+            break
+        <span class="k">end</span> <span class="k">if</span>
+        <span class="f">channel_send</span>(out, v)
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">return</span> <span class="n">0</span>
+<span class="k">end</span> <span class="k">function</span>
+
+ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">200</span>)
+out = <span class="f">channel</span>()
+w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class="n">1</span>], out, <span class="n">3</span>)
+<span class="f">write_line</span>(ends[<span class="n">0</span>], <span class="s">"a"</span>)
+<span class="f">write_line</span>(ends[<span class="n">0</span>], <span class="s">"b"</span>)
+<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">2</span>))     <span class="c"># a</span>
+<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">2</span>))     <span class="c"># b</span>
+<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
+<span class="f">join</span>(w)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>a
+b
+none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -109,7 +159,7 @@ frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)],
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

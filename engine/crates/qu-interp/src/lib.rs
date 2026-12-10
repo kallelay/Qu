@@ -13089,6 +13089,9 @@ impl Interp {
                     }
                 }
             }
+            Value::Str(_) => e(
+                "cannot index a string -- take pieces with `substr(s, start, length)` (alias `mid`, start is 0-based) or split into characters with `chars(s)`",
+            ),
             other => e(format!("cannot index a {}", other.type_name())),
         }
     }
@@ -24606,10 +24609,49 @@ self.eval_grad(loss, wrt)
                 let Value::Channel(ch) = arg0(&args)? else {
                     return e("channel_recv(ch) needs a channel from channel()");
                 };
+                // v0.4.33: `timeout=` (seconds). Any other keyword is
+                // rejected BEFORE blocking: the post-call unread-keyword
+                // check never runs if the call waits forever.
+                if let Some((k, _)) = style.iter().find(|(k, _)| k != "timeout" && k != "seed") {
+                    return e(format!(
+                        "channel_recv: unknown keyword argument `{k}=` -- channel_recv reads timeout (seconds)"
+                    ));
+                }
+                let timeout = match style_entry(&style, "timeout") {
+                    None => None,
+                    Some((_, v)) => {
+                        let t = v.as_num().map_err(|_| EvalError {
+                            msg: format!(
+                                "channel_recv: timeout must be a number of seconds, found {}",
+                                v.type_name()
+                            ),
+                        })?;
+                        if !t.is_finite() || t < 0.0 {
+                            return e(format!(
+                                "channel_recv: timeout must be a finite number of seconds >= 0, found {t}"
+                            ));
+                        }
+                        Some(std::time::Duration::from_secs_f64(t.min(1.0e9)))
+                    }
+                };
                 let (lock, cvar) = &**ch;
                 let mut guard = lock.lock().unwrap();
-                while guard.is_empty() {
-                    guard = cvar.wait(guard).unwrap();
+                match timeout {
+                    None => {
+                        while guard.is_empty() {
+                            guard = cvar.wait(guard).unwrap();
+                        }
+                    }
+                    Some(d) => {
+                        let deadline = std::time::Instant::now() + d;
+                        while guard.is_empty() {
+                            let now = std::time::Instant::now();
+                            if now >= deadline {
+                                return Ok(Value::Nothing);
+                            }
+                            guard = cvar.wait_timeout(guard, deadline - now).unwrap().0;
+                        }
+                    }
                 }
                 Ok(guard.pop_front().unwrap())
             }
@@ -48289,6 +48331,15 @@ fn reject_unread_kwargs(f: &str, supplied: &[String], read: &[String]) -> R<()> 
     // EVERY unread key, not just the first. `contour(color=, dash=,
     // width=)` had two of the three silently dropped, and reporting one
     // per run turns one mistake into three edit-run cycles.
+    // v0.4.33: a per-call timeout on a stream reader is the one keyword
+    // everybody tries first; say where the timeout actually lives.
+    if let Some(k) = supplied.iter().find(|k| *k == "timeout" || *k == "timeout_ms") {
+        if stream_ops::NAMES.contains(&f) && !read.iter().any(|r| r == k || r == "*") {
+            return e(format!(
+                "{f}: `{k}=` is not a per-call option -- the timeout belongs to the port: serial_open(..., timeout_ms=) or serial_mock(..., timeout_ms=); to wait on a channel use channel_recv(ch, timeout=)"
+            ));
+        }
+    }
     let unread: Vec<&str> = supplied
         .iter()
         .map(String::as_str)

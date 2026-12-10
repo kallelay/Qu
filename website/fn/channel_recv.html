@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>channel_recv — Qu function reference</title>
-<meta name="description" content="channel_recv(ch) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it (FIFO — oldest…">
+<meta name="description" content="channel_recv(ch, [timeout=]) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/channel_recv.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="channel_recv — Qu function reference">
-<meta property="og:description" content="channel_recv(ch) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it (FIFO — oldest…">
+<meta property="og:description" content="channel_recv(ch, [timeout=]) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/channel_recv.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="channel_recv — Qu function reference">
-<meta name="twitter:description" content="channel_recv(ch) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it (FIFO — oldest…">
+<meta name="twitter:description" content="channel_recv(ch, [timeout=]) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"channel_recv","item":"https://qu.kallelay.com/fn/channel_recv.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"channel_recv","description":"channel_recv(ch) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it (FIFO — oldest…","url":"https://qu.kallelay.com/fn/channel_recv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"channel_recv","description":"channel_recv(ch, [timeout=]) in the Qu programming language. Blocks the calling thread until a value is available on channel ch, then pops and returns it…","url":"https://qu.kallelay.com/fn/channel_recv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,17 +68,18 @@
 <h1>channel_recv</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/concurrency.html">Concurrency</a></p>
-<pre class="fnsig">result = <code>channel_recv(ch)</code></pre>
-<p class="fnnote">Input: ch &middot; Output: result</p>
+<pre class="fnsig">result = <code>channel_recv(ch, [timeout=])</code></pre>
+<p class="fnnote">Input: ch, timeout &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Blocks the calling thread until a value is available on channel <code>ch</code>, then pops and returns it (FIFO — oldest <code>channel_send</code>d value first).</p>
+<p>Blocks the calling thread until a value is available on channel <code>ch</code>, then pops and returns it (FIFO — oldest <code>channel_send</code>d value first). With <code>timeout=</code> (seconds, a number &gt;= 0) it waits at most that long and returns <code>none</code> if nothing arrived; any other keyword is an error.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = channel_recv(ch)</code></td><td><div class="ioitem"><code>ch</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = channel_recv(ch, [timeout=])</code></td><td><div class="ioitem"><code>ch</code> <span class="iotype">&mdash;</span><span class="iodesc">Blocks the calling thread until a value is available on channel <code>ch</code>, then pops and returns it (FIFO — oldest <code>channel_send</code>d value first).</span></div>
+<div class="ioitem"><code>timeout</code> <span class="iotype">number, optional</span><span class="iodesc">With <code>timeout=</code> (seconds, a number &gt;= 0) it waits at most that long and returns <code>none</code> if nothing arrived.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
-</td><td>Returns the sent value itself — whatever type the matching <code>channel_send</code> put in.</td></tr>
+</td><td>Returns the sent value itself — whatever type the matching <code>channel_send</code> put in. *<code>timeout=</code> added in v0.4.33; before it, the keyword was silently ignored and the call blocked forever.*</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -100,6 +101,68 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 <div class="out"><span class="lbl">output</span><pre>none
 2
 1</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<span class="k">function</span> <span class="f">pump</span>(port, out, n)
+    <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
+        v = <span class="f">read_line</span>(port)
+        <span class="k">if</span> v == <span class="k">none</span>
+            break
+        <span class="k">end</span> <span class="k">if</span>
+        <span class="f">channel_send</span>(out, v)
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">return</span> <span class="n">0</span>
+<span class="k">end</span> <span class="k">function</span>
+
+ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">200</span>)
+out = <span class="f">channel</span>()
+w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class="n">1</span>], out, <span class="n">3</span>)
+<span class="f">write_line</span>(ends[<span class="n">0</span>], <span class="s">"a"</span>)
+<span class="f">write_line</span>(ends[<span class="n">0</span>], <span class="s">"b"</span>)
+<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">2</span>))     <span class="c"># a</span>
+<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">2</span>))     <span class="c"># b</span>
+<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
+<span class="f">join</span>(w)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>a
+b
+none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+    <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
+        <span class="f">write_line</span>(port, cmd)
+        <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
+        <span class="f">sleep</span>(period_ms)
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">return</span> n
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">dev_a</span>(cmd)
+    <span class="k">return</span> <span class="s">"1.25"</span>
+<span class="k">end</span> <span class="k">function</span>
+<span class="k">function</span> <span class="f">dev_b</span>(cmd)
+    <span class="k">return</span> <span class="k">none</span>
+<span class="k">end</span> <span class="k">function</span>
+
+a = <span class="f">serial_mock</span>(dev_a, <span class="a">timeout_ms</span>=<span class="n">30</span>)
+b = <span class="f">serial_mock</span>(dev_b, <span class="a">timeout_ms</span>=<span class="n">300</span>)
+out = <span class="f">channel</span>()
+wa = <span class="f">spawn</span>(<span class="s">"poll_loop"</span>, a, <span class="s">"MEAS?"</span>, <span class="n">100</span>, <span class="n">10</span>, <span class="s">"A"</span>, out)
+wb = <span class="f">spawn</span>(<span class="s">"poll_loop"</span>, b, <span class="s">"TEMP?"</span>, <span class="n">400</span>, <span class="n">3</span>, <span class="s">"B"</span>, out)
+<span class="f">join</span>(wa)
+<span class="f">join</span>(wb)
+na = <span class="n">0</span>
+nb = <span class="n">0</span>
+<span class="k">while</span> <span class="f">channel_len</span>(out) &gt; <span class="n">0</span>
+    m = <span class="f">channel_recv</span>(out)
+    <span class="k">if</span> m[<span class="n">0</span>] == <span class="s">"A"</span> <span class="k">and</span> m[<span class="n">2</span>] != <span class="k">none</span>
+        na = na + <span class="n">1</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">if</span> m[<span class="n">0</span>] == <span class="s">"B"</span> <span class="k">and</span> m[<span class="n">2</span>] != <span class="k">none</span>
+        nb = nb + <span class="n">1</span>
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">while</span>
+<span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>channel_recv(ch)</code> — blocks until a value is available, then pops and returns it (FIFO).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -114,7 +177,7 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

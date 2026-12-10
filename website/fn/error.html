@@ -88,6 +88,34 @@
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
+<div class="example"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
+asked = <span class="n">0</span>
+<span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">global</span> asked
+    asked = asked + <span class="n">1</span>
+    <span class="k">if</span> cmd == <span class="s">"*IDN?"</span> <span class="k">and</span> asked &gt;= <span class="n">3</span>
+        <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">return</span> <span class="k">none</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">query</span>(port, cmd, <span class="a">tries</span>=<span class="n">3</span>)
+    <span class="k">for</span> attempt <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> tries
+        <span class="f">write_line</span>(port, cmd)
+        r = <span class="f">read_line</span>(port)
+        <span class="k">if</span> r != <span class="k">none</span>
+            <span class="k">return</span> r
+        <span class="k">end</span> <span class="k">if</span>
+        <span class="f">print</span>(<span class="s">"attempt {attempt}: no answer"</span>)
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="f">error</span>(<span class="s">"no answer to '{cmd}' after {tries} tries"</span>)
+<span class="k">end</span> <span class="k">function</span>
+
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
+<span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>))
+<span class="f">close</span>(port)
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>error(msg)</code> raises — an ordinary <code>EvalError</code>, catchable by an enclosing <code>try</code>/<code>catch</code> (§18.B). <code>warn(msg)</code> is non-fatal.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -102,7 +130,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

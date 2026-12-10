@@ -133,3 +133,81 @@ fn list_assignment_out_of_range_uses_the_same_zero_based_wording_as_reads() {
     let m = err("y = split(\"a|b|c\", \"|\")\ny[3] = \"q\"");
     assert!(m.contains("index 3 is outside 0..2"), "{m}");
 }
+
+// ---- v0.4.33: errors that point to the Qu way ------------------------
+
+#[test]
+fn async_and_await_point_to_spawn_and_channels() {
+    let m = err("async function f()\n  return 1\nend function");
+    assert!(m.contains("no async/await") && m.contains("spawn") && m.contains("channel_recv"), "{m}");
+    let m = err("x = await f()");
+    assert!(m.contains("no async/await"), "{m}");
+}
+
+#[test]
+fn percent_as_remainder_points_to_mod() {
+    let m = err("print(7 % 3)");
+    assert!(m.contains("Unknown('%')") && m.contains("7 mod 3"), "{m}");
+}
+
+#[test]
+fn mod_called_like_a_function_points_to_the_infix_form() {
+    let m = err("print(mod(7, 3))");
+    assert!(m.contains("write `7 mod 3`"), "{m}");
+}
+
+#[test]
+fn a_per_call_timeout_on_a_reader_says_where_the_timeout_lives() {
+    let m = err("function d(c)\n  return none\nend function\np = serial_mock(d, timeout_ms=10)\nx = read_line(p, timeout=0.2)");
+    assert!(m.contains("timeout_ms=") && m.contains("channel_recv"), "{m}");
+}
+
+#[test]
+fn indexing_a_string_points_to_substr_and_chars() {
+    let m = err("s = \"hello\"\nx = s[1]");
+    assert!(m.contains("substr") && m.contains("chars"), "{m}");
+}
+
+#[test]
+fn channel_recv_timeout_returns_none_on_expiry_and_the_value_when_there_is_one() {
+    let mut it = Interp::new();
+    it.run(
+        "ch = channel()\n\
+         tic()\n\
+         a = channel_recv(ch, timeout=0.05)\n\
+         waited = toc()\n\
+         channel_send(ch, 7)\n\
+         b = channel_recv(ch, timeout=5)",
+    )
+    .unwrap();
+    assert!(matches!(it.get("a"), Some(Value::Nothing)));
+    assert!(matches!(it.get("b"), Some(Value::Num(n)) if *n == 7.0));
+    match it.get("waited") {
+        Some(Value::Num(w)) => assert!(*w >= 0.04 && *w < 2.0, "waited {w}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn channel_recv_rejects_unknown_keywords_instead_of_blocking_forever() {
+    // would hang (not fail) if the keyword were swallowed
+    for call in ["channel_recv(ch, timeout_ms=100)", "channel_recv(ch, wait=1)"] {
+        let m = err(&format!("ch = channel()\nx = {call}"));
+        assert!(m.contains("unknown keyword argument") && m.contains("timeout"), "{m}");
+    }
+    let m = err("ch = channel()\nx = channel_recv(ch, timeout=-1)");
+    assert!(m.contains(">= 0"), "{m}");
+    let m = err("ch = channel()\nx = channel_recv(ch, timeout=\"soon\")");
+    assert!(m.contains("number of seconds"), "{m}");
+}
+
+#[test]
+fn channel_recv_timeout_wakes_when_a_worker_sends() {
+    let mut it = Interp::new();
+    it.run(
+        "function producer(ch)\n  sleep(50)\n  channel_send(ch, 42)\n  return 0\nend function\n\
+         ch = channel()\nw = spawn(\"producer\", ch)\nv = channel_recv(ch, timeout=10)\njoin(w)",
+    )
+    .unwrap();
+    assert!(matches!(it.get("v"), Some(Value::Num(n)) if *n == 42.0));
+}

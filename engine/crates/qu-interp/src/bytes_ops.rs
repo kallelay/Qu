@@ -29,7 +29,7 @@
 
 use std::sync::Arc;
 
-use crate::{e, int_arg, style_entry, style_num, style_str, text_arg, to_vec, Column, EvalError, Table, Value, R};
+use crate::{e, int_arg, style_entry, style_num, style_str, text_arg, to_cow, to_vec, Column, EvalError, Table, Value, R};
 
 pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     match f {
@@ -84,6 +84,46 @@ fn bytes_arg(args: &[Value], i: usize, who: &str) -> R<Vec<u8>> {
             return e(format!(
                 "{who}: byte {k} is `{x}`, which is not a whole number in 0..255 -- \
                  a byte buffer is a vector of 0..255, and this is not being masked for you"
+            ));
+        }
+        out.push(*x as u8);
+    }
+    Ok(out)
+}
+
+/// The length of a byte-buffer argument WITHOUT copying or validating it.
+fn bytes_len(args: &[Value], i: usize, who: &str) -> R<usize> {
+    match args.get(i) {
+        None => e(format!("{who}: expected a byte buffer as argument {}", i + 1)),
+        Some(Value::Str(s)) => Ok(s.len()),
+        Some(v) => to_cow(v).map(|c| c.len()).map_err(|_| EvalError {
+            msg: format!("{who}: expected a byte buffer (a vector of 0..255) or text"),
+        }),
+    }
+}
+
+/// Bytes `from..to` of a byte-buffer argument, validating and copying ONLY
+/// that window (v0.4.33). `unpack(buf, spec, at=k)` used to run
+/// `bytes_arg` over the whole buffer on every call, which made a frame
+/// parser quadratic in the buffered bytes (2.1 ms per call at 1 MB). A bad
+/// value outside the window is therefore no longer reported by this call.
+fn bytes_window(args: &[Value], i: usize, who: &str, from: usize, to: usize) -> R<Vec<u8>> {
+    let v = match args.get(i) {
+        Some(v) => v,
+        None => return e(format!("{who}: expected a byte buffer as argument {}", i + 1)),
+    };
+    if let Value::Str(s) = v {
+        return Ok(s.as_bytes()[from..to].to_vec());
+    }
+    let xs = to_cow(v).map_err(|_| EvalError {
+        msg: format!("{who}: expected a byte buffer (a vector of 0..255) or text"),
+    })?;
+    let mut out = Vec::with_capacity(to - from);
+    for (k, x) in xs[from..to].iter().enumerate() {
+        if !x.is_finite() || x.fract() != 0.0 || *x < 0.0 || *x > 255.0 {
+            return e(format!(
+                "{who}: byte {} is `{x}`, which is not a whole number in 0..255 -- a byte buffer is a vector of 0..255, and this is not being masked for you",
+                from + k
             ));
         }
         out.push(*x as u8);
@@ -642,11 +682,10 @@ fn offset_option(style: &[(String, Value)], len: usize) -> R<usize> {
 }
 
 fn unpack(args: &[Value], style: &[(String, Value)]) -> R<Value> {
-    let all = bytes_arg(args, 0, "unpack")?;
+    let total = bytes_len(args, 0, "unpack")?;
     let spec = text_arg(args, 1)?;
     let big = endian_big(style, "unpack")?;
-    let at = offset_option(style, all.len())?;
-    let b = &all[at..];
+    let at = offset_option(style, total)?;
     let named = parse_named(&spec, "unpack")?;
     let fields = match &named {
         Some(n) => n.fields.iter().map(|(_, t)| *t).collect(),
@@ -655,14 +694,15 @@ fn unpack(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let record: usize = fields.iter().map(|t| t.width()).sum();
     let count = named.as_ref().and_then(|n| n.count).unwrap_or(1);
     let need = record.checked_mul(count).unwrap_or(usize::MAX);
-    if b.len() < need {
+    let avail = total - at;
+    if avail < need {
         let from = if at > 0 { format!(" from offset {at}") } else { String::new() };
         return e(format!(
-            "unpack: layout `{spec}` needs {need} bytes but the buffer has {}{from} -- \
-             short reads are an error here, not a zero fill",
-            b.len()
+            "unpack: layout `{spec}` needs {need} bytes but the buffer has {avail}{from} -- short reads are an error here, not a zero fill"
         ));
     }
+    // only the bytes this call decodes are copied and range-checked
+    let b = bytes_window(args, 0, "unpack", at, at + need)?;
     let mut columns: Vec<Vec<f64>> = vec![Vec::new(); fields.len()];
     let mut off = 0usize;
     for _ in 0..count {

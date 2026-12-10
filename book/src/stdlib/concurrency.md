@@ -209,7 +209,7 @@ already use.
 |---|---|---|
 | `channel` | `channel()` | Takes no arguments. Creates a new, empty channel. Returns a `Channel` handle (`type(ch) == "channel"`); cloning it shares the same underlying queue, not a separate copy. |
 | `channel_send` | `channel_send(ch, value)` | Pushes `value` (any value, any type) onto channel `ch`'s queue and wakes one waiting `channel_recv`. Returns `none`. Never blocks — the queue is unbounded, so a fast producer can run arbitrarily far ahead of a slow consumer. |
-| `channel_recv` | `channel_recv(ch)` | Blocks the calling thread until a value is available on channel `ch`, then pops and returns it (FIFO — oldest `channel_send`d value first). Returns the sent value itself — whatever type the matching `channel_send` put in. |
+| `channel_recv` | `channel_recv(ch, [timeout=])` | Blocks the calling thread until a value is available on channel `ch`, then pops and returns it (FIFO — oldest `channel_send`d value first). With `timeout=` (seconds, a number >= 0) it waits at most that long and returns `none` if nothing arrived; any other keyword is an error. Returns the sent value itself — whatever type the matching `channel_send` put in. *`timeout=` added in v0.4.33; before it, the keyword was silently ignored and the call blocked forever.* |
 | `channel_try_recv` | `channel_try_recv(ch)` | Non-blocking counterpart to `channel_recv`: returns `none` (`Nothing`) immediately if nothing is queued on channel `ch` right now, instead of waiting; otherwise pops and returns the next value the same way `channel_recv` would. Returns the sent value itself, whatever type it is, or `none` when the channel is empty. |
 | `channel_len` | `channel_len(ch)` | How many messages are queued right now on channel `ch`, without consuming any of them. Returns an integer — a diagnostic/backpressure-aware-producer helper, not needed for ordinary send/recv. |
 
@@ -780,6 +780,279 @@ plotting model builds one static figure exported at the end of a run, with
 no live GUI window to push points into mid-script) and a real-time
 **console** loop is the honest, actually-achievable version of "process
 data as it arrives."
+
+## Serial cookbook
+
+Every example here runs on virtual ports (`serial_pair`, `serial_mock`), and
+its output below is what Qu printed. Nothing was run against a real OS port,
+because the machine had none: the `serial_open` behaviour is described from
+its documentation, not measured. A real instrument adds latency and noise a
+virtual wire does not have. (*Added in v0.4.33.*)
+
+### Serial handles in `spawn`ed workers
+
+A serial handle can be passed to a `spawn()`ed worker, which then reads and
+writes it like the main script does. Verified on `serial_pair`; unverified on
+a real port.
+
+```qu
+function reader(port)
+    return read_bytes(port, 4)
+end function
+
+ends = serial_pair(timeout_ms=500)
+w = spawn("reader", ends[1])
+write(ends[0], [1, 2, 3, 4])
+print(join(w))                  # [1, 2, 3, 4]
+```
+
+### What blocks, and what does not
+
+* `read_line`, `read_bytes` and the typed readers wait at most the port's
+  `timeout_ms`, then return `none` (or fewer bytes for `read_bytes`). The
+  timeout is set once, in `serial_open`/`serial_pair`/`serial_mock`; the
+  readers take no `timeout=` of their own and say so if you pass one.
+* `available(port)` never blocks. Check `available(rx) >= n` before a
+  fixed-size read you do not want to wait for.
+* `channel_recv(ch, timeout=s)` waits at most `s` seconds and returns `none`.
+* A body of `every` runs on the one thread that called `run_for`, so a read
+  that waits for its timeout holds up every other timer. Measured: an `every 0.1` poll of a healthy mock port next to an `every 1` poll of a silent one with `timeout_ms=300`, over `run_for(3, realtime=true)`: 6 of 33 firings started more than 1 ms late, the worst 213 ms (two runs: 213.4 and 213.5 ms).
+  Put each slow instrument in its own worker (below).
+
+```qu
+ends = serial_pair(timeout_ms=30)
+tx = ends[0]
+rx = ends[1]
+print(available(rx))            # 0
+write(tx, [1, 2, 3, 4, 5])
+print(available(rx))            # 5
+print(read_bytes(rx, 5))        # [1, 2, 3, 4, 5]
+print(read_bytes(rx, 5))        # none, after 30 ms
+```
+
+```text
+0
+5
+[1, 2, 3, 4, 5]
+none
+```
+
+### Ask, and ask again
+
+A reply that never comes is `none`. The retry is a plain function:
+
+```qu
+# a scripted device that is silent the first two times
+asked = 0
+function device(cmd)
+    global asked
+    asked = asked + 1
+    if cmd == "*IDN?" and asked >= 3
+        return "TUC,EIS-Mini,0001,1.0"
+    end if
+    return none
+end function
+
+function query(port, cmd, tries=3)
+    for attempt in 1 to tries
+        write_line(port, cmd)
+        r = read_line(port)
+        if r != none
+            return r
+        end if
+        print("attempt {attempt}: no answer")
+    end for
+    error("no answer to '{cmd}' after {tries} tries")
+end function
+
+port = serial_mock(device, timeout_ms=50)
+print(query(port, "*IDN?"))
+close(port)
+```
+
+```text
+attempt 1: no answer
+attempt 2: no answer
+TUC,EIS-Mini,0001,1.0
+```
+
+A late reply to the first try is read as the answer to the next one. Before
+a retry, drop what is waiting: `read_bytes(port, available(port))`.
+
+### A frame reader that resynchronises
+
+Frame: `0xAA`, a `u16` count `n`, `n` `u16` samples, then the `crc32` of all
+of that as a `u32`. Keep the bytes in a Qu vector, look for the header, check
+the length and the CRC, and on any failure move on by one byte. Since v0.4.33
+`unpack(buf, spec, at=k)` costs the same on a 1 MB buffer as on a 1 kB one,
+so this stays linear.
+
+```qu
+# frame: 0xAA | u16 n | n x u16 | u32 crc32 of everything before it
+function make_frame(samples)
+    n = length(samples)
+    body = [170, pack([n], "u16"), pack(samples, "{n}u16")]
+    return [body, pack([crc32(body)], "u32")]
+end function
+
+# find every complete, CRC-valid frame in buf; return the frames and the bytes not yet used
+function parse(buf)
+    frames = lines("")
+    i = 0
+    while true
+        while i < length(buf) and buf[i] != 170
+            i = i + 1
+        end while
+        if i + 3 > length(buf)
+            break
+        end if
+        n = unpack(buf, "u16", at=i + 1)[0]
+        if n > 1024
+            i = i + 1
+            continue
+        end if
+        need = 3 + 2 * n + 4
+        if i + need > length(buf)
+            break
+        end if
+        body = buf[i:(i + 2 + 2 * n)]
+        if crc32(body) == unpack(buf, "u32", at=i + 3 + 2 * n)[0]
+            frames = append(frames, unpack(buf, "{n}u16", at=i + 3))
+            i = i + need
+        else
+            i = i + 1
+        end if
+    end while
+    return {frames = frames, rest = buf[i:]}
+end function
+
+ends = serial_pair(timeout_ms=30)
+tx = ends[0]
+rx = ends[1]
+bad = make_frame([10, 20, 30, 40])
+bad[1] = bad[1] + 5
+write(tx, make_frame([1, 2, 3, 4]))
+write(tx, [9, 9, 170, 9])
+write(tx, bad)
+write(tx, make_frame([7, 8]))
+r = parse(read_bytes(rx, 4096))
+print(r.frames)
+print("left over: {length(r.rest)} bytes")
+```
+
+```text
+([1, 2, 3, 4], [7, 8])
+left over: 0 bytes
+```
+
+### One worker per instrument
+
+Two instruments, one of them dead. Each has its own worker; results come
+back over a channel. The dead one costs its own timeouts and nobody else's.
+
+```qu
+function poll_loop(port, cmd, period_ms, n, tag, out)
+    for k in 1 to n
+        write_line(port, cmd)
+        channel_send(out, [tag, k, read_line(port)])
+        sleep(period_ms)
+    end for
+    return n
+end function
+
+function dev_a(cmd)
+    return "1.25"
+end function
+function dev_b(cmd)
+    return none
+end function
+
+a = serial_mock(dev_a, timeout_ms=30)
+b = serial_mock(dev_b, timeout_ms=300)
+out = channel()
+wa = spawn("poll_loop", a, "MEAS?", 100, 10, "A", out)
+wb = spawn("poll_loop", b, "TEMP?", 400, 3, "B", out)
+join(wa)
+join(wb)
+na = 0
+nb = 0
+while channel_len(out) > 0
+    m = channel_recv(out)
+    if m[0] == "A" and m[2] != none
+        na = na + 1
+    end if
+    if m[0] == "B" and m[2] != none
+        nb = nb + 1
+    end if
+end while
+print("A answered {na} of 10, B answered {nb} of 3")
+```
+
+```text
+A answered 10 of 10, B answered 0 of 3
+```
+
+### Waiting on several sources
+
+There is no `select` yet. Poll `available` with a deadline:
+
+```qu
+function wait_any(ports, seconds)
+    tic()
+    while true
+        for i in 0 to (length(ports) - 1)
+            if available(ports[i]) > 0
+                return i
+            end if
+        end for
+        if toc() >= seconds
+            return none
+        end if
+        sleep(1)
+    end while
+end function
+
+p = serial_pair(timeout_ms=30)
+q = serial_pair(timeout_ms=30)
+print(wait_any([p[1], q[1]], 0.05))     # none
+write(q[0], [9])
+print(wait_any([p[1], q[1]], 0.05))     # 1
+```
+
+```text
+none
+1
+```
+
+### A worker feeding a channel
+
+```qu
+# the worker feeds a channel; the main script waits with a timeout
+function pump(port, out, n)
+    for k in 1 to n
+        v = read_line(port)
+        if v == none
+            break
+        end if
+        channel_send(out, v)
+    end for
+    return 0
+end function
+
+ends = serial_pair(timeout_ms=200)
+out = channel()
+w = spawn("pump", ends[1], out, 3)
+write_line(ends[0], "a")
+write_line(ends[0], "b")
+print(channel_recv(out, timeout=2))     # a
+print(channel_recv(out, timeout=2))     # b
+print(channel_recv(out, timeout=0.1))   # none: nothing more arrived
+join(w)
+```
+
+```text
+OUT7
+```
 
 ## More functions
 

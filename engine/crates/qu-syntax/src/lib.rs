@@ -1313,10 +1313,19 @@ impl Parser {
         let after_whole = self.i > 0 && matches!(self.toks[self.i - 1].tok, Tok::Suffixed(_, Sigil::Whole));
         let operand = matches!(self.peek(), Tok::Int(_) | Tok::Float(_) | Tok::Ident(_) | Tok::Suffixed(..));
         if after_whole && operand {
-            " (`%` against a name is the whole-number suffix; for the remainder write `a mod b`)"
-        } else {
-            ""
+            return " (`%` against a name is the whole-number suffix; for the remainder write `a mod b`)";
         }
+        // v0.4.33: point a reader arriving from another language at the Qu way.
+        if matches!(self.peek(), Tok::Unknown('%')) {
+            return " -- `%` is not an operator in Qu; the remainder is the infix `mod`: write `7 mod 3`";
+        }
+        let prev_ident = |name: &str| {
+            self.i > 0 && matches!(&self.toks[self.i - 1].tok, Tok::Ident(n) if n == name)
+        };
+        if prev_ident("async") || prev_ident("await") {
+            return " -- Qu has no async/await; run blocking work in `spawn(\"fn\")` and talk over `channel_send`/`channel_recv`, or react with `on`/`every` (concurrency chapter)";
+        }
+        ""
     }
 
     fn suffix_refused<T>(&self, name: &str, sigil: Sigil, why: &str) -> PResult<T> {
@@ -4110,6 +4119,9 @@ impl Parser {
             }
             Tok::Op("[") => self.matrix_literal(),
             Tok::Op("{") => self.record_literal(),
+            Tok::Keyword(k) if k == "mod" => self.err(
+                "`mod` is an infix operator, not a function: write `7 mod 3`, not `mod(7, 3)` (`mod` is also a reserved word, so it cannot be used as a name)",
+            ),
             Tok::Keyword(k) => self.err(format!(
                 "`{k}` is a reserved word (keywords: {}) and cannot be used as a name or value here; \
                  pick another identifier",

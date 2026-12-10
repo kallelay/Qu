@@ -205,3 +205,44 @@ part = bytes_read("{p}", from=1, len=2)
     assert_eq!(nums_of(&it, "part"), vec![127.0, 255.0]);
     let _ = std::fs::remove_file(&path);
 }
+
+// ---- v0.4.33: unpack(buf, spec, at=k) touches only the bytes it decodes.
+// A work-based check, not a stopwatch: a value that is not a byte, placed
+// OUTSIDE the decoded window, is never looked at. Before the fix every call
+// validated (and copied) the whole buffer, so this errored -- and that same
+// whole-buffer pass is what made a frame parser quadratic.
+
+#[test]
+fn unpack_at_does_not_validate_bytes_outside_its_window() {
+    let it = run(
+        "buf = zeros(1000)\n\
+         buf[900] = 300\n\
+         head = unpack(buf, \"u16\", at=10)\n\
+         ok_at_end = unpack(buf, \"u8\", at=999)",
+    );
+    assert_eq!(nums_of(&it, "head"), vec![0.0]);
+    assert_eq!(nums_of(&it, "ok_at_end"), vec![0.0]);
+}
+
+#[test]
+fn unpack_still_rejects_a_bad_byte_inside_its_window_with_the_absolute_index() {
+    let mut it = Interp::new();
+    let err = it
+        .run("buf = zeros(1000)\nbuf[900] = 300\nx = unpack(buf, \"u16\", at=899)")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("byte 900") && err.contains("300"), "{err}");
+}
+
+#[test]
+fn unpack_at_gives_the_same_values_as_before_for_good_buffers() {
+    let it = run(
+        "b = pack([1, 2, 3, 4, 258], \"u8,u8,u8,u8,u16\")\n\
+         a = unpack(b, \"u16\", at=1)\n\
+         c = unpack(b, \"u16\", at=4)\n\
+         t = unpack(\"AB\", \"u8,u8\")",
+    );
+    assert_eq!(nums_of(&it, "a"), vec![(2 + 3 * 256) as f64]);
+    assert_eq!(nums_of(&it, "c"), vec![258.0]);
+    assert_eq!(nums_of(&it, "t"), vec![65.0, 66.0]);
+}
