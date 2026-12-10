@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>read_values — Qu function reference</title>
-<meta name="description" content="read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (file handle, opened readable…">
+<meta name="description" content="read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (any readable byte source…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/read_values.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="read_values — Qu function reference">
-<meta property="og:description" content="read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (file handle, opened readable…">
+<meta property="og:description" content="read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (any readable byte source…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/read_values.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="read_values — Qu function reference">
-<meta name="twitter:description" content="read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (file handle, opened readable…">
+<meta name="twitter:description" content="read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (any readable byte source…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"read_values","item":"https://qu.kallelay.com/fn/read_values.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_values","description":"read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (file handle, opened readable…","url":"https://qu.kallelay.com/fn/read_values.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_values","description":"read_values(f, type, n) in the Qu programming language. Reads n (number, count) typed values from an already-open handle. f (any readable byte source…","url":"https://qu.kallelay.com/fn/read_values.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,16 +71,16 @@
 <pre class="fnsig">result = <code>read_values(f, type, n)</code></pre>
 <p class="fnnote">Input: f, type, n &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Reads <code>n</code> (number, count) typed values from an already-open handle. <code>f</code> (file handle, opened readable, positioned wherever the caller left it) is the source. <code>type</code> (string, one of <code>f64</code>/<code>f32</code>/<code>i64</code>/<code>u64</code>/<code>i32</code>/<code>u32</code>/<code>i16</code>/<code>u16</code>/<code>i8</code>/<code>u8</code>/<code>byte</code>, with the aliases <code>double</code>, <code>float</code>, <code>int64</code>, <code>uint64</code>, <code>int32</code>, <code>uint32</code>, <code>int16</code>, <code>uint16</code> for the first eight respectively) is the element type.</p>
+<p>Reads <code>n</code> (number, count) typed values from an already-open handle. <code>f</code> (any readable byte source, positioned wherever the caller left it) is the source. <code>type</code> (string, one of <code>f64</code>/<code>f32</code>/<code>i64</code>/<code>u64</code>/<code>i32</code>/<code>u32</code>/<code>i16</code>/<code>u16</code>/<code>i8</code>/<code>u8</code>/<code>byte</code>, with the aliases <code>double</code>, <code>float</code>, <code>int64</code>, <code>uint64</code>, <code>int32</code>, <code>uint32</code>, <code>int16</code>, <code>uint16</code> for the first eight respectively) is the element type.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = read_values(f, type, n)</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>f</code> (file handle, opened readable, positioned wherever the caller left it) is the source.</span></div>
+<tr><td class="iocode"><code>result = read_values(f, type, n)</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>f</code> (any readable byte source, positioned wherever the caller left it) is the source.</span></div>
 <div class="ioitem"><code>type</code> <span class="iotype">string</span><span class="iodesc"><code>type</code> (string, one of <code>f64</code>/<code>f32</code>/<code>i64</code>/<code>u64</code>/<code>i32</code>/<code>u32</code>/<code>i16</code>/<code>u16</code>/<code>i8</code>/<code>u8</code>/<code>byte</code>, with the aliases <code>double</code>, <code>float</code>, <code>int64</code>, <code>uint64</code>, <code>int32</code>, <code>uint32</code>, <code>int16</code>, <code>uint16</code> for the first eight respectively) is the element type.</span></div>
 <div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iodesc">Reads <code>n</code> (number, count) typed values from an already-open handle.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec or number</span></div>
-</td><td>Returns a <code>Vec</code> of up to <code>n</code> numbers (fewer if the file runs out first). Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use <code>read_array</code> instead.</td></tr>
+</td><td>Returns a <code>Vec</code> of up to <code>n</code> numbers (fewer if the source runs out first; part of a value stays unread). <em>Any byte source since v0.4.32.</em> Useful mid-stream, interleaved with other reads on the same handle; for a whole file in one call, use <code>read_array</code> instead.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -103,9 +103,6 @@ whole = <span class="f">read_array</span>(<span class="s">"temps.bin"</span>, <s
 <div class="out"><span class="lbl">output</span><pre>24
 [20.5, 21, 19.8]
 [20.5, 21, 19.8]</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
-<h2>How it works</h2>
-<p>Typed binary reads: <code>read_int16</code>/<code>read_uint16</code>/<code>read_int32</code>/ <code>read_uint32</code>/<code>read_float</code> (32-bit)/<code>read_double</code> (64-bit), each with an <code>endian=</code> kwarg (<code>"little"</code> default, matching x86/most common convention, or <code>"big"</code>), via Rust's own <code>from_le_bytes</code>/<code>from_be_bytes</code> (no hand-rolled byte shuffling). <code>Nothing</code> if fewer bytes remain than the type needs — the same "exhausted" signal as every read above. <code>read_values(f, type, n)</code> -- n values of one type, from an open handle, in one call. The single-value reads above are the right shape for a header and the wrong one for a payload: a raw instrument capture is 100 000 float64 samples per channel, and reading it a value at a time is 100 000 builtin calls per file. That is not a slow way to read a measurement, it is a reason not to read one. <code>read_array</code> covers a whole file; this covers a RUN inside a file, which is what a record with a length prefix, an interleaved channel, or a header-then-payload layout actually needs. Short at EOF rather than an error, matching every other read here: the caller checks <code>len</code>.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

@@ -126,7 +126,7 @@ g = <span class="f">fopen</span>(<span class="s">"scratch_write_demo.txt"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a 1 b
 hello file</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="f">print</span>(<span class="s">"found {length(ports)} port(s): {ports}"</span>)
 
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">115200</span>, <span class="a">timeout_ms</span> = <span class="n">1000</span>)
@@ -135,7 +135,25 @@ line = <span class="f">read_line</span>(conn) ?? <span class="s">"(timed out)"</
 <span class="f">print</span>(line)
 <span class="f">close</span>(conn)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
+<div class="out"><span class="lbl">output</span><pre>found 2 port(s): ("COM1", "COM3")
+(timed out)</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+tx = ends[<span class="n">0</span>]
+rx = ends[<span class="n">1</span>]
+body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
+frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)], <span class="s">"u32"</span>)]
+
+<span class="k">function</span> <span class="f">frame_ok</span>(f)
+    sent = <span class="f">unpack</span>(f, <span class="s">"u32"</span>, <span class="a">at</span>=<span class="n">5</span>)
+    <span class="k">return</span> <span class="f">crc32</span>(f[<span class="n">0</span>:<span class="n">4</span>]) == sent[<span class="n">0</span>]
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">write</span>(tx, frame)
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># false: one bit was flipped</span>
+<span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </div>
 </div>
 </div>

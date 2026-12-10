@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>write_int — Qu function reference</title>
-<meta name="description" content="write_int(f, value, [bytes=4], [signed=true], [endian=&quot;little&quot;]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (file…">
+<meta name="description" content="write_int(f, value, [bytes=4], [signed=true], [endian=&quot;little&quot;]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (any…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/write_int.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="write_int — Qu function reference">
-<meta property="og:description" content="write_int(f, value, [bytes=4], [signed=true], [endian=&quot;little&quot;]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (file…">
+<meta property="og:description" content="write_int(f, value, [bytes=4], [signed=true], [endian=&quot;little&quot;]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (any…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/write_int.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="write_int — Qu function reference">
-<meta name="twitter:description" content="write_int(f, value, [bytes=4], [signed=true], [endian=&quot;little&quot;]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (file…">
+<meta name="twitter:description" content="write_int(f, value, [bytes=4], [signed=true], [endian=&quot;little&quot;]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (any…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"write_int","item":"https://qu.kallelay.com/fn/write_int.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"write_int","description":"write_int(f, value, [bytes=4], [signed=true], [endian=\"little\"]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (file…","url":"https://qu.kallelay.com/fn/write_int.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"write_int","description":"write_int(f, value, [bytes=4], [signed=true], [endian=\"little\"]) in the Qu programming language. The mirror of read_int, writing value (a number) to f (any…","url":"https://qu.kallelay.com/fn/write_int.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,12 +71,12 @@
 <pre class="fnsig"><code>write_int(f, value, [bytes=4], [signed=true], [endian="little"])</code></pre>
 <p class="fnnote">Input: f, value, bytes, signed, endian &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (file handle, opened writable/appendable) in the given width and byte order. <strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function.</p>
+<p>The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (any writable byte source) in the given width and byte order. <strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>write_int(f, value, [bytes=4], [signed=true], [endian="little"])</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">number</span><span class="iodesc">The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (file handle, opened writable/appendable) in the given width and byte order.</span></div>
+<tr><td class="iocode"><code>write_int(f, value, [bytes=4], [signed=true], [endian="little"])</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">number</span><span class="iodesc">The mirror of <code>read_int</code>, writing <code>value</code> (a number) to <code>f</code> (any writable byte source) in the given width and byte order.</span></div>
 <div class="ioitem"><code>value</code> <span class="iotype">number</span><span class="iodesc">as for <code>f</code> above</span></div>
 <div class="ioitem"><code>bytes</code> <span class="iotype">optional (default <code>4</code>)</span><span class="iodesc"><strong>Unlike </strong><code>write_int16</code>/<code>write_int32</code>, this checks that <code>value</code> fits<strong> and errors if it does not, rather than silently wrapping: </strong><code>bytes=</code>/<code>signed=</code> are runtime values that can come from a variable, so a wrapped result here would be far harder to notice than picking the wrong fixed-width function.</span></div>
 <div class="ioitem"><code>signed</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iodesc">as for <code>bytes</code> above</span></div>

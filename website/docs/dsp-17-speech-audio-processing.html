@@ -3,26 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Speech & Audio Processing — Qu</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--qu:head-->
+<title>Speech &amp; Audio Processing — DSP course in Qu</title>
+<meta name="description" content="A vowel's pitch comes from how fast the vocal folds buzz; the vowel itself comes from a resonant cavity, the vocal tract, reshaping that buzz on its way out.">
+<link rel="canonical" href="https://qu.kallelay.com/docs/dsp-17-speech-audio-processing.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Speech &amp; Audio Processing — DSP course in Qu">
+<meta property="og:description" content="A vowel's pitch comes from how fast the vocal folds buzz; the vowel itself comes from a resonant cavity, the vocal tract, reshaping that buzz on its way out.">
+<meta property="og:url" content="https://qu.kallelay.com/docs/dsp-17-speech-audio-processing.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Speech &amp; Audio Processing — DSP course in Qu">
+<meta name="twitter:description" content="A vowel's pitch comes from how fast the vocal folds buzz; the vowel itself comes from a resonant cavity, the vocal tract, reshaping that buzz on its way out.">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Speech & Audio Processing","item":"https://qu.kallelay.com/docs/dsp-17-speech-audio-processing.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Speech & Audio Processing","description":"A vowel's pitch comes from how fast the vocal folds buzz; the vowel itself comes from a resonant cavity, the vocal tract, reshaping that buzz on its way out.","url":"https://qu.kallelay.com/docs/dsp-17-speech-audio-processing.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<div class="topbar"><div class="wrap">
-  <a class="brand" href="../index.html">Q<span>u</span></a>
-  <nav class="topnav">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
     <a href="../learn.html">Learn</a>
-    <a href="../docs.html">Docs</a>
-    <a href="../refs.html">Refs</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
     <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">For AI agents</a>
-    <a href="../download.html">Download</a>
+    <a href="../agents.html">AI agents</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
-</div></div>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
 
 <div class="doclayout">
 <nav class="side">
@@ -109,7 +147,7 @@
 <p><strong>Short-time stationarity.</strong> A single Fourier transform over a whole recording assumes the system stayed fixed for its entire duration. Speech breaks that assumption every 20 to 40 milliseconds, as the vocal tract reshapes itself for the next phoneme — a global FFT would average dozens of different filters together and report almost nothing usable. The weaker, still useful claim is that <em>within</em> any one such window the filter barely moves, so an ordinary FFT taken there is meaningful. The <strong>short-time Fourier transform</strong> formalizes this: slide a window of length \(N\) by a hop of \(H\) samples and take a fresh FFT in each position,</p>
 <p>\[ X[k,m] = \sum_{n=0}^{N-1} x[n + mH]\, w[n]\, e^{-j 2\pi kn/N} \]</p>
 <p>trading one global spectrum for a sequence of local ones. \(|X[k,m]|\) plotted against frame \(m\) and bin \(k\) is a <strong>spectrogram</strong> — a picture of a signal's frequency content changing over time.</p>
-<div class="example"><pre class="hl"><code><span class="f">seed</span>(<span class="n">2</span>)
+<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">2</span>)
 Fs = <span class="n">4000</span>
 N = <span class="n">2000</span>
 n = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
@@ -127,7 +165,86 @@ f = (<span class="n">0</span> <span class="k">to</span> <span class="f">length</
 <span class="f">xlabel</span>(<span class="s">"frequency (Hz)"</span>)
 <span class="f">ylabel</span>(<span class="s">"magnitude"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (1001 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="528.84" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="534.51" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="483.05" x2="866.00" y2="483.05" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="483.05" x2="104.06" y2="483.05" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="488.72" font-size="16.2" text-anchor="end" fill="#4d4d4d">50</text>
+<line x1="104.06" y1="437.25" x2="866.00" y2="437.25" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="437.25" x2="104.06" y2="437.25" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="442.92" font-size="16.2" text-anchor="end" fill="#4d4d4d">100</text>
+<line x1="104.06" y1="391.46" x2="866.00" y2="391.46" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="391.46" x2="104.06" y2="391.46" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="397.13" font-size="16.2" text-anchor="end" fill="#4d4d4d">150</text>
+<line x1="104.06" y1="345.67" x2="866.00" y2="345.67" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="345.67" x2="104.06" y2="345.67" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="351.34" font-size="16.2" text-anchor="end" fill="#4d4d4d">200</text>
+<line x1="104.06" y1="299.87" x2="866.00" y2="299.87" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="299.87" x2="104.06" y2="299.87" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="305.54" font-size="16.2" text-anchor="end" fill="#4d4d4d">250</text>
+<line x1="104.06" y1="254.08" x2="866.00" y2="254.08" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="254.08" x2="104.06" y2="254.08" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="259.75" font-size="16.2" text-anchor="end" fill="#4d4d4d">300</text>
+<line x1="104.06" y1="208.28" x2="866.00" y2="208.28" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="208.28" x2="104.06" y2="208.28" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="213.95" font-size="16.2" text-anchor="end" fill="#4d4d4d">350</text>
+<line x1="104.06" y1="162.49" x2="866.00" y2="162.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="162.49" x2="104.06" y2="162.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="168.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">400</text>
+<line x1="104.06" y1="116.69" x2="866.00" y2="116.69" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="116.69" x2="104.06" y2="116.69" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="122.36" font-size="16.2" text-anchor="end" fill="#4d4d4d">450</text>
+<line x1="104.06" y1="70.90" x2="866.00" y2="70.90" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="70.90" x2="104.06" y2="70.90" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="76.57" font-size="16.2" text-anchor="end" fill="#4d4d4d">500</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="176.63" y1="48.00" x2="176.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="176.63" y1="528.84" x2="176.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="176.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">200</text>
+<line x1="249.19" y1="48.00" x2="249.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="249.19" y1="528.84" x2="249.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="249.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">400</text>
+<line x1="321.76" y1="48.00" x2="321.76" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="321.76" y1="528.84" x2="321.76" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="321.76" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">600</text>
+<line x1="394.32" y1="48.00" x2="394.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="394.32" y1="528.84" x2="394.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="394.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">800</text>
+<line x1="466.89" y1="48.00" x2="466.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="466.89" y1="528.84" x2="466.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="466.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1000</text>
+<line x1="539.46" y1="48.00" x2="539.46" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="539.46" y1="528.84" x2="539.46" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="539.46" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1200</text>
+<line x1="612.02" y1="48.00" x2="612.02" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="612.02" y1="528.84" x2="612.02" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="612.02" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1400</text>
+<line x1="684.59" y1="48.00" x2="684.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="684.59" y1="528.84" x2="684.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="684.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1600</text>
+<line x1="757.15" y1="48.00" x2="757.15" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="757.15" y1="528.84" x2="757.15" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="757.15" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1800</text>
+<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2000</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="104.06,528.84 104.79,526.10 105.51,528.84 106.24,526.10 106.97,528.84 107.69,526.10 108.42,528.84 109.14,526.09 109.87,528.84 110.59,526.09 111.32,528.84 112.04,526.08 112.77,528.84 113.50,526.07 114.22,528.84 114.95,526.06 115.67,528.84 116.40,526.05 117.12,528.84 117.85,526.04 118.58,528.84 119.30,526.03 120.03,528.84 120.75,526.01 121.48,528.84 122.20,525.99 122.93,528.84 123.66,525.98 124.38,528.84 125.11,525.96 125.83,528.84 126.56,525.93 127.28,528.84 128.01,525.91 128.73,528.84 129.46,525.89 130.19,528.84 130.91,525.86 131.64,528.84 132.36,525.83 133.09,528.84 133.81,525.80 134.54,528.84 135.27,525.76 135.99,528.84 136.72,525.73 137.44,528.84 138.17,525.69 138.89,528.84 139.62,525.65 140.35,528.84 141.07,525.61 141.80,528.84 142.52,525.56 143.25,528.84 143.97,525.52 144.70,528.84 145.42,525.47 146.15,528.84 146.88,525.41 147.60,528.84 148.33,525.35 149.05,528.84 149.78,525.29 150.50,528.84 151.23,525.23 151.96,528.84 152.68,525.16 153.41,528.84 154.13,525.09 154.86,528.84 155.58,525.01 156.31,528.84 157.04,524.93 157.76,528.84 158.49,524.84 159.21,528.84 159.94,524.75 160.66,528.84 161.39,524.65 162.11,528.84 162.84,524.54 163.57,528.84 164.29,524.43 165.02,528.84 165.74,524.31 166.47,528.84 167.19,524.18 167.92,528.84 168.65,524.04 169.37,528.84 170.10,523.89 170.82,528.84 171.55,523.73 172.27,528.84 173.00,523.56 173.73,528.84 174.45,523.37 175.18,528.84 175.90,523.17 176.63,528.84 177.35,522.94 178.08,528.84 178.80,522.70 179.53,528.84 180.26,522.44 180.98,528.84 181.71,522.15 182.43,528.84 183.16,521.83 183.88,528.84 184.61,521.48 185.34,528.84 186.06,521.09 186.79,528.84 187.51,520.65 188.24,528.84 188.96,520.15 189.69,528.84 190.42,519.60 191.14,528.84 191.87,518.96 192.59,528.84 193.32,518.23 194.04,528.84 194.77,517.37 195.49,528.84 196.22,516.37 196.95,528.84 197.67,515.18 198.40,528.84 199.12,513.73 199.85,528.84 200.57,511.93 201.30,528.84 202.03,509.66 202.75,528.84 203.48,506.68 204.20,528.84 204.93,502.61 205.65,528.84 206.38,496.73 207.11,528.84 207.83,487.49 208.56,528.84 209.28,470.84 210.01,528.84 210.73,431.98 211.46,528.84 212.19,237.63 212.91,70.90 213.64,236.97 214.36,528.84 215.09,431.31 215.81,528.84 216.54,470.18 217.26,528.84 217.99,486.82 218.72,528.84 219.44,496.07 220.17,528.84 220.89,501.95 221.62,528.84 222.34,506.01 223.07,528.84 223.80,508.99 224.52,528.84 225.25,511.27 225.97,528.84 226.70,513.06 227.42,528.84 228.15,514.51 228.88,528.84 229.60,515.70 230.33,528.84 231.05,516.71 231.78,528.84 232.50,517.56 233.23,528.84 233.95,518.29 234.68,528.84 235.41,518.93 236.13,528.84 236.86,519.49 237.58,528.84 238.31,519.98 239.03,528.84 239.76,520.42 240.49,528.84 241.21,520.81 241.94,528.84 242.66,521.16 243.39,528.84 244.11,521.48 244.84,528.84 245.57,521.77 246.29,528.84 247.02,522.03 247.74,528.84 248.47,522.27 249.19,528.84 249.92,522.49 250.64,528.84 251.37,522.70 252.10,528.84 252.82,522.88 253.55,528.84 254.27,523.06 255.00,528.84 255.72,523.22 256.45,528.84 257.18,523.37 257.90,528.84 258.63,523.50 259.35,528.84 260.08,523.63 260.80,528.84 261.53,523.75 262.26,528.84 262.98,523.87 263.71,528.84 264.43,523.97 265.16,528.84 265.88,524.07 266.61,528.84 267.33,524.16 268.06,528.84 268.79,524.25 269.51,528.84 270.24,524.33 270.96,528.84 271.69,524.41 272.41,528.84 273.14,524.48 273.87,528.84 274.59,524.55 275.32,528.84 276.04,524.61 276.77,528.84 277.49,524.67 278.22,528.84 278.95,524.73 279.67,528.84 280.40,524.78 281.12,528.84 281.85,524.83 282.57,528.84 283.30,524.87 284.02,528.84 284.75,524.92 285.48,528.84 286.20,524.96 286.93,528.84 287.65,525.00 288.38,528.84 289.10,525.04 289.83,528.84 290.56,525.07 291.28,528.84 292.01,525.10 292.73,528.84 293.46,525.13 294.18,528.84 294.91,525.16 295.64,528.84 296.36,525.19 297.09,528.84 297.81,525.21 298.54,528.84 299.26,525.23 299.99,528.84 300.71,525.25 301.44,528.84 302.17,525.27 302.89,528.84 303.62,525.29 304.34,528.84 305.07,525.30 305.79,528.84 306.52,525.32 307.25,528.84 307.97,525.33 308.70,528.84 309.42,525.34 310.15,528.84 310.87,525.35 311.60,528.84 312.33,525.36 313.05,528.84 313.78,525.36 314.50,528.84 315.23,525.37 315.95,528.84 316.68,525.37 317.41,528.84 318.13,525.38 318.86,528.84 319.58,525.38 320.31,528.84 321.03,525.38 321.76,528.84 322.48,525.37 323.21,528.84 323.94,525.37 324.66,528.84 325.39,525.37 326.11,528.84 326.84,525.36 327.56,528.84 328.29,525.35 329.02,528.84 329.74,525.35 330.47,528.84 331.19,525.34 331.92,528.84 332.64,525.32 333.37,528.84 334.10,525.31 334.82,528.84 335.55,525.30 336.27,528.84 337.00,525.28 337.72,528.84 338.45,525.26 339.17,528.84 339.90,525.24 340.63,528.84 341.35,525.22 342.08,528.84 342.80,525.20 343.53,528.84 344.25,525.18 344.98,528.84 345.71,525.15 346.43,528.84 347.16,525.12 347.88,528.84 348.61,525.09 349.33,528.84 350.06,525.06 350.79,528.84 351.51,525.03 352.24,528.84 352.96,524.99 353.69,528.84 354.41,524.96 355.14,528.84 355.86,524.92 356.59,528.84 357.32,524.87 358.04,528.84 358.77,524.83 359.49,528.84 360.22,524.78 360.94,528.84 361.67,524.73 362.40,528.84 363.12,524.68 363.85,528.84 364.57,524.62 365.30,528.84 366.02,524.56 366.75,528.84 367.48,524.50 368.20,528.84 368.93,524.43 369.65,528.84 370.38,524.36 371.10,528.84 371.83,524.28 372.55,528.84 373.28,524.20 374.01,528.84 374.73,524.12 375.46,528.84 376.18,524.03 376.91,528.84 377.63,523.93 378.36,528.84 379.09,523.83 379.81,528.84 380.54,523.72 381.26,528.84 381.99,523.60 382.71,528.84 383.44,523.48 384.17,528.84 384.89,523.35 385.62,528.84 386.34,523.20 387.07,528.84 387.79,523.05 388.52,528.84 389.24,522.89 389.97,528.84 390.70,522.71 391.42,528.84 392.15,522.52 392.87,528.84 393.60,522.31 394.32,528.84 395.05,522.09 395.78,528.84 396.50,521.84 397.23,528.84 397.95,521.57 398.68,528.84 399.40,521.28 400.13,528.84 400.86,520.96 401.58,528.84 402.31,520.60 403.03,528.84 403.76,520.20 404.48,528.84 405.21,519.76 405.93,528.84 406.66,519.26 407.39,528.84 408.11,518.70 408.84,528.84 409.56,518.06 410.29,528.84 411.01,517.32 411.74,528.84 412.47,516.46 413.19,528.84 413.92,515.46 414.64,528.84 415.37,514.26 416.09,528.84 416.82,512.80 417.55,528.84 418.27,511.00 419.00,528.84 419.72,508.72 420.45,528.84 421.17,505.74 421.90,528.84 422.62,501.67 423.35,528.84 424.08,495.79 424.80,528.84 425.53,486.54 426.25,528.84 426.98,469.88 427.70,528.84 428.43,431.02 429.16,528.84 429.88,236.66 430.61,70.90 431.33,237.94 432.06,528.84 432.78,432.29 433.51,528.84 434.24,471.16 434.96,528.84 435.69,487.81 436.41,528.84 437.14,497.06 437.86,528.84 438.59,502.95 439.31,528.84 440.04,507.02 440.77,528.84 441.49,510.01 442.22,528.84 442.94,512.29 443.67,528.84 444.39,514.09 445.12,528.84 445.85,515.54 446.57,528.84 447.30,516.75 448.02,528.84 448.75,517.75 449.47,528.84 450.20,518.61 450.93,528.84 451.65,519.35 452.38,528.84 453.10,520.00 453.83,528.84 454.55,520.56 455.28,528.84 456.01,521.06 456.73,528.84 457.46,521.51 458.18,528.84 458.91,521.91 459.63,528.84 460.36,522.27 461.08,528.84 461.81,522.59 462.54,528.84 463.26,522.89 463.99,528.84 464.71,523.16 465.44,528.84 466.16,523.41 466.89,528.84 467.62,523.64 468.34,528.84 469.07,523.85 469.79,528.84 470.52,524.05 471.24,528.84 471.97,524.23 472.70,528.84 473.42,524.40 474.15,528.84 474.87,524.56 475.60,528.84 476.32,524.70 477.05,528.84 477.77,524.84 478.50,528.84 479.23,524.97 479.95,528.84 480.68,525.09 481.40,528.84 482.13,525.21 482.85,528.84 483.58,525.32 484.31,528.84 485.03,525.42 485.76,528.84 486.48,525.52 487.21,528.84 487.93,525.61 488.66,528.84 489.39,525.70 490.11,528.84 490.84,525.78 491.56,528.84 492.29,525.86 493.01,528.84 493.74,525.94 494.46,528.84 495.19,526.01 495.92,528.84 496.64,526.08 497.37,528.84 498.09,526.14 498.82,528.84 499.54,526.20 500.27,528.84 501.00,526.26 501.72,528.84 502.45,526.32 503.17,528.84 503.90,526.38 504.62,528.84 505.35,526.43 506.08,528.84 506.80,526.48 507.53,528.84 508.25,526.53 508.98,528.84 509.70,526.58 510.43,528.84 511.15,526.62 511.88,528.84 512.61,526.66 513.33,528.84 514.06,526.71 514.78,528.84 515.51,526.75 516.23,528.84 516.96,526.78 517.69,528.84 518.41,526.82 519.14,528.84 519.86,526.86 520.59,528.84 521.31,526.89 522.04,528.84 522.77,526.93 523.49,528.84 524.22,526.96 524.94,528.84 525.67,526.99 526.39,528.84 527.12,527.02 527.84,528.84 528.57,527.05 529.30,528.84 530.02,527.08 530.75,528.84 531.47,527.11 532.20,528.84 532.92,527.13 533.65,528.84 534.38,527.16 535.10,528.84 535.83,527.19 536.55,528.84 537.28,527.21 538.00,528.84 538.73,527.24 539.46,528.84 540.18,527.26 540.91,528.84 541.63,527.28 542.36,528.84 543.08,527.30 543.81,528.84 544.53,527.32 545.26,528.84 545.99,527.34 546.71,528.84 547.44,527.37 548.16,528.84 548.89,527.38 549.61,528.84 550.34,527.40 551.07,528.84 551.79,527.42 552.52,528.84 553.24,527.44 553.97,528.84 554.69,527.46 555.42,528.84 556.15,527.48 556.87,528.84 557.60,527.49 558.32,528.84 559.05,527.51 559.77,528.84 560.50,527.52 561.22,528.84 561.95,527.54 562.68,528.84 563.40,527.56 564.13,528.84 564.85,527.57 565.58,528.84 566.30,527.58 567.03,528.84 567.76,527.60 568.48,528.84 569.21,527.61 569.93,528.84 570.66,527.63 571.38,528.84 572.11,527.64 572.84,528.84 573.56,527.65 574.29,528.84 575.01,527.66 575.74,528.84 576.46,527.68 577.19,528.84 577.92,527.69 578.64,528.84 579.37,527.70 580.09,528.84 580.82,527.71 581.54,528.84 582.27,527.72 582.99,528.84 583.72,527.73 584.45,528.84 585.17,527.75 585.90,528.84 586.62,527.76 587.35,528.84 588.07,527.77 588.80,528.84 589.53,527.78 590.25,528.84 590.98,527.79 591.70,528.84 592.43,527.80 593.15,528.84 593.88,527.81 594.61,528.84 595.33,527.81 596.06,528.84 596.78,527.82 597.51,528.84 598.23,527.83 598.96,528.84 599.68,527.84 600.41,528.84 601.14,527.85 601.86,528.84 602.59,527.86 603.31,528.84 604.04,527.87 604.76,528.84 605.49,527.87 606.22,528.84 606.94,527.88 607.67,528.84 608.39,527.89 609.12,528.84 609.84,527.90 610.57,528.84 611.30,527.91 612.02,528.84 612.75,527.91 613.47,528.84 614.20,527.92 614.92,528.84 615.65,527.93 616.37,528.84 617.10,527.93 617.83,528.84 618.55,527.94 619.28,528.84 620.00,527.95 620.73,528.84 621.45,527.95 622.18,528.84 622.91,527.96 623.63,528.84 624.36,527.97 625.08,528.84 625.81,527.97 626.53,528.84 627.26,527.98 627.99,528.84 628.71,527.99 629.44,528.84 630.16,527.99 630.89,528.84 631.61,528.00 632.34,528.84 633.06,528.00 633.79,528.84 634.52,528.01 635.24,528.84 635.97,528.01 636.69,528.84 637.42,528.02 638.14,528.84 638.87,528.02 639.60,528.84 640.32,528.03 641.05,528.84 641.77,528.03 642.50,528.84 643.22,528.04 643.95,528.84 644.68,528.04 645.40,528.84 646.13,528.05 646.85,528.84 647.58,528.05 648.30,528.84 649.03,528.06 649.75,528.84 650.48,528.06 651.21,528.84 651.93,528.07 652.66,528.84 653.38,528.07 654.11,528.84 654.83,528.08 655.56,528.84 656.29,528.08 657.01,528.84 657.74,528.09 658.46,528.84 659.19,528.09 659.91,528.84 660.64,528.09 661.37,528.84 662.09,528.10 662.82,528.84 663.54,528.10 664.27,528.84 664.99,528.11 665.72,528.84 666.44,528.11 667.17,528.84 667.90,528.11 668.62,528.84 669.35,528.12 670.07,528.84 670.80,528.12 671.52,528.84 672.25,528.12 672.98,528.84 673.70,528.13 674.43,528.84 675.15,528.13 675.88,528.84 676.60,528.13 677.33,528.84 678.06,528.14 678.78,528.84 679.51,528.14 680.23,528.84 680.96,528.14 681.68,528.84 682.41,528.15 683.13,528.84 683.86,528.15 684.59,528.84 685.31,528.15 686.04,528.84 686.76,528.16 687.49,528.84 688.21,528.16 688.94,528.84 689.67,528.16 690.39,528.84 691.12,528.16 691.84,528.84 692.57,528.17 693.29,528.84 694.02,528.17 694.75,528.84 695.47,528.17 696.20,528.84 696.92,528.18 697.65,528.84 698.37,528.18 699.10,528.84 699.83,528.18 700.55,528.84 701.28,528.18 702.00,528.84 702.73,528.19 703.45,528.84 704.18,528.19 704.90,528.84 705.63,528.19 706.36,528.84 707.08,528.19 707.81,528.84 708.53,528.20 709.26,528.84 709.98,528.20 710.71,528.84 711.44,528.20 712.16,528.84 712.89,528.20 713.61,528.84 714.34,528.20 715.06,528.84 715.79,528.21 716.52,528.84 717.24,528.21 717.97,528.84 718.69,528.21 719.42,528.84 720.14,528.21 720.87,528.84 721.59,528.21 722.32,528.84 723.05,528.22 723.77,528.84 724.50,528.22 725.22,528.84 725.95,528.22 726.67,528.84 727.40,528.22 728.13,528.84 728.85,528.22 729.58,528.84 730.30,528.23 731.03,528.84 731.75,528.23 732.48,528.84 733.21,528.23 733.93,528.84 734.66,528.23 735.38,528.84 736.11,528.23 736.83,528.84 737.56,528.23 738.28,528.84 739.01,528.24 739.74,528.84 740.46,528.24 741.19,528.84 741.91,528.24 742.64,528.84 743.36,528.24 744.09,528.84 744.82,528.24 745.54,528.84 746.27,528.24 746.99,528.84 747.72,528.24 748.44,528.84 749.17,528.25 749.90,528.84 750.62,528.25 751.35,528.84 752.07,528.25 752.80,528.84 753.52,528.25 754.25,528.84 754.97,528.25 755.70,528.84 756.43,528.25 757.15,528.84 757.88,528.25 758.60,528.84 759.33,528.25 760.05,528.84 760.78,528.26 761.51,528.84 762.23,528.26 762.96,528.84 763.68,528.26 764.41,528.84 765.13,528.26 765.86,528.84 766.59,528.26 767.31,528.84 768.04,528.26 768.76,528.84 769.49,528.26 770.21,528.84 770.94,528.26 771.66,528.84 772.39,528.26 773.12,528.84 773.84,528.26 774.57,528.84 775.29,528.27 776.02,528.84 776.74,528.27 777.47,528.84 778.20,528.27 778.92,528.84 779.65,528.27 780.37,528.84 781.10,528.27 781.82,528.84 782.55,528.27 783.28,528.84 784.00,528.27 784.73,528.84 785.45,528.27 786.18,528.84 786.90,528.27 787.63,528.84 788.35,528.27 789.08,528.84 789.81,528.27 790.53,528.84 791.26,528.27 791.98,528.84 792.71,528.27 793.43,528.84 794.16,528.27 794.89,528.84 795.61,528.28 796.34,528.84 797.06,528.28 797.79,528.84 798.51,528.28 799.24,528.84 799.97,528.28 800.69,528.84 801.42,528.28 802.14,528.84 802.87,528.28 803.59,528.84 804.32,528.28 805.05,528.84 805.77,528.28 806.50,528.84 807.22,528.28 807.95,528.84 808.67,528.28 809.40,528.84 810.12,528.28 810.85,528.84 811.58,528.28 812.30,528.84 813.03,528.28 813.75,528.84 814.48,528.28 815.20,528.84 815.93,528.28 816.66,528.84 817.38,528.28 818.11,528.84 818.83,528.28 819.56,528.84 820.28,528.28 821.01,528.84 821.74,528.28 822.46,528.84 823.19,528.28 823.91,528.84 824.64,528.28 825.36,528.84 826.09,528.28 826.81,528.84 827.54,528.28 828.27,528.84 828.99,528.28 829.72,528.84" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">One FFT over the whole record</text>
+<text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">frequency (Hz)</text>
+<text x="52.91" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 52.91 288.42)">magnitude</text>
+</svg></figure></div>
 <div class="example"><pre class="hl"><code><span class="f">figure</span>()
 <span class="f">spectrogram</span>(x, <span class="n">256</span>, <span class="n">32</span>, Fs)
 <span class="f">title</span>(<span class="s">"Short-time Fourier transform of the same signal"</span>)
@@ -138,7 +255,7 @@ f = (<span class="n">0</span> <span class="k">to</span> <span class="f">length</
 <p>A tone that switches from 300 Hz to 900 Hz halfway through produces one FFT with two smeared peaks and no timing information at all; the STFT of the identical signal shows the switch, and exactly when it happens.</p>
 <h2 id="s26">In Qu</h2>
 <p>Build a toy vowel: three sustained tones standing in for three formants, sounding for 200 milliseconds inside half a second of noisy near-silence. First find <em>when</em> it happens using short-time energy, then read off <em>what</em> frequencies it carries from the STFT frame at that moment.</p>
-<div class="example"><pre class="hl"><code><span class="f">seed</span>(<span class="n">3</span>)
+<div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">3</span>)
 Fs = <span class="n">8000</span>
 N = <span class="n">4000</span>
 n = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
@@ -169,7 +286,9 @@ peaks = <span class="f">find_peaks</span>(col, <span class="a">min_height</span>
 <span class="f">print</span>(<span class="s">"formant bins: {peaks}"</span>)
 <span class="f">print</span>(<span class="s">"formant frequencies (Hz): {f[peaks]}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>voiced frame: 27 at t = 0.216 s
+formant bins: [22, 38, 83]
+formant frequencies (Hz): [687.5, 1187.5, 2593.75]</pre></div></div>
 <pre><code>voiced frame: 27 at t = 0.216 s
 formant bins: [22, 38, 83]
 formant frequencies (Hz): [687.5, 1187.5, 2593.75]
@@ -177,12 +296,12 @@ formant frequencies (Hz): [687.5, 1187.5, 2593.75]
 <p><code>ste</code> slides a 256-sample window across <code>x</code> and reports the energy in each one; the frame with the most energy lands at t = 0.216 s, comfortably inside the true 0.15-to-0.35 s voiced region, found without ever telling the code where that region was. That frame's STFT column, run through <code>find_peaks</code>, recovers three peaks at 687.5, 1187.5, and 2593.75 Hz against true formants of 700, 1200, and 2600 Hz — every one within 13 Hz. That gap is not measurement noise; it is the FFT's frequency grid. At <code>nfft = 256</code> and 8000 Hz, each bin covers <code>8000/256 = 31.25</code> Hz, so no reading can land closer than half a bin, 15.6 Hz, to the truth.</p>
 <p><code>ste</code> found the voiced region to within one 64-sample hop — plenty of precision for reading formants, not enough to pin an onset. The Teager-Kaiser energy operator tracks energy sample by sample instead of window by window, with no averaging to smear a sharp transition:</p>
 <p>\[ \psi[x[n]] = x[n]^2 - x[n-1]\,x[n+1] \]</p>
-<div class="example"><pre class="hl"><code>psi = <span class="f">tkeo</span>(x)
+<div class="example hasout"><pre class="hl"><code>psi = <span class="f">tkeo</span>(x)
 thresh = <span class="f">max</span>(psi) * <span class="n">0.1</span>
 onset_sample = <span class="f">find</span>(psi &gt; thresh)[<span class="n">0</span>]
 <span class="f">print</span>(<span class="s">"tkeo onset: sample {onset_sample}, t = {onset_sample / Fs:.4f} s (true onset: 0.1500 s)"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>tkeo onset: sample 1200, t = 0.1500 s (true onset: 0.1500 s)</pre></div></div>
 <pre><code>tkeo onset: sample 1200, t = 0.1500 s (true onset: 0.1500 s)
 </code></pre>
 <p>That lands on the true onset exactly, because this synthetic vowel switches on like a light switch; a real recording's onset is gradual and <code>tkeo</code> would show a ramp rather than a step, but the mechanism is the one a real onset detector uses: track something nonlinear in the energy, threshold it, take the first crossing. Qu has no dedicated formant tracker, no LPC, and no phoneme classifier — searching the signal-processing chapter for anything speech-specific turns up exactly <code>stft</code> and <code>find_peaks</code>, used above. That absence is not a hole so much as a fact worth stating: this <em>is</em> how a formant tracker starts. It is also, essentially, what Homer Dudley's vocoder did at Bell Labs in 1939, analysing a voice into a handful of resonance bands and re-synthesising speech from that description, decades before anyone had a Fourier transform fast enough to do it digitally.</p>
@@ -191,10 +310,16 @@ onset_sample = <span class="f">find</span>(psi &gt; thresh)[<span class="n">0</s
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="dsp-16-image-video-processing.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Image &amp; Video Processing</span></a><a class="next" href="dsp-18-array-spatial-processing.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Array &amp; Spatial Processing</span></a></nav>
 </main>
 </div>
-<footer><div class="wrap">
-  <div>Qu 0.4.32 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
-  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
-<script src="../assets/site.js"></script>
+<script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
 </html>

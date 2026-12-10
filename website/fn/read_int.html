@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>read_int(f, [bytes=4], [signed=true], [endian="little"])</code></pre>
 <p class="fnnote">Input: f, bytes, signed, endian &middot; Output: result</p>
 <h2>What it is</h2>
-<p>The width-as-a-value counterpart of the fixed-width family above: reads <code>bytes</code> (a number, <code>1</code>/<code>2</code>/<code>4</code>/<code>8</code> only) from <code>f</code> (file handle, opened readable) and decodes them as an integer, with <code>signed</code> (boolean) and <code>endian</code> (string) chosen at runtime rather than by which function you called. Reach for it when a format declares its field width in a header instead of in its spec.</p>
+<p>The width-as-a-value counterpart of the fixed-width family above: reads <code>bytes</code> (a number, <code>1</code>/<code>2</code>/<code>4</code>/<code>8</code> only) from <code>f</code> (any readable byte source) and decodes them as an integer, with <code>signed</code> (boolean) and <code>endian</code> (string) chosen at runtime rather than by which function you called. Reach for it when a format declares its field width in a header instead of in its spec.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -81,7 +81,7 @@
 <div class="ioitem"><code>signed</code> <span class="iotype">number, boolean, or string, optional (default <code>true</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>endian</code> <span class="iotype">number, boolean, or string, optional (default <code>"little"</code>)</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
-</td><td>Returns a number, or <code>Nothing</code> if fewer than <code>bytes</code> bytes remain. Every number here is an <code>f64</code>, so an 8-byte value above <code>2^53</code> comes back rounded — the same ceiling <code>read_int64</code> documents.</td></tr>
+</td><td>Returns a number, or <code>Nothing</code> if fewer than <code>bytes</code> bytes remain. Every number here is an <code>f64</code>, so an 8-byte value above <code>2^53</code> comes back rounded — the same ceiling <code>read_int64</code> documents. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>

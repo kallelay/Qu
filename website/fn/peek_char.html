@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>peek_char — Qu function reference</title>
-<meta name="description" content="peek_char(f) in the Qu programming language. Looks at the next character of f (file handle, opened readable) without consuming it.">
+<meta name="description" content="peek_char(f) in the Qu programming language. Looks at the next character of f (any readable byte source) without consuming it.">
 <link rel="canonical" href="https://qu.kallelay.com/fn/peek_char.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="peek_char — Qu function reference">
-<meta property="og:description" content="peek_char(f) in the Qu programming language. Looks at the next character of f (file handle, opened readable) without consuming it.">
+<meta property="og:description" content="peek_char(f) in the Qu programming language. Looks at the next character of f (any readable byte source) without consuming it.">
 <meta property="og:url" content="https://qu.kallelay.com/fn/peek_char.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="peek_char — Qu function reference">
-<meta name="twitter:description" content="peek_char(f) in the Qu programming language. Looks at the next character of f (file handle, opened readable) without consuming it.">
+<meta name="twitter:description" content="peek_char(f) in the Qu programming language. Looks at the next character of f (any readable byte source) without consuming it.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"peek_char","item":"https://qu.kallelay.com/fn/peek_char.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"peek_char","description":"peek_char(f) in the Qu programming language. Looks at the next character of f (file handle, opened readable) without consuming it.","url":"https://qu.kallelay.com/fn/peek_char.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"peek_char","description":"peek_char(f) in the Qu programming language. Looks at the next character of f (any readable byte source) without consuming it.","url":"https://qu.kallelay.com/fn/peek_char.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,14 +71,14 @@
 <pre class="fnsig">result = <code>peek_char(f)</code></pre>
 <p class="fnnote">Input: f &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Looks at the next character of <code>f</code> (file handle, opened readable) without consuming it.</p>
+<p>Looks at the next character of <code>f</code> (any readable byte source) without consuming it.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = peek_char(f)</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">string</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">string</span></div>
-</td><td>Returns exactly what <code>read_char(f)</code> would return (a one-character string, or <code>Nothing</code> at EOF), cursor restored.</td></tr>
+</td><td>Returns exactly what <code>read_char(f)</code> would return (a one-character string, or <code>Nothing</code> at EOF), cursor restored. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -100,9 +100,6 @@ rest        = <span class="f">read_all</span>(g)          <span class="c"># "orl
 <span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
-<h2>How it works</h2>
-<p><code>peek_line</code>/<code>peek_char</code>/<code>peek_byte</code> (§ file I/O extensions, wrappers around <code>read_line</code>/<code>read_char</code>/<code>read_byte</code>; see <code>fs_ops::call</code>'s own doc comment for the full design (why three distinct names rather than one generic <code>peek()</code>, and why this is implemented via a real <code>seek</code> round-trip rather than a buffered "un-read").</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

@@ -80,10 +80,27 @@
 <div class="ioitem"><code>spec</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>spec</code> is a comma- or space-separated field list of <code>u8 i8 u16 i16 u32 i32 u64 i64 f32 f64</code> (a count prefix repeats a field: <code>"4u8"</code>).</span></div>
 <div class="ioitem"><code>endian</code> <span class="iotype">optional (default <code>"little"</code>)</span><span class="iodesc"><code>endian="big"</code> (or <code>"network"</code>) gives the wire order.</span></div>
 </td><td><div class="ioitem"><code>endian="big"</code> <span class="iotype">&mdash;</span><span class="iodesc">or <code>"network"</code></span></div>
-</td><td>Returns a byte buffer, a <code>Vec</code> of integers in <code>0..=255</code>. <code>endian="big"</code> (or <code>"network"</code>) gives the wire order; the default is little-endian. The number of values must equal the number of fields, and a value that does not fit its field is an error rather than being truncated. <code>pack([1, -2, 300], "i16,i16,i16")</code> is <code>[1, 0, 254, 255, 44, 1]</code>.</td></tr>
+</td><td>Returns a byte buffer, a <code>Vec</code> of integers in <code>0..=255</code>. <code>endian="big"</code> (or <code>"network"</code>) gives the wire order; the default is little-endian. The number of values must equal the number of fields, and a value that does not fit its field is an error rather than being truncated. <code>pack([1, -2, 300], "i16,i16,i16")</code> is <code>[1, 0, 254, 255, 44, 1]</code>. It also takes a named layout (see <code>unpack</code>): <code>pack({f = 50, re = 1.5}, "{f: f32, re: f32}")</code> for one record, and a table or a list of records for <code>"21{...}"</code>. <em>Named layouts since v0.4.32.</em></td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/collections-strings.html">Collections & strings</a> chapter is where one belongs.</p>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+tx = ends[<span class="n">0</span>]
+rx = ends[<span class="n">1</span>]
+body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
+frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)], <span class="s">"u32"</span>)]
+
+<span class="k">function</span> <span class="f">frame_ok</span>(f)
+    sent = <span class="f">unpack</span>(f, <span class="s">"u32"</span>, <span class="a">at</span>=<span class="n">5</span>)
+    <span class="k">return</span> <span class="f">crc32</span>(f[<span class="n">0</span>:<span class="n">4</span>]) == sent[<span class="n">0</span>]
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">write</span>(tx, frame)
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># false: one bit was flipped</span>
+<span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

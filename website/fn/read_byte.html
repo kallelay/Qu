@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>read_byte — Qu function reference</title>
-<meta name="description" content="read_byte(f) in the Qu programming language. Reads one raw byte from f (file handle, opened readable).">
+<meta name="description" content="read_byte(f) in the Qu programming language. Reads one raw byte from f (any readable byte source).">
 <link rel="canonical" href="https://qu.kallelay.com/fn/read_byte.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="read_byte — Qu function reference">
-<meta property="og:description" content="read_byte(f) in the Qu programming language. Reads one raw byte from f (file handle, opened readable).">
+<meta property="og:description" content="read_byte(f) in the Qu programming language. Reads one raw byte from f (any readable byte source).">
 <meta property="og:url" content="https://qu.kallelay.com/fn/read_byte.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="read_byte — Qu function reference">
-<meta name="twitter:description" content="read_byte(f) in the Qu programming language. Reads one raw byte from f (file handle, opened readable).">
+<meta name="twitter:description" content="read_byte(f) in the Qu programming language. Reads one raw byte from f (any readable byte source).">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"read_byte","item":"https://qu.kallelay.com/fn/read_byte.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_byte","description":"read_byte(f) in the Qu programming language. Reads one raw byte from f (file handle, opened readable).","url":"https://qu.kallelay.com/fn/read_byte.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_byte","description":"read_byte(f) in the Qu programming language. Reads one raw byte from f (any readable byte source).","url":"https://qu.kallelay.com/fn/read_byte.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,17 +71,27 @@
 <pre class="fnsig">result = <code>read_byte(f)</code></pre>
 <p class="fnnote">Input: f &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Reads one raw byte from <code>f</code> (file handle, opened readable).</p>
+<p>Reads one raw byte from <code>f</code> (any readable byte source).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = read_byte(f)</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">number</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
-</td><td>Returns a number in <code>0..=255</code>, or <code>Nothing</code> at EOF.</td></tr>
+</td><td>Returns a number in <code>0..=255</code>, or <code>Nothing</code> at EOF. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>frame = <span class="f">pack</span>([<span class="n">170</span>, <span class="n">1</span>, <span class="n">50.0</span>], <span class="s">"u8,u8,f32"</span>)
+s = <span class="f">byte_stream</span>(frame)
+head = <span class="f">read_byte</span>(s)
+kind = <span class="f">read_byte</span>(s)
+freq = <span class="f">read_float</span>(s)
+<span class="f">print</span>(<span class="s">"{head} {kind} {freq}"</span>)     <span class="c"># 170 1 50</span>
+<span class="f">print</span>(<span class="f">read_float</span>(s))              <span class="c"># none</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>170 1 50
+none</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"greeting.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_char</span>(f, <span class="s">"Hello,World"</span>)
 <span class="f">close</span>(f)
@@ -100,9 +110,6 @@ rest        = <span class="f">read_all</span>(g)          <span class="c"># "orl
 <span class="c"># Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>Hello peeked=e next_byte=44 before_comma="" w_byte=87 rest=orld</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
-<h2>How it works</h2>
-<p><code>read_byte(f)</code> — one raw byte, 0-255, or <code>Nothing</code> at EOF.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

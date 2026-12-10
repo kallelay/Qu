@@ -3,26 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Guide — Qu</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--qu:head-->
+<title>Agent Guide — Qu documentation</title>
+<meta name="description" content="Qu is the language for tooling in this repository — parsing a file, summarising a CSV, checking an assumption, doing arithmetic you would otherwise do in…">
+<link rel="canonical" href="https://qu.kallelay.com/docs/agent-guide.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Agent Guide — Qu documentation">
+<meta property="og:description" content="Qu is the language for tooling in this repository — parsing a file, summarising a CSV, checking an assumption, doing arithmetic you would otherwise do in…">
+<meta property="og:url" content="https://qu.kallelay.com/docs/agent-guide.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agent Guide — Qu documentation">
+<meta name="twitter:description" content="Qu is the language for tooling in this repository — parsing a file, summarising a CSV, checking an assumption, doing arithmetic you would otherwise do in…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Agent Guide","item":"https://qu.kallelay.com/docs/agent-guide.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent Guide","description":"Qu is the language for tooling in this repository — parsing a file, summarising a CSV, checking an assumption, doing arithmetic you would otherwise do in…","url":"https://qu.kallelay.com/docs/agent-guide.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<div class="topbar"><div class="wrap">
-  <a class="brand" href="../index.html">Q<span>u</span></a>
-  <nav class="topnav">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
     <a href="../learn.html">Learn</a>
-    <a href="../docs.html">Docs</a>
-    <a href="../refs.html">Refs</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
     <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">For AI agents</a>
-    <a href="../download.html">Download</a>
+    <a href="../agents.html">AI agents</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
-</div></div>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
 
 <div class="doclayout">
 <nav class="side">
@@ -131,37 +169,45 @@
 <hr>
 <h2 id="s70">Quick arithmetic</h2>
 <p>The commonest thing anyone opens Python for, and the least defensible.</p>
-<div class="example"><pre class="hl"><code>bytes_moved = <span class="n">1500000</span> * <span class="n">51</span> * <span class="n">8</span>
+<div class="example hasout"><pre class="hl"><code>bytes_moved = <span class="n">1500000</span> * <span class="n">51</span> * <span class="n">8</span>
 gb = bytes_moved / <span class="n">1e9</span>
 <span class="f">print</span>(<span class="s">"moved {gb} GB"</span>)                       <span class="c"># moved 0.612 GB</span>
 
 secs = <span class="n">0.0269</span>
 <span class="f">print</span>(<span class="s">"effective {bytes_moved / secs / 1e9} GB/s"</span>)   <span class="c"># 22.750929 GB/s</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>moved 0.612 GB
+effective 22.750929 GB/s</pre></div></div>
 <p><code>{...}</code> inside a string interpolates an expression, so there is no <code>format</code>/f-string ceremony for the common case. Put a script in a scratch file and <code>qu run scratch.qu</code>.</p>
 <hr>
 <h2 id="s105">Reading files</h2>
 <p>Whole file as text:</p>
-<div class="example"><pre class="hl"><code>path = <span class="f">tmp_file</span>()                 <span class="c"># a scratch file, so this runs as written</span>
+<div class="example hasout"><pre class="hl"><code>path = <span class="f">tmp_file</span>()                 <span class="c"># a scratch file, so this runs as written</span>
 <span class="f">write_text</span>(path, <span class="s">"name,score\na,1\nb,4\nc,9\n"</span>)
 txt = <span class="f">read_all_text</span>(path)
 <span class="f">print</span>(<span class="s">"chars: {len(txt)}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>chars: 23</pre></div></div>
 <p>Line by line — <code>lines()</code> splits, <code>trim()</code> first so a trailing newline does not hand you an empty last line:</p>
-<div class="example"><pre class="hl"><code><span class="k">for</span> line <span class="k">in</span> <span class="f">lines</span>(<span class="f">trim</span>(txt))
+<div class="example hasout"><pre class="hl"><code><span class="k">for</span> line <span class="k">in</span> <span class="f">lines</span>(<span class="f">trim</span>(txt))
     parts = <span class="f">split</span>(line, <span class="s">","</span>)
     <span class="f">print</span>(<span class="s">"  {parts[0]} -&gt; {parts[1]}"</span>)
 <span class="k">end</span> <span class="k">for</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>  name -&gt; score
+  a -&gt; 1
+  b -&gt; 4
+  c -&gt; 9</pre></div></div>
 <p>A CSV goes straight to a table, with headers:</p>
-<div class="example"><pre class="hl"><code>t = <span class="f">read_csv</span>(path, <span class="a">headers</span> = <span class="k">true</span>)
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">read_csv</span>(path, <span class="a">headers</span> = <span class="k">true</span>)
 <span class="f">print</span>(<span class="s">"rows: {nrow(t)}"</span>)
 <span class="f">print</span>(<span class="f">head</span>(t, <span class="n">2</span>))
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>rows: 3
+name  score
+----  -----
+a         1
+b         4</pre></div></div>
 <pre><code>name  score
 ----  -----
 a         1
@@ -171,32 +217,37 @@ b         4
 <p>Also there: <code>read_csv</code>, <code>write_csv</code>, <code>parse_csv</code>, <code>parse_json</code>, <code>parse_xml</code>, <code>read_all</code>, <code>file_exists</code>, <code>file_size</code>, <code>list_files</code>, <code>glob</code>, <code>load</code>, <code>save</code>. For binary, the typed readers — <code>read_int16</code>, <code>read_uint32</code>, <code>read_double</code>, <code>read_structs</code> — are a complete toolkit; see the worked example below.</p>
 <hr>
 <h2 id="s138">Text</h2>
-<div class="example"><pre class="hl"><code>s = <span class="s">"  Measurement Lane  "</span>
+<div class="example hasout"><pre class="hl"><code>s = <span class="s">"  Measurement Lane  "</span>
 <span class="f">print</span>(<span class="s">"[{trim(s)}]"</span>)              <span class="c"># [Measurement Lane]</span>
 <span class="f">print</span>(<span class="f">upper</span>(<span class="f">trim</span>(s)))             <span class="c"># MEASUREMENT LANE</span>
 <span class="f">print</span>(<span class="f">contains</span>(s, <span class="s">"Lane"</span>))        <span class="c"># true</span>
 <span class="f">print</span>(<span class="f">replace</span>(s, <span class="s">"Lane"</span>, <span class="s">"Window"</span>))
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[Measurement Lane]
+MEASUREMENT LANE
+true
+  Measurement Window  </pre></div></div>
 <p>Regex — <strong>the string comes first, the pattern second</strong>:</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"abc123"</span>, <span class="s">"[0-9]+"</span>))     <span class="c"># true</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"abc123"</span>, <span class="s">"[0-9]+"</span>))     <span class="c"># true</span>
 <span class="f">print</span>(<span class="f">regex_count</span>(<span class="s">"a1b22c333"</span>, <span class="s">"[0-9]+"</span>))  <span class="c"># 3</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>true
+3</pre></div></div>
 <p>Also <code>regex_find</code>, <code>regex_find_all</code>, <code>regex_groups</code>, <code>regex_replace</code>, <code>regex_split</code>, plus <code>starts_with</code>, <code>ends_with</code>, <code>index_of</code>, <code>substr</code>, <code>pad_left</code>, <code>split</code>, <code>chars</code>.</p>
 <hr>
 <h2 id="s162">Collections</h2>
 <p>A <code>(...)</code> literal is a <strong>list</strong> and a <code>[...]</code> literal is a <strong>vector</strong>. The list is the general container; the vector is numeric and is what maths operates on. Build a list by appending:</p>
-<div class="example"><pre class="hl"><code>acc = ()
+<div class="example hasout"><pre class="hl"><code>acc = ()
 <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> <span class="n">6</span>
     acc = <span class="f">append</span>(acc, i * i)
 <span class="k">end</span> <span class="k">for</span>
 <span class="f">print</span>(acc)          <span class="c"># (1, 4, 9, 16, 25, 36)</span>
 <span class="f">print</span>(<span class="f">len</span>(acc))     <span class="c"># 6</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>(1, 4, 9, 16, 25, 36)
+6</pre></div></div>
 <p><code>filter</code> and <code>fold</code> take the name of a function you defined, <strong>as a string</strong>:</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">is_even</span>(n)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">is_even</span>(n)
     <span class="k">return</span> n <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
 <span class="k">end</span> <span class="k">function</span>
 
@@ -207,7 +258,8 @@ b         4
 <span class="f">print</span>(<span class="f">filter</span>(acc, <span class="s">"is_even"</span>))     <span class="c"># (4, 16, 36)</span>
 <span class="f">print</span>(<span class="f">fold</span>(acc, <span class="s">"add2"</span>, <span class="n">0</span>))       <span class="c"># 91</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>(4, 16, 36)
+91</pre></div></div>
 <p>Also <code>map</code>, <code>reduce</code>, <code>sort</code>, <code>sort_by</code>, <code>unique</code>, <code>first</code>, <code>last</code>, <code>take</code>, <code>drop</code>, <code>zip</code>, <code>group_by_agg</code>, <code>dict</code>, <code>keys</code>, <code>values</code>, <code>items</code>, <code>table</code>.</p>
 <hr>
 <h2 id="s193">Timing</h2>
@@ -220,9 +272,9 @@ dt = <span class="f">toc</span>()          <span class="c"># a number, in second
 <hr>
 <h2 id="s219">Finding your way without leaving Qu</h2>
 <p>You do not have to grep the source or the book to find a function:</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">apropos</span>(<span class="s">"csv"</span>))
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">apropos</span>(<span class="s">"csv"</span>))
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>("csv2json", "csv2xml", "csvify", "json2csv", "parse_csv", "read_csv", "write_csv", "xml2csv")</pre></div></div>
 <pre><code>("csv2json", "csv2xml", "csvify", "json2csv", "parse_csv", "read_csv",
  "write_csv", "xml2csv")
 </code></pre>
@@ -237,14 +289,18 @@ dt = <span class="f">toc</span>()          <span class="c"># a number, in second
 </code></pre>
 </div>
 <p><strong></strong><code>help(name)</code> states the signature and what the builtin does<strong> (since the builtin reference was generated from the book; before that it did not, and this section said so):</strong></p>
-<div class="example"><pre class="hl"><code><span class="f">help</span>(<span class="s">"read_csv"</span>)
+<div class="example hasout"><pre class="hl"><code><span class="f">help</span>(<span class="s">"read_csv"</span>)
 <span class="c">#   read_csv(path, [headers=true], [sep=","], [decimal="."])</span>
 <span class="c">#   Reads a CSV file into a `Table`.</span>
 <span class="c">#   related: read, re</span>
 <span class="c">#   full reference: https://kallelay.github.io/Qu/fn/read_csv.html</span>
 <span class="c">#   worked examples: https://github.com/kallelay/Qu/tree/main/catalog -- search it for `read_csv(`.</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>  read_csv(path, [headers=true], [sep=","], [decimal="."])
+  Reads a CSV file into a `Table`.
+  related: read, re
+  full reference: https://kallelay.github.io/Qu/fn/read_csv.html
+  worked examples: https://github.com/kallelay/Qu/tree/main/catalog -- search it for `read_csv(`.</pre></div></div>
 <p>The two last lines are links, not repo paths, so they work from an installed <code>qu</code> too. A builtin the book does not document yet still prints only "<code>name</code> is a Qu builtin." -- for those, a real call in <code>catalog/</code> is the honest route.</p>
 <p>This entry is here twice over. The error message first suggested <code>available("tic")</code> — a <strong>serial port</strong> builtin, so following it produced a second, stranger error. That was fixed to <code>help(...)</code>, still promising "for what it takes" — which <code>help</code> does not do for any of the six builtins I checked. A quieter false promise, but the same one. The message now claims only what <code>help</code> returns.</p>
 <p><strong>A well-written wrong answer is harder to catch than a badly-written one.</strong> That message names the failure, the consequence and a remedy; it reads beautifully; it was reviewed and praised. Nobody ran the remedy.</p>
@@ -261,25 +317,28 @@ dt = <span class="f">toc</span>()          <span class="c"># a number, in second
 <p><strong>The dangerous failure is not the one that returns nothing — it is the one that returns something believable.</strong> Read that twice before writing a smoke test.</p>
 <h3>A variable named <code>where</code> cannot be subscripted</h3>
 <p><code>where</code> is a builtin, and assigning to it is accepted. The variable is <strong>fine</strong> — it is the <em>indexing</em> that breaks, because <code>where[...]</code> reads as the masking builtin rather than as an index into your value:</p>
-<div class="example"><pre class="hl"><code>where = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>]
+<div class="example hasout"><pre class="hl"><code>where = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>]
 <span class="f">print</span>(<span class="f">len</span>(where))        <span class="c"># 3       &lt;- the list is intact</span>
 <span class="f">print</span>(where[<span class="n">0</span>])          <span class="c"># []      &lt;- no error, no warning</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>3
+[]</pre></div></div>
 <p>That <code>len</code> is correct is the cruel part: everything you check to reassure yourself looks right, and only the subscript lies. <strong>If a variable reads back empty but its length is correct, check the name against the builtins.</strong></p>
 <p><code>where</code> is the only name I found that does this. <code>filter</code>, <code>find</code> and <code>at</code> are builtins too and are <strong>not</strong> affected — <code>filter = [10, 20, 30]</code> then <code>filter[0]</code> gives <code>10</code>. They are named here only so nobody renames a working variable on a rumour.</p>
 <h3>A reversed regex can return <code>true</code></h3>
 <p><code>regex_match(s, pattern)</code> — string first. Reversed, it does not reliably return <code>false</code>; it returns <code>true</code> whenever the pattern text occurs literally in the string, which includes the case where you test it against itself:</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"[0-9]+"</span>, <span class="s">"abc123"</span>))    <span class="c"># false</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"[0-9]+"</span>, <span class="s">"abc123"</span>))    <span class="c"># false</span>
 <span class="f">print</span>(<span class="f">regex_match</span>(<span class="s">"[0-9]+"</span>, <span class="s">"[0-9]+"</span>))    <span class="c"># true   &lt;- a smoke test passes</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>false
+true</pre></div></div>
 <p>So the tell is a count or result that looks plausible, not a zero.</p>
 <h3>A nested list literal is not a matrix</h3>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">shape</span>([[<span class="n">1</span>, <span class="n">2</span>], [<span class="n">3</span>, <span class="n">4</span>]]))            <span class="c"># [4, 1]   -- a column vector</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">shape</span>([[<span class="n">1</span>, <span class="n">2</span>], [<span class="n">3</span>, <span class="n">4</span>]]))            <span class="c"># [4, 1]   -- a column vector</span>
 <span class="f">print</span>(<span class="f">shape</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)))  <span class="c"># [2, 2]</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[4, 1]
+[2, 2]</pre></div></div>
 <p>No error. Every reduction over it then answers about four numbers rather than two rows, and <code>axis=</code> looks ignored.</p>
 <p>And <code>as matrix</code> fills <strong>column-major</strong>: <code>[1,2,3,4] as matrix(2,2)</code> is <code>[1, 3; 2, 4]</code>, not <code>[1, 2; 3, 4]</code>.</p>
 <h3>Lists are not vectors</h3>
@@ -313,10 +372,10 @@ dt = <span class="f">toc</span>()          <span class="c"># a number, in second
 <p>Hoist definitions to the top of a probe script. This bites specifically when you add a helper while debugging and append it at the bottom.</p>
 <h3>A bare <code>{</code> in a string interpolates — sometimes silently</h3>
 <p><code>{...}</code> inside a string is an expression to evaluate. If the name inside happens to exist, there is <strong>no error at all</strong> and your prose changes under you:</p>
-<div class="example"><pre class="hl"><code>set = <span class="n">42</span>
+<div class="example hasout"><pre class="hl"><code>set = <span class="n">42</span>
 <span class="f">print</span>(<span class="s">"the {set} of values"</span>)     <span class="c"># the 42 of values</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>the 42 of values</pre></div></div>
 <p>That is the form that bites, because the words most likely to appear in a sentence — <code>set</code>, <code>value</code>, <code>n</code>, <code>x</code> — are also the names most likely to be live variables.</p>
 <p>If the name does <em>not</em> exist you get a <strong>runtime</strong> error, not a parse error:</p>
 <div class="example norun"><pre class="hl"><code><span class="f">print</span>(<span class="s">"literal {braces} here"</span>)
@@ -344,46 +403,271 @@ imported a second time
 <p><strong>One thing this is NOT</strong>: importing the SAME file a second time does not re-run it — Qu tracks already-imported paths and skips the repeat, which is exactly what <code>imported a second time</code> above proves (no second <code>lib_with_toplevel.qu ran its own top level</code> line). The cost is paid once, on first import, not on every one.</p>
 <h3>A filled shape defaults to 18% opacity</h3>
 <p><code>polygon(xs, ys, fill = "...")</code>, and any other shape drawn with <code>fill=</code>, renders at <code>alpha = 0.18</code> unless you say otherwise. Tuned for stacking several translucent fills (<code>area()</code>-style) so each stays visible under the others — but it applies just the same to a single shape, and to anyone drawing SOLID fills, which is exactly what a filled map region or a triangle-mesh renderer needs:</p>
-<div class="example"><pre class="hl"><code>tmp_svg = <span class="f">tmp_file</span>() + <span class="s">".svg"</span>
+<div class="example hasout"><pre class="hl"><code>tmp_svg = <span class="f">tmp_file</span>() + <span class="s">".svg"</span>
 <span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#ff0000"</span>)
 <span class="f">savefig</span>(tmp_svg)
 <span class="f">print</span>(<span class="f">contains</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"opacity=\"0.18\""</span>))   <span class="c"># true</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
+  note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)
+  note: fonts render using whatever is installed on the viewer's machine (none are embedded) -- pass embed_fonts=true (fontfamily preset only) or export .tikz for guaranteed appearance
+true</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="528.84" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="534.51" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="483.05" x2="866.00" y2="483.05" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="483.05" x2="104.06" y2="483.05" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="488.72" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.1</text>
+<line x1="104.06" y1="437.25" x2="866.00" y2="437.25" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="437.25" x2="104.06" y2="437.25" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="442.92" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="104.06" y1="391.46" x2="866.00" y2="391.46" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="391.46" x2="104.06" y2="391.46" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="397.13" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.3</text>
+<line x1="104.06" y1="345.67" x2="866.00" y2="345.67" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="345.67" x2="104.06" y2="345.67" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="351.34" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="104.06" y1="299.87" x2="866.00" y2="299.87" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="299.87" x2="104.06" y2="299.87" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="305.54" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="104.06" y1="254.08" x2="866.00" y2="254.08" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="254.08" x2="104.06" y2="254.08" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="259.75" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="104.06" y1="208.28" x2="866.00" y2="208.28" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="208.28" x2="104.06" y2="208.28" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="213.95" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.7</text>
+<line x1="104.06" y1="162.49" x2="866.00" y2="162.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="162.49" x2="104.06" y2="162.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="168.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="104.06" y1="116.69" x2="866.00" y2="116.69" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="116.69" x2="104.06" y2="116.69" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="122.36" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.9</text>
+<line x1="104.06" y1="70.90" x2="866.00" y2="70.90" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="70.90" x2="104.06" y2="70.90" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="76.57" font-size="16.2" text-anchor="end" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="176.63" y1="48.00" x2="176.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="176.63" y1="528.84" x2="176.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="176.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="249.19" y1="48.00" x2="249.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="249.19" y1="528.84" x2="249.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="249.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="321.76" y1="48.00" x2="321.76" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="321.76" y1="528.84" x2="321.76" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="321.76" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="394.32" y1="48.00" x2="394.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="394.32" y1="528.84" x2="394.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="394.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="466.89" y1="48.00" x2="466.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="466.89" y1="528.84" x2="466.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="466.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="539.46" y1="48.00" x2="539.46" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="539.46" y1="528.84" x2="539.46" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="539.46" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="612.02" y1="48.00" x2="612.02" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="612.02" y1="528.84" x2="612.02" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="612.02" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="684.59" y1="48.00" x2="684.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="684.59" y1="528.84" x2="684.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="684.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="757.15" y1="48.00" x2="757.15" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="757.15" y1="528.84" x2="757.15" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="757.15" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polygon points="104.06,528.84 829.72,528.84 829.72,70.90" fill="#ff0000" stroke="none" stroke-width="1.40" opacity="0.18"/>
+</g>
+</svg></figure></div>
 <p>No error, no warning — the SVG just has a faint fill, or, if several such shapes overlap, the ones meant to occlude each other show straight through instead. Pass <code>alpha = 1.0</code> explicitly for a solid fill.</p>
 <h3><code>figure_size(...)</code> sets the canvas, it does not clear it</h3>
 <p>Only the bare <code>figure()</code> (no arguments) starts a blank canvas. Sizing an existing one leaves whatever was already drawn in place — shapes drawn before it keep accumulating:</p>
 <p>tmp_svg = tmp_file() + ".svg"</p>
-<div class="example"><pre class="hl"><code><span class="f">figure</span>()
+<div class="example hasout"><pre class="hl"><code><span class="f">figure</span>()
 <span class="f">polygon</span>([<span class="n">0.0</span>, <span class="n">1.0</span>, <span class="n">1.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#00ff00"</span>, <span class="a">alpha</span> = <span class="n">1.0</span>)
 <span class="f">figure_size</span>(<span class="n">200</span>, <span class="n">150</span>, <span class="a">unit</span> = <span class="s">"mm"</span>)
 <span class="f">polygon</span>([<span class="n">2.0</span>, <span class="n">3.0</span>, <span class="n">3.0</span>], [<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">1.0</span>], <span class="a">fill</span> = <span class="s">"#0000ff"</span>, <span class="a">alpha</span> = <span class="n">1.0</span>)
 <span class="f">savefig</span>(tmp_svg)
 <span class="f">print</span>(<span class="f">regex_count</span>(<span class="f">read_all_text</span>(tmp_svg), <span class="s">"&lt;polygon"</span>))   <span class="c"># 2, not 1</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>· savefig &lt;tmp&gt;.svg
+  note: fonts render using whatever is installed on the viewer's machine (none are embedded) -- pass embed_fonts=true (fontfamily preset only) or export .tikz for guaranteed appearance
+2</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1500" width="2000" height="1500" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="2000" height="1500" fill="#ffffff"/>
+<line x1="209.25" y1="1363.88" x2="1966.00" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="1363.88" x2="209.25" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1376.47" font-size="36" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="209.25" y1="1242.05" x2="1966.00" y2="1242.05" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="1242.05" x2="209.25" y2="1242.05" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1254.65" font-size="36" text-anchor="end" fill="#4d4d4d">0.1</text>
+<line x1="209.25" y1="1120.22" x2="1966.00" y2="1120.22" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="1120.22" x2="209.25" y2="1120.22" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1132.82" font-size="36" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="209.25" y1="998.39" x2="1966.00" y2="998.39" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="998.39" x2="209.25" y2="998.39" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1010.99" font-size="36" text-anchor="end" fill="#4d4d4d">0.3</text>
+<line x1="209.25" y1="876.56" x2="1966.00" y2="876.56" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="876.56" x2="209.25" y2="876.56" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="889.16" font-size="36" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="209.25" y1="754.73" x2="1966.00" y2="754.73" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="754.73" x2="209.25" y2="754.73" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="767.33" font-size="36" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="209.25" y1="632.90" x2="1966.00" y2="632.90" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="632.90" x2="209.25" y2="632.90" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="645.50" font-size="36" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="209.25" y1="511.07" x2="1966.00" y2="511.07" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="511.07" x2="209.25" y2="511.07" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="523.67" font-size="36" text-anchor="end" fill="#4d4d4d">0.7</text>
+<line x1="209.25" y1="389.24" x2="1966.00" y2="389.24" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="389.24" x2="209.25" y2="389.24" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="401.84" font-size="36" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="209.25" y1="267.41" x2="1966.00" y2="267.41" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="267.41" x2="209.25" y2="267.41" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="280.01" font-size="36" text-anchor="end" fill="#4d4d4d">0.9</text>
+<line x1="209.25" y1="145.58" x2="1966.00" y2="145.58" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="145.58" x2="209.25" y2="145.58" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="158.18" font-size="36" text-anchor="end" fill="#4d4d4d">1.0</text>
+<line x1="209.25" y1="84.67" x2="209.25" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="209.25" y1="1363.88" x2="209.25" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="209.25" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="488.10" y1="84.67" x2="488.10" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="488.10" y1="1363.88" x2="488.10" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="488.10" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="766.95" y1="84.67" x2="766.95" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="766.95" y1="1363.88" x2="766.95" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="766.95" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="1045.80" y1="84.67" x2="1045.80" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1045.80" y1="1363.88" x2="1045.80" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1045.80" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">1.5</text>
+<line x1="1324.65" y1="84.67" x2="1324.65" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1324.65" y1="1363.88" x2="1324.65" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1324.65" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">2.0</text>
+<line x1="1603.50" y1="84.67" x2="1603.50" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1603.50" y1="1363.88" x2="1603.50" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1603.50" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">2.5</text>
+<line x1="1882.35" y1="84.67" x2="1882.35" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1882.35" y1="1363.88" x2="1882.35" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1882.35" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">3.0</text>
+<line x1="209.25" y1="1363.88" x2="1966.00" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<line x1="209.25" y1="84.67" x2="209.25" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<line x1="209.25" y1="84.67" x2="1966.00" y2="84.67" stroke="#333333" stroke-width="1.8181818181818183"/>
+<line x1="1966.00" y1="84.67" x2="1966.00" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<clipPath id="qu-clip-20925-8467-175675-127921"><rect x="209.25" y="84.67" width="1756.75" height="1279.21"/></clipPath><g clip-path="url(#qu-clip-20925-8467-175675-127921)">
+<polygon points="209.25,1363.88 766.95,1363.88 766.95,145.58" fill="#00ff00" stroke="none" stroke-width="1.40" opacity="1"/>
+<polygon points="1324.65,1363.88 1882.35,1363.88 1882.35,145.58" fill="#0000ff" stroke="none" stroke-width="1.40" opacity="1"/>
+</g>
+</svg></figure></div>
 <p>Same distinction as matplotlib's <code>plt.figure()</code> versus a <code>figsize=</code> kwarg. A function meant to be callable more than once per run — or called after ANY other plotting in the same run, including another function's own self-test firing on <code>import</code> (see above) — should call <code>figure()</code> itself before drawing, rather than assume it starts clean. Found by rendering two different meshes back to back through one shared render function: the second SVG silently contained the first mesh's leftover triangles too, at their own old coordinates, layered underneath.</p>
 <h3><code>show</code> ends the current figure, the same way <code>plt.show()</code> does</h3>
 <p><code>show plot</code> renders what has been drawn so far, then FINALIZES that figure and starts the next one — not more drawing on top of it. A script with two <code>show plot</code> blocks in a row gets two separate figures, each with only what was drawn since the last <code>show</code> (or since the start of the script). <code>savefig</code>, by contrast, does not end the figure: calling <code>savefig</code> twice with nothing drawn in between writes the same figure to two files.</p>
-<div class="example"><pre class="hl"><code><span class="f">figure</span>()
+<div class="example hasout"><pre class="hl"><code><span class="f">figure</span>()
 <span class="f">plot</span>([<span class="n">0</span>, <span class="n">1</span>], [<span class="n">0</span>, <span class="n">1</span>])
 show plot
 <span class="f">plot</span>([<span class="n">0</span>, <span class="n">1</span>], [<span class="n">1</span>, <span class="n">0</span>])
 show plot   <span class="c"># a second, separate figure -- NOT the first plot plus this one</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (2 points)
+· show plot
+· plot: figure 5 (2 points)
+· show plot</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1500" width="2000" height="1500" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="2000" height="1500" fill="#ffffff"/>
+<line x1="209.25" y1="1363.88" x2="1966.00" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="1363.88" x2="209.25" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1376.47" font-size="36" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="209.25" y1="1242.05" x2="1966.00" y2="1242.05" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="1242.05" x2="209.25" y2="1242.05" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1254.65" font-size="36" text-anchor="end" fill="#4d4d4d">0.1</text>
+<line x1="209.25" y1="1120.22" x2="1966.00" y2="1120.22" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="1120.22" x2="209.25" y2="1120.22" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1132.82" font-size="36" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="209.25" y1="998.39" x2="1966.00" y2="998.39" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="998.39" x2="209.25" y2="998.39" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="1010.99" font-size="36" text-anchor="end" fill="#4d4d4d">0.3</text>
+<line x1="209.25" y1="876.56" x2="1966.00" y2="876.56" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="876.56" x2="209.25" y2="876.56" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="889.16" font-size="36" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="209.25" y1="754.73" x2="1966.00" y2="754.73" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="754.73" x2="209.25" y2="754.73" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="767.33" font-size="36" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="209.25" y1="632.90" x2="1966.00" y2="632.90" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="632.90" x2="209.25" y2="632.90" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="645.50" font-size="36" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="209.25" y1="511.07" x2="1966.00" y2="511.07" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="511.07" x2="209.25" y2="511.07" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="523.67" font-size="36" text-anchor="end" fill="#4d4d4d">0.7</text>
+<line x1="209.25" y1="389.24" x2="1966.00" y2="389.24" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="389.24" x2="209.25" y2="389.24" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="401.84" font-size="36" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="209.25" y1="267.41" x2="1966.00" y2="267.41" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="267.41" x2="209.25" y2="267.41" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="280.01" font-size="36" text-anchor="end" fill="#4d4d4d">0.9</text>
+<line x1="209.25" y1="145.58" x2="1966.00" y2="145.58" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="199.25" y1="145.58" x2="209.25" y2="145.58" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="184.25" y="158.18" font-size="36" text-anchor="end" fill="#4d4d4d">1.0</text>
+<line x1="209.25" y1="84.67" x2="209.25" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="209.25" y1="1363.88" x2="209.25" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="209.25" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="376.56" y1="84.67" x2="376.56" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="376.56" y1="1363.88" x2="376.56" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="376.56" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="543.87" y1="84.67" x2="543.87" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="543.87" y1="1363.88" x2="543.87" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="543.87" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="711.18" y1="84.67" x2="711.18" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="711.18" y1="1363.88" x2="711.18" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="711.18" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="878.49" y1="84.67" x2="878.49" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="878.49" y1="1363.88" x2="878.49" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="878.49" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="1045.80" y1="84.67" x2="1045.80" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1045.80" y1="1363.88" x2="1045.80" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1045.80" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="1213.11" y1="84.67" x2="1213.11" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1213.11" y1="1363.88" x2="1213.11" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1213.11" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="1380.42" y1="84.67" x2="1380.42" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1380.42" y1="1363.88" x2="1380.42" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1380.42" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="1547.73" y1="84.67" x2="1547.73" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1547.73" y1="1363.88" x2="1547.73" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1547.73" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="1715.04" y1="84.67" x2="1715.04" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1715.04" y1="1363.88" x2="1715.04" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1715.04" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="1882.35" y1="84.67" x2="1882.35" y2="1363.88" stroke="#e6e6e6" stroke-width="1.8181818181818183"/>
+<line x1="1882.35" y1="1363.88" x2="1882.35" y2="1373.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<text x="1882.35" y="1408.88" font-size="36" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="209.25" y1="1363.88" x2="1966.00" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<line x1="209.25" y1="84.67" x2="209.25" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<line x1="209.25" y1="84.67" x2="1966.00" y2="84.67" stroke="#333333" stroke-width="1.8181818181818183"/>
+<line x1="1966.00" y1="84.67" x2="1966.00" y2="1363.88" stroke="#333333" stroke-width="1.8181818181818183"/>
+<clipPath id="qu-clip-20925-8467-175675-127921"><rect x="209.25" y="84.67" width="1756.75" height="1279.21"/></clipPath><g clip-path="url(#qu-clip-20925-8467-175675-127921)">
+<polyline points="209.25,145.58 1882.35,1363.88" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+</svg></figure></div>
 <p>This used to be a real bug (two <code>show plot</code> blocks would accumulate into one figure and silently drop the first), fixed by making <code>show</code> call the same finalize-into-history step <code>figure()</code> itself uses. The bug is gone; the trap now is the opposite direction — a caller who expects <code>show</code> to behave like <code>savefig</code> (write current state, keep drawing) and is surprised that the next shape lands on a blank canvas.</p>
 <hr>
 <h3><code>bitand</code>/<code>bitor</code>/<code>bitxor</code>/<code>bitcmp</code>/<code>bitshift</code> round-trip through</h3>
 <h3><code>f64</code> on the way OUT, not just on the way in</h3>
 <p>Every value in Qu is a 64-bit float, exact only up to <code>2^53</code>. It is easy to assume that's only a hazard for the INPUTS to a bitwise op — check that your operands fit, and the result is safe. It isn't: the engine computes the correct answer internally as a real integer, then casts <code>as f64</code> to return it, which is a SECOND, separate rounding — one that can corrupt a result even when both inputs were exact:</p>
-<div class="example"><pre class="hl"><code>r = <span class="f">bitor</span>(<span class="n">9007199254740992</span>, <span class="n">1</span>)   <span class="c"># 2^53 OR 1 -- both operands exact</span>
+<div class="example hasout"><pre class="hl"><code>r = <span class="f">bitor</span>(<span class="n">9007199254740992</span>, <span class="n">1</span>)   <span class="c"># 2^53 OR 1 -- both operands exact</span>
 <span class="f">print</span>(r)          <span class="c"># 9007199254740992 -- unchanged!</span>
 <span class="c"># true answer:      9007199254740993 -- odd, and f64 only represents</span>
 <span class="c">#                   EVEN integers exactly once you're past 2^53</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>9007199254740992</pre></div></div>
 <p>Found porting SHA-256 (Qu-8 lane, 2026-09-16): <code>bitor(21248329, 91260882377506816)</code> returns <code>91260882398755152</code> in Qu; the true integer OR is <code>91260882398755145</code> — silently off by 7, no error, no warning. Confirmed by reading the source (<code>engine/crates/qu-interp/src/lib.rs</code>, the <code>"bitand"</code>/<code>"bitor"</code>/<code>"bitxor"</code>/<code>"bitcmp"</code>/<code>"bitshift"</code> builtin arms): all five share the identical pattern, <code>(int_arg(...) &lt;op&gt; int_arg(...)) as f64</code> — the internal arithmetic is exact, correct 64-bit integer math; only the RETURN cast loses it.</p>
 <p><strong>The practical rule this changes</strong>: it is not enough for the value you actually care about to fit under <code>2^53</code> (or under 32/53 significant bits, however you're framing it) — every INTERMEDIATE result that passes back out through one of these five builtins is a chance to lose precision, even in a chain where the final answer would have been fine. A 32-bit rotate built as <code>bitor(bitshift(x, -n), bitshift(x, 32 - n))</code> is a real example that breaks: the unmasked left-shift term can need up to 63 raw bits before you mask it back down to 32, and that intermediate value round-trips through the same lossy <code>as f64</code> return on its way out of <code>bitshift</code> alone, before <code>bitor</code> ever sees it. The fix in that case is to mask each shifted half down to its intended width BEFORE combining them, not after — never let an oversized intermediate touch one of these five builtins at all.</p>
 <p><strong>From v0.4.28</strong> <code>bitshift</code> (like <code>&lt;&lt;</code>) is an error when the result passes 2^53, and the operators <code>| &amp; xor</code> refuse operands past it. The builtins <code>bitand</code>/<code>bitor</code>/<code>bitxor</code>/<code>bitcmp</code> still behave as described above.</p>
@@ -400,10 +684,16 @@ show plot   <span class="c"># a second, separate figure -- NOT the first plot pl
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="performance.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Performance &amp; Optimization</span></a><a class="next" href="tour.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Language Tour</span></a></nav>
 </main>
 </div>
-<footer><div class="wrap">
-  <div>Qu 0.4.32 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
-  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
-<script src="../assets/site.js"></script>
+<script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
 </html>

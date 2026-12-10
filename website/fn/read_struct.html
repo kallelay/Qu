@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>read_struct — Qu function reference</title>
-<meta name="description" content="read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (file handle, opened readable). fields (list of [name…">
+<meta name="description" content="read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (any readable byte source). fields (list of [name, type]…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/read_struct.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="read_struct — Qu function reference">
-<meta property="og:description" content="read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (file handle, opened readable). fields (list of [name…">
+<meta property="og:description" content="read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (any readable byte source). fields (list of [name, type]…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/read_struct.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="read_struct — Qu function reference">
-<meta name="twitter:description" content="read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (file handle, opened readable). fields (list of [name…">
+<meta name="twitter:description" content="read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (any readable byte source). fields (list of [name, type]…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"read_struct","item":"https://qu.kallelay.com/fn/read_struct.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_struct","description":"read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (file handle, opened readable). fields (list of [name…","url":"https://qu.kallelay.com/fn/read_struct.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_struct","description":"read_struct(f, fields) in the Qu programming language. Reads one fixed-width binary record from f (any readable byte source). fields (list of [name, type]…","url":"https://qu.kallelay.com/fn/read_struct.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,15 +71,15 @@
 <pre class="fnsig">result = <code>read_struct(f, fields)</code></pre>
 <p class="fnnote">Input: f, fields &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Reads one fixed-width binary record from <code>f</code> (file handle, opened readable). <code>fields</code> (list of <code>[name, type]</code> pairs, e.g. <code>[["t", "f64"], ["ch", "u16"]]</code>) describes the record's layout in byte order, using the same type names as <code>read_values</code>.</p>
+<p>Reads one fixed-width binary record from <code>f</code> (any readable byte source). <code>fields</code> (list of <code>[name, type]</code> pairs, e.g. <code>[["t", "f64"], ["ch", "u16"]]</code>) describes the record's layout in byte order, using the same type names as <code>read_values</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = read_struct(f, fields)</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">&mdash;</span><span class="iodesc">Reads one fixed-width binary record from <code>f</code> (file handle, opened readable).</span></div>
+<tr><td class="iocode"><code>result = read_struct(f, fields)</code></td><td><div class="ioitem"><code>f</code> <span class="iotype">&mdash;</span><span class="iodesc">Reads one fixed-width binary record from <code>f</code> (any readable byte source).</span></div>
 <div class="ioitem"><code>fields</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>fields</code> (list of <code>[name, type]</code> pairs, e.g.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
-</td><td>Returns a record with one field per entry in <code>fields</code>, or <code>Nothing</code> if fewer bytes remain than a full record needs.</td></tr>
+</td><td>Returns a record with one field per entry in <code>fields</code>, or <code>Nothing</code> if fewer bytes remain than a full record needs. <em>Any byte source since v0.4.32.</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -108,9 +108,6 @@ tbl = <span class="f">read_structs</span>(h, fields, <span class="n">2</span>)
 12
 2
 [12, 15]</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
-<h2>How it works</h2>
-<p><code>read_struct(f, fields)</code> / <code>read_structs(f, fields, n)</code> -- one binary record, or n of them. <code>fields</code> is a list of <code>(name, type)</code> pairs, which is the layout written down: <code>(("t", "f64"), ("ch", "u16"))</code> reads a ten-byte record and hands back <code>{t = ..., ch = ...}</code>. A file of fixed-size records is the commonest binary format there is -- logger output, a scope's native save, anything with a header struct -- and Qu could only read one by counting bytes by hand. <code>read_structs</code> returns a TABLE, one column per field, rather than a list of records: the reason to read a thousand records is to work on the columns.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

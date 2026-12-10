@@ -91,6 +91,16 @@
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>line one
 line two</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
+<span class="k">end</span> <span class="k">function</span>
+
+port = <span class="f">serial_mock</span>(device)
+<span class="f">write_line</span>(port, <span class="s">"*IDN?"</span>)
+<span class="f">print</span>(<span class="f">read_line</span>(port))      <span class="c"># TUC,EIS-Mini,0001,1.0</span>
+<span class="f">close</span>(port)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="f">write</span>(<span class="s">"a"</span>, <span class="n">1</span>, <span class="s">"b"</span>)
 <span class="f">print</span>(<span class="s">""</span>)
 f = <span class="f">fopen</span>(<span class="s">"scratch_write_demo.txt"</span>, <span class="s">"w"</span>)
@@ -116,17 +126,9 @@ g = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="
 value = 42
 run started
 value = 42</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
-<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
-conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">500</span>)
-line = <span class="f">read_line</span>(conn)                              <span class="c"># blocks up to 500ms; `none` if nothing arrived</span>
-<span class="k">if</span> line != <span class="k">none</span>
-    <span class="f">print</span>(<span class="s">"got: {line}"</span>)
-<span class="k">else</span>
-    <span class="f">print</span>(<span class="s">"no line arrived within the timeout"</span>)
-<span class="k">end</span> <span class="k">if</span>
-<span class="f">close</span>(conn)
-</code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<h2>How it works</h2>
+<p>Interactive-viewport commands (<code>pan</code>/<code>zoom</code>) and a multi-series color scale (<code>colorbar</code>) have no meaning for a headless static export; accepted so scripts written for a live GUI still parse and run. A rectangle-linked inset zoom <em>panel</em> (a different, <code>zoom(x0, x1, y0, y1)</code> -- a call, not this bare command. This comment used to end "but they are documented no-ops here", while <code>pan</code> and <code>zoom</code> were documented nowhere at all: for as long as it stood, the comment was the only thing that had ever said so. They have a row in the plotting chapter's Figure &amp; Axes Control table now, and <code>check_doc_truth.qu</code> asserts that every verb in <code>COMMAND_VERBS</code> is named there -- so the claim is checked rather than merely made.</p>
+<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

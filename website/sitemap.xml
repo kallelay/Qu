@@ -281,6 +281,7 @@
   <url><loc>https://qu.kallelay.com/fn/bvp_eval.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bwareaopen.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bwlabel.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/byte_stream.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bytes_read.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bytes_write.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cache_clear.html</loc></url>
@@ -1338,6 +1339,7 @@
   <url><loc>https://qu.kallelay.com/fn/read_int16.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_int32.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_int64.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/read_int8.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_line.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_mat.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_npy.html</loc></url>
@@ -1347,6 +1349,7 @@
   <url><loc>https://qu.kallelay.com/fn/read_uint16.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_uint32.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_uint64.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/read_uint8.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_until.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_values.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_version.html</loc></url>
@@ -1469,7 +1472,9 @@
   <url><loc>https://qu.kallelay.com/fn/separable_conv_layer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sequential.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sequential_split.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/serial_mock.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/serial_open.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/serial_pair.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/serial_ports.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/series.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/set.html</loc></url>
@@ -1756,6 +1761,7 @@
   <url><loc>https://qu.kallelay.com/fn/write_int16.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_int32.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_int64.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/write_int8.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_line.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_npy.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_npz.html</loc></url>
@@ -1764,6 +1770,7 @@
   <url><loc>https://qu.kallelay.com/fn/write_uint16.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_uint32.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/write_uint64.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/write_uint8.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/writeline.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/xbreak.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/xception_net.html</loc></url>

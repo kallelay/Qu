@@ -81,7 +81,24 @@
 </td><td>Returns the standard CRC-32 (IEEE 802.3, reflected, initial value and final XOR <code>0xFFFFFFFF</code>) as a number: <code>crc32("123456789")</code> is <code>3421780262</code>, i.e. <code>0xCBF43926</code>. For other widths or polynomials see <code>crc</code>, which is a plain bitwise polynomial division.</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/collections-strings.html">Collections & strings</a> chapter is where one belongs.</p>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+tx = ends[<span class="n">0</span>]
+rx = ends[<span class="n">1</span>]
+body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
+frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)], <span class="s">"u32"</span>)]
+
+<span class="k">function</span> <span class="f">frame_ok</span>(f)
+    sent = <span class="f">unpack</span>(f, <span class="s">"u32"</span>, <span class="a">at</span>=<span class="n">5</span>)
+    <span class="k">return</span> <span class="f">crc32</span>(f[<span class="n">0</span>:<span class="n">4</span>]) == sent[<span class="n">0</span>]
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">write</span>(tx, frame)
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># false: one bit was flipped</span>
+<span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

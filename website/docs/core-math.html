@@ -3,26 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Core Maths & Linear Algebra — Qu</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--qu:head-->
+<title>Core Maths &amp; Linear Algebra — Qu documentation</title>
+<meta name="description" content="The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…">
+<link rel="canonical" href="https://qu.kallelay.com/docs/core-math.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Core Maths &amp; Linear Algebra — Qu documentation">
+<meta property="og:description" content="The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…">
+<meta property="og:url" content="https://qu.kallelay.com/docs/core-math.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Core Maths &amp; Linear Algebra — Qu documentation">
+<meta name="twitter:description" content="The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Core Maths & Linear Algebra","item":"https://qu.kallelay.com/docs/core-math.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Core Maths & Linear Algebra","description":"The tables below are generated from the interpreter's own builtin dispatch table (the fn call_builtin match statement in engine/crates/qu-interp/src/lib.rs)…","url":"https://qu.kallelay.com/docs/core-math.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/doc.css">
 </head>
 <body class="doc">
-<div class="topbar"><div class="wrap">
-  <a class="brand" href="../index.html">Q<span>u</span></a>
-  <nav class="topnav">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
     <a href="../learn.html">Learn</a>
-    <a href="../docs.html">Docs</a>
-    <a href="../refs.html">Refs</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
     <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
     <a href="../editors.html">Editors</a>
-    <a href="../agents.html">For AI agents</a>
-    <a href="../download.html">Download</a>
+    <a href="../agents.html">AI agents</a>
     <a href="../changelog.html">Changelog</a>
   </nav>
-  <button class="iconbtn" data-theme-toggle title="Light or dark">Theme</button>
-</div></div>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
 
 <div class="doclayout">
 <nav class="side">
@@ -163,71 +201,71 @@ df = <span class="f">table</span>(<span class="a">price</span> = [<span class="n
 <h4>Overloads: <code>abs</code></h4>
 <h4>Case: scalar</h4>
 <p><code>x</code> a real number. Returns a <code>Num</code>, the standard real absolute value.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(-<span class="n">5</span>))   <span class="c"># 5</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(-<span class="n">5</span>))   <span class="c"># 5</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Case: vector</h4>
 <p><code>x</code> a <code>Vec</code>. Returns a <code>Vec</code> of the same length, <code>abs</code> applied elementwise.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [2, 0.5, 0.5, 2]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [2, 0.5, 0.5, 2]</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[2, 0.5, 0.5, 2]</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value (the <code>i</code>/<code>j</code>-suffix literal). Returns a real <code>Num</code> — the magnitude <code>sqrt(re^2 + im^2)</code>, not either component alone — the case that most often surprises newcomers.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 5 — magnitude, not the real part</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">abs</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 5 — magnitude, not the real part</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Overloads: <code>angle</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a signed real number (scalar, <code>Vec</code>, or <code>Mat</code>). Degrades to <code>0</code> for a non-negative value or <code>π</code> for a negative one — there is no real angle to compute, so this is a convention, not a measurement.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="s">"angle(5)={angle(5)}  angle(-5)={angle(-5)}"</span>)
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"angle(5)={angle(5)}  angle(-5)={angle(-5)}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>angle(5)=0  angle(-5)=3.141593</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Returns the true angle from the positive real axis, <code>atan2(im, re)</code>, in radians.</p>
-<div class="example"><pre class="hl"><code>z = <span class="n">3</span> + <span class="n">4j</span>
+<div class="example hasout"><pre class="hl"><code>z = <span class="n">3</span> + <span class="n">4j</span>
 <span class="f">print</span>(<span class="f">angle</span>(z))   <span class="c"># 0.927295</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>0.927295</pre></div></div>
 <h4>Overloads: <code>re</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>. Identity — passed through unchanged.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">5</span>))   <span class="c"># 5</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">5</span>))   <span class="c"># 5</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Returns just the real component, discarding the imaginary part.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">re</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>3</pre></div></div>
 <h4>Overloads: <code>im</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>. Always <code>0</code>, since a real value has no imaginary part.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">5</span>))   <span class="c"># 0</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">5</span>))   <span class="c"># 0</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>0</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Returns just the imaginary component.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 4</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">im</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 4</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>4</pre></div></div>
 <h4>Overloads: <code>conj</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>. Identity — passed through unchanged, since conjugation is a no-op on a value with no imaginary part.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">5</span>))   <span class="c"># 5</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">5</span>))   <span class="c"># 5</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>5</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>Complex</code> value. Negates the imaginary part, leaving the real part alone.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3 - 4j</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">conj</span>(<span class="n">3</span> + <span class="n">4j</span>))   <span class="c"># 3 - 4j</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>3 - 4j</pre></div></div>
 <h4><code>sign</code>'s exact-zero case</h4>
 <p><code>sign</code> has its own exact-zero edge case worth seeing separately: it returns <code>+1</code>, never <code>0</code>, per Rust's <code>f64::signum</code>.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">sign</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [-1, -1, 1, 1] — sign(0) would be +1, never 0</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sign</span>([-<span class="n">2</span>, -<span class="n">0.5</span>, <span class="n">0.5</span>, <span class="n">2</span>]))   <span class="c"># [-1, -1, 1, 1] — sign(0) would be +1, never 0</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[-1, -1, 1, 1]</pre></div></div>
 <p>The remaining functions in this table — the rest of the trig and inverse-trig family, the hyperbolic functions, the log family, the complex-component accessors (<code>arg</code>/<code>phase</code>/<code>re</code>/<code>im</code>/<code>conj</code>), and <code>ceil</code> — all follow the exact same elementwise pattern already shown above: one function in, one value of the same shape out, with only the domain notes already given in the table above to keep in mind. The example below runs each of them once on a scalar (or, for the complex ones, a single complex literal) so their actual return values are visible side by side.</p>
-<div class="example"><pre class="hl"><code>x = <span class="n">0.5</span>
+<div class="example hasout"><pre class="hl"><code>x = <span class="n">0.5</span>
 <span class="f">print</span>(<span class="s">"tan={tan(x)}  asin={asin(x)}  acos={acos(x)}  atan={atan(x)}"</span>)
 <span class="f">print</span>(<span class="s">"sinh={sinh(x)}  cosh={cosh(x)}  tanh={tanh(x)}"</span>)
 <span class="f">print</span>(<span class="s">"ln(e^2)={ln(exp(2))}  log(e^2)={log(exp(2))}  log2(8)={log2(8)}"</span>)
@@ -237,7 +275,11 @@ z = <span class="n">3</span> + <span class="n">4j</span>
 
 <span class="f">print</span>(<span class="f">ceil</span>(<span class="n">2.1</span>))   <span class="c"># 3</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>tan=0.546302  asin=0.523599  acos=1.047198  atan=0.463648
+sinh=0.521095  cosh=1.127626  tanh=0.462117
+ln(e^2)=2  log(e^2)=2  log2(8)=3
+arg=0.927295  phase=0.927295  re=3  imag=4  im=4  conj=3 - 4j
+3</pre></div></div>
 <h2 id="s65">Reductions &amp; Descriptive Statistics</h2>
 <p>Basic order-statistic and spread reductions. <code>corr</code>, <code>cov</code>, <code>mode</code>, <code>skewness</code>, and <code>kurtosis</code> are documented in <a href="statistics-ml.html">Statistics &amp; Machine Learning</a>. Several of the pure reductions below (<code>sum</code>, <code>prod</code>, <code>mean</code>, <code>std</code>, <code>var</code>, <code>max</code>, <code>min</code>, <code>argmax</code>, <code>argmin</code>, <code>median</code>, <code>quantile</code>) additionally accept an <code>axis=</code> keyword when <code>x</code> is a <code>Mat</code>: <code>axis=0</code> collapses each column to one number (a length-<code>cols</code> <code>Vec</code>), <code>axis=1</code> collapses each row (a length-<code>rows</code> <code>Vec</code>), instead of flattening the whole matrix to a single scalar.</p>
 <p><code>mean</code>, <code>min</code>, <code>max</code>, <code>sum</code>, <code>std</code>, <code>var</code>, <code>median</code>, <code>quantile</code>, <code>argmin</code>, and <code>argmax</code> also accept <code>on_invalid=</code> — R's <code>na.rm=</code> for a NaN or Infinity in the input, extended to cover Inf too: <code>on_invalid="propagate"</code> (the default, unchanged from before this keyword existed) lets a NaN/Inf flow through untouched; <code>on_invalid="ignore"</code> drops every NaN/Inf element before reducing (for <code>mean</code>/<code>std</code>/<code>var</code> this also shrinks the <code>n</code> the average/variance divides by, since it is computed over the already- filtered values; for <code>argmin</code>/<code>argmax</code> the returned index still refers to the position in the ORIGINAL, unfiltered <code>x</code>); <code>on_invalid="error"</code> raises instead of silently returning a NaN/Inf result, naming what was found and at what index. On a <code>Mat</code> under <code>axis=</code>, <code>"ignore"</code> drops NaN/Inf independently within each row/column, not across the whole matrix.</p>
@@ -271,49 +313,56 @@ z = <span class="n">3</span> + <span class="n">4j</span>
 <h4>Overloads: <code>sum</code></h4>
 <h4>Case: real</h4>
 <p><code>x</code> a real scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>. Returns a real scalar <code>Num</code>.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># 6</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># 6</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>6</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>x</code> a <code>CVec</code> or <code>CMat</code>. Returns a <code>Complex</code> scalar instead of a <code>Num</code> — the one reduction in this table that changes its own return <em>type</em> based on its input, rather than just its shape.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span> + <span class="n">2j</span>]))   <span class="c"># 3 + 3j</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">sum</span>([<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span> + <span class="n">2j</span>]))   <span class="c"># 3 + 3j</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>3 + 3j</pre></div></div>
 <h4>Overloads: <code>max</code></h4>
 <div class="tablewrap"><table>
 <tr><td>Call</td><td>What it returns</td></tr>
 <tr><td><code>max(x)</code></td><td>Largest element of <code>x</code> (a scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>, flattened) — a single scalar <code>Num</code>.</td></tr>
 <tr><td><code>max(a, b)</code></td><td>Elementwise max of <code>a</code> and <code>b</code> (matching or broadcastable shapes) — the "clip" idiom, e.g. <code>max(x, 0)</code>. Returns the broadcast shape, not a scalar.</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 5 -- one-argument reduction</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 5 -- one-argument reduction</span>
 <span class="f">print</span>(<span class="f">max</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>], <span class="n">4</span>))   <span class="c"># [4, 5, 4] -- two-argument elementwise clip</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>5
+[4, 5, 4]</pre></div></div>
 <h4>Overloads: <code>min</code></h4>
 <div class="tablewrap"><table>
 <tr><td>Call</td><td>What it returns</td></tr>
 <tr><td><code>min(x)</code></td><td>Smallest element of <code>x</code> (a scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>, flattened) — a single scalar <code>Num</code>.</td></tr>
 <tr><td><code>min(a, b)</code></td><td>Elementwise min of <code>a</code> and <code>b</code> (matching or broadcastable shapes) — the same "clip" idiom as <code>max</code>, from the other side.</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 1 -- one-argument reduction</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>]))      <span class="c"># 1 -- one-argument reduction</span>
 <span class="f">print</span>(<span class="f">min</span>([<span class="n">1</span>, <span class="n">5</span>, <span class="n">3</span>], <span class="n">4</span>))   <span class="c"># [1, 4, 3] -- two-argument elementwise clip</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>1
+[1, 4, 3]</pre></div></div>
 <p>The next example runs the everyday descriptive-statistics toolkit — <code>mean</code>, <code>std</code>, <code>iqr</code>, and <code>percentile</code> — over a batch of 1000 standard-normal draws from <code>randn</code>, the kind of quick numeric summary a script reaches for before deciding whether a distribution looks the way it should. <code>percentile(x, 95)</code> is included specifically to show the 0-100 scale, as opposed to <code>quantile</code>'s 0-1 scale for the same computation.</p>
-<div class="example"><pre class="hl"><code>samples = <span class="f">randn</span>(<span class="n">1000</span>, <span class="n">1</span>)
+<div class="example hasout"><pre class="hl"><code>samples = <span class="f">randn</span>(<span class="n">1000</span>, <span class="n">1</span>)
 <span class="f">print</span>(<span class="s">"mean={mean(samples)}  std={std(samples)}  iqr={iqr(samples)}"</span>)
 <span class="f">print</span>(<span class="s">"p95={percentile(samples, 95)}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>mean=0.012612  std=1.005695  iqr=1.356399
+p95=1.671269</pre></div></div>
 <p>The second batch below covers the functions that don't fit neatly into the first example: <code>prod</code> (multiplicative reduction), the whole <code>arg*</code> index family (<code>argmedian</code>, <code>argquantile</code>, <code>argmean</code> — each returning a <em>position</em> into the data rather than a value), <code>clamp</code>'s three-argument clipping, and the <code>var</code>/<code>std</code> relationship (<code>var</code> is always <code>std</code> squared, which the last line checks directly), plus <code>lse</code> as the numerically stable form of <code>log(sum(exp(x)))</code>.</p>
-<div class="example"><pre class="hl"><code>v = [<span class="n">5.0</span>, <span class="n">3.0</span>, <span class="n">8.0</span>, <span class="n">1.0</span>, <span class="n">9.0</span>]
+<div class="example hasout"><pre class="hl"><code>v = [<span class="n">5.0</span>, <span class="n">3.0</span>, <span class="n">8.0</span>, <span class="n">1.0</span>, <span class="n">9.0</span>]
 <span class="f">print</span>(<span class="s">"prod={prod(v)}"</span>)
 <span class="f">print</span>(<span class="s">"argmedian={argmedian(v)}  argquantile(0.9)={argquantile(v, 0.9)}  argmean={argmean(v)}"</span>)
 <span class="f">print</span>(<span class="s">"clamp={clamp([-5, 0, 5, 10], 0, 5)}"</span>)
 <span class="f">print</span>(<span class="s">"var={var(v)}  std^2={std(v)^2}"</span>)
 <span class="f">print</span>(<span class="s">"lse={lse(v)}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>prod=1080
+argmedian=0  argquantile(0.9)=4  argmean=0
+clamp=[0, 0, 5, 5]
+var=11.2  std^2=11.2
+lse=9.328591</pre></div></div>
 <h2 id="s123">Shape, Construction &amp; Introspection</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -336,27 +385,29 @@ z = <span class="n">3</span> + <span class="n">4j</span>
 <tr><td><code>zeros(r, c)</code></td><td>An <code>r×c</code> <code>Mat</code> of zeros — even <code>zeros(n, 1)</code> stays a genuine oriented matrix, distinct from <code>zeros(n)</code>.</td></tr>
 <tr><td><code>zeros(filt)</code></td><td><code>filt</code> a <code>"filter"</code> model (from <code>butter</code>/<code>fir1</code>/etc.), not a count at all — dispatch here is by argument <em>type</em>, not count. Returns that filter's zeros as a <code>CVec</code>.</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">zeros</span>(<span class="n">3</span>))                              <span class="c"># [0, 0, 0]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">zeros</span>(<span class="n">3</span>))                              <span class="c"># [0, 0, 0]</span>
 <span class="f">print</span>(<span class="f">zeros</span>(<span class="n">2</span>, <span class="n">3</span>))                           <span class="c"># [0, 0, 0; 0, 0, 0]</span>
 filt = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">100</span>, <span class="n">1000</span>)
 <span class="f">print</span>(<span class="f">zeros</span>(filt))                           <span class="c"># [-1, -1, -1, -1] -- a CVec, not a fresh zero-fill</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[0, 0, 0]
+[0, 0, 0; 0, 0, 0]
+[-1, -1, -1, -1]</pre></div></div>
 <h4>Overloads: <code>reshape</code></h4>
 <div class="tablewrap"><table>
 <tr><td>Call</td><td>What happens</td></tr>
 <tr><td><code>reshape(x, r, c)</code> where <code>x</code> is a scalar, <code>Vec</code>, or a <code>Mat</code> with one dimension equal to <code>1</code></td><td>A genuine element relayout (column-major) into the new <code>r×c</code> shape.</td></tr>
 <tr><td><code>reshape(x, r, c)</code> where <code>x</code> is a <code>Mat</code> with more than one row <strong>and</strong> more than one column</td><td><strong>Not a relayout.</strong> Falls through to a broadcast check instead and errors unless the two shapes are broadcast-compatible — a real, confirmed engine limitation, not a documentation simplification.</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
+<div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 <span class="f">print</span>(<span class="f">reshape</span>(v, <span class="n">2</span>, <span class="n">3</span>))        <span class="c"># [1, 3, 5; 2, 4, 6] -- vector source, real relayout</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[1, 3, 5; 2, 4, 6]</pre></div></div>
 <p><code>reshape(A, 3, 2)</code> on the general <code>2×3</code> matrix <code>A = [1, 2, 3; 4, 5, 6]</code> from the earlier example, by contrast, does not relayout the data — it hits the broadcast check and errors:</p>
 <pre><code><span class="e">qu: runtime error: shapes (2x3) and (3x2) do not broadcast (each axis must match or be 1)</span>
 </code></pre>
 <p>The example below builds a small matrix and reads its shape back with <code>size</code>/<code>numel</code>, constructs identity matrices with both spellings (<code>eye</code>/<code>identity</code>), and shows the two <code>cat</code> orientations side by side — <code>dim=1</code> stacks the two vectors as new rows, <code>dim=2</code> lays them end to end as one longer row — the same distinction <code>vstack</code>/<code>hstack</code> make under more MATLAB-flavored names.</p>
-<div class="example"><pre class="hl"><code>A = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
+<div class="example hasout"><pre class="hl"><code>A = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 <span class="f">print</span>(<span class="s">"size={size(A)}  numel={numel(A)}"</span>)
 <span class="f">print</span>(<span class="f">eye</span>(<span class="n">3</span>))
 <span class="f">print</span>(<span class="f">identity</span>(<span class="n">2</span>))
@@ -365,11 +416,15 @@ q = [<span class="n">3</span>, <span class="n">4</span>]
 <span class="f">print</span>(<span class="f">cat</span>(<span class="n">1</span>, p, q))   <span class="c"># vertical: stacks rows</span>
 <span class="f">print</span>(<span class="f">cat</span>(<span class="n">2</span>, p, q))   <span class="c"># horizontal: concatenates</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>size=[2, 3]  numel=6
+[1, 0, 0; 0, 1, 0; 0, 0, 1]
+[1, 0; 0, 1]
+[1, 2; 3, 4]
+[1, 2, 3, 4]</pre></div></div>
 <h3><code>-&gt;</code> reshape operator</h3>
 <p><code>expr -&gt; (rows, cols)</code> is sugar for <code>reshape(expr, rows, cols)</code> — rewritten to that exact call at parse time (no separate evaluation path, so results are always identical to calling <code>reshape</code> directly). Scoped to the 2-argument form only (matching <code>reshape</code>'s own signature); there is no 1-argument <code>-&gt; n</code> shorthand. Because <code>reshape</code> itself only truly relays out data for a vector-like source (see the <code>reshape</code> row above), chaining two reshapes only works when the intermediate shape keeps one dimension equal to <code>1</code> — reshaping a genuinely two-dimensional intermediate result into yet another two-dimensional shape hits the same broadcast-only limitation and errors.</p>
 <p>Precedence: <code>-&gt;</code> sits <em>above</em> <code>|&gt;</code> (pipe) but <em>below</em> <code>as</code>/<code>??</code>/the ternary <code>? :</code> — it takes the <strong>entire</strong> preceding pipe/arithmetic expression as its value operand, not just the nearest operand:</p>
-<div class="example"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
+<div class="example hasout"><pre class="hl"><code>v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 m = v -&gt; (<span class="n">2</span>, <span class="n">3</span>)                  <span class="c"># same as reshape(v, 2, 3)</span>
 <span class="f">print</span>(m)
 mp = df.price -&gt; (n, <span class="n">1</span>)          <span class="c"># field access resolves first: (df.price) -&gt; (n, 1)</span>
@@ -381,7 +436,11 @@ r2 = x |&gt; normalize -&gt; (r, c)    <span class="c"># reshapes the PIPED RESU
 chained = v -&gt; (<span class="n">6</span>, <span class="n">1</span>) -&gt; (<span class="n">2</span>, <span class="n">3</span>)  <span class="c"># left-associative: reshape twice, via an intermediate column shape</span>
 <span class="f">print</span>(chained)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[1, 3, 5; 2, 4, 6]
+[10; 12.5; 9.75; 14]
+[3.512478, 2.311214, -0.06689, 1.375279; -3.006714, 1.368403, -1.154908, -1.612839; -1.413089, 0.622247, -0.150671, -0.127341]
+[0, 0, 0, 0; 0, 0, 0, 0; 0, 0, 0, 0]
+[1, 3, 5; 2, 4, 6]</pre></div></div>
 <h2 id="s182">Rearranging Arrays</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -392,30 +451,32 @@ chained = v -&gt; (<span class="n">6</span>, <span class="n">1</span>) -&gt; (<s
 <tr><td><code>rot90</code></td><td><code>rot90(A, k=1)</code></td><td>Rotates <code>A</code> (a <code>Mat</code>, or anything coercible to one) 90°×<code>k</code> counterclockwise; <code>k</code> is an optional scalar defaulting to <code>1</code>, may be negative for clockwise rotation, and is taken mod 4. An <code>r×c</code> input becomes <code>c×r</code> after an odd number of quarter-turns, or stays <code>r×c</code> after an even number. Returns a <code>Mat</code>.</td></tr>
 </table></div>
 <p>The example below runs the identity operation <code>val</code> on a plain number (to show it really is just a pass-through today), transposes a small matrix, and reverses a vector with <code>mirror</code> — the three "rearrange, don't recompute" operations in this table that are easiest to check by eye.</p>
-<div class="example"><pre class="hl"><code>A = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
+<div class="example hasout"><pre class="hl"><code>A = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>; <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 x = <span class="n">5</span>
 <span class="f">print</span>(<span class="s">"val={val(x)}"</span>)
 <span class="f">print</span>(<span class="f">transpose</span>(A))
 <span class="f">print</span>(<span class="s">"mirror={mirror([1, 2, 3])}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>val=5
+[1, 4; 2, 5; 3, 6]
+mirror=[3, 2, 1]</pre></div></div>
 <h4>Overloads: <code>flip</code></h4>
 <h4>Case: Str</h4>
 <p><code>A</code> a <code>Str</code>. Every spelling (<code>flip</code>, <code>flipud</code>, <code>fliplr</code>, <code>mirror</code>) reverses character order the same way, regardless of <code>dim</code> — a string has no row/ column orientation to pick between.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>(<span class="s">"hello"</span>))   <span class="c"># olleh</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>(<span class="s">"hello"</span>))   <span class="c"># olleh</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>olleh</pre></div></div>
 <h4>Case: Vec</h4>
 <p><code>A</code> a plain <code>Vec</code>, which likewise has no row/column orientation. Both directions just reverse element order, so <code>dim</code> makes no difference here either.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [3, 2, 1]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">flip</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [3, 2, 1]</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[3, 2, 1]</pre></div></div>
 <h4>Case: Mat</h4>
 <p><code>A</code> an <code>r×c</code> <code>Mat</code> (or <code>Image</code>). Here <code>dim</code> genuinely matters: <code>1</code> reverses row order (top-to-bottom), <code>2</code> reverses column order (left-to-right).</p>
-<div class="example"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
+<div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
 <span class="f">print</span>(<span class="f">flip</span>(M, <span class="n">1</span>))   <span class="c"># [3, 4; 1, 2] -- rows reversed</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[3, 4; 1, 2]</pre></div></div>
 <h2 id="s220">Selection</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -429,27 +490,29 @@ x = <span class="n">5</span>
 <tr><td><code>where(mask)</code></td><td>Indices where the boolean <code>mask</code> (a <code>Vec</code>/<code>Mat</code>) is true, as a <code>Vec</code> — the 1-argument form.</td></tr>
 <tr><td><code>where(cond, a, b)</code></td><td>Elementwise selection: <code>a</code> where <code>cond</code> is true, <code>b</code> otherwise (NumPy's <code>where(cond, a, b)</code>) — the 3-argument form, returning <code>cond</code>'s shape rather than a list of indices.</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code>mask = [<span class="k">true</span>, <span class="k">false</span>, <span class="k">true</span>]
+<div class="example hasout"><pre class="hl"><code>mask = [<span class="k">true</span>, <span class="k">false</span>, <span class="k">true</span>]
 <span class="f">print</span>(<span class="f">where</span>(mask))          <span class="c"># [0, 2] -- indices, 1-argument form</span>
 <span class="f">print</span>(<span class="f">where</span>(mask, <span class="n">1</span>, <span class="n">0</span>))    <span class="c"># [1, 0, 1] -- elementwise pick, 3-argument form</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[0, 2]
+[1, 0, 1]</pre></div></div>
 <h4>Overloads: <code>find</code></h4>
 <div class="tablewrap"><table>
 <tr><td>Call</td><td>What it returns</td></tr>
 <tr><td><code>find(mask)</code></td><td>Identical to <code>where(mask)</code> — the indices where a boolean <code>Vec</code>/<code>Mat</code> is true.</td></tr>
 <tr><td><code>find(collection, fnName)</code></td><td><code>collection</code> (any indexable/iterable value) and <code>fnName</code> (a <code>Str</code> naming an already-defined one-argument predicate) — returns the <em>first element</em> of <code>collection</code> for which that predicate is truthy, not an index.</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code>mask = [<span class="k">true</span>, <span class="k">false</span>, <span class="k">true</span>]
+<div class="example hasout"><pre class="hl"><code>mask = [<span class="k">true</span>, <span class="k">false</span>, <span class="k">true</span>]
 <span class="f">print</span>(<span class="f">find</span>(mask))                 <span class="c"># [0, 2] -- same as where(mask)</span>
 
 <span class="f">is_even</span>(n) := n <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
 xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 <span class="f">print</span>(<span class="f">find</span>(xs, <span class="s">"is_even"</span>))        <span class="c"># 4 -- first element, not an index</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[0, 2]
+4</pre></div></div>
 <p>The example below builds a small vector, zeroes out its negative entries with a boolean-mask assignment, then uses <code>where</code> to find which (now non-negative) entries exceed a threshold and pulls just those values back out with <code>x[idx]</code> — the round trip of "get the indices, then use them to index back into the data" that <code>where</code> exists for.</p>
-<div class="example"><pre class="hl"><code>x = [-<span class="n">2</span>, <span class="n">0.5</span>, <span class="n">4</span>, -<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>]
+<div class="example hasout"><pre class="hl"><code>x = [-<span class="n">2</span>, <span class="n">0.5</span>, <span class="n">4</span>, -<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>]
 x[x &lt; <span class="n">0</span>] = <span class="n">0</span>
 <span class="f">print</span>(x)              <span class="c"># [0, 0.5, 4, 0, 5, 2]</span>
 idx := where x &gt; <span class="n">3</span>
@@ -457,13 +520,93 @@ idx := where x &gt; <span class="n">3</span>
 <span class="f">print</span>(x[idx])          <span class="c"># [4, 5] -- the entries themselves</span>
 <span class="f">plot</span>(x[idx], <span class="s">"x"</span>, <span class="a">color</span>=<span class="s">"red"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[0, 0.5, 4, 0, 5, 2]
+[2, 4]
+[4, 5]
+· plot: figure 1 (2 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="506.99" x2="866.00" y2="506.99" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="506.99" x2="104.06" y2="506.99" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="512.66" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.00</text>
+<line x1="104.06" y1="463.27" x2="866.00" y2="463.27" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="463.27" x2="104.06" y2="463.27" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="468.94" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.10</text>
+<line x1="104.06" y1="419.56" x2="866.00" y2="419.56" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="419.56" x2="104.06" y2="419.56" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="425.23" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.20</text>
+<line x1="104.06" y1="375.85" x2="866.00" y2="375.85" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="375.85" x2="104.06" y2="375.85" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="381.52" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.30</text>
+<line x1="104.06" y1="332.13" x2="866.00" y2="332.13" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="332.13" x2="104.06" y2="332.13" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="337.80" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.40</text>
+<line x1="104.06" y1="288.42" x2="866.00" y2="288.42" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="288.42" x2="104.06" y2="288.42" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="294.09" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.50</text>
+<line x1="104.06" y1="244.71" x2="866.00" y2="244.71" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="244.71" x2="104.06" y2="244.71" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="250.38" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.60</text>
+<line x1="104.06" y1="201.00" x2="866.00" y2="201.00" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="201.00" x2="104.06" y2="201.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="206.67" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.70</text>
+<line x1="104.06" y1="157.28" x2="866.00" y2="157.28" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="157.28" x2="104.06" y2="157.28" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="162.95" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.80</text>
+<line x1="104.06" y1="113.57" x2="866.00" y2="113.57" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="113.57" x2="104.06" y2="113.57" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="119.24" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.90</text>
+<line x1="104.06" y1="69.86" x2="866.00" y2="69.86" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="69.86" x2="104.06" y2="69.86" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="75.53" font-size="16.2" text-anchor="end" fill="#4d4d4d">5.00</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="176.63" y1="48.00" x2="176.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="176.63" y1="528.84" x2="176.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="176.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="249.19" y1="48.00" x2="249.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="249.19" y1="528.84" x2="249.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="249.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="321.76" y1="48.00" x2="321.76" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="321.76" y1="528.84" x2="321.76" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="321.76" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="394.32" y1="48.00" x2="394.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="394.32" y1="528.84" x2="394.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="394.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="466.89" y1="48.00" x2="466.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="466.89" y1="528.84" x2="466.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="466.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="539.46" y1="48.00" x2="539.46" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="539.46" y1="528.84" x2="539.46" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="539.46" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="612.02" y1="48.00" x2="612.02" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="612.02" y1="528.84" x2="612.02" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="612.02" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="684.59" y1="48.00" x2="684.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="684.59" y1="528.84" x2="684.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="684.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="757.15" y1="48.00" x2="757.15" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="757.15" y1="528.84" x2="757.15" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="757.15" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<path d="M99.63 502.56 L108.49 511.42 M108.49 502.56 L99.63 511.42" stroke="#ff0000" stroke-width="1.4"/>
+<path d="M825.29 65.43 L834.15 74.29 M834.15 65.43 L825.29 74.29" stroke="#ff0000" stroke-width="1.4"/>
+</g>
+</svg></figure></div>
 <p><code>find</code>'s two-argument form searches by a named predicate instead of a mask — useful when the condition isn't a simple elementwise comparison but a small function of its own. The example below defines <code>is_even</code> as an ordinary one-argument Qu function, then hands its <em>name</em> (as a string) to <code>find</code> to get back the first element of <code>xs</code> that satisfies it.</p>
-<div class="example"><pre class="hl"><code><span class="f">is_even</span>(n) := n <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">is_even</span>(n) := n <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
 xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
 <span class="f">print</span>(<span class="f">find</span>(xs, <span class="s">"is_even"</span>))   <span class="c"># 4 -- first element for which is_even is true</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>4</pre></div></div>
 <h2 id="s249">Matrix Algebra &amp; Decompositions</h2>
 <p>Decompositions that return more than one related result (<code>svd</code>, <code>qr</code>, <code>lu</code>, <code>eig</code>) come back as a <code>Value::Model</code> handle with named fields — the same convention the fitted-model protocol uses (see <a href="statistics-ml.html">Statistics &amp; Machine Learning</a>) — rather than a tuple, since Qu has no multi-return values.</p>
 <div class="tablewrap"><table>
@@ -486,7 +629,7 @@ xs = [<span class="n">1</span>, <span class="n">3</span>, <span class="n">4</spa
 </table></div>
 <p>Unlike <code>pinv</code>/<code>inv</code>/<code>det</code>/<code>svd</code>, <code>matmul</code> does not accept a <code>CMat</code> — calling it on a complex matrix errors with "cannot use complex matrix as a matrix" rather than producing a complex product; there is no complex overload to reach for here.</p>
 <p>One convention worth knowing before the example: a bracket literal like <code>[1, 1, 0, 0]</code> is a <strong>column</strong> vector (<code>4×1</code>) in Qu, the opposite of MATLAB's row-vector default for the same syntax — reshape with <code>-&gt; (1, n)</code> to get a row. The example below builds the row/column pair, multiplies them one way to get the <code>1×1</code> inner product (the dot product), then the other way to get the <code>4×4</code> outer product — the same progression MATLAB's own <code>mtimes</code> documentation uses, and the same two numbers it gets — before moving on to two same-shape square matrices multiplied via both names <code>matmul</code>/<code>mtimes</code> are known by.</p>
-<div class="example"><pre class="hl"><code>row = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>] -&gt; (<span class="n">1</span>, <span class="n">4</span>)
+<div class="example hasout"><pre class="hl"><code>row = [<span class="n">1</span>, <span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>] -&gt; (<span class="n">1</span>, <span class="n">4</span>)
 col = [<span class="n">1</span>; <span class="n">2</span>; <span class="n">3</span>; <span class="n">4</span>]
 <span class="f">print</span>(<span class="f">matmul</span>(row, col))    <span class="c"># 3 — inner product (dot product) of the two</span>
 <span class="f">print</span>(<span class="f">matmul</span>(col, row))    <span class="c"># 4x4 outer product: [1,1,0,0; 2,2,0,0; 3,3,0,0; 4,4,0,0]</span>
@@ -496,20 +639,24 @@ B = [<span class="n">5</span>, <span class="n">6</span>; <span class="n">7</span
 <span class="f">print</span>(<span class="f">matmul</span>(A, B))
 <span class="f">print</span>(<span class="f">mtimes</span>(A, B))   <span class="c"># matmul and mtimes are the same builtin under two names</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>3
+[1, 1, 0, 0; 2, 2, 0, 0; 3, 3, 0, 0; 4, 4, 0, 0]
+[19, 22; 43, 50]
+[19, 22; 43, 50]</pre></div></div>
 <p><code>gpu_matmul(A, B)</code> has the same signature and result as <code>matmul</code>, but only runs in a build compiled with <code>--features gpu</code> (and dispatches to a real GPU device at runtime); a normal build errors clearly if called.</p>
 <p>The next example demonstrates two of the heavier decompositions: <code>chol</code>, which factors a symmetric positive-definite matrix into a lower-triangular square root (useful for generating correlated random samples or solving normal equations efficiently), and <code>svd</code>, whose singular values summarize how well- or ill-conditioned a matrix is. Multiplying the Cholesky factor by its own conjugate transpose should reproduce the original matrix exactly, which is the cheapest possible sanity check on the factorization.</p>
-<div class="example"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>; <span class="n">1</span>, <span class="n">3</span>]
+<div class="example hasout"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>; <span class="n">1</span>, <span class="n">3</span>]
 L = <span class="f">chol</span>(A)
 <span class="f">print</span>(L * L.<span class="f">ctranspose</span>())   <span class="c"># reproduces A</span>
 
 r = <span class="f">svd</span>(A)
 <span class="f">print</span>(r.s)   <span class="c"># singular values</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[4, 1; 1, 3]
+[4.618034, 2.381966]</pre></div></div>
 <h3>Seeing what a matrix does</h3>
 <p><code>cond(A)</code> is a number, and a number is hard to have intuition about. It is the ratio of the longest to the shortest axis of the ellipse <code>A</code> turns the unit circle into, so it can just be drawn:</p>
-<div class="example"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">3</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)
+<div class="example hasout"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>, <span class="n">1</span>, <span class="n">3</span>] <span class="k">as</span> <span class="f">matrix</span>(<span class="n">2</span>, <span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"cond(A) = {round(cond(A), 3)}"</span>)
 
 angles = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">2</span> * pi, <span class="n">200</span>)
@@ -528,23 +675,90 @@ out_y = <span class="f">zeros</span>(<span class="n">200</span>)
 <span class="f">legend</span>()
 <span class="f">title</span>(<span class="s">"what a 2x2 matrix does to a circle"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>cond(A) = 1.939
+· plot: figure 2 (200 points)
+· plot: figure 3 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="495.77" x2="866.00" y2="495.77" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="495.77" x2="104.06" y2="495.77" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="501.44" font-size="16.2" text-anchor="end" fill="#4d4d4d">-3</text>
+<line x1="104.06" y1="426.65" x2="866.00" y2="426.65" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="426.65" x2="104.06" y2="426.65" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="432.32" font-size="16.2" text-anchor="end" fill="#4d4d4d">-2</text>
+<line x1="104.06" y1="357.53" x2="866.00" y2="357.53" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="357.53" x2="104.06" y2="357.53" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="363.20" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1</text>
+<line x1="104.06" y1="288.41" x2="866.00" y2="288.41" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="288.41" x2="104.06" y2="288.41" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="294.08" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="219.29" x2="866.00" y2="219.29" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="219.29" x2="104.06" y2="219.29" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="224.96" font-size="16.2" text-anchor="end" fill="#4d4d4d">1</text>
+<line x1="104.06" y1="150.17" x2="866.00" y2="150.17" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="150.17" x2="104.06" y2="150.17" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="155.84" font-size="16.2" text-anchor="end" fill="#4d4d4d">2</text>
+<line x1="104.06" y1="81.05" x2="866.00" y2="81.05" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="81.05" x2="104.06" y2="81.05" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="86.72" font-size="16.2" text-anchor="end" fill="#4d4d4d">3</text>
+<line x1="149.03" y1="48.00" x2="149.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="149.03" y1="528.84" x2="149.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="149.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">-4</text>
+<line x1="233.03" y1="48.00" x2="233.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="233.03" y1="528.84" x2="233.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="233.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">-3</text>
+<line x1="317.03" y1="48.00" x2="317.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="317.03" y1="528.84" x2="317.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="317.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">-2</text>
+<line x1="401.03" y1="48.00" x2="401.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="401.03" y1="528.84" x2="401.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="401.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">-1</text>
+<line x1="485.03" y1="48.00" x2="485.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="485.03" y1="528.84" x2="485.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="485.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="569.03" y1="48.00" x2="569.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="569.03" y1="528.84" x2="569.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="569.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1</text>
+<line x1="653.03" y1="48.00" x2="653.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="653.03" y1="528.84" x2="653.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="653.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2</text>
+<line x1="737.03" y1="48.00" x2="737.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="737.03" y1="528.84" x2="737.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="737.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">3</text>
+<line x1="821.04" y1="48.00" x2="821.04" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="821.04" y1="528.84" x2="821.04" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="821.04" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">4</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="569.03,288.41 568.99,286.23 568.86,284.05 568.66,281.87 568.36,279.71 567.99,277.54 567.53,275.40 566.99,273.26 566.37,271.14 565.66,269.03 564.88,266.95 564.02,264.89 563.07,262.85 562.05,260.83 560.96,258.84 559.79,256.89 558.54,254.96 557.22,253.07 555.83,251.21 554.36,249.39 552.83,247.61 551.23,245.87 549.57,244.17 547.84,242.51 546.05,240.91 544.19,239.34 542.28,237.83 540.31,236.37 538.29,234.96 536.21,233.60 534.08,232.30 531.91,231.05 529.68,229.87 527.41,228.73 525.10,227.66 522.75,226.65 520.36,225.70 517.94,224.82 515.48,223.99 513.00,223.24 510.48,222.54 507.94,221.91 505.38,221.35 502.80,220.86 500.20,220.43 497.58,220.07 494.95,219.78 492.31,219.55 489.67,219.40 487.02,219.31 484.37,219.29 481.72,219.35 479.07,219.47 476.43,219.66 473.79,219.91 471.17,220.24 468.56,220.63 465.97,221.09 463.40,221.62 460.84,222.22 458.32,222.88 455.82,223.61 453.34,224.40 450.90,225.25 448.50,226.17 446.13,227.15 443.80,228.19 441.51,229.29 439.26,230.45 437.06,231.67 434.91,232.94 432.80,234.27 430.75,235.66 428.76,237.09 426.82,238.58 424.93,240.12 423.11,241.70 421.35,243.34 419.65,245.01 418.02,246.73 416.45,248.49 414.96,250.29 413.53,252.13 412.17,254.01 410.89,255.92 409.68,257.86 408.55,259.83 407.49,261.83 406.51,263.86 405.60,265.91 404.78,267.99 404.04,270.08 403.37,272.20 402.79,274.33 402.29,276.47 401.88,278.62 401.54,280.79 401.29,282.96 401.12,285.14 401.04,287.32 401.04,289.50 401.12,291.68 401.29,293.86 401.54,296.03 401.88,298.20 402.29,300.35 402.79,302.50 403.37,304.63 404.04,306.74 404.78,308.83 405.60,310.91 406.51,312.96 407.49,314.99 408.55,316.99 409.68,318.96 410.89,320.90 412.17,322.81 413.53,324.69 414.96,326.53 416.45,328.33 418.02,330.09 419.65,331.81 421.35,333.49 423.11,335.12 424.93,336.70 426.82,338.24 428.76,339.73 430.75,341.17 432.80,342.55 434.91,343.88 437.06,345.15 439.26,346.37 441.51,347.53 443.80,348.63 446.13,349.67 448.50,350.65 450.90,351.57 453.34,352.43 455.82,353.22 458.32,353.94 460.84,354.60 463.40,355.20 465.97,355.73 468.56,356.19 471.17,356.58 473.79,356.91 476.43,357.17 479.07,357.36 481.72,357.48 484.37,357.53 487.02,357.51 489.67,357.43 492.31,357.27 494.95,357.05 497.58,356.76 500.20,356.40 502.80,355.97 505.38,355.47 507.94,354.91 510.48,354.28 513.00,353.59 515.48,352.83 517.94,352.01 520.36,351.12 522.75,350.17 525.10,349.16 527.41,348.09 529.68,346.96 531.91,345.77 534.08,344.52 536.21,343.22 538.29,341.86 540.31,340.45 542.28,338.99 544.19,337.48 546.05,335.92 547.84,334.31 549.57,332.65 551.23,330.96 552.83,329.22 554.36,327.43 555.83,325.61 557.22,323.76 558.54,321.86 559.79,319.94 560.96,317.98 562.05,315.99 563.07,313.98 564.02,311.94 564.88,309.87 565.66,307.79 566.37,305.69 566.99,303.56 567.53,301.43 567.99,299.28 568.36,297.12 568.66,294.95 568.86,292.77 568.99,290.59 569.03,288.41" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+<polyline points="821.04,219.29 823.52,212.78 825.67,206.34 827.47,199.99 828.94,193.72 830.06,187.55 830.84,181.48 831.28,175.52 831.37,169.66 831.11,163.93 830.51,158.32 829.56,152.84 828.28,147.49 826.65,142.29 824.67,137.23 822.36,132.32 819.72,127.57 816.74,122.98 813.43,118.55 809.79,114.29 805.83,110.21 801.55,106.30 796.95,102.58 792.04,99.04 786.83,95.69 781.31,92.53 775.50,89.56 769.40,86.80 763.02,84.23 756.36,81.87 749.43,79.72 742.24,77.77 734.79,76.03 727.09,74.51 719.15,73.19 710.97,72.10 702.57,71.21 693.96,70.55 685.13,70.10 676.11,69.87 666.89,69.86 657.50,70.06 647.93,70.48 638.20,71.12 628.32,71.98 618.29,73.05 608.13,74.34 597.85,75.84 587.46,77.55 576.96,79.47 566.38,81.60 555.71,83.94 544.97,86.48 534.17,89.22 523.32,92.16 512.44,95.30 501.53,98.63 490.60,102.15 479.66,105.85 468.73,109.73 457.82,113.80 446.93,118.04 436.08,122.44 425.28,127.02 414.54,131.75 403.87,136.64 393.28,141.68 382.79,146.87 372.39,152.20 362.11,157.66 351.95,163.25 341.92,168.97 332.04,174.81 322.30,180.76 312.73,186.82 303.33,192.98 294.12,199.24 285.09,205.58 276.26,212.01 267.64,218.51 259.24,225.08 251.06,231.72 243.11,238.41 235.41,245.15 227.95,251.94 220.76,258.76 213.82,265.61 207.16,272.49 200.77,279.38 194.66,286.28 188.85,293.18 183.33,300.07 178.11,306.96 173.20,313.82 168.59,320.66 164.31,327.47 160.34,334.24 156.70,340.97 153.38,347.64 150.39,354.25 147.74,360.80 145.43,367.27 143.45,373.67 141.81,379.98 140.52,386.20 139.56,392.32 138.96,398.34 138.70,404.25 138.78,410.04 139.21,415.71 139.98,421.26 141.10,426.67 142.56,431.95 144.36,437.08 146.50,442.06 148.98,446.90 151.79,451.57 154.94,456.08 158.41,460.42 162.21,464.59 166.33,468.59 170.77,472.41 175.53,476.04 180.59,479.49 185.95,482.74 191.62,485.80 197.57,488.67 203.81,491.33 210.34,493.80 217.13,496.05 224.19,498.11 231.52,499.95 239.09,501.58 246.91,503.00 254.97,504.20 263.26,505.19 271.77,505.97 280.49,506.53 289.42,506.87 298.54,506.99 307.84,506.89 317.33,506.58 326.98,506.05 336.78,505.30 346.74,504.33 356.83,503.15 367.05,501.76 377.39,500.15 387.84,498.34 398.38,496.31 409.01,494.08 419.71,491.64 430.48,489.00 441.31,486.15 452.18,483.12 463.08,479.88 474.00,476.46 484.93,472.85 495.87,469.05 506.79,465.08 517.69,460.93 528.56,456.61 539.38,452.11 550.16,447.46 560.86,442.65 571.49,437.68 582.04,432.57 592.48,427.31 602.82,421.91 613.05,416.38 623.14,410.72 633.10,404.94 642.91,399.05 652.56,393.04 662.05,386.93 671.36,380.72 680.48,374.42 689.41,368.04 698.14,361.57 706.65,355.03 714.94,348.43 723.00,341.76 730.83,335.04 738.41,328.28 745.74,321.48 752.81,314.64 759.61,307.78 766.13,300.89 772.38,294.00 778.34,287.10 784.01,280.20 789.38,273.31 794.45,266.43 799.21,259.58 803.65,252.75 807.78,245.96 811.58,239.21 815.06,232.51 818.22,225.87 821.04,219.29" fill="none" stroke="#4169e1" stroke-width="2"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">what a 2x2 matrix does to a circle</text>
+<rect x="112.06" y="56.00" width="155.85" height="66.32" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="120.92" y1="77.01" x2="146.23" y2="77.01" stroke="#94a3b8" stroke-width="2.2"/>
+<text x="153.83" y="80.51" font-size="16.2" text-anchor="start" fill="#222">unit circle</text>
+<line x1="120.92" y1="101.31" x2="146.23" y2="101.31" stroke="#4169e1" stroke-width="2.2"/>
+<text x="153.83" y="104.81" font-size="16.2" text-anchor="start" fill="#222">A applied to it</text>
+</svg></figure></div>
 <p>A well-conditioned matrix gives a nearly round ellipse. As the condition number grows the ellipse flattens, and a solve loses digits along the short axis — which is what "ill-conditioned" means, drawn.</p>
 <h4>Overloads: <code>svd</code></h4>
 <h4>Case: real</h4>
 <p><code>A</code> a real <code>r×c</code> <code>Mat</code>. Returns a <code>Model</code> with fields <code>u</code> (<code>r×k</code> <code>Mat</code>), <code>s</code> (length-<code>k</code> <code>Vec</code> of singular values), and <code>vt</code> (<code>k×c</code> <code>Mat</code>), where <code>k = min(r,c)</code> — the full factorization, ready to reassemble <code>A</code>.</p>
-<div class="example"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>; <span class="n">1</span>, <span class="n">3</span>]
+<div class="example hasout"><pre class="hl"><code>A = [<span class="n">4</span>, <span class="n">1</span>; <span class="n">1</span>, <span class="n">3</span>]
 r = <span class="f">svd</span>(A)
 <span class="f">print</span>(r.s)   <span class="c"># [4.618034, 2.381966]</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[4.618034, 2.381966]</pre></div></div>
 <h4>Case: complex</h4>
 <p><code>A</code> a <code>CMat</code>. Returns a <em>differently-shaped</em> <code>Model</code> — only <code>values</code> (the singular values), <code>condition</code>, and <code>rank</code>; there is no <code>u</code>/<code>vt</code> factor pair to reassemble <code>A</code> from in this branch.</p>
-<div class="example"><pre class="hl"><code>C = [<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span> - <span class="n">1j</span>]
+<div class="example hasout"><pre class="hl"><code>C = [<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span> - <span class="n">1j</span>]
 rc = <span class="f">svd</span>(C)
 <span class="f">print</span>(<span class="s">"values={rc.values}  condition={round(rc.condition, 3)}  rank={rc.rank}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>values=[5.628889, 0.561794]  condition=10.019  rank=2</pre></div></div>
 <h2 id="s304">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -597,16 +811,17 @@ rc = <span class="f">svd</span>(C)
 <tr><td><code>is_empty</code>, <code>is_full</code></td><td><code>is_empty(q)</code></td><td>Whether the fixed-capacity ring buffer <code>q</code> (a <code>Fifo</code> handle created by <code>fifo(capacity)</code>) currently holds nothing, or has no room left for another <code>push</code> without evicting the oldest element. <code>q</code> must be a <code>Fifo</code>. Returns a <code>Bool</code>.</td></tr>
 </table></div>
 <p>The example below runs the small-matrix toolkit that doesn't fit neatly into the decomposition table above: <code>diag</code>/<code>trace</code>/<code>cond</code> read three different summary numbers off the same 2×2 matrix, and <code>nnls</code> fits a non-negative least-squares solution to a tiny system, showing both the fitted <code>x</code> (each entry constrained <code>&gt;= 0</code>) and the leftover <code>residual</code>.</p>
-<div class="example"><pre class="hl"><code>A = [<span class="n">4.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">3.0</span>]
+<div class="example hasout"><pre class="hl"><code>A = [<span class="n">4.0</span>, <span class="n">1.0</span>; <span class="n">1.0</span>, <span class="n">3.0</span>]
 <span class="f">print</span>(<span class="s">"diag={diag(A)}  trace={trace(A)}  cond={cond(A)}"</span>)
 
 b = [<span class="n">1.0</span>, <span class="n">2.0</span>]
 r = <span class="f">nnls</span>(A, b)
 <span class="f">print</span>(<span class="s">"nnls x={r.x}  residual={r.residual}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>diag=[4, 3]  trace=7  cond=1.938749
+nnls x=[0.090909, 0.636364]  residual=4.965068e-16</pre></div></div>
 <p>This next example covers three unrelated but frequently-needed shape utilities together: <code>meshgrid</code> builds the pair of coordinate matrices a contour or surface plot needs from two plain axis vectors, <code>ones_like</code>/ <code>zeros_like</code> stamp out a filler array that automatically matches another array's shape, and <code>row_mean</code>/<code>row_sum</code> collapse a matrix down to one number per row.</p>
-<div class="example"><pre class="hl"><code>g = <span class="f">meshgrid</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="n">1</span>, <span class="n">2</span>])
+<div class="example hasout"><pre class="hl"><code>g = <span class="f">meshgrid</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], [<span class="n">1</span>, <span class="n">2</span>])
 <span class="f">print</span>(g.x)   <span class="c"># x-coordinate at every grid point</span>
 <span class="f">print</span>(g.y)   <span class="c"># y-coordinate at every grid point</span>
 
@@ -615,9 +830,13 @@ M = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span
 <span class="f">print</span>(<span class="f">zeros_like</span>(M))
 <span class="f">print</span>(<span class="s">"row_mean={row_mean(M)}  row_sum={row_sum(M)}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[1, 2, 3; 1, 2, 3]
+[1, 1, 1; 2, 2, 2]
+[1, 1, 1; 1, 1, 1]
+[0, 0, 0; 0, 0, 0]
+row_mean=[2; 5]  row_sum=[6; 15]</pre></div></div>
 <p>Finally, the length-unit helpers and the <code>fifo</code> occupancy checks — two unrelated conveniences that happen to round out this chapter's "more functions" table. <code>mm</code>/<code>cm</code>/<code>inch</code>/<code>pt</code> convert a physical length into the figure's internal coordinate units (used anywhere a plotting call wants an exact size, like <code>legend(fontsize = pt(7))</code>); <code>is_empty</code>/ <code>is_full</code> let a script check a <code>fifo</code> ring buffer's occupancy before deciding whether to <code>push</code> into it.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"mm(10)={mm(10)}  cm(1)={cm(1)}  inch(1)={inch(1)}"</span>)   <span class="c"># e.g. figure_size(mm(180), mm(120))</span>
 
 f = <span class="f">fifo</span>(<span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"is_empty={is_empty(f)}"</span>)
@@ -625,26 +844,34 @@ f = <span class="f">fifo</span>(<span class="n">2</span>)
 <span class="f">push</span>(f, <span class="n">2</span>)
 <span class="f">print</span>(<span class="s">"is_full={is_full(f)}"</span>)   <span class="c"># at capacity -- the next push would evict the oldest</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>mm(10)=100  cm(1)=100  inch(1)=254
+is_empty=true
+is_full=true</pre></div></div>
 <h4>Overloads: <code>diag</code></h4>
 <h4>Case: matrix</h4>
 <p><code>M</code> an <code>r×c</code> <code>Mat</code>. Reads the main diagonal off <code>M</code> and returns it as a length-<code>min(r,c)</code> <code>Vec</code> — extraction.</p>
-<div class="example"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
+<div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
 <span class="f">print</span>(<span class="f">diag</span>(M))   <span class="c"># [1, 4]</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[1, 4]</pre></div></div>
 <h4>Case: vector</h4>
 <p><code>v</code> a length-<code>n</code> <code>Vec</code> (or scalar/other coercible value). Builds a new <code>n×n</code> <code>Mat</code> with <code>v</code>'s entries on the diagonal and zeros elsewhere — construction, the opposite direction from the matrix case.</p>
-<div class="example"><pre class="hl"><code><span class="f">print</span>(<span class="f">diag</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [1, 0, 0; 0, 2, 0; 0, 0, 3]</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="f">diag</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))   <span class="c"># [1, 0, 0; 0, 2, 0; 0, 0, 3]</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>[1, 0, 0; 0, 2, 0; 0, 0, 3]</pre></div></div>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="builtin-index.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Builtin Index</span></a><a class="next" href="signal-processing.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Signal Processing</span></a></nav>
 </main>
 </div>
-<footer><div class="wrap">
-  <div>Qu 0.4.32 &middot; Apache-2.0 (code) &#47; CC BY-SA 4.0 (docs) &middot; &copy; 2026 Ahmed Yahia Kallel</div>
-  <div><a href="../index.html">Home</a> &nbsp; <a href="../docs.html">Docs</a> &nbsp; <a href="../download.html">Download</a></div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.32 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
-<script src="../assets/site.js"></script>
+<script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
 </html>

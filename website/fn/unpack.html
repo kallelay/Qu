@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>unpack — Qu function reference</title>
-<meta name="description" content="unpack(bytes, spec, [endian=&quot;little&quot;]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.">
+<meta name="description" content="unpack(bytes, spec, [at=0, endian=&quot;little&quot;]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.">
 <link rel="canonical" href="https://qu.kallelay.com/fn/unpack.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="unpack — Qu function reference">
-<meta property="og:description" content="unpack(bytes, spec, [endian=&quot;little&quot;]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.">
+<meta property="og:description" content="unpack(bytes, spec, [at=0, endian=&quot;little&quot;]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.">
 <meta property="og:url" content="https://qu.kallelay.com/fn/unpack.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="unpack — Qu function reference">
-<meta name="twitter:description" content="unpack(bytes, spec, [endian=&quot;little&quot;]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.">
+<meta name="twitter:description" content="unpack(bytes, spec, [at=0, endian=&quot;little&quot;]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"unpack","item":"https://qu.kallelay.com/fn/unpack.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"unpack","description":"unpack(bytes, spec, [endian=\"little\"]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.","url":"https://qu.kallelay.com/fn/unpack.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"unpack","description":"unpack(bytes, spec, [at=0, endian=\"little\"]) in the Qu programming language. The inverse of pack: bytes is a byte buffer, spec the same field list.","url":"https://qu.kallelay.com/fn/unpack.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,22 +68,39 @@
 <h1>unpack</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/collections-strings.html">Collections & strings</a></p>
-<pre class="fnsig">result = <code>unpack(bytes, spec, [endian="little"])</code></pre>
-<p class="fnnote">Input: bytes, spec, endian &middot; Output: result</p>
+<pre class="fnsig">result = <code>unpack(bytes, spec, [at=0, endian="little"])</code></pre>
+<p class="fnnote">Input: bytes, spec, at &middot; Output: result</p>
 <h2>What it is</h2>
 <p>The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = unpack(bytes, spec, [endian="little"])</code></td><td><div class="ioitem"><code>bytes</code> <span class="iotype">&mdash;</span><span class="iodesc">The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list.</span></div>
+<tr><td class="iocode"><code>result = unpack(bytes, spec, [at=0, endian="little"])</code></td><td><div class="ioitem"><code>bytes</code> <span class="iotype">&mdash;</span><span class="iodesc">The inverse of <code>pack</code>: <code>bytes</code> is a byte buffer, <code>spec</code> the same field list.</span></div>
 <div class="ioitem"><code>spec</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>bytes</code> above</span></div>
-<div class="ioitem"><code>endian</code> <span class="iotype">optional (default <code>"little"</code>)</span><span class="iodesc"><code>unpack([0, 1, 255, 254], "i16,i16", endian="big")</code> is <code>[1, -2]</code>.</span></div>
+<div class="ioitem"><code>at</code> <span class="iotype">optional (default <code>0, endian="little"</code>)</span><span class="iodesc"><code>at=</code> starts at that byte offset.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector or number</span></div>
-</td><td>Returns a vector of numbers, one per field. A buffer shorter than the spec needs is an error. <code>unpack([0xAA, 0x10, 0x00, 0x00, 0x00, 0xC0, 0x3F], "u8,u16,f32")</code> is <code>[170, 16, 1.5]</code>; <code>unpack([0, 1, 255, 254], "i16,i16", endian="big")</code> is <code>[1, -2]</code>.</td></tr>
+</td><td>Returns a vector of numbers, one per field. A buffer shorter than the spec needs is an error. <code>unpack([0xAA, 0x10, 0x00, 0x00, 0x00, 0xC0, 0x3F], "u8,u16,f32")</code> is <code>[170, 16, 1.5]</code>; <code>unpack([0, 1, 255, 254], "i16,i16", endian="big")</code> is <code>[1, -2]</code>. <code>at=</code> starts at that byte offset. A named layout <code>"{f: f32, re: f32, im: f32}"</code> returns a record (<code>r.re</code>); with a count in front, <code>"21{f: f32, re: f32, im: f32}"</code>, it returns a table of 21 rows (<code>pts.re</code> is a column, <code>pts[0]</code> a row). *<code>at=</code> and named layouts since v0.4.32.*</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/collections-strings.html">Collections & strings</a> chapter is where one belongs.</p>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+tx = ends[<span class="n">0</span>]
+rx = ends[<span class="n">1</span>]
+body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
+frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)], <span class="s">"u32"</span>)]
+
+<span class="k">function</span> <span class="f">frame_ok</span>(f)
+    sent = <span class="f">unpack</span>(f, <span class="s">"u32"</span>, <span class="a">at</span>=<span class="n">5</span>)
+    <span class="k">return</span> <span class="f">crc32</span>(f[<span class="n">0</span>:<span class="n">4</span>]) == sent[<span class="n">0</span>]
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">write</span>(tx, frame)
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># false: one bit was flipped</span>
+<span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
+<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
