@@ -10,6 +10,16 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.34]
+
+New optimizers, an Optuna-style tuner, and scoring and plotting helpers for models.
+
+### Added
+
+- **Scoring and plotting**: `score_classifier`, `score_regressor`, `plot_confusion`, `plot_roc`, `plot_pr`, `plot_pred_vs_true`, `plot_residuals`, `plot_compare`, `plot_history`, `plot_rewards`, `plot_tune`; `auc(x, y)`; `average=` for `f1`/`precision`/`recall`; `fit(verbose="bar")` progress bar with ETA. Example: `example_codes/deep_learning/evaluate_and_plot.qu`. (*Added in v0.4.34*)
+- **Newer optimizers** `lion`, `radam`, `adabelief`, `lamb`, `ademamix` and `muon` for `fit(optimizer=...)` and the RL agents, and **`make_optimizer(name, ...)`** to pick any optimizer by name. (*Added in v0.4.34*)
+- **Hyperparameter search**: `tune(objective, space, trials)` with a TPE sampler (as in Optuna), ranges `float_range`, `int_range`, `one_of`, `search_space`, early stopping and a rough parameter importance. Example: `example_codes/deep_learning/tune_network.qu`. (*Added in v0.4.34*)
+
 ## [0.4.33]
 
 Serial and acquisition groundwork: a frame parser that no longer slows down as its buffer grows, a timeout for `channel_recv`, and error messages that say what Qu does instead.

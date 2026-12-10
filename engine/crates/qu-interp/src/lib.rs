@@ -38,6 +38,9 @@ mod nn;
 mod nn_bridge;
 mod nn_data;
 mod nn_rl;
+mod mlviz;
+mod optim;
+mod tune;
 pub mod pdf_font;
 /// Signatures and one-line descriptions for the builtins, joined from the
 /// stdlib chapters at build time by `tools/gen_builtin_docs.qu`. This is
@@ -21142,6 +21145,9 @@ self.eval_grad(loss, wrt)
             n if nn_bridge::IO_NAMES.contains(&n) => nn_bridge::io_builtin(self, n, arg_all(&args), &style),
             n if nn_data::NAMES.contains(&n) => nn_data::builtin(n, arg_all(&args), &style, &mut self.rng),
             n if nn_rl::NAMES.contains(&n) => nn_rl::builtin(self, n, arg_all(&args), &style, seed),
+            n if optim::NAMES.contains(&n) => optim::builtin(self, n, arg_all(&args), &style),
+            n if mlviz::NAMES.contains(&n) => mlviz::builtin(self, n, arg_all(&args), &style),
+            n if tune::NAMES.contains(&n) => tune::builtin(self, n, arg_all(&args), &style, seed),
             "dropout_layer" => {
                 let rate = if arg_all(&args).is_empty() {
                     style_num(&style, "rate").unwrap_or(0.5)
@@ -41286,7 +41292,10 @@ self.eval_grad(loss, wrt)
                 if a.is_empty() {
                     return e(format!("{f}: actual/predicted can't be empty"));
                 }
-                let (p, r, f1) = classification_prf_macro(&a, &b);
+                let average = style_str(&style, "average").unwrap_or_else(|| "macro".to_string());
+                let pos_label = style_num(&style, "pos_label").unwrap_or(1.0);
+                let (p, r, f1) = classification_prf(&a, &b, &average, pos_label)
+                    .map_err(|m| EvalError { msg: format!("{f}: {m}") })?;
                 Ok(Value::Num(match f {
                     "precision" => p,
                     "recall" => r,
@@ -41866,6 +41875,28 @@ self.eval_grad(loss, wrt)
             }
             // `roc_curve(actual, score)` / `pr_curve(actual, score)` -- the curves
             // behind `roc_auc`: 0/1 labels against any real-valued score.
+            // `auc(x, y)`: the area under any curve by the trapezoid rule, e.g.
+            // `auc(r.fpr, r.tpr)` for a `roc_curve` result or `auc(p.recall,
+            // p.precision)` for a `pr_curve` one. `x` must be monotonic.
+            "auc" => {
+                let x = to_vec(arg0(&args)?)?;
+                let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
+                    msg: "auc(x, y) needs 2 arguments, e.g. auc(r.fpr, r.tpr)".into(),
+                })?)?;
+                if x.len() != y.len() {
+                    return e(format!("auc: x has {} points but y has {}", x.len(), y.len()));
+                }
+                if x.len() < 2 {
+                    return e("auc: needs at least two points");
+                }
+                let up = x.windows(2).all(|w| w[1] >= w[0]);
+                let down = x.windows(2).all(|w| w[1] <= w[0]);
+                if !(up || down) {
+                    return e("auc: x must be monotonic (all increasing or all decreasing)");
+                }
+                let area: f64 = x.windows(2).zip(y.windows(2)).map(|(xs, ys)| (xs[1] - xs[0]) * (ys[0] + ys[1]) / 2.0).sum();
+                Ok(Value::Num(area.abs()))
+            }
             "roc_curve" | "pr_curve" => {
                 let actual = to_vec(arg0(&args)?)?;
                 let score = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
@@ -48680,15 +48711,15 @@ fn edit_distance(a: &str, b: &str, budget: usize) -> Option<usize> {
 
 pub const BUILTIN_NAMES: &[&str] = &[
     "DataFrame", "StreamFile", "StreamURL", "ablation_study", "abs", "accessed_at", "accuracy",
-    "acf", "acos", "acosh", "adadelta", "adagrad", "adam", "adamax", "adamw", "adaptive_threshold",
+    "acf", "acos", "acosh", "adabelief", "adadelta", "adagrad", "adam", "adamax", "adamw", "adaptive_threshold",
     "adc", "add", "add_edge", "add_marker", "add_node", "add_noise", "add_region",
-    "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
+    "ademamix", "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
     "after_last", "agglomerative", "algorigram", "all", "allpass", "and", "angle", "animate", "annotate", "any",
     "append", "append_all", "append_entry", "append_text", "apply", "apply_calibration", "apply_calibration_curve",
     "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "archive", "archive_defaults", "area", "arg",
     "argmax", "argmean", "argmedian", "argmin", "argquantile", "argsort", "argv", "arima", "arrow",
     "arrowtext", "as_text", "asc", "asin", "asinh", "astar_mrmr", "at", "atan", "atan2", "atanh",
-    "available", "avgpool2d", "avgpool_layer", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
+    "auc", "available", "avgpool2d", "avgpool_layer", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
     "basin_hopping", "batchnorm_layer", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
     "berninv", "bernpdf", "bernrnd", "bernstat", "bessel", "besseli", "besselj", "besselk",
     "bessely", "beta", "betacdf", "betafit", "betainc", "betainv",
@@ -48731,7 +48762,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "filter_info", "filter_init", "filter_next", "filtfilt", "find", "find_clipping", "find_edges",
     "find_hex", "find_missing", "find_outliers", "find_peaks", "find_pulses", "find_trigger",
     "find_zero_crossings", "findpeaks", "finv", "fir1", "firls", "firpm", "first", "fit",
-    "fit_scaler", "fix", "flat_map", "flatten", "flip", "fliplr", "flipud", "floor", "fminbnd", "fold", "fontfamily",
+    "fit_scaler", "fix", "flat_map", "flatten", "flip", "fliplr", "flipud", "float_range", "floor", "fminbnd", "fold", "fontfamily",
     "fontsize", "fopen", "foreground_mask", "format", "forward", "fpdf", "freqz", "frnd", "fsolve",
     "fstat",
     "fuzzy_pid_init", "fvtool", "fzero", "gain", "gamcdf", "gamfit", "gaminv", "gamma", "gammainc",
@@ -48751,7 +48782,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "image_regions", "imagesc", "imbothat", "imclose", "imdilate", "imequalize", "imerode",
     "imfilter", "imhist", "imnoise", "imopen", "impedance", "impedance_from_reflection", "impulse",
     "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "indent",
-    "index", "index_of", "indexof", "inductor", "input", "insert", "insert_column", "insert_row", "integral2",
+    "index", "index_of", "indexof", "inductor", "input", "insert", "insert_column", "insert_row", "int_range", "integral2",
     "interp1", "interp2", "interp_eval", "interpolate_at", "interpolate_nan", "inv", "inverse_transform", "invert",
     "invhilb", "iqr", "irfft", "is_clipped", "is_empty", "is_full", "is_readonly", "is_stable", "isbanded",
     "isdiag", "isfinite", "isinf", "isnan", "isolation_forest", "isposdef", "isprime", "issymmetric",
@@ -48759,12 +48790,12 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "json2csv", "json2xml", "json_delete", "json_get", "json_set", "jsonify", "k_fold", "kaiser",
     "kaiserord", "kalman_init", "kapur_threshold", "keys", "kfold", "kill", "kmeans",
     "kmeans_centers", "kmeans_model", "kmedians_model", "kmedoids_model", "knn_model", "kron",
-    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lasso_model", "last", "last_index_of", "layer_norm", "layernorm_layer", "lcase", "lcm",
+    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lamb", "lasso_model", "last", "last_index_of", "layer_norm", "layernorm_layer", "lcase", "lcm",
     "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levenshtein",
     "lfilter",
     "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
     "line_range", "line_set", "linearize", "lines", "linked_list", "linprog",
-    "linspace", "list_archive", "list_dir", "list_files",
+    "linspace", "lion", "list_archive", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
     "load_model", "load_sim", "load_svg", "load_weights", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
     "logncdf", "lognfit", "logninv", "lognpdf", "lognrnd", "lognstat", "logspace", "logsumexp",
@@ -48774,18 +48805,18 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "lti_poles", "lti_series", "lti_ss", "lti_step", "lti_tf", "lti_to_ss", "lti_to_tf",
     "lti_to_zpk", "lti_zeros", "lti_zpk", "ltrim", "lu", "lyap", "mae", "mag2db", "magnitude",
     "make_file",
-    "map", "markers", "markov_chain", "matlab_exec", "matmul", "max", "maximum", "maxpool2d",
+    "make_optimizer", "map", "markers", "markov_chain", "matlab_exec", "matmul", "max", "maximum", "maxpool2d",
     "maxpool_layer", "md2html", "mean", "mean_shift", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
     "mel_spectrogram", "mem_usage", "memoize", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
     "minutely_profile", "mirror", "mismatch_loss", "mkdir", "mlp_classifier", "mm", "mmap_len",
     "mmap_open", "mmap_read", "mod", "mode", "modified_at", "monte_carlo", "monthly_profile",
     "move", "move_file", "mse", "mtimes", "mul", "multi_head_attention", "multi_otsu", "multisine",
-    "multithreshold", "mutex", "mutex_add", "mutex_get", "mutex_set", "mutex_update",
+    "multithreshold", "muon", "mutex", "mutex_add", "mutex_get", "mutex_set", "mutex_update",
     "mutual_info_classif", "mvnpdf", "n_permutations", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
     "nbinfit", "nbininv", "nbinpdf", "nbinrnd", "nbinstat", "nbytes", "nchoosek", "ncol",
     "neighbors", "nesterov_sgd", "net_evaluate", "newton", "nmf", "nnls", "nnz", "nor", "norm", "normal",
     "normalize", "normcdf", "normfit", "norminv", "normpdf", "normrnd", "normstat", "notch", "now",
-    "nrow", "null", "numel", "nyquist", "ode23", "ode45", "ode_stiff", "ols_model", "one_hot", "ones",
+    "nrow", "null", "numel", "nyquist", "ode23", "ode45", "ode_stiff", "ols_model", "one_hot", "one_of", "ones",
     "ones_like", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
     "overshoot", "pack", "pad_bytes", "pad_left", "pad_right", "palette", "panel", "parallel",
     "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "partial", "particle_filter",
@@ -48793,7 +48824,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "path_normalize", "path_parent", "path_relative_to", "path_split_ext", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
-    "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "pls_model",
+    "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_tune", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
     "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "ppo", "pr_curve",
@@ -48805,7 +48836,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "push_front", "pwd", "pwl", "pwm", "python_exec", "pzplot", "q_learning", "qam_demodulate",
     "qam_modulate", "qda_model", "qr", "quad", "quad_info", "quadprog",
     "quantile", "quantile_normalize",
-    "queue", "quick_mlp", "r2", "raincloud", "rand", "randi", "randn", "random_forest_model",
+    "queue", "quick_mlp", "r2", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
     "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
     "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_input",
@@ -48825,7 +48856,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
     "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "save_weights", "savefig", "savgol", "sawtooth",
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
-    "sech", "seed",
+    "score_classifier", "score_regressor", "search_space", "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
     "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_mock", "serial_open", "serial_pair", "serial_ports",
     "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256",
@@ -48851,7 +48882,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "toupper", "tpdf", "trace", "trace_diff", "trace_load", "trace_save", "track", "train_loop",
     "train_test_split", "train_val_test_split", "transfer_function", "transform",
     "transformer_block", "transformer_layer", "transpose", "trapz", "tree_model", "triangle", "tril", "trim", "triu",
-    "trnd", "tsne", "tstat", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
+    "trnd", "tsne", "tstat", "tune", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
     "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "upper", "upsample", "val",
@@ -53072,6 +53103,60 @@ fn tree_depth(tree: &TreeArrays, node: usize) -> usize {
 /// (p+r)`), not the harmonic mean of the macro-averaged P and R — those
 /// are mathematically different quantities, and sklearn's `f1_score(
 /// average="macro")` is the former.
+/// Precision, recall and F1 averaged the way scikit-learn offers: `"macro"`
+/// (each class counts equally), `"micro"` (pool every decision first),
+/// `"weighted"` (macro, weighted by how many true examples each class has)
+/// or `"binary"` (only the class `pos_label`).
+/// `75 s` as `1m15s`, for progress lines.
+fn fmt_eta(seconds: f64) -> String {
+    let s = seconds.max(0.0).round() as u64;
+    if s >= 3600 { format!("{}h{:02}m", s / 3600, s % 3600 / 60) } else if s >= 60 { format!("{}m{:02}s", s / 60, s % 60) } else { format!("{s}s") }
+}
+
+fn classification_prf(actual: &[f64], predicted: &[f64], average: &str, pos_label: f64) -> Result<(f64, f64, f64), String> {
+    let mut counts: HashMap<i64, (usize, usize, usize)> = HashMap::new(); // class -> (tp, fp, fn)
+    for (&a, &p) in actual.iter().zip(predicted) {
+        let (ai, pi) = (a.round() as i64, p.round() as i64);
+        counts.entry(ai).or_insert((0, 0, 0));
+        counts.entry(pi).or_insert((0, 0, 0));
+        if ai == pi {
+            counts.get_mut(&ai).unwrap().0 += 1;
+        } else {
+            counts.get_mut(&pi).unwrap().1 += 1;
+            counts.get_mut(&ai).unwrap().2 += 1;
+        }
+    }
+    let prf = |tp: usize, fp: usize, fnc: usize| {
+        let p = if tp + fp == 0 { 0.0 } else { tp as f64 / (tp + fp) as f64 };
+        let r = if tp + fnc == 0 { 0.0 } else { tp as f64 / (tp + fnc) as f64 };
+        (p, r, if p + r == 0.0 { 0.0 } else { 2.0 * p * r / (p + r) })
+    };
+    match average {
+        "macro" => Ok(classification_prf_macro(actual, predicted)),
+        "weighted" => {
+            let (mut sp, mut sr, mut sf, mut total) = (0.0, 0.0, 0.0, 0.0);
+            for &(tp, fp, fnc) in counts.values() {
+                let support = (tp + fnc) as f64;
+                let (p, r, f1) = prf(tp, fp, fnc);
+                sp += p * support;
+                sr += r * support;
+                sf += f1 * support;
+                total += support;
+            }
+            Ok((sp / total, sr / total, sf / total))
+        }
+        "micro" => {
+            let (tp, fp, fnc) = counts.values().fold((0, 0, 0), |a, c| (a.0 + c.0, a.1 + c.1, a.2 + c.2));
+            Ok(prf(tp, fp, fnc))
+        }
+        "binary" => match counts.get(&(pos_label.round() as i64)) {
+            Some(&(tp, fp, fnc)) => Ok(prf(tp, fp, fnc)),
+            None => Err(format!("pos_label={pos_label} does not occur in actual or predicted")),
+        },
+        other => Err(format!("average must be \"macro\", \"micro\", \"weighted\" or \"binary\", got \"{other}\"")),
+    }
+}
+
 fn classification_prf_macro(actual: &[f64], predicted: &[f64]) -> (f64, f64, f64) {
     let mut counts: HashMap<i64, (usize, usize, usize)> = HashMap::new(); // class -> (tp, fp, fn)
     for (&a, &p) in actual.iter().zip(predicted) {
@@ -58053,6 +58138,8 @@ enum SequentialFitBase {
     /// `optimizer=adadelta(...)` (2026-08-26) — see
     /// [`apply_adadelta_update`].
     Adadelta,
+    /// `lion`, `radam`, `adabelief`, `lamb`, `ademamix`, `muon` — see `optim.rs`.
+    Modern,
 }
 
 /// An optional learning-rate CONTROLLER wrapping the base update rule
@@ -58360,6 +58447,49 @@ fn apply_nadam_update(
             one_minus_beta1_t, one_minus_beta1_t1, one_minus_beta2_t,
         )?;
         let new_val = flat_to_value(&old, &old_flat)?;
+        let mut new_rec = prec;
+        for entry in new_rec.iter_mut() {
+            if entry.0 == *field {
+                entry.1 = new_val.clone();
+            }
+        }
+        params[*layer_idx] = Value::Record(Arc::new(new_rec));
+    }
+    Ok(params)
+}
+
+/// The newer rules of `optim.rs` (`lion`, `radam`, ...): same contract as
+/// [`apply_adam_update`], with one list of state buffers per leaf.
+fn apply_modern_update(
+    base_params: &[Value],
+    leaves: &[(usize, &'static str, Value)],
+    grads: &[Value],
+    state: &mut HashMap<(usize, &'static str), Vec<Vec<f64>>>,
+    rule: optim::Rule,
+    lr: f64,
+    t: i32,
+) -> R<Vec<Value>> {
+    let mut params = base_params.to_vec();
+    for ((layer_idx, field, _), g) in leaves.iter().zip(grads.iter()) {
+        let prec = match &params[*layer_idx] {
+            Value::Record(r) => r.as_ref().clone(),
+            other => return e(format!("fit: internal error, expected a params record, found {}", other.type_name())),
+        };
+        let old = prec.iter().find(|(k, _)| k == field).map(|(_, v)| v.clone()).ok_or_else(|| EvalError {
+            msg: format!("fit: internal error, missing `{field}` in layer {layer_idx} params"),
+        })?;
+        let g_flat = to_vec(g)?;
+        let mut flat = to_vec(&old)?;
+        if g_flat.len() != flat.len() {
+            return e("fit: internal error, optimizer gradient shape mismatch");
+        }
+        let (rows, cols) = match &old {
+            Value::Mat(m) => m.shape(),
+            _ => (1, flat.len()),
+        };
+        let slots = state.entry((*layer_idx, *field)).or_default();
+        optim::step(rule, slots, &mut flat, &g_flat, rows, cols, lr, t);
+        let new_val = flat_to_value(&old, &flat)?;
         let mut new_rec = prec;
         for entry in new_rec.iter_mut() {
             if entry.0 == *field {
@@ -58748,6 +58878,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // `adam` PLUS an optional `LrController`.
     let opt_val = style_entry(&style, "optimizer").map(|(_, v)| v.clone())
         .or_else(|| spec.field("optimizer").cloned());
+    let mut modern_rule: Option<optim::Rule> = None;
     let (base, mut lr, opt_beta1, opt_beta2, opt_eps, opt_decay, opt_extra, controller): (SequentialFitBase, f64, f64, f64, f64, f64, f64, Option<LrController>) = match opt_val {
         Some(Value::Model(m)) if m.kind == "sgd" || m.kind == "adam" => {
             let default_lr = if m.kind == "adam" { 0.001 } else { 0.01 };
@@ -58811,6 +58942,11 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             let eps = m.field("eps").and_then(|v| v.as_num().ok()).unwrap_or(1e-8);
             (SequentialFitBase::Adadelta, 0.0, 0.9, 0.999, eps, 0.9, rho, None)
         }
+        Some(Value::Model(m)) if optim::Rule::from_spec(&m).is_some() => {
+            let (rule, lr) = optim::Rule::from_spec(&m).expect("checked just above");
+            modern_rule = Some(rule);
+            (SequentialFitBase::Modern, lr, 0.9, 0.999, 1e-8, 0.9, 0.0, None)
+        }
         Some(Value::Model(m)) if m.kind == "lr_adaptive" => {
             let lr = m.field("lr").and_then(|v| v.as_num().ok()).unwrap_or(0.01);
             let increase_factor = m.field("increase_factor").and_then(|v| v.as_num().ok()).unwrap_or(1.1);
@@ -58832,7 +58968,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             (base, lr, 0.9, 0.999, 1e-8, 0.9, 0.0, Some(LrController::Plateau { patience, factor, min_lr }))
         }
         Some(other) => return e(format!(
-            "fit: optimizer must be an sgd(...)/adam(...)/rmsprop(...)/adamax(...)/nesterov_sgd(...)/adagrad(...)/nadam(...)/adamw(...)/adadelta(...)/lr_adaptive(...)/lr_plateau(...) spec, found {}",
+            "fit: optimizer must be an sgd(...)/adam(...)/rmsprop(...)/adamax(...)/nesterov_sgd(...)/adagrad(...)/nadam(...)/adamw(...)/adadelta(...)/lion(...)/radam(...)/adabelief(...)/lamb(...)/ademamix(...)/muon(...)/lr_adaptive(...)/lr_plateau(...) spec, found {}",
             other.type_name()
         )),
         None => (SequentialFitBase::Sgd, style_num(style, "lr").unwrap_or(0.1), 0.9, 0.999, 1e-8, 0.9, 0.0, None),
@@ -58871,6 +59007,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     let mut adagrad_state: HashMap<(usize, &'static str), Vec<f64>> = HashMap::new();
     let mut nadam_state: HashMap<(usize, &'static str), (Vec<f64>, Vec<f64>)> = HashMap::new();
     let mut adamw_state: HashMap<(usize, &'static str), (Vec<f64>, Vec<f64>)> = HashMap::new();
+    let mut modern_state: HashMap<(usize, &'static str), Vec<Vec<f64>>> = HashMap::new();
     let mut adadelta_state: HashMap<(usize, &'static str), (Vec<f64>, Vec<f64>)> = HashMap::new();
     // `lr_plateau`-only bookkeeping (unused otherwise).
     let mut plateau_best = f64::INFINITY;
@@ -58918,7 +59055,8 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // Long runs: validation data, progress lines, early stopping, checkpoints
     // and a learning-rate schedule.
     let validation = style_entry(style, "validation").map(|(_, v)| v.clone());
-    let verbose = matches!(style_entry(style, "verbose"), Some((_, Value::Bool(true))));
+    let progress_bar = matches!(style_entry(style, "verbose"), Some((_, Value::Str(s))) if s.as_str() == "bar");
+    let verbose = progress_bar || matches!(style_entry(style, "verbose"), Some((_, Value::Bool(true))));
     let patience = match style_num(style, "patience") {
         Some(p) if p >= 1.0 && p.fract() == 0.0 => Some(p as usize),
         Some(_) => return e("fit: patience must be a positive number of epochs"),
@@ -58960,6 +59098,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         None => None,
     };
     let mut global_step: i32 = 0;
+    let run_started = std::time::Instant::now();
     for ep in 0..epochs {
         let started = std::time::Instant::now();
         let order: Vec<usize> = if minibatched {
@@ -59144,6 +59283,10 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
                         SequentialFitBase::Adadelta => {
                             apply_adadelta_update(&current_params, &leaves, &grads, &mut adadelta_state, opt_extra, opt_eps)?
                         }
+                        SequentialFitBase::Modern => {
+                            let rule = modern_rule.expect("Modern base always carries its rule");
+                            apply_modern_update(&current_params, &leaves, &grads, &mut modern_state, rule, lr, global_step as i32)?
+                        }
                         SequentialFitBase::Sgd => apply_sgd_update(&current_params, &leaves, &grads, lr)?,
                     };
                     loss_history.push(loss_num);
@@ -59166,7 +59309,13 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         }
         let train_loss = loss_history.last().copied().unwrap_or(f64::NAN);
         let mut monitored = train_loss;
-        let mut report = format!("epoch {}/{epochs}  loss {train_loss:.4}", ep + 1);
+        let mut report = if progress_bar {
+            let done = (ep + 1) as f64 / epochs as f64;
+            let filled = (done * 24.0).round() as usize;
+            format!("[{}{}] {:>3.0}%  epoch {}/{epochs}  loss {train_loss:.4}", "#".repeat(filled), "-".repeat(24 - filled), done * 100.0, ep + 1)
+        } else {
+            format!("epoch {}/{epochs}  loss {train_loss:.4}", ep + 1)
+        };
         if let Some(data) = &validation {
             let s = nn_bridge::score(interp, &snapshot(&current_params), data, None, &loss_kind, huber_delta)?;
             monitored = s.loss;
@@ -59178,7 +59327,13 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             }
         }
         if verbose {
-            report.push_str(&format!("  ({:.1} s)\n", started.elapsed().as_secs_f64()));
+            if progress_bar {
+                let spent = run_started.elapsed().as_secs_f64();
+                let left = spent / (ep + 1) as f64 * (epochs - ep - 1) as f64;
+                report.push_str(&format!("  {:.1} s/epoch  ETA {}\n", started.elapsed().as_secs_f64(), fmt_eta(left)));
+            } else {
+                report.push_str(&format!("  ({:.1} s)\n", started.elapsed().as_secs_f64()));
+            }
             interp.out.push_str(&report);
             if let Some(cb) = interp.on_print.as_mut() {
                 cb(&report);
@@ -93508,6 +93663,226 @@ net.fit(reshape([1.0, 2.0], 2, 1), [1.0, 2.0], epochs=1, {bad})"
         assert!(err.msg.contains("gamma"), "got: {}", err.msg);
         let err = run_err("enter() := 0\n walk(s, a) := (s, 0, false)\n a = q_learning(rl_env(enter, walk, actions=2), 2)");
         assert!(err.msg.contains("states="), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn every_new_optimizer_trains_a_network() {
+        let mut script = String::from(
+            "X = [-1; -0.5; 0; 0.5; 1; 1.5]
+ Y = 2 * X + 1
+             mk() := sequential((dense_layer(1, 8, activation=\"tanh\"), dense_layer(8, 8, activation=\"tanh\"), dense_layer(8, 1)), seed=3)
+",
+        );
+        for (name, lr) in [("lion", 0.01), ("radam", 0.02), ("adabelief", 0.02), ("lamb", 0.02), ("ademamix", 0.02), ("muon", 0.02)] {
+            script.push_str(&format!(
+                "n_{name} = mk().fit(X, Y, epochs=150, loss=\"mse\", optimizer={name}(lr={lr}))
+                 first_{name} = n_{name}.loss_history[0]
+ last_{name} = n_{name}.loss_history[149]
+"
+            ));
+        }
+        let it = run(&script);
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        for name in ["lion", "radam", "adabelief", "lamb", "ademamix", "muon"] {
+            let (first, last) = (n(&format!("first_{name}")), n(&format!("last_{name}")));
+            assert!(last < first * 0.2, "{name}: loss went {first} -> {last}");
+        }
+        let err = run_err("a = lion(0.1)");
+        assert!(err.msg.contains("optimizer"), "got: {}", err.msg);
+        let err = run_err("a = muon(lr=-1)");
+        assert!(err.msg.contains("lr"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn tune_finds_good_parameters_in_continuous_integer_log_and_choice_spaces() {
+        let it = run(
+            "bowl(p) := (p.x - 3) ^ 2 + (p.y + 1) ^ 2
+             s = tune(bowl, search_space(x=float_range(-10, 10), y=float_range(-10, 10)), 80, seed=1)
+             qx = s.best.x
+             qy = s.best.y
+             bv = s.best_value
+             rnd = tune(bowl, 80, sampler=\"random\", seed=1, x=float_range(-10, 10), y=float_range(-10, 10))
+             rv = rnd.best_value
+ n_values = length(s.values)
+             function mixed(p)
+                 miss = 1
+                 if p.kind == \"b\"
+                     miss = 0
+                 end if
+                 return abs(p.n - 7) + miss + (log10(p.lr) + 3) ^ 2
+             end function
+             m = tune(mixed, 60, seed=2, n=int_range(1, 20), kind=one_of(\"a\", \"b\", \"c\"), lr=float_range(1e-5, 1, log=true))
+             mn = m.best.n
+ mk = m.best.kind
+ mlr = log10(m.best.lr)
+             up(p) := 10 - (p.x - 1) ^ 2
+             hi = tune(up, 40, direction=\"maximize\", seed=3, x=float_range(-5, 5))
+             hv = hi.best_value
+             only_x(p) := p.x ^ 2
+             imp = tune(only_x, 60, seed=4, x=float_range(-3, 3), noise=float_range(0, 1)).importance
+             ix = imp.x
+ inoise = imp.noise
+             stopped = tune(bowl, 100, stop_at=5, seed=1, x=float_range(-10, 10), y=float_range(-10, 10))
+             n_stopped = length(stopped.values)
+",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("bv") < 0.6, "TPE on a bowl: {} at ({}, {})", n("bv"), n("qx"), n("qy"));
+        assert_eq!(n("n_values"), 80.0);
+        assert!(n("mn") >= 6.0 && n("mn") <= 8.0, "n = {}", n("mn"));
+        assert!((n("mlr") + 3.0).abs() < 0.8, "log10 lr = {}", n("mlr"));
+        assert!(matches!(it.get("mk"), Some(Value::Str(k)) if k.as_str() == "b"));
+        assert!(n("hv") > 9.8, "maximising 10 - (x-1)^2 gave {}", n("hv"));
+        assert!(n("ix") > 0.7 && (n("ix") + n("inoise") - 1.0).abs() < 1e-9, "importance {} {}", n("ix"), n("inoise"));
+        assert!(n("n_stopped") < 100.0, "stop_at ends the search early, ran {}", n("n_stopped"));
+        let _ = n("rv");
+    }
+
+    #[test]
+    fn f1_averages_and_auc_of_a_curve() {
+        // three classes: 0 x4 (3 right), 1 x2 (1 right, 1 called 2), 2 x2 (2 right, 1 stray 0)
+        let it = run(
+            "y  = [0,0,0,0,1,1,2,2]
+             yh = [0,0,0,1,1,2,2,2]
+             mi = f1(y, yh, average=\"micro\")
+             ma = f1(y, yh)
+             we = f1(y, yh, average=\"weighted\")
+             b = [0,0,1,1,1,0,1,0]
+             bh = [0,0,0,1,1,0,1,1]
+             bi = f1(b, bh, average=\"binary\")
+             r = roc_curve(b, [0.1,0.4,0.35,0.8,0.7,0.2,0.9,0.5])
+             a1 = auc(r.fpr, r.tpr)
+ a2 = roc_auc(b, [0.1,0.4,0.35,0.8,0.7,0.2,0.9,0.5])
+             sq = auc([0, 1], [0, 1])
+ tri = auc([0, 1, 2], [0, 2, 0])
+",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!((n("mi") - 6.0 / 8.0).abs() < 1e-12, "micro F1 equals accuracy: {}", n("mi"));
+        // class 0: p 1, r .75, f1 6/7; class 1: p .5, r .5, f1 .5; class 2: p 1/3... computed below
+        let f0 = 2.0 * 1.0 * 0.75 / 1.75;
+        let f1c = 0.5;
+        let f2 = 2.0 * (2.0 / 3.0) * 1.0 / (2.0 / 3.0 + 1.0);
+        assert!((n("ma") - (f0 + f1c + f2) / 3.0).abs() < 1e-12, "macro {}", n("ma"));
+        assert!((n("we") - (f0 * 4.0 + f1c * 2.0 + f2 * 2.0) / 8.0).abs() < 1e-12, "weighted {}", n("we"));
+        assert!((n("bi") - 0.75).abs() < 1e-12);
+        assert!((n("a1") - n("a2")).abs() < 1e-12, "auc of the roc curve equals roc_auc");
+        assert!((n("sq") - 0.5).abs() < 1e-12 && (n("tri") - 2.0).abs() < 1e-12);
+        let err = run_err("f1([0,1], [0,1], average=\"mean\")");
+        assert!(err.msg.contains("average"), "got: {}", err.msg);
+        let err = run_err("auc([0, 2, 1], [0, 1, 2])");
+        assert!(err.msg.contains("monotonic"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn verbose_bar_prints_a_progress_bar_with_an_eta() {
+        let it = run(
+            "X = [-1; 0; 1; 2]
+ Y = 2 * X
+             net = sequential((dense_layer(1, 2), dense_layer(2, 1)), seed=1).fit(X, Y, epochs=4, verbose=\"bar\")
+",
+        );
+        let out = it.out.clone();
+        assert!(out.contains("[######------------------] ") && out.contains("100%") && out.contains("ETA"), "got: {out}");
+    }
+
+    #[test]
+    fn ml_plots_draw_what_they_say_and_refuse_bad_input() {
+        let dir = std::env::temp_dir().join("qu_mlviz_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let d = dir.to_string_lossy().replace('\\', "/");
+        let it = run(&format!(
+            "y = [0,0,1,1,1,0,1,0,1,1]
+ yh = [0,0,0,1,1,0,1,1,1,1]
+ s = [0.1,0.4,0.35,0.8,0.7,0.2,0.9,0.5,0.75,0.65]
+             c = score_classifier(y, yh, scores=s)
+ acc = c.accuracy
+ auc_v = c.roc_auc
+             plot_confusion(y, yh, labels=(\"neg\", \"pos\"))
+ savefig(\"{d}/conf.svg\")
+ figure()
+             plot_roc(y, s)
+ savefig(\"{d}/roc.svg\")
+ figure()
+             plot_pr(y, s)
+ figure()
+             t = [1,2,3,4,5,6]
+ tp = [1.1,1.9,3.2,3.9,5.1,6.2]
+             r = score_regressor(t, tp)
+ rm = r.rmse
+ me = r.mean_error
+ r2v = r.r2
+             plot_pred_vs_true(t, tp)
+ figure()
+ plot_residuals(t, tp)
+ figure()
+             plot_compare(t, tp)
+ savefig(\"{d}/cmp.svg\")
+ figure()
+             net = sequential((dense_layer(1, 3), dense_layer(3, 1)), seed=1).fit(t, tp, epochs=5, validation=(t, tp))
+             plot_history(net)
+ figure()
+ plot_rewards(tp, window=2)
+ figure()
+             f(p) := p.x ^ 2
+ st = tune(f, 8, seed=1, x=float_range(-1, 1))
+ plot_tune(st)
+"
+        ));
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!((n("acc") - 0.8).abs() < 1e-12 && n("auc_v") > 0.8);
+        let rm = (0.01 + 0.01 + 0.04 + 0.01 + 0.01 + 0.04) / 6.0_f64;
+        assert!((n("rm") - rm.sqrt()).abs() < 1e-9, "rmse {}", n("rm"));
+        assert!((n("me") - 0.0).abs() < 0.2 && n("r2v") > 0.99);
+        let svg = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+        let conf = svg("conf.svg");
+        assert!(conf.contains("neg") && conf.contains("accuracy 0.800"), "confusion labels");
+        assert!(svg("roc.svg").contains("ROC (AUC = "));
+        assert!(svg("cmp.svg").contains("predicted"));
+        let _ = std::fs::remove_dir_all(&dir);
+        let err = run_err("plot_confusion([0,1],[0,1,1])");
+        assert!(err.msg.contains("values"), "got: {}", err.msg);
+        let err = run_err("plot_history(3)");
+        assert!(err.msg.contains("loss_history"), "got: {}", err.msg);
+        let err = run_err("plot_rewards([1,2,3], window=0)");
+        assert!(err.msg.contains("window"), "got: {}", err.msg);
+        let err = run_err("plot_roc([0,1],[0.2,0.9], colour=\"red\")");
+        assert!(err.msg.contains("colour"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn tune_refuses_bad_spaces_and_objectives() {
+        let err = run_err("f(p) := 1
+ tune(f, 3)");
+        assert!(err.msg.contains("search space"), "got: {}", err.msg);
+        let err = run_err("float_range(3, 1)");
+        assert!(err.msg.contains("below"), "got: {}", err.msg);
+        let err = run_err("float_range(0, 1, log=true)");
+        assert!(err.msg.contains("above zero"), "got: {}", err.msg);
+        let err = run_err("f(p) := \"x\"
+ tune(f, 3, x=float_range(0, 1))");
+        assert!(err.msg.contains("return a number"), "got: {}", err.msg);
+        let err = run_err("f(p) := 1
+ tune(f, 3, sampler=\"magic\", x=float_range(0, 1))");
+        assert!(err.msg.contains("sampler"), "got: {}", err.msg);
+        let err = run_err("f(p) := 1
+ tune(f, 3, trails=9, x=float_range(0, 1))");
+        assert!(err.msg.contains("trails"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn tune_is_a_function_and_never_a_statement() {
+        // `tune(...)` is the builtin; `tune name ... end tune` is not a block
+        // of the language, so no editor grammar may colour `tune` as one.
+        let it = run("f(p) := p.x * p.x
+ s = tune(f, trials = 5, seed = 1, x = float_range(-1, 1))
+ n = length(s.values)
+");
+        assert_eq!(it.get("n").and_then(|v| v.as_num().ok()), Some(5.0));
+        let err = run_err("tune demo
+ x = 1
+end tune");
+        assert!(err.msg.contains("end of statement"), "got: {}", err.msg);
     }
 
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----

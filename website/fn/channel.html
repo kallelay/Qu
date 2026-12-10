@@ -99,7 +99,7 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 <div class="out"><span class="lbl">output</span><pre>none
 2
 1</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
 <span class="k">function</span> <span class="f">pump</span>(port, out, n)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         v = <span class="f">read_line</span>(port)
@@ -121,8 +121,10 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
 <span class="f">join</span>(w)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="out"><span class="lbl">output</span><pre>a
+b
+none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -158,7 +160,7 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>channel()</code> — worker-to-worker communication (2026-08-24, worker-pool pass), the message-passing counterpart to <code>mutex</code>'s shared-state: a blocking MPMC queue any worker holding the same channel can send into or receive from. Unlike <code>mutex</code>, no snapshot-time copy is needed to "give" a worker a channel — cloning a <code>Value::Channel</code> (which happens automatically when it's captured into a <code>spawn</code>/<code>pmap</code>/ <code>parallel for</code> env snapshot, same as any other variable) shares the same underlying queue, the same <code>Arc</code>-sharing convention <code>Mutex</code>/<code>Semaphore</code>/<code>Timer</code> already use.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -173,7 +175,7 @@ nb = <span class="n">0</span>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.34 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

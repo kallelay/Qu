@@ -68,15 +68,15 @@
 <h1>reinforce</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig"><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></pre>
-<p class="fnnote">Input: env, episodes, net, value_net, gamma, lambda, lr, entropy, horizon, hidden, max_steps, stop_at, keep_best, verbose, seed &middot; Output: no output</p>
+<pre class="fnsig"><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></pre>
+<p class="fnnote">Input: env, episodes, net, value_net, gamma, lambda, lr, entropy, horizon, hidden, max_steps, optimizer, stop_at, keep_best, verbose, seed &middot; Output: no output</p>
 <h2>What it is</h2>
 <p>The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than <code>ppo</code> and usually slower to learn. <em>(Added in v0.4.31)</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td><div class="ioitem"><code>env</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td><div class="ioitem"><code>env</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>episodes</code> <span class="iotype">optional (default <code>500</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>net</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>value_net</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
@@ -87,6 +87,7 @@
 <div class="ioitem"><code>horizon</code> <span class="iotype">optional (default <code>512</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>hidden</code> <span class="iotype">optional (default <code>64</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>max_steps</code> <span class="iotype">optional (default <code>500</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>optimizer</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>stop_at</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>keep_best</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>verbose</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iogap">not documented yet</span></div>
@@ -106,7 +107,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.34 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

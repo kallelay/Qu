@@ -143,6 +143,9 @@ struct Net {
     m: Vec<nn::Grads>,
     v: Vec<nn::Grads>,
     t: i32,
+    /// A newer rule from `optim.rs` (with its own learning rate) in place of Adam.
+    rule: Option<(optim::Rule, f64)>,
+    slots: HashMap<(usize, &'static str), Vec<Vec<f64>>>,
 }
 
 impl Net {
@@ -165,11 +168,27 @@ impl Net {
             return e(format!("{who}: the network has {have} outputs but needs {outputs}"));
         }
         let zero: Vec<nn::Grads> = params.iter().map(nn::zero_grads).collect();
-        Ok(Net { model, layers, params, m: zero.clone(), v: zero, t: 0 })
+        Ok(Net { model, layers, params, m: zero.clone(), v: zero, t: 0, rule: None, slots: HashMap::new() })
     }
 
     fn run(&self, x: &[f64], n: usize) -> nn::Pass {
         nn::forward(&self.layers, &self.params, x, n, false, &mut || 1.0)
+    }
+
+    /// `optimizer=lion(...)` and the like; anything else keeps Adam at `lr=`.
+    fn choose(&mut self, optimizer: &Option<Value>, who: &str) -> R<()> {
+        match optimizer {
+            None => {}
+            Some(Value::Model(m)) if m.kind == "adam" => {
+                self.rule = None;
+            }
+            Some(Value::Model(m)) => match optim::Rule::from_spec(m) {
+                Some(r) => self.rule = Some(r),
+                None => return e(format!("{who}: optimizer= must be adam(...), lion(...), radam(...), adabelief(...), lamb(...), ademamix(...) or muon(...)")),
+            },
+            Some(_) => return e(format!("{who}: optimizer= must be an optimizer such as lion(lr=0.0003)")),
+        }
+        Ok(())
     }
 
     /// One Adam step down `dout = d loss / d output`, gradient norm clipped.
@@ -178,6 +197,18 @@ impl Net {
         let norm = grads.iter().flat_map(|g| g.values()).flatten().map(|v| v * v).sum::<f64>().sqrt();
         let scale = if norm > clip { clip / norm } else { 1.0 };
         self.t += 1;
+        if let Some((rule, rule_lr)) = self.rule {
+            for (i, g) in grads.into_iter().enumerate() {
+                for (key, g) in g {
+                    let param = self.params[i].get_mut(key).unwrap();
+                    let (rows, cols) = (param.rows, param.cols);
+                    let g: Vec<f64> = g.iter().map(|v| v * scale).collect();
+                    let slots = self.slots.entry((i, key)).or_default();
+                    optim::step(rule, slots, &mut param.v, &g, rows, cols, rule_lr, self.t);
+                }
+            }
+            return;
+        }
         let (b1, b2) = (0.9f64, 0.999f64);
         let rate = lr * (1.0 - b2.powi(self.t)).sqrt() / (1.0 - b1.powi(self.t));
         for (i, g) in grads.into_iter().enumerate() {
@@ -395,6 +426,7 @@ fn dqn(interp: &mut Interp, env: Env, args: &[Value], style: &[(String, Value)])
     let mut obs = seen.see(interp, &state)?;
     let width = obs.len();
     let mut net = Net::new(interp, o.get("net"), width, env.actions, hidden, "relu", "dqn")?;
+    net.choose(&o.get("optimizer"), "dqn")?;
     let mut target = net.params.clone();
     let mut memory = Memory { obs: Vec::new(), next: Vec::new(), action: Vec::new(), reward: Vec::new(), terminal: Vec::new(), width, capacity, at: 0 };
     let (mut steps, k) = (0usize, env.actions);
@@ -486,6 +518,8 @@ fn policy_gradient(interp: &mut Interp, env: Env, args: &[Value], style: &[(Stri
     let width = seen.see(interp, &first)?.len();
     let mut policy = Net::new(interp, o.get("net"), width, env.actions, hidden, "tanh", who)?;
     let mut critic = Net::new(interp, o.get("value_net"), width, 1, hidden, "tanh", who)?;
+    policy.choose(&o.get("optimizer"), who)?;
+    critic.choose(&o.get("optimizer"), who)?;
     let k = env.actions;
     let mut pending = Some(first);
     let mut played = 0;

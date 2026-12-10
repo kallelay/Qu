@@ -30,7 +30,7 @@ sparse input, sample weights, calibration) was not audited.
 | Layers | `dense_layer`, `dropout_layer`, `sequential`, `mlp_classifier`, `quick_mlp` | far larger layer zoo |
 | Activations | in `dense_layer`: `relu`, `leaky_relu`, `gelu`, `silu`, `tanh`, `sigmoid` (v0.4.28); `softmax` as a function | absent: ELU, softplus, GLU variants |
 | Losses | `"mse"`, `"cross_entropy"` (index labels or one-hot, since v0.4.25), `"huber"`, `"bce"` (v0.4.28) | absent: NLL, cosine, focal, hinge |
-| Optimizers | `sgd`, `adam`, `adamw`, `adamax`, `nadam`, `rmsprop`, `adagrad`, `adadelta`, `nesterov_sgd` | comparable set |
+| Optimizers | `sgd`, `adam`, `adamw`, `adamax`, `nadam`, `rmsprop`, `adagrad`, `adadelta`, `nesterov_sgd`; v0.4.34: `lion`, `radam`, `adabelief`, `lamb`, `ademamix`, `muon` | comparable set; absent: Sophia, Schedule-Free, SAM, Lookahead, Prodigy, Shampoo/SOAP |
 | LR control | `lr_plateau`, `lr_adaptive`; `fit(schedule="cosine", warmup=)` (v0.4.31) | absent: step and one-cycle schedules |
 | Autodiff | `grad`, `value_and_grad`, `jacobian`, `hessian`, `param`, `stop_grad`, `check_grads` | comparable core; Qu also has `hessian` built in |
 | Training loop extras | `train_loop`; `.fit(batch_size=, shuffle=, clip_grad=)` (v0.4.28); `validation=`, `patience=`, `checkpoint=`, `verbose=` and file-backed `idx_dataset`, `binary_dataset`, `image_folder_dataset` (v0.4.31) | absent: mixed precision, background prefetch workers, user-written dataset classes, distributed training |
@@ -110,6 +110,12 @@ Tabular `q_learning` and `sarsa`; `dqn`, `ppo` and `reinforce` on user-written
 environments (`rl_env`). On CartPole (**run**) PPO reached 500 of 500 steps;
 DQN reached 125 to 335 over four seeds. Not available: continuous actions,
 parallel environments, SAC/TD3, an environment library such as Gymnasium.
+
+## Hyperparameter search (v0.4.34)
+
+`tune` with a TPE sampler and `grid_search`, compared with Optuna: no pruning
+of unpromising trials, no parallel or distributed trials, no multi-objective
+search, no CMA-ES or Gaussian-process samplers, no stored studies.
 
 ## What to build next, in order of payoff
 

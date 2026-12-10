@@ -138,7 +138,7 @@
 <main class="docmain">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>Statistics & ML</h1>
-<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Training on large datasets</a><a href="#s692">Ready-made architectures</a><a href="#s736">Reinforcement learning</a><a href="#s778">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s844">Markov chains and hidden Markov models</a><a href="#s902">Computational geometry</a><a href="#s944">Feature scaling</a><a href="#s979">Splitting and evaluation</a><a href="#s1023">Random distributions</a><a href="#s1064">Distribution families</a><a href="#s1106">Choosing k, reading learning curves, and preparing data</a><a href="#s1182">Sparse regression, more clustering and classification reports</a><a href="#s1264">Putting it together</a><a href="#s1304">More functions</a></nav>
+<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Training on large datasets</a><a href="#s692">Ready-made architectures</a><a href="#s736">Scoring and plotting results</a><a href="#s784">Hyperparameter search</a><a href="#s825">Reinforcement learning</a><a href="#s867">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s933">Markov chains and hidden Markov models</a><a href="#s991">Computational geometry</a><a href="#s1033">Feature scaling</a><a href="#s1069">Splitting and evaluation</a><a href="#s1114">Random distributions</a><a href="#s1155">Distribution families</a><a href="#s1197">Choosing k, reading learning curves, and preparing data</a><a href="#s1273">Sparse regression, more clustering and classification reports</a><a href="#s1355">Putting it together</a><a href="#s1395">More functions</a></nav>
 <p>Every statistics, machine-learning and estimation builtin that runs today. The list is read off the interpreter's own dispatch table, so nothing here is aspirational. Plain descriptive statistics — <code>mean</code>, <code>std</code>, <code>var</code>, <code>median</code> — are in <a href="core-math.html">Core Maths</a>; this chapter starts at correlation and goes up.</p>
 <h2 id="s0">Example data</h2>
 <p>A regression problem and a held-out set. Every example below runs against these.</p>
@@ -1426,6 +1426,8 @@ transformer_block: [1, -1; -1, 1; 1, -1]</pre></div></div>
 <tr><td><code>adam</code>, <code>adamw</code>, <code>nadam</code>, <code>adamax</code></td><td><code>adam(params, [lr=0.001])</code></td><td>The Adam family of per-parameter adaptive-learning-rate optimizers, given <code>params</code> (a Tensor to optimize) and a learning rate <code>lr</code> (a number, default 0.001). <code>adamw</code> decouples weight decay from the gradient update; <code>nadam</code> folds in Nesterov-style look-ahead momentum; <code>adamax</code> swaps Adam's second-moment estimate for an infinity norm. Returns an optimizer Record, or (with no <code>params</code>) a recipe Record for <code>optimizer=</code>.</td></tr>
 <tr><td><code>rmsprop</code>, <code>adagrad</code>, <code>adadelta</code></td><td><code>rmsprop(params, [lr=0.001])</code></td><td>Per-parameter learning rates derived from the running gradient history, given <code>params</code> (a Tensor to optimize) and <code>lr</code> (a number, default 0.001). <code>adagrad</code> accumulates the full gradient history and so its effective rate only shrinks over time; <code>rmsprop</code> and <code>adadelta</code> use a decaying average instead, so they keep adapting late in training. Returns an optimizer Record, or a recipe Record when called with no <code>params</code>.</td></tr>
 <tr><td><code>lr_adaptive</code>, <code>lr_plateau</code></td><td><code>lr_plateau([lr=], [patience=], [factor=], [base=])</code></td><td>Learning-rate controllers that wrap a base optimizer rather than replacing it: <code>lr=</code> the starting learning rate (number), <code>patience</code> an integer number of epochs to wait for improvement before shrinking the rate, <code>factor</code> the multiplicative shrink (a number in <code>(0, 1)</code>), and <code>base</code> a string naming the wrapped optimizer (e.g. <code>"adam"</code>). Passed as <code>optimizer=</code> wherever a plain optimizer recipe would go. Returns an optimizer-recipe Record.</td></tr>
+<tr><td><code>lion</code>, <code>radam</code>, <code>adabelief</code>, <code>lamb</code>, <code>ademamix</code>, <code>muon</code></td><td><code>lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0])</code></td><td>Newer optimizers, written as recipes for <code>fit(optimizer=...)</code> and for <code>dqn</code>/<code>ppo</code>/<code>reinforce</code>. <code>lion</code> steps by the sign of an interpolated momentum (Chen et al., 2023) and wants a learning rate several times smaller than Adam's. <code>radam</code> (Liu et al., 2020) is Adam with a variance rectification that removes the need for a warm-up. <code>adabelief</code> (Zhuang et al., 2020) divides by how far the gradient is from its running mean. <code>lamb</code> (You et al., 2019) scales each tensor's step by its weight size over its update size, for very large batches (default <code>weight_decay=0.01</code>). <code>ademamix</code> (Pagliardini et al., 2024) adds a second, very slow momentum to Adam (<code>beta3=0.9999</code>, <code>alpha=5</code>). <code>muon</code> (Jordan et al., 2024, default <code>lr=0.02</code>, <code>momentum=0.95</code>, <code>ns_steps=5</code>) makes the momentum of each weight matrix orthogonal by Newton-Schulz iteration; biases and vectors get AdamW at one twentieth of <code>lr</code>. Unlike <code>sgd</code>/<code>adam</code> they take no tensor, so they work in <code>fit</code> and the agents, not in <code>optimizer_step</code>/<code>train_loop</code>. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>make_optimizer</code></td><td><code>make_optimizer(name, [lr=], ...)</code></td><td>An optimizer chosen by its name as text, any of the above or <code>sgd</code>, <code>adam</code>, <code>adamw</code>, <code>adamax</code>, <code>nadam</code>, <code>rmsprop</code>, <code>adagrad</code>, <code>adadelta</code>, <code>nesterov_sgd</code>, with that optimizer's options. Made for hyperparameter searches, where the optimizer is one of the choices. <em>(Added in v0.4.34)</em></td></tr>
 <tr><td><code>quick_mlp</code></td><td><code>quick_mlp(X, y, [seed=], [epochs=])</code></td><td>Fits a single-hidden-layer multilayer perceptron in one call on an <code>N</code>-row, <code>D</code>-column feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> (or an <code>(N, n_classes)</code> one-hot matrix for multi-class <code>y</code>), with an optional integer <code>seed=</code>, <code>epochs</code> (integer, default 200), and an implied hidden width of <code>clamp(2*D, 8, 64)</code>. Returns an already-fitted <code>kind="sequential"</code> Model with a <code>loss_history</code> field (a length-<code>epochs</code> vector) plus <code>.predict</code>.</td></tr>
 </table></div>
 <p><code>sgd(w, 0.01)</code>/<code>adam(w, lr=0.01)</code> take the tensor to optimize as their first argument; called with no positional argument at all (<code>adam(lr=0.01)</code>) they instead return a spec-only "recipe" for <code>optimizer=</code>. Every other update rule below plugs into the exact same <code>optimizer_step(opt, grad)</code> call — only the constructor changes:</p>
@@ -1701,7 +1703,59 @@ rnn = rnn.<span class="f">fit</span>((seq1, seq2), [<span class="n">0</span>, <s
 <div class="out"><span class="lbl">output</span><pre>simple_cnn predict rows: 2
 warning: elementwise matrix op: a plain vector of length 6 next to a 6x2 matrix cannot be a row (a row would need 2 elements), so it is read as a COLUMN, as before v0.4.22. A plain vector is otherwise read as a ROW; write [a, b].T to say "column" explicitly (that form does not warn), or write `ignore warning broadcast` to silence this
 simple_rnn_classifier predict rows: 2</pre></div></div>
-<h2 id="s736">Reinforcement learning</h2>
+<h2 id="s736">Scoring and plotting results</h2>
+<p>One call each, for the figures a paper or a report needs. Every <code>plot_*</code> draws into the current figure with the ordinary plotting builtins, so <code>title(...)</code>, <code>savefig(...)</code>, <code>panel(...)</code>, themes and <code>figure()</code> work on the result as on any other plot. <code>title="..."</code> replaces a plot's default title.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>score_classifier</code></td><td><code>score_classifier(actual, predicted, [scores=], [average="macro"], [pos_label=1])</code></td><td>A record with <code>accuracy</code>, <code>precision</code>, <code>recall</code>, <code>f1</code>, <code>n</code> and <code>average</code>, plus <code>roc_auc</code> when <code>scores=</code> (the predicted probability of class 1, for two classes) is given. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>score_regressor</code></td><td><code>score_regressor(actual, predicted)</code></td><td>A record with <code>r2</code>, <code>rmse</code>, <code>mae</code>, <code>mean_error</code> (the bias), <code>std_error</code> (sample standard deviation of the errors), <code>max_error</code>, <code>mean_actual</code>, <code>std_actual</code> and <code>n</code>. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_confusion</code></td><td><code>plot_confusion(actual, predicted, [labels=], [normalize=false], [colormap="blues"])</code></td><td>Confusion matrix as a labelled heatmap with the count in each cell and the accuracy in the title (rows are the actual class, columns the predicted one). <code>labels=("cat", "dog")</code> names the classes; <code>normalize=true</code> shows each row as fractions of that class. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_roc</code></td><td><code>plot_roc(actual, scores)</code></td><td>ROC curve with the chance diagonal and the AUC in the legend. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_pr</code></td><td><code>plot_pr(actual, scores)</code></td><td>Precision-recall curve with the no-skill line and average precision in the legend. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_pred_vs_true</code></td><td><code>plot_pred_vs_true(actual, predicted)</code></td><td>Predicted against true values with the y = x line; R2 and RMSE in the title. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_residuals</code></td><td><code>plot_residuals(actual, predicted, [bins=20])</code></td><td>Two panels: residual against predicted value with a zero line (mean and standard deviation in the title), and a histogram of the residuals. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_compare</code></td><td><code>plot_compare(actual, predicted, [x=], [band=true], [xlabel=])</code></td><td>True and predicted over time (or any <code>x=</code>), with a band of one standard deviation of the error around the prediction. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_history</code></td><td><code>plot_history(model)</code></td><td>Training and validation loss per epoch with the best validation epoch marked, and a second panel with validation accuracy when the model has one. Takes the model <code>.fit</code> returned (use <code>validation=</code> to record validation curves). <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_rewards</code></td><td><code>plot_rewards(agent, [window=])</code></td><td>Episode returns of a <code>dqn</code>/<code>ppo</code>/<code>reinforce</code> agent (or a plain vector of returns) with a moving average and a band of one standard deviation over <code>window</code> episodes (default one twentieth of the run). <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>plot_tune</code></td><td><code>plot_tune(study)</code></td><td>A <code>tune(...)</code> result: every trial's value with the best so far, and the parameter importances as bars. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>auc</code></td><td><code>auc(x, y)</code></td><td>Area under any curve by the trapezoid rule; <code>x</code> must be monotonic. <code>auc(r.fpr, r.tpr)</code> of a <code>roc_curve</code> result equals <code>roc_auc</code>. <em>(Added in v0.4.34)</em></td></tr>
+</table></div>
+<p><code>f1</code>, <code>precision</code> and <code>recall</code> take <code>average=</code> (<code>"macro"</code> the default, <code>"micro"</code>, <code>"weighted"</code> or <code>"binary"</code> with <code>pos_label=</code>) from v0.4.34. For a progress bar while training, <code>fit(..., verbose="bar")</code> prints one line per epoch with a bar, the loss, the validation loss, seconds per epoch and the time remaining; <code>verbose=true</code> keeps the plain lines.</p>
+<div class="example"><pre class="hl"><code>net = net.<span class="f">fit</span>(Xtr, Ytr, <span class="a">epochs</span> = <span class="n">40</span>, <span class="a">validation</span> = (Xte, Yte), <span class="a">verbose</span> = <span class="s">"bar"</span>)
+<span class="f">plot_history</span>(net)
+<span class="f">print</span>(<span class="f">score_classifier</span>(Yte, guess, <span class="a">scores</span> = p1))
+<span class="f">plot_confusion</span>(Yte, guess, <span class="a">labels</span> = (<span class="s">"same sign"</span>, <span class="s">"opposite sign"</span>))
+</code></pre>
+</div>
+<p>See <code>example_codes/deep_learning/evaluate_and_plot.qu</code>.</p>
+<h2 id="s784">Hyperparameter search</h2>
+<p><code>tune</code> is Qu's counterpart to Optuna. Say what may vary, write a function that runs one trial and returns a number, and <code>tune</code> proposes the next values from what has worked best so far (a tree-structured Parzen estimator, the sampler Optuna uses by default). <code>grid_search</code> tries every combination; <code>tune</code> is for spaces too large for that.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>float_range</code></td><td><code>float_range(low, high, [log=false])</code></td><td>A real-valued parameter between <code>low</code> and <code>high</code>; <code>log=true</code> spreads trials evenly over orders of magnitude (needs <code>low &gt; 0</code>), the right choice for learning rates. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>int_range</code></td><td><code>int_range(low, high, [log=false])</code></td><td>A whole-number parameter from <code>low</code> to <code>high</code> inclusive. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>one_of</code></td><td><code>one_of(a, b, ...)</code></td><td>A choice among two or more values of any type (text, numbers, ...), or among the items of one list. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>search_space</code></td><td><code>search_space(name=range, ...)</code></td><td>Names a set of parameters: <code>search_space(lr=float_range(1e-4, 0.1, log=true), width=int_range(4, 64))</code>. You can also pass the ranges straight to <code>tune</code> as options. <em>(Added in v0.4.34)</em></td></tr>
+<tr><td><code>tune</code></td><td><code>tune(objective, space, [trials=50], [sampler="tpe"], [direction="minimize"], [startup=10], [candidates=24], [patience=], [stop_at=], [timeout=], [verbose=false], [seed=])</code></td><td>Runs <code>trials</code> trials. <code>objective</code> is a function that takes a record of parameter values (<code>p.lr</code>, <code>p.width</code>) and returns a number; <code>direction="maximize"</code> if bigger is better. The first <code>startup</code> trials are random; later ones come from <code>sampler="tpe"</code> (the default) or stay random with <code>sampler="random"</code>. <code>patience</code> stops after that many trials without improvement, <code>stop_at</code> once a value that good is reached, <code>timeout</code> after that many seconds. Returns a record with <code>best</code> (the best parameter values), <code>best_value</code>, <code>best_trial</code>, <code>values</code> (every trial's result), <code>trials</code> (a list of records with <code>number</code>, <code>value</code> and <code>params</code>) and <code>importance</code> (each parameter's share of the variation in the results, a rough guide that also catches U-shaped effects). Trials run one after another; there is no pruning of unpromising trials yet. <em>(Added in v0.4.34)</em></td></tr>
+</table></div>
+<p>The example trains a small network for each trial, with the optimizer, its learning rate, the width and the activation all searched together:</p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">train_one</span>(p)
+    net = <span class="f">sequential</span>((<span class="f">dense_layer</span>(<span class="n">2</span>, p.width, <span class="a">activation</span> = p.act), <span class="f">dense_layer</span>(p.width, <span class="n">2</span>)), <span class="a">seed</span> = <span class="n">1</span>)
+    net = net.<span class="f">fit</span>(Xtrain, Ytrain, <span class="a">epochs</span> = <span class="n">60</span>, <span class="a">loss</span> = <span class="s">"cross_entropy"</span>,
+                  <span class="a">optimizer</span> = <span class="f">make_optimizer</span>(p.opt, <span class="a">lr</span> = p.lr))
+    <span class="k">return</span> <span class="f">net_evaluate</span>(net, Xval, Yval).loss
+<span class="k">end</span> <span class="k">function</span>
+
+study = <span class="f">tune</span>(train_one,
+             <span class="f">search_space</span>(<span class="a">opt</span> = <span class="f">one_of</span>(<span class="s">"adam"</span>, <span class="s">"lion"</span>, <span class="s">"muon"</span>),
+                          <span class="a">lr</span> = <span class="f">float_range</span>(<span class="n">1e-4</span>, <span class="n">0.1</span>, <span class="a">log</span> = <span class="k">true</span>),
+                          <span class="a">width</span> = <span class="f">int_range</span>(<span class="n">4</span>, <span class="n">64</span>),
+                          <span class="a">act</span> = <span class="f">one_of</span>(<span class="s">"relu"</span>, <span class="s">"tanh"</span>)),
+             <span class="n">40</span>, <span class="a">seed</span> = <span class="n">1</span>)
+<span class="f">print</span>(study.best)
+</code></pre>
+</div>
+<h2 id="s825">Reinforcement learning</h2>
 <p>A built-in gridworld, environments you write yourself, tabular methods and neural-network agents. Actions are whole numbers (<code>0</code>, <code>1</code>, ...); continuous actions are not supported.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1741,13 +1795,13 @@ greedy policy reached the goal in 6 steps</pre></div></div>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>rl_env</code></td><td><code>rl_env(reset, step, actions=, [states=], [observe=])</code></td><td>Builds an environment from your functions <code>reset()</code> and <code>step(state, action)</code>, with <code>actions</code> possible actions. <code>env.reset()</code> and <code>env.step(state, action)</code> work as on the gridworld. <em>(Added in v0.4.31)</em></td></tr>
-<tr><td><code>dqn</code></td><td><code>dqn(env, [episodes=300], [net=], [gamma=0.99], [lr=0.001], [epsilon=1], [epsilon_end=0.05], [explore=0.5], [batch_size=64], [buffer=20000], [warmup=500], [train_every=1], [target_every=250], [double=true], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>Deep Q-network: replayed past steps, a target network and double Q-learning. Exploration falls from <code>epsilon</code> to <code>epsilon_end</code> over the first <code>explore</code> share of the episodes. <code>net=</code> replaces the default two-hidden-layer network with your own <code>sequential</code> model that has one output per action. Returns an agent with <code>.net</code>, <code>.rewards</code>, <code>.lengths</code> and <code>.predict(state)</code>. <em>(Added in v0.4.31)</em></td></tr>
-<tr><td><code>ppo</code></td><td><code>ppo(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=0.95], [lr=0.003], [clip=0.2], [entropy=0.01], [passes=8], [horizon=1024], [batch_size=64], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least <code>horizon</code> steps. <code>stop_at=</code> ends training once the last 20 episodes average that reward. Same agent fields as <code>dqn</code>, plus <code>.value_net</code>. <em>(Added in v0.4.31)</em></td></tr>
-<tr><td><code>reinforce</code></td><td><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than <code>ppo</code> and usually slower to learn. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>dqn</code></td><td><code>dqn(env, [episodes=300], [net=], [gamma=0.99], [lr=0.001], [epsilon=1], [epsilon_end=0.05], [explore=0.5], [batch_size=64], [buffer=20000], [warmup=500], [train_every=1], [target_every=250], [double=true], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>Deep Q-network: replayed past steps, a target network and double Q-learning. Exploration falls from <code>epsilon</code> to <code>epsilon_end</code> over the first <code>explore</code> share of the episodes. <code>net=</code> replaces the default two-hidden-layer network with your own <code>sequential</code> model that has one output per action. Returns an agent with <code>.net</code>, <code>.rewards</code>, <code>.lengths</code> and <code>.predict(state)</code>. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>ppo</code></td><td><code>ppo(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=0.95], [lr=0.003], [clip=0.2], [entropy=0.01], [passes=8], [horizon=1024], [batch_size=64], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least <code>horizon</code> steps. <code>stop_at=</code> ends training once the last 20 episodes average that reward. Same agent fields as <code>dqn</code>, plus <code>.value_net</code>. <em>(Added in v0.4.31)</em></td></tr>
+<tr><td><code>reinforce</code></td><td><code>reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])</code></td><td>The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than <code>ppo</code> and usually slower to learn. <em>(Added in v0.4.31)</em></td></tr>
 <tr><td><code>rl_evaluate</code></td><td><code>rl_evaluate(env, policy, [episodes=10], [max_steps=500], [seed=])</code></td><td>Plays without exploring or learning. <code>policy</code> is a trained agent, a <code>q_learning</code>/<code>sarsa</code> result, or your own function of the state. Returns <code>mean</code>, <code>rewards</code> and <code>lengths</code>. <em>(Added in v0.4.31)</em></td></tr>
 </table></div>
-<p><code>keep_best</code> returns the weights from the best 20-episode stretch of training rather than the last ones. Training is random: if an agent does not learn, try another <code>seed=</code> or more episodes.</p>
-<h2 id="s778">Estimation: Kalman, EKF, UKF, particle filters</h2>
+<p><code>optimizer=</code> takes <code>lion(...)</code>, <code>muon(...)</code> and the other optimizers above (their own learning rate applies); the default is Adam at <code>lr=</code>. <code>keep_best</code> returns the weights from the best 20-episode stretch of training rather than the last ones. Training is random: if an agent does not learn, try another <code>seed=</code> or more episodes.</p>
+<h2 id="s867">Estimation: Kalman, EKF, UKF, particle filters</h2>
 <p>The whole family goes through three verbs — <code>predict</code>, <code>update</code>, <code>estimate</code> — dispatching on the state's <code>.kind</code> and, within <code>"kalman"</code>, on whether the second argument is a matrix (linear) or a function name (nonlinear, <code>method="ekf"</code> by default or <code>"ukf"</code>). Each call returns a <strong>new</strong> state; nothing is mutated.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1921,7 +1975,7 @@ filtered error:    1.193
 <line x1="120.92" y1="125.61" x2="146.23" y2="125.61" stroke="#e11d48" stroke-width="2.2"/>
 <text x="153.83" y="129.11" font-size="16.2" text-anchor="start" fill="#222">Kalman</text>
 </svg></figure></div>
-<h2 id="s844">Markov chains and hidden Markov models</h2>
+<h2 id="s933">Markov chains and hidden Markov models</h2>
 <p>Their own verbs — <code>simulate</code>/<code>stationary</code>, <code>forward</code>/<code>viterbi</code> — because neither model has an <code>X</code> to predict from.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1949,7 +2003,7 @@ h = <span class="f">hmm</span>(trans, emit, [<span class="n">0.6</span>, <span c
 3-step:     [0.844, 0.156; 0.78, 0.22]
 P(normal, cold, dizzy) = 0.03628
 most likely path       = [0, 0, 1]</pre></div></div>
-<h2 id="s902">Computational geometry</h2>
+<h2 id="s991">Computational geometry</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>voronoi</code></td><td><code>voronoi(points)</code></td><td>Computes the Voronoi diagram of an <code>(N, 2)</code> point matrix <code>points</code>, built on a real Delaunay triangulation. Returns a Record with fields <code>points</code> (the input <code>(N, 2)</code> matrix, unchanged), <code>cells</code> (a length-<code>N</code> list, one entry per input point, each a list of <code>(x, y)</code> vertex coordinates outlining that point's Voronoi cell), and <code>bounded</code> (a length-<code>N</code> vector of 0/1 flags, one per point).</td></tr>
@@ -1962,7 +2016,7 @@ v = <span class="f">voronoi</span>(pts)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounded: [0, 0, 0, 0]
 cell 0:  [1, 1]</pre></div></div>
-<h2 id="s944">Feature scaling</h2>
+<h2 id="s1033">Feature scaling</h2>
 <p><code>fit_scaler</code> with <code>.transform</code>/<code>.inverse_transform</code> is the fit-once path — fit on training data, apply unchanged to a test set. The four one-shot verbs fit and apply in the same call, with nothing kept. All of them work column-wise on a matrix, whole on a vector, and per numeric column on a table.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2013,7 +2067,7 @@ robust_scale: [-1.67, -0.33, -0.33, -0.33, 0.33, 0.33, 1.67, 597]</pre></div></d
  0   0  y    
  1   1  z    </pre></div></div>
 <p><code>normalize</code>, <code>robust_scale</code> and <code>quantile_normalize</code> all branch the same three ways.</p>
-<h2 id="s979">Splitting and evaluation</h2>
+<h2 id="s1069">Splitting and evaluation</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>train_test_split</code></td><td><code>train_test_split(X, y, [test_size=0.2], [seed=], [shuffle=true])</code></td><td>Splits an <code>N</code>-row feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> into training and test sets, <code>X</code> and <code>y</code> permuted together by the same random order (unless <code>shuffle=false</code>). <code>test_size</code> is a number in <code>(0, 1)</code> giving the test fraction (default 0.2), and <code>seed=</code> an optional integer. Returns a Record with <code>X_train</code>, <code>X_test</code> (matrices), <code>y_train</code>, <code>y_test</code> (vectors).</td></tr>
@@ -2055,7 +2109,7 @@ train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http
 <text x="485.03" y="30.00" font-size="21.599999999999998" text-anchor="middle" fill="#444" font-weight="700">constant-velocity Kalman filter</text>
 </svg></figure></div>
 <p><code>confusion_matrix</code> draws its heatmap and returns nothing, which is why it sits alone on its own line rather than feeding a <code>print</code>.</p>
-<h2 id="s1023">Random distributions</h2>
+<h2 id="s1114">Random distributions</h2>
 <p>The parameters come first and the size (<code>rows</code>, <code>cols</code>, both defaulting to 1) after. An explicit <code>seed=</code> gives a fresh reproducible stream; without one, the shared stream advances.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2218,7 +2272,7 @@ walk = <span class="f">random_walk</span>(<span class="n">20</span>, <span class
 chi2pdf(2, 3):  0.2076
 normpdf(0):     0.3989
 random walk, last value: -3.552</pre></div></div>
-<h2 id="s1064">Distribution families</h2>
+<h2 id="s1155">Distribution families</h2>
 <p>Every family on the usual distribution-relationships chart has the same five operations under MATLAB's names: <code>&lt;fam&gt;pdf</code> (for a discrete family, the probability mass), <code>&lt;fam&gt;cdf</code>, <code>&lt;fam&gt;inv</code>, <code>&lt;fam&gt;rnd</code> and <code>&lt;fam&gt;stat</code>, plus <code>&lt;fam&gt;fit</code> for the maximum-likelihood fits. <code>pdf</code>/<code>cdf</code>/<code>inv</code> broadcast over a vector or matrix first argument; the parameters are numbers. A parameter outside its range, or a probability outside <code>[0, 1]</code>, is an error that names it, not a NaN. (<code>normpdf</code>, <code>normcdf</code>, <code>norminv</code>, <code>tcdf</code>/<code>tinv</code>/<code>tpdf</code>, <code>chi2pdf</code>/<code>chi2cdf</code>/<code>chi2inv</code>, <code>fcdf</code>/<code>finv</code>/<code>fpdf</code>, <code>gam*</code>, <code>beta*</code> and <code>exp*</code> are listed under <em>Random distributions</em> above.)</p>
 <div class="tablewrap"><table>
 <tr><td>Family</td><td>Prefix</td><td>Parameters</td><td>Support</td></tr>
@@ -2345,7 +2399,7 @@ bino -&gt; poiss: 0.433431 vs 0.43347
 hypergeometric mean 2.4, variance 1.489
 gamfit: a = 2.55, b = 1.47, loglik = -10647.1
 95% of Binomial(20, 0.3) draws are &lt;= 9: binocdf = 0.952</pre></div></div>
-<h2 id="s1106">Choosing k, reading learning curves, and preparing data</h2>
+<h2 id="s1197">Choosing k, reading learning curves, and preparing data</h2>
 <p>Added in v0.4.15. Each block below was run as written.</p>
 <p><strong>Pick the number of clusters by silhouette.</strong> <code>silhouette_score</code> is the mean silhouette over all points; the <code>k</code> with the largest value fits best. Three blobs, so <code>k = 3</code> should win, and it does:</p>
 <div class="example hasout"><pre class="hl"><code>G = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">40</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">31</span>) + <span class="n">4</span>,
@@ -2434,7 +2488,7 @@ train accuracy: 0.667
 [1, 1, 1, 2, 3, 3]
 [2, 1, 0]
 </code></pre>
-<h2 id="s1182">Sparse regression, more clustering and classification reports</h2>
+<h2 id="s1273">Sparse regression, more clustering and classification reports</h2>
 <p>Added in v0.4.15.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2503,7 +2557,7 @@ classification: accuracy 0.667, f1 0.667
 [2, 1; 1, 2]
 regression: rmse 0.375, R2 0.925
 </code></pre>
-<h2 id="s1264">Putting it together</h2>
+<h2 id="s1355">Putting it together</h2>
 <p>Everything above shows one call at a time. Two things only make sense as a sequence: reusing a scaler that was fitted somewhere else, and composing a transform with an estimator.</p>
 <p><strong>Fit the scaling on the training set, apply it unchanged to the test set.</strong> This is the whole reason <code>fit_scaler</code> exists as a separate step — scaling the test set on its own statistics leaks it into the model.</p>
 <div class="example hasout"><pre class="hl"><code>split = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
@@ -2529,7 +2583,7 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>held-out R2: 0.9943</pre></div></div>
 <p><code>.predict</code> and <code>.score</code> on the fitted pipeline replay <code>standardize_cols</code> before delegating, so the test set goes through exactly the transform the training set did.</p>
-<h2 id="s1304">More functions</h2>
+<h2 id="s1395">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>corrcoef</code></td><td><code>corrcoef(M)</code></td><td>Called on an <code>N</code>-row, <code>D</code>-column matrix or table <code>M</code>, returns the full <code>(D, D)</code> matrix of pairwise Pearson correlations between its columns. For two length-<code>N</code> vectors <code>x</code>/<code>y</code>, use <code>corr(x, y)</code> instead, which returns their correlation as a single number. <code>corr_heatmap</code> draws the same <code>corrcoef</code> numbers as a plot. Returns a <code>(D, D)</code> <code>Mat</code>, symmetric with ones down the diagonal.</td></tr>
@@ -2661,7 +2715,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.33 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.34 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

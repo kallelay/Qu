@@ -838,6 +838,8 @@ loop yourself.
 | `adam`, `adamw`, `nadam`, `adamax` | `adam(params, [lr=0.001])` | The Adam family of per-parameter adaptive-learning-rate optimizers, given `params` (a Tensor to optimize) and a learning rate `lr` (a number, default 0.001). `adamw` decouples weight decay from the gradient update; `nadam` folds in Nesterov-style look-ahead momentum; `adamax` swaps Adam's second-moment estimate for an infinity norm. Returns an optimizer Record, or (with no `params`) a recipe Record for `optimizer=`. |
 | `rmsprop`, `adagrad`, `adadelta` | `rmsprop(params, [lr=0.001])` | Per-parameter learning rates derived from the running gradient history, given `params` (a Tensor to optimize) and `lr` (a number, default 0.001). `adagrad` accumulates the full gradient history and so its effective rate only shrinks over time; `rmsprop` and `adadelta` use a decaying average instead, so they keep adapting late in training. Returns an optimizer Record, or a recipe Record when called with no `params`. |
 | `lr_adaptive`, `lr_plateau` | `lr_plateau([lr=], [patience=], [factor=], [base=])` | Learning-rate controllers that wrap a base optimizer rather than replacing it: `lr=` the starting learning rate (number), `patience` an integer number of epochs to wait for improvement before shrinking the rate, `factor` the multiplicative shrink (a number in `(0, 1)`), and `base` a string naming the wrapped optimizer (e.g. `"adam"`). Passed as `optimizer=` wherever a plain optimizer recipe would go. Returns an optimizer-recipe Record. |
+| `lion`, `radam`, `adabelief`, `lamb`, `ademamix`, `muon` | `lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0])` | Newer optimizers, written as recipes for `fit(optimizer=...)` and for `dqn`/`ppo`/`reinforce`. `lion` steps by the sign of an interpolated momentum (Chen et al., 2023) and wants a learning rate several times smaller than Adam's. `radam` (Liu et al., 2020) is Adam with a variance rectification that removes the need for a warm-up. `adabelief` (Zhuang et al., 2020) divides by how far the gradient is from its running mean. `lamb` (You et al., 2019) scales each tensor's step by its weight size over its update size, for very large batches (default `weight_decay=0.01`). `ademamix` (Pagliardini et al., 2024) adds a second, very slow momentum to Adam (`beta3=0.9999`, `alpha=5`). `muon` (Jordan et al., 2024, default `lr=0.02`, `momentum=0.95`, `ns_steps=5`) makes the momentum of each weight matrix orthogonal by Newton-Schulz iteration; biases and vectors get AdamW at one twentieth of `lr`. Unlike `sgd`/`adam` they take no tensor, so they work in `fit` and the agents, not in `optimizer_step`/`train_loop`. *(Added in v0.4.34)* |
+| `make_optimizer` | `make_optimizer(name, [lr=], ...)` | An optimizer chosen by its name as text, any of the above or `sgd`, `adam`, `adamw`, `adamax`, `nadam`, `rmsprop`, `adagrad`, `adadelta`, `nesterov_sgd`, with that optimizer's options. Made for hyperparameter searches, where the optimizer is one of the choices. *(Added in v0.4.34)* |
 | `quick_mlp` | `quick_mlp(X, y, [seed=], [epochs=])` | Fits a single-hidden-layer multilayer perceptron in one call on an `N`-row, `D`-column feature matrix `X` and a length-`N` target vector `y` (or an `(N, n_classes)` one-hot matrix for multi-class `y`), with an optional integer `seed=`, `epochs` (integer, default 200), and an implied hidden width of `clamp(2*D, 8, 64)`. Returns an already-fitted `kind="sequential"` Model with a `loss_history` field (a length-`epochs` vector) plus `.predict`. |
 
 `sgd(w, 0.01)`/`adam(w, lr=0.01)` take the tensor to optimize as their
@@ -1177,6 +1179,79 @@ rnn = rnn.fit((seq1, seq2), [0, 1], epochs = 5, lr = 0.1)
 print("simple_rnn_classifier predict rows: {rows(rnn.predict((seq1, seq2)))}")
 ```
 
+## Scoring and plotting results
+
+One call each, for the figures a paper or a report needs. Every `plot_*` draws
+into the current figure with the ordinary plotting builtins, so `title(...)`,
+`savefig(...)`, `panel(...)`, themes and `figure()` work on the result as on
+any other plot. `title="..."` replaces a plot's default title.
+
+| Function | Signature | Description |
+|---|---|---|
+| `score_classifier` | `score_classifier(actual, predicted, [scores=], [average="macro"], [pos_label=1])` | A record with `accuracy`, `precision`, `recall`, `f1`, `n` and `average`, plus `roc_auc` when `scores=` (the predicted probability of class 1, for two classes) is given. *(Added in v0.4.34)* |
+| `score_regressor` | `score_regressor(actual, predicted)` | A record with `r2`, `rmse`, `mae`, `mean_error` (the bias), `std_error` (sample standard deviation of the errors), `max_error`, `mean_actual`, `std_actual` and `n`. *(Added in v0.4.34)* |
+| `plot_confusion` | `plot_confusion(actual, predicted, [labels=], [normalize=false], [colormap="blues"])` | Confusion matrix as a labelled heatmap with the count in each cell and the accuracy in the title (rows are the actual class, columns the predicted one). `labels=("cat", "dog")` names the classes; `normalize=true` shows each row as fractions of that class. *(Added in v0.4.34)* |
+| `plot_roc` | `plot_roc(actual, scores)` | ROC curve with the chance diagonal and the AUC in the legend. *(Added in v0.4.34)* |
+| `plot_pr` | `plot_pr(actual, scores)` | Precision-recall curve with the no-skill line and average precision in the legend. *(Added in v0.4.34)* |
+| `plot_pred_vs_true` | `plot_pred_vs_true(actual, predicted)` | Predicted against true values with the y = x line; R2 and RMSE in the title. *(Added in v0.4.34)* |
+| `plot_residuals` | `plot_residuals(actual, predicted, [bins=20])` | Two panels: residual against predicted value with a zero line (mean and standard deviation in the title), and a histogram of the residuals. *(Added in v0.4.34)* |
+| `plot_compare` | `plot_compare(actual, predicted, [x=], [band=true], [xlabel=])` | True and predicted over time (or any `x=`), with a band of one standard deviation of the error around the prediction. *(Added in v0.4.34)* |
+| `plot_history` | `plot_history(model)` | Training and validation loss per epoch with the best validation epoch marked, and a second panel with validation accuracy when the model has one. Takes the model `.fit` returned (use `validation=` to record validation curves). *(Added in v0.4.34)* |
+| `plot_rewards` | `plot_rewards(agent, [window=])` | Episode returns of a `dqn`/`ppo`/`reinforce` agent (or a plain vector of returns) with a moving average and a band of one standard deviation over `window` episodes (default one twentieth of the run). *(Added in v0.4.34)* |
+| `plot_tune` | `plot_tune(study)` | A `tune(...)` result: every trial's value with the best so far, and the parameter importances as bars. *(Added in v0.4.34)* |
+| `auc` | `auc(x, y)` | Area under any curve by the trapezoid rule; `x` must be monotonic. `auc(r.fpr, r.tpr)` of a `roc_curve` result equals `roc_auc`. *(Added in v0.4.34)* |
+
+`f1`, `precision` and `recall` take `average=` (`"macro"` the default,
+`"micro"`, `"weighted"` or `"binary"` with `pos_label=`) from v0.4.34. For a
+progress bar while training, `fit(..., verbose="bar")` prints one line per
+epoch with a bar, the loss, the validation loss, seconds per epoch and the
+time remaining; `verbose=true` keeps the plain lines.
+
+```qu
+net = net.fit(Xtr, Ytr, epochs = 40, validation = (Xte, Yte), verbose = "bar")
+plot_history(net)
+print(score_classifier(Yte, guess, scores = p1))
+plot_confusion(Yte, guess, labels = ("same sign", "opposite sign"))
+```
+
+See `example_codes/deep_learning/evaluate_and_plot.qu`.
+
+## Hyperparameter search
+
+`tune` is Qu's counterpart to Optuna. Say what may vary, write a function that
+runs one trial and returns a number, and `tune` proposes the next values from
+what has worked best so far (a tree-structured Parzen estimator, the sampler
+Optuna uses by default). `grid_search` tries every combination; `tune` is for
+spaces too large for that.
+
+| Function | Signature | Description |
+|---|---|---|
+| `float_range` | `float_range(low, high, [log=false])` | A real-valued parameter between `low` and `high`; `log=true` spreads trials evenly over orders of magnitude (needs `low > 0`), the right choice for learning rates. *(Added in v0.4.34)* |
+| `int_range` | `int_range(low, high, [log=false])` | A whole-number parameter from `low` to `high` inclusive. *(Added in v0.4.34)* |
+| `one_of` | `one_of(a, b, ...)` | A choice among two or more values of any type (text, numbers, ...), or among the items of one list. *(Added in v0.4.34)* |
+| `search_space` | `search_space(name=range, ...)` | Names a set of parameters: `search_space(lr=float_range(1e-4, 0.1, log=true), width=int_range(4, 64))`. You can also pass the ranges straight to `tune` as options. *(Added in v0.4.34)* |
+| `tune` | `tune(objective, space, [trials=50], [sampler="tpe"], [direction="minimize"], [startup=10], [candidates=24], [patience=], [stop_at=], [timeout=], [verbose=false], [seed=])` | Runs `trials` trials. `objective` is a function that takes a record of parameter values (`p.lr`, `p.width`) and returns a number; `direction="maximize"` if bigger is better. The first `startup` trials are random; later ones come from `sampler="tpe"` (the default) or stay random with `sampler="random"`. `patience` stops after that many trials without improvement, `stop_at` once a value that good is reached, `timeout` after that many seconds. Returns a record with `best` (the best parameter values), `best_value`, `best_trial`, `values` (every trial's result), `trials` (a list of records with `number`, `value` and `params`) and `importance` (each parameter's share of the variation in the results, a rough guide that also catches U-shaped effects). Trials run one after another; there is no pruning of unpromising trials yet. *(Added in v0.4.34)* |
+
+The example trains a small network for each trial, with the optimizer, its
+learning rate, the width and the activation all searched together:
+
+```qu
+function train_one(p)
+    net = sequential((dense_layer(2, p.width, activation = p.act), dense_layer(p.width, 2)), seed = 1)
+    net = net.fit(Xtrain, Ytrain, epochs = 60, loss = "cross_entropy",
+                  optimizer = make_optimizer(p.opt, lr = p.lr))
+    return net_evaluate(net, Xval, Yval).loss
+end function
+
+study = tune(train_one,
+             search_space(opt = one_of("adam", "lion", "muon"),
+                          lr = float_range(1e-4, 0.1, log = true),
+                          width = int_range(4, 64),
+                          act = one_of("relu", "tanh")),
+             40, seed = 1)
+print(study.best)
+```
+
 ## Reinforcement learning
 
 A built-in gridworld, environments you write yourself, tabular methods and
@@ -1231,12 +1306,13 @@ has `states=` (the number of whole-number states).
 | Function | Signature | Description |
 |---|---|---|
 | `rl_env` | `rl_env(reset, step, actions=, [states=], [observe=])` | Builds an environment from your functions `reset()` and `step(state, action)`, with `actions` possible actions. `env.reset()` and `env.step(state, action)` work as on the gridworld. *(Added in v0.4.31)* |
-| `dqn` | `dqn(env, [episodes=300], [net=], [gamma=0.99], [lr=0.001], [epsilon=1], [epsilon_end=0.05], [explore=0.5], [batch_size=64], [buffer=20000], [warmup=500], [train_every=1], [target_every=250], [double=true], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | Deep Q-network: replayed past steps, a target network and double Q-learning. Exploration falls from `epsilon` to `epsilon_end` over the first `explore` share of the episodes. `net=` replaces the default two-hidden-layer network with your own `sequential` model that has one output per action. Returns an agent with `.net`, `.rewards`, `.lengths` and `.predict(state)`. *(Added in v0.4.31)* |
-| `ppo` | `ppo(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=0.95], [lr=0.003], [clip=0.2], [entropy=0.01], [passes=8], [horizon=1024], [batch_size=64], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least `horizon` steps. `stop_at=` ends training once the last 20 episodes average that reward. Same agent fields as `dqn`, plus `.value_net`. *(Added in v0.4.31)* |
-| `reinforce` | `reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than `ppo` and usually slower to learn. *(Added in v0.4.31)* |
+| `dqn` | `dqn(env, [episodes=300], [net=], [gamma=0.99], [lr=0.001], [epsilon=1], [epsilon_end=0.05], [explore=0.5], [batch_size=64], [buffer=20000], [warmup=500], [train_every=1], [target_every=250], [double=true], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | Deep Q-network: replayed past steps, a target network and double Q-learning. Exploration falls from `epsilon` to `epsilon_end` over the first `explore` share of the episodes. `net=` replaces the default two-hidden-layer network with your own `sequential` model that has one output per action. Returns an agent with `.net`, `.rewards`, `.lengths` and `.predict(state)`. *(Added in v0.4.31)* |
+| `ppo` | `ppo(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=0.95], [lr=0.003], [clip=0.2], [entropy=0.01], [passes=8], [horizon=1024], [batch_size=64], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | Proximal policy optimisation: learns the action probabilities and a value network, in rounds of at least `horizon` steps. `stop_at=` ends training once the last 20 episodes average that reward. Same agent fields as `dqn`, plus `.value_net`. *(Added in v0.4.31)* |
+| `reinforce` | `reinforce(env, [episodes=500], [net=], [value_net=], [gamma=0.99], [lambda=1], [lr=0.01], [entropy=0.01], [horizon=512], [hidden=64], [max_steps=500], [optimizer=], [stop_at=], [keep_best=true], [verbose=false], [seed=])` | The plain policy gradient with a value-network baseline: one update per round, no clipping. Simpler than `ppo` and usually slower to learn. *(Added in v0.4.31)* |
 | `rl_evaluate` | `rl_evaluate(env, policy, [episodes=10], [max_steps=500], [seed=])` | Plays without exploring or learning. `policy` is a trained agent, a `q_learning`/`sarsa` result, or your own function of the state. Returns `mean`, `rewards` and `lengths`. *(Added in v0.4.31)* |
 
-`keep_best` returns the weights from the best 20-episode stretch of training
+`optimizer=` takes `lion(...)`, `muon(...)` and the other optimizers above (their own
+learning rate applies); the default is Adam at `lr=`. `keep_best` returns the weights from the best 20-episode stretch of training
 rather than the last ones. Training is random: if an agent does not learn, try
 another `seed=` or more episodes.
 
