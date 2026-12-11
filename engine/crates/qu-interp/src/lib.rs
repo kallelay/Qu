@@ -38,6 +38,7 @@ mod nn;
 mod nn_bridge;
 mod nn_data;
 mod nn_rl;
+mod explain;
 mod mlviz;
 mod optim;
 mod tune;
@@ -21146,6 +21147,7 @@ self.eval_grad(loss, wrt)
             n if nn_data::NAMES.contains(&n) => nn_data::builtin(n, arg_all(&args), &style, &mut self.rng),
             n if nn_rl::NAMES.contains(&n) => nn_rl::builtin(self, n, arg_all(&args), &style, seed),
             n if optim::NAMES.contains(&n) => optim::builtin(self, n, arg_all(&args), &style),
+            n if explain::NAMES.contains(&n) => explain::builtin(self, n, arg_all(&args), &style, seed),
             n if mlviz::NAMES.contains(&n) => mlviz::builtin(self, n, arg_all(&args), &style),
             n if tune::NAMES.contains(&n) => tune::builtin(self, n, arg_all(&args), &style, seed),
             "dropout_layer" => {
@@ -41436,19 +41438,10 @@ self.eval_grad(loss, wrt)
                 let classification = style_str(&style, "kind").as_deref() != Some("regression");
                 let mi_k = style_num(&style, "mi_k").unwrap_or(3.0) as usize;
                 let seed_val = seed.unwrap_or(0);
-                if !classification {
-                    return e("astar_mrmr: kind=\"regression\" isn't implemented yet — mutual_info_classif needs discrete labels (kind=\"classification\", the default)");
-                }
-                let relevance: Vec<f64> = (0..x.cols())
-                    .into_par_iter()
-                    .map(|c| mutual_info_classif_column(&matrix_col(&x, c), &y, mi_k.max(1)))
-                    .collect();
-                let max_rel = relevance.iter().cloned().fold(0.0, f64::max);
-                let relevance: Vec<f64> = if max_rel > 0.0 {
-                    relevance.iter().map(|v| v / max_rel).collect()
-                } else {
-                    relevance
-                };
+                // Relevance is mutual information with the target: the
+                // nearest-neighbour estimate against discrete labels, or
+                // the Kraskov one against a continuous target.
+                let relevance = explain::relevance_scores(&x, &y, classification, mi_k.max(1));
                 let selected = astar_mrmr_search(
                     &x, &y, &relevance, k, beam_width, redundancy_weight, cv_folds, classification, max_depth, seed_val,
                 );
@@ -48793,7 +48786,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lamb", "lasso_model", "last", "last_index_of", "layer_norm", "layernorm_layer", "lcase", "lcm",
     "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levenshtein",
     "lfilter",
-    "lgamma", "like", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
+    "lgamma", "like", "lime_explain", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
     "line_range", "line_set", "linearize", "lines", "linked_list", "linprog",
     "linspace", "lion", "list_archive", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
@@ -48810,21 +48803,21 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "mel_spectrogram", "mem_usage", "memoize", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
     "minutely_profile", "mirror", "mismatch_loss", "mkdir", "mlp_classifier", "mm", "mmap_len",
     "mmap_open", "mmap_read", "mod", "mode", "modified_at", "monte_carlo", "monthly_profile",
-    "move", "move_file", "mse", "mtimes", "mul", "multi_head_attention", "multi_otsu", "multisine",
+    "move", "move_file", "mrmr", "mse", "mtimes", "mul", "multi_head_attention", "multi_otsu", "multisine",
     "multithreshold", "muon", "mutex", "mutex_add", "mutex_get", "mutex_set", "mutex_update",
-    "mutual_info_classif", "mvnpdf", "n_permutations", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
+    "mutual_info_classif", "mutual_info_regression", "mvnpdf", "n_permutations", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
     "nbinfit", "nbininv", "nbinpdf", "nbinrnd", "nbinstat", "nbytes", "nchoosek", "ncol",
     "neighbors", "nesterov_sgd", "net_evaluate", "newton", "nmf", "nnls", "nnz", "nor", "norm", "normal",
     "normalize", "normcdf", "normfit", "norminv", "normpdf", "normrnd", "normstat", "notch", "now",
     "nrow", "null", "numel", "nyquist", "ode23", "ode45", "ode_stiff", "ols_model", "one_hot", "one_of", "ones",
     "ones_like", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
     "overshoot", "pack", "pad_bytes", "pad_left", "pad_right", "palette", "panel", "parallel",
-    "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "partial", "particle_filter",
+    "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "partial", "partial_dependence", "particle_filter",
     "particle_filter_init", "path_absolute", "path_extension", "path_is_absolute", "path_join", "path_name",
     "path_normalize", "path_parent", "path_relative_to", "path_split_ext", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
-    "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_tune", "pls_model",
+    "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_lime", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_shap", "plot_tune", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
     "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "ppo", "pr_curve",
@@ -48859,7 +48852,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "score_classifier", "score_regressor", "search_space", "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
     "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_mock", "serial_open", "serial_pair", "serial_ports",
-    "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256",
+    "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256", "shap_values",
     "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
     "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
     "simulate", "sin", "sinad", "sinad_estimate", "sine", "sinh", "size", "sizeof", "skewness",
@@ -93883,6 +93876,88 @@ net.fit(reshape([1.0, 2.0], 2, 1), [1.0, 2.0], epochs=1, {bad})"
  x = 1
 end tune");
         assert!(err.msg.contains("end of statement"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn shap_matches_the_linear_closed_form_and_lime_recovers_the_slopes() {
+        let it = run(
+            "seed(3)
+ X = randn(60, 3)
+ y = 2 * X[:, 0] + 3 * X[:, 1] - X[:, 2]
+ m = ols_model(X, y)
+ s = shap_values(m, X[0:4, :], background = X)
+ e00 = abs(s.values[0, 0] - m.coef[0] * (X[0, 0] - mean(X[:, 0])))
+ e12 = abs(s.values[1, 2] - m.coef[2] * (X[1, 2] - mean(X[:, 2])))
+ e31 = abs(s.values[3, 1] - m.coef[1] * (X[3, 1] - mean(X[:, 1])))
+ total = abs(sum(s.values[2, :]) + s.base - s.prediction[2])
+ q = shap_values(m, X[0:1, :], background = X, method = \"sampling\", samples = 300, seed = 2)
+ qtop = argmax(q.importance)
+ l = lime_explain(m, X, 0, samples = 1500, seed = 4)
+ lime_r2 = l.r2
+ lime_gap = abs(l.local_prediction - l.prediction)
+ lw0 = l.weights[0]
+ lw1 = l.weights[1]
+ lw2 = l.weights[2]
+ pd = partial_dependence(m, X, 0, grid = 3)
+ pd_step = pd.average[2] - pd.average[0]
+ pd_span = pd.grid[2] - pd.grid[0]
+",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert!(n("e00") < 1e-9 && n("e12") < 1e-9 && n("e31") < 1e-9, "linear closed form: {} {} {}", n("e00"), n("e12"), n("e31"));
+        assert!(n("total") < 1e-9, "values plus base equal the prediction: {}", n("total"));
+        assert_eq!(n("qtop"), 1.0, "sampling finds the feature with the largest slope");
+        assert!(n("lime_r2") > 0.99 && n("lime_gap") < 0.05, "r2 {} gap {}", n("lime_r2"), n("lime_gap"));
+        assert!((n("lw0") - 2.0).abs() < 0.35 && (n("lw1") - 3.0).abs() < 0.35 && (n("lw2") + 1.0).abs() < 0.35,
+            "lime weights {} {} {}", n("lw0"), n("lw1"), n("lw2"));
+        assert!((n("pd_step") - 2.0 * n("pd_span")).abs() < 1e-9, "partial dependence of a linear term is its slope");
+    }
+
+    #[test]
+    fn mutual_information_and_mrmr_find_the_features_that_carry_a_continuous_target() {
+        let it = run(
+            "seed(11)
+ X = randn(150, 5)
+ y = 2 * X[:, 0] + 1.5 * X[:, 1] + 0.1 * randn(150)
+ mi = mutual_info_regression(X, y)
+ top = argmax(mi)
+ g = mrmr(X, y, 2, kind = \"regression\")
+ a = astar_mrmr(X, y, 2, kind = \"regression\", seed = 1)
+ g0 = g[0]
+ g1 = g[1]
+ a0 = a[0]
+ a1 = a[1]
+",
+        );
+        let n = |k: &str| it.get(k).and_then(|v| v.as_num().ok()).unwrap();
+        assert_eq!(n("top"), 0.0);
+        assert!(n("g0") == 0.0 && n("g1") == 1.0, "greedy mRMR picked {} {}", n("g0"), n("g1"));
+        assert!(n("a0") + n("a1") == 1.0 && n("a0") * n("a1") == 0.0, "A*-mRMR picked {} {}", n("a0"), n("a1"));
+    }
+
+    #[test]
+    fn explainers_refuse_bad_input_with_a_reason() {
+        let base = "seed(1)
+ X = randn(30, 3)
+ y = X[:, 0]
+ m = ols_model(X, y)
+ ";
+        let err = run_err(&format!("{base}shap_values(m, X, method = \"bogus\")"));
+        assert!(err.msg.contains("method"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}shap_values(3, X)"));
+        assert!(err.msg.contains("fitted model"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}lime_explain(m, X, 99)"));
+        assert!(err.msg.contains("not a row"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}partial_dependence(m, X, 7)"));
+        assert!(err.msg.contains("outside"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}mrmr(X, y, 9)"));
+        assert!(err.msg.contains("between 1 and"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}shap_values(m, X, samples = 5, depth = 2)"));
+        assert!(err.msg.contains("depth"), "got: {}", err.msg);
+        let err = run_err("net = sequential((dense_layer(2, 4, activation = \"tanh\"), dense_layer(4, 2)), seed = 1)
+ X = randn(10, 2)
+ shap_values(net, X)");
+        assert!(err.msg.contains("output="), "got: {}", err.msg);
     }
 
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----

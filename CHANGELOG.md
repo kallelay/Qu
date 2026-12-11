@@ -10,6 +10,13 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.35]
+
+### Added
+
+- **Explaining models**: `shap_values` (exact or sampled Shapley values for any model), `lime_explain`, `partial_dependence`, `plot_shap` and `plot_lime`. Example: `example_codes/deep_learning/explain_model.qu`. (*Added in v0.4.35*)
+- **Feature selection**: `mrmr` (greedy), `mutual_info_regression`, and `astar_mrmr(..., kind="regression")`, which used to be refused. (*Added in v0.4.35*)
+
 ## [0.4.34]
 
 New optimizers, an Optuna-style tuner, and scoring and plotting helpers for models.

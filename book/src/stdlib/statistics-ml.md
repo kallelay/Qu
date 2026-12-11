@@ -1252,6 +1252,26 @@ study = tune(train_one,
 print(study.best)
 ```
 
+## Explaining models
+
+These work on any fitted model (`ols_model`, trees, forests, boosting, a `sequential` network) or on your own function of a matrix, because they only ask it for predictions. A model that returns several numbers per row, such as a network's class scores, needs `output=` to say which one to explain.
+
+```qu
+forest = random_forest_model(X, y, 60, kind = "classification", seed = 1)
+s = shap_values(forest, X[0:49, :], background = X)   # one Shapley value per row and column
+plot_shap(s, names = ("a", "b", "c", "d"))
+l = lime_explain(forest, X, 0)                         # a local linear model around row 0
+plot_lime(l)
+```
+
+| Function | Signature | Description |
+|---|---|---|
+| `shap_values` | `shap_values(model, X, [background=], [output=], [method="auto"], [samples=100], [max_background=100], [seed=])` | Shapley values of each row of `X`: how much each feature moved the prediction away from the average prediction over `background` (default `X`; pass your training data when explaining fewer than 5 rows). Returns a record with `values` (rows by columns), `base` (the average background prediction), `prediction`, `importance` (mean absolute value per column), `method` and `background`. `values` of a row plus `base` equal its prediction. `method="auto"` is exact for up to 8 columns (every subset is tried; `"exact"` allows up to 12) and otherwise samples `samples` feature orderings with their reverses, which is approximate. `background` is cut to at most `max_background` rows. This is the interventional kind of SHAP, so correlated features share credit. *(Added in v0.4.35)* |
+| `lime_explain` | `lime_explain(model, X, row, [output=], [samples=2000], [kernel_width=], [n_features=], [alpha=1], [seed=])` | LIME for tabular data. `row` is a row number of `X` or a vector. Draws `samples` points around the training distribution of `X`, weights them by closeness to the row, and fits a ridge regression to the model's predictions. Returns `weights` (per standard deviation of each column, so columns compare), `slopes` (per original unit), `intercept`, `prediction` (the model on the row), `local_prediction`, `r2` (weighted fit quality: read it, a low value means a straight line does not describe the model near this row), `order` (columns by weight size) and `row`. `n_features=` keeps only that many columns. *(Added in v0.4.35)* |
+| `partial_dependence` | `partial_dependence(model, X, feature, [grid=20], [output=])` | Average prediction as one column is moved over its range with the others left as they are. Returns `grid`, `average`, `ice` (one curve per row, up to 300 rows) and `feature`. *(Added in v0.4.35)* |
+| `plot_shap` | `plot_shap(result, [names=], [top=10], [title=])` | Bar chart of the mean absolute SHAP value per feature, largest first. *(Added in v0.4.35)* |
+| `plot_lime` | `plot_lime(explanation, [names=], [top=10], [title=])` | Bar chart of a LIME explanation's weights; the title gives the model's prediction and the local fit's. *(Added in v0.4.35)* |
+
 ## Reinforcement learning
 
 A built-in gridworld, environments you write yourself, tabular methods and
@@ -2039,7 +2059,9 @@ training set did.
 | `ablation_study` | `ablation_study(X, y, [cv_folds=3])` | Computes one importance score per feature column of an `N`-row, `D`-column `X` and length-`N` `y`, using `cv_folds` folds (integer, default 3): the full model's cross-validated score minus the score of the same model refit without that column. Returns a length-`D` vector of importance scores — a report on each feature's contribution, not a selection of which to keep. |
 | `rfe` | `rfe(X, y, n_features)` | Recursive feature elimination on an `N`-row, `D`-column `X` and length-`N` `y`, down to an integer target `n_features`: repeatedly drops the weakest-scoring remaining column and refits. Returns a vector of the kept column indices, zero-based, length `n_features`. |
 | `mutual_info_classif` | `mutual_info_classif(X, y, [k=3])` | k-nearest-neighbour mutual information between each column of an `N`-row, `D`-column `X` and a length-`N` discrete label vector `y`, using `k` neighbours (integer, default 3). Returns a length-`D` vector of non-negative scores, one per feature; catches a relationship that is real but not linear, which `corr`/`corrcoef` misses. |
-| `astar_mrmr` | `astar_mrmr(X, y, n_features, ...)` | A guided (A*) search on an `N`-row, `D`-column `X` and length-`N` `y` for a feature subset of size `n_features` (integer) that is relevant to the target and not redundant with itself (minimum-redundancy-maximum-relevance). Returns a vector of the selected column indices, zero-based, length `n_features`, the same convention as `rfe`. |
+| `astar_mrmr` | `astar_mrmr(X, y, n_features, ...)` | A guided (A*) search on an `N`-row, `D`-column `X` and length-`N` `y` for a feature subset of size `n_features` (integer) that is relevant to the target and not redundant with itself (minimum-redundancy-maximum-relevance). Returns a vector of the selected column indices, zero-based, length `n_features`, the same convention as `rfe`. `kind="regression"` takes a continuous target. *(Changed in v0.4.35)* |
+| `mrmr` | `mrmr(X, y, n_features, [kind="classification"], [redundancy_weight=1], [mi_k=3])` | Plain greedy minimum-redundancy-maximum-relevance: picks the column with the most mutual information with `y` first, then repeatedly the column whose relevance, minus `redundancy_weight` times its mean absolute correlation with the columns already chosen, is largest. `kind="regression"` takes a continuous `y`. Returns zero-based column indices, like `astar_mrmr`, which is the same score with a search over subsets on top. Relevance is scaled so the best column is 1, so a weak true feature can lose to noise that is uncorrelated with the chosen ones. *(Added in v0.4.35)* |
+| `mutual_info_regression` | `mutual_info_regression(X, y, [k=3])` | Nearest-neighbour (Kraskov) mutual information between each column of `X` and a continuous `y`. One non-negative score per column; catches non-linear relationships that `corr` misses. Needs about n squared steps per column, so thousands of rows are fine and hundreds of thousands are not. *(Added in v0.4.35)* |
 | `permutation_importance` | `permutation_importance(model, X, y, [n_repeats=])` | Shuffles one column of an `N`-row, `D`-column `X` at a time and re-scores an already-fitted model Record `model` against the matching length-`N` target `y`, over `n_repeats` shuffles per column (integer). Returns a length-`D` vector of importance scores (drop in score caused by shuffling that column); works on any fitted model because it perturbs the input rather than reaching inside the model itself. |
 
 The error and classification metrics, plus the model-selection helpers

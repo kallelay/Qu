@@ -138,7 +138,7 @@
 <main class="docmain">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
 <h1>Statistics & ML</h1>
-<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Training on large datasets</a><a href="#s692">Ready-made architectures</a><a href="#s736">Scoring and plotting results</a><a href="#s784">Hyperparameter search</a><a href="#s825">Reinforcement learning</a><a href="#s867">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s933">Markov chains and hidden Markov models</a><a href="#s991">Computational geometry</a><a href="#s1033">Feature scaling</a><a href="#s1069">Splitting and evaluation</a><a href="#s1114">Random distributions</a><a href="#s1155">Distribution families</a><a href="#s1197">Choosing k, reading learning curves, and preparing data</a><a href="#s1273">Sparse regression, more clustering and classification reports</a><a href="#s1355">Putting it together</a><a href="#s1395">More functions</a></nav>
+<nav class="onthispage"><a href="#s0">Example data</a><a href="#s30">Descriptive statistics</a><a href="#s71">Regression</a><a href="#s100">Time series: autoregressive models</a><a href="#s154">Clustering and dimensionality reduction</a><a href="#s213">The fitted-model protocol</a><a href="#s258">Recurrent cells: LSTM</a><a href="#s299">Recurrent cells: GRU</a><a href="#s339">Local LLM inference (experimental)</a><a href="#s393">Feedforward layers and activations</a><a href="#s447">Convolution and pooling</a><a href="#s490">Layer normalization and attention</a><a href="#s543">Training loops and optimizers</a><a href="#s592">Image, sequence and token networks</a><a href="#s646">Training on large datasets</a><a href="#s692">Ready-made architectures</a><a href="#s736">Scoring and plotting results</a><a href="#s784">Hyperparameter search</a><a href="#s825">Explaining models</a><a href="#s862">Reinforcement learning</a><a href="#s904">Estimation: Kalman, EKF, UKF, particle filters</a><a href="#s970">Markov chains and hidden Markov models</a><a href="#s1028">Computational geometry</a><a href="#s1071">Feature scaling</a><a href="#s1107">Splitting and evaluation</a><a href="#s1152">Random distributions</a><a href="#s1193">Distribution families</a><a href="#s1235">Choosing k, reading learning curves, and preparing data</a><a href="#s1311">Sparse regression, more clustering and classification reports</a><a href="#s1393">Putting it together</a><a href="#s1433">More functions</a></nav>
 <p>Every statistics, machine-learning and estimation builtin that runs today. The list is read off the interpreter's own dispatch table, so nothing here is aspirational. Plain descriptive statistics — <code>mean</code>, <code>std</code>, <code>var</code>, <code>median</code> — are in <a href="core-math.html">Core Maths</a>; this chapter starts at correlation and goes up.</p>
 <h2 id="s0">Example data</h2>
 <p>A regression problem and a held-out set. Every example below runs against these.</p>
@@ -1755,7 +1755,24 @@ study = <span class="f">tune</span>(train_one,
 <span class="f">print</span>(study.best)
 </code></pre>
 </div>
-<h2 id="s825">Reinforcement learning</h2>
+<h2 id="s825">Explaining models</h2>
+<p>These work on any fitted model (<code>ols_model</code>, trees, forests, boosting, a <code>sequential</code> network) or on your own function of a matrix, because they only ask it for predictions. A model that returns several numbers per row, such as a network's class scores, needs <code>output=</code> to say which one to explain.</p>
+<div class="example"><pre class="hl"><code>forest = <span class="f">random_forest_model</span>(X, y, <span class="n">60</span>, <span class="a">kind</span> = <span class="s">"classification"</span>, <span class="a">seed</span> = <span class="n">1</span>)
+s = <span class="f">shap_values</span>(forest, X[<span class="n">0</span>:<span class="n">49</span>, :], <span class="a">background</span> = X)   <span class="c"># one Shapley value per row and column</span>
+<span class="f">plot_shap</span>(s, <span class="a">names</span> = (<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>, <span class="s">"d"</span>))
+l = <span class="f">lime_explain</span>(forest, X, <span class="n">0</span>)                         <span class="c"># a local linear model around row 0</span>
+<span class="f">plot_lime</span>(l)
+</code></pre>
+</div>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>shap_values</code></td><td><code>shap_values(model, X, [background=], [output=], [method="auto"], [samples=100], [max_background=100], [seed=])</code></td><td>Shapley values of each row of <code>X</code>: how much each feature moved the prediction away from the average prediction over <code>background</code> (default <code>X</code>; pass your training data when explaining fewer than 5 rows). Returns a record with <code>values</code> (rows by columns), <code>base</code> (the average background prediction), <code>prediction</code>, <code>importance</code> (mean absolute value per column), <code>method</code> and <code>background</code>. <code>values</code> of a row plus <code>base</code> equal its prediction. <code>method="auto"</code> is exact for up to 8 columns (every subset is tried; <code>"exact"</code> allows up to 12) and otherwise samples <code>samples</code> feature orderings with their reverses, which is approximate. <code>background</code> is cut to at most <code>max_background</code> rows. This is the interventional kind of SHAP, so correlated features share credit. <em>(Added in v0.4.35)</em></td></tr>
+<tr><td><code>lime_explain</code></td><td><code>lime_explain(model, X, row, [output=], [samples=2000], [kernel_width=], [n_features=], [alpha=1], [seed=])</code></td><td>LIME for tabular data. <code>row</code> is a row number of <code>X</code> or a vector. Draws <code>samples</code> points around the training distribution of <code>X</code>, weights them by closeness to the row, and fits a ridge regression to the model's predictions. Returns <code>weights</code> (per standard deviation of each column, so columns compare), <code>slopes</code> (per original unit), <code>intercept</code>, <code>prediction</code> (the model on the row), <code>local_prediction</code>, <code>r2</code> (weighted fit quality: read it, a low value means a straight line does not describe the model near this row), <code>order</code> (columns by weight size) and <code>row</code>. <code>n_features=</code> keeps only that many columns. <em>(Added in v0.4.35)</em></td></tr>
+<tr><td><code>partial_dependence</code></td><td><code>partial_dependence(model, X, feature, [grid=20], [output=])</code></td><td>Average prediction as one column is moved over its range with the others left as they are. Returns <code>grid</code>, <code>average</code>, <code>ice</code> (one curve per row, up to 300 rows) and <code>feature</code>. <em>(Added in v0.4.35)</em></td></tr>
+<tr><td><code>plot_shap</code></td><td><code>plot_shap(result, [names=], [top=10], [title=])</code></td><td>Bar chart of the mean absolute SHAP value per feature, largest first. <em>(Added in v0.4.35)</em></td></tr>
+<tr><td><code>plot_lime</code></td><td><code>plot_lime(explanation, [names=], [top=10], [title=])</code></td><td>Bar chart of a LIME explanation's weights; the title gives the model's prediction and the local fit's. <em>(Added in v0.4.35)</em></td></tr>
+</table></div>
+<h2 id="s862">Reinforcement learning</h2>
 <p>A built-in gridworld, environments you write yourself, tabular methods and neural-network agents. Actions are whole numbers (<code>0</code>, <code>1</code>, ...); continuous actions are not supported.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1801,7 +1818,7 @@ greedy policy reached the goal in 6 steps</pre></div></div>
 <tr><td><code>rl_evaluate</code></td><td><code>rl_evaluate(env, policy, [episodes=10], [max_steps=500], [seed=])</code></td><td>Plays without exploring or learning. <code>policy</code> is a trained agent, a <code>q_learning</code>/<code>sarsa</code> result, or your own function of the state. Returns <code>mean</code>, <code>rewards</code> and <code>lengths</code>. <em>(Added in v0.4.31)</em></td></tr>
 </table></div>
 <p><code>optimizer=</code> takes <code>lion(...)</code>, <code>muon(...)</code> and the other optimizers above (their own learning rate applies); the default is Adam at <code>lr=</code>. <code>keep_best</code> returns the weights from the best 20-episode stretch of training rather than the last ones. Training is random: if an agent does not learn, try another <code>seed=</code> or more episodes.</p>
-<h2 id="s867">Estimation: Kalman, EKF, UKF, particle filters</h2>
+<h2 id="s904">Estimation: Kalman, EKF, UKF, particle filters</h2>
 <p>The whole family goes through three verbs — <code>predict</code>, <code>update</code>, <code>estimate</code> — dispatching on the state's <code>.kind</code> and, within <code>"kalman"</code>, on whether the second argument is a matrix (linear) or a function name (nonlinear, <code>method="ekf"</code> by default or <code>"ukf"</code>). Each call returns a <strong>new</strong> state; nothing is mutated.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -1975,7 +1992,7 @@ filtered error:    1.193
 <line x1="120.92" y1="125.61" x2="146.23" y2="125.61" stroke="#e11d48" stroke-width="2.2"/>
 <text x="153.83" y="129.11" font-size="16.2" text-anchor="start" fill="#222">Kalman</text>
 </svg></figure></div>
-<h2 id="s933">Markov chains and hidden Markov models</h2>
+<h2 id="s970">Markov chains and hidden Markov models</h2>
 <p>Their own verbs — <code>simulate</code>/<code>stationary</code>, <code>forward</code>/<code>viterbi</code> — because neither model has an <code>X</code> to predict from.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2003,7 +2020,7 @@ h = <span class="f">hmm</span>(trans, emit, [<span class="n">0.6</span>, <span c
 3-step:     [0.844, 0.156; 0.78, 0.22]
 P(normal, cold, dizzy) = 0.03628
 most likely path       = [0, 0, 1]</pre></div></div>
-<h2 id="s991">Computational geometry</h2>
+<h2 id="s1028">Computational geometry</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>voronoi</code></td><td><code>voronoi(points)</code></td><td>Computes the Voronoi diagram of an <code>(N, 2)</code> point matrix <code>points</code>, built on a real Delaunay triangulation. Returns a Record with fields <code>points</code> (the input <code>(N, 2)</code> matrix, unchanged), <code>cells</code> (a length-<code>N</code> list, one entry per input point, each a list of <code>(x, y)</code> vertex coordinates outlining that point's Voronoi cell), and <code>bounded</code> (a length-<code>N</code> vector of 0/1 flags, one per point).</td></tr>
@@ -2016,7 +2033,7 @@ v = <span class="f">voronoi</span>(pts)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>bounded: [0, 0, 0, 0]
 cell 0:  [1, 1]</pre></div></div>
-<h2 id="s1033">Feature scaling</h2>
+<h2 id="s1071">Feature scaling</h2>
 <p><code>fit_scaler</code> with <code>.transform</code>/<code>.inverse_transform</code> is the fit-once path — fit on training data, apply unchanged to a test set. The four one-shot verbs fit and apply in the same call, with nothing kept. All of them work column-wise on a matrix, whole on a vector, and per numeric column on a table.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2067,7 +2084,7 @@ robust_scale: [-1.67, -0.33, -0.33, -0.33, 0.33, 0.33, 1.67, 597]</pre></div></d
  0   0  y    
  1   1  z    </pre></div></div>
 <p><code>normalize</code>, <code>robust_scale</code> and <code>quantile_normalize</code> all branch the same three ways.</p>
-<h2 id="s1069">Splitting and evaluation</h2>
+<h2 id="s1107">Splitting and evaluation</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>train_test_split</code></td><td><code>train_test_split(X, y, [test_size=0.2], [seed=], [shuffle=true])</code></td><td>Splits an <code>N</code>-row feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> into training and test sets, <code>X</code> and <code>y</code> permuted together by the same random order (unless <code>shuffle=false</code>). <code>test_size</code> is a number in <code>(0, 1)</code> giving the test fraction (default 0.2), and <code>seed=</code> an optional integer. Returns a Record with <code>X_train</code>, <code>X_test</code> (matrices), <code>y_train</code>, <code>y_test</code> (vectors).</td></tr>
@@ -2109,7 +2126,7 @@ train/val/test rows: 120, 40, 40</pre></div><figure class="fig"><svg xmlns="http
 <text x="485.03" y="30.00" font-size="21.599999999999998" text-anchor="middle" fill="#444" font-weight="700">constant-velocity Kalman filter</text>
 </svg></figure></div>
 <p><code>confusion_matrix</code> draws its heatmap and returns nothing, which is why it sits alone on its own line rather than feeding a <code>print</code>.</p>
-<h2 id="s1114">Random distributions</h2>
+<h2 id="s1152">Random distributions</h2>
 <p>The parameters come first and the size (<code>rows</code>, <code>cols</code>, both defaulting to 1) after. An explicit <code>seed=</code> gives a fresh reproducible stream; without one, the shared stream advances.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2272,7 +2289,7 @@ walk = <span class="f">random_walk</span>(<span class="n">20</span>, <span class
 chi2pdf(2, 3):  0.2076
 normpdf(0):     0.3989
 random walk, last value: -3.552</pre></div></div>
-<h2 id="s1155">Distribution families</h2>
+<h2 id="s1193">Distribution families</h2>
 <p>Every family on the usual distribution-relationships chart has the same five operations under MATLAB's names: <code>&lt;fam&gt;pdf</code> (for a discrete family, the probability mass), <code>&lt;fam&gt;cdf</code>, <code>&lt;fam&gt;inv</code>, <code>&lt;fam&gt;rnd</code> and <code>&lt;fam&gt;stat</code>, plus <code>&lt;fam&gt;fit</code> for the maximum-likelihood fits. <code>pdf</code>/<code>cdf</code>/<code>inv</code> broadcast over a vector or matrix first argument; the parameters are numbers. A parameter outside its range, or a probability outside <code>[0, 1]</code>, is an error that names it, not a NaN. (<code>normpdf</code>, <code>normcdf</code>, <code>norminv</code>, <code>tcdf</code>/<code>tinv</code>/<code>tpdf</code>, <code>chi2pdf</code>/<code>chi2cdf</code>/<code>chi2inv</code>, <code>fcdf</code>/<code>finv</code>/<code>fpdf</code>, <code>gam*</code>, <code>beta*</code> and <code>exp*</code> are listed under <em>Random distributions</em> above.)</p>
 <div class="tablewrap"><table>
 <tr><td>Family</td><td>Prefix</td><td>Parameters</td><td>Support</td></tr>
@@ -2399,7 +2416,7 @@ bino -&gt; poiss: 0.433431 vs 0.43347
 hypergeometric mean 2.4, variance 1.489
 gamfit: a = 2.55, b = 1.47, loglik = -10647.1
 95% of Binomial(20, 0.3) draws are &lt;= 9: binocdf = 0.952</pre></div></div>
-<h2 id="s1197">Choosing k, reading learning curves, and preparing data</h2>
+<h2 id="s1235">Choosing k, reading learning curves, and preparing data</h2>
 <p>Added in v0.4.15. Each block below was run as written.</p>
 <p><strong>Pick the number of clusters by silhouette.</strong> <code>silhouette_score</code> is the mean silhouette over all points; the <code>k</code> with the largest value fits best. Three blobs, so <code>k = 3</code> should win, and it does:</p>
 <div class="example hasout"><pre class="hl"><code>G = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">40</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">31</span>) + <span class="n">4</span>,
@@ -2488,7 +2505,7 @@ train accuracy: 0.667
 [1, 1, 1, 2, 3, 3]
 [2, 1, 0]
 </code></pre>
-<h2 id="s1273">Sparse regression, more clustering and classification reports</h2>
+<h2 id="s1311">Sparse regression, more clustering and classification reports</h2>
 <p>Added in v0.4.15.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
@@ -2557,7 +2574,7 @@ classification: accuracy 0.667, f1 0.667
 [2, 1; 1, 2]
 regression: rmse 0.375, R2 0.925
 </code></pre>
-<h2 id="s1355">Putting it together</h2>
+<h2 id="s1393">Putting it together</h2>
 <p>Everything above shows one call at a time. Two things only make sense as a sequence: reusing a scaler that was fitted somewhere else, and composing a transform with an estimator.</p>
 <p><strong>Fit the scaling on the training set, apply it unchanged to the test set.</strong> This is the whole reason <code>fit_scaler</code> exists as a separate step — scaling the test set on its own statistics leaks it into the model.</p>
 <div class="example hasout"><pre class="hl"><code>split = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.25</span>, <span class="a">seed</span> = <span class="n">1</span>)
@@ -2583,7 +2600,7 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>held-out R2: 0.9943</pre></div></div>
 <p><code>.predict</code> and <code>.score</code> on the fitted pipeline replay <code>standardize_cols</code> before delegating, so the test set goes through exactly the transform the training set did.</p>
-<h2 id="s1395">More functions</h2>
+<h2 id="s1433">More functions</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>corrcoef</code></td><td><code>corrcoef(M)</code></td><td>Called on an <code>N</code>-row, <code>D</code>-column matrix or table <code>M</code>, returns the full <code>(D, D)</code> matrix of pairwise Pearson correlations between its columns. For two length-<code>N</code> vectors <code>x</code>/<code>y</code>, use <code>corr(x, y)</code> instead, which returns their correlation as a single number. <code>corr_heatmap</code> draws the same <code>corrcoef</code> numbers as a plot. Returns a <code>(D, D)</code> <code>Mat</code>, symmetric with ones down the diagonal.</td></tr>
@@ -2606,7 +2623,9 @@ fitted = pipe.<span class="f">fit</span>(split.X_train, split.y_train)
 <tr><td><code>ablation_study</code></td><td><code>ablation_study(X, y, [cv_folds=3])</code></td><td>Computes one importance score per feature column of an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code>, using <code>cv_folds</code> folds (integer, default 3): the full model's cross-validated score minus the score of the same model refit without that column. Returns a length-<code>D</code> vector of importance scores — a report on each feature's contribution, not a selection of which to keep.</td></tr>
 <tr><td><code>rfe</code></td><td><code>rfe(X, y, n_features)</code></td><td>Recursive feature elimination on an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code>, down to an integer target <code>n_features</code>: repeatedly drops the weakest-scoring remaining column and refits. Returns a vector of the kept column indices, zero-based, length <code>n_features</code>.</td></tr>
 <tr><td><code>mutual_info_classif</code></td><td><code>mutual_info_classif(X, y, [k=3])</code></td><td>k-nearest-neighbour mutual information between each column of an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> discrete label vector <code>y</code>, using <code>k</code> neighbours (integer, default 3). Returns a length-<code>D</code> vector of non-negative scores, one per feature; catches a relationship that is real but not linear, which <code>corr</code>/<code>corrcoef</code> misses.</td></tr>
-<tr><td><code>astar_mrmr</code></td><td><code>astar_mrmr(X, y, n_features, ...)</code></td><td>A guided (A*) search on an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code> for a feature subset of size <code>n_features</code> (integer) that is relevant to the target and not redundant with itself (minimum-redundancy-maximum-relevance). Returns a vector of the selected column indices, zero-based, length <code>n_features</code>, the same convention as <code>rfe</code>.</td></tr>
+<tr><td><code>astar_mrmr</code></td><td><code>astar_mrmr(X, y, n_features, ...)</code></td><td>A guided (A*) search on an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code> for a feature subset of size <code>n_features</code> (integer) that is relevant to the target and not redundant with itself (minimum-redundancy-maximum-relevance). Returns a vector of the selected column indices, zero-based, length <code>n_features</code>, the same convention as <code>rfe</code>. <code>kind="regression"</code> takes a continuous target. <em>(Changed in v0.4.35)</em></td></tr>
+<tr><td><code>mrmr</code></td><td><code>mrmr(X, y, n_features, [kind="classification"], [redundancy_weight=1], [mi_k=3])</code></td><td>Plain greedy minimum-redundancy-maximum-relevance: picks the column with the most mutual information with <code>y</code> first, then repeatedly the column whose relevance, minus <code>redundancy_weight</code> times its mean absolute correlation with the columns already chosen, is largest. <code>kind="regression"</code> takes a continuous <code>y</code>. Returns zero-based column indices, like <code>astar_mrmr</code>, which is the same score with a search over subsets on top. Relevance is scaled so the best column is 1, so a weak true feature can lose to noise that is uncorrelated with the chosen ones. <em>(Added in v0.4.35)</em></td></tr>
+<tr><td><code>mutual_info_regression</code></td><td><code>mutual_info_regression(X, y, [k=3])</code></td><td>Nearest-neighbour (Kraskov) mutual information between each column of <code>X</code> and a continuous <code>y</code>. One non-negative score per column; catches non-linear relationships that <code>corr</code> misses. Needs about n squared steps per column, so thousands of rows are fine and hundreds of thousands are not. <em>(Added in v0.4.35)</em></td></tr>
 <tr><td><code>permutation_importance</code></td><td><code>permutation_importance(model, X, y, [n_repeats=])</code></td><td>Shuffles one column of an <code>N</code>-row, <code>D</code>-column <code>X</code> at a time and re-scores an already-fitted model Record <code>model</code> against the matching length-<code>N</code> target <code>y</code>, over <code>n_repeats</code> shuffles per column (integer). Returns a length-<code>D</code> vector of importance scores (drop in score caused by shuffling that column); works on any fitted model because it perturbs the input rather than reaching inside the model itself.</td></tr>
 </table></div>
 <p>The error and classification metrics, plus the model-selection helpers above them, all line up against the regression and classification data from earlier in this chapter:</p>
@@ -2715,7 +2734,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.34 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.35 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

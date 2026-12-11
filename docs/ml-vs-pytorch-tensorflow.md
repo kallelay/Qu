@@ -15,6 +15,7 @@ scikit-learn 1.8.
 | Linear / ridge / lasso / elastic net / OLS | present: `ols_model`, `ridge_model`, `lasso_model`, `elastic_net_model` | `*_model` objects with fit/predict |
 | Logistic regression, naive Bayes, SVM, kNN | present: `logistic_model`, `naive_bayes_model`, `svm_model`, `knn_model` | |
 | Trees, random forest, gradient boosting, isolation forest | present: `tree_model`, `random_forest_model`, `gradient_boosting_model`, `isolation_forest` | no XGBoost/LightGBM-style GPU boosting |
+| SHAP, LIME, partial dependence, permutation importance | present: `shap_values` (exact up to 8 columns, sampled beyond), `lime_explain`, `partial_dependence`, `permutation_importance` | no TreeSHAP fast path: tree models are explained through their predictions, so many columns and many rows are slow; no SHAP interaction values |
 | Clustering | present: `kmeans_model`, `gmm_model`, `dbscan`, `agglomerative` | absent: spectral clustering, OPTICS |
 | Dimensionality reduction | present: `pca_model`, `tsne` | absent: UMAP |
 | Gaussian processes | present: `gaussian_process` | |

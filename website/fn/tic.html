@@ -92,8 +92,8 @@ dt = <span class="f">toc</span>()          <span class="c"># a number, in second
 elapsed_s = <span class="f">toc</span>()
 <span class="f">print</span>(<span class="s">"took {elapsed_s:.4f}s"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>took 0.0067s</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example hasout"><pre class="hl"><code>sizes = [<span class="n">100</span>, <span class="n">1000</span>, <span class="n">10000</span>, <span class="n">100000</span>]
+<div class="out"><span class="lbl">output</span><pre>took 0.0134s</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
+<div class="example"><pre class="hl"><code>sizes = [<span class="n">100</span>, <span class="n">1000</span>, <span class="n">10000</span>, <span class="n">100000</span>]
 times = []
 <span class="k">for</span> n <span class="k">in</span> sizes
     <span class="f">tic</span>()
@@ -107,9 +107,8 @@ times = []
 label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
 <span class="f">print</span>(<span class="s">"estimated complexity label = {label}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· estimated complexity: O(n) (R^2 = 1.0000, coefficient = 7.826e-9)
-estimated complexity label = O(n)</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">wait_any</span>(ports, seconds)
+</div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">wait_any</span>(ports, seconds)
     <span class="f">tic</span>()
     <span class="k">while</span> <span class="k">true</span>
         <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> (<span class="f">length</span>(ports) - <span class="n">1</span>)
@@ -130,7 +129,8 @@ q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span c
 <span class="f">write</span>(q[<span class="n">0</span>], [<span class="n">9</span>])
 <span class="f">print</span>(<span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>]], <span class="n">0.05</span>))     <span class="c"># 1</span>
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>none
+1</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>tic()</code>/<code>toc()</code> (MATLAB-style) — real wall-clock timing. <code>toc()</code> doesn't clear the start, so repeated calls measure from the same <code>tic()</code> (matches MATLAB, useful for lap-timing a loop).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -145,7 +145,7 @@ q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span c
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.34 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.35 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

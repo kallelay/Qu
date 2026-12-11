@@ -87,6 +87,13 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example"><pre class="hl"><code>forest = <span class="f">random_forest_model</span>(X, y, <span class="n">60</span>, <span class="a">kind</span> = <span class="s">"classification"</span>, <span class="a">seed</span> = <span class="n">1</span>)
+s = <span class="f">shap_values</span>(forest, X[<span class="n">0</span>:<span class="n">49</span>, :], <span class="a">background</span> = X)   <span class="c"># one Shapley value per row and column</span>
+<span class="f">plot_shap</span>(s, <span class="a">names</span> = (<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>, <span class="s">"d"</span>))
+l = <span class="f">lime_explain</span>(forest, X, <span class="n">0</span>)                         <span class="c"># a local linear model around row 0</span>
+<span class="f">plot_lime</span>(l)
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>Xc = <span class="f">randn</span>(<span class="n">200</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">41</span>)
 yc = <span class="f">zeros</span>(<span class="n">200</span>)
 <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> <span class="n">199</span>
@@ -203,7 +210,7 @@ bayes: 0.917
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.34 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.35 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

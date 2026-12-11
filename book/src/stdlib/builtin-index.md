@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1480 builtins, 1403 described.** The rest are
+**1487 builtins, 1410 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -710,6 +710,7 @@ program, and a misspelled call suggests the nearest match.
 | [`lfilter`](../fn/lfilter.html) | Returns a same-length vector or `Signal` | [Signal processing](signal-processing.md) |
 | [`lgamma`](../fn/lgamma.html) | The gamma function (`gamma(n) = (n-1)!` for a positive integer `n`) and its natural log (`lgamma(x) = ln\|gamma(x)\|`) | [Core maths](core-math.md) |
 | [`like`](../fn/like.html) | BASIC's wildcard match, anchored at both ends: `*` any run, `?` any one character, `#` any digit, `[abc]`/`[!abc]` a set | [Collections & strings](collections-strings.md) |
+| [`lime_explain`](../fn/lime_explain.html) | LIME for tabular data. `row` is a row number of `X` or a vector | [Statistics & ML](statistics-ml.md) |
 | [`line`](../fn/line.html) | Builds a line-segment structuring-element mask `Image` by Bresenham-rasterizing a `length`-pixel segment centered on its own middle pixel | [Images](images.md) |
 | [`linearize`](../fn/linearize.html) | Returns the linearisation of the dynamics `x' = f(x)` (or `x' = f(x, u)` when `u0=` is given) about the operating point `x0` (and `u0`) as a record `{A, B, f0}`: `A = df/dx` (`n x n`), `B =.. | [Signal processing](signal-processing.md) |
 | [`lines`](../fn/lines.html) | Splits on either line ending, with no spurious empty last element when the text ends in a newline | [Collections & strings](collections-strings.md) |
@@ -835,6 +836,7 @@ program, and a misspelled call suggests the nearest match.
 | [`monthly_profile`](../fn/monthly_profile.html) | Returns a length-12 real vector, one bin per equal-width twelfth of a Julian year | [Signal processing](signal-processing.md) |
 | [`move`](../fn/move.html) | Exactly `predict(dt)` on a `kind="particle_tracker"` state — the row above — under a verb that says what the step is: for this filter the predict step really is a concrete constant-velocity.. | [Statistics & ML](statistics-ml.md) |
 | [`move_file`](../fn/move_file.html) | Moves `src` to `dst`, falling back to copy-then-remove-the-original when a plain rename fails (e.g. across drives) — the `on_exists` collision check happens first either way, so the.. | [File I/O](file-io.md) |
+| [`mrmr`](../fn/mrmr.html) | Plain greedy minimum-redundancy-maximum-relevance: picks the column with the most mutual information with `y` first, then repeatedly the column whose relevance, minus `redundancy_weight`.. | [Statistics & ML](statistics-ml.md) |
 | [`mse`](../fn/mse.html) | The regression-error trio, each taking a length-`N` vector of true values `actual` and a length-`N` vector of predictions `predicted`, and returning a single number: `mae` the mean absolute.. | [Statistics & ML](statistics-ml.md) |
 | [`mtimes`](../fn/mtimes.html) | Matrix multiplication of `A` (`r×k`) and `B` (`k×c`), both `Mat` (inner dimensions must agree) | [Core maths](core-math.md) |
 | [`mul`](../fn/mul.html) | The operators as named functions, so an operation can be passed where a name is what you can pass | [Core maths](core-math.md) |
@@ -849,6 +851,7 @@ program, and a misspelled call suggests the nearest match.
 | [`mutex_set`](../fn/mutex_set.html) | Overwrites the value stored in mutex handle `m` with `v` (any value, any type), discarding the old one unconditionally — no read of the previous value is involved | [Concurrency](concurrency.md) |
 | [`mutex_update`](../fn/mutex_update.html) | Atomic read-modify-write via an arbitrary user function called with the current value as its one argument — for accumulations `mutex_add` can't express (a running max, an append-only log) | [Concurrency](concurrency.md) |
 | [`mutual_info_classif`](../fn/mutual_info_classif.html) | k-nearest-neighbour mutual information between each column of an `N`-row, `D`-column `X` and a length-`N` discrete label vector `y`, using `k` neighbours (integer, default 3) | [Statistics & ML](statistics-ml.md) |
+| [`mutual_info_regression`](../fn/mutual_info_regression.html) | Nearest-neighbour (Kraskov) mutual information between each column of `X` and a continuous `y` | [Statistics & ML](statistics-ml.md) |
 | [`mvnpdf`](../fn/mvnpdf.html) | Multivariate Gaussian density at a length-`D` point `x`, with a length-`D` mean vector `mu` and a `(D, D)` covariance matrix `Sigma`, evaluated through `Sigma`'s Cholesky factor rather than.. | [Statistics & ML](statistics-ml.md) |
 
 ## N
@@ -929,6 +932,7 @@ program, and a misspelled call suggests the nearest match.
 | [`parse_json`](../fn/parse_json.html) | `jsonify`'s inverse. `str` (string) is JSON text — either a `jsonify`/`save`-style `{"type": ...}` envelope, or ordinary JSON from anywhere else (e.g. an HTTP API response), which is mapped.. | [File I/O](file-io.md) |
 | [`parse_xml`](../fn/parse_xml.html) | `xmlify`'s inverse. `str` (string) is XML text in `xmlify`'s own element-naming convention | [File I/O](file-io.md) |
 | [`partial`](../fn/partial.html) | Returns a function value with the leading arguments fixed: `partial((a, b) := a - b, 10)(3)` is 7 | [Collections & strings](collections-strings.md) |
+| [`partial_dependence`](../fn/partial_dependence.html) | Average prediction as one column is moved over its range with the others left as they are | [Statistics & ML](statistics-ml.md) |
 | [`particle_filter`](../fn/particle_filter.html) | The specialized constant-velocity tracker: `n_particles` (integer), `initial_state` (a length-`D` position/velocity vector), `process_noise`/`obs_noise` (numbers, the built-in noise levels.. | [Statistics & ML](statistics-ml.md) |
 | [`particle_filter_init`](../fn/particle_filter_init.html) | Generic particle filter state: `x0` a length-`D` centre vector, `n` (integer) the particle count scattered around it with spread `spread` (a number, default 1.0), and an optional integer.. | [Statistics & ML](statistics-ml.md) |
 | [`path_absolute`](../fn/path_absolute.html) | `path` made absolute against the current directory and normalized | [File I/O](file-io.md) |
@@ -967,11 +971,13 @@ program, and a misspelled call suggests the nearest match.
 | [`plot_compare`](../fn/plot_compare.html) | True and predicted over time (or any `x=`), with a band of one standard deviation of the error around the prediction | [Statistics & ML](statistics-ml.md) |
 | [`plot_confusion`](../fn/plot_confusion.html) | Confusion matrix as a labelled heatmap with the count in each cell and the accuracy in the title (rows are the actual class, columns the predicted one) | [Statistics & ML](statistics-ml.md) |
 | [`plot_history`](../fn/plot_history.html) | Training and validation loss per epoch with the best validation epoch marked, and a second panel with validation accuracy when the model has one | [Statistics & ML](statistics-ml.md) |
+| [`plot_lime`](../fn/plot_lime.html) | Bar chart of a LIME explanation's weights; the title gives the model's prediction and the local fit's | [Statistics & ML](statistics-ml.md) |
 | [`plot_pr`](../fn/plot_pr.html) | Precision-recall curve with the no-skill line and average precision in the legend | [Statistics & ML](statistics-ml.md) |
 | [`plot_pred_vs_true`](../fn/plot_pred_vs_true.html) | Predicted against true values with the y = x line; R2 and RMSE in the title | [Statistics & ML](statistics-ml.md) |
 | [`plot_residuals`](../fn/plot_residuals.html) | Two panels: residual against predicted value with a zero line (mean and standard deviation in the title), and a histogram of the residuals | [Statistics & ML](statistics-ml.md) |
 | [`plot_rewards`](../fn/plot_rewards.html) | Episode returns of a `dqn`/`ppo`/`reinforce` agent (or a plain vector of returns) with a moving average and a band of one standard deviation over `window` episodes (default one twentieth of.. | [Statistics & ML](statistics-ml.md) |
 | [`plot_roc`](../fn/plot_roc.html) | ROC curve with the chance diagonal and the AUC in the legend | [Statistics & ML](statistics-ml.md) |
+| [`plot_shap`](../fn/plot_shap.html) | Bar chart of the mean absolute SHAP value per feature, largest first | [Statistics & ML](statistics-ml.md) |
 | [`plot_tune`](../fn/plot_tune.html) | A `tune(...)` result: every trial's value with the best so far, and the parameter importances as bars | [Statistics & ML](statistics-ml.md) |
 | [`pls_model`](../fn/pls_model.html) | Partial least squares regression (PLS2, NIPALS) with `k` components on centered `X` (`N` x `D`) and `Y` (a length-`N` vector or an `N` x `Q` matrix) | [Statistics & ML](statistics-ml.md) |
 | [`pmap`](../fn/pmap.html) | Returns a `List`: `f` applied to every element | [Collections & strings](collections-strings.md) |
@@ -1234,6 +1240,7 @@ program, and a misspelled call suggests the nearest match.
 | [`set_start_time`](../fn/set_start_time.html) | Added in v0.2.4. Dates the signal: sets the time of sample 0 in seconds | [Signal processing](signal-processing.md) |
 | [`sfdr`](../fn/sfdr.html) | With no excitation named, the largest non-DC FFT bin is taken as the fundamental (the single-tone case); `tones=`/`freqs=` (a vector, Hz, needs `fs=`/`rate=` too) or `bins=` (a vector of.. | [Signal processing](signal-processing.md) |
 | [`sgd`](../fn/sgd.html) | Plain stochastic gradient descent (`sgd`) and its look-ahead variant (`nesterov_sgd`, which evaluates the gradient after applying the momentum step rather than before it), given `params` (a.. | [Statistics & ML](statistics-ml.md) |
+| [`shap_values`](../fn/shap_values.html) | Shapley values of each row of `X`: how much each feature moved the prediction away from the average prediction over `background` (default `X`; pass your training data when explaining fewer.. | [Statistics & ML](statistics-ml.md) |
 | [`shape`](../fn/shape.html) | The full shape of `A` as a 2-element `Vec`, `[rows, cols]`, using the same per-type shape rules as `rows`/`cols` above | [Core maths](core-math.md) |
 | [`sharpen`](../fn/sharpen.html) | Applies a fixed 3x3 unsharp-mask sharpen kernel | [Images](images.md) |
 | [`shell`](../fn/shell.html) | Hands `command` (a `Str`) to the OS shell and returns immediately, without waiting — Visual Basic's `Shell`, which is where the window styles come from too | [File I/O](file-io.md) |
