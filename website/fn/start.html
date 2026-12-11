@@ -89,7 +89,7 @@ lap2 = <span class="f">restart</span>(t)
 <span class="f">print</span>(<span class="s">"lap1={lap1}, lap2={lap2}"</span>)
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
 <span class="f">start</span>(t)
 on <span class="f">elapsed</span>(t) once <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"warmed up"</span>)
@@ -100,7 +100,11 @@ on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints both</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints "run started" only</span>
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>warmed up
+run started
+· run_for(3s): 302 timer firing(s) across 3 registered timer(s)
+run started
+· run_for(3s): 301 timer firing(s) across 3 registered timer(s)</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>start(t)</code> — begin, or resume from <code>pause</code>, counting. Idempotent: calling it on an already-running timer is a no-op, not an error.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>

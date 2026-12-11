@@ -395,7 +395,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.006 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.007 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -447,7 +447,7 @@ duty = <span class="n">1.7</span>              <span class="c"># duty is 1 after
 </div>
 <h3>Counting firings: <code>once</code>, <code>repeat=</code>, <code>rearm</code></h3>
 <p><em>Added in v0.4.28.</em> Without <code>once</code> or <code>repeat=</code> a handler fires every time.</p>
-<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
+<div class="example hasout"><pre class="hl"><code>level = <span class="n">0</span>
 on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
 <span class="k">end</span>
@@ -461,7 +461,9 @@ level = <span class="n">8</span>               <span class="c"># nothing: it was
 level = <span class="n">0</span>
 level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>alarm at 6
+handler(on level &gt; 5, used up)
+alarm at 9</pre></div></div>
 <p><code>rearm(h)</code> gives a used-up handler one more firing, from outside or from its own body:</p>
 <div class="tablewrap"><table>
 <tr><td><code>rearm(h)</code> on</td><td>Result</td></tr>
@@ -472,7 +474,7 @@ level = <span class="n">9</span>               <span class="c"># prints "alarm a
 </table></div>
 <p><code>start(h)</code> and <code>restart(h)</code> do not change the count: only <code>rearm</code> does. Events that happen while a handler is disabled are not counted. A used-up handler cannot recurse, so a <code>once</code> handler may write what it watches without <code>reentry=</code>. <code>restart(h)</code> on a removed handler is an error since v0.4.28 (it used to do nothing).</p>
 <p>On a timer the count is for the handler, across every <code>run_for</code>. That is the difference from <code>on elapsedOnce(t)</code>, which fires once in <strong>each</strong> <code>run_for</code> (and so takes no <code>once</code>, <code>repeat=</code> or <code>rearm</code>).</p>
-<div class="example"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
 <span class="f">start</span>(t)
 on <span class="f">elapsed</span>(t) once <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"warmed up"</span>)
@@ -483,7 +485,11 @@ on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints both</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints "run started" only</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>warmed up
+run started
+· run_for(3s): 302 timer firing(s) across 3 registered timer(s)
+run started
+· run_for(3s): 301 timer firing(s) across 3 registered timer(s)</pre></div></div>
 <p>A used-up timer handler stays registered, so <code>run_for</code> still runs its full duration, reporting 0 firings if nothing else is live. With <code>overrun="skip"</code>, a handler with one firing left is never dropped. Calling <code>rearm</code> on a timer handler after the last <code>run_for</code> is reported at the end of a script, like a timer that was never run.</p>
 <p>Rules:</p>
 <ul>
@@ -548,7 +554,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 </code></pre>
 </div>
 <p>A pair is two ends of one cable. Damage a bit and a CRC check fails:</p>
-<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
@@ -564,7 +570,8 @@ frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)],
 <span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
 <span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>false
+true</pre></div></div>
 <p><code>serial_open</code> plus <code>.read_line()</code> is the everyday pattern for talking to a line-oriented device — a sensor board that streams one text reading per line, a modem, a microcontroller printing debug output. The example below lists whatever serial devices this machine's OS currently reports, opens the first one with a half-second read timeout, and prints whatever line (if any) arrived within that window — <code>line</code> comes back as <code>none</code>, not an error, if nothing showed up in time:</p>
 <div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">500</span>)
@@ -595,7 +602,7 @@ line = <span class="f">read_line</span>(conn)                              <span
 <p>Every example here runs on virtual ports (<code>serial_pair</code>, <code>serial_mock</code>), and its output below is what Qu printed. Nothing was run against a real OS port, because the machine had none: the <code>serial_open</code> behaviour is described from its documentation, not measured. A real instrument adds latency and noise a virtual wire does not have. (<em>Added in v0.4.33.</em>)</p>
 <h3>Serial handles in <code>spawn</code>ed workers</h3>
 <p>A serial handle can be passed to a <code>spawn()</code>ed worker, which then reads and writes it like the main script does. Verified on <code>serial_pair</code>; unverified on a real port.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
     <span class="k">return</span> <span class="f">read_bytes</span>(port, <span class="n">4</span>)
 <span class="k">end</span> <span class="k">function</span>
 
@@ -604,7 +611,7 @@ w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span cla
 <span class="f">write</span>(ends[<span class="n">0</span>], [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>])
 <span class="f">print</span>(<span class="f">join</span>(w))                  <span class="c"># [1, 2, 3, 4]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>[1, 2, 3, 4]</pre></div></div>
+</div>
 <h3>What blocks, and what does not</h3>
 <ul>
 <li><code>read_line</code>, <code>read_bytes</code> and the typed readers wait at most the port's <code>timeout_ms</code>, then return <code>none</code> (or fewer bytes for <code>read_bytes</code>). The timeout is set once, in <code>serial_open</code>/<code>serial_pair</code>/<code>serial_mock</code>; the readers take no <code>timeout=</code> of their own and say so if you pass one.</li>
@@ -612,7 +619,7 @@ w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span cla
 <li><code>channel_recv(ch, timeout=s)</code> waits at most <code>s</code> seconds and returns <code>none</code>.</li>
 <li>A body of <code>every</code> runs on the one thread that called <code>run_for</code>, so a read that waits for its timeout holds up every other timer. Measured: an <code>every 0.1</code> poll of a healthy mock port next to an <code>every 1</code> poll of a silent one with <code>timeout_ms=300</code>, over <code>run_for(3, realtime=true)</code>: 6 of 33 firings started more than 1 ms late, the worst 213 ms (two runs: 213.4 and 213.5 ms). Put each slow instrument in its own worker (below).</li>
 </ul>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 <span class="f">print</span>(<span class="f">available</span>(rx))            <span class="c"># 0</span>
@@ -621,10 +628,7 @@ rx = ends[<span class="n">1</span>]
 <span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># [1, 2, 3, 4, 5]</span>
 <span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># none, after 30 ms</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>0
-5
-[1, 2, 3, 4, 5]
-none</pre></div></div>
+</div>
 <pre><code>0
 5
 [1, 2, 3, 4, 5]
@@ -632,7 +636,7 @@ none
 </code></pre>
 <h3>Ask, and ask again</h3>
 <p>A reply that never comes is <code>none</code>. The retry is a plain function:</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
+<div class="example"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
 asked = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">global</span> asked
@@ -659,9 +663,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>))
 <span class="f">close</span>(port)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>attempt 1: no answer
-attempt 2: no answer
-TUC,EIS-Mini,0001,1.0</pre></div></div>
+</div>
 <pre><code>attempt 1: no answer
 attempt 2: no answer
 TUC,EIS-Mini,0001,1.0
@@ -727,7 +729,7 @@ left over: 0 bytes
 </code></pre>
 <h3>One worker per instrument</h3>
 <p>Two instruments, one of them dead. Each has its own worker; results come back over a channel. The dead one costs its own timeouts and nobody else's.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -763,7 +765,7 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div>
+</div>
 <pre><code>A answered 10 of 10, B answered 0 of 3
 </code></pre>
 <h3>Waiting on several sources</h3>
@@ -794,7 +796,7 @@ q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span c
 1
 </code></pre>
 <h3>A worker feeding a channel</h3>
-<div class="example"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
 <span class="k">function</span> <span class="f">pump</span>(port, out, n)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         v = <span class="f">read_line</span>(port)
@@ -816,7 +818,9 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
 <span class="f">join</span>(w)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>a
+b
+none</pre></div></div>
 <pre><code>OUT7
 </code></pre>
 <h2 id="s433">More functions</h2>
@@ -835,12 +839,13 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <tr><td><code>read_bytes</code></td><td><code>read_bytes(conn, n)</code></td><td><code>conn</code> (a <code>Serial</code> handle); <code>n</code> (integer, maximum bytes to collect). Blocks up to the handle's <code>timeout_ms</code>, returning a <code>Vec</code> of 0-255 integer values — possibly fewer than <code>n</code> if the timeout elapses first. Use <code>read_line</code> instead when the data is text with a line terminator. Returns a <code>Vec</code> of 0-255 integer values, at most <code>n</code> long and possibly shorter.</td></tr>
 </table></div>
 <p><code>now</code>/<code>sysinfo</code> are the two functions to reach for when a script needs to know about its own environment rather than about the concurrency machinery itself — timestamping output, or deciding how many workers a pool should use based on the machine's actual core count. The example below reads the current UTC year and prints it, then reads how many logical cores this machine reports — exactly the number you'd branch on before calling <code>pool(n)</code> with a sensible <code>n</code>:</p>
-<div class="example"><pre class="hl"><code>t = <span class="f">now</span>()
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">now</span>()
 <span class="f">print</span>(t.year)                 <span class="c"># e.g. 2026 -- UTC</span>
 info = <span class="f">sysinfo</span>()
 <span class="f">print</span>(info.logical_cores)     <span class="c"># e.g. 16 -- what to branch on before sizing a pool(n)</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>2026
+16</pre></div></div>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="file-io.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">File I/O</span></a><a class="next" href="sim.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Interactive Simulations</span></a></nav>
 </main>
 </div>
