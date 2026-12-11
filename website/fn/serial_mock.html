@@ -92,7 +92,7 @@ port = <span class="f">serial_mock</span>(device)
 <span class="f">close</span>(port)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -106,9 +106,8 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
-none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
 asked = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">global</span> asked
@@ -135,8 +134,10 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>))
 <span class="f">close</span>(port)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="out"><span class="lbl">output</span><pre>attempt 1: no answer
+attempt 2: no answer
+TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -172,7 +173,7 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

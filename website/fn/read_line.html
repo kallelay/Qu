@@ -117,7 +117,7 @@ line = <span class="f">read_line</span>(conn)                              <span
 <span class="f">close</span>(conn)
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -131,8 +131,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
-none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">

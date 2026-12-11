@@ -97,7 +97,7 @@ times = []
 label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
 <span class="f">print</span>(<span class="s">"estimated complexity label = {label}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· estimated complexity: O(n) (R^2 = 1.0000, coefficient = 7.911e-9)
+<div class="out"><span class="lbl">output</span><pre>· estimated complexity: O(n) (R^2 = 1.0000, coefficient = 7.826e-9)
 estimated complexity label = O(n)</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 <h2>How it works</h2>
 <p><code>estimate_complexity(sizes, times)</code> — empirical Big-O: fits several candidate growth models (O(1)/O(log n)/O(n)/ O(n log n)/O(n^2)/O(n^3)) by least squares and reports whichever has the best R^2, not a naive log-log slope (which misclassifies O(log n)/O(n log n) — see <code>best_complexity_fit</code>). Pair with <code>tic</code>/<code>toc</code>: run your own sweep over increasing problem sizes, record the elapsed time at each, then call this on the two vectors.</p>

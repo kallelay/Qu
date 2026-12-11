@@ -103,7 +103,7 @@ fired 5 times</pre></div></div><p class="fnfrom">from <a href="../docs/specializ
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+· real time (soft): start lateness mean 0.000 ms, max 0.004 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
 <span class="f">start</span>(t)
 on <span class="f">elapsed</span>(t) once <span class="k">do</span>

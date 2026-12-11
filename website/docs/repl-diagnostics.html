@@ -409,12 +409,12 @@ elapsed_s = <span class="f">toc</span>()
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>took 0.0067s</pre></div></div>
 <p><code>track</code> and <code>grad</code> are the entry points to Qu's reverse-mode autodiff tape: wrap the inputs you want a derivative with respect to in <code>track</code> (or its alias <code>param</code>), build an ordinary arithmetic expression from them, and then call <code>grad</code> on the result to walk the tape backwards. Here <code>x</code> is tracked, <code>y = x^2 + 2x</code> is computed from it, and <code>grad</code> returns <code>dy/dx</code> evaluated at <code>x = 3</code> (analytically <code>2x + 2 = 8</code>), which is then printed:</p>
-<div class="example hasout"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
+<div class="example"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
 y = x * x + <span class="n">2</span> * x
 dy_dx = <span class="f">grad</span>(y, <span class="a">wrt</span>=x)      <span class="c"># 2*x + 2 = 8</span>
 <span class="f">print</span>(<span class="s">"dy/dx = {dy_dx}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>dy/dx = 8</pre></div></div>
+</div>
 <p>A numeric literal followed directly by a recognized suffix is normalized to its SI base value at the moment it is parsed — no explicit conversion call needed. <code>5 kHz</code> becomes <code>5000</code> (hertz, the base unit) and <code>50m</code> uses the bare SI-magnitude prefix form (no base unit attached) to mean <code>50 * 1e-3</code>. Both results are ordinary numbers from that point on, so they print like any other value:</p>
 <div class="example hasout"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
 dt = <span class="n">50m</span>          <span class="c"># bare SI-magnitude prefix: 50 * 1e-3 = 0.05 (no base unit)</span>
@@ -439,7 +439,7 @@ times = []
 label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
 <span class="f">print</span>(<span class="s">"estimated complexity label = {label}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· estimated complexity: O(n) (R^2 = 1.0000, coefficient = 7.911e-9)
+<div class="out"><span class="lbl">output</span><pre>· estimated complexity: O(n) (R^2 = 1.0000, coefficient = 7.826e-9)
 estimated complexity label = O(n)</pre></div></div>
 <p><code>echo</code> prints several values space-joined on one line, which is handy for quick ad-hoc labeled output without building an interpolated string. <code>warn</code> is for a non-fatal notice: it prints a <code>warning:</code>-prefixed line and execution continues immediately afterward, unlike <code>error</code>, which aborts the current call unless caught:</p>
 <div class="example"><pre class="hl"><code><span class="f">echo</span>(<span class="s">"temperature ="</span>, <span class="n">23.5</span>, <span class="s">"C"</span>)
