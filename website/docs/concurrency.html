@@ -395,7 +395,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.001 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -447,7 +447,7 @@ duty = <span class="n">1.7</span>              <span class="c"># duty is 1 after
 </div>
 <h3>Counting firings: <code>once</code>, <code>repeat=</code>, <code>rearm</code></h3>
 <p><em>Added in v0.4.28.</em> Without <code>once</code> or <code>repeat=</code> a handler fires every time.</p>
-<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
+<div class="example hasout"><pre class="hl"><code>level = <span class="n">0</span>
 on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
 <span class="k">end</span>
@@ -461,7 +461,9 @@ level = <span class="n">8</span>               <span class="c"># nothing: it was
 level = <span class="n">0</span>
 level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>alarm at 6
+handler(on level &gt; 5, used up)
+alarm at 9</pre></div></div>
 <p><code>rearm(h)</code> gives a used-up handler one more firing, from outside or from its own body:</p>
 <div class="tablewrap"><table>
 <tr><td><code>rearm(h)</code> on</td><td>Result</td></tr>
@@ -529,7 +531,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 </table></div>
 <p>A port, real or virtual, takes the readers and writers of the <a href="file-io.html">File I/O</a> chapter: <code>read_line</code>, <code>read_until</code>, <code>read_bytes</code>, <code>read_float</code>, <code>read_int</code>, <code>read_struct</code>, <code>peek_line</code>, <code>write</code>, <code>write_line</code>, <code>write_float</code>, <code>write_int</code> and the rest, then <code>close</code>. <code>write(p, data)</code> takes text or a byte vector and adds nothing. A read waits at most <code>timeout_ms</code> for the next byte. <code>read_all</code>, <code>eof</code> and <code>seek</code> are errors on a port.</p>
 <h3>Without hardware</h3>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -543,7 +545,8 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
+none</pre></div></div>
 <p>A pair is two ends of one cable. Damage a bit and a CRC check fails:</p>
 <div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
 tx = ends[<span class="n">0</span>]
@@ -786,7 +789,7 @@ q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span c
 1
 </code></pre>
 <h3>A worker feeding a channel</h3>
-<div class="example"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
 <span class="k">function</span> <span class="f">pump</span>(port, out, n)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         v = <span class="f">read_line</span>(port)
@@ -808,7 +811,9 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
 <span class="f">join</span>(w)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>a
+b
+none</pre></div></div>
 <pre><code>OUT7
 </code></pre>
 <h2 id="s433">More functions</h2>
@@ -827,13 +832,12 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <tr><td><code>read_bytes</code></td><td><code>read_bytes(conn, n)</code></td><td><code>conn</code> (a <code>Serial</code> handle); <code>n</code> (integer, maximum bytes to collect). Blocks up to the handle's <code>timeout_ms</code>, returning a <code>Vec</code> of 0-255 integer values — possibly fewer than <code>n</code> if the timeout elapses first. Use <code>read_line</code> instead when the data is text with a line terminator. Returns a <code>Vec</code> of 0-255 integer values, at most <code>n</code> long and possibly shorter.</td></tr>
 </table></div>
 <p><code>now</code>/<code>sysinfo</code> are the two functions to reach for when a script needs to know about its own environment rather than about the concurrency machinery itself — timestamping output, or deciding how many workers a pool should use based on the machine's actual core count. The example below reads the current UTC year and prints it, then reads how many logical cores this machine reports — exactly the number you'd branch on before calling <code>pool(n)</code> with a sensible <code>n</code>:</p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="f">now</span>()
+<div class="example"><pre class="hl"><code>t = <span class="f">now</span>()
 <span class="f">print</span>(t.year)                 <span class="c"># e.g. 2026 -- UTC</span>
 info = <span class="f">sysinfo</span>()
 <span class="f">print</span>(info.logical_cores)     <span class="c"># e.g. 16 -- what to branch on before sizing a pool(n)</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>2026
-16</pre></div></div>
+</div>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="file-io.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">File I/O</span></a><a class="next" href="sim.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Interactive Simulations</span></a></nav>
 </main>
 </div>
