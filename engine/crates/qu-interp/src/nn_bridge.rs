@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 pub(crate) const NAMES: &[&str] = &[
     "avgpool_layer", "batchnorm_layer", "conv_layer", "embedding_layer", "global_avg_pool_layer", "gru_layer",
-    "layernorm_layer", "lstm_layer", "maxpool_layer", "positional_layer", "residual_layer", "resnet", "rnn_layer",
-    "separable_conv_layer", "transformer_layer", "vgg_net", "xception_net",
+    "layernorm_layer", "lstm_layer", "maxpool_layer", "positional_layer", "qwen_layer", "residual_layer", "resnet",
+    "rmsnorm_layer", "rnn_layer", "separable_conv_layer", "transformer_layer", "vgg_net", "xception_net",
 ];
 
 fn record(kind: &str, fields: Vec<(&str, Value)>) -> Value {
@@ -109,6 +109,17 @@ pub(crate) fn builtin(interp: &mut Interp, name: &str, args: &[Value], style: &[
         "global_avg_pool_layer" => Ok(record("gap", vec![])),
         "batchnorm_layer" => Ok(record("batchnorm", vec![])),
         "layernorm_layer" => Ok(record("layernorm", vec![])),
+        "rmsnorm_layer" => Ok(record("rmsnorm", vec![])),
+        "qwen_layer" => {
+            let heads = int_opt(args, style, 0, "heads", name)?.unwrap_or(2);
+            let kv_heads = match style_num(style, "kv_heads") { Some(v) => count(v, name, "kv_heads")?, None => heads };
+            let ff = match style_num(style, "ff") { Some(v) => count(v, name, "ff")?, None => 0 };
+            let base = style_num(style, "rope_base").unwrap_or(10000.0);
+            if !(base > 1.0 && base.is_finite()) {
+                return e(format!("{name}: rope_base= must be a number above 1, got {base}"));
+            }
+            Ok(record("qwen", vec![("heads", num(heads)), ("kv_heads", num(kv_heads)), ("ff", num(ff)), ("rope_base", Value::Num(base))]))
+        }
         "positional_layer" => Ok(record("positional", vec![])),
         "rnn_layer" | "gru_layer" | "lstm_layer" => {
             let hidden = required(args, style, 0, "hidden", name)?;
@@ -285,6 +296,13 @@ fn parse_kind(r: &Value) -> R<Kind> {
         "gap" => Kind::GlobalAvgPool,
         "batchnorm" => Kind::BatchNorm,
         "layernorm" => Kind::LayerNorm,
+        "rmsnorm" => Kind::RmsNorm,
+        "qwen" => Kind::Llm {
+            heads: int("heads")?,
+            kv_heads: int("kv_heads")?,
+            ff: int("ff")?,
+            rope_base: field(r, "rope_base").and_then(|v| v.as_num().ok()).unwrap_or(10000.0),
+        },
         "res_begin" => Kind::ResBegin,
         "res_end" => Kind::ResEnd { act: act()? },
         "rnn" => Kind::Recurrent { cell: Cell::Rnn, hidden: int("hidden")?, sequences: yes("sequences") },

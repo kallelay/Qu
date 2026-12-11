@@ -132,6 +132,13 @@ pub(crate) enum Kind {
     Embedding { vocab: usize, dim: usize },
     Positional,
     Transformer { heads: usize, ff: usize, causal: bool },
+    /// Root-mean-square normalisation (no mean subtraction, no bias): the
+    /// norm of Llama and Qwen.
+    RmsNorm,
+    /// A Qwen-style decoder block: RMSNorm, grouped-query causal attention
+    /// with rotary position embeddings and query/key/value biases, then a
+    /// SwiGLU feed-forward, both with residual connections.
+    Llm { heads: usize, kv_heads: usize, ff: usize, rope_base: f64 },
 }
 
 #[derive(Debug, Clone)]
@@ -156,7 +163,7 @@ pub(crate) type Grads = BTreeMap<&'static str, Vec<f64>>;
 /// Names of every trainable parameter and of the batch-norm running statistics.
 pub(crate) const TRAINABLE: &[&str] = &[
     "w", "b", "pw", "pb", "gamma", "beta", "wx", "wh", "wq", "wk", "wv", "wo", "w1", "b1", "w2", "b2", "g1", "e1",
-    "g2", "e2",
+    "g2", "e2", "wg", "wu", "wd", "bq", "bk", "bv", "r1", "r2",
 ];
 pub(crate) const STATE: &[&str] = &["running_mean", "running_var"];
 
@@ -209,7 +216,7 @@ pub(crate) fn build(kinds: &[Kind], input: &[usize]) -> Result<Vec<Layer>, Strin
                 let (t, _) = sequence(&before, "dense_layer(per_step=true)").map_err(at)?;
                 vec![t, units]
             }
-            Kind::Dropout { .. } | Kind::LayerNorm | Kind::BatchNorm => before.clone(),
+            Kind::Dropout { .. } | Kind::LayerNorm | Kind::RmsNorm | Kind::BatchNorm => before.clone(),
             Kind::Conv { filters, k, stride, pad, .. } | Kind::SepConv { filters, k, stride, pad, .. } => {
                 let (_, h, w) = image(&before, "a convolution").map_err(at)?;
                 match (conv_out(h, k, stride, pad), conv_out(w, k, stride, pad)) {
@@ -262,6 +269,19 @@ pub(crate) fn build(kinds: &[Kind], input: &[usize]) -> Result<Vec<Layer>, Strin
                 }
                 before.clone()
             }
+            Kind::Llm { heads, kv_heads, .. } => {
+                let (_, d) = sequence(&before, "a qwen layer").map_err(at)?;
+                if heads == 0 || d % heads != 0 {
+                    return Err(at(format!("heads={heads} must divide the feature size {d}")));
+                }
+                if kv_heads == 0 || heads % kv_heads != 0 {
+                    return Err(at(format!("kv_heads={kv_heads} must divide heads={heads}")));
+                }
+                if (d / heads) % 2 != 0 {
+                    return Err(at(format!("rotary embeddings need an even head size, got {}", d / heads)));
+                }
+                before.clone()
+            }
         };
         if size(&shape) == 0 {
             return Err(at("produces an empty output".into()));
@@ -271,6 +291,13 @@ pub(crate) fn build(kinds: &[Kind], input: &[usize]) -> Result<Vec<Layer>, Strin
         if let Kind::Transformer { ff, .. } = &mut kind {
             if *ff == 0 {
                 *ff = 4 * before[1];
+            }
+        }
+        // For a qwen layer `ff=0` means the Llama ratio: 8/3 of the feature
+        // size, rounded up to a multiple of 8.
+        if let Kind::Llm { ff, .. } = &mut kind {
+            if *ff == 0 {
+                *ff = ((8 * before[1] + 2) / 3).div_ceil(8) * 8;
             }
         }
         out.push(Layer { kind, input: before, output: shape.clone(), skip });
@@ -344,6 +371,27 @@ pub(crate) fn init(layer: &Layer, normal: &mut dyn FnMut() -> f64) -> Params {
         }
         Kind::Embedding { vocab, dim } => {
             p.insert("w", rand(vocab, dim, (1.0 / dim as f64).sqrt()));
+        }
+        Kind::RmsNorm => {
+            let d = *layer.input.last().unwrap_or(&1);
+            p.insert("gamma", Param::filled(1, d, 1.0));
+        }
+        Kind::Llm { heads, kv_heads, ff, .. } => {
+            let d = layer.input[1];
+            let kvd = kv_heads * (d / heads);
+            let s = (1.0 / d as f64).sqrt();
+            p.insert("wq", rand(d, d, s));
+            p.insert("wk", rand(d, kvd, s));
+            p.insert("wv", rand(d, kvd, s));
+            p.insert("wo", rand(d, d, s));
+            p.insert("bq", Param::zeros(1, d));
+            p.insert("bk", Param::zeros(1, kvd));
+            p.insert("bv", Param::zeros(1, kvd));
+            p.insert("wg", rand(d, ff, s));
+            p.insert("wu", rand(d, ff, s));
+            p.insert("wd", rand(ff, d, (1.0 / ff as f64).sqrt()));
+            p.insert("r1", Param::filled(1, d, 1.0));
+            p.insert("r2", Param::filled(1, d, 1.0));
         }
         Kind::Transformer { ff, .. } => {
             let d = layer.input[1];
@@ -785,6 +833,12 @@ fn forward_one(l: &Layer, p: &Params, x: &[f64], skip: Option<&[f64]>) -> (Vec<f
             (x.iter().zip(&pe).map(|(a, b)| a + b).collect(), vec![])
         }
         Kind::Transformer { heads, ff, causal } => transformer_forward(l, p, x, heads, ff, causal),
+        Kind::RmsNorm => {
+            let d = *l.input.last().unwrap_or(&1);
+            let (y, c) = rms_norm_fwd(x, d, &p["gamma"].v);
+            (y, vec![c])
+        }
+        Kind::Llm { heads, kv_heads, ff, rope_base } => llm_forward(l, p, x, heads, kv_heads, ff, rope_base),
         Kind::Dropout { .. } | Kind::BatchNorm => unreachable!("batch-level layers"),
     }
 }
@@ -968,6 +1022,14 @@ fn backward_one(l: &Layer, p: &Params, x: &[f64], cache: &Cache, dy: &[f64], g: 
         }
         Kind::Positional => dy.to_vec(),
         Kind::Transformer { heads, ff, causal } => transformer_backward(l, p, x, cache, dy, g, heads, ff, causal),
+        Kind::RmsNorm => {
+            let d = *l.input.last().unwrap_or(&1);
+            let mut dg = std::mem::take(g.get_mut("gamma").unwrap());
+            let dx = rms_norm_back(&cache[0], dy, d, &p["gamma"].v, &mut dg);
+            *g.get_mut("gamma").unwrap() = dg;
+            dx
+        }
+        Kind::Llm { heads, kv_heads, ff, rope_base } => llm_backward(l, p, cache, dy, g, heads, kv_heads, ff, rope_base),
         Kind::Dropout { .. } | Kind::BatchNorm => unreachable!("batch-level layers"),
     }
 }
@@ -1241,6 +1303,184 @@ fn transformer_backward(l: &Layer, p: &Params, x: &[f64], cache: &Cache, dy: &[f
     dyy.iter().zip(&dx_ln).map(|(a, b)| a + b).collect()
 }
 
+// ------------------------------------------------------------------ qwen
+//
+// Decoder block in the style of Llama and Qwen:
+//   y   = x + Wo . GQA(RoPE(RMSNorm1(x) Wq + bq), RoPE(RMSNorm1(x) Wk + bk), RMSNorm1(x) Wv + bv)
+//   out = y + Wd . (silu(RMSNorm2(y) Wg) * (RMSNorm2(y) Wu))
+// Attention is causal. Query heads share key/value heads in groups
+// (`kv_heads` divides `heads`); `kv_heads = heads` is ordinary multi-head
+// attention and `kv_heads = 1` is multi-query attention.
+
+const RMS_EPS: f64 = 1e-6;
+
+fn rms_norm_fwd(x: &[f64], d: usize, g: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    let mut y = vec![0.0; x.len()];
+    let mut cache = Vec::with_capacity(x.len() + x.len() / d); // xhat..., then 1/rms per row
+    let mut inv = Vec::with_capacity(x.len() / d);
+    for (r, row) in x.chunks(d).enumerate() {
+        let ms = row.iter().map(|v| v * v).sum::<f64>() / d as f64;
+        let is = 1.0 / (ms + RMS_EPS).sqrt();
+        inv.push(is);
+        for j in 0..d {
+            let h = row[j] * is;
+            cache.push(h);
+            y[r * d + j] = g[j] * h;
+        }
+    }
+    cache.extend(inv);
+    (y, cache)
+}
+
+fn rms_norm_back(cache: &[f64], dy: &[f64], d: usize, g: &[f64], dg: &mut [f64]) -> Vec<f64> {
+    let rows = dy.len() / d;
+    let mut dx = vec![0.0; dy.len()];
+    for r in 0..rows {
+        let h = &cache[r * d..(r + 1) * d];
+        let is = cache[rows * d + r];
+        let dh: Vec<f64> = (0..d).map(|j| dy[r * d + j] * g[j]).collect();
+        let mean_hdh = dh.iter().zip(h).map(|(a, b)| a * b).sum::<f64>() / d as f64;
+        for j in 0..d {
+            dg[j] += dy[r * d + j] * h[j];
+            dx[r * d + j] = is * (dh[j] - h[j] * mean_hdh);
+        }
+    }
+    dx
+}
+
+/// Rotary position embedding, in place, on `[t, heads * dk]`. Dimension `p`
+/// of a head is paired with `p + dk/2` and rotated by `pos * base^(-2p/dk)`
+/// (the "rotate half" layout of Llama and Qwen). `inverse` rotates back,
+/// which is also the transpose, so it is the backward pass.
+fn rope(x: &mut [f64], t: usize, heads: usize, dk: usize, base: f64, inverse: bool) {
+    let half = dk / 2;
+    let width = heads * dk;
+    for pos in 0..t {
+        for p in 0..half {
+            let theta = pos as f64 * base.powf(-2.0 * p as f64 / dk as f64);
+            let (s, c) = theta.sin_cos();
+            let s = if inverse { -s } else { s };
+            for h in 0..heads {
+                let i = pos * width + h * dk + p;
+                let (a, b) = (x[i], x[i + half]);
+                x[i] = a * c - b * s;
+                x[i + half] = a * s + b * c;
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn llm_forward(l: &Layer, p: &Params, x: &[f64], heads: usize, kv_heads: usize, ff: usize, base: f64) -> (Vec<f64>, Cache) {
+    let (t, d) = (l.input[0], l.input[1]);
+    let dk = d / heads;
+    let kvd = kv_heads * dk;
+    let group = heads / kv_heads;
+    let (n1, c1) = rms_norm_fwd(x, d, &p["r1"].v);
+    let proj = |w: &str, b: &str, cols: usize| {
+        let mut out: Vec<f64> = (0..t).flat_map(|_| p[b].v.iter().cloned()).collect();
+        mm(&n1, &p[w].v, t, d, cols, &mut out);
+        out
+    };
+    let mut q = proj("wq", "bq", d);
+    let mut k = proj("wk", "bk", kvd);
+    let v = proj("wv", "bv", kvd);
+    rope(&mut q, t, heads, dk, base, false);
+    rope(&mut k, t, kv_heads, dk, base, false);
+    let mut attn = vec![0.0; heads * t * t];
+    let mut o = vec![0.0; t * d];
+    let scale = 1.0 / (dk as f64).sqrt();
+    for h in 0..heads {
+        let g = h / group;
+        for i in 0..t {
+            let mut s: Vec<f64> = (0..=i)
+                .map(|j| (0..dk).map(|c| q[i * d + h * dk + c] * k[j * kvd + g * dk + c]).sum::<f64>() * scale)
+                .collect();
+            let m = s.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            s.iter_mut().for_each(|v| *v = (*v - m).exp());
+            let z: f64 = s.iter().sum();
+            for (j, a) in s.iter().enumerate() {
+                let a = a / z;
+                attn[h * t * t + i * t + j] = a;
+                for c in 0..dk {
+                    o[i * d + h * dk + c] += a * v[j * kvd + g * dk + c];
+                }
+            }
+        }
+    }
+    let mut mha = vec![0.0; t * d];
+    mm(&o, &p["wo"].v, t, d, d, &mut mha);
+    let y: Vec<f64> = x.iter().zip(&mha).map(|(a, b)| a + b).collect();
+    let (n2, c2) = rms_norm_fwd(&y, d, &p["r2"].v);
+    let (mut gate, mut up) = (vec![0.0; t * ff], vec![0.0; t * ff]);
+    mm(&n2, &p["wg"].v, t, d, ff, &mut gate);
+    mm(&n2, &p["wu"].v, t, d, ff, &mut up);
+    let act: Vec<f64> = gate.iter().zip(&up).map(|(&g, &u)| Act::Silu.f(g) * u).collect();
+    let mut f_out = vec![0.0; t * d];
+    mm(&act, &p["wd"].v, t, ff, d, &mut f_out);
+    let out = y.iter().zip(&f_out).map(|(a, b)| a + b).collect();
+    (out, vec![n1, c1, q, k, v, attn, o, n2, c2, gate, up, act])
+}
+
+#[allow(clippy::too_many_arguments)]
+fn llm_backward(l: &Layer, p: &Params, cache: &Cache, dy: &[f64], g: &mut Grads, heads: usize, kv_heads: usize, ff: usize, base: f64) -> Vec<f64> {
+    let (t, d) = (l.input[0], l.input[1]);
+    let dk = d / heads;
+    let kvd = kv_heads * dk;
+    let group = heads / kv_heads;
+    let [n1, c1, q, k, v, attn, o, n2, c2, gate, up, act] = <&[Vec<f64>; 12]>::try_from(cache.as_slice()).expect("qwen cache");
+    // feed-forward branch
+    let mut dact = vec![0.0; t * ff];
+    mm_back(act, &p["wd"].v, dy, t, ff, d, g.get_mut("wd").unwrap(), &mut dact);
+    let dgate: Vec<f64> = (0..t * ff).map(|i| dact[i] * up[i] * Act::Silu.df(gate[i])).collect();
+    let dup: Vec<f64> = (0..t * ff).map(|i| dact[i] * Act::Silu.f(gate[i])).collect();
+    let mut dn2 = vec![0.0; t * d];
+    mm_back(n2, &p["wg"].v, &dgate, t, d, ff, g.get_mut("wg").unwrap(), &mut dn2);
+    mm_back(n2, &p["wu"].v, &dup, t, d, ff, g.get_mut("wu").unwrap(), &mut dn2);
+    let mut dr2 = std::mem::take(g.get_mut("r2").unwrap());
+    let dy_n = rms_norm_back(c2, &dn2, d, &p["r2"].v, &mut dr2);
+    *g.get_mut("r2").unwrap() = dr2;
+    let dyy: Vec<f64> = dy.iter().zip(&dy_n).map(|(a, b)| a + b).collect();
+    // attention branch
+    let mut do_ = vec![0.0; t * d];
+    mm_back(o, &p["wo"].v, &dyy, t, d, d, g.get_mut("wo").unwrap(), &mut do_);
+    let (mut dq, mut dkm, mut dv) = (vec![0.0; t * d], vec![0.0; t * kvd], vec![0.0; t * kvd]);
+    let scale = 1.0 / (dk as f64).sqrt();
+    for h in 0..heads {
+        let gi = h / group;
+        for i in 0..t {
+            let a = &attn[h * t * t + i * t..][..=i];
+            let da: Vec<f64> = (0..=i)
+                .map(|j| (0..dk).map(|c| do_[i * d + h * dk + c] * v[j * kvd + gi * dk + c]).sum())
+                .collect();
+            let mean: f64 = a.iter().zip(&da).map(|(a, b)| a * b).sum();
+            for j in 0..=i {
+                let ds = a[j] * (da[j] - mean) * scale;
+                for c in 0..dk {
+                    dv[j * kvd + gi * dk + c] += a[j] * do_[i * d + h * dk + c];
+                    dq[i * d + h * dk + c] += ds * k[j * kvd + gi * dk + c];
+                    dkm[j * kvd + gi * dk + c] += ds * q[i * d + h * dk + c];
+                }
+            }
+        }
+    }
+    rope(&mut dq, t, heads, dk, base, true);
+    rope(&mut dkm, t, kv_heads, dk, base, true);
+    let mut dn1 = vec![0.0; t * d];
+    for (w, b, dm, cols) in [("wq", "bq", &dq, d), ("wk", "bk", &dkm, kvd), ("wv", "bv", &dv, kvd)] {
+        for r in 0..t {
+            for j in 0..cols {
+                g.get_mut(b).unwrap()[j] += dm[r * cols + j];
+            }
+        }
+        mm_back(n1, &p[w].v, dm, t, d, cols, g.get_mut(w).unwrap(), &mut dn1);
+    }
+    let mut dr1 = std::mem::take(g.get_mut("r1").unwrap());
+    let dx_n = rms_norm_back(c1, &dn1, d, &p["r1"].v, &mut dr1);
+    *g.get_mut("r1").unwrap() = dr1;
+    dyy.iter().zip(&dx_n).map(|(a, b)| a + b).collect()
+}
+
 // ----------------------------------------------------------------- batch
 
 /// Roughly the multiply-adds worth handing to another thread. Smaller tasks
@@ -1258,6 +1498,7 @@ fn chunk_len(l: &Layer) -> usize {
         Kind::SepConv { k, .. } => size(&l.input) * k * k + no * l.input[0],
         Kind::Recurrent { cell, hidden, .. } => l.input[0] * cell.gates() * hidden * (hidden + l.input[1]),
         Kind::Transformer { ff, .. } => l.input[0] * l.input[1] * (4 * l.input[1] + 2 * ff + 2 * l.input[0]),
+        Kind::Llm { ff, .. } => l.input[0] * l.input[1] * (4 * l.input[1] + 3 * ff + 2 * l.input[0]),
         _ => ni + no,
     };
     (GRAIN / work.max(1)).max(1)
@@ -1623,6 +1864,52 @@ mod tests {
             &[6],
             true,
         );
+    }
+
+    #[test]
+    fn gradients_of_rmsnorm_and_the_qwen_block() {
+        check("rmsnorm", vec![Kind::RmsNorm, Kind::Dense { units: 3, act: Act::None }], &[3, 4], false);
+        // multi-head, grouped-query and multi-query attention
+        for (heads, kv_heads) in [(2, 2), (4, 2), (4, 1)] {
+            check(
+                "qwen",
+                vec![Kind::Llm { heads, kv_heads, ff: 5, rope_base: 10000.0 }, Kind::GlobalAvgPool],
+                &[4, 8],
+                false,
+            );
+        }
+        check(
+            "qwen tokens",
+            vec![Kind::Embedding { vocab: 5, dim: 4 }, Kind::Llm { heads: 2, kv_heads: 1, ff: 0, rope_base: 50.0 }, Kind::Llm { heads: 1, kv_heads: 1, ff: 6, rope_base: 10000.0 }],
+            &[6],
+            true,
+        );
+    }
+
+    #[test]
+    fn rope_rotates_without_changing_length_and_scores_depend_on_the_offset_only() {
+        let (t, dk) = (6, 8);
+        let mut a: Vec<f64> = (0..t * dk).map(|i| ((i * 7 + 3) % 11) as f64 - 5.0).collect();
+        let original = a.clone();
+        rope(&mut a, t, 1, dk, 10000.0, false);
+        for pos in 0..t {
+            let n = |v: &[f64]| v[pos * dk..(pos + 1) * dk].iter().map(|x| x * x).sum::<f64>();
+            assert!((n(&a) - n(&original)).abs() < 1e-9, "position {pos}");
+        }
+        rope(&mut a, t, 1, dk, 10000.0, true);
+        assert!(a.iter().zip(&original).all(|(x, y)| (x - y).abs() < 1e-12), "inverse restores the input");
+        // the same query and key vectors at every position: q_i . k_j must
+        // depend on i - j alone
+        let (q0, k0): (Vec<f64>, Vec<f64>) = ((0..dk).map(|c| c as f64 * 0.3 - 1.0).collect(), (0..dk).map(|c| 1.0 - (c as f64 * 0.17)).collect());
+        let (mut q, mut k) = (q0.repeat(t), k0.repeat(t));
+        rope(&mut q, t, 1, dk, 10000.0, false);
+        rope(&mut k, t, 1, dk, 10000.0, false);
+        let dot = |i: usize, j: usize| (0..dk).map(|c| q[i * dk + c] * k[j * dk + c]).sum::<f64>();
+        for (i, j) in [(1, 0), (2, 1), (5, 4)] {
+            assert!((dot(i, j) - dot(1, 0)).abs() < 1e-9, "offset 1 at ({i},{j})");
+        }
+        assert!((dot(3, 1) - dot(5, 3)).abs() < 1e-9, "offset 2");
+        assert!((dot(1, 0) - dot(2, 0)).abs() > 1e-6, "different offsets must differ");
     }
 
     #[test]

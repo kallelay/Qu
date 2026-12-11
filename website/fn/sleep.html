@@ -103,7 +103,7 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 0.0.0.0:9321 (allow: [square])
 (0, 1, 4, 9, 16)</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">wait_any</span>(ports, seconds)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">wait_any</span>(ports, seconds)
     <span class="f">tic</span>()
     <span class="k">while</span> <span class="k">true</span>
         <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> (<span class="f">length</span>(ports) - <span class="n">1</span>)
@@ -124,9 +124,8 @@ q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span c
 <span class="f">write</span>(q[<span class="n">0</span>], [<span class="n">9</span>])
 <span class="f">print</span>(<span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>]], <span class="n">0.05</span>))     <span class="c"># 1</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>none
-1</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -162,7 +161,7 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>sleep(ms)</code> (§ wait until / sleep, scoped 2026-08-26) — a REAL OS sleep (<code>std::thread::sleep</code>), not a simulated- timeline wait like <code>every</code>/<code>after</code>/<code>at</code>'s <code>run_for</code> virtual clock. This is the one piece that makes <code>wait until COND ... end until</code> actually usable instead of busy-spinning a CPU core at 100%: <code>wait until</code> is plain sugar for a <code>while</code> loop (see <code>qu-syntax</code>'s <code>wait_until_stmt</code>), and a <code>while</code> loop re-checking a condition with no delay between checks has no way to yield the CPU without this. Blocks only the calling thread — doesn't touch <code>pool</code>/<code>run</code>'s worker threads, produces no value, and consults no RNG state, so it doesn't interact with <code>seed(n)</code>/order-stable-reduction determinism at all; it's real wall-clock time, which this codebase already accepts as inherently non-reproducible elsewhere (<code>tic</code>/<code>toc</code>).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -177,7 +176,7 @@ nb = <span class="n">0</span>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.35 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.36 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

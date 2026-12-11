@@ -54,6 +54,7 @@ v0.4.31 options apply to `sequential` models.
 |---|---|---|
 | Embedding, positional encoding | `embedding_layer`, `positional_layer` (sinusoidal) | plus learned, RoPE |
 | Transformer block | `transformer_layer(heads=, ff=, causal=)`, trainable | `nn.TransformerEncoderLayer` / Keras equivalent |
+| Llama/Qwen decoder block | `qwen_layer(heads=, kv_heads=, ff=, rope_base=)` (RMSNorm, GQA, RoPE, SwiGLU), `rmsnorm_layer()` | Hugging Face `Qwen2DecoderLayer` (no KV cache, no pretrained weights) |
 | Sequence classification | works (see the zoo example) | standard |
 | Language modelling | `dense_layer(units, per_step=true)` gives a per-token head; a character-level model trains (**run**, below). No KV cache or tokenizer training here | standard |
 | Pretrained models | `llm_load` present (not exercised here) | Hugging Face ecosystem |

@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1487 builtins, 1410 described.** The rest are
+**1489 builtins, 1412 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -1054,6 +1054,7 @@ program, and a misspelled call suggests the nearest match.
 | [`quantile_normalize`](../fn/quantile_normalize.html) | Rank-based scaling of `X` (vector, matrix column-wise, or table per numeric column): each value is replaced by its rank against its own column, rescaled uniform onto `[0, 1]` | [Statistics & ML](statistics-ml.md) |
 | [`queue`](../fn/queue.html) | Creates an empty deferred-job list | [Concurrency](concurrency.md) |
 | [`quick_mlp`](../fn/quick_mlp.html) | Fits a single-hidden-layer multilayer perceptron in one call on an `N`-row, `D`-column feature matrix `X` and a length-`N` target vector `y` (or an `(N, n_classes)` one-hot matrix for.. | [Statistics & ML](statistics-ml.md) |
+| [`qwen_layer`](../fn/qwen_layer.html) | Qwen/Llama-style causal decoder block: RMSNorm, grouped-query attention with rotary position embeddings and query/key/value biases, then a SwiGLU feed-forward (`ff` defaults to 8/3 of the.. | [Statistics & ML](statistics-ml.md) |
 
 ## R
 
@@ -1171,6 +1172,7 @@ program, and a misspelled call suggests the nearest match.
 | [`rlkk_validate`](../fn/rlkk_validate.html) | Returns a `Model` (kind `"rlkk_validation"`) with fields `valid` (a boolean, true iff every point's percent residual is under `threshold`), `residuals` (a length-N real vector, percent),.. | [Signal processing](signal-processing.md) |
 | [`rms`](../fn/rms.html) | Root-mean-square, `sqrt(mean(x.^2))`, of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`, flattened | [Core maths](core-math.md) |
 | [`rmse`](../fn/rmse.html) | The regression-error trio, each taking a length-`N` vector of true values `actual` and a length-`N` vector of predictions `predicted`, and returning a single number: `mae` the mean absolute.. | [Statistics & ML](statistics-ml.md) |
+| [`rmsnorm_layer`](../fn/rmsnorm_layer.html) | Root-mean-square normalization over the last dimension (no mean subtraction, no bias), as in Llama and Qwen | [Statistics & ML](statistics-ml.md) |
 | [`rmsprop`](../fn/rmsprop.html) | Per-parameter learning rates derived from the running gradient history, given `params` (a Tensor to optimize) and `lr` (a number, default 0.001) | [Statistics & ML](statistics-ml.md) |
 | [`rnn_layer`](../fn/rnn_layer.html) | Elman recurrent layer with `tanh`; returns the last state, or every state with `sequences = true` | [Statistics & ML](statistics-ml.md) |
 | [`robust_scale`](../fn/robust_scale.html) | Outlier-resistant scaling of `X` (vector, matrix column-wise, or table per numeric column): `(x - median) / IQR` | [Statistics & ML](statistics-ml.md) |

@@ -1329,6 +1329,7 @@
   <url><loc>https://qu.kallelay.com/fn/quantile_normalize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/queue.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/quick_mlp.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/qwen_layer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/r2.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/radam.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/raincloud.html</loc></url>
@@ -1445,6 +1446,7 @@
   <url><loc>https://qu.kallelay.com/fn/rlkk_validate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rms.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rmse.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/rmsnorm_layer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rmsprop.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rnn_layer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/robust_scale.html</loc></url>

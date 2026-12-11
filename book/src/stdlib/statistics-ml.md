@@ -1048,6 +1048,8 @@ These models train on the CPU with the native engine; `backend="pytorch"`,
 | `gru_layer` | `gru_layer(hidden, [sequences=false])` | Gated recurrent unit layer, same options as `rnn_layer`. *(Added in v0.4.28)* |
 | `lstm_layer` | `lstm_layer(hidden, [sequences=false])` | Long short-term memory layer (forget bias starts at 1), same options as `rnn_layer`. *(Added in v0.4.28)* |
 | `embedding_layer` | `embedding_layer(vocab, dim)` | Looks up a learned `dim`-vector for each token id `0 .. vocab-1`. *(Added in v0.4.28)* |
+| `rmsnorm_layer` | `rmsnorm_layer()` | Root-mean-square normalization over the last dimension (no mean subtraction, no bias), as in Llama and Qwen. *(Added in v0.4.36)* |
+| `qwen_layer` | `qwen_layer([heads=2], [kv_heads=heads], [ff=], [rope_base=10000])` | Qwen/Llama-style causal decoder block: RMSNorm, grouped-query attention with rotary position embeddings and query/key/value biases, then a SwiGLU feed-forward (`ff` defaults to 8/3 of the width, rounded up to a multiple of 8). `kv_heads` must divide `heads`; `kv_heads = heads` is ordinary multi-head attention and `1` is multi-query attention. Needs no `positional_layer`. *(Added in v0.4.36)* |
 | `positional_layer` | `positional_layer()` | Adds sinusoidal position encoding to a sequence. *(Added in v0.4.28)* |
 | `transformer_layer` | `transformer_layer([heads=2], [ff=], [causal=false])` | Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (`ff` defaults to four times the width); `causal = true` hides later steps. *(Added in v0.4.28)* |
 | `vgg_net` | `vgg_net(input, n_classes, [width=8], [blocks=2], [seed=])` | Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling. *(Added in v0.4.28)* |

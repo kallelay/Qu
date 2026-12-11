@@ -10,6 +10,12 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.36]
+
+### Added
+
+- **Qwen-style layers**: `qwen_layer` (RMSNorm, grouped-query attention with rotary position embeddings and QKV biases, SwiGLU feed-forward, causal) and `rmsnorm_layer` for `sequential`; gradients are checked against finite differences. Example: `example_codes/deep_learning/char_qwen.qu`. (*Added in v0.4.36*)
+
 ## [0.4.35]
 
 ### Added

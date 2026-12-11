@@ -44847,7 +44847,7 @@ fn arg0(args: &[Value]) -> R<&Value> {
 /// "pipeline_input"` Record) that might land in the same argument slot.
 fn is_layer_spec(fields: &Arc<Vec<(String, Value)>>) -> bool {
     fields.iter().any(|(k, v)| {
-        k == "kind" && matches!(v, Value::Str(s) if matches!(s.as_str(), "dense" | "dropout" | "conv" | "sepconv" | "maxpool" | "avgpool" | "gap" | "batchnorm" | "layernorm" | "residual" | "rnn" | "gru" | "lstm" | "embedding" | "positional" | "transformer"))
+        k == "kind" && matches!(v, Value::Str(s) if matches!(s.as_str(), "dense" | "dropout" | "conv" | "sepconv" | "maxpool" | "avgpool" | "gap" | "batchnorm" | "layernorm" | "residual" | "rnn" | "gru" | "lstm" | "embedding" | "positional" | "transformer" | "rmsnorm" | "qwen"))
     })
 }
 
@@ -48829,7 +48829,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "push_front", "pwd", "pwl", "pwm", "python_exec", "pzplot", "q_learning", "qam_demodulate",
     "qam_modulate", "qda_model", "qr", "quad", "quad_info", "quadprog",
     "quantile", "quantile_normalize",
-    "queue", "quick_mlp", "r2", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
+    "queue", "quick_mlp", "qwen_layer", "r2", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
     "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
     "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_input",
@@ -48844,7 +48844,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "residual_layer", "resistor", "resize", "resnet", "restart", "restore", "restore_version", "return_loss", "reverse", "reverse_bytes",
     "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "rise_time",
     "rising_edges", "rk4", "rl_env", "rl_evaluate", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
-    "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
+    "rmsnorm_layer", "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
     "rolling_rms", "rolling_std", "roots", "rot90", "round", "row_mean", "row_sum", "rows", "rtrim",
     "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
     "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "save_weights", "savefig", "savgol", "sawtooth",
@@ -93958,6 +93958,40 @@ end tune");
  X = randn(10, 2)
  shap_values(net, X)");
         assert!(err.msg.contains("output="), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn qwen_layer_learns_a_next_token_rule_and_refuses_bad_shapes() {
+        // next token = current token + 1 (mod 4): needs no position at all
+        let it = run(
+            "seed(1)
+ X = zeros(64, 6)
+ Y = zeros(64, 6)
+ for i = 0 to 63
+     s = i mod 4
+     for k = 0 to 5
+         X[i, k] = (s + k) mod 4
+         Y[i, k] = (s + k + 1) mod 4
+     end for
+ end for
+ net = sequential((embedding_layer(4, 8), qwen_layer(heads = 2, kv_heads = 1), rmsnorm_layer(), dense_layer(4, per_step = true)), input = 6, seed = 3)
+ net = net.fit(X, Y, epochs = 60, batch_size = 16, loss = \"cross_entropy\", optimizer = adam(lr = 0.02))
+ acc = net_evaluate(net, X, Y).accuracy
+ ",
+        );
+        let acc = it.get("acc").and_then(|v| v.as_num().ok()).unwrap();
+        assert!(acc > 0.95, "accuracy {acc}");
+        let base = "X = zeros(4, 6)
+ Y = zeros(4, 6)
+ ";
+        let err = run_err(&format!("{base}sequential((embedding_layer(4, 8), qwen_layer(heads = 3)), input = 6)"));
+        assert!(err.msg.contains("must divide"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}sequential((embedding_layer(4, 8), qwen_layer(heads = 4, kv_heads = 3)), input = 6)"));
+        assert!(err.msg.contains("kv_heads"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}sequential((embedding_layer(4, 12), qwen_layer(heads = 4)), input = 6)"));
+        assert!(err.msg.contains("even head size"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}sequential((embedding_layer(4, 8), qwen_layer(heads = 2, rope_base = 1)), input = 6)"));
+        assert!(err.msg.contains("rope_base"), "got: {}", err.msg);
     }
 
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----

@@ -141,7 +141,7 @@
 <nav class="onthispage"><a href="#s0">A</a><a href="#s19">B</a><a href="#s39">C</a><a href="#s59">D</a><a href="#s79">E</a><a href="#s99">F</a><a href="#s119">G</a><a href="#s140">H</a><a href="#s161">I</a><a href="#s182">J</a><a href="#s203">K</a><a href="#s224">L</a><a href="#s245">M</a><a href="#s266">N</a><a href="#s287">O</a><a href="#s308">P</a><a href="#s329">Q</a><a href="#s350">R</a><a href="#s371">S</a><a href="#s392">T</a><a href="#s413">U</a><a href="#s434">V</a><a href="#s455">W</a><a href="#s476">X</a><a href="#s497">Y</a><a href="#s518">Z</a><a href="#s539">Native modules</a><a href="#s573">Not yet described</a></nav>
 <p>Every function the engine will answer to, with a line saying what it does and where it is documented properly.</p>
 <p>The names come from the interpreter's own dispatch table, so this page cannot claim a function the engine lacks or omit one it has. The descriptions come from the chapters, joined on the name -- so a description is written in exactly one place, the chapter that teaches the subject, and this page is a view onto it rather than a second copy that can drift.</p>
-<p><strong>1487 builtins, 1410 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
+<p><strong>1489 builtins, 1412 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
 <p><code>apropos("filter")</code> searches these names from inside a running program, and a misspelled call suggests the nearest match.</p>
 <h2 id="s0">A</h2>
 <div class="tablewrap"><table>
@@ -1163,6 +1163,7 @@
 <tr><td><a href="../fn/quantile_normalize.html"><code>quantile_normalize</code></a></td><td>Rank-based scaling of <code>X</code> (vector, matrix column-wise, or table per numeric column): each value is replaced by its rank against its own column, rescaled uniform onto <code>[0, 1]</code></td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/queue.html"><code>queue</code></a></td><td>Creates an empty deferred-job list</td><td><a href="concurrency.html">Concurrency</a></td></tr>
 <tr><td><a href="../fn/quick_mlp.html"><code>quick_mlp</code></a></td><td>Fits a single-hidden-layer multilayer perceptron in one call on an <code>N</code>-row, <code>D</code>-column feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> (or an <code>(N, n_classes)</code> one-hot matrix for..</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
+<tr><td><a href="../fn/qwen_layer.html"><code>qwen_layer</code></a></td><td>Qwen/Llama-style causal decoder block: RMSNorm, grouped-query attention with rotary position embeddings and query/key/value biases, then a SwiGLU feed-forward (<code>ff</code> defaults to 8/3 of the..</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 </table></div>
 <h2 id="s350">R</h2>
 <div class="tablewrap"><table>
@@ -1279,6 +1280,7 @@
 <tr><td><a href="../fn/rlkk_validate.html"><code>rlkk_validate</code></a></td><td>Returns a <code>Model</code> (kind <code>"rlkk_validation"</code>) with fields <code>valid</code> (a boolean, true iff every point's percent residual is under <code>threshold</code>), <code>residuals</code> (a length-N real vector, percent),..</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/rms.html"><code>rms</code></a></td><td>Root-mean-square, <code>sqrt(mean(x.^2))</code>, of every element of <code>x</code> — a scalar, <code>Vec</code>, or <code>Mat</code>/<code>Signal</code>, flattened</td><td><a href="core-math.html">Core maths</a></td></tr>
 <tr><td><a href="../fn/rmse.html"><code>rmse</code></a></td><td>The regression-error trio, each taking a length-<code>N</code> vector of true values <code>actual</code> and a length-<code>N</code> vector of predictions <code>predicted</code>, and returning a single number: <code>mae</code> the mean absolute..</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
+<tr><td><a href="../fn/rmsnorm_layer.html"><code>rmsnorm_layer</code></a></td><td>Root-mean-square normalization over the last dimension (no mean subtraction, no bias), as in Llama and Qwen</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/rmsprop.html"><code>rmsprop</code></a></td><td>Per-parameter learning rates derived from the running gradient history, given <code>params</code> (a Tensor to optimize) and <code>lr</code> (a number, default 0.001)</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/rnn_layer.html"><code>rnn_layer</code></a></td><td>Elman recurrent layer with <code>tanh</code>; returns the last state, or every state with <code>sequences = true</code></td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/robust_scale.html"><code>robust_scale</code></a></td><td>Outlier-resistant scaling of <code>X</code> (vector, matrix column-wise, or table per numeric column): <code>(x - median) / IQR</code></td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
@@ -1923,7 +1925,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.35 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.36 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

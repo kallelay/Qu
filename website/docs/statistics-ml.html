@@ -1599,6 +1599,8 @@ bce (binary, one logit): loss 0.5937 -&gt; 0.0623
 <tr><td><code>gru_layer</code></td><td><code>gru_layer(hidden, [sequences=false])</code></td><td>Gated recurrent unit layer, same options as <code>rnn_layer</code>. <em>(Added in v0.4.28)</em></td></tr>
 <tr><td><code>lstm_layer</code></td><td><code>lstm_layer(hidden, [sequences=false])</code></td><td>Long short-term memory layer (forget bias starts at 1), same options as <code>rnn_layer</code>. <em>(Added in v0.4.28)</em></td></tr>
 <tr><td><code>embedding_layer</code></td><td><code>embedding_layer(vocab, dim)</code></td><td>Looks up a learned <code>dim</code>-vector for each token id <code>0 .. vocab-1</code>. <em>(Added in v0.4.28)</em></td></tr>
+<tr><td><code>rmsnorm_layer</code></td><td><code>rmsnorm_layer()</code></td><td>Root-mean-square normalization over the last dimension (no mean subtraction, no bias), as in Llama and Qwen. <em>(Added in v0.4.36)</em></td></tr>
+<tr><td><code>qwen_layer</code></td><td><code>qwen_layer([heads=2], [kv_heads=heads], [ff=], [rope_base=10000])</code></td><td>Qwen/Llama-style causal decoder block: RMSNorm, grouped-query attention with rotary position embeddings and query/key/value biases, then a SwiGLU feed-forward (<code>ff</code> defaults to 8/3 of the width, rounded up to a multiple of 8). <code>kv_heads</code> must divide <code>heads</code>; <code>kv_heads = heads</code> is ordinary multi-head attention and <code>1</code> is multi-query attention. Needs no <code>positional_layer</code>. <em>(Added in v0.4.36)</em></td></tr>
 <tr><td><code>positional_layer</code></td><td><code>positional_layer()</code></td><td>Adds sinusoidal position encoding to a sequence. <em>(Added in v0.4.28)</em></td></tr>
 <tr><td><code>transformer_layer</code></td><td><code>transformer_layer([heads=2], [ff=], [causal=false])</code></td><td>Pre-norm transformer block: multi-head self-attention and a GELU feed-forward (<code>ff</code> defaults to four times the width); <code>causal = true</code> hides later steps. <em>(Added in v0.4.28)</em></td></tr>
 <tr><td><code>vgg_net</code></td><td><code>vgg_net(input, n_classes, [width=8], [blocks=2], [seed=])</code></td><td>Small untrained VGG-style classifier: stacked 3x3 convolutions and max pooling. <em>(Added in v0.4.28)</em></td></tr>
@@ -2734,7 +2736,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.35 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.36 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
