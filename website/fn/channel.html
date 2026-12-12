@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>channel — Qu function reference</title>
-<meta name="description" content="channel() in the Qu programming language. Takes no arguments. Creates a new, empty channel.">
+<meta name="description" content="channel([cap=, on_full=&quot;block&quot;]) in the Qu programming language. Creates a new, empty channel.">
 <link rel="canonical" href="https://qu.kallelay.com/fn/channel.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="channel — Qu function reference">
-<meta property="og:description" content="channel() in the Qu programming language. Takes no arguments. Creates a new, empty channel.">
+<meta property="og:description" content="channel([cap=, on_full=&quot;block&quot;]) in the Qu programming language. Creates a new, empty channel.">
 <meta property="og:url" content="https://qu.kallelay.com/fn/channel.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="channel — Qu function reference">
-<meta name="twitter:description" content="channel() in the Qu programming language. Takes no arguments. Creates a new, empty channel.">
+<meta name="twitter:description" content="channel([cap=, on_full=&quot;block&quot;]) in the Qu programming language. Creates a new, empty channel.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"channel","item":"https://qu.kallelay.com/fn/channel.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"channel","description":"channel() in the Qu programming language. Takes no arguments. Creates a new, empty channel.","url":"https://qu.kallelay.com/fn/channel.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"channel","description":"channel([cap=, on_full=\"block\"]) in the Qu programming language. Creates a new, empty channel.","url":"https://qu.kallelay.com/fn/channel.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,17 @@
 <h1>channel</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/concurrency.html">Concurrency</a></p>
-<pre class="fnsig">result = <code>channel()</code></pre>
-<p class="fnnote">Input: no input &middot; Output: result</p>
+<pre class="fnsig">result = <code>channel([cap=, on_full="block"])</code></pre>
+<p class="fnnote">Input: cap &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Takes no arguments. Creates a new, empty channel.</p>
+<p>Creates a new, empty channel.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = channel()</code></td><td><span class="ionone">no input</span></td><td><div class="ioitem"><code>result</code> <span class="iotype">Channel</span></div>
-</td><td>Returns a <code>Channel</code> handle (<code>type(ch) == "channel"</code>); cloning it shares the same underlying queue, not a separate copy.</td></tr>
+<tr><td class="iocode"><code>result = channel([cap=, on_full="block"])</code></td><td><div class="ioitem"><code>cap</code> <span class="iotype">Channel or number, optional (default <code>, on_full="block"</code>)</span><span class="iogap">not documented yet</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">Channel or number</span></div>
+</td><td>Returns a <code>Channel</code> handle (<code>type(ch) == "channel"</code>); cloning it shares the same underlying queue, not a separate copy. With no arguments the queue is unbounded, as it always was. <code>cap=n</code> bounds it to <code>n</code> queued messages, and <code>on_full=</code> says what a send to a full channel does: <code>"block"</code> (the default with <code>cap=</code>: wait for a receiver to make room, so nothing is lost), <code>"drop_oldest"</code> (discard the oldest queued message, keeping the newest <code>n</code>: the usual choice for a live display), <code>"drop_newest"</code> (discard the new message) or <code>"error"</code> (raise an error). <code>on_full=</code> without <code>cap=</code>, a <code>cap</code> that is not a whole number &gt;= 1, or an unknown policy is an error. *<code>cap=</code> and <code>on_full=</code> added in v0.4.37.*</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -99,68 +100,38 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 <div class="out"><span class="lbl">output</span><pre>none
 2
 1</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
-<span class="k">function</span> <span class="f">pump</span>(port, out, n)
-    <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
-        v = <span class="f">read_line</span>(port)
-        <span class="k">if</span> v == <span class="k">none</span>
-            break
-        <span class="k">end</span> <span class="k">if</span>
-        <span class="f">channel_send</span>(out, v)
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="k">return</span> <span class="n">0</span>
-<span class="k">end</span> <span class="k">function</span>
-
-ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">200</span>)
-out = <span class="f">channel</span>()
-w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class="n">1</span>], out, <span class="n">3</span>)
-<span class="f">write_line</span>(ends[<span class="n">0</span>], <span class="s">"a"</span>)
-<span class="f">write_line</span>(ends[<span class="n">0</span>], <span class="s">"b"</span>)
-<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">2</span>))     <span class="c"># a</span>
-<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">2</span>))     <span class="c"># b</span>
-<span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
-<span class="f">join</span>(w)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>a
-b
-none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
-    <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
-        <span class="f">write_line</span>(port, cmd)
-        <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
-        <span class="f">sleep</span>(period_ms)
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="k">return</span> n
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="k">function</span> <span class="f">dev_a</span>(cmd)
-    <span class="k">return</span> <span class="s">"1.25"</span>
-<span class="k">end</span> <span class="k">function</span>
-<span class="k">function</span> <span class="f">dev_b</span>(cmd)
-    <span class="k">return</span> <span class="k">none</span>
-<span class="k">end</span> <span class="k">function</span>
-
-a = <span class="f">serial_mock</span>(dev_a, <span class="a">timeout_ms</span>=<span class="n">30</span>)
-b = <span class="f">serial_mock</span>(dev_b, <span class="a">timeout_ms</span>=<span class="n">300</span>)
-out = <span class="f">channel</span>()
-wa = <span class="f">spawn</span>(<span class="s">"poll_loop"</span>, a, <span class="s">"MEAS?"</span>, <span class="n">100</span>, <span class="n">10</span>, <span class="s">"A"</span>, out)
-wb = <span class="f">spawn</span>(<span class="s">"poll_loop"</span>, b, <span class="s">"TEMP?"</span>, <span class="n">400</span>, <span class="n">3</span>, <span class="s">"B"</span>, out)
-<span class="f">join</span>(wa)
-<span class="f">join</span>(wb)
-na = <span class="n">0</span>
-nb = <span class="n">0</span>
-<span class="k">while</span> <span class="f">channel_len</span>(out) &gt; <span class="n">0</span>
-    m = <span class="f">channel_recv</span>(out)
-    <span class="k">if</span> m[<span class="n">0</span>] == <span class="s">"A"</span> <span class="k">and</span> m[<span class="n">2</span>] != <span class="k">none</span>
-        na = na + <span class="n">1</span>
-    <span class="k">end</span> <span class="k">if</span>
-    <span class="k">if</span> m[<span class="n">0</span>] == <span class="s">"B"</span> <span class="k">and</span> m[<span class="n">2</span>] != <span class="k">none</span>
-        nb = nb + <span class="n">1</span>
-    <span class="k">end</span> <span class="k">if</span>
-<span class="k">end</span> <span class="k">while</span>
-<span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
+<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+ch = <span class="f">channel</span>()
+r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
+<span class="f">print</span>(r.timed_out)                      <span class="c"># true: nothing arrived</span>
+<span class="f">write</span>(q[<span class="n">0</span>], [<span class="n">9</span>])
+r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
+<span class="f">print</span>(r.index)                          <span class="c"># 1: the second port has a byte</span>
+<span class="f">print</span>(<span class="f">read_bytes</span>(q[<span class="n">1</span>], <span class="n">1</span>))              <span class="c"># [9]</span>
+<span class="f">channel_send</span>(ch, <span class="s">"done"</span>)
+r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
+<span class="f">print</span>(r.index)                          <span class="c"># 2</span>
+<span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code>fs = <span class="n">48000</span>
+d  = <span class="n">0.08</span>
+th = <span class="n">30</span>
+c  = <span class="n">343</span>
+mics = [-<span class="n">2</span>, -<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>] * d            <span class="c"># positions, metres, origin-centred</span>
+taus = <span class="f">steer_delays</span>(mics, th, c)        <span class="c"># per-element delay, seconds</span>
+t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">4799</span>, <span class="n">4800</span>) / fs        <span class="c"># 0.1 s of record</span>
+<span class="k">function</span> <span class="f">channel</span>(m)
+    tone = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">1000</span> * (t - taus[m]))
+    <span class="k">return</span> <span class="f">signal</span>(tone + <span class="n">0.8</span> * <span class="f">randn</span>(<span class="n">1</span>, <span class="n">4800</span>, <span class="a">seed</span>=m), fs)
+<span class="k">end</span> <span class="k">function</span>
+chans = [<span class="f">channel</span>(<span class="n">0</span>), <span class="f">channel</span>(<span class="n">1</span>), <span class="f">channel</span>(<span class="n">2</span>), <span class="f">channel</span>(<span class="n">3</span>), <span class="f">channel</span>(<span class="n">4</span>)]
+beam = <span class="f">beamform</span>(chans, mics, th)        <span class="c"># c=343, method="nearest" by default</span>
+<span class="f">print</span>(<span class="s">"beamformed {beam.len} samples at {fs} Hz"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>warning: function `channel` replaces the builtin `channel`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning channel` before it if the override is deliberate
+beamformed 4800 samples at 48000 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>
 <p><code>channel()</code> — worker-to-worker communication (2026-08-24, worker-pool pass), the message-passing counterpart to <code>mutex</code>'s shared-state: a blocking MPMC queue any worker holding the same channel can send into or receive from. Unlike <code>mutex</code>, no snapshot-time copy is needed to "give" a worker a channel — cloning a <code>Value::Channel</code> (which happens automatically when it's captured into a <code>spawn</code>/<code>pmap</code>/ <code>parallel for</code> env snapshot, same as any other variable) shares the same underlying queue, the same <code>Arc</code>-sharing convention <code>Mutex</code>/<code>Semaphore</code>/<code>Timer</code> already use.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -175,7 +146,7 @@ nb = <span class="n">0</span>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.36 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.37 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

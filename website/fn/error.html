@@ -88,6 +88,33 @@
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
+<div class="example"><pre class="hl"><code>tries_seen = <span class="n">0</span>
+<span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">global</span> tries_seen
+    tries_seen = tries_seen + <span class="n">1</span>
+    <span class="k">if</span> tries_seen &lt; <span class="n">3</span>
+        <span class="k">return</span> <span class="k">none</span>            <span class="c"># silent the first two times</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">query</span>(port, cmd, wait, retries)
+    <span class="k">for</span> attempt <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> retries
+        <span class="f">serial_flush</span>(port)                    <span class="c"># drop a late reply to an earlier try</span>
+        <span class="f">write_line</span>(port, cmd)
+        r = <span class="f">read_line</span>(port, <span class="a">timeout</span>=wait)
+        <span class="k">if</span> r != <span class="k">none</span>
+            <span class="k">return</span> r
+        <span class="k">end</span> <span class="k">if</span>
+        <span class="f">print</span>(<span class="s">"  attempt {attempt}: no answer in {wait} s"</span>)
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="f">error</span>(<span class="s">"no answer to '{cmd}' after {retries} tries"</span>)
+<span class="k">end</span> <span class="k">function</span>
+
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">1000</span>)
+<span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>, <span class="n">0.05</span>, <span class="n">4</span>))
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
 asked = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
@@ -130,7 +157,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.36 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.37 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

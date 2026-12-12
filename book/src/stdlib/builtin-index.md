@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1489 builtins, 1412 described.** The rest are
+**1498 builtins, 1421 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -184,6 +184,7 @@ program, and a misspelled call suggests the nearest match.
 | [`cd`](../fn/cd.html) | Changes the working directory to `path` (a `Str`) for the whole process, so every later relative path in the script resolves from there | [File I/O](file-io.md) |
 | [`ceil`](../fn/ceil.html) | Standard rounding functions, elementwise: `floor` toward negative infinity, `ceil` toward positive infinity, `round` to the nearest integer (half away from zero) | [Core maths](core-math.md) |
 | [`channel`](../fn/channel.html) | Creates a new, empty channel. Returns a `Channel` handle (`type(ch) == "channel"`); cloning it shares the same underlying queue, not a separate copy | [Concurrency](concurrency.md) |
+| [`channel_dropped`](../fn/channel_dropped.html) | How many messages a bounded channel has thrown away so far under `on_full="drop_oldest"` or `"drop_newest"`; `0` for a plain channel | [Concurrency](concurrency.md) |
 | [`channel_len`](../fn/channel_len.html) | How many messages are queued right now on channel `ch`, without consuming any of them | [Concurrency](concurrency.md) |
 | [`channel_recv`](../fn/channel_recv.html) | Blocks the calling thread until a value is available on channel `ch`, then pops and returns it (FIFO — oldest `channel_send`d value first) | [Concurrency](concurrency.md) |
 | [`channel_send`](../fn/channel_send.html) | Pushes `value` (any value, any type) onto channel `ch`'s queue and wakes one waiting `channel_recv` | [Concurrency](concurrency.md) |
@@ -253,6 +254,7 @@ program, and a misspelled call suggests the nearest match.
 | [`crc`](../fn/crc.html) | Textbook unreflected, zero-initialized polynomial division: the message is shifted left by the CRC width and divided mod 2 | [Signal processing](signal-processing.md) |
 | [`crc32`](../fn/crc32.html) | Returns the standard CRC-32 (IEEE 802.3, reflected, initial value and final XOR `0xFFFFFFFF`) as a number: `crc32("123456789")` is `3421780262`, i.e. `0xCBF43926` | [Collections & strings](collections-strings.md) |
 | [`crc_check`](../fn/crc_check.html) | Divides the whole codeword and reports whether the remainder is all zeros | [Signal processing](signal-processing.md) |
+| [`crc_value`](../fn/crc_value.html) | The check value `read_frame(..., crc=kind)` expects for `bytes` (a byte vector or text): a number | [Concurrency](concurrency.md) |
 | [`create_file`](../fn/create_file.html) | `make_file` with a collision policy: `"error"` (default) refuses if `path` already exists, `"overwrite"` truncates it like `make_file` does unconditionally, `"skip"` does nothing and.. | [File I/O](file-io.md) |
 | [`crest_factor`](../fn/crest_factor.html) | `peak(x) / rms(x)`, a dimensionless ratio (a sine wave's is `sqrt(2)` ≈ 1.414) — the same quantity `sinad_estimate(bits, crest_factor)` takes as its second argument | [Core maths](core-math.md) |
 | [`crop`](../fn/crop.html) | Extracts that sub-rectangle. Returns a new `Image` of exactly `width` x `height` pixels | [Images](images.md) |
@@ -468,6 +470,7 @@ program, and a misspelled call suggests the nearest match.
 | [`format`](../fn/format.html) | Interpolation (`{x:.2f}`) reads better inline; `format` is for a pattern held in a variable | [Collections & strings](collections-strings.md) |
 | [`forward`](../fn/forward.html) | Runs the forward algorithm on an `hmm` model `hmm` for a length-`T` integer observation-symbol sequence `obs` (each entry a 0-based column index into `emission`) | [Statistics & ML](statistics-ml.md) |
 | [`fpdf`](../fn/fpdf.html) | F probability density. Returns the same shape as `x` | [Statistics & ML](statistics-ml.md) |
+| [`frame_stats`](../fn/frame_stats.html) | What `read_frame` has done on `src` so far, as a record: `frames` returned, `bad_crc` (candidates whose check failed), `bad_length` (a length over `max_len`), `truncated` (candidates cut.. | [Concurrency](concurrency.md) |
 | [`freqz`](../fn/freqz.html) | Returns a length-`n` complex vector (`CVec`), the response `H(e^{jω})` at `n` points from DC to Nyquist inclusive | [Signal processing](signal-processing.md) |
 | [`frnd`](../fn/frnd.html) | Random draws from the F distribution | [Statistics & ML](statistics-ml.md) |
 | [`fsolve`](../fn/fsolve.html) | Solves the nonlinear system `f(x) = 0` | [Signal processing](signal-processing.md) |
@@ -1030,6 +1033,7 @@ program, and a misspelled call suggests the nearest match.
 | [`pulse_width`](../fn/pulse_width.html) | Returns a single number: the mean width of the complete pulses, in seconds for a `Signal` and samples otherwise | [Signal processing](signal-processing.md) |
 | [`pump_watches`](../fn/pump_watches.html) | Checks every registered `watch ... end` (§ Watches, below) exactly ONCE, right now, against its real current external state, firing the body of any whose state has genuinely changed since.. | [Concurrency](concurrency.md) |
 | [`push`](../fn/push.html) | On a `fifo` handle `q`: `push(q, x)` adds `x` at the back (returns `Nothing`); `pop(q)` removes and returns the front element; `peek(q)` looks at it without removing | [Collections & strings](collections-strings.md) |
+| [`push_all`](../fn/push_all.html) | Pushes every element of a vector or list `values` onto the ring or `fifo` `r`, oldest first, overwriting the oldest elements as needed (counted in `ring_overflow`) | [Collections & strings](collections-strings.md) |
 | [`push_back`](../fn/push_back.html) | Grows `l` at the back (`push_back`) or front (`push_front`) in O(1) | [Collections & strings](collections-strings.md) |
 | [`push_front`](../fn/push_front.html) | Grows `l` at the back (`push_back`) or front (`push_front`) in O(1) | [Collections & strings](collections-strings.md) |
 | [`pwd`](../fn/pwd.html) | `cur_dir` says what it gives back and `pwd` is what anyone who has used a shell types first, so both spellings exist rather than one being renamed out from under existing scripts | [File I/O](file-io.md) |
@@ -1090,6 +1094,7 @@ program, and a misspelled call suggests the nearest match.
 | [`read_double`](../fn/read_double.html) | Reads a 64-bit IEEE-754 float from `f` (any readable byte source) | [File I/O](file-io.md) |
 | [`read_entry`](../fn/read_entry.html) | Reads one member without unpacking anything | [File I/O](file-io.md) |
 | [`read_float`](../fn/read_float.html) | Reads a 32-bit IEEE-754 float from `f` (any readable byte source) | [File I/O](file-io.md) |
+| [`read_frame`](../fn/read_frame.html) | Reads the next good frame from any byte source and returns it, or `none` when none arrives in time | [Concurrency](concurrency.md) |
 | [`read_input`](../fn/read_input.html) | Reads one line of interactive input, returned as a string with its trailing newline stripped | [File I/O](file-io.md) |
 | [`read_int`](../fn/read_int.html) | The width-as-a-value counterpart of the fixed-width family above: reads `bytes` (a number, `1`/`2`/`4`/`8` only) from `f` (any readable byte source) and decodes them as an integer, with.. | [File I/O](file-io.md) |
 | [`read_int16`](../fn/read_int16.html) | Reads a signed 16-bit integer from `f` (any readable byte source) | [File I/O](file-io.md) |
@@ -1162,6 +1167,8 @@ program, and a misspelled call suggests the nearest match.
 | [`ridge`](../fn/ridge.html) | Tikhonov-regularized (L2) least squares on an `N`-row, `D`-column feature matrix `X` and a length-`N` target vector `y`, with regularization strength `alpha` (a non-negative number; plain.. | [Statistics & ML](statistics-ml.md) |
 | [`ridge_model`](../fn/ridge_model.html) | The same fit as `ols_model` on an `N`-row, `D`-column `X` and a length-`N` `y`, but with L2 regularization strength `alpha` (a non-negative number) shrinking the coefficients toward zero;.. | [Statistics & ML](statistics-ml.md) |
 | [`right`](../fn/right.html) | The last `n` characters of a string | [Collections & strings](collections-strings.md) |
+| [`ring`](../fn/ring.html) | A `fifo` of `n` elements (a whole number >= 1) for streams of samples: the same handle type, `push`, `pop`, `peek` and `len`, plus `push_all`, `read` and `ring_overflow` | [Collections & strings](collections-strings.md) |
+| [`ring_overflow`](../fn/ring_overflow.html) | How many elements have been overwritten to make room since `r` was made, on a ring or any `fifo` | [Collections & strings](collections-strings.md) |
 | [`rise_time`](../fn/rise_time.html) | Returns a single number: the transition time of the first complete rising (resp | [Signal processing](signal-processing.md) |
 | [`rising_edges`](../fn/rising_edges.html) | Returns a vector of the interpolated crossing positions of one polarity only — seconds for a `Signal`, samples otherwise (the same convention `find_pulses`'s `widths` field uses) | [Signal processing](signal-processing.md) |
 | [`rk4`](../fn/rk4.html) | Classical fixed-step Runge-Kutta of order 4 with step `h > 0`; the last step is shortened to land exactly on `tf`, and every step is reported | [Signal processing](signal-processing.md) |
@@ -1232,6 +1239,7 @@ program, and a misspelled call suggests the nearest match.
 | [`separable_conv_layer`](../fn/separable_conv_layer.html) | Depthwise then 1x1 convolution (the Xception building block), same options as `conv_layer` | [Statistics & ML](statistics-ml.md) |
 | [`sequential`](../fn/sequential.html) | Initializes a stack of layer specs (a list of `dense_layer`/`dropout_layer` Records, or a single one) into a trainable model: weights use He initialization (`sqrt(2/in_dim)`) on a layer.. | [Statistics & ML](statistics-ml.md) |
 | [`sequential_split`](../fn/sequential_split.html) | The same shape as `train_test_split` on `X`/`y`/`test_size`, but never shuffles: the first rows become the training set, the last rows the test set, in their original order | [Statistics & ML](statistics-ml.md) |
+| [`serial_flush`](../fn/serial_flush.html) | Throws away input that has arrived on the serial port `port` and has not been read: the late reply to a request that timed out, which would otherwise be read as the answer to the next one | [Concurrency](concurrency.md) |
 | [`serial_mock`](../fn/serial_mock.html) | Makes a virtual port with a scripted device on it | [Concurrency](concurrency.md) |
 | [`serial_open`](../fn/serial_open.html) | Opens a real OS serial port. `port` (string) is the OS device name, e.g. `"COM3"` on Windows or `"/dev/ttyUSB0"` on Linux/macOS | [Concurrency](concurrency.md) |
 | [`serial_pair`](../fn/serial_pair.html) | Makes two connected virtual ports and returns them as a list: what one writes, the other reads | [Concurrency](concurrency.md) |
@@ -1470,6 +1478,7 @@ program, and a misspelled call suggests the nearest match.
 
 | | | |
 |---|---|---|
+| [`wait_any`](../fn/wait_any.html) | Waits until one of `sources` (a list of channels and byte sources: serial ports, TCP connections, streams, files, processes; a single source also works) has something, or `timeout=` seconds.. | [Concurrency](concurrency.md) |
 | [`warburg`](../fn/warburg.html) | `Aw (1-j)/sqrt(w)` — semi-infinite diffusion, a constant −45° phase at every frequency | [Signal processing](signal-processing.md) |
 | [`warburg_open`](../fn/warburg_open.html) | `Rw coth(x)/x`, `x = sqrt(jw tau)` — finite length, reflecting boundary | [Signal processing](signal-processing.md) |
 | [`warburg_short`](../fn/warburg_short.html) | `Rw tanh(x)/x`, `x = sqrt(jw tau)` — finite length, transmissive boundary | [Signal processing](signal-processing.md) |

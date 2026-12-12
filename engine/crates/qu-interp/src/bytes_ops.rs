@@ -138,7 +138,7 @@ fn bytes_value(b: &[u8]) -> Value {
 /// `endian=` keyword, shared by `pack`/`unpack`. Defaults to little-endian,
 /// which is what every platform this runs on uses; `"big"`/`"network"` is
 /// the wire convention.
-fn endian_big(style: &[(String, Value)], who: &str) -> R<bool> {
+pub(crate) fn endian_big(style: &[(String, Value)], who: &str) -> R<bool> {
     match style_str(style, "endian") {
         None => Ok(false),
         Some(s) => match s.to_ascii_lowercase().as_str() {
@@ -719,6 +719,71 @@ fn unpack(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         Some(Named { fields, .. }) => {
             let cols = fields.into_iter().zip(columns).map(|((n, _), c)| (n, Column::Num(c))).collect();
             Ok(Value::Table(Arc::new(Table::from_columns(cols).map_err(|msg| EvalError { msg })?)))
+        }
+    }
+}
+
+/// A layout spec parsed once, for `read_frame` (v0.4.37), which decodes
+/// many frames with it. Uses the same `u16 i32` and `{name: type}` syntax
+/// as `unpack`.
+pub(crate) struct FrameLayout {
+    fields: Vec<Ty>,
+    /// Field names when the spec was `{name: type, ...}`.
+    names: Option<Vec<String>>,
+    /// A record count written in front of a named layout (`21{...}`).
+    pub(crate) fixed_count: Option<usize>,
+}
+
+impl FrameLayout {
+    pub(crate) fn parse(spec: &str, who: &str) -> R<FrameLayout> {
+        match parse_named(spec, who)? {
+            Some(n) => Ok(FrameLayout {
+                fields: n.fields.iter().map(|(_, t)| *t).collect(),
+                names: Some(n.fields.into_iter().map(|(name, _)| name).collect()),
+                fixed_count: n.count,
+            }),
+            None => Ok(FrameLayout { fields: parse_spec(spec, who)?, names: None, fixed_count: None }),
+        }
+    }
+
+    /// Bytes of one record.
+    pub(crate) fn record_size(&self) -> usize {
+        self.fields.iter().map(|t| t.width()).sum()
+    }
+
+    pub(crate) fn is_named(&self) -> bool {
+        self.names.is_some()
+    }
+
+    pub(crate) fn field_count(&self) -> usize {
+        self.fields.len()
+    }
+
+    /// `n` records out of `b` (which must hold exactly `n * record_size`
+    /// bytes). Shaped like `unpack`'s answer when `shape_like_unpack`
+    /// (a record, a vector or a table); otherwise one value per record for
+    /// a single plain field, or a table for a named layout.
+    pub(crate) fn decode(&self, b: &[u8], big: bool, n: usize, shape_like_unpack: bool) -> R<Value> {
+        let mut columns: Vec<Vec<f64>> = vec![Vec::with_capacity(n); self.fields.len()];
+        let mut off = 0usize;
+        for _ in 0..n {
+            for (i, t) in self.fields.iter().enumerate() {
+                columns[i].push(decode_field(*t, &b[off..], big));
+                off += t.width();
+            }
+        }
+        match &self.names {
+            None if shape_like_unpack => {
+                Ok(Value::Vec(columns.iter().map(|c| c[0]).collect::<Vec<f64>>().into()))
+            }
+            None => Ok(Value::Vec(columns.into_iter().next().unwrap_or_default().into())),
+            Some(names) if shape_like_unpack && self.fixed_count.is_none() => Ok(Value::Record(Arc::new(
+                names.iter().cloned().zip(columns).map(|(n, c)| (n, Value::Num(c[0]))).collect(),
+            ))),
+            Some(names) => {
+                let cols = names.iter().cloned().zip(columns).map(|(n, c)| (n, Column::Num(c))).collect();
+                Ok(Value::Table(Arc::new(Table::from_columns(cols).map_err(|msg| EvalError { msg })?)))
+            }
         }
     }
 }

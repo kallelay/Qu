@@ -10,6 +10,20 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.37]
+
+### Added
+
+- **`wait_any(sources, timeout=)`** waits for the first of several channels and byte sources (serial ports, TCP connections, streams, processes) and returns `{index, ready, timed_out, value}`; a timeout is a record with `timed_out = true`, never data. (*Added in v0.4.37*)
+- **`read_line(port, timeout=seconds)`** and the other readers take a per-call `timeout=` on a serial port; a line cut short by the deadline is not returned. **`serial_flush(port)`** drops late input and returns how many bytes it dropped. (*Added in v0.4.37*)
+- **Bounded channels**: `channel(cap=n, on_full="block"|"drop_oldest"|"drop_newest"|"error")`, `channel_send(ch, v, timeout=)` and `channel_dropped(ch)`. A plain `channel()` is unchanged. (*Added in v0.4.37*)
+- **`read_frame(src, layout, sync=, count=, crc=, ...)`**, **`frame_stats(src)`** and **`crc_value(bytes, kind)`**: a check-verified frame reader that resynchronises after corruption (kinds `crc8`, `crc16-ccitt`, `crc16-xmodem`, `crc16-modbus`, `crc32`, or your own function), with counts of bad frames and skipped bytes. Example: `example_codes/serial/framed_acquisition.qu`. (*Added in v0.4.37*)
+- **`ring(n, on_full=)`**, **`push_all(r, values)`**, **`read(r, [n])`** and **`ring_overflow(r)`**: a fixed buffer of the newest samples with an overflow counter (a `fifo` with accounting; `fifo` gains `ring_overflow` too). (*Added in v0.4.37*)
+
+### Changed
+
+- The error for `timeout=` on a reader that is not a serial port now says the keyword is for serial ports; the old message said the timeout could only be set when the port is opened.
+
 ## [0.4.36]
 
 ### Added

@@ -157,8 +157,14 @@ fn mod_called_like_a_function_points_to_the_infix_form() {
 }
 
 #[test]
-fn a_per_call_timeout_on_a_reader_says_where_the_timeout_lives() {
-    let m = err("function d(c)\n  return none\nend function\np = serial_mock(d, timeout_ms=10)\nx = read_line(p, timeout=0.2)");
+fn a_per_call_timeout_on_a_reader_is_honoured_and_on_a_writer_says_where_it_lives() {
+    // v0.4.37: a serial reader takes `timeout=` (it was an error before)
+    let mut it = Interp::new();
+    it.run("function d(c)\n  return none\nend function\np = serial_mock(d, timeout_ms=10)\nx = read_line(p, timeout=0.2)")
+        .unwrap();
+    assert!(matches!(it.get("x"), Some(qu_interp::Value::Nothing)));
+    // a writer has no timeout, and the message says what to use
+    let m = err("function d(c)\n  return none\nend function\np = serial_mock(d, timeout_ms=10)\nwrite_line(p, \"x\", timeout=0.2)");
     assert!(m.contains("timeout_ms=") && m.contains("channel_recv"), "{m}");
 }
 

@@ -302,6 +302,7 @@
   <url><loc>https://qu.kallelay.com/fn/cd.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ceil.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/channel.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/channel_dropped.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/channel_len.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/channel_recv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/channel_send.html</loc></url>
@@ -382,6 +383,7 @@
   <url><loc>https://qu.kallelay.com/fn/crc.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/crc32.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/crc_check.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/crc_value.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/create_file.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/created_at.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/crest_factor.html</loc></url>
@@ -646,6 +648,7 @@
   <url><loc>https://qu.kallelay.com/fn/format.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/forward.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/fpdf.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/frame_stats.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/freqz.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/frnd.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/fsolve.html</loc></url>
@@ -1310,6 +1313,7 @@
   <url><loc>https://qu.kallelay.com/fn/pulse_width.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pump_watches.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/push.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/push_all.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/push_back.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/push_front.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pwd.html</loc></url>
@@ -1361,6 +1365,7 @@
   <url><loc>https://qu.kallelay.com/fn/read_double.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_entry.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_float.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/read_frame.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_input.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_int.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_int16.html</loc></url>
@@ -1436,6 +1441,8 @@
   <url><loc>https://qu.kallelay.com/fn/ridge.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ridge_model.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/right.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/ring.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/ring_overflow.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rise_time.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rising_edges.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rk4.html</loc></url>
@@ -1503,6 +1510,7 @@
   <url><loc>https://qu.kallelay.com/fn/separable_conv_layer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sequential.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sequential_split.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/serial_flush.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/serial_mock.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/serial_open.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/serial_pair.html</loc></url>
@@ -1761,6 +1769,7 @@
   <url><loc>https://qu.kallelay.com/fn/voronoi.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/vstack.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/vswr.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/wait_any.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/warburg.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/warburg_open.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/warburg_short.html</loc></url>

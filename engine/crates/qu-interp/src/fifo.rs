@@ -39,6 +39,11 @@ use crate::{arg0, e, EvalError, Value, R};
 pub struct FifoState {
     capacity: usize,
     data: VecDeque<Value>,
+    /// `ring(n, on_full="error")`: a push onto a full buffer is an error
+    /// instead of evicting the oldest.
+    error_when_full: bool,
+    /// Elements thrown away to make room (`ring_overflow`).
+    overflow: u64,
 }
 
 impl FifoState {
@@ -83,7 +88,116 @@ fn new(args: &[Value]) -> R<Value> {
     Ok(Value::Fifo(Arc::new(StdMutex::new(FifoState {
         capacity: cap as usize,
         data: VecDeque::new(),
+        error_when_full: false,
+        overflow: 0,
     }))))
+}
+
+/// `ring(n, [on_full="drop_oldest"])` (v0.4.37) -- a `fifo(n)` for streams
+/// of samples: the same buffer, plus `push_all`, `read`, and a count of
+/// what was overwritten (`ring_overflow`). `on_full="error"` refuses to
+/// overwrite instead.
+fn ring(args: &[Value], style: &[(String, Value)]) -> R<Value> {
+    let cap = match args.first() {
+        Some(v) => v.as_num().map_err(|_| EvalError {
+            msg: format!("ring(n): n must be a whole number of elements, found {}", v.type_name()),
+        })?,
+        None => return e("ring(n) needs the number of elements it holds, e.g. ring(4096)"),
+    };
+    if !cap.is_finite() || cap < 1.0 || cap.fract() != 0.0 {
+        return e(format!("ring(n): n must be a whole number >= 1, got {cap}"));
+    }
+    let error_when_full = match crate::style_entry(style, "on_full") {
+        None => false,
+        Some((_, Value::Str(s))) => match s.as_str() {
+            "drop_oldest" => false,
+            "error" => true,
+            other => {
+                return e(format!(
+                    "ring: on_full must be \"drop_oldest\" (overwrite the oldest, the default) or \"error\", found \"{other}\""
+                ))
+            }
+        },
+        Some((_, v)) => {
+            return e(format!("ring: on_full must be text (\"drop_oldest\" or \"error\"), found {}", v.type_name()))
+        }
+    };
+    Ok(Value::Fifo(Arc::new(StdMutex::new(FifoState {
+        capacity: cap as usize,
+        data: VecDeque::new(),
+        error_when_full,
+        overflow: 0,
+    }))))
+}
+
+/// `push_all(r, values)` -- push every element of a vector or list, oldest
+/// first. With `on_full="error"` it is all or nothing.
+fn push_all(args: &[Value]) -> R<Value> {
+    let f = as_fifo(arg0(args)?)?;
+    let items: Vec<Value> = match args.get(1) {
+        Some(Value::Vec(v)) => v.iter().map(|&x| Value::Num(x)).collect(),
+        Some(Value::List(l)) => l.iter().cloned().collect(),
+        Some(other) => {
+            return e(format!(
+                "push_all(r, values) needs a vector or list of values, found {} -- use push(r, x) for one",
+                other.type_name()
+            ))
+        }
+        None => return e("push_all(r, values) needs the values to push"),
+    };
+    let mut st = f.lock().unwrap();
+    if st.error_when_full && st.data.len() + items.len() > st.capacity {
+        return e(format!(
+            "push_all: {} values do not fit in the ring ({} of {} used, on_full=\"error\"); nothing was pushed",
+            items.len(),
+            st.data.len(),
+            st.capacity
+        ));
+    }
+    for item in items {
+        if st.data.len() >= st.capacity {
+            st.data.pop_front();
+            st.overflow += 1;
+        }
+        st.data.push_back(item);
+    }
+    Ok(Value::Nothing)
+}
+
+/// `read(r)` / `read(r, n)` -- take (remove and return) all, or the `n`
+/// oldest, elements, oldest first. A vector when they are all numbers, a
+/// list otherwise; empty when there is nothing, which is not an error.
+fn read_ring(args: &[Value]) -> R<Value> {
+    let f = as_fifo(arg0(args)?)?;
+    let mut st = f.lock().unwrap();
+    let n = match args.get(1) {
+        None => st.data.len(),
+        Some(v) => {
+            let n = v.as_num().map_err(|_| EvalError {
+                msg: format!("read(r, n): n must be a whole number of elements, found {}", v.type_name()),
+            })?;
+            if !n.is_finite() || n < 0.0 || n.fract() != 0.0 {
+                return e(format!("read(r, n): n must be a whole number >= 0, got {n}"));
+            }
+            (n as usize).min(st.data.len())
+        }
+    };
+    let taken: Vec<Value> = st.data.drain(..n).collect();
+    if taken.iter().all(|v| matches!(v, Value::Num(_))) {
+        Ok(Value::Vec(Arc::new(
+            taken.iter().map(|v| if let Value::Num(x) = v { *x } else { 0.0 }).collect(),
+        )))
+    } else {
+        Ok(Value::List(Arc::new(taken)))
+    }
+}
+
+/// `ring_overflow(r)` -- how many elements have been overwritten to make
+/// room since the ring was made.
+fn overflow(args: &[Value]) -> R<Value> {
+    let f = as_fifo(arg0(args)?)?;
+    let n = f.lock().unwrap().overflow;
+    Ok(Value::Num(n as f64))
 }
 
 /// `.push(value)` — appends at the back; evicts the oldest element first if
@@ -95,7 +209,14 @@ fn push(args: &[Value]) -> R<Value> {
     })?;
     let mut st = f.lock().unwrap();
     if st.data.len() >= st.capacity {
+        if st.error_when_full {
+            return e(format!(
+                "push: the ring is full ({} elements, on_full=\"error\") -- read(r) to make room",
+                st.capacity
+            ));
+        }
         st.data.pop_front();
+        st.overflow += 1;
     }
     st.data.push_back(value);
     Ok(Value::Nothing)
@@ -143,9 +264,13 @@ fn is_empty(args: &[Value]) -> R<Value> {
 /// rather than one per name (same "reduce the diff footprint in a file
 /// another pass is editing" reasoning `fs_ops::call`/`py_exec::call`
 /// already established).
-pub fn call(f: &str, args: &[Value]) -> R<Value> {
+pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     match f {
         "fifo" => new(args),
+        "ring" => ring(args, style),
+        "push_all" => push_all(args),
+        "read" => read_ring(args),
+        "ring_overflow" => overflow(args),
         "push" => push(args),
         "pop" => pop(args),
         "peek" => peek(args),

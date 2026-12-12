@@ -59,6 +59,13 @@ pub(crate) struct Bits {
     written: u8,
 }
 
+impl Bits {
+    /// Forget a byte that `read_bit` was part-way through.
+    pub(crate) fn discard_partial(&mut self) {
+        self.read = None;
+    }
+}
+
 enum Pull {
     Byte(u8),
     /// Nothing now; more may arrive later (serial timeout).
@@ -67,7 +74,7 @@ enum Pull {
     End,
 }
 
-enum Src<'a> {
+pub(crate) enum Src<'a> {
     File(MutexGuard<'a, FileHandleState>),
     /// `StreamURL` and `byte_stream`.
     Mem(MutexGuard<'a, UrlStreamState>),
@@ -115,7 +122,7 @@ impl<'a> Src<'a> {
         }
     }
 
-    fn readable(who: &str, v: &'a Value) -> R<Src<'a>> {
+    pub(crate) fn readable(who: &str, v: &'a Value) -> R<Src<'a>> {
         let s = Src::lock(who, v)?;
         s.check_open(who)?;
         if let Src::File(st) = &s {
@@ -194,7 +201,7 @@ impl<'a> Src<'a> {
     }
 
     /// Put back bytes just taken with `next`, so they are read again.
-    fn unread(&mut self, bytes: &[u8]) -> R<()> {
+    pub(crate) fn unread(&mut self, bytes: &[u8]) -> R<()> {
         if bytes.is_empty() {
             return Ok(());
         }
@@ -229,7 +236,7 @@ impl<'a> Src<'a> {
     }
 
     /// Up to `n` bytes: fewer when the source has nothing more.
-    fn upto(&mut self, n: usize) -> R<Vec<u8>> {
+    pub(crate) fn upto(&mut self, n: usize) -> R<Vec<u8>> {
         self.align();
         if let Src::File(st) = self {
             let take = n.min(file_remaining(st));
@@ -441,8 +448,35 @@ pub(crate) fn call(it: &mut Interp, f: &str, args: &[Value], style: &[(String, V
     }
 }
 
+/// `timeout=seconds` on a read from a serial port (v0.4.37): the whole call
+/// waits at most that long, whatever the port's own `timeout_ms` says.
+/// `timeout=0` takes what has already arrived and never waits. Any other
+/// source never waits, so asking it for a timeout is an error rather than a
+/// keyword that is quietly ignored.
+pub(crate) fn call_timeout(who: &str, h: &Value, style: &[(String, Value)]) -> R<Option<serial_ops::DeadlineGuard>> {
+    let Some((_, v)) = style_entry(style, "timeout") else { return Ok(None) };
+    let secs = v.as_num().map_err(|_| EvalError {
+        msg: format!("{who}: timeout must be a number of seconds, found {}", v.type_name()),
+    })?;
+    if !secs.is_finite() || secs < 0.0 {
+        return e(format!("{who}: timeout must be a finite number of seconds >= 0, found {secs}"));
+    }
+    if !matches!(h, Value::Serial(_)) {
+        return e(format!(
+            "{who}: `timeout=` is for reading a serial port; {} never waits for data \
+             (to wait on a channel use channel_recv(ch, timeout=), on several sources wait_any)",
+            h.type_name()
+        ));
+    }
+    let left = std::time::Duration::from_secs_f64(secs.min(1.0e9));
+    Ok(Some(serial_ops::call_deadline(std::time::Instant::now() + left)))
+}
+
 fn read(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let h = arg0(args)?;
+    let guard = call_timeout(f, h, style)?;
+    // With a `timeout=` a line cut short by the deadline is not a line.
+    let strict = guard.is_some();
 
     // Typed reads: all the bytes of the type, or `none`.
     if let Some(ty) = fixed_type(f) {
@@ -506,6 +540,10 @@ fn read(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
             if line.is_empty() {
                 return Ok(Value::Nothing);
             }
+            if strict && !line.ends_with(b"\n") {
+                s.unread(&line)?;
+                return Ok(Value::Nothing);
+            }
             if f == "peek_line" {
                 s.unread(&line)?;
             }
@@ -525,6 +563,10 @@ fn read(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
             let mut s = Src::readable(f, h)?;
             let mut got = s.through(delim.as_bytes())?;
             if got.is_empty() {
+                return Ok(Value::Nothing);
+            }
+            if strict && !got.ends_with(delim.as_bytes()) {
+                s.unread(&got)?;
                 return Ok(Value::Nothing);
             }
             if got.ends_with(delim.as_bytes()) {
@@ -831,14 +873,19 @@ fn close(it: &mut Interp, h: &Value) -> R<Value> {
 
 /// `available(h)` -- how many bytes can be read right now without waiting.
 fn available(h: &Value) -> R<Value> {
-    let mut s = Src::readable("available", h)?;
+    available_for("available", h).map(|n| Value::Num(n as f64))
+}
+
+/// Bytes that can be read from `h` right now, for `who`'s error messages.
+pub(crate) fn available_for(who: &str, h: &Value) -> R<usize> {
+    let mut s = Src::readable(who, h)?;
     let n = match &mut s {
         Src::File(st) => file_remaining(st),
         Src::Mem(st) => st.data.len() - st.pos,
         Src::Serial(st) => st.rx.len() + serial_ops::pending(st)?,
         Src::Tcp(st) => {
             let st = &mut **st;
-            let io = |err: std::io::Error| EvalError { msg: format!("available: {}: {err}", st.peer) };
+            let io = |err: std::io::Error| EvalError { msg: format!("{who}: {}: {err}", st.peer) };
             st.stream.set_nonblocking(true).map_err(io)?;
             let mut buf = [0u8; 4096];
             while let Ok(n @ 1..) = st.stream.read(&mut buf) {
@@ -849,7 +896,7 @@ fn available(h: &Value) -> R<Value> {
         }
         Src::Proc(st) => st.stdout_pending(),
     };
-    Ok(Value::Num(n as f64))
+    Ok(n)
 }
 
 fn position_error(f: &str, v: &Value) -> EvalError {

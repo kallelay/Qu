@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>read_bytes — Qu function reference</title>
-<meta name="description" content="read_bytes(src, n) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing…">
+<meta name="description" content="read_bytes(src, n, [timeout=]) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/read_bytes.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="read_bytes — Qu function reference">
-<meta property="og:description" content="read_bytes(src, n) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing…">
+<meta property="og:description" content="read_bytes(src, n, [timeout=]) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/read_bytes.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="read_bytes — Qu function reference">
-<meta name="twitter:description" content="read_bytes(src, n) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing…">
+<meta name="twitter:description" content="read_bytes(src, n, [timeout=]) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"read_bytes","item":"https://qu.kallelay.com/fn/read_bytes.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_bytes","description":"read_bytes(src, n) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing…","url":"https://qu.kallelay.com/fn/read_bytes.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_bytes","description":"read_bytes(src, n, [timeout=]) in the Qu programming language. Reads up to n bytes from any byte source, as a vector of 0-255. Fewer come back if the source…","url":"https://qu.kallelay.com/fn/read_bytes.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,17 +68,18 @@
 <h1>read_bytes</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/concurrency.html">Concurrency</a></p>
-<pre class="fnsig"><code>read_bytes(src, n)</code></pre>
-<p class="fnnote">Input: src, n &middot; Output: no output</p>
+<pre class="fnsig"><code>read_bytes(src, n, [timeout=])</code></pre>
+<p class="fnnote">Input: src, n, timeout &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Reads up to <code>n</code> bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing more (a serial port: silent for <code>timeout_ms</code>), and <code>none</code> if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave <code>[]</code> before.*</p>
+<p>Reads up to <code>n</code> bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing more (a serial port: silent for <code>timeout_ms</code>), and <code>none</code> if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave <code>[]</code> before. <code>timeout=</code> (seconds) on a serial port since v0.4.37.*</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>read_bytes(src, n)</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>read_bytes(src, n, [timeout=])</code></td><td><div class="ioitem"><code>src</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>n</code> <span class="iotype">vector</span><span class="iodesc">Reads up to <code>n</code> bytes from any byte source, as a vector of 0-255.</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Fewer come back if the source has nothing more (a serial port: silent for <code>timeout_ms</code>), and <code>none</code> if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave <code>[]</code> before.*.</td></tr>
+<div class="ioitem"><code>timeout</code> <span class="iotype">optional</span><span class="iodesc"><code>timeout=</code> (seconds) on a serial port since v0.4.37.*.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>Fewer come back if the source has nothing more (a serial port: silent for <code>timeout_ms</code>), and <code>none</code> if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave <code>[]</code> before.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -102,7 +103,7 @@ w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span cla
 <span class="f">print</span>(<span class="f">join</span>(w))                  <span class="c"># [1, 2, 3, 4]</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
     n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
@@ -113,25 +114,22 @@ w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span cla
     <span class="f">print</span>(<span class="s">"no serial hardware attached"</span>)
 <span class="k">end</span> <span class="k">if</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>available=0, got 0 byte(s)</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
-tx = ends[<span class="n">0</span>]
-rx = ends[<span class="n">1</span>]
-body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
-frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)], <span class="s">"u32"</span>)]
-
-<span class="k">function</span> <span class="f">frame_ok</span>(f)
-    sent = <span class="f">unpack</span>(f, <span class="s">"u32"</span>, <span class="a">at</span>=<span class="n">5</span>)
-    <span class="k">return</span> <span class="f">crc32</span>(f[<span class="n">0</span>:<span class="n">4</span>]) == sent[<span class="n">0</span>]
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="f">write</span>(tx, frame)
-<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># false: one bit was flipped</span>
-<span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
-<span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+ch = <span class="f">channel</span>()
+r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
+<span class="f">print</span>(r.timed_out)                      <span class="c"># true: nothing arrived</span>
+<span class="f">write</span>(q[<span class="n">0</span>], [<span class="n">9</span>])
+r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
+<span class="f">print</span>(r.index)                          <span class="c"># 1: the second port has a byte</span>
+<span class="f">print</span>(<span class="f">read_bytes</span>(q[<span class="n">1</span>], <span class="n">1</span>))              <span class="c"># [9]</span>
+<span class="f">channel_send</span>(ch, <span class="s">"done"</span>)
+r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
+<span class="f">print</span>(r.index)                          <span class="c"># 2</span>
+<span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>false
-true</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -143,7 +141,7 @@ true</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.36 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.37 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

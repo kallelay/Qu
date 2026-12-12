@@ -28,6 +28,8 @@ use std::io::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
+mod channel;
+mod acq_ops;
 pub use text::Text;
 
 /// SFNT parsing for the PDF backend's font embedding (`pdf_font::parse`).
@@ -854,7 +856,7 @@ pub enum Value {
     /// being a plain mutex+condvar queue rather than a lock-free one —
     /// fine here, since a channel op is a rare, coarse-grained event
     /// (a task handed off, a result reported), not a per-sample hot path.
-    Channel(Arc<(StdMutex<std::collections::VecDeque<Value>>, Condvar)>),
+    Channel(Arc<channel::Channel>),
     /// `param(v)`/`track(v)` (2026-08-24, Ahmed: "Time to go to deep
     /// learning?" — real reverse-mode automatic differentiation, the
     /// actual foundational piece §38's `grad`/`param`/`train` design
@@ -3441,7 +3443,13 @@ pub fn display_value(v: &Value) -> String {
                 st.edge_count()
             )
         }
-        Value::Channel(ch) => format!("channel({} queued)", ch.0.lock().unwrap().len()),
+        Value::Channel(ch) => {
+            let q = ch.q.lock().unwrap();
+            match q.cap {
+                Some(cap) => format!("channel({}/{} queued)", q.items.len(), cap),
+                None => format!("channel({} queued)", q.items.len()),
+            }
+        }
         Value::Tensor(t) => format!("tensor({}, node #{})", display_value(&t.value), t.node),
         Value::TcpListener(l) => format!(
             "tcp_listener({})",
@@ -24589,16 +24597,12 @@ self.eval_grad(loss, wrt)
             // `parallel for` env snapshot, same as any other variable)
             // shares the same underlying queue, the same `Arc`-sharing
             // convention `Mutex`/`Semaphore`/`Timer` already use.
-            "channel" => Ok(Value::Channel(Arc::new((
-                StdMutex::new(std::collections::VecDeque::new()),
-                Condvar::new(),
-            )))),
+            "channel" => Ok(Value::Channel(Arc::new(channel::make(&style)?))),
             // `channel_send(ch, value)` — push a value onto the queue and
-            // wake one waiting `channel_recv`. Never blocks (unbounded
-            // queue — a bounded, back-pressured version is a real
-            // follow-up if an unbounded producer ever proves to be a
-            // problem in practice; not attempted here since nothing in
-            // this codebase's own worker patterns needs it yet).
+            // wake one waiting `channel_recv`. A plain channel never blocks;
+            // a bounded one (`channel(cap=N, on_full=...)`, v0.4.37) follows
+            // its `on_full` rule, and `timeout=` bounds how long a "block"
+            // channel waits for room (an error, never a silent drop).
             "channel_send" => {
                 let Value::Channel(ch) = arg0(&args)? else {
                     return e("channel_send(ch, value) needs a channel from channel()");
@@ -24606,9 +24610,8 @@ self.eval_grad(loss, wrt)
                 let value = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "channel_send(ch, value) needs 2 arguments".into(),
                 })?;
-                let (lock, cvar) = &**ch;
-                lock.lock().unwrap().push_back(value.clone());
-                cvar.notify_one();
+                let wait = channel::timeout_arg("channel_send", &style)?;
+                ch.send(value.clone(), wait)?;
                 Ok(Value::Nothing)
             }
             // `channel_recv(ch)` — blocks until a value is available, then
@@ -24625,43 +24628,8 @@ self.eval_grad(loss, wrt)
                         "channel_recv: unknown keyword argument `{k}=` -- channel_recv reads timeout (seconds)"
                     ));
                 }
-                let timeout = match style_entry(&style, "timeout") {
-                    None => None,
-                    Some((_, v)) => {
-                        let t = v.as_num().map_err(|_| EvalError {
-                            msg: format!(
-                                "channel_recv: timeout must be a number of seconds, found {}",
-                                v.type_name()
-                            ),
-                        })?;
-                        if !t.is_finite() || t < 0.0 {
-                            return e(format!(
-                                "channel_recv: timeout must be a finite number of seconds >= 0, found {t}"
-                            ));
-                        }
-                        Some(std::time::Duration::from_secs_f64(t.min(1.0e9)))
-                    }
-                };
-                let (lock, cvar) = &**ch;
-                let mut guard = lock.lock().unwrap();
-                match timeout {
-                    None => {
-                        while guard.is_empty() {
-                            guard = cvar.wait(guard).unwrap();
-                        }
-                    }
-                    Some(d) => {
-                        let deadline = std::time::Instant::now() + d;
-                        while guard.is_empty() {
-                            let now = std::time::Instant::now();
-                            if now >= deadline {
-                                return Ok(Value::Nothing);
-                            }
-                            guard = cvar.wait_timeout(guard, deadline - now).unwrap().0;
-                        }
-                    }
-                }
-                Ok(guard.pop_front().unwrap())
+                let wait = channel::timeout_arg("channel_recv", &style)?;
+                Ok(ch.recv(wait).unwrap_or(Value::Nothing))
             }
             // `channel_try_recv(ch)` — non-blocking: `none` if nothing is
             // queued right now, instead of waiting.
@@ -24669,8 +24637,7 @@ self.eval_grad(loss, wrt)
                 let Value::Channel(ch) = arg0(&args)? else {
                     return e("channel_try_recv(ch) needs a channel from channel()");
                 };
-                let (lock, _cvar) = &**ch;
-                Ok(lock.lock().unwrap().pop_front().unwrap_or(Value::Nothing))
+                Ok(ch.try_recv().unwrap_or(Value::Nothing))
             }
             // `channel_len(ch)` — how many messages are queued right now
             // (diagnostic/backpressure-aware-producer use, not needed for
@@ -24679,8 +24646,15 @@ self.eval_grad(loss, wrt)
                 let Value::Channel(ch) = arg0(&args)? else {
                     return e("channel_len(ch) needs a channel from channel()");
                 };
-                let (lock, _cvar) = &**ch;
-                Ok(Value::Num(lock.lock().unwrap().len() as f64))
+                Ok(Value::Num(ch.len() as f64))
+            }
+            // `channel_dropped(ch)` (v0.4.37) — how many messages a bounded
+            // channel has thrown away (`on_full="drop_oldest"`/`"drop_newest"`).
+            "channel_dropped" => {
+                let Value::Channel(ch) = arg0(&args)? else {
+                    return e("channel_dropped(ch) needs a channel from channel()");
+                };
+                Ok(Value::Num(ch.q.lock().unwrap().dropped as f64))
             }
             // `queue()` (§47.3 job-queue/worker-pool, 2026-08-26) — a new,
             // empty deferred-job queue; see `Value::Queue`'s own doc
@@ -24693,7 +24667,7 @@ self.eval_grad(loss, wrt)
             // Checked before the unconditional `Value::Queue` "push" arm
             // just below, so `push` on a real `fifo` doesn't fall into that
             // arm's "call it as q.push(fnName, ...) on a queue" error.
-            "push" if matches!(arg0(&args)?, Value::Fifo(_)) => fifo::call(f, arg_all(&args)),
+            "push" if matches!(arg0(&args)?, Value::Fifo(_)) => fifo::call(f, arg_all(&args), &style),
             // `q.push(fnName, arg1, arg2, ..., on="any")` — enqueue a
             // deferred job (§47.3), later run by `run q on <pool>`.
             // Method-call sugar (`eval_call`'s `Expr::Field` branch)
@@ -38836,6 +38810,8 @@ self.eval_grad(loss, wrt)
             n if n != "write" && stream_ops::NAMES.contains(&n) => {
                 stream_ops::call(self, f, &args, &style)
             }
+            // § acquisition (v0.4.37, `acq_ops.rs`): wait_any, read_frame, ...
+            n if acq_ops::NAMES.contains(&n) => acq_ops::call(self, f, &args, &style),
             "byte_stream" => stream_ops::byte_stream(&args),
             "serial_mock" => stream_ops::serial_mock(self, &args, &style),
             // `read_all_text(path)` (§ wait until / sleep, scoped
@@ -44369,7 +44345,7 @@ self.eval_grad(loss, wrt)
 
             // Serial ports (`serial_ops.rs`); reading and writing them is
             // `stream_ops.rs`.
-            "serial_open" | "serial_ports" | "serial_pair" => serial_ops::call(f, arg_all(&args), &style),
+            "serial_open" | "serial_ports" | "serial_pair" | "serial_flush" => serial_ops::call(f, arg_all(&args), &style),
 
             // `fifo(capacity)` (§ data structures pass, 2026-09-01,
             // `fifo.rs`) — a bounded circular FIFO buffer. `"push"` on a
@@ -44377,7 +44353,10 @@ self.eval_grad(loss, wrt)
             // own comment there, next to `queue()`'s own unconditional
             // `"push"`); every other fifo name has no competing meaning
             // anywhere else, so this arm is unconditional.
-            "fifo" | "pop" | "peek" | "is_full" | "is_empty" => fifo::call(f, arg_all(&args)),
+            "fifo" | "pop" | "peek" | "is_full" | "is_empty" | "ring" | "push_all" | "ring_overflow" => {
+                fifo::call(f, arg_all(&args), &style)
+            }
+            "read" if matches!(arg_get(&args, 0), Some(Value::Fifo(_))) => fifo::call(f, arg_all(&args), &style),
 
             // `double_buffer(initial)` (§ data structures pass, 2026-09-01,
             // `double_buffer.rs`) — a real front/back double-buffering
@@ -48360,7 +48339,7 @@ fn reject_unread_kwargs(f: &str, supplied: &[String], read: &[String]) -> R<()> 
     if let Some(k) = supplied.iter().find(|k| *k == "timeout" || *k == "timeout_ms") {
         if stream_ops::NAMES.contains(&f) && !read.iter().any(|r| r == k || r == "*") {
             return e(format!(
-                "{f}: `{k}=` is not a per-call option -- the timeout belongs to the port: serial_open(..., timeout_ms=) or serial_mock(..., timeout_ms=); to wait on a channel use channel_recv(ch, timeout=)"
+                "{f}: `{k}=` is only for reading: read_line(port, timeout=seconds) on a serial port (the port-wide default is serial_open(..., timeout_ms=)); to wait on a channel use channel_recv(ch, timeout=), on several sources wait_any"
             ));
         }
     }
@@ -48722,7 +48701,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
     "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "capacitor",
     "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
-    "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
+    "channel_dropped", "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
     "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
@@ -48730,7 +48709,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
     "conv2d", "conv_layer", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
-    "crc_check", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
+    "crc_check", "crc_value", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
     "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
     "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
     "daily_profile", "dataset_batch", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
@@ -48756,7 +48735,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "find_hex", "find_missing", "find_outliers", "find_peaks", "find_pulses", "find_trigger",
     "find_zero_crossings", "findpeaks", "finv", "fir1", "firls", "firpm", "first", "fit",
     "fit_scaler", "fix", "flat_map", "flatten", "flip", "fliplr", "flipud", "float_range", "floor", "fminbnd", "fold", "fontfamily",
-    "fontsize", "fopen", "foreground_mask", "format", "forward", "fpdf", "freqz", "frnd", "fsolve",
+    "fontsize", "fopen", "foreground_mask", "format", "forward", "fpdf", "frame_stats", "freqz", "frnd", "fsolve",
     "fstat",
     "fuzzy_pid_init", "fvtool", "fzero", "gain", "gamcdf", "gamfit", "gaminv", "gamma", "gammainc",
     "gampdf",
@@ -48825,14 +48804,14 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
     "process_read_stderr", "process_spawn", "process_wait", "processor", "prod", "profile_end",
     "profile_start", "profile_stats", "profiling_mode", "progress", "proper", "psd", "pt",
-    "pulse_frequency", "pulse_period", "pulse_width", "pump_watches", "push", "push_back",
+    "pulse_frequency", "pulse_period", "pulse_width", "pump_watches", "push", "push_all", "push_back",
     "push_front", "pwd", "pwl", "pwm", "python_exec", "pzplot", "q_learning", "qam_demodulate",
     "qam_modulate", "qda_model", "qr", "quad", "quad_info", "quadprog",
     "quantile", "quantile_normalize",
     "queue", "quick_mlp", "qwen_layer", "r2", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
     "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
-    "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_input",
+    "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_frame", "read_input",
     "read_int", "read_int16", "read_int32", "read_int64", "read_int8", "read_line", "read_mat", "read_npy",
     "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64", "read_uint8",
     "read_until", "read_values", "read_version", "real", "rearm", "recall", "rect", "rectangle", "reduce",
@@ -48842,7 +48821,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "remove_small_blobs", "rename_file", "repeat_str", "replace", "replace_bytes",
     "replace_outliers", "repmat", "resample_int", "resample_to", "reset", "reshape", "residual_acf",
     "residual_layer", "resistor", "resize", "resnet", "restart", "restore", "restore_version", "return_loss", "reverse", "reverse_bytes",
-    "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "rise_time",
+    "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "ring", "ring_overflow", "rise_time",
     "rising_edges", "rk4", "rl_env", "rl_evaluate", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
     "rmsnorm_layer", "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
     "rolling_rms", "rolling_std", "roots", "rot90", "round", "row_mean", "row_sum", "rows", "rtrim",
@@ -48851,7 +48830,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
     "score_classifier", "score_regressor", "search_space", "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
-    "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_mock", "serial_open", "serial_pair", "serial_ports",
+    "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_flush", "serial_mock", "serial_open", "serial_pair", "serial_ports",
     "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256", "shap_values",
     "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
     "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
@@ -48880,7 +48859,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
     "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "upper", "upsample", "val",
     "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
-    "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "warburg", "warburg_open", "warburg_short",
+    "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "wait_any", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
     "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
     "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_data", "write_double",

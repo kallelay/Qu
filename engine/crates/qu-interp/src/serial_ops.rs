@@ -14,6 +14,7 @@
 //! the bytes received (bit `k % 8` of byte `k / 8`, as in `toggle_bit`),
 //! once.
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::io::{Read as _, Write as _};
 use std::sync::{Arc, Condvar};
@@ -22,6 +23,32 @@ use std::time::{Duration, Instant};
 
 use crate::stream_ops::{byte_list, Bits};
 use crate::{arg0, display_value, e, style_entry, text_arg, EvalError, Interp, SerialState, Value, R};
+
+thread_local! {
+    /// The deadline of the read call in progress, set by `timeout=` on a
+    /// reader (v0.4.37). `None` means the port's own `timeout_ms` applies.
+    static CALL_DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// Restores the previous per-call deadline when dropped, so a deadline
+/// never outlives the read it was set for -- on an error path too.
+pub(crate) struct DeadlineGuard(Option<Instant>);
+
+impl Drop for DeadlineGuard {
+    fn drop(&mut self) {
+        CALL_DEADLINE.with(|d| d.set(self.0));
+    }
+}
+
+/// Bound every wait of the read call that follows to `deadline`.
+pub(crate) fn call_deadline(deadline: Instant) -> DeadlineGuard {
+    DeadlineGuard(CALL_DEADLINE.with(|d| d.replace(Some(deadline))))
+}
+
+/// Has the per-call deadline (if any) passed?
+pub(crate) fn deadline_passed() -> bool {
+    CALL_DEADLINE.with(|d| d.get()).is_some_and(|d| Instant::now() >= d)
+}
 
 /// What a port handle is connected to.
 pub(crate) enum Link {
@@ -89,14 +116,28 @@ pub(crate) fn receive(st: &mut SerialState) -> R<()> {
         Some(Link::Real(port)) => {
             let waiting = port.bytes_to_read().unwrap_or(0) as usize;
             let mut buf = vec![0u8; waiting.clamp(1, 4096)];
-            match port.read(&mut buf) {
+            // A per-call `timeout=` bounds this wait instead of the port's
+            // own; the port's setting is put back afterwards. Not tried on
+            // hardware.
+            let own = port.timeout();
+            let left = CALL_DEADLINE.with(|d| d.get()).map(|d| {
+                d.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))
+            });
+            if let Some(left) = left {
+                let _ = port.set_timeout(left);
+            }
+            let got = port.read(&mut buf);
+            if left.is_some() {
+                let _ = port.set_timeout(own);
+            }
+            match got {
                 Ok(n) => st.rx.extend(&buf[..n]),
                 Err(err) if err.kind() == std::io::ErrorKind::TimedOut => {}
                 Err(err) => return e(format!("error reading from serial port `{name}`: {err}")),
             }
         }
         Some(Link::Virtual(v)) => {
-            let deadline = Instant::now() + v.timeout;
+            let deadline = CALL_DEADLINE.with(|d| d.get()).unwrap_or_else(|| Instant::now() + v.timeout);
             let mut q = v.inbox.queue.lock().unwrap();
             while q.data.is_empty() {
                 let left = deadline.saturating_duration_since(Instant::now());
@@ -121,6 +162,39 @@ pub(crate) fn pending(st: &SerialState) -> R<usize> {
         Some(Link::Virtual(v)) => v.inbox.queue.lock().unwrap().data.len(),
         None => 0,
     })
+}
+
+/// `serial_flush(port)` -- throw away input that has arrived and not been
+/// read (a late reply to a request that timed out). Returns how many bytes
+/// were discarded.
+fn flush(args: &[Value]) -> R<Value> {
+    let h = arg0(args)?;
+    let Value::Serial(port) = h else {
+        return e(format!(
+            "serial_flush: expected a serial port (serial_open, serial_pair or serial_mock), found {}",
+            h.type_name()
+        ));
+    };
+    let mut st = port.lock().unwrap();
+    crate::serial_check_open(&st)?;
+    let mut dropped = st.rx.len();
+    st.rx.clear();
+    st.bits.discard_partial();
+    match st.port.as_mut() {
+        Some(Link::Real(p)) => {
+            dropped += p.bytes_to_read().unwrap_or(0) as usize;
+            p.clear(serialport::ClearBuffer::Input).map_err(|err| EvalError {
+                msg: format!("serial_flush: could not clear serial port `{}`: {err}", st.port_name),
+            })?;
+        }
+        Some(Link::Virtual(v)) => {
+            let mut q = v.inbox.queue.lock().unwrap();
+            dropped += q.data.len();
+            q.data.clear();
+        }
+        None => {}
+    }
+    Ok(Value::Num(dropped as f64))
 }
 
 /// Send bytes. For a scripted device, returns what its function must now be
@@ -263,6 +337,7 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         "serial_open" => serial_open(args, style),
         "serial_ports" => serial_ports(),
         "serial_pair" => serial_pair(style),
+        "serial_flush" => flush(args),
         other => e(format!("serial_ops: internal dispatch error, unhandled `{other}`")),
     }
 }

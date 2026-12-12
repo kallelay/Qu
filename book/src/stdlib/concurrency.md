@@ -207,11 +207,12 @@ already use.
 
 | Function | Signature | Description |
 |---|---|---|
-| `channel` | `channel()` | Takes no arguments. Creates a new, empty channel. Returns a `Channel` handle (`type(ch) == "channel"`); cloning it shares the same underlying queue, not a separate copy. |
-| `channel_send` | `channel_send(ch, value)` | Pushes `value` (any value, any type) onto channel `ch`'s queue and wakes one waiting `channel_recv`. Returns `none`. Never blocks — the queue is unbounded, so a fast producer can run arbitrarily far ahead of a slow consumer. |
+| `channel` | `channel([cap=, on_full="block"])` | Creates a new, empty channel. Returns a `Channel` handle (`type(ch) == "channel"`); cloning it shares the same underlying queue, not a separate copy. With no arguments the queue is unbounded, as it always was. `cap=n` bounds it to `n` queued messages, and `on_full=` says what a send to a full channel does: `"block"` (the default with `cap=`: wait for a receiver to make room, so nothing is lost), `"drop_oldest"` (discard the oldest queued message, keeping the newest `n`: the usual choice for a live display), `"drop_newest"` (discard the new message) or `"error"` (raise an error). `on_full=` without `cap=`, a `cap` that is not a whole number >= 1, or an unknown policy is an error. *`cap=` and `on_full=` added in v0.4.37.* |
+| `channel_send` | `channel_send(ch, value, [timeout=])` | Pushes `value` (any value, any type) onto channel `ch`'s queue and wakes one waiting `channel_recv`. Returns `none`. A plain `channel()` never blocks — the queue is unbounded, so a fast producer can run arbitrarily far ahead of a slow consumer. On a bounded channel the send follows the channel's `on_full=` rule; a `"block"` send waits for room, and with `timeout=` (seconds) gives up after that long with an error saying the message was NOT sent (never a silent drop). Without `timeout=` a send to a full `"block"` channel that nobody receives from waits for ever, so pass one when a receiver may be gone. *`timeout=` added in v0.4.37.* |
 | `channel_recv` | `channel_recv(ch, [timeout=])` | Blocks the calling thread until a value is available on channel `ch`, then pops and returns it (FIFO — oldest `channel_send`d value first). With `timeout=` (seconds, a number >= 0) it waits at most that long and returns `none` if nothing arrived; any other keyword is an error. Returns the sent value itself — whatever type the matching `channel_send` put in. *`timeout=` added in v0.4.33; before it, the keyword was silently ignored and the call blocked forever.* |
 | `channel_try_recv` | `channel_try_recv(ch)` | Non-blocking counterpart to `channel_recv`: returns `none` (`Nothing`) immediately if nothing is queued on channel `ch` right now, instead of waiting; otherwise pops and returns the next value the same way `channel_recv` would. Returns the sent value itself, whatever type it is, or `none` when the channel is empty. |
 | `channel_len` | `channel_len(ch)` | How many messages are queued right now on channel `ch`, without consuming any of them. Returns an integer — a diagnostic/backpressure-aware-producer helper, not needed for ordinary send/recv. |
+| `channel_dropped` | `channel_dropped(ch)` | How many messages a bounded channel has thrown away so far under `on_full="drop_oldest"` or `"drop_newest"`; `0` for a plain channel. Returns an integer. A drop is counted, never silent. *Added in v0.4.37.* |
 
 A channel is the message-passing counterpart to `mutex`'s shared-state
 model: instead of workers reading and writing one shared cell, they hand
@@ -229,6 +230,20 @@ channel_send(ch, 1)
 channel_send(ch, 2)
 print(channel_len(ch))                 # 2
 print(channel_recv(ch))                # 1 (FIFO)
+```
+
+A bounded channel keeps a slow consumer from falling behind without limit.
+For a live display that only needs the newest values, `drop_oldest` keeps the
+last `cap` messages and counts the rest:
+
+```qu
+ch = channel(cap=3, on_full="drop_oldest")
+for i in 1 to 7
+    channel_send(ch, i)
+end for
+print(channel_len(ch))                 # 3
+print(channel_recv(ch))                # 5 -- the three newest are 5, 6, 7
+print(channel_dropped(ch))             # 4
 ```
 
 ## Job Queue & Worker Pools
@@ -677,15 +692,22 @@ constructor returns a live handle, and `handle.method(...)` sugar makes
 | `serial_ports` | `serial_ports()` | Takes no arguments. Lists the short names of every serial device the OS currently reports (e.g. `"COM3"` on Windows, `"/dev/ttyUSB0"` on Linux/macOS). Returns a `List` of strings. An empty list on a machine with no serial hardware attached is a correct, honest result, not an error. |
 | `serial_pair` | `serial_pair([timeout_ms=1000, corrupt=])` | Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. `corrupt=k` flips bit `k` of what the second port receives, once. *Added in v0.4.32.* |
 | `serial_mock` | `serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true])` | Makes a virtual port with a scripted device on it. `fn` gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or `none` for silence. `lines=false` hands `fn` the bytes of each write instead, for binary commands. `corrupt=k` flips bit `k` of what the port receives, once. *Added in v0.4.32.* |
-| `read_bytes` | `read_bytes(src, n)` | Reads up to `n` bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing more (a serial port: silent for `timeout_ms`), and `none` if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave `[]` before.* |
+| `read_bytes` | `read_bytes(src, n, [timeout=])` | Reads up to `n` bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing more (a serial port: silent for `timeout_ms`), and `none` if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave `[]` before. `timeout=` (seconds) on a serial port since v0.4.37.* |
 | `available` | `available(src)` | How many bytes can be read from `src` (any byte source) right now, without waiting. *Any byte source since v0.4.32.* |
+| `serial_flush` | `serial_flush(port)` | Throws away input that has arrived on the serial port `port` and has not been read: the late reply to a request that timed out, which would otherwise be read as the answer to the next one. Returns how many bytes were discarded. `port` must be a serial port (`serial_open`, `serial_pair`, `serial_mock`), open. *Added in v0.4.37.* |
+| `wait_any` | `wait_any(sources, [timeout=])` | Waits until one of `sources` (a list of channels and byte sources: serial ports, TCP connections, streams, files, processes; a single source also works) has something, or `timeout=` seconds pass. Returns a record `{index, ready, timed_out, value}`. A channel is ready when a message is queued, and `wait_any` takes it: `value` is the message. A byte source is ready when `available(src) > 0`; nothing is read, `value` is `none`, and you read it yourself. When several are ready the lowest index wins. On a timeout the record is `{index = none, ready = false, timed_out = true, value = none}`, so a timeout cannot be mistaken for data; test `r.timed_out`, not `r.value`, because a message may itself be `none`. Without `timeout=` it waits for ever. A source that has reached its end (a drained stream, a closed connection) never becomes ready. An empty list, an element that is not a channel or byte source, a closed port, or an unknown keyword is an error. It polls every millisecond (virtual ports only were tested). *Added in v0.4.37.* |
+| `read_frame` | `read_frame(src, layout, [sync=, count=, crc=, crc_len=, crc_over="frame", max_len=, endian="little", on_bad="skip", timeout=])` | Reads the next good frame from any byte source and returns it, or `none` when none arrives in time. A frame is the `sync=` bytes (one byte `0xAA`, a list `[0xAA, 0x55]` or text; none means frames follow each other directly), an optional length prefix, the payload, and an optional check. `layout` is the payload in `unpack` syntax: `"{id: u8, volts: f32}"` gives a record, `"u8 u16"` a vector, `"2{t: u8, v: u16}"` a table. With `count="u16"` (or `"u8"`, `"u32"`) the frame carries its element count and `layout` is ONE element (`"i16"`, or a named record): the result is a vector of the samples, or a table. `crc=` is one of `"crc8"`, `"crc16-ccitt"`, `"crc16-xmodem"`, `"crc16-modbus"`, `"crc32"` (computed over everything from the sync byte up to the check; `crc_over="body"` starts after the sync), or your own function that takes the whole frame as a byte vector and returns `true` or `false`, with `crc_len=` saying how many trailing bytes are the check. Count, fields and check use `endian=`. A frame is returned only after its check passed. A failed check, an impossible length (`max_len=` elements, default the prefix type's maximum) or a stray sync byte makes the reader drop one byte and hunt on from the next, so a good frame hiding inside the damaged bytes is still found; nothing is lost that was not damaged. A frame that stops part-way stays unread for the next call to finish, unless another sync pattern lies inside the bytes held, in which case it is abandoned (counted as `truncated`). `on_bad="error"` raises an error at the first bad frame instead of skipping it. `timeout=` is the per-call wait of a serial port. Without `crc=` frames are NOT verified. Unknown keywords are rejected before any byte is read. *Added in v0.4.37.* |
+| `frame_stats` | `frame_stats(src, [reset=false])` | What `read_frame` has done on `src` so far, as a record: `frames` returned, `bad_crc` (candidates whose check failed), `bad_length` (a length over `max_len`), `truncated` (candidates cut short by the next sync), `resyncs` (times it lost sync and found a frame again) and `skipped_bytes`. All zero for a source never read with `read_frame`. `reset=true` returns the counts and starts again from zero. *Added in v0.4.37.* |
+| `crc_value` | `crc_value(bytes, kind)` | The check value `read_frame(..., crc=kind)` expects for `bytes` (a byte vector or text): a number. `kind` is `"crc8"` (poly 0x07), `"crc16-ccitt"` (CCITT-FALSE, init 0xFFFF), `"crc16-xmodem"`, `"crc16-modbus"` or `"crc32"` (the same as `crc32`). Use it to build frames to send, and in tests. *Added in v0.4.37.* |
 
 A port, real or virtual, takes the readers and writers of the
 [File I/O](file-io.md) chapter: `read_line`, `read_until`, `read_bytes`,
 `read_float`, `read_int`, `read_struct`, `peek_line`, `write`, `write_line`,
 `write_float`, `write_int` and the rest, then `close`. `write(p, data)` takes
 text or a byte vector and adds nothing. A read waits at most `timeout_ms` for
-the next byte. `read_all`, `eof` and `seek` are errors on a port.
+the next byte, or `timeout=` seconds for the whole call when you pass one
+(`read_line(p, timeout=0.2)`, since v0.4.37). `read_all`, `eof` and `seek` are
+errors on a port.
 
 ### Without hardware
 
@@ -809,12 +831,17 @@ print(join(w))                  # [1, 2, 3, 4]
 ### What blocks, and what does not
 
 * `read_line`, `read_bytes` and the typed readers wait at most the port's
-  `timeout_ms`, then return `none` (or fewer bytes for `read_bytes`). The
-  timeout is set once, in `serial_open`/`serial_pair`/`serial_mock`; the
-  readers take no `timeout=` of their own and say so if you pass one.
+  `timeout_ms`, then return `none` (or fewer bytes for `read_bytes`). Since
+  v0.4.37 a single call can set its own limit: `read_line(port, timeout=0.2)`
+  waits at most 0.2 s for the whole call, whatever the port's `timeout_ms`
+  is (`timeout=0` takes what has already arrived and never waits). A line cut
+  short by that deadline is NOT returned as a line: the partial bytes stay in
+  the port and the call gives `none`. Asking for `timeout=` on a file or an
+  in-memory stream is an error, since those never wait.
 * `available(port)` never blocks. Check `available(rx) >= n` before a
   fixed-size read you do not want to wait for.
 * `channel_recv(ch, timeout=s)` waits at most `s` seconds and returns `none`.
+* `wait_any([a, b, ch], timeout=s)` waits for the first of several sources.
 * A body of `every` runs on the one thread that called `run_for`, so a read
   that waits for its timeout holds up every other timer. Measured: an `every 0.1` poll of a healthy mock port next to an `every 1` poll of a silent one with `timeout_ms=300`, over `run_for(3, realtime=true)`: 6 of 33 firings started more than 1 ms late, the worst 213 ms (two runs: 213.4 and 213.5 ms).
   Put each slow instrument in its own worker (below).
@@ -994,35 +1021,131 @@ A answered 10 of 10, B answered 0 of 3
 
 ### Waiting on several sources
 
-There is no `select` yet. Poll `available` with a deadline:
+`wait_any` (since v0.4.37) waits for the first of several ports and channels,
+with a timeout. It reports which one; a byte source is then read with the
+ordinary readers. Before it, this took a polling loop over `available`.
 
 ```qu
-function wait_any(ports, seconds)
-    tic()
-    while true
-        for i in 0 to (length(ports) - 1)
-            if available(ports[i]) > 0
-                return i
-            end if
-        end for
-        if toc() >= seconds
-            return none
-        end if
-        sleep(1)
-    end while
-end function
-
 p = serial_pair(timeout_ms=30)
 q = serial_pair(timeout_ms=30)
-print(wait_any([p[1], q[1]], 0.05))     # none
+ch = channel()
+r = wait_any([p[1], q[1], ch], timeout=0.05)
+print(r.timed_out)                      # true: nothing arrived
 write(q[0], [9])
-print(wait_any([p[1], q[1]], 0.05))     # 1
+r = wait_any([p[1], q[1], ch], timeout=0.05)
+print(r.index)                          # 1: the second port has a byte
+print(read_bytes(q[1], 1))              # [9]
+channel_send(ch, "done")
+r = wait_any([p[1], q[1], ch], timeout=0.05)
+print(r.index)                          # 2
+print(r.value)                          # done: a channel's message is taken for you
 ```
 
 ```text
-none
+true
 1
+[9]
+2
+done
 ```
+
+### Ask, and do not read a stale answer
+
+`serial_flush(port)` drops input that arrived late, so a reply to an
+earlier, timed-out request is never read as the answer to the next one, and
+`read_line(port, timeout=)` bounds each wait:
+
+```qu
+tries_seen = 0
+function device(cmd)
+    global tries_seen
+    tries_seen = tries_seen + 1
+    if tries_seen < 3
+        return none            # silent the first two times
+    end if
+    return "TUC,EIS-Mini,0001,1.0"
+end function
+
+function query(port, cmd, wait, retries)
+    for attempt in 1 to retries
+        serial_flush(port)                    # drop a late reply to an earlier try
+        write_line(port, cmd)
+        r = read_line(port, timeout=wait)
+        if r != none
+            return r
+        end if
+        print("  attempt {attempt}: no answer in {wait} s")
+    end for
+    error("no answer to '{cmd}' after {retries} tries")
+end function
+
+port = serial_mock(device, timeout_ms=1000)
+print(query(port, "*IDN?", 0.05, 4))
+```
+
+```text
+  attempt 1: no answer in 0.05 s
+  attempt 2: no answer in 0.05 s
+TUC,EIS-Mini,0001,1.0
+```
+
+### Framed acquisition with `read_frame`
+
+The frame reader above (about 35 lines) is one call since v0.4.37. Same
+frame, with a `crc16-ccitt` check; `crc_value` builds the frames to send.
+Line noise, a stray sync byte and a frame damaged by a bit error are skipped,
+the good frames behind them are found, and `frame_stats` says what happened.
+A `ring` keeps the newest samples and counts what fell off the end. The file
+is `example_codes/serial/framed_acquisition.qu`.
+
+```qu
+function make_frame(samples)
+    n = length(samples)
+    body = [170, pack([n], "u16"), pack(samples, "{n}i16")]
+    return [body, pack([crc_value(body, "crc16-ccitt")], "u16")]
+end function
+
+ends = serial_pair(timeout_ms=50)
+tx = ends[0]
+rx = ends[1]
+write(tx, make_frame([1, 2, 3, 4]))
+write(tx, [9, 9, 170, 9])
+damaged = make_frame([10, 20, 30, 40])
+damaged[6] = damaged[6] + 1
+write(tx, damaged)
+write(tx, make_frame([-5, 6]))
+
+latest = ring(4)
+while true
+    who = wait_any([rx], timeout=0.2)
+    if who.timed_out
+        break
+    end if
+    frame = read_frame(rx, "i16", sync=0xAA, count="u16", crc="crc16-ccitt", timeout=0.1)
+    if frame != none
+        print("frame: {frame}")
+        push_all(latest, frame)
+    end if
+end while
+
+st = frame_stats(rx)
+print("good {st.frames}, bad check {st.bad_crc}, cut short {st.truncated}, resyncs {st.resyncs}, skipped bytes {st.skipped_bytes}")
+print("newest 4 samples: {read(latest)}, overwritten: {ring_overflow(latest)}")
+print(read_frame(rx, "i16", sync=0xAA, count="u16", crc="crc16-ccitt", timeout=0.05))
+```
+
+```text
+frame: [1, 2, 3, 4]
+frame: [-5, 6]
+good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
+newest 4 samples: [3, 4, -5, 6], overwritten: 2
+none
+```
+
+Limits: a frame is sync, optional length prefix, payload, optional check.
+Protocols that need more (a header with several fields before the samples,
+COBS or SLIP escaping) are not covered; read the bytes with `read_bytes` and
+`unpack` for those. Run only on virtual ports.
 
 ### A worker feeding a channel
 

@@ -748,6 +748,9 @@ impending eviction if it needs to react first.
 | `.peek` | `f.peek()` | `f` is a `fifo` handle. Returns the oldest element without removing it. Errors clearly on an empty fifo. |
 | `.is_full` | `f.is_full()` | `f` is a `fifo` handle. Returns a `bool`: `true` iff the next `.push` would evict. |
 | `.is_empty` | `f.is_empty()` | `f` is a `fifo` handle. Returns a `bool`: `true` iff `.pop`/`.peek` would error right now. |
+| `ring` | `ring(n, [on_full="drop_oldest"])` | A `fifo` of `n` elements (a whole number >= 1) for streams of samples: the same handle type, `push`, `pop`, `peek` and `len`, plus `push_all`, `read` and `ring_overflow`. `on_full="drop_oldest"` (the default) overwrites the oldest element when full; `on_full="error"` refuses instead, and the ring keeps what it has. Any other policy is an error. *Added in v0.4.37.* |
+| `push_all` | `push_all(r, values)` | Pushes every element of a vector or list `values` onto the ring or `fifo` `r`, oldest first, overwriting the oldest elements as needed (counted in `ring_overflow`). A `values` longer than the ring leaves the last `n`. With `on_full="error"` it is all or nothing: if they do not all fit it raises an error and pushes nothing. Anything but a vector or list is an error; use `push` for one value. *Added in v0.4.37.* |
+| `ring_overflow` | `ring_overflow(r)` | How many elements have been overwritten to make room since `r` was made, on a ring or any `fifo`. Returns a number. It is how a script learns it is losing samples. *Added in v0.4.37.* |
 | `len`, `length`, `numel` | `len(f)` | `f` is a `fifo` handle. Returns a `number`: the current element count (via the same generic length dispatch every collection uses). |
 
 A `fifo` is the right container whenever the newest N readings matter more
@@ -779,7 +782,7 @@ a write that hasn't been swapped in yet.
 |---|---|---|
 | `double_buffer` | `double_buffer(initial)` | `initial` is any value. Returns a `double_buffer` handle; front AND back both start equal to `initial`. |
 | `.write` | `b.write(value)` | `b` is a `double_buffer` handle; `value` is any value. Writes ONLY the back buffer. Returns `Nothing`. |
-| `.read` | `b.read()` | `b` is a `double_buffer` handle. Returns the current FRONT buffer's value (same type as whatever was last swapped in). |
+| `.read` | `b.read()` | `b` is a `double_buffer` handle. Returns the current FRONT buffer's value (same type as whatever was last swapped in). The same name reads a ring or `fifo` `r`: `read(r, [n])` takes (removes and returns) all elements, or the `n` oldest, oldest first: a vector when they are all numbers, a list otherwise, empty when there is nothing (not an error, unlike `pop`); `n` must be a whole number >= 0. *The ring form was added in v0.4.37.* |
 | `.swap` | `b.swap()` | `b` is a `double_buffer` handle. Atomically exchanges front and back. Returns `Nothing`. |
 
 This is the pattern for a value a writer updates continuously while a reader
