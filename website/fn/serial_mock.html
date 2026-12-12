@@ -92,7 +92,7 @@ port = <span class="f">serial_mock</span>(device)
 <span class="f">close</span>(port)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -106,7 +106,8 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
+none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example"><pre class="hl"><code>tries_seen = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">global</span> tries_seen
@@ -134,7 +135,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>, <span class="n">0.05</span>, <span class="n">4</span>))
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
+<div class="example"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
 asked = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">global</span> asked
@@ -161,9 +162,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>))
 <span class="f">close</span>(port)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>attempt 1: no answer
-attempt 2: no answer
-TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -175,7 +174,7 @@ TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/c
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.40 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

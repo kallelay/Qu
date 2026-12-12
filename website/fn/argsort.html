@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>argsort — Qu function reference</title>
-<meta name="description" content="argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; optional descending ( bool, default false).">
+<meta name="description" content="argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; the optional direction is as for sort.">
 <link rel="canonical" href="https://qu.kallelay.com/fn/argsort.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="argsort — Qu function reference">
-<meta property="og:description" content="argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; optional descending ( bool, default false).">
+<meta property="og:description" content="argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; the optional direction is as for sort.">
 <meta property="og:url" content="https://qu.kallelay.com/fn/argsort.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="argsort — Qu function reference">
-<meta name="twitter:description" content="argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; optional descending ( bool, default false).">
+<meta name="twitter:description" content="argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; the optional direction is as for sort.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"argsort","item":"https://qu.kallelay.com/fn/argsort.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"argsort","description":"argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; optional descending ( bool, default false).","url":"https://qu.kallelay.com/fn/argsort.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"argsort","description":"argsort(x, [descending]) in the Qu programming language. x is a numeric Vec; the optional direction is as for sort.","url":"https://qu.kallelay.com/fn/argsort.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,13 +71,13 @@
 <pre class="fnsig">result = <code>argsort(x, [descending])</code></pre>
 <p class="fnnote">Input: x, descending &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>x</code> is a numeric <code>Vec</code>; optional <code>descending</code> (<code>bool</code>, default <code>false</code>).</p>
+<p><code>x</code> is a numeric <code>Vec</code>; the optional direction is as for <code>sort</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = argsort(x, [descending])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iodesc"><code>x</code> is a numeric <code>Vec</code>.</span></div>
-<div class="ioitem"><code>descending</code> <span class="iotype">bool, optional</span><span class="iodesc">optional <code>descending</code> (<code>bool</code>, default <code>false</code>).</span></div>
+<div class="ioitem"><code>descending</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>number</code> <span class="iotype">&mdash;</span><span class="iodesc">0-based indices</span></div>
 </td><td>Returns a <code>Vec</code> of <code>number</code> (0-based indices): the permutation that would sort <code>x</code> — the index-returning sibling of <code>sort</code>, same convention as <code>argmin</code>/<code>argmax</code>.</td></tr>
 </table></div>
@@ -127,7 +127,7 @@ argsort(y) = [3, 4, 1, 0, 2, 5]</pre></div></div><p class="fnfrom">from <a href=
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.40 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

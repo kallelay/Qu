@@ -65,6 +65,23 @@ jobs:
       - name: Test (qu-core)
         run: cargo test --release --locked -p qu-core --lib --manifest-path engine/Cargo.toml
 
+      # The integration tests (engine/crates/qu-interp/tests) and the lexer
+      # and parser tests. CI ran only the in-file unit tests until v0.4.40, so
+      # the tests written for a release's own fixes never ran here.
+      # `working-directory: engine` so `engine/.cargo/config.toml`
+      # (RUST_MIN_STACK) applies. qu-cli is left out: its tests build and run
+      # binaries and have not been checked on a clean runner.
+      # Advisory on Linux until it has been seen green there: these tests have
+      # only been run on Windows.
+      - name: Test (integration, lexer, parser)
+        continue-on-error: ${{ runner.os == 'Linux' }}
+        working-directory: engine
+        run: cargo test --release --locked --no-fail-fast -p qu-interp -p qu-syntax -p qu-lexer --test '*'
+
+      - name: Test (qu-syntax, qu-lexer unit tests)
+        working-directory: engine
+        run: cargo test --release --locked -p qu-syntax -p qu-lexer --lib
+
       - name: Smoke test the built binary
         shell: bash
         run: |

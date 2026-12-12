@@ -94,13 +94,12 @@ chapter for that fourth mechanism.
 ### `timer.start()` / `timer.elapsed()` / `timer.stop()` — Stopwatch-style sugar for `tic`/`toc`
 
 Part of the same small, closed `table.`/`timer.` "namespace-dot" alias set
-as `table.load`/`table.write` (§ ergonomic API layer, 2026-08-31): the
-parser recognizes exactly `timer.start(`/`timer.elapsed(`/`timer.stop(` and
-rewrites each, at parse time, straight to `tic()`/`toc()`/`toc()` — so
-evaluation is byte-identical to calling those directly. `timer` is not a
-namespace value; it still works as an ordinary variable (`timer = 5`), and
-this is completely unrelated to the real `timer([interval])` object
-constructor above (a bare `timer.start()` never constructs one).
+as `table.load`/`table.write` (§ ergonomic API layer, 2026-08-31):
+`timer.start(`/`timer.elapsed(`/`timer.stop(` run as `tic()`/`toc()`/`toc()`.
+The alias applies only while no variable is called `timer`: after
+`timer = timer()`, `timer.start()` starts that timer object (*Fixed in
+v0.4.40*; before, it called `tic()` and the timer never ran). The same holds
+for `table.` and `signals.`.
 
 ```qu
 function heavy_computation()
@@ -133,7 +132,7 @@ read it.
 | `hessian` | `hessian(f, x, [step=])` | Takes a scalar-valued function `f` and a point `x`, and returns the `n x n` matrix of second derivatives, symmetrized. This is *not* a Jacobian of `grad`: the backward pass builds its adjoints from plain untracked values, so the gradient it returns carries no tape node and cannot be differentiated a second time. Instead the inner derivative is exact (reverse-mode) and the outer one is central finite differences of that analytic gradient, so the error is the `O(step^2)` truncation term alone rather than the compounded error of differencing `f` itself twice. `step=` sets the relative step, default `1e-5`, scaled by `|x_j|` where that exceeds 1. For a quadratic form the result is constant and matches the analytic matrix. As with `jacobian`, a `1 x 1` result reads back as a plain number. Added in v0.3.0 |
 | `value_and_grad` | `value_and_grad(f, x)` | Takes a function `f` and a point `x`, and returns a two-element list `[f(x), grad_f(x)]` from a single forward pass, with the gradient shaped like `x`. The first element is the plain untracked result. Use this instead of computing `f(x)` and then separately re-evaluating for the gradient, which runs `f` twice; if you already hold a tracked loss, `grad` is the cheaper call because there is nothing left to save. Added in v0.3.0 |
 | `check_grads` | `check_grads(f, x, [step=], [tol=])` | Verifies the analytic reverse-mode gradient of scalar-valued `f` at `x` against central finite differences of `f` itself — an independent route to the same number, which is the point: a wrong backward rule would corrupt both an analytic and a tape-derived check together. Returns a record with `max_error` (largest absolute difference), `rel_error` (that difference relative to the larger gradient magnitude, so it stays meaningful for large gradients), `ok` (whether `rel_error` is within `tol=`, default `1e-6`), and the `analytic` and `numeric` gradient vectors. `step=` sets the relative difference step, default `1e-6`. Added in v0.3.0 |
-| `vmap` | `vmap(f, xs)` | Applies `f` across the leading batch axis of `xs` — rows of a matrix, elements of a vector, items of a list — and stacks the results: a vector when every result is a scalar, a matrix (one result per row) when every result is a same-length vector, a list otherwise. This is a batched loop written in Rust, not a vectorizing transform: Qu is a tree-walking interpreter with no tracing JIT, so there is no batched kernel for a mapped function to compile into. It saves the per-iteration interpreter overhead of a Qu-level `for` loop, which is a constant factor, not an asymptotic win — reach for it for the result-stacking and the API shape, not for a speed claim. Both arguments are required; it cannot return a function to call later. Added in v0.3.0 |
+| `vmap` | `vmap(f, xs, ..., [axes=])` | Applies `f` across the leading batch axis of `xs` — rows of a matrix, elements of a vector, items of a list — and stacks the results: a vector when every result is a scalar, a matrix (one result per row) when every result is a same-length vector, a list otherwise. This is a batched loop written in Rust, not a vectorizing transform: Qu is a tree-walking interpreter with no tracing JIT, so there is no batched kernel for a mapped function to compile into. It saves the per-iteration interpreter overhead of a Qu-level `for` loop, which is a constant factor, not an asymptotic win — reach for it for the result-stacking and the API shape, not for a speed claim. Both arguments are required; it cannot return a function to call later. Added in v0.3.0 With several arguments, all are mapped together and must have the same length; `axes=[0, none]` maps the first over its leading axis and passes the second whole to every call, as in `vmap(dot, X, w, axes=[0, none])`. *(Several arguments and `axes=` added in v0.4.40)* |
 
 #### Overloads: `grad`
 

@@ -396,6 +396,10 @@ remote worker fails **that one job** exactly like a local job's own
 runtime error — the first failure in submission order propagates out of
 `run`, with no silent fallback to running it locally instead.
 
+A listener accepts connections on every network interface, with no password
+and no encryption: the `allow=` list is its only protection. Run it only on a
+network where every machine that can reach the port may call those functions.
+
 ## Networking (HTTP)
 
 Qu's TCP socket library (`tcp_listen`/`tcp_connect`/`tcp_send`/`tcp_recv`,

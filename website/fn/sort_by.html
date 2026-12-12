@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>sort_by — Qu function reference</title>
-<meta name="description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; optional descending ( bool, default false).">
+<meta name="description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; the optional direction is as for sort.">
 <link rel="canonical" href="https://qu.kallelay.com/fn/sort_by.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="sort_by — Qu function reference">
-<meta property="og:description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; optional descending ( bool, default false).">
+<meta property="og:description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; the optional direction is as for sort.">
 <meta property="og:url" content="https://qu.kallelay.com/fn/sort_by.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="sort_by — Qu function reference">
-<meta name="twitter:description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; optional descending ( bool, default false).">
+<meta name="twitter:description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; the optional direction is as for sort.">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"sort_by","item":"https://qu.kallelay.com/fn/sort_by.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sort_by","description":"sort_by(df, \"col\", [descending]) in the Qu programming language. df is a Table; \"col\" is a Str column name; optional descending ( bool, default false).","url":"https://qu.kallelay.com/fn/sort_by.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sort_by","description":"sort_by(df, \"col\", [descending]) in the Qu programming language. df is a Table; \"col\" is a Str column name; the optional direction is as for sort.","url":"https://qu.kallelay.com/fn/sort_by.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,14 +71,14 @@
 <pre class="fnsig">result = <code>sort_by(df, "col", [descending])</code></pre>
 <p class="fnnote">Input: df, "col", descending &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>df</code> is a <code>Table</code>; <code>"col"</code> is a <code>Str</code> column name; optional <code>descending</code> (<code>bool</code>, default <code>false</code>).</p>
+<p><code>df</code> is a <code>Table</code>; <code>"col"</code> is a <code>Str</code> column name; the optional direction is as for <code>sort</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = sort_by(df, "col", [descending])</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table</span><span class="iodesc"><code>df</code> is a <code>Table</code>.</span></div>
 <div class="ioitem"><code>"col"</code> <span class="iotype">Str</span><span class="iodesc"><code>"col"</code> is a <code>Str</code> column name.</span></div>
-<div class="ioitem"><code>descending</code> <span class="iotype">bool, optional</span><span class="iodesc">optional <code>descending</code> (<code>bool</code>, default <code>false</code>).</span></div>
+<div class="ioitem"><code>descending</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
 </td><td>Returns a <code>Table</code> sorted by that one column.</td></tr>
 </table></div>
@@ -114,7 +114,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.40 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

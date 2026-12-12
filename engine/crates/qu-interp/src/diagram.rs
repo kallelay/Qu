@@ -289,7 +289,7 @@ fn stmt_label(s: &Stmt) -> Option<String> {
         Stmt::Deferred { name, rhs } => format!("{name} := {}", expr_label(rhs)),
         Stmt::LazyAssign { name, rhs } => format!("lazy {name} = {}", expr_label(rhs)),
         Stmt::RefAssign { name, rhs } => format!("ref {name} = {}", expr_label(rhs)),
-        Stmt::Const { name, rhs } => format!("const {name} = {}", expr_label(rhs)),
+        Stmt::Const { name, rhs, .. } => format!("const {name} = {}", expr_label(rhs)),
         Stmt::Contract { name, contract } => format!("{name} as {}", expr_label(contract)),
         Stmt::UnitDecl { name, .. } => format!("unit {name}"),
         Stmt::EnumDef { name, .. } => format!("enum {name}"),

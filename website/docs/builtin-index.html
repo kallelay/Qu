@@ -1395,7 +1395,7 @@
 <tr><td><a href="../fn/softmax.html"><code>softmax</code></a></td><td>Elementwise <code>exp(x_i) / sum(exp(x))</code> — the gradient of <code>logsumexp</code>, and a probability distribution that sums to 1</td><td><a href="core-math.html">Core maths</a></td></tr>
 <tr><td><a href="../fn/softmax_rows.html"><code>softmax_rows</code></a></td><td>Softmax along each row of an <code>N</code>-row, <code>D</code>-column matrix <code>M</code> of scores, shifted by the row maximum first so a large score cannot overflow the exponential</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/solve.html"><code>solve</code></a></td><td>Solves <code>A·x = b</code> for <code>x</code> by LU with partial pivoting (or, for a <code>CMat</code>/<code>CVec</code> <code>A</code>/<code>b</code>, by complex SVD least squares)</td><td><a href="core-math.html">Core maths</a></td></tr>
-<tr><td><a href="../fn/sort.html"><code>sort</code></a></td><td>A list of strings sorts lexicographically, a numeric vector sorts numerically</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
+<tr><td><a href="../fn/sort.html"><code>sort</code></a></td><td>Anything else is an error (<em>Fixed in v0.4.40</em>; before, it silently meant ascending)</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/sort_by.html"><code>sort_by</code></a></td><td>Returns a <code>Table</code> sorted by that one column</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/sortperm.html"><code>sortperm</code></a></td><td>The 0-based indices that sort <code>x</code>, so <code>x[sortperm(x)]</code> is sorted</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/sosfilt.html"><code>sosfilt</code></a></td><td>Returns a same-length vector or <code>Signal</code> (keeping <code>x</code>'s own <code>Fs</code> on the way out, when <code>x</code> is a <code>Signal</code>)</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
@@ -1935,7 +1935,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.40 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

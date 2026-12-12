@@ -19,7 +19,7 @@
 # Run:  QU_DOCEX_OUT=<dir> qu run tools/extract_doc_examples.qu
 
 OUT = getenv("QU_DOCEX_OUT") ?? "doc-examples"
-FENCE = "```"
+TICK = chr(96)
 
 files = ()
 for f in list_dir("docs", "*.md")
@@ -95,51 +95,73 @@ skipped = 0
 held = 0
 for path in files
     text = read_all_text(path)
-    parts = split(text, FENCE)
     prefix = ""
-    # Odd-numbered parts are inside a fence; the first line of each is the
-    # info string, the rest is the code.
-    i = 1
-    while i < len(parts)
-        block = parts[i]
-        nl = index_of(block, "\n")
-        if nl > 0
-            info = trim(substr(block, 0, nl))
-            body = substr(block, nl + 1, len(block) - nl - 1)
-            body = unquote_block(body)
-            if info == "qu" or starts_with(info, "qu,") or starts_with(info, "qu ")
-                total = total + 1
-                stem = replace(replace(path, "/", "_"), ".md", "")
-                name = OUT + "/" + stem + "_" + str(total)
-                ext = ".qu"
-                if contains(info, "ignore") or contains(info, "no_run") or contains(info, "no-run") or contains(info, "fails")
-                    skipped = skipped + 1
-                    ext = ".skip"
+    # v0.4.40: a fence is a LINE that starts with three or more backticks (in
+    # a blockquote too). Splitting the whole text at every ``` counted the
+    # fences written inline in a sentence or a table, which crashed the
+    # extractor and paired the rest of the page up wrongly.
+    blocks = ()
+    open_ticks = 0
+    info = ""
+    body = ""
+    for l in lines(text)
+        t = trim(l)
+        if starts_with(t, "> ")
+            t = trim(substr(t, 2, len(t) - 2))
+        end if
+        ticks = 0
+        while ticks < len(t) and substr(t, ticks, 1) == TICK
+            ticks = ticks + 1
+        end while
+        rest = substr(t, ticks, len(t) - ticks)
+        if open_ticks == 0
+            # "```x``` is ..." is inline code, not an opening fence.
+            if ticks >= 3 and not contains(rest, TICK)
+                open_ticks = ticks
+                info = trim(rest)
+                body = ""
+            end if
+        elseif ticks >= open_ticks and len(rest) == 0
+            open_ticks = 0
+            blocks = append(blocks, (info, body))
+        else
+            body = body + l + "\n"
+        end if
+    end for
+    for block in blocks
+        info = block[0]
+        body = unquote_block(block[1])
+        if info == "qu" or starts_with(info, "qu,") or starts_with(info, "qu ")
+            total = total + 1
+            stem = replace(replace(path, "/", "_"), ".md", "")
+            name = OUT + "/" + stem + "_" + str(total)
+            ext = ".qu"
+            if contains(info, "ignore") or contains(info, "no_run") or contains(info, "no-run") or contains(info, "fails")
+                skipped = skipped + 1
+                ext = ".skip"
+            end if
+            # A design document's blocks are grammar; see DESIGN_DOCS.
+            design = false
+            for d in DESIGN_DOCS
+                if path == d
+                    design = true
                 end if
-                # A design document's blocks are grammar; see DESIGN_DOCS.
-                design = false
-                for d in DESIGN_DOCS
-                    if path == d
-                        design = true
-                    end if
-                end for
-                if design and ext == ".qu"
-                    held = held + 1
-                    ext = ".skip"
-                end if
-                h = fopen(name + ext, "w")
-                write(h, prefix + body)
-                close(h)
-                # Only runnable blocks join the running context; a block
-                # that cannot execute would poison every one after it.
-                if ext == ".qu"
-                    prefix = prefix + body + "
+            end for
+            if design and ext == ".qu"
+                held = held + 1
+                ext = ".skip"
+            end if
+            h = fopen(name + ext, "w")
+            write(h, prefix + body)
+            close(h)
+            # Only runnable blocks join the running context; a block
+            # that cannot execute would poison every one after it.
+            if ext == ".qu"
+                prefix = prefix + body + "
 "
-                end if
             end if
         end if
-        i = i + 2
-    end while
+    end for
 end for
 
 print("extracted {total} qu examples from {len(files)} documents ({skipped} marked skip)")

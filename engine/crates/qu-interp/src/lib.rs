@@ -29,6 +29,7 @@ use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
 mod channel;
+mod const_ops;
 mod acq_ops;
 pub use text::Text;
 
@@ -4478,6 +4479,8 @@ pub struct Interp {
     /// Names that have been declared via `as contract` / `as contract = rhs`,
     /// tracked so `type explicit` can require declaration before first use.
     declared: std::collections::HashSet<String>,
+    /// Names bound by `const`, with the call depth they live at.
+    consts: Vec<const_ops::ConstDecl>,
     /// Persistent PRNG stream used by `rand`/`randn` when no explicit `seed=`
     /// argument is given; reset by the `seed(n)` builtin.
     rng: Rng,
@@ -4916,6 +4919,12 @@ enum EvaluatedIdx {
     },
 }
 
+fn boolean_index_message(b: bool) -> String {
+    format!(
+        "`{b}` is not a position, so it cannot be an index -- to select elements by a condition use a mask of the same length (`x[x > 0]`); to pick by a flag, write `x[{b} ? 1 : 0]`"
+    )
+}
+
 /// Turn already-evaluated index positions into a [`Sel`] -- the ordinary,
 /// unit-blind, "these are positions in a buffer of length `len`" reading
 /// that every container in the language has always had.
@@ -4938,11 +4947,16 @@ fn sel_from_values(idx: EvaluatedIdx, len: usize) -> R<Sel> {
                 Ok(Sel::Many(numeric::selection::where_indices(&mask)))
             }
             Value::Vec(sel) => Ok(Sel::Many(sel.iter().map(|x| *x as usize).collect())),
+            // v0.4.40: `true` used to read as position 1 and `false` as 0.
+            Value::Bool(b) => e(boolean_index_message(b)),
             other => Ok(Sel::Scalar(
                 other.as_index().map_err(|m| EvalError { msg: m })?,
             )),
         },
         EvaluatedIdx::Slice { lo, hi, step } => {
+            if let Some(Value::Bool(b)) = [&lo, &hi, &step].into_iter().flatten().find(|v| matches!(v, Value::Bool(_))) {
+                return e(boolean_index_message(*b));
+            }
             let lo = match lo {
                 Some(v) => v.as_index().map_err(|m| EvalError { msg: m })?,
                 None => 0,
@@ -6718,6 +6732,7 @@ impl Interp {
             backend: "auto".into(),
             explicit_types: false,
             declared: std::collections::HashSet::new(),
+            consts: Vec::new(),
             rng: Rng::new(0x5EED),
             tic_start: None,
             progress_start: None,
@@ -8095,7 +8110,7 @@ impl Interp {
     fn try_fast_for_plan(&self, var: &str, body: &[Stmt], known_range: Option<(f64, f64)>) -> Option<FastForPlan> {
         // Handlers are checked between statements, which the register path
         // does not have.
-        if !self.on_handlers.is_empty() {
+        if !self.on_handlers.is_empty() || self.body_writes_const(body) {
             return None;
         }
         let mut names = vec![var.to_string()];
@@ -8233,7 +8248,7 @@ impl Interp {
     /// must itself compile (a plain comparison of two fast expressions,
     /// optionally wrapped in `not(...)` for `wait until`).
     fn try_fast_while_plan(&self, cond: &Expr, body: &[Stmt]) -> Option<FastWhilePlan> {
-        if !self.on_handlers.is_empty() {
+        if !self.on_handlers.is_empty() || self.body_writes_const(body) {
             return None;
         }
         let mut locals = Vec::new();
@@ -8550,6 +8565,9 @@ impl Interp {
     }
 
     fn exec(&mut self, s: &Stmt) -> R<()> {
+        if !self.consts.is_empty() {
+            self.check_const_writes(s)?;
+        }
         match s {
             // Synthetic marker (see `Stmt::SourceLine`'s own doc comment)
             // — updates "what line is currently executing" for `try/
@@ -8864,10 +8882,15 @@ impl Interp {
                 };
                 self.make_ref(name, target)
             }
-            Stmt::Const { name, rhs } => {
+            Stmt::Const { name, contract, rhs } => {
                 let v = self.eval(rhs)?;
-                self.var_set(name, v)?;
-                Ok(())
+                // The same contracts `x as ... = ...` takes; one that means
+                // nothing (`as integer`) is an error, not a note to the reader.
+                let v = match contract {
+                    Some(c) => self.apply_shape_contract(v, c)?,
+                    None => v,
+                };
+                self.declare_const(name, v)
             }
             // `unit name = rhs` — see `Stmt::UnitDecl`'s own doc comment
             // (`qu-syntax`) for the full design rationale. Runtime effect:
@@ -11122,6 +11145,11 @@ impl Interp {
                     argv.insert(0, v);
                     self.apply_seeded(f, argv, seed, style)
                 } else if let Expr::Field { value: recv_expr, name } = &**callee {
+                    if let Some(real) = self.namespace_alias(recv_expr, name) {
+                        let (mut argv, seed, _axis, style) = self.eval_call_args(args)?;
+                        argv.insert(0, v);
+                        return self.apply_seeded(real, argv, seed, style);
+                    }
                     // `x |> image.blur(2, ...)` — same module carve-out as
                     // the bare-Field arm above, with explicit args: the
                     // piped value becomes the FIRST positional argument,
@@ -11172,6 +11200,15 @@ impl Interp {
         Ok(Value::Nothing)
     }
 
+    /// The builtin behind `timer.start()`, `table.load(..)`, `signals.pwm(..)`
+    /// -- only while no VARIABLE is called `timer`/`table`/`signals`, so
+    /// `timer = timer(); timer.start()` reaches the timer (v0.4.40).
+    fn namespace_alias(&self, value: &Expr, method: &str) -> Option<&'static str> {
+        let Expr::Name(ns) = value else { return None };
+        let real = qu_syntax::namespace_method_alias(ns, method)?;
+        self.var_get(ns).is_none().then_some(real)
+    }
+
     fn eval_call(&mut self, callee: &Expr, args: &[Arg]) -> R<Value> {
         // method form: `recv.method(args)` == `method(recv, args)` — shares
         // the same positional/`seed=`/`axis=`/`style` argument collection as
@@ -11185,6 +11222,9 @@ impl Interp {
         // any `model.method(..., kw=...)` call anywhere in the language
         // could hit, not something specific to one builtin.
         if let Expr::Field { value, name } = callee {
+            if let Some(real) = self.namespace_alias(value, name) {
+                return self.eval_call(&Expr::Name(real.to_string()), args);
+            }
             let recv = self.eval(value)?;
             let (mut argv, seed, axis, style) = self.eval_call_args(args)?;
             if gui::handle_id(&recv).is_some() {
@@ -15129,8 +15169,34 @@ impl Interp {
     /// `List`. Results stack back into a `Vec` when every one is a scalar,
     /// a `Mat` (one result per row) when every one is a same-length
     /// vector, and a `List` otherwise.
-    fn eval_vmap(&mut self, f: &Value, xs: &Value) -> R<Value> {
-        let slices: Vec<Value> = match xs {
+    /// Which arguments of a `vmap` call are mapped over their leading axis
+    /// (`0`) and which are handed to every call as they are (`none`).
+    fn vmap_axes(axes: Option<Value>, n: usize) -> R<Vec<bool>> {
+        let Some(axes) = axes else { return Ok(vec![true; n]) };
+        let items: Vec<Value> = match axes {
+            Value::List(items) => items.as_ref().clone(),
+            Value::Vec(v) => v.iter().map(|x| Value::Num(*x)).collect(),
+            other => vec![other],
+        };
+        if items.len() != n {
+            return e(format!("vmap: axes= needs one entry per argument after f ({n}), got {}", items.len()));
+        }
+        let mapped = items
+            .iter()
+            .map(|a| match a {
+                Value::Nothing => Ok(false),
+                Value::Num(x) if *x == 0.0 => Ok(true),
+                _ => e("vmap: each axes= entry is 0 (map over the leading axis) or none (pass as is)"),
+            })
+            .collect::<R<Vec<bool>>>()?;
+        if !mapped.iter().any(|m| *m) {
+            return e("vmap: axes= maps over nothing -- at least one entry has to be 0");
+        }
+        Ok(mapped)
+    }
+
+    fn vmap_slices(xs: &Value) -> R<Vec<Value>> {
+        Ok(match xs {
             Value::Mat(m) => {
                 let (r, _) = m.shape();
                 let mut out = Vec::with_capacity(r);
@@ -15145,14 +15211,47 @@ impl Interp {
             other => {
                 return e(format!(
                     "vmap(f, xs): `xs` needs a batch axis to map over -- a matrix (by row), \
-                     a vector (by element), or a list, found {}",
+                     a vector (by element), or a list, found {} (axes= can pass it as is)",
                     other.type_name()
                 ))
             }
-        };
+        })
+    }
+
+    fn eval_vmap(&mut self, f: &Value, args: Vec<Value>, axes: Option<Value>) -> R<Value> {
+        let mapped = Self::vmap_axes(axes, args.len())?;
+        let mut columns: Vec<Vec<Value>> = Vec::with_capacity(args.len());
+        let mut batch: Option<usize> = None;
+        for (i, (a, m)) in args.iter().zip(&mapped).enumerate() {
+            if !*m {
+                columns.push(Vec::new());
+                continue;
+            }
+            let slices = Self::vmap_slices(a)?;
+            match batch {
+                Some(n) if n != slices.len() => {
+                    return e(format!("vmap: mapped arguments differ in length ({n} and {} at argument {})", slices.len(), i + 1))
+                }
+                _ => batch = Some(slices.len()),
+            }
+            columns.push(slices);
+        }
+        let n = batch.unwrap_or(0);
+        let mut slices: Vec<Vec<Value>> = Vec::with_capacity(n);
+        for k in 0..n {
+            slices.push(args.iter().zip(&mapped).enumerate().map(|(i, (a, m))| if *m { columns[i][k].clone() } else { a.clone() }).collect());
+        }
         let mut results = Vec::with_capacity(slices.len());
-        for s in slices {
-            results.push(untensor(self.call_one(f, s)?).0);
+        for mut s in slices {
+            let out = match f {
+                Value::Func(fv) if s.len() != 1 => {
+                    let fv = Arc::clone(fv);
+                    self.call_func_value(&fv, s)?
+                }
+                _ if s.len() == 1 => self.call_one(f, s.remove(0))?,
+                _ => return e("vmap: mapping several arguments needs a function value (a lambda or a function), not a name in quotes"),
+            };
+            results.push(untensor(out).0);
         }
         if results.is_empty() {
             return Ok(Value::List(Arc::new(results)));
@@ -15189,6 +15288,16 @@ impl Interp {
     fn eval_fft(&mut self, args: &[Value], inverse: bool, style: &[(String, Value)]) -> R<Value> {
         let src = arg0(args)?;
         reject_matrix_input(if inverse { "ifft" } else { "fft" }, src)?;
+        let name = if inverse { "ifft" } else { "fft" };
+        if args.len() > 2 {
+            return e(format!("{name}: takes the data and an optional length, {} arguments given", args.len()));
+        }
+        let length = match args.get(1) {
+            None | Some(Value::Nothing) => None,
+            Some(v) => Some(v.as_index().map_err(|_| EvalError {
+                msg: format!("{name}: the transform length must be a whole number >= 0, found {}", describe_arg(v)),
+            })?),
+        };
         if inverse {
             reject_scaled_spectrum("ifft", src)?;
         }
@@ -15254,8 +15363,8 @@ impl Interp {
         // from the symmetry argument alone.
         if !inverse && !matches!(src, Value::CVec(_) | Value::Complex(_) | Value::CMat(_)) {
             let mut real_samples = src.as_flat().map_err(|m| EvalError { msg: m })?;
-            if let Some(n) = args.get(1).and_then(|v| v.as_num().ok()) {
-                real_samples.resize(n as usize, 0.0);
+            if let Some(n) = length {
+                real_samples.resize(n, 0.0);
             }
             let n = real_samples.len();
             let half = numeric::rfft_real(&real_samples).map_err(|ne| EvalError {
@@ -15268,8 +15377,7 @@ impl Interp {
             });
         }
         let mut samples = src.as_complex_flat().map_err(|m| EvalError { msg: m })?;
-        if let Some(n) = args.get(1).and_then(|v| v.as_num().ok()) {
-            let n = n as usize;
+        if let Some(n) = length {
             samples.resize(n, Complex64::real(0.0));
         }
         let out = if inverse {
@@ -18138,6 +18246,8 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
 
     fn pop_call_frame(&mut self) {
         let idx = self.frames.len().saturating_sub(1);
+        // Constants declared inside the returning call go with it.
+        self.consts.retain(|c| c.depth <= idx);
         self.frame_globals.pop();
         self.frame_types.pop();
         if let Some(refs) = self.frame_refs.pop() {
@@ -19571,8 +19681,19 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "values" => collections::dict_values(arg_all(&args)),
             "items" => collections::dict_items(arg_all(&args)),
             "has_key" => collections::dict_has_key(arg_all(&args)),
-            "first" => collections::seq_first(arg_all(&args)),
-            "last" => collections::seq_last(arg_all(&args)),
+            "first" | "last" => {
+                if arg_all(&args).len() > 1 {
+                    let many = if f == "first" { "head" } else { "tail" };
+                    return e(format!(
+                        "{f}: takes one argument and returns one element -- for several, use `{many}(x, n)`"
+                    ));
+                }
+                if f == "first" {
+                    collections::seq_first(arg_all(&args))
+                } else {
+                    collections::seq_last(arg_all(&args))
+                }
+            }
             "length" | "numel" | "len" => Ok(Value::Num(value_len(arg0(&args)?) as f64)),
             "abs" | "magnitude" => match arg0(&args)? {
                 v @ Value::Signal(..) => map1_keep_unit(v.clone(), f64::abs),
@@ -19772,7 +19893,10 @@ self.eval_grad(loss, wrt)
                           not a traced transform, so it cannot return a function to call later"
                         .into(),
                 })?;
-                self.eval_vmap(&f, &untensor(xs).0)
+                let given = arg_all(&args)[1..].iter().map(|v| untensor(v.clone()).0).collect::<Vec<_>>();
+                let axes = style_entry(&style, "axes").map(|(_, v)| v.clone());
+                let _ = xs;
+                self.eval_vmap(&f, given, axes)
             }
             // ---- Optimizers (§38.2: SGD, Adam) ----
             // Non-naive design:
@@ -25541,6 +25665,9 @@ self.eval_grad(loss, wrt)
             // convention).
             "median" => {
                 let xs = apply_on_invalid("median", to_cow(arg0(&args)?)?, &style)?;
+                if xs.iter().any(|x| x.is_nan()) {
+                    return Ok(Value::Num(f64::NAN));
+                }
                 Ok(Value::Num(median_of(&xs)?))
             }
             // `quantile(x, q)` — linear interpolation between the two
@@ -25549,7 +25676,7 @@ self.eval_grad(loss, wrt)
             "quantile" => {
                 let xs = apply_on_invalid("quantile", to_cow(arg0(&args)?)?, &style)?;
                 let q = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.5);
-                Ok(Value::Num(quantile_of(&xs, q)?))
+                Ok(Value::Num(nan_or(&xs, |v| quantile_of(v, q))?))
             }
             // `percentile(x, p)` — `quantile` with `p` on a 0-100 scale
             // instead of 0-1, the more familiar spelling for the same thing.
@@ -25559,14 +25686,14 @@ self.eval_grad(loss, wrt)
                 if !(0.0..=100.0).contains(&p) {
                     return e("percentile: p must be between 0 and 100");
                 }
-                Ok(Value::Num(quantile_of(&xs, p / 100.0)?))
+                Ok(Value::Num(nan_or(&xs, |v| quantile_of(v, p / 100.0))?))
             }
             // `iqr(x)` — interquartile range, `percentile(x, 75) -
             // percentile(x, 25)`: a spread measure robust to outliers,
             // unlike `std`/`var`.
             "iqr" => {
                 let xs = to_cow(arg0(&args)?)?;
-                Ok(Value::Num(quantile_of(&xs, 0.75)? - quantile_of(&xs, 0.25)?))
+                Ok(Value::Num(nan_or(&xs, |v| Ok(quantile_of(v, 0.75)? - quantile_of(v, 0.25)?))?))
             }
             // `argmedian(x)` — the index (into `x`, not the sorted copy) of
             // the element AT the median position. For an even-length `x`
@@ -26974,7 +27101,11 @@ self.eval_grad(loss, wrt)
                     // only `call_named` holds. `call_named` turns it into
                     // this positional argument for us -- same place the
                     // axis reductions read theirs.
-                    arg_get(&args, 1).and_then(|v| v.as_index().ok()).unwrap_or(1)
+                    let dim = count_or(f, "the dimension", &args, 1, 1)?;
+                    if dim > 2 {
+                        return e(format!("flip: the dimension must be 1 (rows) or 2 (columns), found {dim}"));
+                    }
+                    dim
                 } else if f == "flipud" {
                     1
                 } else {
@@ -29731,9 +29862,17 @@ self.eval_grad(loss, wrt)
 
             // `range(a, b)` / `range(a, b, step)` -> inclusive integer-ish range
             "range" => {
-                let a = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let b = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let step = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let num = |pos: usize, what: &str, default: f64| -> R<f64> {
+                    match arg_get(&args, pos) {
+                        None => Ok(default),
+                        Some(v) => v.as_num().map_err(|_| EvalError {
+                            msg: format!("range: {what} must be a number, found {}", describe_arg(v)),
+                        }),
+                    }
+                };
+                let a = num(0, "the start", 0.0)?;
+                let b = num(1, "the stop", 0.0)?;
+                let step = num(2, "the step", 1.0)?;
                 numeric::inclusive_range(a, b, step, numeric::DEFAULT_ELEMENT_LIMIT)
                     .map(|v| Value::Vec(Arc::new(v)))
                     .map_err(|ne| EvalError {
@@ -37326,7 +37465,7 @@ self.eval_grad(loss, wrt)
                             })
                             .collect();
                         names.sort();
-                        if matches!(arg_get(&args, 1), Some(Value::Bool(true))) {
+                        if sort_descending(f, &args, 1, &style)? {
                             names.reverse();
                         }
                         return Ok(Value::List(Arc::new(
@@ -37334,9 +37473,10 @@ self.eval_grad(loss, wrt)
                         )));
                     }
                 }
+                let descending = sort_descending(f, &args, 1, &style)?;
                 let mut xs = to_vec(arg0(&args)?)?;
                 sort_f64_total(&mut xs);
-                if matches!(arg_get(&args, 1), Some(Value::Bool(true))) {
+                if descending {
                     xs.reverse();
                 }
                 Ok(Value::Vec(Arc::new(xs)))
@@ -37347,7 +37487,7 @@ self.eval_grad(loss, wrt)
             "argsort" => {
                 let xs = to_cow(arg0(&args)?)?;
                 let mut idx = argsort(&xs);
-                if matches!(arg_get(&args, 1), Some(Value::Bool(true))) {
+                if sort_descending(f, &args, 1, &style)? {
                     idx.reverse();
                 }
                 Ok(Value::Vec(Arc::new(idx.into_iter().map(|i| i as f64).collect())))
@@ -39214,7 +39354,7 @@ self.eval_grad(loss, wrt)
             // table was the only one they took, so `head(s, 2)` on a string
             // -- the obvious spelling -- was an error naming tables.
             "head" | "tail" => {
-                let n = arg_get(&args, 1).and_then(|v| v.as_index().ok()).unwrap_or(5);
+                let n = count_or(f, "the row count", &args, 1, 5)?;
                 let from_end = f == "tail";
                 match arg0(&args)? {
                     Value::Table(t) => Ok(Value::Table(Arc::new(if from_end {
@@ -39301,15 +39441,8 @@ self.eval_grad(loss, wrt)
                     return e("sort_by(table, \"col\", [descending]) needs a table as its first argument");
                 };
                 let col = text_arg(&args, 1)?;
-                // `descending=true` is what anyone writes, and it used to
-                // land in `style` and be dropped -- handing back a table in
-                // ASCENDING order with no signal at all. Keyword and
-                // positional forms both work now; the keyword wins when
-                // both are given, since it is the more explicit one.
-                let descending = match style_entry(&style, "descending") {
-                    Some((_, v)) => truthy(v),
-                    None => matches!(arg_get(&args, 2), Some(Value::Bool(true))),
-                };
+                // Keyword and positional spellings, checked by one rule.
+                let descending = sort_descending(f, &args, 2, &style)?;
                 Ok(Value::Table(Arc::new(t.sort_by(&col, descending).map_err(|msg| EvalError { msg })?)))
             }
             // `group_by_agg(table, "group_col", "value_col", "agg")` — the
@@ -48489,6 +48622,62 @@ fn mark_all_args_read() {
     });
 }
 
+/// The direction argument of `sort`, `argsort` and `sort_by`, at position
+/// `pos` or as `descending=`: `true`/`false`, `"desc"`/`"descending"`,
+/// `"asc"`/`"ascending"`. Anything else is an error. Until v0.4.40 every
+/// value that was not exactly `true` meant ascending, so `sort(x, "desc")`
+/// handed back the ascending order.
+fn sort_descending(f: &str, args: &[Value], pos: usize, style: &[(String, Value)]) -> R<bool> {
+    let read = |what: &str, v: &Value| -> R<bool> {
+        match v {
+            Value::Bool(b) => Ok(*b),
+            Value::Str(t) if matches!(t.as_str(), "desc" | "descending") => Ok(true),
+            Value::Str(t) if matches!(t.as_str(), "asc" | "ascending") => Ok(false),
+            other => e(format!(
+                "{f}: {what} must be true, false, \"desc\"/\"descending\" or \"asc\"/\"ascending\", found {}",
+                match other {
+                    Value::Str(t) => format!("{t:?}"),
+                    other => other.type_name().to_string(),
+                }
+            )),
+        }
+    };
+    let positional = match arg_get(args, pos) {
+        Some(v) => Some(read("the direction", v)?),
+        None => None,
+    };
+    let keyword = match style_entry(style, "descending") {
+        Some((_, v)) => Some(read("descending=", v)?),
+        None => None,
+    };
+    match (positional, keyword) {
+        (Some(a), Some(b)) if a != b => e(format!(
+            "{f}: the direction argument and descending= disagree -- give one of them"
+        )),
+        (a, b) => Ok(b.or(a).unwrap_or(false)),
+    }
+}
+
+/// An optional count argument: absent gives `default`, anything that is not a
+/// whole number >= 0 is an error rather than the default.
+fn count_or(f: &str, what: &str, args: &[Value], pos: usize, default: usize) -> R<usize> {
+    match arg_get(args, pos) {
+        None => Ok(default),
+        Some(v) => v.as_index().map_err(|_| EvalError {
+            msg: format!("{f}: {what} must be a whole number >= 0, found {}", describe_arg(v)),
+        }),
+    }
+}
+
+/// How an argument is named in a refusal: its text for a string, else its type.
+fn describe_arg(v: &Value) -> String {
+    match v {
+        Value::Str(t) => format!("the string {t:?}"),
+        Value::Num(n) => n.to_string(),
+        other => format!("a {}", other.type_name()),
+    }
+}
+
 /// `args.get(idx)`, recording that position `idx` was looked at.
 fn arg_get(args: &[Value], idx: usize) -> Option<&Value> {
     mark_arg_read(idx);
@@ -49224,7 +49413,7 @@ fn reduce_axis(f: &str, m: &Matrix, axis: usize, extra: Option<&Value>, style: &
             // states that invariant -- one definition, not two.
             "std" => std_dev(&apply_on_invalid_mode(f, g, mode)?),
             "var" => variance(&apply_on_invalid_mode(f, g, mode)?),
-            "median" => median_of(&apply_on_invalid_mode(f, g, mode)?)?,
+            "median" => nan_or(&apply_on_invalid_mode(f, g, mode)?, median_of)?,
             // Found by Ahmed asking "check argmedian / argquantile" after
             // the first pass: `quantile`/`argquantile`/`argmedian` were
             // outside the original five and had the identical gap --
@@ -49232,28 +49421,24 @@ fn reduce_axis(f: &str, m: &Matrix, axis: usize, extra: Option<&Value>, style: &
             // `quantile_of` so a per-axis quantile can never define "0.5
             // of a column" differently from what `quantile(x, 0.5)` means
             // for a plain vector.
-            "quantile" => quantile_of(&apply_on_invalid_mode(f, g, mode)?, q()?)?,
+            "quantile" => {
+                let q = q()?;
+                nan_or(&apply_on_invalid_mode(f, g, mode)?, |v| quantile_of(v, q))?
+            }
             "argmedian" => arg_order_statistic(g, 0.5, true)? as f64,
             "argquantile" => arg_order_statistic(g, q()?, false)? as f64,
-            "max" => apply_on_invalid_mode(f, g, mode)?
-                .iter()
-                .copied()
-                .fold(f64::NEG_INFINITY, f64::max),
-            "min" => apply_on_invalid_mode(f, g, mode)?
-                .iter()
-                .copied()
-                .fold(f64::INFINITY, f64::min),
+            "max" => nan_or(&apply_on_invalid_mode(f, g, mode)?, |v| {
+                Ok(v.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+            })?,
+            "min" => nan_or(&apply_on_invalid_mode(f, g, mode)?, |v| {
+                Ok(v.iter().copied().fold(f64::INFINITY, f64::min))
+            })?,
             // Index of the extremum WITHIN the row or column, which is
             // what "argmax along an axis" means everywhere else --
             // `on_invalid="ignore"` must still land on a position in the
             // ORIGINAL row/column, not a filtered one, same reasoning as
             // `arg_extremum_on_invalid`'s flat-array version. `propagate`
-            // (the default) is untouched from before this feature existed,
-            // including its pre-existing quirk: unlike the flat
-            // `arg_extremum`, this inline per-axis scan does NOT skip a
-            // leading NaN, so a NaN at the start of a row/column can pin
-            // the result to index 0 -- that is "exactly today's behavior",
-            // which is what `propagate` promises to preserve.
+            // (the default) gives the first NaN's index, like the flat scan.
             "argmax" | "argmin" => {
                 let better = |a: f64, b: f64| if f == "argmax" { a > b } else { a < b };
                 match mode {
@@ -49289,10 +49474,12 @@ fn reduce_axis(f: &str, m: &Matrix, axis: usize, extra: Option<&Value>, style: &
                         best as f64
                     }
                     OnInvalid::Propagate => {
-                        let mut best = 0usize;
-                        for (i, v) in g.iter().enumerate() {
-                            if better(*v, g[best]) {
-                                best = i;
+                        let mut best = g.iter().position(|v| v.is_nan()).unwrap_or(0);
+                        if !g[best].is_nan() {
+                            for (i, v) in g.iter().enumerate() {
+                                if better(*v, g[best]) {
+                                    best = i;
+                                }
                             }
                         }
                         best as f64
@@ -49711,6 +49898,11 @@ fn reduce_cmp(name: &str, args: &[Value], style: &[(String, Value)], f: fn(f64, 
     if xs.is_empty() {
         return e("reduction of empty vector");
     }
+    // `propagate` (the default): a NaN in the data is the answer. `f64::max`
+    // and `f64::min` drop a NaN operand, which is `on_invalid="ignore"`.
+    if xs.iter().any(|x| x.is_nan()) {
+        return Ok(Value::Num(f64::NAN));
+    }
     Ok(Value::Num(xs.iter().copied().reduce(f).unwrap()))
 }
 
@@ -49719,31 +49911,22 @@ fn reduce_cmp(name: &str, args: &[Value], style: &[(String, Value)], f: fn(f64, 
 /// `f64::gt` respectively so the first occurrence wins ties, matching
 /// `min`/`max`'s own left-to-right `reduce`.
 ///
-/// NaN entries are skipped when picking the running best, not merely left
-/// unable to displace it: `better`/`f64::lt`/`f64::gt` are false in *both*
-/// directions against a NaN, so a naive "start at index 0" scan gets stuck
-/// forever once a NaN becomes the running best — a leading NaN silently
-/// pinned `argmin`/`argmax` to index 0 regardless of where the real
-/// extremum was, breaking the `x[argmin(x)] == min(x)` invariant that
-/// `min`/`max` themselves already uphold (`f64::min`/`f64::max` follow
-/// IEEE `minNum`/`maxNum`, which ignore a NaN operand unless every value
-/// is NaN). Only a NaN-free run of comparisons falls back to returning
-/// index 0 (matching `f64::min`/`f64::max`'s own all-NaN answer of NaN).
+/// A NaN propagates (v0.4.40, `on_invalid="propagate"`): the result is the
+/// index of the first NaN, as in NumPy, so `x[argmax(x)]` and `max(x)` agree.
 fn arg_extremum(xs: &[f64], better: fn(&f64, &f64) -> bool) -> R<usize> {
     if xs.is_empty() {
         return e("reduction of empty vector");
     }
-    let mut best: Option<usize> = None;
-    for (i, x) in xs.iter().enumerate() {
-        if x.is_nan() {
-            continue;
-        }
-        best = match best {
-            Some(b) if !better(x, &xs[b]) => Some(b),
-            _ => Some(i),
-        };
+    if let Some(i) = xs.iter().position(|x| x.is_nan()) {
+        return Ok(i);
     }
-    Ok(best.unwrap_or(0))
+    let mut best = 0usize;
+    for (i, x) in xs.iter().enumerate() {
+        if better(x, &xs[best]) {
+            best = i;
+        }
+    }
+    Ok(best)
 }
 
 // ── `on_invalid=` (§ reduction NaN/Inf handling) ────────────────────────
@@ -50250,6 +50433,15 @@ pub(crate) fn scaled_norm2(xs: &[f64]) -> f64 {
         return if xs.iter().any(|x| x.is_nan()) { f64::NAN } else { m };
     }
     m * ksum(xs.iter().map(|x| (x / m) * (x / m))).sqrt()
+}
+
+/// `reduce(xs)`, except that a NaN in `xs` is the answer (`on_invalid=
+/// "propagate"`).
+fn nan_or(xs: &[f64], reduce: impl FnOnce(&[f64]) -> R<f64>) -> R<f64> {
+    if xs.iter().any(|x| x.is_nan()) {
+        return Ok(f64::NAN);
+    }
+    reduce(xs)
 }
 
 fn median_of(xs: &[f64]) -> R<f64> {
@@ -65346,6 +65538,15 @@ fn condition(v: &Value) -> R<bool> {
         Value::CMat(m) if m.len() > 1 => m.shape(),
         Value::Quantity(inner, _) => return condition(inner),
         Value::Tensor(t) => return condition(&t.value),
+        // v0.4.40: a vector of NUMBERS was true whenever it was not empty, so
+        // `if [0, 0]` took the branch and `while x` never ended. (A mask keeps
+        // its documented meaning, "is any element true".)
+        Value::Vec(_) | Value::CVec(_) | Value::Signal(..) | Value::Spectrum(..) if value_len(v) > 1 => {
+            return e(format!(
+                "a condition must be one true or false, but this is a vector of {} numbers -- say which you mean with `any(...)` or `all(...)`",
+                value_len(v)
+            ))
+        }
         _ => return Ok(truthy(v)),
     };
     e(format!(
@@ -72478,33 +72679,21 @@ out = both.x");
     }
 
     #[test]
-    fn argmin_and_argmax_skip_a_leading_nan_instead_of_getting_stuck_on_it() {
-        // Bug: `arg_extremum` used to start its running-best scan at index
-        // 0 and only ever displace it via a strict `<`/`>` comparison —
-        // both always false against a NaN operand, so once `xs[0]` itself
-        // was NaN, no later element could ever displace it and
-        // argmin/argmax silently returned 0 no matter where the real
-        // extremum was. `min`/`max` (via `f64::min`/`f64::max`, IEEE
-        // `minNum`/`maxNum`) already ignore a NaN operand instead, so this
-        // broke the `x[argmin(x)] == min(x)` invariant that must hold for
-        // every non-degenerate input. Verified two independent ways here:
-        // against `min`/`max` directly, and against `where(x == min(x))`.
+    fn a_leading_nan_is_skipped_only_when_asked_and_never_pins_the_scan() {
+        // The original bug: a scan starting at index 0 could never be
+        // displaced from a leading NaN. Since v0.4.40 the default propagates
+        // (the NaN IS the answer, for min/max and argmin/argmax alike), and
+        // `on_invalid="ignore"` must still find the real extremum.
         let it = run(
             "x = [nan, 1, 2]\n\
-             lo = argmin(x)\nlo_val = x[argmin(x)]\nlo_min = min(x)\n\
+             lo = argmin(x)\nlo_i = argmin(x, on_invalid=\"ignore\")\n\
              y = [nan, 5, 1, 9]\n\
-             hi = argmax(y)\nhi_val = y[argmax(y)]\nhi_max = max(y)\n\
-             idx_check = where(x == min(x))",
+             hi = argmax(y)\nhi_i = argmax(y, on_invalid=\"ignore\")",
         );
-        assert_eq!(num(&it, "lo"), 1.0);
-        assert_eq!(num(&it, "lo_val"), num(&it, "lo_min"));
-        assert_eq!(num(&it, "hi"), 3.0);
-        assert_eq!(num(&it, "hi_val"), num(&it, "hi_max"));
-        // where(x == min(x)) independently agrees argmin should be 1.
-        match it.get("idx_check") {
-            Some(Value::Vec(v)) => assert_eq!(v.as_slice(), &[1.0]),
-            other => panic!("expected a Vec, got {other:?}"),
-        }
+        assert_eq!(num(&it, "lo"), 0.0);
+        assert_eq!(num(&it, "lo_i"), 1.0);
+        assert_eq!(num(&it, "hi"), 0.0);
+        assert_eq!(num(&it, "hi_i"), 3.0);
     }
 
     #[test]
@@ -94562,6 +94751,29 @@ end tune");
         assert!(err.msg.contains("jacobian"), "got: {}", err.msg);
     }
 
+    #[test]
+    fn vmap_maps_the_marked_arguments_and_passes_the_others_whole() {
+        let it = run(
+            "a = vmap((x, y) := x + y, [1, 2], [10, 20])\n b = vmap((x, y) := x + y, [1, 2], 10, axes = [0, none])\n c = vmap((x, w) := sum(x .* w), [1, 2; 3, 4], [1, 10], axes = [0, none])\n",
+        );
+        for (name, want) in [("a", vec![11.0, 22.0]), ("b", vec![11.0, 12.0]), ("c", vec![21.0, 43.0])] {
+            match it.get(name) {
+                Some(Value::Vec(v)) => assert_eq!(v.to_vec(), want, "{name}"),
+                other => panic!("{name}: {other:?}"),
+            }
+        }
+        for (src, want) in [
+            ("vmap((a, b) := a + b, [1, 2], [1, 2, 3])", "differ in length"),
+            ("vmap((a, b) := a + b, [1, 2], 3)", "batch axis"),
+            ("vmap((a, b) := a + b, [1, 2], 3, axes = [0])", "one entry per argument"),
+            ("vmap((a, b) := a + b, [1, 2], 3, axes = [none, none])", "maps over nothing"),
+            ("vmap((a, b) := a + b, [1, 2], 3, axes = [1, none])", "0 (map over"),
+        ] {
+            let err = run_err(src);
+            assert!(err.msg.contains(want), "{src}: {}", err.msg);
+        }
+    }
+
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----
 
     #[test]
@@ -98098,14 +98310,10 @@ s = jsonify(Z)");
     }
 
     #[test]
-    fn min_and_max_on_invalid_propagate_match_todays_behavior() {
-        // `min`/`max` reduce with `f64::min`/`f64::max`, which follow IEEE
-        // minNum/maxNum and simply ignore a NaN operand -- so today's
-        // "propagate" answer is the real min/max of the finite+Inf values,
-        // NOT NaN.
+    fn min_and_max_on_invalid_propagate_give_nan() {
+        // v0.4.40: they used to skip the NaN, which is "ignore".
         let it = run("x = [1, 2, nan, 4, inf]\nlo = min(x)\nhi = max(x)");
-        assert!((num(&it, "lo") - 1.0).abs() < 1e-9, "{}", num(&it, "lo"));
-        assert!(num(&it, "hi").is_infinite() && num(&it, "hi") > 0.0, "{}", num(&it, "hi"));
+        assert!(num(&it, "lo").is_nan() && num(&it, "hi").is_nan());
     }
 
     #[test]
@@ -98115,13 +98323,10 @@ s = jsonify(Z)");
     }
 
     #[test]
-    fn median_on_invalid_propagate_matches_todays_behavior() {
-        // `median` sorts with `f64::total_cmp`, which places a positive
-        // NaN strictly after +Inf -- so today's (odd-length, 5-element)
-        // "propagate" answer is 4, the middle of the sorted [1, 2, 4, inf,
-        // nan], NOT NaN itself.
+    fn median_on_invalid_propagate_gives_nan() {
+        // v0.4.40: it used to sort the NaN past Inf and answer 4.
         let it = run("x = [1, 2, nan, 4, inf]\ny = median(x)");
-        assert!((num(&it, "y") - 4.0).abs() < 1e-9, "{}", num(&it, "y"));
+        assert!(num(&it, "y").is_nan(), "{}", num(&it, "y"));
     }
 
     #[test]
@@ -98159,14 +98364,12 @@ s = jsonify(Z)");
     }
 
     #[test]
-    fn argmin_and_argmax_on_invalid_propagate_match_todays_behavior() {
-        // `argmin`/`argmax`'s existing NaN-skipping scan already treats a
-        // NaN as if absent (that predates `on_invalid=` entirely -- see
-        // `arg_extremum`'s own doc comment), but Inf is a perfectly valid
-        // comparable value: argmax legitimately lands on it.
+    fn argmin_and_argmax_on_invalid_propagate_point_at_the_nan() {
+        // v0.4.40: `propagate` propagates. The index of the first NaN, as
+        // NumPy gives it, so `x[argmax(x)]` and `max(x)` agree.
         let it = run("x = [1, 2, nan, 4, inf]\nlo = argmin(x)\nhi = argmax(x)");
-        assert!((num(&it, "lo") - 0.0).abs() < 1e-9, "{}", num(&it, "lo"));
-        assert!((num(&it, "hi") - 4.0).abs() < 1e-9, "{}", num(&it, "hi"));
+        assert!((num(&it, "lo") - 2.0).abs() < 1e-9, "{}", num(&it, "lo"));
+        assert!((num(&it, "hi") - 2.0).abs() < 1e-9, "{}", num(&it, "hi"));
     }
 
     #[test]

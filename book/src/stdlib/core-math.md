@@ -45,7 +45,7 @@ complex value/array.
 | `hypot` <br> *Added in v0.4.12* | `hypot(x, y)` | `sqrt(x² + y²)` without overflow/underflow in the intermediate squares: `hypot(3, 4)` is `5`, `hypot(1e200, 1e200)` is `1.414…e200` where `sqrt(x^2 + y^2)` gives `inf`. Same broadcasting as `atan2`. |
 | `fix` <br> *Added in v0.4.12* | `fix(x)` | Rounds toward zero (`fix(-2.7)` is `-2`, `fix(2.7)` is `2`); the MATLAB name for `trunc`. Elementwise on a scalar, `Vec` or `Mat`. |
 | `rem` <br> *Added in v0.4.12* | `rem(a, b)` | Remainder with the sign of the **dividend** (MATLAB `rem`, C `fmod`): `rem(-7, 3)` is `-1`, `rem(7, -3)` is `1`. The `mod` operator is the other convention — sign of the **divisor**: `-7 mod 3` is `2`. `rem(x, 0)` is `NaN`. Same broadcasting as `atan2`. |
-| `maximum`, `minimum` <br> *Added in v0.4.12* | `maximum(a, b)` | Elementwise larger/smaller of two arguments — exactly `max(a, b)` / `min(a, b)` (which already worked elementwise), under the names NumPy users type. A `NaN` operand loses to the number, as in `max`: `maximum([1, nan], [3, 4])` is `[3, 4]`. Needs two arguments. |
+| `maximum`, `minimum` <br> *Added in v0.4.12* | `maximum(a, b)` | Elementwise larger/smaller of two arguments — exactly `max(a, b)` / `min(a, b)` (which already worked elementwise), under the names NumPy users type. A `NaN` operand loses to the number, as in the two-argument `max`: `maximum([1, nan], [3, 4])` is `[3, 4]`. Needs two arguments. |
 | `isnan`, `isinf`, `isfinite` <br> *Added in v0.4.12* | `isnan(x)` | A scalar gives a `bool`; a `Vec`/`Signal` gives a `mask`, so `x[isfinite(x)]` drops the bad samples and `sum(isnan(x))` counts them; a `Mat` gives a flat column-major `mask` (use `any`/`sum`). `isinf` is true for `±inf`, `isfinite` is false for `NaN` and `±inf`. A complex element counts if either part qualifies. A string is an **error**. |
 | `log`, `ln` | `ln(x)` | Natural logarithm, elementwise (`log` is an alias for `ln` — it is **not** base-10; see `log10` for that). `x` is a scalar, `Vec`, or `Mat`/`Signal`; a non-positive element gives `NaN`/`-inf` rather than an error. Returns the same shape as `x`. |
 | `log1p` | `log1p(x)` | `ln(1 + x)`, computed so it stays accurate for `x` near zero (`log1p(1e-15)` does not underflow to exactly `0`, unlike naively computing `1.0 + x` first). `x` is a scalar, `Vec`, or `Mat`/`Signal`. Returns exactly the same type and shape as `x`. |
@@ -228,7 +228,11 @@ keyword when `x` is a `Mat`: `axis=0` collapses each column to one number
 and `argmax` also accept `on_invalid=` — R's `na.rm=` for a NaN or
 Infinity in the input, extended to cover Inf too: `on_invalid="propagate"`
 (the default, unchanged from before this keyword existed) lets a NaN/Inf
-flow through untouched; `on_invalid="ignore"` drops every NaN/Inf element
+flow through: a NaN anywhere in the data makes `min`, `max`, `median` and
+quantile `NaN`, and `argmin`/`argmax` return the index of the first `NaN`
+(*Fixed in v0.4.40*; before, `max`, `min`, `median`, `argmin` and `argmax`
+skipped or misplaced it. The two-argument elementwise `max(a, b)` still takes
+the number over a `NaN`). `on_invalid="ignore"` drops every NaN/Inf element
 before reducing (for `mean`/`std`/`var` this also shrinks the `n` the
 average/variance divides by, since it is computed over the already-
 filtered values; for `argmin`/`argmax` the returned index still refers to

@@ -10,6 +10,35 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.40]
+
+Fixes from the formal design review of 0.4.38. Several of them turn an answer
+that was silently wrong into an error, so a script that relied on one now
+stops and says why.
+
+### Added
+
+- **`vmap` takes several arguments and `axes=`**: `vmap(f, X, w, axes=[0, none])` maps over the rows of `X` and passes `w` whole to every call. Without `axes=` all arguments are mapped and must have the same length. Before, extra arguments were not passed to `f`. (*Added in v0.4.40*)
+
+### Changed
+
+- **`not` binds looser than the comparisons.** `not x == 5` is now `not (x == 5)`; it was `(not x) == 5`, so the "is not 5" branch was skipped for `x = 3`. `not` is still tighter than `and`/`or`, and `~` still binds like unary minus. (*Fixed in v0.4.40*)
+- **A vector of numbers is not a condition.** `if [0, 0]` took the branch and `while x` never ended; `if`, `while`, `until` and `c ? a : b` now ask for `any(...)` or `all(...)` when the vector has more than one element. Masks still ask "is any element true". (*Fixed in v0.4.40*)
+- **`const` is read-only.** Assigning a constant (also `+=`, an indexed write, a `for` variable or a `ref` to it) is an error naming the declaration line, and `const N as integer = 2.5` is refused instead of dropping the contract. (*Fixed in v0.4.40*)
+- **NaN propagates through `max`, `min`, `median`, `quantile`, `percentile`, `iqr`, `argmax` and `argmin`**, as the documented default `on_invalid="propagate"` says; `argmax`/`argmin` give the index of the first NaN. Use `on_invalid="ignore"` for the old skipping. Two-argument `max(a, b)` is unchanged. (*Fixed in v0.4.40*)
+
+### Fixed
+
+- `s[true]` and `s[false]` read elements 1 and 0; a single boolean is now an error that shows how to write a mask. (*Fixed in v0.4.40*)
+- `sort(x, "desc")`, `sort(x, "descending")` and `sort(x, 1)` sorted ascending without a word. `sort`, `argsort` and `sort_by` now take `true`/`false`, `"desc"`/`"descending"`, `"asc"`/`"ascending"` or `descending=`, and refuse anything else. (*Fixed in v0.4.40*)
+- `head`, `tail`, `first`, `last`, `flip`, `range`, `fft` and `ifft` ignored or guessed at an argument of the wrong type (`head(v, "zzz")` gave five elements); they now refuse it. (*Fixed in v0.4.40*)
+- A variable called `timer`, `table` or `signals` was bypassed by the `timer.start()` alias: `timer = timer(); timer.start()` started the global stopwatch instead. The alias now applies only when no such variable exists. (*Fixed in v0.4.40*)
+- `tools/check_docs.sh` stopped before checking anything: the example extractor crashed on a fence written inline. It now reads fences only at the start of a line. (*Fixed in v0.4.40*)
+
+### CI
+
+- The integration tests of `qu-interp` and the lexer and parser tests now run in CI (advisory on Linux until seen green there). (*Fixed in v0.4.40*)
+
 ## [0.4.39]
 
 ### Added

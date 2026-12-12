@@ -311,7 +311,9 @@ CI job, or anything you want a hard ceiling on:
   does nothing about CPU/memory exhaustion on its own. Pair it with
   `--max-time`/`--max-memory` for that: `--sandbox --max-time 10
   --max-memory 256` together is the realistic "run this untrusted script"
-  recipe; neither flag alone is a complete answer.
+  recipe; neither flag alone is a complete answer. It is a list of what is
+  denied, and the serial port and environment builtins are not on it: a
+  sandboxed script can still use `serial_open`, `serial_ports` and `getenv`.
 - **`--profile`** (optionally with `--profile-output <path>`) — reports,
   to stderr by default or to the given file, per-function call count/total
   wall time/time% (aggregated across every call to that function name,

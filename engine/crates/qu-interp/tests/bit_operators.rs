@@ -391,12 +391,15 @@ fn reduced_matrix_conditions_and_vectors_behave_as_before() {
          a = any(M > 3) ? 1 : 0\n\
          b = all(M > 3) ? 1 : 0\n\
          v = [1, 5]\n\
-         c = v > 3 ? 1 : 0\n\
-         d = [0, 0] ? 1 : 0",
+         c = v > 3 ? 1 : 0",
     );
-    for (name, want) in [("a", 1.0), ("b", 0.0), ("c", 1.0), ("d", 1.0)] {
+    for (name, want) in [("a", 1.0), ("b", 0.0), ("c", 1.0)] {
         assert!(matches!(it.get(name), Some(Value::Num(n)) if *n == want), "{name}");
     }
+    // v0.4.40: a vector of numbers was "true when not empty"; it is now an
+    // error like a matrix.
+    let err = Interp::new().run("d = [0, 0] ? 1 : 0").unwrap_err();
+    assert!(err.msg.contains("any("), "{}", err.msg);
 }
 
 // ---- a literal of booleans is a mask ---------------------------------------

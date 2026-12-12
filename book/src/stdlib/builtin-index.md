@@ -1288,7 +1288,7 @@ program, and a misspelled call suggests the nearest match.
 | [`softmax`](../fn/softmax.html) | Elementwise `exp(x_i) / sum(exp(x))` — the gradient of `logsumexp`, and a probability distribution that sums to 1 | [Core maths](core-math.md) |
 | [`softmax_rows`](../fn/softmax_rows.html) | Softmax along each row of an `N`-row, `D`-column matrix `M` of scores, shifted by the row maximum first so a large score cannot overflow the exponential | [Statistics & ML](statistics-ml.md) |
 | [`solve`](../fn/solve.html) | Solves `A·x = b` for `x` by LU with partial pivoting (or, for a `CMat`/`CVec` `A`/`b`, by complex SVD least squares) | [Core maths](core-math.md) |
-| [`sort`](../fn/sort.html) | A list of strings sorts lexicographically, a numeric vector sorts numerically | [Collections & strings](collections-strings.md) |
+| [`sort`](../fn/sort.html) | Anything else is an error (*Fixed in v0.4.40*; before, it silently meant ascending) | [Collections & strings](collections-strings.md) |
 | [`sort_by`](../fn/sort_by.html) | Returns a `Table` sorted by that one column | [Collections & strings](collections-strings.md) |
 | [`sortperm`](../fn/sortperm.html) | The 0-based indices that sort `x`, so `x[sortperm(x)]` is sorted | [Collections & strings](collections-strings.md) |
 | [`sosfilt`](../fn/sosfilt.html) | Returns a same-length vector or `Signal` (keeping `x`'s own `Fs` on the way out, when `x` is a `Signal`) | [Signal processing](signal-processing.md) |

@@ -701,7 +701,7 @@ const Fs = 5e3                   # standard form
 constant PI = 3.141592653589793  # FORTRAN PARAMETER / POV-Ray #declare style
 ```
 
-`const` and `constant` are equivalent. Once bound, the variable cannot be reassigned. Attempting `Fs = 1000` after `const Fs = 5e3` produces a compile error.
+`const` and `constant` are equivalent. Once bound, the variable cannot be reassigned: `Fs = 1000` after `const Fs = 5e3` is a run-time error naming the line of the declaration, and so are `+=`, an indexed or field write, a `for` variable of that name and a `ref` to it (*Enforced since v0.4.40*; before, `const` was a plain assignment). A function may still have a local of the same name. `const x as vector(3) = ...` checks the contract like any other declaration.
 
 `#declare` from POV-Ray is accepted as an alias for `constant`:
 
@@ -785,7 +785,7 @@ Precedence, high to low:
 | Level | Operators | Meaning |
 |---|---|---|
 | 1 | `()`, `[]`, `.` | call, index, field access |
-| 2 | unary `+`, unary `-`, `not`, `~` | sign, logical not (`~` is an alias of `not`) |
+| 2 | unary `+`, unary `-`, `~` | sign, logical not (`~` is the tight spelling of `not`) |
 | 3 | `^`, `**` | power |
 | 4 | `*`, `/`, `\`, `.*`, `./`, `.\`, `mod` | multiply and divide |
 | 5 | `+`, `-` | add, subtract |
@@ -794,12 +794,13 @@ Precedence, high to low:
 | 8 | `\|` | bit or / elementwise logical or (*Added in v0.4.28*) |
 | 9 | `<`, `<=`, `>`, `>=` | order comparison |
 | 10 | `==`, `!=` | equality |
-| 11 | `and`, `&&` | logical and (`&&`: single values only) |
-| 12 | `xor` | bit xor / elementwise logical xor (*Added in v0.4.28*) |
-| 13 | `or`, `\|\|` | logical or (`\|\|`: single values only) |
-| 14 | `\|>` | left-to-right data/model pipeline |
-| 15 | `? :` | ternary conditional |
-| 16 | `:=`, `=`, `+=`, `-=`, `*=`, `/=`, `.=` | assignment (compound forms read the current value, apply the op, then rebind — not an in-place mutation) |
+| 11 | `not` | logical not; looser than the comparisons, so `not x == 5` is `not (x == 5)` (*Changed in v0.4.40*) |
+| 12 | `and`, `&&` | logical and (`&&`: single values only) |
+| 13 | `xor` | bit xor / elementwise logical xor (*Added in v0.4.28*) |
+| 14 | `or`, `\|\|` | logical or (`\|\|`: single values only) |
+| 15 | `\|>` | left-to-right data/model pipeline |
+| 16 | `? :` | ternary conditional |
+| 17 | `:=`, `=`, `+=`, `-=`, `*=`, `/=`, `.=` | assignment (compound forms read the current value, apply the op, then rebind — not an in-place mutation) |
 
 `*` means matrix multiplication except when one side is scalar, where scalar expansion applies.
 
@@ -832,9 +833,14 @@ either way.
 
 `&&` and `||` are `and` and `or` for single values only; an array is an error.
 
-A matrix with more than one element is not a condition: `if`, `while`, `until`
-and `c ? a : b` report an error asking for `any(...)` or `all(...)`
-(*Changed in v0.4.28*). A vector of numbers is still true when it is not empty.
+A matrix or a vector of numbers with more than one element is not a condition:
+`if`, `while`, `until` and `c ? a : b` report an error asking for `any(...)` or
+`all(...)` (matrices *changed in v0.4.28*, vectors and signals in *v0.4.40*;
+before, `if [0, 0]` took the branch). A mask still asks "is any element true",
+and an empty vector is still false.
+
+A single `true` or `false` is not an index: `s[true]` is an error (*Fixed in
+v0.4.40*; before, it read element 1). Select with a mask of the same length.
 
 A literal made only of booleans is a mask (*Changed in v0.4.28*), so it
 selects. With a number in it, or in two dimensions, it holds 1/0 numbers:

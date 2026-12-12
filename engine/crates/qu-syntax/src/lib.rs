@@ -17,9 +17,9 @@
 //!   * a small closed set of `namespace.method(...)` call aliases
 //!     (`table.load`/`table.write`/`timer.start`/`timer.elapsed`/
 //!     `timer.stop`/`signals.square`/`signals.impulse`/`signals.pwm`/
-//!     `signals.sawtooth`/`signals.triangle`), rewritten straight to the
-//!     real builtin's `Call` AST — see `namespace_method_alias`/
-//!     `Parser::postfix_primary`.
+//!     `signals.sawtooth`/`signals.triangle`), kept as method calls that the
+//!     interpreter runs as the builtin when no variable has that name — see
+//!     `namespace_method_alias`.
 //!
 //! Deliberately out of scope for M1 (tracked in IMPL.md): `test`/`testbench`/
 //! `sandbox`/`fit`/`train`/`model`/`scene` blocks and the `from … select`
@@ -408,8 +408,8 @@ pub enum Stmt {
         contract: Expr,
         rhs: Expr,
     },
-    /// `const name = rhs`
-    Const { name: String, rhs: Expr },
+    /// `const name [as contract] = rhs`
+    Const { name: String, contract: Option<Expr>, rhs: Expr },
     /// `unit name = rhs` — a user-defined unit scale factor (§ user-defined
     /// units). Deliberately its own `Stmt` variant rather than reusing
     /// `Const`: its runtime effect binds `name` to the evaluated `rhs` for
@@ -1236,7 +1236,7 @@ fn root_ident(e: &Expr) -> Option<&str> {
 /// an unambiguous way to spell the call when that confusion matters, with
 /// zero effect on the bare name (still real, still callable, still the
 /// exact same function either way).
-fn namespace_method_alias(namespace: &str, method: &str) -> Option<&'static str> {
+pub fn namespace_method_alias(namespace: &str, method: &str) -> Option<&'static str> {
     match (namespace, method) {
         ("table", "load") => Some("read_csv"),
         ("table", "write") => Some("write_csv"),
@@ -1476,13 +1476,10 @@ impl Parser {
         if self.at_kw("const") || self.at_kw("constant") {
             self.bump();
             let name = self.expect_name()?;
-            // optional `as contract` ignored for now
-            if self.eat_kw("as") {
-                let _ = self.postfix()?;
-            }
+            let contract = if self.eat_kw("as") { Some(self.postfix()?) } else { None };
             self.expect_op("=")?;
             let rhs = self.assign_rhs()?;
-            return Ok(Stmt::Const { name, rhs });
+            return Ok(Stmt::Const { name, contract, rhs });
         }
         // `unit <name> = <expr>` — user-defined unit declaration. `unit` is
         // contextual, exactly like `type implicit`/`type explicit` above: a
@@ -3496,8 +3493,8 @@ impl Parser {
         Ok(e)
     }
 
-    // Loosest to tightest (v0.4.28):
-    //   or ||  <  xor  <  and &&  <  == !=  <  < <= > >=
+    // Loosest to tightest (v0.4.28; `not` moved in v0.4.40):
+    //   or ||  <  xor  <  and &&  <  not  <  == !=  <  < <= > >=
     //   <  |  <  &  <  << >>  <  + -  <  * / mod
     // The bit operators bind tighter than comparisons, as in Python and Rust
     // and unlike C, so `x & 1 == 0` is `(x & 1) == 0`. The word operators are
@@ -3528,7 +3525,7 @@ impl Parser {
         Ok(e)
     }
     fn and_expr(&mut self) -> PResult<Expr> {
-        let mut e = self.eq_expr()?;
+        let mut e = self.not_expr()?;
         loop {
             let op = match self.peek() {
                 Tok::Keyword("and") => "and",
@@ -3536,10 +3533,26 @@ impl Parser {
                 _ => break,
             };
             self.bump();
-            let r = self.eq_expr()?;
+            let r = self.not_expr()?;
             e = bin(op, e, r);
         }
         Ok(e)
+    }
+    // v0.4.40: the word `not` binds LOOSER than the comparisons, as in
+    // Python, VB and SQL, so `not x == 5` is `not (x == 5)`. It used to sit
+    // with unary minus, which made it `(not x) == 5` -- `false == 5` for any
+    // non-zero `x`, so the "is not 5" branch was silently skipped. A `not`
+    // standing where only a tighter operand fits (`a == not b`) is still
+    // taken by `unary` below, as before.
+    fn not_expr(&mut self) -> PResult<Expr> {
+        if self.eat_kw("not") {
+            let rhs = self.not_expr()?;
+            return Ok(Expr::Unary {
+                op: "not".to_string(),
+                rhs: Box::new(rhs),
+            });
+        }
+        self.eq_expr()
     }
     fn eq_expr(&mut self) -> PResult<Expr> {
         let (mut e, mut compared, mut has_bits) = self.cmp_expr()?;
@@ -3740,7 +3753,7 @@ impl Parser {
                     (self.peek_at(1).clone(), self.peek_at(2).clone())
                 {
                     if matches!(self.peek_at(3), Tok::Op("(")) {
-                        let Some(real_name) = namespace_method_alias(&ns, &method) else {
+                        if namespace_method_alias(&ns, &method).is_none() {
                             return self.err(format!(
                                 "`{ns}.{method}(...)` is not a recognized `{ns}` method"
                             ));
@@ -3749,8 +3762,16 @@ impl Parser {
                         self.bump(); // .
                         self.bump(); // method ident
                         let args = self.call_args()?;
+                        // v0.4.40: left as a method call. Which of the two it
+                        // means depends on whether a VARIABLE of this name
+                        // exists, and only the interpreter knows that -- see
+                        // `eval_call`. Rewriting here made `timer = timer();
+                        // timer.start()` call `tic()` and ignore the timer.
                         return Ok(Expr::Call {
-                            callee: Box::new(Expr::Name(real_name.to_string())),
+                            callee: Box::new(Expr::Field {
+                                value: Box::new(Expr::Name(ns)),
+                                name: method,
+                            }),
                             args,
                         });
                     }
@@ -5298,53 +5319,44 @@ mod tests {
 
     // ------------------------------------------------------- `table.`/`timer.` sugar
 
+    /// The alias the call stands for, when no variable shadows the namespace.
+    fn alias_of(callee: &Expr) -> &'static str {
+        let Expr::Field { value, name } = callee else {
+            panic!("expected a method-call callee, got {callee:?}");
+        };
+        let Expr::Name(ns) = value.as_ref() else {
+            panic!("expected a name before the dot, got {value:?}");
+        };
+        super::namespace_method_alias(ns, name).expect("a recognized alias")
+    }
+
     #[test]
-    fn table_dot_load_rewrites_to_read_csv() {
-        let p = ok("t = table.load(\"data.csv\")");
-        match rhs_of(&p) {
+    fn table_dot_load_and_write_stay_method_calls_with_the_same_args() {
+        match rhs_of(&ok("t = table.load(\"data.csv\")")) {
             Expr::Call { callee, args } => {
-                assert!(matches!(callee.as_ref(), Expr::Name(n) if n == "read_csv"));
+                assert_eq!(alias_of(callee), "read_csv");
                 assert_eq!(args.len(), 1);
             }
             other => panic!("expected Expr::Call, got {other:?}"),
         }
-    }
-
-    #[test]
-    fn table_dot_write_rewrites_to_write_csv_same_arg_order() {
-        // `table.write(t, path)` must match `write_csv(t, path)`'s existing
-        // (table, path) argument order exactly — no reordering.
-        let p = ok("table.write(t, \"out.csv\")");
-        match rhs_of(&p) {
+        match rhs_of(&ok("table.write(t, \"out.csv\")")) {
             Expr::Call { callee, args } => {
-                assert!(matches!(callee.as_ref(), Expr::Name(n) if n == "write_csv"));
-                match args.as_slice() {
-                    [Arg::Pos(a), Arg::Pos(b)] => {
-                        assert!(matches!(a, Expr::Name(n) if n == "t"));
-                        assert!(matches!(b, Expr::Str(s) if s == "out.csv"));
-                    }
-                    other => panic!("expected 2 positional args, got {other:?}"),
-                }
+                assert_eq!(alias_of(callee), "write_csv");
+                assert!(matches!(args.as_slice(), [Arg::Pos(Expr::Name(n)), Arg::Pos(Expr::Str(_))] if n == "t"));
             }
             other => panic!("expected Expr::Call, got {other:?}"),
         }
     }
 
     #[test]
-    fn timer_dot_methods_rewrite_to_tic_and_toc() {
-        let starts = ok("timer.start()");
-        match &starts.real()[0] {
-            Stmt::Expr(Expr::Call { callee, .. }) => {
-                assert!(matches!(callee.as_ref(), Expr::Name(n) if n == "tic"))
-            }
+    fn timer_dot_methods_alias_tic_and_toc() {
+        match &ok("timer.start()").real()[0] {
+            Stmt::Expr(Expr::Call { callee, .. }) => assert_eq!(alias_of(callee), "tic"),
             other => panic!("expected Expr::Call, got {other:?}"),
         }
-        for (src, expect) in [("x = timer.elapsed()", "toc"), ("x = timer.stop()", "toc")] {
-            let p = ok(src);
-            match rhs_of(&p) {
-                Expr::Call { callee, .. } => {
-                    assert!(matches!(callee.as_ref(), Expr::Name(n) if n == expect))
-                }
+        for src in ["x = timer.elapsed()", "x = timer.stop()"] {
+            match rhs_of(&ok(src)) {
+                Expr::Call { callee, .. } => assert_eq!(alias_of(callee), "toc"),
                 other => panic!("expected Expr::Call for {src:?}, got {other:?}"),
             }
         }
@@ -5568,7 +5580,7 @@ mod tests {
     #[test]
     fn signals_dot_methods_rewrite_to_the_bare_builtin_calls() {
         // Unlike `table.load`/`timer.start`, every `signals.*` alias maps
-        // to a builtin of the EXACT same name — the point is disambiguation
+        // to a builtin of the EXACT same name -- the point is disambiguation
         // ("this is definitely the square-wave generator, not x*x"), not a
         // nicer spelling. So each rewrite must produce `Call{callee:
         // Name(same_name), args}`, byte-identical in shape to calling the
@@ -5582,12 +5594,7 @@ mod tests {
         ] {
             let p = ok(&src);
             match p.real().last().unwrap() {
-                Stmt::Expr(Expr::Call { callee, .. }) => {
-                    assert!(
-                        matches!(callee.as_ref(), Expr::Name(n) if n == name),
-                        "signals.{name}(...) should rewrite to a Call to Name({name:?})"
-                    );
-                }
+                Stmt::Expr(Expr::Call { callee, .. }) => assert_eq!(alias_of(callee), name),
                 other => panic!("expected Expr::Call, got {other:?}"),
             }
         }
