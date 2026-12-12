@@ -82,7 +82,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
     n = <span class="f">length</span>(samples)
     body = [<span class="n">170</span>, <span class="f">pack</span>([n], <span class="s">"u16"</span>), <span class="f">pack</span>(samples, <span class="s">"{n}i16"</span>)]
     <span class="k">return</span> [body, <span class="f">pack</span>([<span class="f">crc_value</span>(body, <span class="s">"crc16-ccitt"</span>)], <span class="s">"u16"</span>)]
@@ -116,7 +116,11 @@ st = <span class="f">frame_stats</span>(rx)
 <span class="f">print</span>(<span class="s">"newest 4 samples: {read(latest)}, overwritten: {ring_overflow(latest)}"</span>)
 <span class="f">print</span>(<span class="f">read_frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>, <span class="a">timeout</span>=<span class="n">0.05</span>))
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>frame: [1, 2, 3, 4]
+frame: [-5, 6]
+good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
+newest 4 samples: [3, 4, -5, 6], overwritten: 2
+none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>fifo(capacity)</code> (§ data structures pass, 2026-09-01, <code>Value::Fifo</code> is a guarded arm further up this match (see its own comment there, next to <code>queue()</code>'s own unconditional <code>"push"</code>); every other fifo name has no competing meaning anywhere else, so this arm is unconditional.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -131,7 +135,7 @@ st = <span class="f">frame_stats</span>(rx)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.38 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

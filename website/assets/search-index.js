@@ -2234,6 +2234,7 @@ window.QU_SEARCH=[
 ["fn","fn/where.html","where","One argument mask (a Vec / Mat of booleans, typically produced by a comparison like x \u003c 0) returns a Vec of…"],
 ["fn","fn/wigner_ville.html","wigner_ville","x is a length-N real vector or Signal; fs (optional number, Hz, default 1, i.e."],
 ["fn","fn/window.html","window","name: string, one of \"hann\" (or \"hanning\"), \"hamming\", \"blackman\", \"kaiser\" (needs beta=), \"rect\" (or…"],
+["fn","fn/windows.html","windows","The overlapping frames of a signal as a list, so for frame in windows(x, 1024, hop = 256) visits each one."],
 ["fn","fn/word_wrap.html","word_wrap","No chapter describes this one yet."],
 ["fn","fn/worker_done.html","worker_done","Non-blocking check of whether worker w (a Worker handle from spawn) has finished."],
 ["fn","fn/wrap.html","wrap","x: a number, vector, matrix or Signal; lo / hi (optional numbers, default -pi / pi): the half-open interval…"],

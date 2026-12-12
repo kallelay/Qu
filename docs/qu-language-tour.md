@@ -533,14 +533,7 @@ numeric `+` and errors with `expected a number, found record`.) The
 > ```
 > The default expression is re-evaluated fresh on every call (not
 > computed once at definition time) and may reference an earlier
-> parameter (`function f(x, y = x * 2)` works). **A real behavior change
-> discovered along the way**: named-argument calling on a user-defined
-> function is NOT supported — `scaled(99, cutoff=500)` is a clear error
-> (`` `scaled` is a user-defined function -- named arguments... are not
-> supported when calling one``), verified live. Only builtins accept
-> `name=value` calling syntax; pass every argument to a user function
-> positionally. There is no separate `optional`/`is_present()` mechanism
-> — a parameter is either required or has a `= value` default.
+> parameter (`function f(x, y = x * 2)` works). Parameters can also be given by name, in any order (`scaled(99, cutoff=500)`); a name the function does not have is a clear error. See the spec, section 44.5.
 
 > **MISMATCH — `nargin`/`nargout`/varargs.** The spec's §44.5 claims
 > `nargin`, `nargout`, `...args` (varargin), and `args...` (spread). Real

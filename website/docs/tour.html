@@ -502,14 +502,7 @@ numeric `+` and errors with `expected a number, found record`.) The
 &gt; ```
 &gt; The default expression is re-evaluated fresh on every call (not
 &gt; computed once at definition time) and may reference an earlier
-&gt; parameter (`function f(x, y = x * 2)` works). **A real behavior change
-&gt; discovered along the way**: named-argument calling on a user-defined
-&gt; function is NOT supported — `scaled(99, cutoff=500)` is a clear error
-&gt; (`` `scaled` is a user-defined function -- named arguments... are not
-&gt; supported when calling one``), verified live. Only builtins accept
-&gt; `name=value` calling syntax; pass every argument to a user function
-&gt; positionally. There is no separate `optional`/`is_present()` mechanism
-&gt; — a parameter is either required or has a `= value` default.
+&gt; parameter (`function f(x, y = x * 2)` works). Parameters can also be given by name, in any order (`scaled(99, cutoff=500)`); a name the function does not have is a clear error. See the spec, section 44.5.
 
 &gt; **MISMATCH — `nargin`/`nargout`/varargs.** The spec's §44.5 claims
 &gt; `nargin`, `nargout`, `...args` (varargin), and `args...` (spread). Real
@@ -1934,7 +1927,7 @@ ticks, so it has no actual precision difference from plain `timer()` today).
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.38 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

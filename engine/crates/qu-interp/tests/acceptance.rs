@@ -5690,40 +5690,54 @@ fn recursive_function_with_a_default_parameter_accumulator() {
 }
 
 #[test]
-fn named_argument_to_a_user_defined_function_with_a_default_is_a_clear_error_not_a_silent_wrong_value() {
-    // Real footgun this guards against: Qu's named-argument calling
-    // convention (`f(x, kw=val)`) only ever feeds BUILTINS (confirmed by
-    // reading every call site of `style` in qu-interp) — it was already
-    // nonfunctional for user-defined functions before default parameters
-    // existed, but harmlessly so, because a missing positional argument
-    // was always a loud arity error. Once a parameter can be OMITTED,
-    // the same call would otherwise silently use the DEFAULT and discard
-    // the caller's named override with no error at all. This must stay a
-    // clear error, not a silent wrong answer.
+fn named_argument_to_a_user_defined_function_with_a_default_overrides_it_and_a_wrong_name_errors() {
+    // The footgun this used to guard against: once a parameter can be
+    // omitted, a named argument that never reached the function would
+    // silently run with the DEFAULT. Calls by name now bind to the
+    // parameter of that name, and a name that matches nothing is refused,
+    // so neither silent outcome is possible.
+    let mut it = Interp::new();
+    it.run(
+        "function butter(x, order = 4)\n\
+         \x20   return order\n\
+         end function\n\
+         a = butter(1, order=10)\n\
+         b = butter(1)\n",
+    )
+    .unwrap();
+    assert_eq!(num(&it, "a"), 10.0);
+    assert_eq!(num(&it, "b"), 4.0);
     let mut it = Interp::new();
     let err = it
         .run(
             "function butter(x, order = 4)\n\
              \x20   return order\n\
              end function\n\
-             butter(1, order=10)",
+             butter(1, ordr=10)",
         )
         .unwrap_err();
-    assert!(err.msg.contains("order"), "got: {}", err.msg);
-    assert!(err.msg.contains("named argument"), "got: {}", err.msg);
+    assert!(err.msg.contains("ordr") && err.msg.contains("did you mean `order`"), "got: {}", err.msg);
 }
 
 #[test]
-fn named_argument_to_a_zero_default_user_function_still_errors_clearly() {
-    // Same guard applies uniformly whether or not the function has any
-    // defaults at all -- this call already failed before (an arity
-    // mismatch, since `b=3` never reached `argv`); it must still fail,
-    // just with a clearer diagnosis of WHY.
+fn named_argument_to_a_zero_default_user_function_binds_by_name_and_refuses_unknown_names() {
+    // A function with no defaults at all takes its arguments by name too;
+    // a name it does not have, and a parameter left out, are both loud.
+    let mut it = Interp::new();
+    it.run("function add(a, b)\n return a + b\nend function\nr = add(2, b=3)\ns = add(b=3, a=10)")
+        .unwrap();
+    assert_eq!(num(&it, "r"), 5.0);
+    assert_eq!(num(&it, "s"), 13.0);
     let mut it = Interp::new();
     let err = it
-        .run("function add(a, b)\n return a + b\nend function\nadd(2, b=3)")
+        .run("function add(a, b)\n return a + b\nend function\nadd(2, cc=3)")
         .unwrap_err();
-    assert!(err.msg.contains("named argument"), "got: {}", err.msg);
+    assert!(err.msg.contains("no parameter named `cc`"), "got: {}", err.msg);
+    let mut it = Interp::new();
+    let err = it
+        .run("function add(a, b)\n return a + b\nend function\nadd(b=3)")
+        .unwrap_err();
+    assert!(err.msg.contains("missing required argument `a`"), "got: {}", err.msg);
 }
 
 // ------------------------------------------ § data structures pass, 2026-09-01

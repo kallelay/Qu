@@ -3931,14 +3931,20 @@ fresh on every call (not computed once at definition time), and may refer
 to an earlier parameter (`function f(x, y = x * 2)` works). Composes with
 multiple dispatch — arity checking becomes a `[required, total]` range.
 
-**Named arguments on a user-defined function are NOT supported** — only
-builtins accept `name=value` calling syntax. `butter(sig, 2, cutoff = 500
-Hz)` is a clear runtime error (`` `butter` is a user-defined function --
-named arguments... are not supported when calling one``), not the
-positional-plus-named mix this once implied; pass every argument to a
-user function positionally. There is no separate `optional`
-keyword or `is_present()` — a parameter is either required or has a
-`= value` default, nothing in between.
+A parameter may be given by name as well as by position, in any order, and
+a parameter you leave out keeps its default: `butter(sig, order = 2)`,
+`butter(cutoff = 500 Hz, x = sig)`. A name the function does not have is an
+error that lists its parameters (`no parameter named `oder` -- did you mean
+`order`?`), as is a parameter given both ways, and a required one left out.
+A parameter skipped in the middle takes its default only when that default
+is a plain constant (a number, string or `true`/`false`); one computed from
+other parameters, like `y = x * 2`, needs the parameter before it given
+too. A name with several definitions (overloads) cannot be called by name,
+since the names cannot choose between them. `seed=`, `axis=` and `dim=`
+still mean what they mean to builtins unless the function has a parameter
+of that name, in which case it receives the value. There is no separate
+`optional` keyword or `is_present()` -- a parameter is either required or
+has a `= value` default, nothing in between.
 
 **Argument introspection — not supported.** `nargin`/`nargout`,
 `varargin`/`varargout`, and `...args` spread/rest parameters do not exist.

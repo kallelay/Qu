@@ -408,7 +408,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.005 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -593,7 +593,7 @@ line = <span class="f">read_line</span>(conn)                              <span
 </code></pre>
 </div>
 <p>For a binary protocol instead of line-oriented text, <code>.read_bytes(n)</code> is the one to reach for: it collects raw bytes rather than splitting on newlines, which matters when a device sends fixed-size frames or non-text payloads. <code>.available()</code> is the non-blocking companion check — how much has already arrived in the OS's input buffer right now, useful for deciding whether a read is even worth attempting before committing to <code>timeout_ms</code>'s wait. The example below checks availability, then attempts to read up to 4 bytes (an honest short read if <code>timeout_ms</code> elapses first), and prints both numbers so the non-blocking check and the actual read result are both visible — this one already guards the no-hardware case explicitly:</p>
-<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
     n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
@@ -604,7 +604,7 @@ line = <span class="f">read_line</span>(conn)                              <span
     <span class="f">print</span>(<span class="s">"no serial hardware attached"</span>)
 <span class="k">end</span> <span class="k">if</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>available=0, got 0 byte(s)</pre></div></div>
 <p><strong>A genuine real-time capture-and-process demo</strong> — <code>catalog/qu_serial_realtime.qu</code> — opens a serial port, reads incoming lines in a bounded loop as they arrive, converts each to a number, and prints a running moving average/min/max after every reading, catching an open failure (no matching device attached) as a clean, expected error rather than a crash. See that script's own header comment for why a live-updating <strong>plot</strong> specifically is out of scope for a <code>qu run</code> script today (Qu's plotting model builds one static figure exported at the end of a run, with no live GUI window to push points into mid-script) and a real-time <strong>console</strong> loop is the honest, actually-achievable version of "process data as it arrives."</p>
 <h2 id="s398">Serial cookbook</h2>
 <p>Every example here runs on virtual ports (<code>serial_pair</code>, <code>serial_mock</code>), and its output below is what Qu printed. Nothing was run against a real OS port, because the machine had none: the <code>serial_open</code> behaviour is described from its documentation, not measured. A real instrument adds latency and noise a virtual wire does not have. (<em>Added in v0.4.33.</em>)</p>
@@ -834,7 +834,7 @@ TUC,EIS-Mini,0001,1.0
 </code></pre>
 <h3>Framed acquisition with <code>read_frame</code></h3>
 <p>The frame reader above (about 35 lines) is one call since v0.4.37. Same frame, with a <code>crc16-ccitt</code> check; <code>crc_value</code> builds the frames to send. Line noise, a stray sync byte and a frame damaged by a bit error are skipped, the good frames behind them are found, and <code>frame_stats</code> says what happened. A <code>ring</code> keeps the newest samples and counts what fell off the end. The file is <code>example_codes/serial/framed_acquisition.qu</code>.</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
     n = <span class="f">length</span>(samples)
     body = [<span class="n">170</span>, <span class="f">pack</span>([n], <span class="s">"u16"</span>), <span class="f">pack</span>(samples, <span class="s">"{n}i16"</span>)]
     <span class="k">return</span> [body, <span class="f">pack</span>([<span class="f">crc_value</span>(body, <span class="s">"crc16-ccitt"</span>)], <span class="s">"u16"</span>)]
@@ -868,7 +868,11 @@ st = <span class="f">frame_stats</span>(rx)
 <span class="f">print</span>(<span class="s">"newest 4 samples: {read(latest)}, overwritten: {ring_overflow(latest)}"</span>)
 <span class="f">print</span>(<span class="f">read_frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>, <span class="a">timeout</span>=<span class="n">0.05</span>))
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>frame: [1, 2, 3, 4]
+frame: [-5, 6]
+good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
+newest 4 samples: [3, 4, -5, 6], overwritten: 2
+none</pre></div></div>
 <pre><code>frame: [1, 2, 3, 4]
 frame: [-5, 6]
 good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
@@ -935,7 +939,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.38 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.39 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

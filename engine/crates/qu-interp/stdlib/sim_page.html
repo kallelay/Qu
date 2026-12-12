@@ -25,10 +25,14 @@ __CSS__
 <option value='2'>2x</option>
 </select>
 </label>
+<label><input type='checkbox' id='trailOn' checked> Trail</label>
+<label><input type='checkbox' id='reduceOn'> Reduce motion</label>
 </div>
 <div class='bar' id='recbar'>
 <select id='runsel' aria-label='Which recorded run'></select>
 <button id='restart' type='button'>Restart</button>
+<button id='stepBack' type='button' aria-label='Back one sample' title='Back one sample ( , )'>&#8249;</button>
+<button id='stepFwd' type='button' aria-label='Forward one sample' title='Forward one sample ( . )'>&#8250;</button>
 <input id='scrub' type='range' min='0' max='1000' value='0' step='1' aria-label='Time'>
 <output id='clock' for='scrub'>0.00 s</output>
 </div>

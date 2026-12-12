@@ -41,6 +41,7 @@ mod nn_bridge;
 mod nn_data;
 mod nn_rl;
 mod explain;
+mod windowing;
 mod mlviz;
 mod optim;
 mod tune;
@@ -6438,6 +6439,17 @@ fn argv_all_num(args: &[Value]) -> bool {
     args.iter().all(|a| matches!(a, Value::Num(_)))
 }
 
+/// A default value that means the same wherever it is evaluated: a number,
+/// a string, `true`/`false`, possibly negated. Anything else may read the
+/// other parameters of its function.
+fn constant_default(ex: &Expr) -> bool {
+    match ex {
+        Expr::Int(_) | Expr::Float(_) | Expr::Imag(_) | Expr::Str(_) | Expr::RawStr(_) | Expr::Bool(_) => true,
+        Expr::Unary { op, rhs } => (op == "-" || op == "+") && constant_default(rhs),
+        _ => false,
+    }
+}
+
 fn reject_named_args_for_user_fn(name: &str, style: &[(String, Value)]) -> R<()> {
     if let Some((k, _)) = style.first() {
         return e(format!(
@@ -11203,7 +11215,7 @@ impl Interp {
             if let Value::Record(fields) = &recv {
                 if let Some((_, Value::Func(fv))) = fields.iter().find(|(k, _)| k == name) {
                     let fv = Arc::clone(fv);
-                    return self.call_func_value(&fv, argv);
+                    return self.call_func_value_kw(&fv, argv, seed, axis, style);
                 }
             }
             argv.insert(0, recv);
@@ -11221,8 +11233,8 @@ impl Interp {
                 _ => None,
             };
             if let Some(fv) = held {
-                let (argv, ..) = self.eval_call_args(args)?;
-                return self.call_func_value(&fv, argv);
+                let (argv, seed, axis, style) = self.eval_call_args(args)?;
+                return self.call_func_value_kw(&fv, argv, seed, axis, style);
             }
             // `save(path, x)` needs the NAME `x`, not its value.
             if f == "save" && !self.has_user_fn(f) {
@@ -11237,8 +11249,8 @@ impl Interp {
         // one: `(fs[1])(3)`, `make_adder(3)(4)`.
         let v = self.eval(callee)?;
         if let Value::Func(fv) = v {
-            let (argv, ..) = self.eval_call_args(args)?;
-            return self.call_func_value(&fv, argv);
+            let (argv, seed, axis, style) = self.eval_call_args(args)?;
+            return self.call_func_value_kw(&fv, argv, seed, axis, style);
         }
         e(format!(
             "a {} is not callable -- only functions and methods are",
@@ -12615,6 +12627,18 @@ impl Interp {
     /// `index_len_stack`'s own doc comment for why this is a stack.
     fn resolve_sel(&mut self, idx: &Idx, len: usize) -> R<Sel> {
         let ev = self.eval_idx(idx, len)?;
+        // Only a sampled signal or spectrum knows what a unit in an index
+        // means (an instant or a frequency). Everywhere else the unit used
+        // to be dropped and the bare number taken as a position, so
+        // `x[50Hz]` quietly read element 50.
+        let bad = |v: &Value| matches!(v, Value::Unit(..) | Value::Quantity(..));
+        let has_unit = match &ev {
+            EvaluatedIdx::Expr(v) => bad(v),
+            EvaluatedIdx::Slice { lo, hi, step } => [lo, hi, step].iter().any(|o| o.as_ref().map_or(false, |v| bad(v))),
+        };
+        if has_unit {
+            return e("a unit in an index only means something for a sampled signal or spectrum (an instant or a frequency); here the index is a position -- drop the unit, or make the data a signal with `signal(x, fs)`");
+        }
         sel_from_values(ev, len)
     }
 
@@ -17905,6 +17929,34 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     /// frame FIRST so a real argument of the same name shadows it. That
     /// order is the whole contract: a capture is what the surrounding code
     /// had, and a parameter is what this call was given.
+    /// A call through a function VALUE (`g = f; g(1, b = 2)`, a lambda, a
+    /// record field) with the call's named arguments. These used to be
+    /// dropped on the floor, which with a default turns `g(1, b = 2)` into
+    /// a quiet `b = <default>`.
+    fn call_func_value_kw(
+        &mut self,
+        f: &FuncValue,
+        argv: Vec<Value>,
+        seed: Option<u64>,
+        axis: Option<usize>,
+        style: Vec<(String, Value)>,
+    ) -> R<Value> {
+        if style.is_empty() && seed.is_none() && axis.is_none() {
+            return self.call_func_value(f, argv);
+        }
+        // A registered lambda carries its parameters in the lambda table.
+        if let Some(name) = &f.name {
+            if let Some(lam) = self.lambdas.get(name).cloned() {
+                let (argv, ..) = self.bind_named_params(name, &lam.params, argv, seed, axis, style)?;
+                return self.run_lambda(&lam, argv);
+            }
+            return self.call_named(name, argv, seed, axis, style);
+        }
+        let label = f.describe();
+        let (argv, ..) = self.bind_named_params(&label, &f.params, argv, seed, axis, style)?;
+        self.call_func_value(f, argv)
+    }
+
     pub(crate) fn call_func_value(&mut self, f: &FuncValue, argv: Vec<Value>) -> R<Value> {
         match (&f.name, &f.body) {
             // A written-out function, or a lambda that has been registered
@@ -18259,6 +18311,130 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         }
     }
 
+    /// Named arguments for a function the user defined (`f(1, b = 5)`).
+    ///
+    /// A call's `name = value` arguments reach `call_named` already split
+    /// from the positional ones, and only builtins ever read them. For a
+    /// user-defined function this puts each one into the parameter of that
+    /// name, so `f(b = 5, a = 1)` and `f(1, b = 5)` both work, and anything
+    /// that cannot be matched is an error naming the parameters, never a
+    /// value that is quietly dropped (the reason a call used to refuse
+    /// them: with defaults, a dropped `order = 10` would have run as
+    /// `order = 4`).
+    ///
+    /// `seed=`, `axis=` and `dim=` are taken out of a call before it gets
+    /// here (they mean something to builtins); when the function has a
+    /// parameter of that name it gets the value back.
+    ///
+    /// Returns the call unchanged for builtins, for calls with no named
+    /// arguments, and for lambdas (their refusal is unchanged). A name with
+    /// several overloads cannot be dispatched from names, so that is an
+    /// error rather than a guess. A parameter skipped in the middle takes
+    /// its default only when the default is a plain constant; otherwise the
+    /// error asks for the parameter before it.
+    fn bind_named_user_args(
+        &mut self,
+        f: &str,
+        args: Vec<Value>,
+        seed: Option<u64>,
+        axis: Option<usize>,
+        style: Vec<(String, Value)>,
+    ) -> R<(Vec<Value>, Option<u64>, Option<usize>, Vec<(String, Value)>)> {
+        if style.is_empty() && seed.is_none() && axis.is_none() {
+            return Ok((args, seed, axis, style));
+        }
+        let entries = match self.methods.get(f) {
+            Some(en) if !en.is_empty() => en,
+            _ => return Ok((args, seed, axis, style)),
+        };
+        if entries.len() > 1 {
+            if style.is_empty() {
+                return Ok((args, seed, axis, style));
+            }
+            return e(format!(
+                "`{f}` has {} definitions, and named arguments cannot choose between them -- pass the arguments positionally",
+                entries.len()
+            ));
+        }
+        let params = Arc::clone(&entries[0].params);
+        self.bind_named_params(f, &params, args, seed, axis, style)
+    }
+
+    /// The matching itself, shared by named functions and lambdas: `params`
+    /// are the callee's parameters, `args` the positional values, and the
+    /// rest the named ones (with `seed`/`axis` handed back to a parameter
+    /// of that name when there is one).
+    fn bind_named_params(
+        &mut self,
+        f: &str,
+        params: &[Param],
+        args: Vec<Value>,
+        seed: Option<u64>,
+        axis: Option<usize>,
+        style: Vec<(String, Value)>,
+    ) -> R<(Vec<Value>, Option<u64>, Option<usize>, Vec<(String, Value)>)> {
+        let has = |n: &str| params.iter().any(|p| p.name == n);
+        let (mut seed, mut axis) = (seed, axis);
+        let mut named = style;
+        if seed.is_some() && has("seed") {
+            named.push(("seed".to_string(), Value::Num(seed.take().unwrap() as f64)));
+        }
+        if axis.is_some() && (has("axis") || has("dim")) {
+            let name = if has("axis") { "axis" } else { "dim" };
+            named.push((name.to_string(), Value::Num(axis.take().unwrap() as f64)));
+        }
+        if named.is_empty() {
+            return Ok((args, seed, axis, named));
+        }
+        let accepted = || params.iter().map(|p| format!("`{}`", p.name)).collect::<Vec<_>>().join(", ");
+        let mut slots: Vec<Option<Value>> = vec![None; params.len()];
+        let given = args.len();
+        for (k, v) in named {
+            let Some(i) = params.iter().position(|p| p.name == k) else {
+                // A one- or two-letter name is within reach of every other one.
+                let hint = if k.chars().count() < 3 {
+                    None
+                } else {
+                    nearest_name(&k, params.iter().map(|p| p.name.as_str()))
+                }
+                .map(|n| format!(" -- did you mean `{n}`?"))
+                .unwrap_or_default();
+                return e(format!("{f}: no parameter named `{k}`{hint} (its parameters are {})", accepted()));
+            };
+            if i < given {
+                return e(format!("{f}: `{k}` is given twice -- positionally as argument {} and by name", i + 1));
+            }
+            if slots[i].is_some() {
+                return e(format!("{f}: `{k}` is given twice by name"));
+            }
+            slots[i] = Some(v);
+        }
+        let mut argv = args;
+        let last = slots.iter().rposition(|x| x.is_some()).unwrap_or(0);
+        for i in given..=last {
+            match slots[i].take() {
+                Some(v) => argv.push(v),
+                None => match &params[i].default {
+                    Some(d) if constant_default(d) => {
+                        let v = self.eval(d)?;
+                        argv.push(v);
+                    }
+                    Some(_) => {
+                        return e(format!(
+                            "{f}: `{}` is skipped, but its default is computed from other parameters -- give `{}` too",
+                            params[i].name, params[i].name
+                        ))
+                    }
+                    None => return e(format!("{f}: missing required argument `{}`", params[i].name)),
+                },
+            }
+        }
+        if let Some(p) = params.iter().skip(argv.len()).find(|p| p.default.is_none()) {
+            return e(format!("{f}: missing required argument `{}`", p.name));
+        }
+        Ok((argv, seed, axis, Vec::new()))
+    }
+
     fn call_named(
         &mut self,
         f: &str,
@@ -18268,6 +18444,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         style: Vec<(String, Value)>,
     ) -> R<Value> {
         reject_unknown_kwargs(f, &style)?;
+        let (args, seed, axis, style) = self.bind_named_user_args(f, args, seed, axis, style)?;
         // user functions win over builtins (but not over the seeded RNG names).
         // `resolve_method` does one `methods.get(f)` hash (§ multiple
         // dispatch phase 1, 2026-08-27 — see `apply_seeded`'s matching
@@ -19459,6 +19636,39 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // node identity `grad` needs.
             "grad" => {
                 let loss = arg0(&args)?.clone();
+                // `grad(f)` returns the gradient function; `grad(f, x)` is
+                // the gradient of the scalar function `f` at `x`. A tracked
+                // loss (the training-loop form) goes on to the code below.
+                if let Value::Func(_) = &loss {
+                    let given = arg_all(&args).len();
+                    if given == 1 && style_entry(&style, "wrt").is_none() {
+                        return Ok(Value::Func(Arc::new(FuncValue {
+                            name: None,
+                            params: vec![Param { name: "x".to_string(), suffix: None, ty: None, default: None }],
+                            body: Some(FnBody::Expr(Box::new(Expr::Call {
+                                callee: Box::new(Expr::Name("grad".to_string())),
+                                args: vec![Arg::Pos(Expr::Name("__grad_of".to_string())), Arg::Pos(Expr::Name("x".to_string()))],
+                            }))),
+                            captured: vec![("__grad_of".to_string(), loss)],
+                        })));
+                    }
+                    let x = match style_entry(&style, "wrt") {
+                        Some((_, w)) => w.clone(),
+                        None => arg_get(&args, 1).cloned().ok_or_else(|| EvalError { msg: "grad(f, x) needs the point to evaluate at".into() })?,
+                    };
+                    if given > 2 {
+                        return e("grad(f, x) takes one point; for several inputs pass them as one vector, or use jacobian");
+                    }
+                    let x = untensor(x).0;
+                    let (out, xt) = self.trace_call(&loss, x, "grad")?;
+                    let out_val = untensor(out.clone()).0;
+                    let m = optimizer_param_flat(&out_val)?.len();
+                    if m != 1 {
+                        return e(format!("grad(f, x): f returned {m} values, but a gradient needs a single number -- use jacobian(f, x) for a vector-valued f"));
+                    }
+                    let seed = flat_to_value(&out_val, &[1.0])?;
+                    return self.eval_grad_seeded(out, xt, seed);
+                }
                 if let Some((_, wrt)) = style_entry(&style, "wrt") {
                     return self.eval_grad(loss, wrt.clone());
                 }
@@ -21188,6 +21398,7 @@ self.eval_grad(loss, wrt)
             n if nn_rl::NAMES.contains(&n) => nn_rl::builtin(self, n, arg_all(&args), &style, seed),
             n if optim::NAMES.contains(&n) => optim::builtin(self, n, arg_all(&args), &style),
             n if explain::NAMES.contains(&n) => explain::builtin(self, n, arg_all(&args), &style, seed),
+            n if windowing::NAMES.contains(&n) => windowing::builtin(self, n, arg_all(&args), &style),
             n if mlviz::NAMES.contains(&n) => mlviz::builtin(self, n, arg_all(&args), &style),
             n if tune::NAMES.contains(&n) => tune::builtin(self, n, arg_all(&args), &style, seed),
             "dropout_layer" => {
@@ -48940,7 +49151,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "wait_any", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
-    "where", "wigner_ville", "window", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
+    "where", "wigner_ville", "window", "windows", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
     "write_bin", "write_bit", "write_byte", "write_char", "write_csv", "write_data", "write_double",
     "write_float", "write_int", "write_int16", "write_int32", "write_int64", "write_int8", "write_line",
     "write_npy", "write_npz", "write_report", "write_text", "write_uint16", "write_uint32",
@@ -94216,6 +94427,139 @@ end tune");
         assert!(err.msg.contains("even head size"), "got: {}", err.msg);
         let err = run_err(&format!("{base}sequential((embedding_layer(4, 8), qwen_layer(heads = 2, rope_base = 1)), input = 6)"));
         assert!(err.msg.contains("rope_base"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn user_functions_take_arguments_by_name_and_refuse_the_ones_they_cannot_place() {
+        let it = run(
+            "function f(a, b = 2, c = 3)
+ return a + 10 * b + 100 * c
+ end function
+ g = (a, b = 5) := a - b
+ function h(x, seed = 0, axis = 0)
+ return x + seed + 10 * axis
+ end function
+ p1 = f(1)
+ p2 = f(1, b = 5)
+ p3 = f(c = 4, a = 1)
+ p4 = f(1, c = 5)
+ p5 = g(10, b = 4)
+ p6 = g(b = 1, a = 10)
+ d = f
+ p7 = d(2, c = 1)
+ p8 = h(1, seed = 7, axis = 2)
+ p9 = 5.f(c = 1)
+ ",
+        );
+        let num = |n: &str| it.get(n).and_then(|v| v.as_num().ok()).unwrap();
+        assert_eq!(num("p1"), 321.0);
+        assert_eq!(num("p2"), 351.0);
+        assert_eq!(num("p3"), 1.0 + 20.0 + 400.0);
+        assert_eq!(num("p4"), 1.0 + 20.0 + 500.0);
+        assert_eq!(num("p5"), 6.0);
+        assert_eq!(num("p6"), 9.0);
+        assert_eq!(num("p7"), 2.0 + 20.0 + 100.0);
+        assert_eq!(num("p8"), 28.0);
+        assert_eq!(num("p9"), 5.0 + 20.0 + 100.0);
+        let base = "function f(a, order = 4)
+ return a
+ end function
+ g = (a, b = 5) := a - b
+ function w(a, b = a * 2, c = 3)
+ return a
+ end function
+ function two(x: num, k = 1)
+ return 1
+ end function
+ function two(x: str, k = 1)
+ return 2
+ end function
+ ";
+        let err = run_err(&format!("{base}f(1, oder = 3)"));
+        assert!(err.msg.contains("no parameter named `oder`") && err.msg.contains("did you mean `order`"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}f(1, a = 3)"));
+        assert!(err.msg.contains("given twice"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}f(order = 3)"));
+        assert!(err.msg.contains("missing required argument `a`"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}g(1, c = 2)"));
+        assert!(err.msg.contains("no parameter named `c`"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}w(1, c = 5)"));
+        assert!(err.msg.contains("computed from other parameters"), "got: {}", err.msg);
+        let err = run_err(&format!("{base}two(\"a\", k = 3)"));
+        assert!(err.msg.contains("cannot choose between"), "got: {}", err.msg);
+        // a named argument given to a function value must not be dropped
+        let err = run_err(&format!("{base}d = g\n d(1, zz = 3)"));
+        assert!(err.msg.contains("no parameter named `zz`"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn windows_tiles_a_signal_and_says_what_happens_to_the_tail() {
+        let it = run(
+            "x = [1, 2, 3, 4, 5, 6, 7, 8]
+ a = windows(x, 3, hop = 2)
+ na = length(a)
+ a2 = a[2]
+ b = windows(x, 3)
+ nb = length(b)
+ p = windows([1, 2, 3, 4, 5], 3, tail = \"pad\", pad = -1)
+ p1 = p[1]
+ k = windows([1, 2, 3, 4, 5], 3, tail = \"keep\")
+ k1 = k[1]
+ r = windows([1, 2, 3, 4, 5, 6], 2, hop = 2, starts = true)
+ st = r.starts
+ total = 0
+ for frame in windows(x, 4, hop = 4)
+ total = total + sum(frame)
+ end for
+ ",
+        );
+        let nums = |n: &str| match it.get(n) {
+            Some(Value::Vec(v)) => v.to_vec(),
+            other => panic!("{n}: {other:?}"),
+        };
+        assert_eq!(it.get("na").and_then(|v| v.as_num().ok()), Some(3.0)); // starts 0, 2, 4 (7 samples reached; index 7 left out)
+        assert_eq!(nums("a2"), vec![5.0, 6.0, 7.0]);
+        assert_eq!(it.get("nb").and_then(|v| v.as_num().ok()), Some(2.0));
+        assert_eq!(nums("p1"), vec![4.0, 5.0, -1.0]);
+        assert_eq!(nums("k1"), vec![4.0, 5.0]);
+        assert_eq!(nums("st"), vec![0.0, 2.0, 4.0]);
+        assert_eq!(it.get("total").and_then(|v| v.as_num().ok()), Some(36.0));
+        let err = run_err("windows([1, 2, 3, 4, 5], 3, tail = \"error\")");
+        assert!(err.msg.contains("left after the last whole frame"), "got: {}", err.msg);
+        let err = run_err("windows([1, 2], 3)");
+        assert!(err.msg.contains("longer than the signal"), "got: {}", err.msg);
+        let err = run_err("windows([1, 2, 3], 2, hop = 0)");
+        assert!(err.msg.contains("whole number of samples"), "got: {}", err.msg);
+        let err = run_err("windows([1, 2, 3], 2, hopp = 1)");
+        assert!(err.msg.contains("hopp"), "got: {}", err.msg);
+        let err = run_err("windows([1, 2, 3], 2, tail = \"bogus\")");
+        assert!(err.msg.contains("not one of"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn a_unit_in_a_plain_index_is_refused_but_a_signal_still_takes_it() {
+        for src in ["x = [1, 2, 3]\n y = x[2Hz]", "x = [1, 2, 3, 4]\n y = x[1:2s]"] {
+            let err = run_err(src);
+            assert!(err.msg.contains("unit in an index"), "got: {}", err.msg);
+        }
+        let it = run("s = signal([1, 2, 3, 4, 5, 6, 7, 8], 4)\n v = s[0.5s]\n p = [10, 20, 30]\n q = p[1]\n");
+        assert_eq!(it.get("v").and_then(|v| v.as_num().ok()), Some(3.0));
+        assert_eq!(it.get("q").and_then(|v| v.as_num().ok()), Some(20.0));
+    }
+
+    #[test]
+    fn grad_of_a_function_gives_the_gradient_at_a_point_and_as_a_function() {
+        let it = run(
+            "f = (x) := x^2 + 3*x\n a = grad(f, 2)\n g = grad(f)\n b = g(-1.5)\n h = (v) := sum(v .* v)\n c = grad(h)([1, 2, 3])\n",
+        );
+        assert_eq!(it.get("a").and_then(|v| v.as_num().ok()), Some(7.0));
+        assert_eq!(it.get("b").and_then(|v| v.as_num().ok()), Some(0.0));
+        match it.get("c") {
+            Some(Value::Vec(v)) => assert_eq!(v.to_vec(), vec![2.0, 4.0, 6.0]),
+            other => panic!("c: {other:?}"),
+        }
+        let err = run_err("j = (v) := v .* v\n grad(j, [1, 2])");
+        assert!(err.msg.contains("jacobian"), "got: {}", err.msg);
     }
 
     // ---- job queue / worker pool (§47.3, 2026-08-26) ----

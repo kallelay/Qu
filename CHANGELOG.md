@@ -10,6 +10,23 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.39]
+
+### Added
+
+- **Named arguments for functions you define**: `f(1, b = 5)` and `f(b = 5, a = 1)` now work on functions written with `function` or `:=`, on lambdas, and on function values (`g = f; g(1, b = 5)`). A name the function does not have is an error that lists its parameters and suggests the nearest, a parameter given both ways or left out is an error, and a parameter skipped in the middle keeps its default only when that default is a constant. A function with several definitions cannot be called by name. Spec section 44.5. (*Added in v0.4.39*)
+- **`windows(x, size, hop=, tail=)`**: the overlapping frames of a signal as a list to loop over (`for frame in windows(x, 1024, hop = 256)`). The end of the signal is stated, not guessed: `tail` is `"drop"`, `"pad"`, `"keep"` or `"error"`, and a frame longer than the signal is an error. (*Added in v0.4.39*)
+- **`grad(f, x)` and `grad(f)` for plain functions**: the gradient of a scalar function at a point, or the gradient function itself (`g = grad(f)`; `g(2)`). A vector-valued function points you to `jacobian`. The tracked-loss form `grad(loss, wrt=X)` is unchanged. (*Added in v0.4.39*)
+
+### Fixed
+
+- A named argument given to a function stored in a variable (`g = (a, b = 5) := a + b; g(1, b = 2)`) was dropped without any error, so the default (`b = 5`) was used silently. It is now bound by name, or refused. (*Fixed in v0.4.39*)
+- **A unit in a plain index is an error, not a position.** `x[50Hz]` on an ordinary vector used to drop the unit and read element 50 without a word; it now says what is wrong and how to fix it. Signals and spectra still take units (`s[0.5s]`). (*Fixed in v0.4.39*)
+
+### Changed
+
+- **Simulation player** (`sim_export_html`, the cart-pendulum demo and every `sim` page): playback follows the clock in linear simulation time, with no easing of the speed, so pause is immediate and the dynamics are not bent; a long frame advances by the time that elapsed (up to 0.25 s); a hidden tab pauses and resumes re-anchored instead of jumping. New: single-sample step buttons (`,` and `.` keys), a Trail switch, an in-page Reduce motion switch, a shorter and fainter tip trail, faint shading beyond force limits, and marks where a limited signal sits on its limit. (*Changed in v0.4.39*)
+
 ## [0.4.38]
 
 Silent-wrong-answer sweep: input that should error, or keep its unit and time origin, used to return a plausible wrong value.
@@ -27,11 +44,11 @@ Silent-wrong-answer sweep: input that should error, or keep its unit and time or
 
 ### Added
 
-- **`wait_any(sources, timeout=)`** waits for the first of several channels and byte sources (serial ports, TCP connections, streams, processes) and returns `{index, ready, timed_out, value}`; a timeout is a record with `timed_out = true`, never data. (*Added in v0.4.37*)
-- **`read_line(port, timeout=seconds)`** and the other readers take a per-call `timeout=` on a serial port; a line cut short by the deadline is not returned. **`serial_flush(port)`** drops late input and returns how many bytes it dropped. (*Added in v0.4.37*)
-- **Bounded channels**: `channel(cap=n, on_full="block"|"drop_oldest"|"drop_newest"|"error")`, `channel_send(ch, v, timeout=)` and `channel_dropped(ch)`. A plain `channel()` is unchanged. (*Added in v0.4.37*)
-- **`read_frame(src, layout, sync=, count=, crc=, ...)`**, **`frame_stats(src)`** and **`crc_value(bytes, kind)`**: a check-verified frame reader that resynchronises after corruption (kinds `crc8`, `crc16-ccitt`, `crc16-xmodem`, `crc16-modbus`, `crc32`, or your own function), with counts of bad frames and skipped bytes. Example: `example_codes/serial/framed_acquisition.qu`. (*Added in v0.4.37*)
-- **`ring(n, on_full=)`**, **`push_all(r, values)`**, **`read(r, [n])`** and **`ring_overflow(r)`**: a fixed buffer of the newest samples with an overflow counter (a `fifo` with accounting; `fifo` gains `ring_overflow` too). (*Added in v0.4.37*)
+- **`wait_any(sources, timeout=)`** waits for the first of several channels and byte sources (serial ports, TCP connections, streams, processes) and returns `{index, ready, timed_out, value}`; a timeout is a record with `timed_out = true`, never data. (*Added in v0.4.39*)
+- **`read_line(port, timeout=seconds)`** and the other readers take a per-call `timeout=` on a serial port; a line cut short by the deadline is not returned. **`serial_flush(port)`** drops late input and returns how many bytes it dropped. (*Added in v0.4.39*)
+- **Bounded channels**: `channel(cap=n, on_full="block"|"drop_oldest"|"drop_newest"|"error")`, `channel_send(ch, v, timeout=)` and `channel_dropped(ch)`. A plain `channel()` is unchanged. (*Added in v0.4.39*)
+- **`read_frame(src, layout, sync=, count=, crc=, ...)`**, **`frame_stats(src)`** and **`crc_value(bytes, kind)`**: a check-verified frame reader that resynchronises after corruption (kinds `crc8`, `crc16-ccitt`, `crc16-xmodem`, `crc16-modbus`, `crc32`, or your own function), with counts of bad frames and skipped bytes. Example: `example_codes/serial/framed_acquisition.qu`. (*Added in v0.4.39*)
+- **`ring(n, on_full=)`**, **`push_all(r, values)`**, **`read(r, [n])`** and **`ring_overflow(r)`**: a fixed buffer of the newest samples with an overflow counter (a `fifo` with accounting; `fifo` gains `ring_overflow` too). (*Added in v0.4.39*)
 
 ### Changed
 

@@ -350,7 +350,7 @@ savefig("cart_pendulum.svg")
 
 sim_export_html(s, "cart_pendulum.html")
 sim_save(s, "cart_pendulum.qusim")
-print("open cart_pendulum.html in a browser: Space plays and pauses, arrow keys step, F shows measured frame times")
+print("open cart_pendulum.html in a browser: Space plays and pauses, arrow keys step, comma and period step one sample, F shows measured frame times")
 
 #%% Live: this process becomes the simulation server
 # QU_SIM_SERVE=1 qu run catalog/qu_cart_pendulum.qu

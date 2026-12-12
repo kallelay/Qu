@@ -14,6 +14,9 @@
   var elScrub = document.getElementById('scrub'), elClock = document.getElementById('clock');
   var elSpeed = document.getElementById('speed'), elNote = document.getElementById('note');
   var elRun = document.getElementById('runsel'), elLive = document.getElementById('livebar');
+  var elTrail = document.getElementById('trailOn'), elReduce = document.getElementById('reduceOn');
+  var trailOn = true;
+  elReduce.checked = reduce;
 
   // ---- decode: the engine sends integers in fixed units, constants once, repeats by reference ----
   function decode(run) {
@@ -139,6 +142,13 @@
       ctx.strokeStyle = P.grid; ctx.beginPath(); ctx.moveTo(xx, yt); ctx.lineTo(xx, yb); ctx.stroke();
       if (last) { var dec = Math.max(0, Math.ceil(-Math.log10(xs) - 1e-9)); txt((liveMode ? (s - T).toFixed(dec) : s.toFixed(dec)) + ' s', xx, yb + 13, P.mute, 11, 'center', 400, true); }
     }
+    if (p.limits.length > 1) {   // faint shading beyond the outermost limits
+      var hiL = Math.max.apply(null, p.limits.map(function (l) { return l.y; })), loL = Math.min.apply(null, p.limits.map(function (l) { return l.y; }));
+      ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = P.warn;
+      if (YY(hiL) > yt) ctx.fillRect(xl, yt, xr - xl, YY(hiL) - yt);
+      if (YY(loL) < yb) ctx.fillRect(xl, YY(loL), xr - xl, yb - YY(loL));
+      ctx.restore();
+    }
     p.limits.forEach(function (l) {
       var yy = Math.round(YY(l.y)) + 0.5;
       ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = P.warn; ctx.lineWidth = 1.25;
@@ -150,6 +160,22 @@
       ctx.globalAlpha = P.ghost; polyline(X.S[si], 0, n - 1, XX, YY, P.pal[q % 6], 1.25); ctx.globalAlpha = 1;
     });
     p.signals.forEach(function (si, q) { polyline(X.S[si], 0, f, XX, YY, P.pal[q % 6], 2); });
+    if (p.limits.length && !liveMode) {   // where the first signal sits on a limit
+      var sg0 = X.S[p.signals[0]], mid = (lo + hi) / 2, i1s = Math.min(n - 1, Math.floor(f));
+      p.limits.forEach(function (l) {
+        var tol = 1e-3 * Math.abs(l.y), start = -1, i;
+        var on = function (v) { return l.y > mid ? v >= l.y - tol : v <= l.y + tol; };
+        ctx.save(); ctx.strokeStyle = P.warn; ctx.lineWidth = 5; ctx.lineCap = 'butt'; ctx.globalAlpha = 0.9;
+        for (i = 0; i <= i1s + 1; i++) {
+          var hit = i <= i1s && on(sg0[i]);
+          if (hit && start < 0) start = i;
+          if (!hit && start >= 0) {
+            ctx.beginPath(); ctx.moveTo(XX(start * dt), YY(l.y)); ctx.lineTo(XX(Math.max(start, i - 1) * dt + (i - 1 > start ? 0 : dt * 0.5)), YY(l.y)); ctx.stroke(); start = -1;
+          }
+        }
+        ctx.restore();
+      });
+    }
     ctx.restore();
     var px = XX(t);
     ctx.strokeStyle = P.ink; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
@@ -216,14 +242,15 @@
         a = coord(sh, 2, f) * s; b = coord(sh, 3, f) * s;
         ctx.fillStyle = col; roundRect(SX(coord(sh, 0, f)), SY(coord(sh, 1, f)) - b, a, b, Math.min(6, a / 3, b / 3)); ctx.fill();
       } else if (sh.k === 'trace') {
-        var TR = 1.4, seg = 36, prev = null;
+        if (!trailOn || reduce) return;
+        var TR = 0.9, seg = 36, prev = null;
         for (q = 0; q <= seg; q++) {
           var tt = Math.max(0, t - TR + TR * q / seg), ff = tt / dt;
           var cur2 = [SX(coord(sh, 0, ff)), SY(coord(sh, 1, ff))];
           if (prev) {
             var u = q / seg;
             ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(cur2[0], cur2[1]);
-            ctx.strokeStyle = col; ctx.globalAlpha = u * u * 0.85; ctx.lineWidth = 0.8 + 2.4 * u; ctx.stroke();
+            ctx.strokeStyle = col; ctx.globalAlpha = u * u * 0.4; ctx.lineWidth = 0.8 + 2.4 * u; ctx.stroke();
           }
           prev = cur2;
         }
@@ -415,7 +442,11 @@
   }
   document.addEventListener('keyup', function (e) { if (onKey(e, false)) e.preventDefault(); });
   window.addEventListener('blur', releaseAll);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) releaseAll(); });
+  var resumeOnShow = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { releaseAll(); resumeOnShow = wantPlay && !liveMode; if (resumeOnShow) pause(); }
+    else if (resumeOnShow) { resumeOnShow = false; play(); }
+  });
   ['down', 'move', 'up', 'cancel'].forEach(function (t) { cv.addEventListener('pointer' + t, function (e) { onPtr(e, t); }); });
   cv.addEventListener('wheel', function (e) { if (onWheel(e)) e.preventDefault(); });
   window.addEventListener('gamepadconnected', function (e) { padInfo = e.gamepad ? e.gamepad.id : 'gamepad'; elNote.textContent = 'Gamepad connected: ' + padInfo; });
@@ -498,11 +529,14 @@
   }
   function frame(now) {
     raf = 0;
-    var dtr = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+    // Simulation time follows the clock exactly: no easing of the rate (it
+    // would bend the dynamics), and a long frame advances by what elapsed,
+    // up to a quarter second; a hidden tab pauses and re-anchors instead.
+    var dtr = last ? Math.min(0.25, (now - last) / 1000) : 0; last = now;
     if (playing) {
       if (dtr > 0) { stats.n++; var ms = dtr * 1000; stats.sum += ms; stats.mean = stats.sum / stats.n; if (ms > stats.max) stats.max = ms; if (ms > 20) stats.late++; }
       var target = wantPlay ? speed : 0;
-      rate = reduce ? target : rate + (target - rate) * (1 - Math.exp(-dtr * 10));
+      rate = target;
       if (liveMode) { inputTick(dtr); liveAdvance(rate * dtr); } else t += rate * dtr;
       if (!liveMode && t >= T) { t = T; wantPlay = false; rate = 0; }
       if (!wantPlay && rate < 0.002) { playing = false; rate = 0; }
@@ -528,6 +562,11 @@
   elRestart.addEventListener('click', function () { seek(0); });
   elScrub.addEventListener('input', function () { wantPlay = false; playing = false; seek(T * elScrub.value / 1000); });
   elSpeed.addEventListener('change', function () { speed = parseFloat(elSpeed.value); });
+  function step(k) { if (liveMode) return; if (wantPlay) pause(); seek(Math.round(t / dt + k) * dt); ui(); }
+  document.getElementById('stepBack').addEventListener('click', function () { step(-1); });
+  document.getElementById('stepFwd').addEventListener('click', function () { step(1); });
+  elTrail.addEventListener('change', function () { trailOn = elTrail.checked; dirty = true; kick(); });
+  elReduce.addEventListener('change', function () { reduce = elReduce.checked; setNote(); dirty = true; kick(); });
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'SELECT') return;
     var key = e.key;
@@ -542,6 +581,7 @@
     }
     if (key === ' ' || key === 'k') { e.preventDefault(); wantPlay ? pause() : play(); ui(); }
     else if (liveMode && (key === 'ArrowRight' || key === 'ArrowLeft' || key === 'Home')) { return; }
+    else if (key === ',' || key === '.') step(key === '.' ? 1 : -1);
     else if (key === 'ArrowRight') seek(t + (e.shiftKey ? 0.1 : 0.5));
     else if (key === 'ArrowLeft') seek(t - (e.shiftKey ? 0.1 : 0.5));
     else if (key === 'Home') seek(0);
@@ -551,7 +591,7 @@
   window.addEventListener('resize', function () { layout(); kick(); });
   layout();
   function setNote() {
-    elNote.textContent = (reduce ? 'Reduced motion is on: the animation does not start by itself. Press Play or drag the slider. ' : 'Space plays or pauses, the arrow keys step, Home restarts, F shows measured frame times. ')
+    elNote.textContent = (reduce ? 'Reduced motion is on: the animation does not start by itself. Press Play or drag the slider. ' : 'Space plays or pauses, the arrow keys step, comma and period step one sample, Home restarts, F shows measured frame times. ')
       + 'These curves are what the Qu engine computed, sampled at ' + (1 / dt).toFixed(0) + ' Hz.'
       + (SERVER ? ' The Live tab asks the Qu process that served this page to step the model.' : '');
   }
