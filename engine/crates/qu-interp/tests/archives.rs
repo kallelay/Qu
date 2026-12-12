@@ -1157,6 +1157,13 @@ fn tool(name: &str) -> Option<PathBuf> {
     }
 }
 
+fn is_bsdtar(t: &std::path::Path) -> bool {
+    std::process::Command::new(t)
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("bsdtar"))
+}
+
 fn sevenz() -> Option<PathBuf> {
     for c in ["C:/Program Files/7-Zip/7z.exe", "/usr/bin/7z", "/usr/bin/7za", "7z"] {
         if std::process::Command::new(c).arg("i").output().is_ok() {
@@ -1178,7 +1185,8 @@ fn archives_written_by_qu_are_readable_by_tar_and_7z() {
     for ext in ["zip", "tar", "tar.gz", "tar.bz2", "tar.xz"] {
         let arc = d.join(format!("o.{ext}"));
         run(&format!("archive(\"{}\", \"{s}\")", q(&arc)));
-        if let Some(t) = tool("tar") {
+        // Only bsdtar (Windows, macOS) reads zip; GNU tar does not.
+        if let Some(t) = tool("tar").filter(|t| ext != "zip" || is_bsdtar(t)) {
             let out = std::process::Command::new(&t).arg("-tf").arg(&arc).output().unwrap();
             let listing = String::from_utf8_lossy(&out.stdout).replace('\\', "/");
             assert!(out.status.success(), "tar -tf o.{ext} failed: {}", String::from_utf8_lossy(&out.stderr));

@@ -74,6 +74,11 @@ jobs:
       # Advisory on Linux until it has been seen green there: these tests have
       # only been run on Windows.
       - name: Test (integration, lexer, parser)
+        # One link per test file (65+). With LTO that took over an hour on a
+        # runner, so it is off for this step only.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         continue-on-error: ${{ runner.os == 'Linux' }}
         working-directory: engine
         run: cargo test --release --locked --no-fail-fast -p qu-interp -p qu-syntax -p qu-lexer --test '*'
