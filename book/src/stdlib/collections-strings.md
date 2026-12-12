@@ -384,6 +384,10 @@ numbers and also on arrays and booleans.
 | `bin2dec` | `bin2dec(s)` | Reads a binary digit string as a number. `s` is a `Str` of `0`/`1` digits. Returns a `number`. |
 | `dec2bin` | `dec2bin(n)` | `n` is a number holding an integer value. Returns a `Str` of `0`/`1` digits, no prefix. |
 
+**Limit (v0.4.38).** `bitand`, `bitor`, `bitxor` and `bitcmp` refuse a number past 2^53, like the operators `|`, `&` and `xor` do: `2^60 + 1` is already `2^60` by the time the function sees it, so `bitor(2^53, 1)` used to answer `2^53` and drop the `1`. The error says to split the value into two halves and combine each.
+
+**Appending to `[]` (v0.4.38).** `append([], true)` starts a mask (`[T]`), exactly as `[true]` is one; it used to be the number vector `[1]`. `append([], 2.5)` is still a number vector.
+
 Qu also accepts `0xFF`-style hex literals directly in source; `hex2dec`/
 `bin2dec` are for runtime string-to-number conversion (e.g. values read from
 a file or built at runtime). The block below runs each bitwise, logical, and

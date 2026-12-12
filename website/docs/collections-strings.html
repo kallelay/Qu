@@ -434,6 +434,8 @@ Some **bold** text.</pre></div></div>
 <tr><td><code>bin2dec</code></td><td><code>bin2dec(s)</code></td><td>Reads a binary digit string as a number. <code>s</code> is a <code>Str</code> of <code>0</code>/<code>1</code> digits. Returns a <code>number</code>.</td></tr>
 <tr><td><code>dec2bin</code></td><td><code>dec2bin(n)</code></td><td><code>n</code> is a number holding an integer value. Returns a <code>Str</code> of <code>0</code>/<code>1</code> digits, no prefix.</td></tr>
 </table></div>
+<p><strong>Limit (v0.4.38).</strong> <code>bitand</code>, <code>bitor</code>, <code>bitxor</code> and <code>bitcmp</code> refuse a number past 2^53, like the operators <code>|</code>, <code>&amp;</code> and <code>xor</code> do: <code>2^60 + 1</code> is already <code>2^60</code> by the time the function sees it, so <code>bitor(2^53, 1)</code> used to answer <code>2^53</code> and drop the <code>1</code>. The error says to split the value into two halves and combine each.</p>
+<p><strong>Appending to </strong><code>[]</code> (v0.4.38).<strong> </strong><code>append([], true)</code> starts a mask (<code>[T]</code>), exactly as <code>[true]</code> is one; it used to be the number vector <code>[1]</code>. <code>append([], 2.5)</code> is still a number vector.</p>
 <p>Qu also accepts <code>0xFF</code>-style hex literals directly in source; <code>hex2dec</code>/ <code>bin2dec</code> are for runtime string-to-number conversion (e.g. values read from a file or built at runtime). The block below runs each bitwise, logical, and base-conversion function once so their outputs can be checked at a glance — <code>12</code> and <code>10</code> chosen because their bit patterns (<code>1100</code> and <code>1010</code>) make the AND/OR/XOR results easy to verify by hand:</p>
 <div class="example hasout"><pre class="hl"><code>flags = <span class="f">bitand</span>(<span class="n">12</span>, <span class="n">10</span>)          <span class="c"># 8   -- bits common to both</span>
 <span class="f">print</span>(flags)
@@ -978,7 +980,7 @@ id  name
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.37 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.38 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

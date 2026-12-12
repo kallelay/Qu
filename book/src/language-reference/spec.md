@@ -430,6 +430,17 @@ groups the integer digits in threes, whatever follows it: `{x:,.2f}` prints
 `1,234,567.89`, `{n:,d}` prints `1,234,567` and `{n:_d}` prints `1_234_567`.
 (Before v0.4.21 the flag was dropped silently.)
 
+**The full spec (v0.4.38).** A spec is `[[fill]align][sign][0][width][,][.precision][type]`:
+`{y:8.3f}` is `   3.142`, `{y:08.3f}` is `0003.142`, `{y:+.2f}` is `+3.14`,
+`{y:*>9.1f}` is `******3.1`, and `{s:^6}` centres text. The types are `f e E g d`,
+`%` (multiplies by 100 and adds the sign: `{x:.1%}` of `0.256` is `25.6%`, and a bare
+`{x:%}` gives two decimals, `25.60%`), the whole-number radix types `x X o b`
+(`{n:04X}` of 255 is `00FF`; a fractional value is an error), and `sci`/`tex`. Before
+v0.4.38 the width, sign and fill were ignored, `{y:8.3f}` printed two decimals instead of
+three, and `{x:.1%}` printed the number unformatted. A spec that is none of these is now an
+error that lists the supported forms instead of being ignored. (A precision with no type,
+`{x:.3}`, still prints the number as it is.)
+
 **Literal braces and regex repeat counts (v0.4.21).** `{{` and `}}` write a
 literal `{` and `}`. In addition, a brace group whose whole content is a regex
 repeat count (digits, digits and a comma, or two numbers: `{3}`, `{2,}`,

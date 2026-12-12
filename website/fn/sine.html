@@ -111,7 +111,7 @@ trimmed = <span class="f">signal_slice_time</span>(s, <span class="n">0.2</span>
 <span class="f">print</span>(<span class="s">"signal_slice_time(0.2, 0.6) -&gt; {trimmed}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>sigma_delta output range: [-1, 1]
-signal_slice_time(0.2, 0.6) -&gt; signal(Fs=10) [2, 3, 4, 5, 6]</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
+signal_slice_time(0.2, 0.6) -&gt; signal(Fs=10, t0=0.2) [2, 3, 4, 5, 6]</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>
 <p>pwm, plus DIBS excitation signals via composition with the already-real elementwise <code>sign</code> and the new <code>sigma_delta</code> primitive rather than dedicated <code>_signum</code>/<code>_dibs</code> builtins — <code>chirp(...) |&gt; sign</code> is a signum chirp, <code>multisine(...) |&gt; sigma_delta</code> is a DIBS-ΔΣ excitation, with no new surface area needed for either. <code>sine(freq, fs, n, [phase=], [amplitude=])</code> — a single-tone generator built on the exact same synthesis kernel <code>multisine</code> uses (a sine is a one-tone multisine); returns a <code>Signal</code> (carries <code>Fs</code>, like <code>signal(...)</code>/<code>randn</code> don't but arguably should — this generator family is where <code>Fs</code> metadata earns its keep).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -126,7 +126,7 @@ signal_slice_time(0.2, 0.6) -&gt; signal(Fs=10) [2, 3, 4, 5, 6]</pre></div></div
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.37 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.38 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

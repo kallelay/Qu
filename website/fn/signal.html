@@ -105,8 +105,8 @@ trimmed = <span class="f">cut</span>(s, <span class="n">0.5</span>, <span class=
 @s.<span class="f">cut</span>(<span class="n">0.2</span>, <span class="n">0.7</span>)                 <span class="c"># self-mutating form: s = cut(s, 0.2, 0.7)</span>
 <span class="f">print</span>(<span class="s">"s after @cut: {s}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>trimmed: signal(Fs=10) [5, 6, 7, 8, 9]
-s after @cut: signal(Fs=10) [2, 3, 4, 5, 6, 7]</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
+<div class="out"><span class="lbl">output</span><pre>trimmed: signal(Fs=10, t0=0.5) [5, 6, 7, 8, 9]
+s after @cut: signal(Fs=10, t0=0.2) [2, 3, 4, 5, 6, 7]</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
 <h2>How it works</h2>
 <p>Â§41.2 sampled-signal constructor/destructor. <code>signal(data, Fs)</code> (canonical spelling) and <code>Signal(data, Fs)</code> (capitalized alias) both work; <code>array(x)</code>/<code>Array(x)</code> unwraps back to a plain vector (a no-op on anything that already is one).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -121,7 +121,7 @@ s after @cut: signal(Fs=10) [2, 3, 4, 5, 6, 7]</pre></div></div><p class="fnfrom
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.37 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.38 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

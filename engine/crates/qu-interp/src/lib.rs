@@ -3228,8 +3228,19 @@ pub fn display_value(v: &Value) -> String {
             s.push(']');
             s
         }
-        Value::Signal(xs, fs, _) => {
-            let mut s = format!("signal(Fs={}) ", fmt_num(*fs));
+        Value::Signal(xs, fs, meta) => {
+            // v0.4.38: the header carries what the signal knows about
+            // itself that changes how its numbers read -- the sample unit
+            // and a non-zero start time -- so a printed `[1, 2, 3]` is not
+            // mistaken for bare numbers.
+            let mut header = format!("Fs={}", fmt_num(*fs));
+            if let Some(u) = &meta.unit {
+                let _ = write!(header, ", unit={u}");
+            }
+            if meta.t0 != 0.0 {
+                let _ = write!(header, ", t0={}", fmt_num(meta.t0));
+            }
+            let mut s = format!("signal({header}) ");
             s.push('[');
             for (i, x) in xs.iter().enumerate() {
                 if i > 0 {
@@ -8726,7 +8737,22 @@ impl Interp {
                     // with units are not taken out of their slot first.
                     let tagged = matches!(v, Value::Unit(..) | Value::Quantity(..))
                         || matches!(self.var_get(name), Some(Value::Unit(..) | Value::Quantity(..)));
-                    if !tagged && !self.is_ref_aliased(name) {
+                    // v0.4.38: taking the value out is only safe when the
+                    // in-place update cannot fail. `x += "a"` used to take
+                    // `x`, fail, and leave the slot holding the placeholder
+                    // `false` -- so a `try` that caught the error went on
+                    // with a silently wrong `x`. The in-place arms of
+                    // `ew_into` (`+ - * /` on a vector with a same-length
+                    // vector or a number) are the infallible ones; every
+                    // other combination reads `x` without taking it, so an
+                    // error leaves it exactly as it was.
+                    let in_place_ok = matches!(op.as_str(), "+" | "-" | "*" | "/")
+                        && match (self.var_get(name), &v) {
+                            (Some(Value::Vec(a)), Value::Vec(b)) => a.len() == b.len(),
+                            (Some(Value::Vec(_)), Value::Num(_)) => true,
+                            _ => false,
+                        };
+                    if !tagged && in_place_ok && !self.is_ref_aliased(name) {
                         if let Some(cur) = self.var_take(name) {
                             let out = self.binop_into(op, cur, v)?;
                             self.var_set(name, out)?;
@@ -11550,6 +11576,12 @@ impl Interp {
             });
         };
         let result = match cur {
+            // v0.4.38: `[]` has no type yet, so the first true/false makes
+            // it a mask, exactly as `[true]` already was.
+            Value::Vec(arc) if arc.is_empty() && matches!(value, Value::Bool(_)) => {
+                let Value::Bool(b) = value else { unreachable!() };
+                Value::Mask(vec![b])
+            }
             Value::Vec(mut arc) => {
                 let num = match value.as_num() {
                     Ok(n) => n,
@@ -23688,6 +23720,13 @@ self.eval_grad(loss, wrt)
             // `value` added at the end; the natural companion to
             // `insert`/`remove`, same immutable-return convention.
             "append" => match arg0(&args)? {
+                // v0.4.38: `[]` has no element type yet, so the first
+                // true/false makes it a mask -- as `[true]` already is --
+                // instead of the number 1.
+                Value::Vec(xs) if xs.is_empty() && matches!(arg_get(&args, 1), Some(Value::Bool(_))) => {
+                    let Some(Value::Bool(b)) = arg_get(&args, 1) else { unreachable!() };
+                    Ok(Value::Mask(vec![*b]))
+                }
                 Value::Vec(xs) => {
                     let v = arg_get(&args, 1).ok_or_else(|| EvalError {
                         msg: "append(collection, value) needs a value".into(),
@@ -27427,9 +27466,13 @@ self.eval_grad(loss, wrt)
                         .map(|i| Value::Image(Arc::new(i)))
                         .map_err(|msg| EvalError { msg: format!("{f}: {msg}") });
                 }
-                let x = to_vec(arg0(&args)?)?;
+                let input = arg0(&args)?;
+                let x = to_vec(input)?;
+                // v0.4.38: a signal in, a signal out -- same length, each
+                // sample still at its own instant, so rate, start time,
+                // unit and markers are all still true.
                 numeric::noise::medfilt(&x, window)
-                    .map(|v| Value::Vec(Arc::new(v)))
+                    .map(|v| same_rate_as(input, v))
                     .map_err(|err| EvalError { msg: format!("{f}: {err}") })
             }
             // `smooth(x, window, method = )` — one word for the smoothers,
@@ -27441,7 +27484,8 @@ self.eval_grad(loss, wrt)
             //   "moving"  a plain box average.
             //   "median"  a median filter, for outliers rather than noise.
             "smooth" => {
-                let x = to_vec(arg0(&args)?)?;
+                let input = arg0(&args)?;
+                let x = to_vec(input)?;
                 let window = match arg_get(&args, 1) {
                     Some(v) => v.as_index().map_err(|msg| EvalError { msg })?,
                     None => 5,
@@ -27460,18 +27504,19 @@ self.eval_grad(loss, wrt)
                         ))
                     }
                 };
-                out.map(|v| Value::Vec(Arc::new(v)))
+                out.map(|v| same_rate_as(input, v))
                     .map_err(|err| EvalError { msg: format!("smooth: {err}") })
             }
             "savgol" => {
-                let x = to_vec(arg0(&args)?)?;
+                let input = arg0(&args)?;
+                let x = to_vec(input)?;
                 let window = index_arg(&args, 1, "savgol")?;
                 let order = match arg_get(&args, 2) {
                     Some(v) => v.as_index().map_err(|msg| EvalError { msg })?,
                     None => 2,
                 };
                 numeric::noise::savgol(&x, window, order)
-                    .map(|v| Value::Vec(Arc::new(v)))
+                    .map(|v| same_rate_as(input, v))
                     .map_err(|err| EvalError { msg: format!("savgol: {err}") })
             }
             // `hampel(x, window, n_sigma)` — replace a sample by the local
@@ -27507,13 +27552,20 @@ self.eval_grad(loss, wrt)
             // first step of an analysis, because baseline wander is what
             // brown noise looks like after the fact.
             "detrend" => {
-                let x = to_vec(arg0(&args)?)?;
+                let input = arg0(&args)?;
+                let x = to_vec(input)?;
                 let order = match arg_get(&args, 1) {
                     Some(v) => v.as_index().map_err(|msg| EvalError { msg })?,
                     None => 1,
                 };
                 numeric::noise::detrend(&x, order)
-                    .map(|v| Value::Vec(Arc::new(v)))
+                    .map(|v| match input {
+                        // Same samples in time and the same unit, but the
+                        // trend is gone, so `physical = slope*raw + offset`
+                        // no longer describes them: the calibration goes.
+                        Value::Signal(_, fs, m) => Value::Signal(Arc::new(v), *fs, Arc::new(m.without_cal())),
+                        _ => Value::Vec(Arc::new(v)),
+                    })
                     .map_err(|err| EvalError { msg: format!("detrend: {err}") })
             }
             // `rolling_mean`/`rolling_rms`/`rolling_std`/`rolling_min`/
@@ -29812,8 +29864,20 @@ self.eval_grad(loss, wrt)
                     Some("valid") => numeric::transforms::ConvMode::Valid,
                     Some(other) => return e(format!("conv: unknown mode `{other}`, expected \"full\", \"same\", or \"valid\"")),
                 };
+                let same = matches!(mode, numeric::transforms::ConvMode::Same);
+                let input = arg0(&args)?;
                 numeric::transforms::conv(&x, &h, mode)
-                    .map(|v| Value::Vec(Arc::new(v)))
+                    .map(|v| match input {
+                        // `mode="same"` is aligned with the input, one
+                        // sample per input sample, so the time axis is
+                        // still true. `full` and `valid` change the length
+                        // and where sample 0 sits, so they stay plain
+                        // vectors rather than keep an axis that would lie.
+                        Value::Signal(_, fs, m) if same => {
+                            Value::Signal(Arc::new(v), *fs, Arc::new(m.without_cal()))
+                        }
+                        _ => Value::Vec(Arc::new(v)),
+                    })
                     .map_err(|ne| EvalError { msg: ne.to_string() })
             }
             // `xcorr(x, [y])` — cross-correlation (or autocorrelation, when
@@ -31308,10 +31372,10 @@ self.eval_grad(loss, wrt)
             // non-integral input rather than truncating it). The operators
             // `|`, `&`, `xor`, `<<`, `>>` (v0.4.28, `logic_ops`) also work on
             // arrays and booleans; these remain for single numbers.
-            "bitand" => Ok(Value::Num((int_arg(&args, 0)? & int_arg(&args, 1)?) as f64)),
-            "bitor" => Ok(Value::Num((int_arg(&args, 0)? | int_arg(&args, 1)?) as f64)),
-            "bitxor" => Ok(Value::Num((int_arg(&args, 0)? ^ int_arg(&args, 1)?) as f64)),
-            "bitcmp" => Ok(Value::Num(!int_arg(&args, 0)? as f64)),
+            "bitand" => Ok(Value::Num((bit_arg(&args, 0, f)? & bit_arg(&args, 1, f)?) as f64)),
+            "bitor" => Ok(Value::Num((bit_arg(&args, 0, f)? | bit_arg(&args, 1, f)?) as f64)),
+            "bitxor" => Ok(Value::Num((bit_arg(&args, 0, f)? ^ bit_arg(&args, 1, f)?) as f64)),
+            "bitcmp" => Ok(Value::Num(!bit_arg(&args, 0, f)? as f64)),
             // `bitshift(x, n)`: positive `n` shifts left, negative shifts
             // right (MATLAB's single-function form). It is `<<`/`>>`, so
             // overflow is an error rather than a wrap.
@@ -44733,7 +44797,7 @@ self.eval_grad(loss, wrt)
             }
         };
         let v = self.eval(&ex)?;
-        Ok(format_spec(&v, spec.as_deref()))
+        format_spec(&v, spec.as_deref())
     }
 }
 
@@ -44846,6 +44910,21 @@ fn int_arg(args: &[Value], idx: usize) -> R<i64> {
         });
     }
     Ok(n as i64)
+}
+
+/// An integer argument of a bit function. A number past 2^53 has already
+/// lost its low bits by the time it arrives (`2^60 + 1` IS `2^60`), so
+/// `bitor(2^53, 1)` used to answer 2^53 -- the `1` silently dropped. The
+/// operators `|` `&` `xor` refuse these (limit 2^53); so do these.
+fn bit_arg(args: &[Value], idx: usize, f: &str) -> R<i64> {
+    let n = int_arg(args, idx)?;
+    if n.unsigned_abs() > (1u64 << 53) {
+        return e(format!(
+            "{f}: {n} is too large to hold every bit exactly (limit 2^53) -- a number carries at most 53 bits; \
+             split the value into two halves (for example `floor(x / 2^32)` and the remainder) and combine each half"
+        ));
+    }
+    Ok(n)
 }
 
 /// Reads argument `idx` as a vector of 0/1 bits, for the digital-
@@ -65586,7 +65665,173 @@ fn group_thousands(num: &str, sep: char) -> String {
     format!("{sign}{grouped}{tail}")
 }
 
-fn format_spec(v: &Value, spec: Option<&str>) -> String {
+/// A parsed `{x:spec}`: `[[fill]align][sign][0][width][,|_][.prec][type]`.
+struct FmtSpec {
+    fill: char,
+    align: Option<char>,
+    sign: Option<char>,
+    zero: bool,
+    width: usize,
+    group: Option<char>,
+    prec: Option<usize>,
+    ty: String,
+}
+
+fn parse_fmt_spec(spec: &str) -> Option<FmtSpec> {
+    let c: Vec<char> = spec.chars().collect();
+    let mut i = 0;
+    let (mut fill, mut align) = (' ', None);
+    if c.len() >= 2 && matches!(c[1], '<' | '>' | '^' | '=') {
+        fill = c[0];
+        align = Some(c[1]);
+        i = 2;
+    } else if !c.is_empty() && matches!(c[0], '<' | '>' | '^' | '=') {
+        align = Some(c[0]);
+        i = 1;
+    }
+    let mut sign = None;
+    if i < c.len() && matches!(c[i], '+' | '-' | ' ') {
+        sign = Some(c[i]);
+        i += 1;
+    }
+    let mut group = None;
+    // The older spelling puts the grouping flag first: `{x:,.2f}`.
+    if i < c.len() && matches!(c[i], ',' | '_') {
+        group = Some(c[i]);
+        i += 1;
+    }
+    let mut zero = false;
+    if i < c.len() && c[i] == '0' {
+        zero = true;
+        i += 1;
+    }
+    let mut width = 0usize;
+    while i < c.len() && c[i].is_ascii_digit() {
+        width = width.saturating_mul(10).saturating_add(c[i] as usize - '0' as usize);
+        i += 1;
+    }
+    if i < c.len() && matches!(c[i], ',' | '_') {
+        group = Some(c[i]);
+        i += 1;
+    }
+    let mut prec = None;
+    if i < c.len() && c[i] == '.' {
+        i += 1;
+        let start = i;
+        while i < c.len() && c[i].is_ascii_digit() {
+            i += 1;
+        }
+        if start == i {
+            return None;
+        }
+        prec = Some(c[start..i].iter().collect::<String>().parse().ok()?);
+    }
+    let ty: String = c[i..].iter().collect();
+    if !matches!(ty.as_str(), "" | "f" | "e" | "E" | "g" | "d" | "s" | "%" | "sci" | "tex" | "x" | "X" | "o" | "b") {
+        return None;
+    }
+    Some(FmtSpec { fill, align, sign, zero, width, group, prec, ty })
+}
+
+fn format_spec(v: &Value, spec: Option<&str>) -> R<String> {
+    let Some(spec) = spec else {
+        return Ok(display_value(v));
+    };
+    let Some(p) = parse_fmt_spec(spec) else {
+        return e(format!(
+            "format spec `{spec}` is not understood -- write [[fill]align][sign][0][width][,][.precision][type] \
+             with type one of f e E g d % x X o b sci tex s, for example `{{x:8.3f}}`, `{{x:.1%}}`, `{{n:04d}}` \
+             or `{{name:>10}}`"
+        ));
+    };
+    let num = v.as_num();
+    let numeric_type = matches!(p.ty.as_str(), "f" | "e" | "E" | "g" | "d" | "%" | "sci" | "tex" | "x" | "X" | "o" | "b");
+    // A number goes through the numeric formatters; anything else is its
+    // display text. `body` is the text without sign, `neg` its sign.
+    let (mut body, neg, is_num) = match num {
+        Ok(x) if numeric_type => {
+            let text = match p.ty.as_str() {
+                "%" => format!("{:.*}%", p.prec.unwrap_or(2), x * 100.0),
+                "x" | "X" | "o" | "b" => {
+                    if x.fract() != 0.0 || !x.is_finite() || x.abs() > 9.0e15 {
+                        return e(format!(
+                            "format type `{}` needs a whole number, got {}",
+                            p.ty,
+                            display_value(v)
+                        ));
+                    }
+                    let n = x.abs() as u64;
+                    match p.ty.as_str() {
+                        "x" => format!("{n:x}"),
+                        "X" => format!("{n:X}"),
+                        "o" => format!("{n:o}"),
+                        _ => format!("{n:b}"),
+                    }
+                }
+                t => {
+                    let core = match (t, p.prec) {
+                        (t, Some(pr)) => format!(".{pr}{t}"),
+                        (t, None) => t.to_string(),
+                    };
+                    format_spec_core(v, Some(&core))
+                }
+            };
+            let neg = text.starts_with('-');
+            (text.trim_start_matches('-').to_string(), neg, true)
+        }
+        Ok(_) if p.prec.is_some() && p.ty.is_empty() => {
+            // `{x:.3}` has always shown the number unrounded.
+            let t = display_value(v);
+            (t.trim_start_matches('-').to_string(), t.starts_with('-'), true)
+        }
+        Ok(_) => {
+            let t = display_value(v);
+            let is_num = !matches!(v, Value::Str(_));
+            if is_num {
+                (t.trim_start_matches('-').to_string(), t.starts_with('-'), true)
+            } else {
+                (t, false, false)
+            }
+        }
+        Err(_) => (display_value(v), false, false),
+    };
+    if let Some(sep) = p.group {
+        if is_num {
+            body = group_thousands(&body, sep);
+        }
+    }
+    let sign = if neg {
+        "-"
+    } else {
+        match p.sign {
+            Some('+') => "+",
+            Some(' ') => " ",
+            _ => "",
+        }
+    };
+    let sign = if is_num { sign } else { "" };
+    let len = sign.chars().count() + body.chars().count();
+    if len >= p.width {
+        return Ok(format!("{sign}{body}"));
+    }
+    let pad = p.width - len;
+    let align = match p.align {
+        Some(a) => a,
+        None if p.zero && is_num => '=',
+        None if is_num => '>',
+        None => '<',
+    };
+    let fill = if p.zero && p.align.is_none() { '0' } else { p.fill };
+    let rep = |n: usize| std::iter::repeat(fill).take(n).collect::<String>();
+    Ok(match align {
+        '<' => format!("{sign}{body}{}", rep(pad)),
+        '^' => format!("{}{sign}{body}{}", rep(pad / 2), rep(pad - pad / 2)),
+        '=' => format!("{sign}{}{body}", rep(pad)),
+        _ => format!("{}{sign}{body}", rep(pad)),
+    })
+}
+
+fn format_spec_core(v: &Value, spec: Option<&str>) -> String {
     let Some(spec) = spec else {
         return display_value(v);
     };
@@ -65596,7 +65841,7 @@ fn format_spec(v: &Value, spec: Option<&str>) -> String {
     // always was.
     if let Some(sep) = spec.chars().next().filter(|c| matches!(c, ',' | '_')) {
         if v.as_num().is_ok() {
-            let plain = format_spec(v, Some(&spec[1..]));
+            let plain = format_spec_core(v, Some(&spec[1..]));
             return group_thousands(&plain, sep);
         }
     }

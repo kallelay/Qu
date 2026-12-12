@@ -10,6 +10,19 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.38]
+
+Silent-wrong-answer sweep: input that should error, or keep its unit and time origin, used to return a plausible wrong value.
+
+### Fixed
+
+- **A failed `x += ...` no longer corrupts `x`.** The in-place update took the value out of its variable first; when the operation then failed (`x += (1, 2)`, `v += [1, 2]` on different lengths), a `try` that caught the error went on with `x` set to `false`. The variable now keeps its value. `x += "a"` on a number is the same as `x = x + "a"` (text `5a`). (*Fixed in v0.4.38*)
+- **Format specs are honoured.** `{x:.1%}` printed the number unformatted; `{y:8.3f}` printed two decimals instead of three and ignored the width; `+`, fill, alignment and zero padding were ignored. A spec is now `[[fill]align][sign][0][width][,][.precision][type]` with types `f e E g d % x X o b sci tex s`, and a spec that is none of these is an error listing the supported forms. `{x:.3}` (precision, no type) is unchanged. (*Fixed in v0.4.38*)
+- **`bitand`, `bitor`, `bitxor`, `bitcmp` refuse numbers past 2^53**, as the operators `|`, `&`, `xor` already did, instead of answering from bits the number had already lost (`bitor(2^53, 1)` was `2^53`). (*Fixed in v0.4.38*)
+- **`append([], true)` is a mask** (`[T]`), like `[true]`, instead of the number vector `[1]`; `h = []` then `h = append(h, flag)` collects flags. (*Fixed in v0.4.38*)
+- **Printing a signal shows its unit and start time**: `signal(Fs=10, unit=V, t0=5) [...]`. A signal with neither prints as before. (*Fixed in v0.4.38*)
+- **`medfilt`, `smooth`, `savgol`, `detrend` and `conv(..., mode="same")` keep a signal a signal**, with its rate, start time, unit and markers, instead of returning a bare vector (`detrend` and `conv` drop the calibration, which no longer describes the samples). `conv` with `mode="full"`/`"valid"` still returns a plain vector. (*Fixed in v0.4.38*)
+
 ## [0.4.37]
 
 ### Added
