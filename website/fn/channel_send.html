@@ -112,7 +112,7 @@ value = <span class="f">channel_recv</span>(ch)               <span class="c"># 
 <div class="out"><span class="lbl">output</span><pre>3
 5
 4</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example hasout"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 ch = <span class="f">channel</span>()
 r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
@@ -126,7 +126,11 @@ r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class=
 <span class="f">print</span>(r.index)                          <span class="c"># 2</span>
 <span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>true
+1
+[9]
+2
+done</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>channel_send(ch, value)</code> — push a value onto the queue and wake one waiting <code>channel_recv</code>. A plain channel never blocks; a bounded one (<code>channel(cap=N, on_full=...)</code>, v0.4.37) follows its <code>on_full</code> rule, and <code>timeout=</code> bounds how long a "block" channel waits for room (an error, never a silent drop).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>

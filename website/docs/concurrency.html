@@ -518,7 +518,7 @@ on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
 <tr><td><code>watch url</code></td><td><code>watch url(url, [interval_seconds=]) [do] ... end</code></td><td><code>url</code> (string, must include the scheme). <code>interval_seconds</code> (optional number, default <code>5</code>, real wall-clock seconds) bounds how often this actually fetches over the network. Fires when a fresh <code>http_get</code>-equivalent fetch of <code>url</code>'s response body differs from the last fetch; a <code>pump_watches()</code> call landing before the interval has elapsed is a cheap no-op that doesn't touch the network. The baseline is one real fetch performed at registration time. A statement, no value.</td></tr>
 </table></div>
 <p><code>watch</code> is for noticing when something outside your script's own control flow changes — a config file another process might edit, a variable some other part of a larger script mutates, or a URL whose content might update — without polling it by hand on every loop iteration. Registering a <code>watch</code> costs nothing until you actually call <code>pump_watches()</code>, which checks every registered watch once against its current state. The example below watches a file for a modification-time change: the first <code>pump_watches()</code> call sees no change (the file hasn't been touched since registration) and fires nothing, then <code>touch</code> bumps the file's mtime and the second call detects that and runs the watch's body, incrementing <code>fires</code> — both counts are printed so the before/after difference is visible:</p>
-<div class="example hasout"><pre class="hl"><code>fires = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>fires = <span class="n">0</span>
 watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span class="k">do</span>
     fires = fires + <span class="n">1</span>
 <span class="k">end</span>
@@ -528,10 +528,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 <span class="f">pump_watches</span>()          <span class="c"># real mtime change -&gt; 1 fired</span>
 <span class="f">print</span>(fires)             <span class="c"># 1</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· pump_watches(): 0 watch firing(s) across 1 registered watch(es)
-0
-· pump_watches(): 1 watch firing(s) across 1 registered watch(es)
-1</pre></div></div>
+</div>
 <h2 id="s363">Serial Port I/O</h2>
 <p>Real UART/RS-232/USB-serial device I/O (§ real serial port I/O, 2026-09-01), via the <code>serialport</code> crate — placed in this same chapter as <code>http_get</code>/the TCP socket library above rather than a disconnected new chapter, for the same "nearest existing I/O-flavored home" reasoning. It follows <code>Value::File</code>/<code>Value::TcpConn</code>'s own opaque-handle convention: a constructor returns a live handle, and <code>handle.method(...)</code> sugar makes <code>.read_line()</code>-style calls work with no special-casing.</p>
 <div class="tablewrap"><table>
@@ -781,7 +778,7 @@ nb = <span class="n">0</span>
 </code></pre>
 <h3>Waiting on several sources</h3>
 <p><code>wait_any</code> (since v0.4.37) waits for the first of several ports and channels, with a timeout. It reports which one; a byte source is then read with the ordinary readers. Before it, this took a polling loop over <code>available</code>.</p>
-<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example hasout"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 ch = <span class="f">channel</span>()
 r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
@@ -795,7 +792,11 @@ r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class=
 <span class="f">print</span>(r.index)                          <span class="c"># 2</span>
 <span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>true
+1
+[9]
+2
+done</pre></div></div>
 <pre><code>true
 1
 [9]
@@ -880,7 +881,7 @@ none
 </code></pre>
 <p>Limits: a frame is sync, optional length prefix, payload, optional check. Protocols that need more (a header with several fields before the samples, COBS or SLIP escaping) are not covered; read the bytes with <code>read_bytes</code> and <code>unpack</code> for those. Run only on virtual ports.</p>
 <h3>A worker feeding a channel</h3>
-<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<div class="example"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
 <span class="k">function</span> <span class="f">pump</span>(port, out, n)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         v = <span class="f">read_line</span>(port)
@@ -902,9 +903,7 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
 <span class="f">join</span>(w)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>a
-b
-none</pre></div></div>
+</div>
 <pre><code>OUT7
 </code></pre>
 <h2 id="s433">More functions</h2>
