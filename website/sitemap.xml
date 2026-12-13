@@ -1496,6 +1496,7 @@
   <url><loc>https://qu.kallelay.com/fn/score.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/score_classifier.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/score_regressor.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/scpi.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/search_space.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sech.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/seed.html</loc></url>
@@ -1750,6 +1751,7 @@
   <url><loc>https://qu.kallelay.com/fn/unpack.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unsetenv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/update.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/update_plot.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/upper.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/upsample.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/val.html</loc></url>

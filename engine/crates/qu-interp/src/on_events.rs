@@ -33,6 +33,14 @@ enum OnKind {
     Condition { cond: Arc<Expr>, was: bool, deps: Option<Vec<(String, Value)>> },
 }
 
+/// `on error e ... end on`.
+#[derive(Clone)]
+pub(crate) struct ErrorHandler {
+    param: String,
+    body: Arc<Vec<Stmt>>,
+    control: Arc<StdMutex<TimerState>>,
+}
+
 #[derive(Clone)]
 pub(crate) struct OnHandler {
     label: Arc<str>,
@@ -265,7 +273,20 @@ impl Interp {
         let label = match trigger {
             OnTrigger::Change(t) => format!("on change({})", diagram::expr_label(t)),
             OnTrigger::Condition(c) => format!("on {}", diagram::expr_label(c)),
+            OnTrigger::Error(param) => format!("on error {param}"),
         };
+        if let OnTrigger::Error(param) = trigger {
+            let control = TimerState::handler(&label, None);
+            if let Some(h) = name {
+                self.bind_handler(h, &control)?;
+            }
+            self.handler_log.push((label, control.clone()));
+            self.error_handlers.push(ErrorHandler { param: param.clone(), body: Arc::new(body.to_vec()), control });
+            return Ok(());
+        }
+        if matches!(trigger, OnTrigger::Condition(Expr::Name(n)) if n == "error" && self.var_get("error").is_none()) {
+            return e("`on error` needs a name for the caught error: write `on error e ... end on`");
+        }
         let ignore_reentry = match reentry {
             None => false,
             Some(ex) => match self.eval(ex)? {
@@ -288,6 +309,7 @@ impl Interp {
 
         let mut initial = None;
         let kind = match trigger {
+            OnTrigger::Error(_) => unreachable!("registered above"),
             OnTrigger::Change(target) => {
                 fn root(e: &Expr) -> Option<&str> {
                     match e {
@@ -530,6 +552,102 @@ impl Interp {
             self.current_line = line;
         }
         r
+    }
+
+    /// An error has reached the top of the script: let the `on error`
+    /// handlers log it or release what they hold. The error is still
+    /// returned afterwards -- a handler cannot turn a failure into success.
+    pub(crate) fn run_error_handlers(&mut self, err: EvalError) -> EvalError {
+        // `exit()` is not a failure, a host's stop request is not ours to
+        // answer, and an error from a handler must not start them again.
+        let interrupted = self.interrupt.as_ref().is_some_and(|f| f.load(AtomicOrdering::Relaxed));
+        if self.error_handlers.is_empty()
+            || self.in_error_handler
+            || self.exit_code.is_some()
+            || interrupted
+            || err.msg.starts_with("parse error at ")
+        {
+            return err;
+        }
+        let record = self.exception_record(&err.msg);
+        let site = (self.current_line, self.last_error_site.clone());
+        let mut failures = Vec::new();
+        let handlers = self.error_handlers.clone();
+        self.in_error_handler = true;
+        let mut exit_status = None;
+        for h in handlers {
+            {
+                let st = h.control.lock().unwrap();
+                if st.removed || !st.running {
+                    continue;
+                }
+            }
+            if let Err(second) = self.run_error_handler(&h, record.clone()) {
+                match self.exit_code.take() {
+                    // `exit(n)` may choose a failing status, never success.
+                    Some(0) => failures.push("`exit(0)` there is ignored: the script has failed".to_string()),
+                    Some(n) => {
+                        exit_status = Some(n);
+                        break;
+                    }
+                    None => failures.push(second.msg),
+                }
+            }
+        }
+        self.in_error_handler = false;
+        self.current_line = site.0;
+        self.last_error_site = site.1;
+        let mut msg = err.msg.clone();
+        for f in &failures {
+            msg.push_str(&format!("\nand the `on error` handler failed too: {f}"));
+        }
+        if let Some((m, _, _)) = &mut self.last_error_site {
+            if *m == err.msg {
+                *m = msg.clone();
+            }
+        }
+        if let Some(n) = exit_status {
+            // The host exits with `n` without printing the error itself.
+            eprintln!("qu: runtime error: {msg}");
+            self.exit_code = Some(n);
+        }
+        EvalError { msg }
+    }
+
+    fn run_error_handler(&mut self, h: &ErrorHandler, record: Value) -> R<()> {
+        self.push_call_frame(1)?;
+        self.handler_frames.push(self.frames.len() - 1);
+        self.frames.last_mut().expect("just pushed").insert(h.param.clone(), record);
+        h.control.lock().unwrap().count_firing();
+        let ret = self.ret.take();
+        let signal = self.loop_signal.take();
+        let depth = std::mem::replace(&mut self.loop_depth, 0);
+        let r = self.exec_block(&h.body);
+        self.ret = ret;
+        self.loop_signal = signal;
+        self.loop_depth = depth;
+        self.handler_frames.pop();
+        self.pop_call_frame();
+        r
+    }
+
+    /// For a host that has just finished a whole script: workers that failed
+    /// and that no `join` ever asked about.
+    pub fn lost_worker_warning(&self) -> Option<String> {
+        let mut lost: Vec<(u64, String)> = self
+            .workers
+            .iter()
+            .filter_map(|(id, w)| w.failure().map(|m| (*id, m)))
+            .collect();
+        if lost.is_empty() {
+            return None;
+        }
+        lost.sort();
+        let first = &lost[0].1;
+        Some(format!(
+            "warning: {} spawned worker(s) failed and were never joined, so the error did not stop the script: {first}. Call `join(handle)` to see it (and `try`/`catch` to handle it).",
+            lost.len()
+        ))
     }
 
     /// For a host that has just finished a whole script: timers that were

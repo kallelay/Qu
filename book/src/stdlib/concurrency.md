@@ -177,7 +177,7 @@ concurrency cap) across `spawn`/`parallel for` workers.
 | Function | Signature | Description |
 |---|---|---|
 | `semaphore` | `semaphore(n)` | Creates a counting semaphore with `n` (integer, must be non-negative) initial permits. Returns a `Semaphore` handle (`type(s) == "semaphore"`); cloning it shares the same counter, the same convention `Mutex`/`Channel` use. |
-| `semaphore_acquire` | `semaphore_acquire(s)` | Blocks the calling thread until a permit is free on semaphore handle `s`, then takes it (decrementing the available count by one). Returns `none`. There is no RAII/`finally` in Qu, so releasing on an error path (e.g. inside a `try`/`catch`) is the caller's own responsibility. |
+| `semaphore_acquire` | `semaphore_acquire(s)` | Blocks the calling thread until a permit is free on semaphore handle `s`, then takes it (decrementing the available count by one). Returns `none`. A permit is not released on its own: put `semaphore_release(s)` in the `finally` of a `try` so that an error path releases it too. |
 | `semaphore_release` | `semaphore_release(s)` | Returns one permit to semaphore handle `s` (incrementing the available count by one). Returns `none`. Releasing more times than acquired just grows the available count past its starting size — not checked, since a semaphore used purely as a signal (more releases than acquires) is a legitimate pattern. |
 | `semaphore_available` | `semaphore_available(s)` | Non-blocking snapshot of how many permits are free right now on semaphore handle `s`. Returns an integer — a diagnostic, not a guarantee, since it can change the instant after it's read. |
 
@@ -694,8 +694,9 @@ constructor returns a live handle, and `handle.method(...)` sugar makes
 |---|---|---|
 | `serial_open` | `serial_open(port, baud_rate, [data_bits=8, stop_bits=1, parity="none", timeout_ms=1000])` | Opens a real OS serial port. `port` (string) is the OS device name, e.g. `"COM3"` on Windows or `"/dev/ttyUSB0"` on Linux/macOS. `baud_rate` (integer, must be positive) is the line speed. `data_bits` (optional integer, default `8`) accepts 5/6/7/8. `stop_bits` (optional integer, default `1`) accepts 1 or 2 (the underlying crate has no 1.5-stop-bit option). `parity` (optional string, default `"none"`) accepts `"none"`/`"even"`/`"odd"`. `timeout_ms` (optional number, default `1000`, milliseconds) bounds every blocking read below — see the note on timeouts vs. EOF further down. Returns a `Serial` handle. Errors clearly (naming the port) if the port doesn't exist, is already open elsewhere, or the OS refuses it. |
 | `serial_ports` | `serial_ports()` | Takes no arguments. Lists the short names of every serial device the OS currently reports (e.g. `"COM3"` on Windows, `"/dev/ttyUSB0"` on Linux/macOS). Returns a `List` of strings. An empty list on a machine with no serial hardware attached is a correct, honest result, not an error. |
-| `serial_pair` | `serial_pair([timeout_ms=1000, corrupt=])` | Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. `corrupt=k` flips bit `k` of what the second port receives, once. *Added in v0.4.32.* |
-| `serial_mock` | `serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true])` | Makes a virtual port with a scripted device on it. `fn` gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or `none` for silence. `lines=false` hands `fn` the bytes of each write instead, for binary commands. `corrupt=k` flips bit `k` of what the port receives, once. *Added in v0.4.32.* |
+| `serial_pair` | `serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=])` | Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. `corrupt=k` flips bit `k` of what the second port receives, once. By default bytes arrive at once. `rate=` (bytes per second) or `baud=` (bits per second, 10 bits per byte) makes written bytes arrive one by one at that speed, in both directions, and `latency=` (seconds) delays the first; `write` itself does not block, and a virtual port never overflows, as a real one can. *Added in v0.4.32; `rate=`, `baud=`, `latency=` in v0.4.42.* |
+| `serial_mock` | `serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=])` | Makes a virtual port with a scripted device on it. `fn` gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or `none` for silence. `lines=false` hands `fn` the bytes of each write instead, for binary commands. `corrupt=k` flips bit `k` of what the port receives, once. `rate=`, `baud=` and `latency=` pace what the device sends back, as for `serial_pair`; the device receives at once. *Added in v0.4.32; `rate=`, `baud=`, `latency=` in v0.4.42.* |
+| `scpi` | `scpi(port, command, [reply="text", timeout=, terminator="\n", reply_terminator=, retries=0, max_len=65536])` | Sends `command` to an instrument on a serial port or TCP connection and returns its reply: `idn = scpi(port, "*IDN?")`. The reply is text without its terminator, trimmed. `reply="number"`, `"int"`, `"numbers"` (comma-separated, gives a vector) or `"bool"` (`0`/`1`/`ON`/`OFF`) parses it, and `reply=my_function` hands the text to your own function. No reply, a reply without its terminator, or a reply that does not parse is an error, never a value; so are SCPI's codes `9.9E37` (overrange) and `9.91E37` (not a number), and a binary block (`#...`), which `scpi` does not read. `terminator=` ends the command and, unless `reply_terminator=` says otherwise, the reply. `timeout=` (seconds) bounds one attempt's whole reply; without it a serial port waits `timeout_ms` for each byte and TCP 1 s. `retries=n` sends the command again up to `n` more times, with a note each time; do not use it for commands that must not run twice. Unread input is discarded before sending, with a note saying what it was. After a timeout the next `scpi` on that port first waits for one quiet `timeout` so that a late reply is dropped; a reply later than that is still taken for the next one. Use `write_line` for commands that have no reply. Tried on virtual ports and a local TCP server only, not on a real instrument. *Added in v0.4.42.* |
 | `read_bytes` | `read_bytes(src, n, [timeout=])` | Reads up to `n` bytes from any byte source, as a vector of 0-255. Fewer come back if the source has nothing more (a serial port: silent for `timeout_ms`), and `none` if there is nothing at all. *Any byte source since v0.4.32; a silent serial port gave `[]` before. `timeout=` (seconds) on a serial port since v0.4.37.* |
 | `available` | `available(src)` | How many bytes can be read from `src` (any byte source) right now, without waiting. *Any byte source since v0.4.32.* |
 | `serial_flush` | `serial_flush(port)` | Throws away input that has arrived on the serial port `port` and has not been read: the late reply to a request that timed out, which would otherwise be read as the answer to the next one. Returns how many bytes were discarded. `port` must be a serial port (`serial_open`, `serial_pair`, `serial_mock`), open. *Added in v0.4.37.* |
@@ -800,12 +801,9 @@ end if
 in a bounded loop as they arrive, converts each to a number, and prints a
 running moving average/min/max after every reading, catching an open
 failure (no matching device attached) as a clean, expected error rather
-than a crash. See that script's own header comment for why a live-updating
-**plot** specifically is out of scope for a `qu run` script today (Qu's
-plotting model builds one static figure exported at the end of a run, with
-no live GUI window to push points into mid-script) and a real-time
-**console** loop is the honest, actually-achievable version of "process
-data as it arrives."
+than a crash. There is no live GUI window to push points into mid-script;
+since v0.4.42 a script can instead rewrite a page that reloads itself (see
+*Following an acquisition* in the [Plotting](plotting.md) chapter).
 
 ## Serial cookbook
 
@@ -1091,6 +1089,66 @@ print(query(port, "*IDN?", 0.05, 4))
   attempt 1: no answer in 0.05 s
   attempt 2: no answer in 0.05 s
 TUC,EIS-Mini,0001,1.0
+```
+
+### Instrument queries with `scpi`
+
+The `query` function above is one call since v0.4.42, and a reading comes
+back as a number or as an error:
+
+```qu
+function device(cmd)
+    if cmd == "*IDN?"
+        return "TUC,EIS-Mini,0001,1.0"
+    end if
+    if cmd == "MEAS:VOLT?"
+        return "+4.987E+00"
+    end if
+    if cmd == "MEAS:ALL?"
+        return "1.5,2.5,3.5"
+    end if
+    if cmd == "MEAS:CURR?"
+        return "ERR"
+    end if
+    return none
+end function
+
+port = serial_mock(device, timeout_ms=100)
+print(scpi(port, "*IDN?"))
+print(scpi(port, "MEAS:VOLT?", reply="number"))
+print(scpi(port, "MEAS:ALL?", reply="numbers"))
+try
+    i = scpi(port, "MEAS:CURR?", reply="number")
+catch err
+    print(err.message)
+end try
+```
+
+```text
+TUC,EIS-Mini,0001,1.0
+4.987
+[1.5, 2.5, 3.5]
+scpi: bad reply: "MEAS:CURR?" failed: "ERR" is not a number
+```
+
+### A virtual port with a real line speed
+
+By default a virtual wire delivers at once. `baud=` or `rate=` delivers the
+bytes at that speed, so acquisition code can be run in real time with no
+hardware (*v0.4.42*):
+
+```qu
+ends = serial_pair(baud=9600, timeout_ms=200)   # 960 bytes per second
+tx = ends[0]
+rx = ends[1]
+write(tx, zeros(480))                           # returns at once
+tic()
+data = read_bytes(rx, 480)
+print("{length(data)} bytes, at least half a second: {toc() >= 0.5}")
+```
+
+```text
+480 bytes, at least half a second: true
 ```
 
 ### Framed acquisition with `read_frame`

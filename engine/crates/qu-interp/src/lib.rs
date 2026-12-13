@@ -31,6 +31,7 @@ pub mod text;
 mod channel;
 mod const_ops;
 mod acq_ops;
+mod scpi_ops;
 pub use text::Text;
 
 /// SFNT parsing for the PDF backend's font embedding (`pdf_font::parse`).
@@ -59,6 +60,10 @@ mod lane_b_tests;
 mod bcast_tests;
 #[cfg(test)]
 mod signal_flow_tests;
+#[cfg(test)]
+mod async2_tests;
+#[cfg(test)]
+mod on_error_tests;
 pub mod plotting;
 /// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
 pub mod qufig;
@@ -1633,6 +1638,15 @@ impl WorkerHandle {
         guard.take().unwrap()
     }
 
+    /// The message of a finished worker's error, if it has one and nobody
+    /// has collected it.
+    fn failure(&self) -> Option<String> {
+        match &*self.state.0.lock().unwrap() {
+            Some(Err(err)) => Some(err.msg.clone()),
+            _ => None,
+        }
+    }
+
     /// Non-blocking check — does not consume, `join` still works after.
     fn is_done(&self) -> bool {
         let (lock, _cvar) = &*self.state;
@@ -1930,6 +1944,9 @@ pub struct SerialState {
     /// Received but not yet read.
     rx: std::collections::VecDeque<u8>,
     bits: stream_ops::Bits,
+    /// An `scpi` query timed out: its reply may still be on the way, so the
+    /// next query waits for the line to go quiet first.
+    reply_owed: bool,
 }
 
 impl std::fmt::Debug for SerialState {
@@ -1976,6 +1993,8 @@ pub struct TcpConnState {
     /// Received but not yet read.
     rx: std::collections::VecDeque<u8>,
     bits: stream_ops::Bits,
+    /// As [`SerialState::reply_owed`].
+    reply_owed: bool,
 }
 
 impl std::fmt::Debug for TcpConnState {
@@ -4512,6 +4531,11 @@ pub struct Interp {
     pub show_display: bool,
     show_shown_upto: usize,
     show_page_counter: usize,
+    /// `on error e` handlers, and whether one is running.
+    error_handlers: Vec<on_events::ErrorHandler>,
+    in_error_handler: bool,
+    /// HTML files being rewritten by `savefig(..., refresh=)`.
+    live_pages: std::collections::HashSet<String>,
     /// Pages written by `show` and not yet taken by the host.
     pub shown_pages: Vec<String>,
     /// Widgets the script declared during THIS run, in declaration order --
@@ -4904,7 +4928,17 @@ fn e<T>(msg: impl Into<String>) -> R<T> {
 /// `"RuntimeError"` for anything that doesn't match a known shape.
 fn classify_error_kind(msg: &str) -> &'static str {
     let m = msg.to_ascii_lowercase();
-    if m.contains("is not defined")
+    // First the ones a script is likely to branch on, by their own opening
+    // words: the rest of such a message quotes data.
+    if m.contains("scpi: timeout:") || m.starts_with("channel_send: the channel stayed full") {
+        "TimeoutError"
+    } else if m.contains("scpi: bad reply:") {
+        "ReplyError"
+    } else if m.starts_with("read_frame: a frame failed") || m.starts_with("read_frame: a damaged frame") {
+        "FrameError"
+    } else if m.starts_with("error reading from serial port") {
+        "IOError"
+    } else if m.contains("is not defined")
         || m.contains("no variable named")
         || m.contains("no such column")
         || m.contains("no column named")
@@ -6835,6 +6869,9 @@ impl Interp {
             show_display: false,
             show_shown_upto: 0,
             show_page_counter: 0,
+            live_pages: Default::default(),
+            error_handlers: Vec::new(),
+            in_error_handler: false,
             shown_pages: Vec::new(),
             backend: "auto".into(),
             explicit_types: false,
@@ -7536,7 +7573,7 @@ impl Interp {
 
     /// Parse and run a whole program, returning captured output.
     pub fn run(&mut self, src: &str) -> R<()> {
-        self.run_tagged(src, 0)
+        self.run_tagged(src, 0).map_err(|err| self.run_error_handlers(err))
     }
 
     /// `run` for an imported file: its `SourceLine` markers carry `tag`.
@@ -7621,7 +7658,7 @@ impl Interp {
                         self.wait_for_enter(None)?;
                     }
                     Stmt::Expr(ex) => {
-                        let v = self.eval(ex)?;
+                        let v = self.eval(ex).map_err(|err| self.run_error_handlers(err))?;
                         if !matches!(v, Value::Nothing) {
                             self.global_types.remove("ans");
                             self.var_put("ans", v.clone());
@@ -7631,20 +7668,20 @@ impl Interp {
                         }
                     }
                     Stmt::Assign { name, .. } => {
-                        self.exec(s)?;
+                        self.exec(s).map_err(|err| self.run_error_handlers(err))?;
                         if !suppress {
                             if let Some(v) = self.var_get(name) {
                                 echo = Some((name.clone(), v.clone()));
                             }
                         }
                     }
-                    _ => self.exec(s)?,
+                    _ => self.exec(s).map_err(|err| self.run_error_handlers(err))?,
                 }
             } else {
-                self.exec(s)?;
+                self.exec(s).map_err(|err| self.run_error_handlers(err))?;
             }
             if !self.on_handlers.is_empty() {
-                self.poll_handlers()?;
+                self.poll_handlers().map_err(|err| self.run_error_handlers(err))?;
                 // a handler may have changed what is about to be echoed
                 if let Some((name, v)) = echo.as_mut() {
                     if let Some(now) = self.var_get(name) {
@@ -8557,6 +8594,30 @@ impl Interp {
     ///
     /// `redo` re-runs the body WITHOUT testing, which in a post-test loop
     /// means "go round again now" -- the same meaning it has in a `while`.
+    /// The record `catch e` and `on error e` hand to the script. Takes the
+    /// pending call stack, so it is built once per caught error.
+    fn exception_record(&mut self, msg: &str) -> Value {
+        let trace = self.error_trace(msg, &self.script_name).unwrap_or_default();
+        let stack = self.pending_error_stack.take().unwrap_or_default();
+        self.last_error_site = None;
+        let text = |s: String| Value::Str(s.into());
+        Value::Model(Arc::new(ModelHandle::new(
+            "exception",
+            vec![
+                ("message".to_string(), text(msg.to_string())),
+                ("type".to_string(), text(classify_error_kind(msg).to_string())),
+                ("class".to_string(), text("error".to_string())),
+                ("line".to_string(), Value::Num((self.current_line & LINE_MASK) as f64)),
+                ("file".to_string(), Value::Str(self.file_of(self.current_line).into())),
+                ("trace".to_string(), text(trace)),
+                (
+                    "stack".to_string(),
+                    text(if stack.is_empty() { "(no function call involved)".to_string() } else { stack.join(" > ") }),
+                ),
+            ],
+        )))
+    }
+
     /// The `try`/`catch` half of `Stmt::Try`, split out so `finally` can
     /// wrap it without the handler logic being written twice.
     fn exec_try(&mut self, body: &[Stmt], catch_var: &Option<String>, handler: &[Stmt], has_catch: bool, else_: &[Stmt]) -> R<()> {
@@ -8571,33 +8632,14 @@ impl Interp {
                     // still swallows, exactly as it always has: that is
                     // existing behaviour and not something adding
                     // `finally` should quietly change.
-                    if !has_catch {
+                    // `exit()` travels as an error so that it unwinds; it is
+                    // not one, and no `catch` may keep the script running.
+                    if !has_catch || self.exit_code.is_some() {
                         return Err(err);
                     }
-                    let trace_text = self.error_trace(&err.msg, &self.script_name).unwrap_or_default();
-                    let stack = self.pending_error_stack.take().unwrap_or_default();
-                    self.last_error_site = None;
+                    let record = self.exception_record(&err.msg);
                     if let Some(name) = catch_var {
-                        let record = ModelHandle::new(
-                            "exception",
-                            vec![
-                                ("message".to_string(), Value::Str(err.msg.clone().into())),
-                                ("type".to_string(), Value::Str(classify_error_kind(&err.msg).to_string().into())),
-                                ("class".to_string(), Value::Str("error".to_string().into())),
-                                ("line".to_string(), Value::Num((self.current_line & LINE_MASK) as f64)),
-                                ("file".to_string(), Value::Str(self.file_of(self.current_line).into())),
-                                ("trace".to_string(), Value::Str(trace_text.clone().into())),
-                                (
-                                    "stack".to_string(),
-                                    Value::Str(if stack.is_empty() {
-                                        "(no function call involved)".to_string().into()
-                                    } else {
-                                        stack.join(" > ").into()
-                                    }),
-                                ),
-                            ],
-                        );
-                        self.var_set(name, Value::Model(Arc::new(record)))?;
+                        self.var_set(name, record)?;
                     }
                     self.exec_block(handler)
                 } else {
@@ -8606,6 +8648,12 @@ impl Interp {
                     // the follow-up must not be reported as a failure of
                     // the thing being tried, which is what putting it at
                     // the end of the `try` body would do.
+                    //
+                    // Not after a `return`, `break` or `continue`, which
+                    // left the `try` altogether.
+                    if self.ret.is_some() || self.loop_signal.is_some() {
+                        return Ok(());
+                    }
                     self.exec_block(else_)
                 }
     }
@@ -9301,6 +9349,9 @@ impl Interp {
                         if self.on_handlers.is_empty() { Ok(()) } else { self.poll_handlers() }
                     });
                     if let Err(err) = step {
+                        if self.exit_code.is_some() {
+                            return Err(err);
+                        }
                         // Consumed (not read) — an absorbed failure here
                         // must not leak a stale snapshot into a later,
                         // unrelated `try/catch`'s `e.stack`.
@@ -10017,7 +10068,7 @@ impl Interp {
     /// `savefig(path)` -- dispatches by extension. SVG/HTML/TikZ share one
     /// draw-command list (`plotting::build_draw_ops`) so they never visually
     /// disagree; PNG/PDF need their own encoders and are tracked in IMPL.md.
-    fn save_figure(&mut self, path: &str, embed_fonts: bool) -> R<()> {
+    fn save_figure(&mut self, path: &str, embed_fonts: bool, refresh: Option<f64>) -> R<()> {
         let ext = std::path::Path::new(path)
             .extension()
             .and_then(|e| e.to_str())
@@ -10038,7 +10089,11 @@ impl Interp {
         // a silently blank/broken file. PNG export for actual raster content
         // (`Value::Image`) IS supported, via `save_image(path, img)` -- see
         // `image::encode_png`.
-        let bytes: Vec<u8> = match ext.as_str() {
+        let is_html = matches!(ext.as_str(), "html" | "htm");
+        if refresh.is_some() && !is_html {
+            return e(format!("savefig: refresh= makes a page that reloads itself, so the file must end in .html, not `{path}`"));
+        }
+        let mut bytes: Vec<u8> = match ext.as_str() {
             "svg" => plotting::render_svg(&self.figure, width, height, embed_fonts).into_bytes(),
             "html" | "htm" => plotting::render_html(&self.figure, width, height, embed_fonts).into_bytes(),
             "tikz" | "tex" => plotting::render_tikz(&self.figure, width, height).into_bytes(),
@@ -10059,11 +10114,46 @@ impl Interp {
                 ))
             }
         };
-        crate::qfs::write(path, &bytes).map_err(|err| EvalError {
+        if let Some(secs) = refresh {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis();
+            bytes = plotting::make_live_html(&String::from_utf8_lossy(&bytes), (secs * 1000.0) as u64, now).into_bytes();
+        }
+        // A page may be read while it is written (a browser reloading it), so
+        // HTML is swapped in whole. On Windows the swap can be refused for a
+        // moment while something has the old file open.
+        let written = if is_html {
+            let mut result = crate::qfs::write_replacing(path, &bytes);
+            for _ in 0..50 {
+                if result.is_ok() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                result = crate::qfs::write_replacing(path, &bytes);
+            }
+            result
+        } else {
+            crate::qfs::write(path, &bytes)
+        };
+        written.map_err(|err| EvalError {
             msg: format!("savefig: could not write `{path}`: {err}"),
         })?;
-        self.figures += 1;
-        let _ = writeln!(self.out, "· savefig {path}");
+        match refresh {
+            // A live page is rewritten many times: say so once.
+            Some(secs) => {
+                if !self.live_pages.insert(path.to_string()) {
+                    return Ok(());
+                }
+                let _ = writeln!(self.out, "· savefig {path} (live: the page reloads every {secs} s; later writes are not listed)");
+            }
+            None => {
+                self.live_pages.remove(path);
+                self.figures += 1;
+                let _ = writeln!(self.out, "· savefig {path}");
+            }
+        }
         // A `.qufig` is not an export for a reader: the print-readiness,
         // legend-fit and font notes below are about a picture, so they do not apply.
         if ext == "qufig" {
@@ -25231,6 +25321,7 @@ self.eval_grad(loss, wrt)
                     peer: peer.to_string(),
                     rx: Default::default(),
                     bits: Default::default(),
+                    reply_owed: false,
                 }))))
             }
             // `tcp_connect(host, port)` blocks until connected (or the OS
@@ -25255,6 +25346,7 @@ self.eval_grad(loss, wrt)
                     peer,
                     rx: Default::default(),
                     bits: Default::default(),
+                    reply_owed: false,
                 }))))
             }
             // `tcp_send(conn, data)` writes `data`'s UTF-8 bytes to the
@@ -38320,9 +38412,16 @@ self.eval_grad(loss, wrt)
                         }
                     }
                 }
-                self.figures += 1;
-                let (x, y) = plot_xy(&args)?;
+                let (mut x, mut y) = plot_xy(&args)?;
                 let npts = y.len();
+                // `decimate=` is for lines; on the others it stays an unread,
+                // refused keyword.
+                let thinned = match f {
+                    "plot" | "stair" => decimate_series(f, &style, &mut x, &mut y)?,
+                    _ => false,
+                };
+                let drawn = y.len();
+                self.figures += 1;
                 let marker = match f {
                     "stem" => "stem".to_string(),
                     "bar" => "bar".to_string(),
@@ -38380,7 +38479,79 @@ self.eval_grad(loss, wrt)
                     // to stay readable on a busy field", and they compose.
                     marker_shadow: style_entry(&style, "shadow").is_some_and(|(_, v)| truthy(v)),
                 });
-                let _ = writeln!(self.out, "· {f}: figure {} ({npts} points)", self.figures);
+                let k = panel.series.len() - 1;
+                if x_is_index(&args) {
+                    panel.index_x.push(k);
+                }
+                if thinned {
+                    panel.thinned.push(k);
+                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points, drawn as {drawn}: the min and max of each run of samples)", self.figures);
+                } else {
+                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points)", self.figures);
+                }
+                Ok(Value::Nothing)
+            }
+            // `update_plot([x,] y, [series=0, decimate=])` (v0.4.42): new data
+            // for a series already on the current axes, for plots that follow
+            // an acquisition. Titles, limits, colours and labels stay.
+            "update_plot" => {
+                if arg_all(&args).is_empty() || arg_all(&args).len() > 2 {
+                    return e("update_plot(y) or update_plot(x, y): one or two vectors");
+                }
+                let only_y = x_is_index(&args);
+                if only_y && args.len() == 2 {
+                    return e("update_plot(x, y): both must be numeric vectors");
+                }
+                let (mut x, mut y) = plot_xy(&args)?;
+                if x.len() != y.len() {
+                    return e(format!("update_plot: x has {} points but y has {}", x.len(), y.len()));
+                }
+                let npts = y.len();
+                let k = match style_entry(&style, "series") {
+                    Some((_, v)) => v.as_index().map_err(|m| EvalError { msg: format!("update_plot: series= {m}") })?,
+                    None => 0,
+                };
+                let color = style_str(&style, "color");
+                let label = style_str(&style, "label");
+                let panel = self.figure.current_panel_mut();
+                let n = panel.series.len();
+                if k > n || (k == n && n > 0) {
+                    return e(format!("update_plot: there is no series {k} on these axes ({n} drawn, counted from 0)"));
+                }
+                let was_index = k == n || panel.index_x.contains(&k);
+                if only_y && !was_index {
+                    // Keep the script's own x axis only while it still fits.
+                    let have = panel.series[k].x.len();
+                    if have != y.len() || panel.thinned.contains(&k) {
+                        return e(format!(
+                            "update_plot: series {k} has its own x axis ({have} points drawn), which does \
+                             not fit {npts} new values -- pass both: update_plot(x, y)"
+                        ));
+                    }
+                    x = panel.series[k].x.clone();
+                }
+                let thinned = decimate_series("update_plot", &style, &mut x, &mut y)?;
+                if k == n {
+                    panel.series.push(plotting::Series { x, y, marker: "line".into(), ..Default::default() });
+                    self.figures += 1;
+                } else {
+                    panel.series[k].x = x;
+                    panel.series[k].y = y;
+                }
+                if color.is_some() {
+                    panel.series[k].color = color;
+                }
+                if label.is_some() {
+                    panel.series[k].label = label;
+                }
+                panel.index_x.retain(|&i| i != k);
+                if only_y && was_index {
+                    panel.index_x.push(k);
+                }
+                panel.thinned.retain(|&i| i != k);
+                if thinned {
+                    panel.thinned.push(k);
+                }
                 Ok(Value::Nothing)
             }
             // `hist(samples)` / `hist(samples, bins)` bins raw samples into
@@ -39301,6 +39472,8 @@ self.eval_grad(loss, wrt)
             }
             // § acquisition (v0.4.37, `acq_ops.rs`): wait_any, read_frame, ...
             n if acq_ops::NAMES.contains(&n) => acq_ops::call(self, f, &args, &style),
+            // `scpi` (v0.4.42, `scpi_ops.rs`): one query, one checked reply.
+            "scpi" => scpi_ops::call(self, &args, &style),
             "byte_stream" => stream_ops::byte_stream(&args),
             "serial_mock" => stream_ops::serial_mock(self, &args, &style),
             // `read_all_text(path)` (§ wait until / sleep, scoped
@@ -40405,12 +40578,19 @@ self.eval_grad(loss, wrt)
                 Ok(Value::Nothing)
             }
             "loglog" | "semilogx" | "semilogy" => {
-                let (x, y) = plot_xy(&args)?;
+                let (mut x, mut y) = plot_xy(&args)?;
+                let npts = y.len();
+                let thinned = decimate_series(f, &style, &mut x, &mut y)?;
+                let drawn = y.len();
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
                 let marker = apply_line_style(style_str(&style, "marker").or_else(|| plot_marker_hint(&args)).unwrap_or_else(|| "line".into()), &style);
                 let panel = self.figure.panel_for_new_series();
                 panel.series.push(plotting::Series { x, y, label, marker, color, ..Default::default() });
+                if thinned {
+                    panel.thinned.push(panel.series.len() - 1);
+                    let _ = writeln!(self.out, "· {f}: {npts} points drawn as {drawn}: the min and max of each run of samples");
+                }
                 if f != "semilogy" { panel.xscale = Scale::Log; }
                 if f != "semilogx" { panel.yscale = Scale::Log; }
                 self.figures += 1;
@@ -44187,7 +44367,19 @@ self.eval_grad(loss, wrt)
                     // font installed.
                     None => plotting::resolve_theme(&self.figure.theme).print_ready,
                 };
-                self.save_figure(&path, embed_fonts)?;
+                // `refresh=seconds` (v0.4.42): an HTML page that reloads itself.
+                let refresh = match style_entry(&style, "refresh") {
+                    None | Some((_, Value::Nothing)) | Some((_, Value::Bool(false))) => None,
+                    Some((_, Value::Bool(true))) => Some(1.0),
+                    Some((_, v)) => {
+                        let s = v.as_num().map_err(|m| EvalError { msg: format!("savefig: refresh= {m}") })?;
+                        if !(0.1..=86400.0).contains(&s) {
+                            return e(format!("savefig: refresh= is the seconds between reloads, 0.1 to 86400, got {s}"));
+                        }
+                        Some(s)
+                    }
+                };
+                self.save_figure(&path, embed_fonts, refresh)?;
                 Ok(Value::Nothing)
             }
 
@@ -47766,6 +47958,43 @@ fn plot_xy(args: &[Value]) -> R<(Vec<f64>, Vec<f64>)> {
     Ok((x, y))
 }
 
+/// Was the x axis left to `plot_xy`, i.e. the sample number?
+fn x_is_index(args: &[Value]) -> bool {
+    !matches!((args.first(), args.get(1)), (Some(a), Some(b)) if to_vec(a).is_ok() && to_vec(b).is_ok())
+}
+
+/// `decimate=n` (or `true`, meaning 2000): thin `x`/`y` in place to about `n`
+/// points, keeping every run's minimum and maximum. `true` if anything went.
+fn decimate_series(who: &str, style: &[(String, Value)], x: &mut Vec<f64>, y: &mut Vec<f64>) -> R<bool> {
+    let max = match style_entry(style, "decimate") {
+        None | Some((_, Value::Nothing)) | Some((_, Value::Bool(false))) => return Ok(false),
+        Some((_, Value::Bool(true))) => 2000,
+        Some((_, v)) => {
+            let n = v.as_num().map_err(|m| EvalError { msg: format!("{who}: decimate= {m}") })?;
+            if !(n.fract() == 0.0 && n >= 4.0) {
+                return e(format!("{who}: decimate= is the number of points to draw, a whole number >= 4, got {n}"));
+            }
+            n.min(1.0e12) as usize
+        }
+    };
+    if x.len() != y.len() {
+        return e(format!("{who}: x has {} points but y has {}", x.len(), y.len()));
+    }
+    if y.len() <= max {
+        return Ok(false);
+    }
+    if x.windows(2).any(|w| !(w[0] <= w[1])) {
+        return e(format!(
+            "{who}: decimate= needs x in increasing order (it thins runs of neighbouring samples); \
+             sort the points or leave decimate= out"
+        ));
+    }
+    let (tx, ty) = plotting::minmax_decimate(x, y, max);
+    *x = tx;
+    *y = ty;
+    Ok(true)
+}
+
 /// Equal-width bucket counts for `hist`/`histogram`: `bins` buckets spanning
 /// `[min(samples), max(samples)]`, returned as (bin-center, count) -- ready to
 /// feed straight into a `bar`-marker `Series`.
@@ -49381,7 +49610,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
     "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "save_weights", "savefig", "savgol", "sawtooth",
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
-    "score_classifier", "score_regressor", "search_space", "sech", "seed",
+    "score_classifier", "score_regressor", "scpi", "search_space", "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
     "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_flush", "serial_mock", "serial_open", "serial_pair", "serial_ports",
     "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256", "shap_values",
@@ -49410,7 +49639,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "trnd", "tsne", "tstat", "tune", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
-    "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "upper", "upsample", "val",
+    "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "update_plot", "upper", "upsample", "val",
     "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "wait_any", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",

@@ -408,7 +408,7 @@ y = <span class="n">5</span> ppm               <span class="c"># 5e-6 -- literal
 elapsed_s = <span class="f">toc</span>()
 <span class="f">print</span>(<span class="s">"took {elapsed_s:.4f}s"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>took 0.0089s</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>took 0.0164s</pre></div></div>
 <p><code>track</code> and <code>grad</code> are the entry points to Qu's reverse-mode autodiff tape: wrap the inputs you want a derivative with respect to in <code>track</code> (or its alias <code>param</code>), build an ordinary arithmetic expression from them, and then call <code>grad</code> on the result to walk the tape backwards. Here <code>x</code> is tracked, <code>y = x^2 + 2x</code> is computed from it, and <code>grad</code> returns <code>dy/dx</code> evaluated at <code>x = 3</code> (analytically <code>2x + 2 = 8</code>), which is then printed:</p>
 <div class="example"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
 y = x * x + <span class="n">2</span> * x
@@ -417,12 +417,11 @@ dy_dx = <span class="f">grad</span>(y, <span class="a">wrt</span>=x)      <span 
 </code></pre>
 </div>
 <p>A numeric literal followed directly by a recognized suffix is normalized to its SI base value at the moment it is parsed — no explicit conversion call needed. <code>5 kHz</code> becomes <code>5000</code> (hertz, the base unit) and <code>50m</code> uses the bare SI-magnitude prefix form (no base unit attached) to mean <code>50 * 1e-3</code>. Both results are ordinary numbers from that point on, so they print like any other value:</p>
-<div class="example hasout"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
+<div class="example"><pre class="hl"><code>Fs = <span class="n">5</span> kHz        <span class="c"># normalizes to 5000</span>
 dt = <span class="n">50m</span>          <span class="c"># bare SI-magnitude prefix: 50 * 1e-3 = 0.05 (no base unit)</span>
 <span class="f">print</span>(<span class="s">"Fs = {Fs}, dt = {dt}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>warning: bare `m` means MILLI here, so `5 m` is 0.005, not 5 metres. Say which you mean with `m means meter` or `m means milli` (or use `mm`/`cm`/`km`, which are unambiguous). `ignore warning m` silences this
-Fs = 5 kHz, dt = 0.05</pre></div></div>
+</div>
 <pre><code>Fs = 5000, dt = 0.05
 </code></pre>
 <p><code>estimate_complexity</code> turns a handful of <code>(size, time)</code> measurements into an empirical Big-O label, which is the natural finishing move after lap-timing a sweep with <code>tic</code>/<code>toc</code>. The example below times summing the first <code>n</code> integers at four increasing sizes, collecting each elapsed time into a <code>times</code> list with <code>append</code>, iterating the <code>sizes</code> list by value with <code>for n in sizes</code> rather than by index. <code>estimate_complexity</code> prints its own fit summary as a side effect and also returns the label string, which is printed again explicitly here for clarity:</p>
@@ -462,6 +461,41 @@ label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="
 <span class="k">end</span>
 </code></pre>
 </div>
+<p><code>catch err</code> gives a record with <code>.message</code>, <code>.type</code>, <code>.line</code>, <code>.file</code>, <code>.trace</code> and <code>.stack</code>. <code>finally</code> runs however the block is left. Since v0.4.42 <code>.type</code> also says <code>"TimeoutError"</code>, <code>"ReplyError"</code> or <code>"FrameError"</code> where that is what happened, and <code>exit()</code> is no longer stopped by <code>catch</code>.</p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">return</span> <span class="k">none</span>                     <span class="c"># an instrument that says nothing</span>
+<span class="k">end</span> <span class="k">function</span>
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
+<span class="k">try</span>
+    v = <span class="f">scpi</span>(port, <span class="s">"MEAS:VOLT?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>)
+<span class="k">catch</span> err
+    <span class="f">print</span>(err.type)
+finally
+    <span class="f">print</span>(<span class="s">"finally"</span>)
+<span class="k">end</span>
+</code></pre>
+</div>
+<pre><code>TimeoutError
+finally
+</code></pre>
+<p><code>on error e ... end on</code> (<em>added in v0.4.42</em>) is for the error nothing caught: log it, close ports, and let the script fail. It cannot resume, and the exit status stays a failure.</p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">return</span> <span class="k">none</span>
+<span class="k">end</span> <span class="k">function</span>
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
+on error e
+    <span class="f">print</span>(<span class="s">"stopping: {e.type} at line {e.line}"</span>)
+    <span class="f">close</span>(port)
+<span class="k">end</span> on
+v = <span class="f">scpi</span>(port, <span class="s">"MEAS:VOLT?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>)
+<span class="f">print</span>(<span class="s">"not reached"</span>)
+</code></pre>
+</div>
+<pre><code>stopping: TimeoutError at line 9
+<span class="e">qu: runtime error: scpi: timeout: "MEAS:VOLT?" failed: no reply (a command that has no reply is sent with write_line)</span>
+  at x.qu:9
+</code></pre>
+<p>A worker that fails and is never <code>join</code>ed does not stop the script; since v0.4.42 <code>qu run</code> warns about it at the end if the worker had finished by then.</p>
 <p><code>explain</code> is the transparency tool for the soft-compile tier: point it at the name of a user-defined function to find out whether calls to it are running the fast register-only path or falling back to the tree-walking interpreter, and why. Here a trivial numeric function is defined and then explained, printing its soft-compile report:</p>
 <div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">double</span>(x)
     <span class="k">return</span> x * <span class="n">2</span>
@@ -541,7 +575,7 @@ p = <span class="f">gpu_probe_info</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

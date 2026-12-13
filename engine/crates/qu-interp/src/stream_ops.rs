@@ -774,6 +774,12 @@ fn write(it: &mut Interp, f: &str, args: &[Value], style: &[(String, Value)]) ->
     Ok(Value::Nothing)
 }
 
+/// Write `bytes` to a port or connection, and let a scripted device answer.
+pub(crate) fn send_bytes(it: &mut Interp, who: &str, h: &Value, bytes: &[u8]) -> R<()> {
+    let requests = Src::writable(who, h)?.emit(who, bytes)?;
+    serial_ops::answer(it, h, requests)
+}
+
 /// `write_bit(h, 0|1)` -- bits collect into a byte, most significant first;
 /// the byte is sent after 8 bits, or zero-padded at `close`.
 fn write_bit(s: &mut Src, b: i64) -> R<Vec<Value>> {

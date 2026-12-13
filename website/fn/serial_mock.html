@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>serial_mock — Qu function reference</title>
-<meta name="description" content="serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true]) in the Qu programming language. Makes a virtual port with a scripted device on it. fn gets each line…">
+<meta name="description" content="serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=]) in the Qu programming language. Makes a virtual port with a scripted device…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/serial_mock.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="serial_mock — Qu function reference">
-<meta property="og:description" content="serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true]) in the Qu programming language. Makes a virtual port with a scripted device on it. fn gets each line…">
+<meta property="og:description" content="serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=]) in the Qu programming language. Makes a virtual port with a scripted device…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/serial_mock.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="serial_mock — Qu function reference">
-<meta name="twitter:description" content="serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true]) in the Qu programming language. Makes a virtual port with a scripted device on it. fn gets each line…">
+<meta name="twitter:description" content="serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=]) in the Qu programming language. Makes a virtual port with a scripted device…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"serial_mock","item":"https://qu.kallelay.com/fn/serial_mock.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"serial_mock","description":"serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true]) in the Qu programming language. Makes a virtual port with a scripted device on it. fn gets each line…","url":"https://qu.kallelay.com/fn/serial_mock.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"serial_mock","description":"serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=]) in the Qu programming language. Makes a virtual port with a scripted device…","url":"https://qu.kallelay.com/fn/serial_mock.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,20 +68,72 @@
 <h1>serial_mock</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/concurrency.html">Concurrency</a></p>
-<pre class="fnsig"><code>serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true])</code></pre>
+<pre class="fnsig"><code>serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=])</code></pre>
 <p class="fnnote">Input: fn, timeout_ms &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Makes a virtual port with a scripted device on it. <code>fn</code> gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or <code>none</code> for silence. <code>lines=false</code> hands <code>fn</code> the bytes of each write instead, for binary commands. <code>corrupt=k</code> flips bit <code>k</code> of what the port receives, once. <em>Added in v0.4.32.</em></p>
+<p>Makes a virtual port with a scripted device on it. <code>fn</code> gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or <code>none</code> for silence. <code>lines=false</code> hands <code>fn</code> the bytes of each write instead, for binary commands. <code>corrupt=k</code> flips bit <code>k</code> of what the port receives, once. <code>rate=</code>, <code>baud=</code> and <code>latency=</code> pace what the device sends back, as for <code>serial_pair</code>; the device receives at once. <em>Added in v0.4.32; <code>rate=</code>, <code>baud=</code>, <code>latency=</code> in v0.4.42.</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true])</code></td><td><div class="ioitem"><code>fn</code> <span class="iotype">vector</span><span class="iodesc"><code>fn</code> gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or <code>none</code> for silence.</span></div>
-<div class="ioitem"><code>timeout_ms</code> <span class="iotype">optional (default <code>1000, corrupt=, lines=true</code>)</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Makes a virtual port with a scripted device on it. <code>corrupt=k</code> flips bit <code>k</code> of what the port receives, once. <em>Added in v0.4.32.</em>.</td></tr>
+<tr><td class="iocode"><code>serial_mock(fn, [timeout_ms=1000, corrupt=, lines=true, rate=, baud=, latency=])</code></td><td><div class="ioitem"><code>fn</code> <span class="iotype">vector</span><span class="iodesc"><code>fn</code> gets each line written to the port (without its newline) and returns the reply: text (sent with a newline), a byte vector (sent as is), or <code>none</code> for silence.</span></div>
+<div class="ioitem"><code>timeout_ms</code> <span class="iotype">optional (default <code>1000, corrupt=, lines=true, rate=, baud=, latency=</code>)</span><span class="iogap">not documented yet</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>Makes a virtual port with a scripted device on it. <code>corrupt=k</code> flips bit <code>k</code> of what the port receives, once. <code>rate=</code>, <code>baud=</code> and <code>latency=</code> pace what the device sends back, as for <code>serial_pair</code>; the device receives at once. <em>Added in v0.4.32; <code>rate=</code>, <code>baud=</code>, <code>latency=</code> in v0.4.42.</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">return</span> <span class="k">none</span>                     <span class="c"># an instrument that says nothing</span>
+<span class="k">end</span> <span class="k">function</span>
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
+<span class="k">try</span>
+    v = <span class="f">scpi</span>(port, <span class="s">"MEAS:VOLT?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>)
+<span class="k">catch</span> err
+    <span class="f">print</span>(err.type)
+finally
+    <span class="f">print</span>(<span class="s">"finally"</span>)
+<span class="k">end</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
+        <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">if</span> cmd == <span class="s">"MEAS:VOLT?"</span>
+        <span class="k">return</span> <span class="s">"+4.987E+00"</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">if</span> cmd == <span class="s">"MEAS:ALL?"</span>
+        <span class="k">return</span> <span class="s">"1.5,2.5,3.5"</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">if</span> cmd == <span class="s">"MEAS:CURR?"</span>
+        <span class="k">return</span> <span class="s">"ERR"</span>
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">return</span> <span class="k">none</span>
+<span class="k">end</span> <span class="k">function</span>
+
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">100</span>)
+<span class="f">print</span>(<span class="f">scpi</span>(port, <span class="s">"*IDN?"</span>))
+<span class="f">print</span>(<span class="f">scpi</span>(port, <span class="s">"MEAS:VOLT?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>))
+<span class="f">print</span>(<span class="f">scpi</span>(port, <span class="s">"MEAS:ALL?"</span>, <span class="a">reply</span>=<span class="s">"numbers"</span>))
+<span class="k">try</span>
+    i = <span class="f">scpi</span>(port, <span class="s">"MEAS:CURR?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>)
+<span class="k">catch</span> err
+    <span class="f">print</span>(err.message)
+<span class="k">end</span> <span class="k">try</span>
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">return</span> <span class="k">none</span>
+<span class="k">end</span> <span class="k">function</span>
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
+on error e
+    <span class="f">print</span>(<span class="s">"stopping: {e.type} at line {e.line}"</span>)
+    <span class="f">close</span>(port)
+<span class="k">end</span> on
+v = <span class="f">scpi</span>(port, <span class="s">"MEAS:VOLT?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>)
+<span class="f">print</span>(<span class="s">"not reached"</span>)
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
 <span class="k">end</span> <span class="k">function</span>
@@ -92,80 +144,6 @@ port = <span class="f">serial_mock</span>(device)
 <span class="f">close</span>(port)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
-    <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
-        <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
-    <span class="k">end</span> <span class="k">if</span>
-    <span class="k">return</span> <span class="k">none</span>                     <span class="c"># silence</span>
-<span class="k">end</span> <span class="k">function</span>
-
-port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">100</span>)
-<span class="f">write_line</span>(port, <span class="s">"*IDN?"</span>)
-<span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># TUC,EIS-Mini,0001,1.0</span>
-<span class="f">write_line</span>(port, <span class="s">"*RST"</span>)
-<span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
-<span class="f">close</span>(port)
-</code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code>tries_seen = <span class="n">0</span>
-<span class="k">function</span> <span class="f">device</span>(cmd)
-    <span class="k">global</span> tries_seen
-    tries_seen = tries_seen + <span class="n">1</span>
-    <span class="k">if</span> tries_seen &lt; <span class="n">3</span>
-        <span class="k">return</span> <span class="k">none</span>            <span class="c"># silent the first two times</span>
-    <span class="k">end</span> <span class="k">if</span>
-    <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="k">function</span> <span class="f">query</span>(port, cmd, wait, retries)
-    <span class="k">for</span> attempt <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> retries
-        <span class="f">serial_flush</span>(port)                    <span class="c"># drop a late reply to an earlier try</span>
-        <span class="f">write_line</span>(port, cmd)
-        r = <span class="f">read_line</span>(port, <span class="a">timeout</span>=wait)
-        <span class="k">if</span> r != <span class="k">none</span>
-            <span class="k">return</span> r
-        <span class="k">end</span> <span class="k">if</span>
-        <span class="f">print</span>(<span class="s">"  attempt {attempt}: no answer in {wait} s"</span>)
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="f">error</span>(<span class="s">"no answer to '{cmd}' after {retries} tries"</span>)
-<span class="k">end</span> <span class="k">function</span>
-
-port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">1000</span>)
-<span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>, <span class="n">0.05</span>, <span class="n">4</span>))
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>  attempt 1: no answer in 0.05 s
-  attempt 2: no answer in 0.05 s
-TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># a scripted device that is silent the first two times</span>
-asked = <span class="n">0</span>
-<span class="k">function</span> <span class="f">device</span>(cmd)
-    <span class="k">global</span> asked
-    asked = asked + <span class="n">1</span>
-    <span class="k">if</span> cmd == <span class="s">"*IDN?"</span> <span class="k">and</span> asked &gt;= <span class="n">3</span>
-        <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
-    <span class="k">end</span> <span class="k">if</span>
-    <span class="k">return</span> <span class="k">none</span>
-<span class="k">end</span> <span class="k">function</span>
-
-<span class="k">function</span> <span class="f">query</span>(port, cmd, <span class="a">tries</span>=<span class="n">3</span>)
-    <span class="k">for</span> attempt <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> tries
-        <span class="f">write_line</span>(port, cmd)
-        r = <span class="f">read_line</span>(port)
-        <span class="k">if</span> r != <span class="k">none</span>
-            <span class="k">return</span> r
-        <span class="k">end</span> <span class="k">if</span>
-        <span class="f">print</span>(<span class="s">"attempt {attempt}: no answer"</span>)
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="f">error</span>(<span class="s">"no answer to '{cmd}' after {tries} tries"</span>)
-<span class="k">end</span> <span class="k">function</span>
-
-port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
-<span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>))
-<span class="f">close</span>(port)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>attempt 1: no answer
-attempt 2: no answer
-TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -177,7 +155,7 @@ TUC,EIS-Mini,0001,1.0</pre></div></div><p class="fnfrom">from <a href="../docs/c
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

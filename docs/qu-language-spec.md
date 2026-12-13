@@ -1419,7 +1419,18 @@ finally
 end
 ```
 
-The catch variable `e` is a `record` with fields: `message`, `line`, `stack`, `type`.
+The catch variable `e` is a `record` with fields: `message`, `type`, `class`
+(always `"error"`), `line`, `file`, `trace`, `stack`. `type` is one of
+`NameError`, `ShapeError`, `IndexError`, `TypeError`, `IOError`, `RuntimeError`
+and, since v0.4.42, `TimeoutError` (an `scpi` reply that did not arrive or was
+cut short, a `channel_send` that timed out), `ReplyError` (an `scpi` reply that
+does not parse) and `FrameError` (`read_frame(..., on_bad="error")`). A serial
+read that times out is not an error: it gives `none`. For an error raised in a
+`spawn` worker or a `parallel for`, `line` is that of the `join` or of the loop.
+
+`finally` runs however the block is left: normally, by an error, `return`,
+`break`, `continue` or `exit()`. `else` runs only when the body ran to its end.
+`exit()` is not an error: no `catch` stops it (v0.4.42).
 
 Raising errors:
 
@@ -1435,7 +1446,33 @@ end if
 
 `error` raises an exception and stops. `warn` prints a diagnostic but continues execution.
 
-BASIC `ON ERROR GOTO` is NOT part of the base language. Use `try / catch / end`.
+### `on error` (v0.4.42)
+
+```qu
+on error e
+    print("stopped at line {e.line}: {e.message}")
+    close(port)
+end on
+```
+
+The block runs when an error that nothing caught is about to stop the script,
+including one raised inside another `on` handler or a timer. `e` is the record
+`catch` gives. `try / catch` comes first: a caught error never reaches it.
+
+- Nothing resumes. After the handlers the script ends with the original error
+  and a failing exit status; `exit(0)` in a handler is ignored, `exit(n)` with
+  `n` not zero chooses the status.
+- Several handlers run in the order registered, each once. `on error e as h`
+  gives a handle for `h.pause()`, `h.remove()`.
+- An error inside a handler is reported together with the original one and does
+  not start the handlers again.
+- Only errors after the statement has run are handled: not syntax errors, not
+  `exit()`, not a stop requested by the host.
+- `on error` followed by a name is this form. A variable called `error` in a
+  condition (`on error do`, `on error == 1`) keeps its meaning.
+
+BASIC `ON ERROR GOTO` is NOT part of the base language: `on error` cannot
+return to the failing statement. To go on after a failure, use `try / catch / end`.
 (`try` is the one MATLAB-style exception to the `end <introducer>` terminator
 rule of §16; all other blocks close with `end if`, `end for`, `end while`,
 `end each`, `end with`, `end module`, `end model`, `end train`, ... .)

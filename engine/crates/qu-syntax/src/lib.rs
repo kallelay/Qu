@@ -809,6 +809,8 @@ pub enum OnTrigger {
     Change(Expr),
     /// `on x > 5`: a condition turning from false to true.
     Condition(Expr),
+    /// `on error e`: an error that nothing caught, about to stop the script.
+    Error(String),
 }
 
 /// How many times an `on` handler may fire; without one, every time.
@@ -3045,6 +3047,25 @@ impl Parser {
             ));
         }
         self.bump(); // on
+        // `on error e`: an identifier follows `error` on the header line. A
+        // variable called `error` in a condition (`on error do`,
+        // `on error == 1`, `on error once`) is still a condition.
+        if matches!(self.peek(), Tok::Ident(w) if w == "error")
+            && matches!(self.peek_at(1), Tok::Ident(w) if w != "once")
+            && (matches!(self.peek_at(2), Tok::Keyword("do" | "as") | Tok::Newline | Tok::Eof | Tok::Op(";"))
+            || matches!(self.peek_at(2), Tok::Ident(w) if matches!(w.as_str(), "once" | "reentry" | "now")))
+        {
+            self.bump(); // error
+            let param = self.expect_name()?;
+            let OnOptions { name, count, reentry, now } = self.on_options()?;
+            if count.is_some() || reentry.is_some() || now.is_some() {
+                return self.err("`on error` takes only `as h`: it runs once, as the script stops");
+            }
+            self.on_do(false)?;
+            let body = self.block(&["end"])?;
+            self.expect_end(&["on", "do"])?;
+            return Ok(Stmt::On { trigger: OnTrigger::Error(param), param: None, name, reentry, now, count, body });
+        }
         let is_change = matches!(self.peek(), Tok::Ident(w) if w == "change")
             && matches!(self.peek_at(1), Tok::Op("("))
             && self.paren_close_offset(1).is_some_and(|c| {

@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>plot(y)</code> / <code>plot(x, y)</code> / <code>plot(x, y, "o")</code></pre>
 <p class="fnnote">Input: y &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>. <code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting <code>x</code> uses <code>0, 1, 2, ...</code>.</p>
+<p>Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>. <code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting <code>x</code> uses <code>0, 1, 2, ...</code>. <code>decimate=n</code> (or <code>true</code> for 2000) draws about <code>n</code> points of a long line: the first, the last, and the smallest and largest <code>y</code> of each run of samples, so a one-sample spike stays visible; the figure then holds only those points, <code>x</code> must be increasing, and a line saying so is printed. Also on <code>stair</code>, <code>semilogx</code>, <code>semilogy</code> and <code>loglog</code>. *<code>decimate=</code> added in v0.4.42.* Returns nothing; adds one series to the current panel.</p>
 <h2>Overloads</h2>
 <p><code>plot</code>'s three call shapes are the most common overload in this chapter, and the marker-string form genuinely changes what gets drawn — a connected line versus discrete, unconnected points — not just its color or width.</p>
 <p class="ioacross"><code>y</code> can be Vec or string; <code>x</code> can be Vec or string.</p>
@@ -90,7 +90,7 @@
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>plot(y)</code></td><td><div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">no output</span></td><td>Look for a jagged line with no meaningful x-axis units.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Look for a jagged line with no meaningful x-axis units.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
@@ -168,7 +168,7 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>plot(x, y)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iodesc"><code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iodesc">Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>.</span></div>
-</td><td><span class="ionone">no output</span></td><td>With two equal-length Vecs it draws the default connected line. Look for a smooth curve with no dots at the sample points.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>With two equal-length Vecs it draws the default connected line. Look for a smooth curve with no dots at the sample points.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
@@ -257,7 +257,7 @@
 <tr><td class="iocode"><code>plot(x, y, "o")</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">string</span><span class="iodesc"><code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">string</span><span class="iodesc">Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>.</span></div>
 <div class="ioitem"><code>"o"</code> <span class="iotype">string</span><span class="iodesc">A third positional string like <code>"o"</code> (or <code>marker="o"</code>) switches the exact same call to unconnected dots instead of a line.</span></div>
-</td><td><span class="ionone">no output</span></td><td>Look for discrete points with no line joining them.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Look for discrete points with no line joining them.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
@@ -365,7 +365,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1499 builtins, 1422 described.** The rest are
+**1501 builtins, 1424 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -1225,6 +1225,7 @@ program, and a misspelled call suggests the nearest match.
 | [`score`](../fn/score.html) | Scores a fitted model Record `model` against an `N`-row feature matrix `X` and, for a supervised kind, the matching length-`N` target vector `y` | [Statistics & ML](statistics-ml.md) |
 | [`score_classifier`](../fn/score_classifier.html) | A record with `accuracy`, `precision`, `recall`, `f1`, `n` and `average`, plus `roc_auc` when `scores=` (the predicted probability of class 1, for two classes) is given | [Statistics & ML](statistics-ml.md) |
 | [`score_regressor`](../fn/score_regressor.html) | A record with `r2`, `rmse`, `mae`, `mean_error` (the bias), `std_error` (sample standard deviation of the errors), `max_error`, `mean_actual`, `std_actual` and `n` | [Statistics & ML](statistics-ml.md) |
+| [`scpi`](../fn/scpi.html) | Sends `command` to an instrument on a serial port or TCP connection and returns its reply: `idn = scpi(port, "*IDN?")` | [Concurrency](concurrency.md) |
 | [`search_space`](../fn/search_space.html) | Names a set of parameters: `search_space(lr=float_range(1e-4, 0.1, log=true), width=int_range(4, 64))` | [Statistics & ML](statistics-ml.md) |
 | [`sech`](../fn/sech.html) | The other three hyperbolics: `coth(x) = cosh(x)/sinh(x)`, `sech(x) = 1/cosh(x)`, `csch(x) = 1/sinh(x)` | [Core maths](core-math.md) |
 | [`seed`](../fn/seed.html) | Reseeds the shared random stream with integer `n`, so subsequent calls to `rand`/`randn`/etc | [Statistics & ML](statistics-ml.md) |
@@ -1449,6 +1450,7 @@ program, and a misspelled call suggests the nearest match.
 | [`units`](../fn/units.html) | With no argument, returns the active domain as a string (`"electrical"` when nothing was declared) | [REPL & diagnostics](repl-diagnostics.md) |
 | [`unpack`](../fn/unpack.html) | The inverse of `pack`: `bytes` is a byte buffer, `spec` the same field list | [Collections & strings](collections-strings.md) |
 | [`update`](../fn/update.html) | Estimation-family only: the measurement-update half of a filter, called on a state Record `state` with filter-specific arguments (an observation matrix/function, a measurement vector, and a.. | [Statistics & ML](statistics-ml.md) |
+| [`update_plot`](../fn/update_plot.html) | Puts new data into a line already on the current axes, for a plot that follows an acquisition: titles, limits, colours and labels stay, and no new figure is made | [Plotting](plotting.md) |
 | [`upper`](../fn/upper.html) | Unicode-aware uppercase conversion | [Collections & strings](collections-strings.md) |
 | [`upsample`](../fn/upsample.html) | Raises the sample rate by an integer factor: conceptually inserts `L-1` zeros between samples, then interpolates with a lowpass at the original Nyquist (`fs/2`) scaled by `L` to preserve.. | [Signal processing](signal-processing.md) |
 

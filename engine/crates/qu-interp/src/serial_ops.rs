@@ -13,6 +13,11 @@
 //! worker can wait for what another writes. `corrupt=k` flips bit `k` of
 //! the bytes received (bit `k % 8` of byte `k / 8`, as in `toggle_bit`),
 //! once.
+//!
+//! A virtual port is instant by default. With `rate=` (bytes per second) or
+//! `baud=` (10 bits per byte) and/or `latency=` (seconds), written bytes
+//! arrive on a schedule, as on a cable (v0.4.42). The write itself does not
+//! block, and a virtual port never overflows: a real port can.
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -79,32 +84,78 @@ enum Far {
 struct Wire {
     queue: StdMutex<Queue>,
     arrived: Condvar,
+    pace: Pace,
+}
+
+/// When written bytes arrive. Zero and zero is "at once".
+#[derive(Clone, Copy, Default)]
+struct Pace {
+    per_byte: Duration,
+    latency: Duration,
+}
+
+impl Pace {
+    fn instant(self) -> bool {
+        self.per_byte.is_zero() && self.latency.is_zero()
+    }
 }
 
 #[derive(Default)]
 struct Queue {
     data: VecDeque<u8>,
+    /// Bytes written but not yet due (paced ports only), oldest first.
+    flight: VecDeque<(Instant, u8)>,
+    /// When the last byte written so far is due.
+    last_due: Option<Instant>,
     /// Bytes delivered so far, for `corrupt=`.
     count: u64,
     corrupt: Option<u64>,
 }
 
 impl Wire {
-    fn new(corrupt: Option<u64>) -> Arc<Wire> {
-        Arc::new(Wire { queue: StdMutex::new(Queue { corrupt, ..Queue::default() }), arrived: Condvar::new() })
+    fn new(corrupt: Option<u64>, pace: Pace) -> Arc<Wire> {
+        Arc::new(Wire {
+            queue: StdMutex::new(Queue { corrupt, ..Queue::default() }),
+            arrived: Condvar::new(),
+            pace,
+        })
     }
 
     fn deliver(&self, bytes: &[u8]) {
         let mut q = self.queue.lock().unwrap();
+        let start = Instant::now() + self.pace.latency;
+        let mut due = q.last_due.map_or(start, |d| d.max(start));
         for &b in bytes {
             let flip = match q.corrupt {
                 Some(bit) if bit / 8 == q.count => 1u8 << (bit % 8),
                 _ => 0,
             };
-            q.data.push_back(b ^ flip);
+            if self.pace.instant() {
+                q.data.push_back(b ^ flip);
+            } else {
+                due += self.pace.per_byte;
+                q.flight.push_back((due, b ^ flip));
+            }
             q.count += 1;
         }
+        if !self.pace.instant() {
+            q.last_due = Some(due);
+        }
         self.arrived.notify_all();
+    }
+}
+
+impl Queue {
+    /// Move the bytes that are due by now to the readable side.
+    fn promote(&mut self) {
+        if self.flight.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        while self.flight.front().is_some_and(|&(due, _)| due <= now) {
+            let (_, b) = self.flight.pop_front().unwrap();
+            self.data.push_back(b);
+        }
     }
 }
 
@@ -139,10 +190,19 @@ pub(crate) fn receive(st: &mut SerialState) -> R<()> {
         Some(Link::Virtual(v)) => {
             let deadline = CALL_DEADLINE.with(|d| d.get()).unwrap_or_else(|| Instant::now() + v.timeout);
             let mut q = v.inbox.queue.lock().unwrap();
-            while q.data.is_empty() {
-                let left = deadline.saturating_duration_since(Instant::now());
+            loop {
+                q.promote();
+                if !q.data.is_empty() {
+                    break;
+                }
+                let now = Instant::now();
+                let mut left = deadline.saturating_duration_since(now);
                 if left.is_zero() {
                     break;
+                }
+                // Wake when the next paced byte is due.
+                if let Some(&(due, _)) = q.flight.front() {
+                    left = left.min(due.saturating_duration_since(now));
                 }
                 q = v.inbox.arrived.wait_timeout(q, left).unwrap().0;
             }
@@ -159,7 +219,11 @@ pub(crate) fn pending(st: &SerialState) -> R<usize> {
         Some(Link::Real(port)) => port.bytes_to_read().map_err(|err| EvalError {
             msg: format!("available: could not query serial port `{}`: {err}", st.port_name),
         })? as usize,
-        Some(Link::Virtual(v)) => v.inbox.queue.lock().unwrap().data.len(),
+        Some(Link::Virtual(v)) => {
+            let mut q = v.inbox.queue.lock().unwrap();
+            q.promote();
+            q.data.len()
+        }
         None => 0,
     })
 }
@@ -189,6 +253,8 @@ fn flush(args: &[Value]) -> R<Value> {
         }
         Some(Link::Virtual(v)) => {
             let mut q = v.inbox.queue.lock().unwrap();
+            // Like a real port: bytes still on their way are not flushed.
+            q.promote();
             dropped += q.data.len();
             q.data.clear();
         }
@@ -300,6 +366,36 @@ fn corrupt_option(who: &str, style: &[(String, Value)]) -> R<Option<u64>> {
     }
 }
 
+/// `rate=` (bytes/s) or `baud=` (bits/s, 10 per byte), and `latency=`
+/// (seconds before the first byte). Without them a virtual port is instant.
+fn pace_option(who: &str, style: &[(String, Value)]) -> R<Pace> {
+    let number = |key: &str| -> R<Option<f64>> {
+        match style_entry(style, key) {
+            None | Some((_, Value::Nothing)) => Ok(None),
+            Some((_, v)) => v.as_num().map(Some).map_err(|m| EvalError { msg: format!("{who}: {key} {m}") }),
+        }
+    };
+    let (rate, baud, latency) = (number("rate")?, number("baud")?, number("latency")?);
+    if rate.is_some() && baud.is_some() {
+        return e(format!("{who}: give rate= (bytes per second) or baud= (bits per second), not both"));
+    }
+    let bytes_per_second = match (rate, baud) {
+        (Some(r), _) if r.is_finite() && r >= 0.001 => Some(r),
+        (Some(r), _) => return e(format!("{who}: rate= is bytes per second, at least 0.001, got {r}")),
+        (_, Some(b)) if b.is_finite() && b >= 0.01 => Some(b / 10.0),
+        (_, Some(b)) => return e(format!("{who}: baud= is bits per second, at least 0.01, got {b}")),
+        _ => None,
+    };
+    let latency = latency.unwrap_or(0.0);
+    if !(0.0..=3600.0).contains(&latency) {
+        return e(format!("{who}: latency= is in seconds, 0 to 3600, got {latency}"));
+    }
+    Ok(Pace {
+        per_byte: bytes_per_second.map_or(Duration::ZERO, |r| Duration::from_secs_f64(1.0 / r)),
+        latency: Duration::from_secs_f64(latency),
+    })
+}
+
 fn virtual_port(name: &str, link: Virtual) -> Value {
     Value::Serial(Arc::new(StdMutex::new(SerialState {
         port_name: name.to_string(),
@@ -308,25 +404,29 @@ fn virtual_port(name: &str, link: Virtual) -> Value {
         closed: false,
         rx: VecDeque::new(),
         bits: Bits::default(),
+        reply_owed: false,
     })))
 }
 
-/// `serial_pair([timeout_ms=], [corrupt=])` -- two connected ports. `corrupt=`
-/// damages what the second one receives.
+/// `serial_pair([timeout_ms=], [corrupt=], [rate=|baud=], [latency=])` -- two
+/// connected ports. `corrupt=` damages what the second one receives; the
+/// pacing applies in both directions.
 fn serial_pair(style: &[(String, Value)]) -> R<Value> {
     let timeout = timeout_option("serial_pair", style)?;
-    let a = Wire::new(None);
-    let b = Wire::new(corrupt_option("serial_pair", style)?);
+    let pace = pace_option("serial_pair", style)?;
+    let a = Wire::new(None, pace);
+    let b = Wire::new(corrupt_option("serial_pair", style)?, pace);
     let first = virtual_port("virtual A", Virtual { inbox: a.clone(), timeout, far: Far::Peer(b.clone()) });
     let second = virtual_port("virtual B", Virtual { inbox: b, timeout, far: Far::Peer(a) });
     Ok(Value::List(Arc::new(vec![first, second])))
 }
 
-/// `serial_mock(fn, [timeout_ms=], [corrupt=], [lines=true])` -- a port with
-/// a scripted device on the other end.
+/// `serial_mock(fn, [timeout_ms=], [corrupt=], [lines=true], [rate=|baud=],
+/// [latency=])` -- a port with a scripted device on the other end. The pacing
+/// applies to what the device sends back.
 pub(crate) fn mock(function: Value, style: &[(String, Value)]) -> R<Value> {
     let timeout = timeout_option("serial_mock", style)?;
-    let inbox = Wire::new(corrupt_option("serial_mock", style)?);
+    let inbox = Wire::new(corrupt_option("serial_mock", style)?, pace_option("serial_mock", style)?);
     let lines = style_entry(style, "lines").map(|(_, v)| crate::truthy(v)).unwrap_or(true);
     let far = Far::Device { function, lines, partial: Vec::new() };
     Ok(virtual_port("virtual device", Virtual { inbox, timeout, far }))
@@ -444,6 +544,7 @@ fn serial_open(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         closed: false,
         rx: VecDeque::new(),
         bits: Bits::default(),
+        reply_owed: false,
     }))))
 }
 

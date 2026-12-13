@@ -514,6 +514,9 @@ fn run_embedded_bundle(
 /// failed, since it may not have reached its `run_for`.
 fn warn_unrun_timers(it: &qu_interp::Interp, result: &Result<(), String>) {
     if result.is_ok() {
+        if let Some(w) = it.lost_worker_warning() {
+            eprintln!("{w}");
+        }
         if let Some(w) = it.unrun_timer_warning() {
             eprintln!("{w}");
         }

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>serial_pair — Qu function reference</title>
-<meta name="description" content="serial_pair([timeout_ms=1000, corrupt=]) in the Qu programming language. Makes two connected virtual ports and returns them as a list: what one writes, the…">
+<meta name="description" content="serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=]) in the Qu programming language. Makes two connected virtual ports and returns them as a…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/serial_pair.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="serial_pair — Qu function reference">
-<meta property="og:description" content="serial_pair([timeout_ms=1000, corrupt=]) in the Qu programming language. Makes two connected virtual ports and returns them as a list: what one writes, the…">
+<meta property="og:description" content="serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=]) in the Qu programming language. Makes two connected virtual ports and returns them as a…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/serial_pair.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="serial_pair — Qu function reference">
-<meta name="twitter:description" content="serial_pair([timeout_ms=1000, corrupt=]) in the Qu programming language. Makes two connected virtual ports and returns them as a list: what one writes, the…">
+<meta name="twitter:description" content="serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=]) in the Qu programming language. Makes two connected virtual ports and returns them as a…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"serial_pair","item":"https://qu.kallelay.com/fn/serial_pair.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"serial_pair","description":"serial_pair([timeout_ms=1000, corrupt=]) in the Qu programming language. Makes two connected virtual ports and returns them as a list: what one writes, the…","url":"https://qu.kallelay.com/fn/serial_pair.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"serial_pair","description":"serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=]) in the Qu programming language. Makes two connected virtual ports and returns them as a…","url":"https://qu.kallelay.com/fn/serial_pair.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,20 +68,20 @@
 <h1>serial_pair</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/concurrency.html">Concurrency</a></p>
-<pre class="fnsig"><code>serial_pair([timeout_ms=1000, corrupt=])</code></pre>
+<pre class="fnsig"><code>serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=])</code></pre>
 <p class="fnnote">Input: timeout_ms &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. <code>corrupt=k</code> flips bit <code>k</code> of what the second port receives, once. <em>Added in v0.4.32.</em></p>
+<p>Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. <code>corrupt=k</code> flips bit <code>k</code> of what the second port receives, once. By default bytes arrive at once. <code>rate=</code> (bytes per second) or <code>baud=</code> (bits per second, 10 bits per byte) makes written bytes arrive one by one at that speed, in both directions, and <code>latency=</code> (seconds) delays the first; <code>write</code> itself does not block, and a virtual port never overflows, as a real one can. <em>Added in v0.4.32; <code>rate=</code>, <code>baud=</code>, <code>latency=</code> in v0.4.42.</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>serial_pair([timeout_ms=1000, corrupt=])</code></td><td><div class="ioitem"><code>timeout_ms</code> <span class="iotype">optional (default <code>1000, corrupt=</code>)</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. <code>corrupt=k</code> flips bit <code>k</code> of what the second port receives, once. <em>Added in v0.4.32.</em>.</td></tr>
+<tr><td class="iocode"><code>serial_pair([timeout_ms=1000, corrupt=, rate=, baud=, latency=])</code></td><td><div class="ioitem"><code>timeout_ms</code> <span class="iotype">optional (default <code>1000, corrupt=, rate=, baud=, latency=</code>)</span><span class="iogap">not documented yet</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>Makes two connected virtual ports and returns them as a list: what one writes, the other reads. No hardware needed. <code>corrupt=k</code> flips bit <code>k</code> of what the second port receives, once. By default bytes arrive at once. <code>rate=</code> (bytes per second) or <code>baud=</code> (bits per second, 10 bits per byte) makes written bytes arrive one by one at that speed, in both directions, and <code>latency=</code> (seconds) delays the first; <code>write</code> itself does not block, and a virtual port never overflows, as a real one can. <em>Added in v0.4.32; <code>rate=</code>, <code>baud=</code>, <code>latency=</code> in v0.4.42.</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 <span class="f">print</span>(<span class="f">available</span>(rx))            <span class="c"># 0</span>
@@ -90,11 +90,8 @@ rx = ends[<span class="n">1</span>]
 <span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># [1, 2, 3, 4, 5]</span>
 <span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># none, after 30 ms</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>0
-5
-[1, 2, 3, 4, 5]
-none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
     <span class="k">return</span> <span class="f">read_bytes</span>(port, <span class="n">4</span>)
 <span class="k">end</span> <span class="k">function</span>
 
@@ -103,7 +100,7 @@ w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span cla
 <span class="f">write</span>(ends[<span class="n">0</span>], [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>])
 <span class="f">print</span>(<span class="f">join</span>(w))                  <span class="c"># [1, 2, 3, 4]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>[1, 2, 3, 4]</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 ch = <span class="f">channel</span>()
@@ -153,7 +150,7 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

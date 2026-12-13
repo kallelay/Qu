@@ -82,22 +82,21 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"quantile_normalize: {round(quantile_normalize(raw), 3)}"</span>)
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">rate</span>=<span class="n">4000</span>, <span class="a">timeout_ms</span>=<span class="n">500</span>)      <span class="c"># a virtual 4000 byte/s line</span>
+rx = ends[<span class="n">1</span>]
+<span class="f">write</span>(ends[<span class="n">0</span>], <span class="n">128</span> + <span class="f">round</span>(<span class="n">100</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * (<span class="n">0</span> <span class="k">to</span> <span class="n">3999</span>) / <span class="n">800</span>)))
+
+latest = <span class="f">zeros</span>(<span class="n">1000</span>)                               <span class="c"># a rolling window</span>
+<span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> <span class="n">8</span>
+    latest = [latest[<span class="n">500</span>:], <span class="f">read_bytes</span>(rx, <span class="n">500</span>)]
+    <span class="f">update_plot</span>(latest, <span class="a">decimate</span>=<span class="n">400</span>)              <span class="c"># the first call draws it</span>
+    <span class="f">ylim</span>(<span class="n">0</span>, <span class="n">255</span>)
+    <span class="f">savefig</span>(<span class="s">"live.html"</span>, <span class="a">refresh</span>=<span class="n">0.5</span>)
+<span class="k">end</span> <span class="k">for</span>
+<span class="f">savefig</span>(<span class="s">"live.html"</span>)                               <span class="c"># a last, still page</span>
+<span class="f">print</span>(<span class="s">"drawn: the newest {len(latest)} samples"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>quantile_normalize: [0, 0.143, 0.143, 0.143, 0.571, 0.571, 0.857, 1]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example hasout"><pre class="hl"><code>sv = [<span class="n">2.0</span>, <span class="n">4.0</span>, <span class="n">6.0</span>, <span class="n">8.0</span>]
-<span class="f">print</span>(<span class="s">"standardize on a vector: {round(standardize(sv), 3)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>standardize on a vector: [-1.162, -0.387, 0.387, 1.162]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example hasout"><pre class="hl"><code>sm = [<span class="n">1.0</span>, <span class="n">100.0</span>; <span class="n">2.0</span>, <span class="n">200.0</span>; <span class="n">3.0</span>, <span class="n">300.0</span>]
-<span class="f">print</span>(<span class="s">"standardize on a matrix, per column: {round(standardize(sm), 3)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>standardize on a matrix, per column: [-1, -1; 0, 0; 1, 1]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<div class="example hasout"><pre class="hl"><code>C = [<span class="n">1</span> + <span class="n">1j</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span> - <span class="n">1j</span>]
-rc = <span class="f">svd</span>(C)
-<span class="f">print</span>(<span class="s">"values={rc.values}  condition={round(rc.condition, 3)}  rank={rc.rank}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>values=[5.628889, 0.561794]  condition=10.019  rank=2</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
+</div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
 <p><code>round(x)</code> to a whole number; <code>round(x, digits)</code> to that many decimals. Half away from zero, the arithmetic convention, not banker's rounding -- a measurement rounded for a table should match what the reader would do by hand.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -114,7 +113,7 @@ rc = <span class="f">svd</span>(C)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

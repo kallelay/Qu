@@ -2003,6 +2003,14 @@ fn legend_box_size(panel: &Panel, tick_scale: f64, face: Option<&pdf_font::FontM
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Panel {
+    /// Series (by index) whose x is the sample number, as `plot(y)` makes it,
+    /// so that `update_plot(y)` may lengthen or shorten it (v0.4.42).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub index_x: Vec<usize>,
+    /// Series that were thinned by `decimate=`: their x no longer lines up
+    /// with a new y of the same length (v0.4.42).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub thinned: Vec<usize>,
     pub direction: Direction,
     pub grid_cell: Option<usize>,
     /// Which layer of the grid this panel sits in, 0-based.
@@ -2230,6 +2238,8 @@ pub struct InsetZoom {
 impl Default for Panel {
     fn default() -> Self {
         Panel {
+            index_x: Vec::new(),
+            thinned: Vec::new(),
             direction: Direction::default(),
             grid_cell: None,
             grid_layer: 0,
@@ -2293,6 +2303,8 @@ impl Panel {
 
     fn with_slot_in_layer(direction: Direction, grid_cell: Option<usize>, grid_layer: usize) -> Self {
         Panel {
+            index_x: Vec::new(),
+            thinned: Vec::new(),
             direction,
             grid_cell,
             grid_layer,
@@ -9938,6 +9950,49 @@ pub fn render_html(fig: &Figure, width: f64, height: f64, embed_fonts: bool) -> 
     format!(
         "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>Qu plot</title></head>\n<body style=\"margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;\">\n{svg}</body></html>\n"
     )
+}
+
+/// Thin a line to about `max_points` points without losing a spike: the
+/// first and last point, and the smallest and largest y of each of
+/// `(max_points - 2) / 2` equal runs of samples, in their original order.
+/// Non-finite samples are not chosen (the renderer skips them anyway).
+pub fn minmax_decimate(x: &[f64], y: &[f64], max_points: usize) -> (Vec<f64>, Vec<f64>) {
+    let n = y.len().min(x.len());
+    if n <= max_points || n < 3 {
+        return (x.to_vec(), y.to_vec());
+    }
+    let inner = n - 2;
+    let buckets = (max_points.saturating_sub(2) / 2).clamp(1, inner);
+    let mut keep = vec![0usize];
+    for b in 0..buckets {
+        let lo = 1 + (b as u128 * inner as u128 / buckets as u128) as usize;
+        let hi = 1 + ((b + 1) as u128 * inner as u128 / buckets as u128) as usize;
+        let mut finite = (lo..hi).filter(|&i| y[i].is_finite());
+        let Some(first) = finite.next() else { continue };
+        let (min, max) = finite.fold((first, first), |(min, max), i| {
+            (if y[i] < y[min] { i } else { min }, if y[i] > y[max] { i } else { max })
+        });
+        keep.push(min.min(max));
+        if min != max {
+            keep.push(min.max(max));
+        }
+    }
+    keep.push(n - 1);
+    (keep.iter().map(|&i| x[i]).collect(), keep.iter().map(|&i| y[i]).collect())
+}
+
+/// Turn a saved HTML figure into a live one: the page reloads itself every
+/// `refresh_ms` and says how old what it shows is, so that a script that has
+/// stopped writing does not look like a signal that has stopped changing.
+pub fn make_live_html(html: &str, refresh_ms: u64, written_ms: u128) -> String {
+    let script = format!(
+        "<div id=\"qu-live\" style=\"position:fixed;left:8px;bottom:6px;font:12px sans-serif;color:#555\"></div>\n\
+<script>(function(){{var t={written_ms},r={refresh_ms},el=document.getElementById(\"qu-live\");\
+function show(){{var a=Math.max(0,Date.now()-t);el.textContent=\"live: written \"+Math.round(a/1000)+\" s ago\";\
+el.style.color=a>Math.max(3*r,3000)?\"#c00000\":\"#555\";}}\
+show();setInterval(show,500);setTimeout(function(){{location.reload();}},r);}})();</script>\n</body>"
+    );
+    html.replacen("</body>", &script, 1)
 }
 
 pub fn render_tikz(fig: &Figure, width: f64, height: f64) -> String {

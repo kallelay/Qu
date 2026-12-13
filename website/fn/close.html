@@ -81,6 +81,18 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+    <span class="k">return</span> <span class="k">none</span>
+<span class="k">end</span> <span class="k">function</span>
+port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">50</span>)
+on error e
+    <span class="f">print</span>(<span class="s">"stopping: {e.type} at line {e.line}"</span>)
+    <span class="f">close</span>(port)
+<span class="k">end</span> on
+v = <span class="f">scpi</span>(port, <span class="s">"MEAS:VOLT?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>)
+<span class="f">print</span>(<span class="s">"not reached"</span>)
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 <div class="example hasout"><pre class="hl"><code>n = <span class="f">fopen</span>(<span class="s">"notes.txt"</span>, <span class="s">"w"</span>)
 <span class="f">write_line</span>(n, <span class="s">"line one"</span>)
 <span class="f">write_line</span>(n, <span class="s">"line two"</span>)
@@ -112,20 +124,6 @@ g = <span class="f">fopen</span>(<span class="s">"scratch_write_demo.txt"</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>a 1 b
 hello file</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example hasout"><pre class="hl"><code>f = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
-<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">1</span>
-    <span class="f">print</span>(<span class="f">read_line</span>(f))
-<span class="k">end</span> <span class="k">for</span>
-<span class="f">close</span>(f)
-
-g = <span class="f">fopen</span>(<span class="s">"log.txt"</span>, <span class="s">"r"</span>)
-<span class="f">print</span>(<span class="f">read_all</span>(g))
-<span class="f">close</span>(g)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>run started
-value = 42
-run started
-value = 42</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <h2>How it works</h2>
 <p>Interactive-viewport commands (<code>pan</code>/<code>zoom</code>) and a multi-series color scale (<code>colorbar</code>) have no meaning for a headless static export; accepted so scripts written for a live GUI still parse and run. A rectangle-linked inset zoom <em>panel</em> (a different, <code>zoom(x0, x1, y0, y1)</code> -- a call, not this bare command. This comment used to end "but they are documented no-ops here", while <code>pan</code> and <code>zoom</code> were documented nowhere at all: for as long as it stood, the comment was the only thing that had ever said so. They have a row in the plotting chapter's Figure &amp; Axes Control table now, and <code>check_doc_truth.qu</code> asserts that every verb in <code>COMMAND_VERBS</code> is named there -- so the claim is checked rather than merely made.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -140,7 +138,7 @@ value = 42</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

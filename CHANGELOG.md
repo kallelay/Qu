@@ -10,6 +10,28 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.42]
+
+### Added
+
+- **`scpi(port, command)`** asks an instrument on a serial port or TCP connection and returns the reply: `idn = scpi(port, "*IDN?")`. `reply="number"`, `"int"`, `"numbers"`, `"bool"` or your own function parses it; `timeout=`, `terminator=`, `reply_terminator=`, `retries=` and `max_len=` for the rest. A missing, cut-short or unparsable reply is an error, as are SCPI's overrange codes; a late reply to a timed-out query is waited out and reported. (*Added in v0.4.42*)
+- **`plot(..., decimate=n)`** (also `stair`, `semilogx`, `semilogy`, `loglog`) draws about `n` points of a long line and keeps the minimum and maximum of every run, so a spike stays visible. Off by default. (*Added in v0.4.42*)
+- **`update_plot([x,] y)`** puts new data into a line on the current axes without making a new figure, for plots that follow an acquisition. (*Added in v0.4.42*)
+- **`savefig("live.html", refresh=seconds)`** writes a page that reloads itself in any browser and shows the age of what it shows. (*Added in v0.4.42*)
+- **Paced virtual ports**: `serial_pair` and `serial_mock` take `rate=` (bytes per second) or `baud=`, and `latency=`, to test acquisition code in real time without hardware. (*Added in v0.4.42*)
+- **`on error e ... end on`** runs when an error that nothing caught is about to stop the script, to log it or close ports. It cannot resume, and the script still fails. (*Added in v0.4.42*)
+- `e.type` is `"TimeoutError"`, `"ReplyError"` or `"FrameError"` for those failures; `qu run` warns about a failed worker that was never joined. (*Added in v0.4.42*)
+
+### Fixed
+
+- `catch` and `unsafe` stopped `exit()`, so the lines after them ran. `exit()` now passes through both; `finally` still runs. (*Fixed in v0.4.42*)
+
+### Changed
+
+- `savefig` to `.html` now replaces the file whole, so a browser never reads half a page. (*Changed in v0.4.42*)
+
+Tried on virtual ports and a local TCP connection only; no real serial instrument.
+
 ## [0.4.41]
 
 ### Changed

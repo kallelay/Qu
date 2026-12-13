@@ -527,7 +527,8 @@ relevant. `plot_xy`-style calls accept either `f(y)` (x defaults to
 
 | Function | Signature | Description |
 |---|---|---|
-| `plot` | `plot(y)` / `plot(x, y)` / `plot(x, y, "o")` | Draws a basic line (or, with a positional or `marker=` marker string such as `"o"`, a scatter-style) plot of `y` versus `x`. `x` and `y` are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting `x` uses `0, 1, 2, ...`. Returns nothing; adds one series to the current panel. |
+| `plot` | `plot(y)` / `plot(x, y)` / `plot(x, y, "o")` | Draws a basic line (or, with a positional or `marker=` marker string such as `"o"`, a scatter-style) plot of `y` versus `x`. `x` and `y` are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting `x` uses `0, 1, 2, ...`. `decimate=n` (or `true` for 2000) draws about `n` points of a long line: the first, the last, and the smallest and largest `y` of each run of samples, so a one-sample spike stays visible; the figure then holds only those points, `x` must be increasing, and a line saying so is printed. Also on `stair`, `semilogx`, `semilogy` and `loglog`. *`decimate=` added in v0.4.42.* Returns nothing; adds one series to the current panel. |
+| `update_plot` | `update_plot([x,] y, [series=0, decimate=, color=, label=])` | Puts new data into a line already on the current axes, for a plot that follows an acquisition: titles, limits, colours and labels stay, and no new figure is made. With no line there yet it draws one, so it can be the only plotting call in a loop. `series=` picks another line, counted from 0. With only `y`, a line drawn without `x` is renumbered `0, 1, 2, ...`; a line with its own `x` keeps it if the length is unchanged, and otherwise (or if it was decimated) it is an error asking for `update_plot(x, y)`. It prints nothing and writes no file: follow it with `savefig`. *Added in v0.4.42.* |
 | `scatter` | `scatter(x, y)` | Same machinery as `plot` — `x`, `y` are equal-length Vecs of numbers — but defaults its marker to `"o"` (dots) instead of `"line"`. Returns nothing. |
 | `stem` | `stem(x, y)` | Discrete stem plot: `x`, `y` are equal-length Vecs of numbers; draws a vertical line plus a dot from the baseline up to each `(x[i], y[i])` (marker `"stem"`). Returns nothing. |
 | `bar` | `bar(x, y, [values=true], [hatch=true])` | Bar chart: `x` (Vec of numbers or strings, category positions/labels) and `y` (Vec of numbers, bar heights) must be equal length. `values=true` (bool, default false) prints each bar's height above it; `hatch=true` (bool, default false) fills bars with a diagonal hatch instead of solid colour. Returns nothing. |
@@ -918,7 +919,7 @@ scatter(x, y)
 
 | Function | Signature | Description |
 |---|---|---|
-| `savefig` | `savefig(path, [embed_fonts=])` | Exports the current figure to `path` (string, a filesystem path); format is chosen by the file extension. `.svg`, `.html`/`.htm` (an SVG embedded in a minimal page), `.tikz`/`.tex` (LaTeX/TikZ source) and `.pdf` are implemented and share one draw-command list so they never visually disagree. `.qufig` (*Added in v0.4.16*) is different in kind: not a picture of the figure but the figure itself -- every panel, every series with its data and style, axes, labels, legend, theme, fonts, size and annotations -- as a JSON file that `load_figure` reopens for editing; see *Saving a figure you can edit later* below. A script run with `qu run --sandbox` cannot write any of these files, `.qufig` included. `.png` is **not implemented** for a whole figure (it needs a real 2-D rasterizer) and raises a clear error saying so; `save_image(path, img)` does write a PNG of raster `Value::Image` content. `embed_fonts=` (bool) inlines the actual font bytes (only possible for the curated `fontfamily(...)` presets), subset to the glyphs the figure actually draws so a journal-theme figure costs tens of kilobytes rather than the whole font file; it defaults to on under a print-ready theme and off otherwise. A `.pdf` always embeds its faces, and subsets them the same way. Returns `Nothing`; the file on disk is the result. |
+| `savefig` | `savefig(path, [embed_fonts=, refresh=])` | Exports the current figure to `path` (string, a filesystem path); format is chosen by the file extension. `.svg`, `.html`/`.htm` (an SVG embedded in a minimal page), `.tikz`/`.tex` (LaTeX/TikZ source) and `.pdf` are implemented and share one draw-command list so they never visually disagree. `.qufig` (*Added in v0.4.16*) is different in kind: not a picture of the figure but the figure itself -- every panel, every series with its data and style, axes, labels, legend, theme, fonts, size and annotations -- as a JSON file that `load_figure` reopens for editing; see *Saving a figure you can edit later* below. A script run with `qu run --sandbox` cannot write any of these files, `.qufig` included. `.png` is **not implemented** for a whole figure (it needs a real 2-D rasterizer) and raises a clear error saying so; `save_image(path, img)` does write a PNG of raster `Value::Image` content. `embed_fonts=` (bool) inlines the actual font bytes (only possible for the curated `fontfamily(...)` presets), subset to the glyphs the figure actually draws so a journal-theme figure costs tens of kilobytes rather than the whole font file; it defaults to on under a print-ready theme and off otherwise. A `.pdf` always embeds its faces, and subsets them the same way. `refresh=seconds` (or `true` for 1; `.html` only, 0.1 or more) writes a page that reloads itself in any browser and shows how long ago it was written, in red when the writer seems to have stopped; save once more without `refresh=` to leave a still page. Only the first such write of a file is listed. HTML files are replaced whole, so a reload never sees half a page. *`refresh=` added in v0.4.42.* Returns `Nothing`; the file on disk is the result. |
 | `load_figure` <br> *Added in v0.4.16* | `load_figure(path)` | Reopens a figure saved with `savefig("name.qufig")` (*Added in v0.4.16*): `path` (string, a filesystem path) replaces the live figure with the saved one, so `title`, `legend`, `theme`, `xlabel`, `plot` and the other plotting commands then edit it, and `savefig("x.svg")` / `.pdf` / `.html` / `.tikz` re-export it. What was on screen is not discarded: like `figure()`, loading first sets the current figure aside if it has content. It renders exactly as the saved figure did; a file written by a newer Qu (a format version this build does not read), a damaged file, and a missing file are each a clear error that names the path, never a partial load. Reading is allowed under `--sandbox`, like `read_csv`. Takes a path only (not bytes). Returns nothing. |
 | `save` / `save_all` | `save(path, x, y)` / `save_all(path)` | Not figure-specific: writes variables to a JSON file that `load(path)` restores; the companion of `savefig` for keeping the plotted *data*. Described under File I/O. |
 | `tex` | `tex(x)` | **Not figure export** — converts a single Qu value `x` (number, Vec, Mat, or complex) to a LaTeX math-mode string (e.g. a matrix becomes a `bmatrix` environment) and returns it as a string. Pairs with `str` the way `printtex` pairs with `print`. Returns a `Str`. |
@@ -928,6 +929,36 @@ The actual **figure**-to-LaTeX export path is `savefig("plot.tikz")` or
 `savefig("plot.tex")` (see the `savefig` row above) — `tex`/`printtex` are a
 separate, value-level feature that happens to share the "LaTeX" theme, not
 alternate spellings of figure export.
+
+## Following an acquisition (v0.4.42)
+
+`update_plot` puts new data into the figure and `savefig(..., refresh=)`
+writes a page that reloads itself. Open `live.html` in a browser and run:
+
+```qu
+ends = serial_pair(rate=4000, timeout_ms=500)      # a virtual 4000 byte/s line
+rx = ends[1]
+write(ends[0], 128 + round(100 * sin(2 * pi * (0 to 3999) / 800)))
+
+latest = zeros(1000)                               # a rolling window
+for k in 1 to 8
+    latest = [latest[500:], read_bytes(rx, 500)]
+    update_plot(latest, decimate=400)              # the first call draws it
+    ylim(0, 255)
+    savefig("live.html", refresh=0.5)
+end for
+savefig("live.html")                               # a last, still page
+print("drawn: the newest {len(latest)} samples")
+```
+
+```text
+· savefig live.html (live: the page reloads every 0.5 s; later writes are not listed)
+· savefig live.html
+drawn: the newest 1000 samples
+```
+
+This is a file that a browser reloads, not a window: it redraws as often as
+the page reloads, and it loses zoom and hover state each time.
 
 ## Saving a figure you can edit later (v0.4.16)
 

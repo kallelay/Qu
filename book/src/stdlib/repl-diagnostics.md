@@ -498,6 +498,56 @@ catch err
 end
 ```
 
+`catch err` gives a record with `.message`, `.type`, `.line`, `.file`,
+`.trace` and `.stack`. `finally` runs however the block is left. Since v0.4.42
+`.type` also says `"TimeoutError"`, `"ReplyError"` or `"FrameError"` where that
+is what happened, and `exit()` is no longer stopped by `catch`.
+
+```qu
+function device(cmd)
+    return none                     # an instrument that says nothing
+end function
+port = serial_mock(device, timeout_ms=50)
+try
+    v = scpi(port, "MEAS:VOLT?", reply="number")
+catch err
+    print(err.type)
+finally
+    print("finally")
+end
+```
+
+```text
+TimeoutError
+finally
+```
+
+`on error e ... end on` (*added in v0.4.42*) is for the error nothing caught:
+log it, close ports, and let the script fail. It cannot resume, and the exit
+status stays a failure.
+
+```qu
+function device(cmd)
+    return none
+end function
+port = serial_mock(device, timeout_ms=50)
+on error e
+    print("stopping: {e.type} at line {e.line}")
+    close(port)
+end on
+v = scpi(port, "MEAS:VOLT?", reply="number")
+print("not reached")
+```
+
+```text
+stopping: TimeoutError at line 9
+qu: runtime error: scpi: timeout: "MEAS:VOLT?" failed: no reply (a command that has no reply is sent with write_line)
+  at x.qu:9
+```
+
+A worker that fails and is never `join`ed does not stop the script; since
+v0.4.42 `qu run` warns about it at the end if the worker had finished by then.
+
 `explain` is the transparency tool for the soft-compile tier: point it at
 the name of a user-defined function to find out whether calls to it are
 running the fast register-only path or falling back to the tree-walking
