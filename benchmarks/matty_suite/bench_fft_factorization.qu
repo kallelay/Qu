@@ -14,15 +14,9 @@
 # overhead on top: wrap/raw was 0.96x-1.22x at all four sizes below --
 # negligible, so Qu's wrapper is not the story either.
 #
-# What's left is comparing Qu's TIME (not ratio) against MATLAB's TIME
-# at the same four factorizations, since the raw-rustfft probe showed
-# something the original ratio-only framing missed: rustfft's own time
-# is roughly FLAT across power-of-two/3-smooth/5-smooth (~0.010-0.011s)
-# and only blows up at the prime size (~0.038s, Bluestein's algorithm).
-# If Qu's absolute time barely moves across the first three sizes, a
-# GROWING ratio there must mean MATLAB/FFTW gets FASTER at those sizes,
-# not that Qu gets slower -- a different, more precise conclusion than
-# "rustfft's mixed-radix path is worse."
+# What's left is rustfft's own time across factorizations: it is roughly FLAT
+# across power-of-two/3-smooth/5-smooth (~0.010-0.011s) and only blows up at
+# the prime size (~0.038s, Bluestein's algorithm).
 
 sizes = [1048576, 995328, 1000000, 1000003]
 labels = ["2^20 (power of two)", "2^12*3^5 (3-smooth)", "2^6*5^6 (5-smooth)", "1000003 (prime)"]

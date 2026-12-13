@@ -1,5 +1,5 @@
 """generate_data.py -- builds the ONE shared dataset used by bench.qu,
-bench.py, and bench.m.
+and bench.py.
 
 Unlike csv_filters/full_pipeline (where each language's script regenerates
 its own copy from the same seed/formula), this scenario is explicitly about

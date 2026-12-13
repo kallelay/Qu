@@ -3226,6 +3226,7 @@ impl Parser {
                 Ok(s)
             }
             Tok::Suffixed(name, s) => self.suffix_refused(&name, s, "a type suffix cannot be used here"),
+            Tok::Keyword(k) => self.err(format!("`{k}` is a keyword and cannot be used as a name; pick another one")),
             _ => self.err("expected an identifier"),
         }
     }

@@ -68,7 +68,7 @@ PAGE_TITLES = (
   "Qu for AI agents — MCP server, llms.txt and agent guide",
   "Download Qu — installers for Windows, macOS and Linux",
   "Qu changelog — what changed in each release",
-  "Qu benchmarks — speed and accuracy against MATLAB and NumPy",
+  "Qu benchmarks — speed and accuracy against NumPy",
   "Digital signal processing course in Qu — 24 lessons",
   "Page not found — Qu programming language")
 PAGE_DESCS = (
@@ -82,7 +82,7 @@ PAGE_DESCS = (
   "An MCP server that lets an assistant run Qu instead of guessing at it, plus llms.txt, an agent guide, and the language decisions that make mistakes visible.",
   "Download the Qu engine and the Qu Studio IDE: Windows installers, macOS and Linux archives, .deb packages, checksums, and how to build from source.",
   "Every notable change to the Qu language, engine and Qu Studio, release by release, generated from CHANGELOG.md.",
-  "Qu measured against MATLAB and NumPy on speed and on numerical accuracy, with the methodology, the losses, and the things that nearly went wrong.",
+  "Qu measured against NumPy on speed and on numerical accuracy, with the methodology, the losses, and the things that nearly went wrong.",
   "Digital signal processing taught in Qu: 24 lessons from signal classification and the FFT to filters, Kalman, radar and biomedical signals, with running code.",
   "This page does not exist. Search the Qu documentation and function reference, or start from the home page.")
 

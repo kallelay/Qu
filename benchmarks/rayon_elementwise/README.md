@@ -127,10 +127,10 @@ through `broadcast`.
 published.** `matty_suite`'s `element_wise_ops` uses 10000x10000 matrices and
 `bench_fair`'s uses 3000x3000 = 9M — both far above `1<<20`, both on the
 parallel path. So the suite's headline elementwise figure, and the
-decomposition attributing **87% of the Qu-vs-MATLAB gap** to
-`element_wise_ops`, describe the *fast* path. A bracket literal collapses to
+decomposition of where its time goes,
+describe the *fast* path. A bracket literal collapses to
 an orientation-free `Vec`, so the shape most user scripts actually write is
-never measured. **Read 87% as a floor for typical code, not a ceiling.**
+never measured. **Read them as best-case figures for typical code.**
 
 **5. Chunk geometry is *not* a problem, contrary to what the source
 suggests.** `broadcast` parallelizes over columns via `par_chunks_mut(rows)`,

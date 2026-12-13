@@ -2,18 +2,18 @@
 #
 # Scenario: a real tabular-analysis workflow (not a synthetic microbenchmark)
 # on a shared 1M-row dataset (dataset.csv, built once by generate_data.py,
-# read identically by bench.py and bench.m too): load, filter rows, group by
+# read identically by bench.py too): load, filter rows, group by
 # a categorical column with three aggregates, sort by a column, compute
 # descriptive stats, and a correlation matrix. Prints timings AND the actual
-# computed values so results can be cross-checked against pandas/MATLAB, not
+# computed values so results can be cross-checked against pandas, not
 # just timed.
 #
 # `group_by_agg(table, group_col, [(value_col, agg), ...])` now also takes a
 # list of (value_col, agg) pairs in ONE call, computed in a single pass over
 # the table (Table::group_by_agg_multi, engine/crates/qu-interp/src/table.rs)
 # -- the "groupby+agg" step below uses that multi-agg form, matching pandas'
-# `.agg(["mean","sum","count"])` / MATLAB's `groupsummary` with multiple
-# functions in one call, instead of three separate full-table passes.
+# `.agg(["mean","sum","count"])`,
+# instead of three separate full-table passes.
 #
 # Run: qu run benchmarks/data_wrangling/bench.qu
 # (or: cargo run --manifest-path engine/Cargo.toml -p qu-cli --release -- run benchmarks/data_wrangling/bench.qu)
@@ -78,7 +78,7 @@ print("total         : {total:.4f} s")
 # cheap, untimed 8-row sort, not part of the timed groupby_agg step above --
 # so the numeric aggregate columns come out in a fixed, language-independent
 # order (grp_0..grp_7 alphabetically) that lines up with pandas' own
-# `.sort_index()` and MATLAB's default `groupsummary` group order.
+# `.sort_index()`.
 g_multi_sorted = sort_by(g_multi, "category")
 
 print("")

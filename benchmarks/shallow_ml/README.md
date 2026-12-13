@@ -1,4 +1,6 @@
-# Shallow (classical) ML: train + predict timing, Qu vs scikit-learn vs MATLAB vs matty
+# Shallow (classical) ML: train + predict timing, Qu vs scikit-learn vs matty
+
+> The Matty `.m` scripts named in this file are not part of this repository.
 
 k-means, PCA, an RBF SVM classifier, a random forest, and gradient boosting
 — five classical ML algorithms, timed separately for **fit** and **predict**
@@ -37,53 +39,26 @@ nothing is regenerated per-script, unlike `csv_filters`/`full_pipeline`.
   `true_label` column (which blob each point was drawn from) carried along
   for a quality sanity check only — never fed to k-means itself.
 - `*_nohdr.csv` variants (no header row, numeric-only) exist alongside the
-  headered ones for MATLAB-family `csvread`, which — like real MATLAB's
-  without an `R1` row offset — can't skip a text header row; Matty's own
+  headered ones for MATLAB-family `csvread`, which without an `R1`
+  row offset can't skip a text header row; Matty's own
   `csvread` is a thin `np.loadtxt` wrapper with the same limitation.
 - CSVs are committed (small enough: ~1-2 MB total) rather than gitignored,
-  since exact byte-identical reuse across four languages is the entire
+  since exact byte-identical reuse across languages is the entire
   point of this scenario, unlike `csv_filters`' regenerate-per-run signal.
 
 ## Algorithm → builtin mapping and hyperparameters
 
-| Algorithm | Qu | scikit-learn | MATLAB | matty |
-|---|---|---|---|---|
-| k-means (k=6) | `kmeans_model(X, 6, seed=42)` | `KMeans(n_clusters=6, random_state=42)` | `kmeans(X, 6)` | `kmeans(X, 6)` |
-| PCA (k=5) | `pca_model(X, 5)` | `PCA(n_components=5)` | `pca(X)`, keep top 5 | `pca(X)`, keep top 5 |
-| SVM (RBF) | `svm_model(X, y, kernel="rbf", C=1.0, gamma=0.05)` | `SVC(kernel="rbf", C=1.0, gamma=0.05)` | `fitcsvm(..., 'KernelFunction','rbf', 'BoxConstraint',1)` | not implemented |
-| Random forest | `random_forest_model(X, y, 100, kind="classification", max_depth=10, seed=42)` | `RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42)` | `fitcensemble(..., 'Method','Bag', 'NumLearningCycles',100)` | not implemented |
-| Gradient boosting | `gradient_boosting_model(X, y, 100, kind="classification", learning_rate=0.1, max_depth=3)` | `GradientBoostingClassifier(n_estimators=100, learning_rate=0.1, max_depth=3, random_state=42)` | `fitcensemble(..., 'Method','LogitBoost', 'NumLearningCycles',100, 'LearnRate',0.1)` | not implemented |
+| Algorithm | Qu | scikit-learn | matty |
+|---|---|---|---|
+| k-means (k=6) | `kmeans_model(X, 6, seed=42)` | `KMeans(n_clusters=6, random_state=42)` | `kmeans(X, 6)` |
+| PCA (k=5) | `pca_model(X, 5)` | `PCA(n_components=5)` | `pca(X)`, keep top 5 |
+| SVM (RBF) | `svm_model(X, y, kernel="rbf", C=1.0, gamma=0.05)` | `SVC(kernel="rbf", C=1.0, gamma=0.05)` | not implemented |
+| Random forest | `random_forest_model(X, y, 100, kind="classification", max_depth=10, seed=42)` | `RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42)` | not implemented |
+| Gradient boosting | `gradient_boosting_model(X, y, 100, kind="classification", learning_rate=0.1, max_depth=3)` | `GradientBoostingClassifier(n_estimators=100, learning_rate=0.1, max_depth=3, random_state=42)` | not implemented |
 
 `gamma=0.05` is Qu's own default (`1/n_features = 1/20`), pinned explicitly
 on the sklearn side too (not `gamma="scale"`) so both engines use the exact
 same RBF kernel, not two different heuristics that happen to share a name.
-
-## MATLAB: Statistics and Machine Learning Toolbox checked, found NOT actually available
-
-Per the standing instruction to verify rather than guess: `license('test',
-'statistics_toolbox')` **and** `license('checkout','statistics_toolbox')`
-both return `1` (the license entitlement exists) — but `ver` on this
-machine lists only `MATLAB` and `Parallel Computing Toolbox`, and every
-toolbox function this benchmark needs is undefined:
-
-```
->> exist('fitcsvm')      ans = 0
->> exist('kmeans')       ans = 0
->> exist('pca')          ans = 0
->> exist('fitctree')     ans = 0
->> exist('fitcensemble') ans = 0
->> kmeans(rand(10,2),2)
-Undefined function 'kmeans' for input arguments of type 'double'.
-```
-
-The toolbox is **licensed but not installed** on this machine — a different
-failure mode than "no license," and worth distinguishing since a naive
-`license('test',...)` check alone would have wrongly suggested it was
-available. **MATLAB has no column in this benchmark's results at all** —
-not guessed, not silently skipped, not worked around. (Contrast
-`benchmarks/linalg/README.md`/`image_processing/README.md`'s MATLAB
-columns, which use base-MATLAB/Image Processing Toolbox functions this
-install does have.)
 
 ## matty: confirmed real ML support is `kmeans`/`pca` only
 
@@ -213,9 +188,6 @@ possible correctness signal for this scenario.
 
 ## Out of scope / known gaps
 
-- **MATLAB**: entirely excluded — Statistics and Machine Learning Toolbox
-  licensed but not installed on this machine (see above). No numbers
-  fabricated or estimated in its place.
 - **matty**: SVM, random forest, and gradient boosting are not implemented
   (confirmed by grep, not assumed) — k-means and PCA only.
 - **SVM/logistic regression multi-class**: `svm_model` is binary-only

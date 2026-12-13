@@ -10,80 +10,24 @@ Two things `csv_filters/` doesn't cover:
    `sosfilt`/`filtfilt` to 500k samples; this goes to 1M and 10M to see
    whether the picture changes at real "big data" scale.
 
-Four engines compared, not three: **Qu**, **Python** (scipy.signal),
-**MATLAB** (R2025b), and **Matty** (a separate sibling MATLAB/Octave-
+Three engines compared: **Qu**, **Python** (scipy.signal), and **Matty** (a separate sibling MATLAB/Octave-
 compatible interpreter at `../matty` (a sibling checkout), its own
 NumPy/SciPy-backed engine — not the `benchmarks/matty_suite/` JAX script,
-which is stale/retired). See "MATLAB availability" below for a real,
-machine-specific wrinkle that shows up immediately.
+which is stale/retired).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `design.qu` / `design.py` / `design.m` | Filter design timing (coefficients only) |
-| `apply_scale.qu` / `apply_scale.py` / `apply_scale.m` | `sosfilt`/`filtfilt` (or equivalent) at 1M/10M samples |
-
-`design.m` and `apply_scale.m` are each **one script that runs unmodified
-under both real MATLAB and Matty** — see "MATLAB availability" and the
-comments at the top of each `.m` file for exactly what each interpreter
-does differently at runtime (guarded via `exist(...)`/`try`, not two
-separate files).
-
-Run:
+| `design.qu` / `design.py` | Filter design timing (coefficients only) |
+| `apply_scale.qu` / `apply_scale.py` | `sosfilt`/`filtfilt` (or equivalent) at 1M/10M samples |
 
 ```bash
 cargo run --manifest-path engine/Cargo.toml -p qu-cli --release -- run benchmarks/filter_design/design.qu
 cargo run --manifest-path engine/Cargo.toml -p qu-cli --release -- run benchmarks/filter_design/apply_scale.qu
 python benchmarks/filter_design/design.py
 python benchmarks/filter_design/apply_scale.py
-matlab -batch "run('benchmarks/filter_design/design.m')"
-matlab -batch "run('benchmarks/filter_design/apply_scale.m')"
-# from a sibling `matty` checkout:
-./.venv/Scripts/python.exe matty_runner.py <path-to-design.m-or-apply_scale.m>
 ```
-
-## MATLAB availability — a real, discovered blocker, not a choice
-
-This machine's licensed **MATLAB R2025b has no Signal Processing Toolbox
-installed.** Confirmed directly, not assumed:
-
-```
->> license('test','signal_toolbox')
-ans = 1        % license entitlement says "yes"
->> ver
-MATLAB                    Version 25.2   (R2025b)
-Parallel Computing Toolbox Version 25.2   (R2025b)
-% ... no Signal Processing Toolbox in the list
->> butter(4, 0.2)
-Undefined function 'butter' ... requires one of: DSP System Toolbox, Signal Processing Toolbox
-```
-
-The license server reports the entitlement as available, but the toolbox
-itself isn't installed on this machine — so `butter`/`cheby1`/`cheby2`/
-`ellip`/`fir1`/`firls`/`filtfilt`/`sosfilt` are **all unavailable in real
-MATLAB here**, and the **filter *design* benchmark has no real-MATLAB
-column at all** (marked N/A in the table below, not fabricated). Base
-MATLAB *does* still have `filter` (direct-form application) and `conv` —
-core-language functions, not toolbox ones — confirmed working.
-
-Matty fills the gap for design (it reimplements the toolbox's filter-design
-family over scipy — see its `TODO.md`) and *is* a genuine fourth
-comparison point, not a MATLAB substitute in disguise: it's MATLAB/Octave
-*syntax* run through a different (NumPy/SciPy-backed) engine, and its
-numbers include Matty's own interpreter overhead on top of the underlying
-scipy calls it wraps.
-
-For `apply_scale.m`'s large-signal application step, base MATLAB's `filter`
-still works without the toolbox — the script hardcodes a literal `[b,a]`
-pair (a real order-4/500 Hz/10 kHz-Fs Butterworth lowpass, computed via
-`scipy.signal.butter` since this MATLAB can't compute it itself) and uses a
-hand-rolled forward+backward double `filter()` call in place of `filtfilt`
-(labeled `manual_filtfilt`, not `filtfilt` — it skips the edge-padding /
-initial-condition matching the real toolbox function does, so it's a
-*similar*, not identical, zero-phase approximation). Matty has both
-`butter` and a real `filtfilt` (scipy-backed), so it takes the full path
-there.
 
 ## Dataset / filter parameters
 
@@ -106,23 +50,23 @@ not error bars.
 
 ### IIR: `butter` / `cheby1` / `cheby2` / `ellip` (us per call)
 
-| Order | Filter | Qu | Python (scipy) | Matty | MATLAB |
-|---|---|---:|---:|---:|---:|
-| 4 | butter | 1.4–2.0 | 470–490 (one noisy trial: 1275) | 350 | N/A |
-| 4 | cheby1 | 1.8–2.2 | 470–530 (1630) | 266 | N/A |
-| 4 | cheby2 | 1.7–4.4 | 510–540 (1730) | 295 | N/A |
-| 4 | ellip | 5.6–12.3 | 605–715 (1740) | 380 | N/A |
-| 8 | butter | 1.6–9.4 | 735–790 (2020) | 288 | N/A |
-| 8 | cheby1 | 2.0–23.1 | 795–835 (2360) | 394 | N/A |
-| 8 | cheby2 | 2.1–2.8 | 790–915 (2590) | 359 | N/A |
-| 8 | ellip | 7.0–11.6 | 890–950 (1740) | 376 | N/A |
-| 16 | butter | 2.2–2.6 | 1395–1400 (1975) | 352 | N/A |
-| 16 | cheby1 | 2.4–4.4 | 1395–1440 (3170) | 408 | N/A |
-| 16 | cheby2 | 2.6–4.2 | 1210–1370 (3100) | 430 | N/A |
-| 16 | ellip | 8.6–9.7 | 1440–1560 (3865) | 654 | N/A |
+| Order | Filter | Qu | Python (scipy) | Matty |
+|---|---|---:|---:|---:|
+| 4 | butter | 1.4–2.0 | 470–490 (one noisy trial: 1275) | 350 |
+| 4 | cheby1 | 1.8–2.2 | 470–530 (1630) | 266 |
+| 4 | cheby2 | 1.7–4.4 | 510–540 (1730) | 295 |
+| 4 | ellip | 5.6–12.3 | 605–715 (1740) | 380 |
+| 8 | butter | 1.6–9.4 | 735–790 (2020) | 288 |
+| 8 | cheby1 | 2.0–23.1 | 795–835 (2360) | 394 |
+| 8 | cheby2 | 2.1–2.8 | 790–915 (2590) | 359 |
+| 8 | ellip | 7.0–11.6 | 890–950 (1740) | 376 |
+| 16 | butter | 2.2–2.6 | 1395–1400 (1975) | 352 |
+| 16 | cheby1 | 2.4–4.4 | 1395–1440 (3170) | 408 |
+| 16 | cheby2 | 2.6–4.2 | 1210–1370 (3100) | 430 |
+| 16 | ellip | 8.6–9.7 | 1440–1560 (3865) | 654 |
 
 The bracketed number in each Python cell is a single noisy first trial (see
-"Surprises" — this machine had other MATLAB processes running in the
+"Surprises" — this machine had other processes running in the
 background at the time, confirmed via `tasklist`; the other two trials,
 run back-to-back, were consistent with each other). Treat the un-bracketed
 range as the trustworthy figure.
@@ -135,7 +79,6 @@ range as the trustworthy figure.
 | 256 (257) | 10.7–47.5 | 107–275 | 145 |
 | 1024 (1025) | 32.7–53.0 | 150–180 | 185 |
 
-MATLAB: N/A, same toolbox gap.
 
 ### FIR: `firls` (least-squares) — fixed, 2026-08-26
 
@@ -170,9 +113,9 @@ ballpark as scipy's at every order tested, and faster than scipy at 64 and
 1024** — the 50-500x gap reported below is closed, not just narrowed. The
 fix is still a dense solve (`O((n/2)^3)`, not a `Toeplitz`/Levinson-Durbin
 `O(n^2)` one): `Q` here is Toeplitz-*plus*-Hankel, not pure Toeplitz, so
-plain Levinson-Durbin doesn't apply to it, and neither MATLAB's nor SciPy's
-own `firls` bothers with a structured solve either — both build this same
-kind of small dense system and hand it to a generic solver, because at
+plain Levinson-Durbin doesn't apply to it, and SciPy's own `firls` does not bother
+with a structured solve either — it builds this same kind of small dense
+system and hands it to a generic solver, because at
 `n/2` (not `n`) the cubic cost is already fast enough that a further
 `O(n^2)` solve isn't needed to be scipy-competitive. Matty still has no
 `firls` builtin at all (checked `TODO.md` and `src/builtins.py` directly),
@@ -216,29 +159,25 @@ which the 10M-sample case trips; `linspace` has no such cap and produces
 identical output.
 
 **Correctness cross-check**: `rms(y)` on the causal output lands at
-**0.7506–0.7507 in all four engines**, matching the analytically-expected
+**0.7506–0.7507 in all three engines**, matching the analytically-expected
 `1/sqrt(2)` for a filter isolating the unit-amplitude 50 Hz tone — same
 check `csv_filters/README.md` uses, now confirmed across 4 implementations
 instead of 2.
 
 ### Results (seconds, 2 trials per language)
 
-| Step | N | Qu | Python (scipy) | MATLAB (`filter`/manual) | Matty |
-|---|---:|---:|---:|---:|---:|
-| causal (`sosfilt`/`filter`) | 1,000,000 | 0.0061–0.0074 | 0.0065–0.0074 | 0.0187–0.0298 | 0.0087–0.0097 |
-| zero-phase (`filtfilt`) | 1,000,000 | 0.0135–0.0192 | 0.0155–0.0199 | 0.0254–0.0282 (manual) | 0.0173–0.0323 |
-| causal (`sosfilt`/`filter`) | 10,000,000 | 0.0615–0.0918 | 0.0668–0.0918 | 0.0989–0.1070 | 0.0773–0.0857 |
-| zero-phase (`filtfilt`) | 10,000,000 | 0.1341–0.1714 | 0.1930–0.2332 | 0.2100–0.2248 (manual) | 0.2322–0.2397 |
+| Step | N | Qu | Python (scipy) | Matty |
+|---|---:|---:|---:|---:|
+| causal (`sosfilt`/`filter`) | 1,000,000 | 0.0061–0.0074 | 0.0065–0.0074 | 0.0087–0.0097 |
+| zero-phase (`filtfilt`) | 1,000,000 | 0.0135–0.0192 | 0.0155–0.0199 | 0.0173–0.0323 |
+| causal (`sosfilt`/`filter`) | 10,000,000 | 0.0615–0.0918 | 0.0668–0.0918 | 0.0773–0.0857 |
+| zero-phase (`filtfilt`) | 10,000,000 | 0.1341–0.1714 | 0.1930–0.2332 | 0.2322–0.2397 |
 
 **Does the picture change at 10x the scale of `csv_filters/` (500k)?** Not
 qualitatively — Qu, scipy, and Matty all stay within roughly 1.3x of each
 other at both 1M and 10M, same "essentially tied" story `csv_filters/`
-found at 500k (all four are ultimately dominated by a tight compiled
-biquad-cascade or direct-form loop). MATLAB's numbers here use a
-*different* code path (hardcoded direct-form `[b,a]` + a hand-rolled
-double-filter, not real `sosfilt`/`filtfilt`) because of the toolbox gap
-above, so its column is the least directly comparable of the four — it's
-in a similar ballpark, not a clean apples-to-apples number. Scaling from 1M
+found at 500k (all three are ultimately dominated by a tight compiled
+biquad-cascade or direct-form loop). Scaling from 1M
 to 10M is close to linear for every engine at both filter types (roughly
 10x samples -> 8-13x time), as expected for an O(N) filtering algorithm.
 
@@ -253,6 +192,3 @@ to 10M is close to linear for every engine at both filter types (roughly
   algorithm change, out of scope for a benchmarking pass, and Ahmed should
   decide whether/when it's worth prioritizing given `firls` is the one
   filter-design function this large a gap shows up in.
-- **A working MATLAB Signal Processing Toolbox comparison** — genuinely
-  blocked on this machine (see above); would need either installing the
-  toolbox or running on a machine that has it.

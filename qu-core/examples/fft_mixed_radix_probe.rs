@@ -1,5 +1,5 @@
-//! Does the ~2.5x-vs-3.1x-behind-MATLAB FFT gap track rustfft's own
-//! mixed-radix path against FFTW, or is it something Qu's wrapper adds
+//! Does Qu's FFT time track rustfft's own
+//! mixed-radix path, or is it something Qu's wrapper adds
 //! (repacking, allocation)? Two things measured per size, isolated:
 //!
 //!   RAW    -- rustfft's own `process()` on a pre-allocated
@@ -20,8 +20,7 @@
 //! textbook mixed-radix stress test:
 //!   1,048,576 = 2^20            (power of two)
 //!     995,328 = 2^12 * 3^5      (3-smooth)
-//!   1,000,000 = 2^6  * 5^6      (5-smooth -- the one already measured
-//!                                 in Qu at 3.14x behind MATLAB)
+//!   1,000,000 = 2^6  * 5^6      (5-smooth)
 //!   1,000,003                   (prime -- rustfft's worst case, no
 //!                                 factorization to exploit at all)
 //!

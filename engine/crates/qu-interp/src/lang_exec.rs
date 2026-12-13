@@ -18,9 +18,8 @@
 //!
 //! ## Why these languages
 //! Chosen by what a Qu user can actually run rather than by what would look
-//! impressive in a list: MATLAB, because this project benchmarks against it
-//! constantly and its toolboxes are the reason people keep a MATLAB licence
-//! at all; and JavaScript, because Node is near-universal and starts in
+//! impressive in a list: MATLAB, because its toolboxes are the reason many
+//! people keep a MATLAB licence; and JavaScript, because Node is near-universal and starts in
 //! milliseconds, which makes it the practical choice for small glue.
 //!
 //! Deliberately NOT here (yet), and each for a real reason rather than
@@ -103,7 +102,7 @@ struct Lang {
     ///
     /// MATLAB needs this. Its JSON functions (`jsonencode`/`jsondecode`)
     /// only arrived in R2016b, GNU Octave needs a package for them, and
-    /// Matty -- the MATLAB interpreter this project benchmarks against --
+    /// Matty -- the MATLAB-compatible interpreter in the sibling repo --
     /// has neither, nor `fileread` nor `fieldnames`. Depending on them
     /// meant `vars=` silently required a recent MATLAB. Plain assignments
     /// depend on nothing, are faster, and are readable if anyone dumps the

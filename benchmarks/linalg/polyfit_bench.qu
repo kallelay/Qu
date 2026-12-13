@@ -1,5 +1,5 @@
 # polyfit_bench.qu — large-N least-squares polynomial fit, Qu vs numpy vs
-# MATLAB vs matty, all four consuming a BIT-IDENTICAL (formula-generated,
+# matty, all three consuming a BIT-IDENTICAL (formula-generated,
 # no RNG) dataset, so the fitted coefficients can be checked for numerical
 # agreement, not just timed.
 #

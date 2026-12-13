@@ -18,6 +18,11 @@
 use std::borrow::Cow;
 use std::fmt::Write as _;
 
+/// A cell that records "no value here" in a numeric column.
+fn is_gap(field: &str) -> bool {
+    matches!(field, "" | "NA" | "N/A" | "#N/A")
+}
+
 /// Swaps the chosen decimal marker to `.` before `str::parse::<f64>`, the
 /// simplest correct approach (no hand-rolled float parsing). A no-op,
 /// allocation-free path when `decimal == "."` (the default).
@@ -519,8 +524,9 @@ impl Table {
 
     /// Minimal RFC-4180-ish CSV parser: no quoted-field escaping — adequate
     /// for numeric/simple-text data exported by common tools, not a full CSV
-    /// grammar. A column is numeric only if *every* row in it parses as a
-    /// float; otherwise the whole column is text. Single-pass, low-allocation
+    /// grammar. A column is numeric if every row in it parses as a float or
+    /// is a gap (see `is_gap`; read as NaN) and at least one is a float;
+    /// otherwise the whole column is text. Single-pass, low-allocation
     /// CSV parse. The naive approach (buffer every field as an owned `String`
     /// into a `Vec<Vec<String>>`, then parse each column to `f64` in a second
     /// pass) allocates one `String` per cell even for purely numeric columns,
@@ -594,6 +600,9 @@ impl Table {
             .iter()
             .map(|_| Column::Num(Vec::with_capacity(row_estimate)))
             .collect();
+        // Per column, the gap cells (row, original text) read as NaN so far.
+        // Kept so a column that turns out to be text gets them back verbatim.
+        let mut gaps: Vec<Vec<(usize, &str)>> = vec![Vec::new(); names.len()];
 
         for line in lines {
             let mut i = 0usize;
@@ -608,12 +617,19 @@ impl Table {
                 match col {
                     Column::Num(nums) => match normalize_decimal(field, decimal).parse::<f64>() {
                         Ok(v) => nums.push(v),
+                        Err(_) if is_gap(field) => {
+                            gaps[i].push((nums.len(), field));
+                            nums.push(f64::NAN);
+                        }
                         Err(_) => {
                             // First non-numeric cell in this column: convert
                             // what's been collected so far and fall back to
                             // `Str` for the rest of the file.
                             let mut strs: Vec<String> =
                                 nums.iter().map(|n| n.to_string()).collect();
+                            for &(row, original) in &gaps[i] {
+                                strs[row] = original.to_string();
+                            }
                             strs.push(field.to_string());
                             *col = Column::Str(strs);
                         }
@@ -628,6 +644,12 @@ impl Table {
                     if i == 1 { "" } else { "s" },
                     names.len()
                 ));
+            }
+        }
+        // A column with no number at all is not a numeric column with gaps.
+        for (col, gaps) in columns.iter_mut().zip(&gaps) {
+            if matches!(col, Column::Num(nums) if !gaps.is_empty() && gaps.len() == nums.len()) {
+                *col = Column::Str(gaps.iter().map(|&(_, s)| s.to_string()).collect());
             }
         }
         Table::from_columns(names.into_iter().zip(columns).collect())
@@ -1073,6 +1095,25 @@ mod tests {
         let t = Table::from_csv("a,b\n1,x\n2,3\n").unwrap();
         assert!(matches!(t.col("a"), Some(Column::Num(_))));
         assert!(matches!(t.col("b"), Some(Column::Str(_)))); // "x" forces the whole column to text
+    }
+
+    #[test]
+    fn csv_gaps_in_a_numeric_column_read_as_nan() {
+        let t = Table::from_csv("a,b,c,d\n1,,x,\n,2,NA,\nNA,N/A,3,\n4,#N/A,,\n").unwrap();
+        let a = t.col_num("a").unwrap();
+        assert_eq!((a[0], a[3]), (1.0, 4.0));
+        assert!(a[1].is_nan() && a[2].is_nan());
+        assert_eq!(t.col_num("b").unwrap()[1], 2.0);
+        // Text columns keep their cells as written, gaps before and after.
+        assert_eq!(t.col_as_strings("c").unwrap(), vec!["x", "NA", "3", ""]);
+        // Nothing but gaps: not a numeric column.
+        assert!(matches!(t.col("d"), Some(Column::Str(_))));
+    }
+
+    #[test]
+    fn csv_gap_text_is_restored_when_a_column_turns_out_to_be_text() {
+        let t = Table::from_csv("a\nNA\n1\nhello\n").unwrap();
+        assert_eq!(t.col_as_strings("a").unwrap(), vec!["NA", "1", "hello"]);
     }
 
     #[test]

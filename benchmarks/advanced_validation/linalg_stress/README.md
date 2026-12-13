@@ -196,14 +196,14 @@ square and well-conditioned. For an `n x n` well-conditioned system (this
 scenario's whole test case, and the overwhelmingly common case for `A \ b`
 in practice), a direct LU-based solve is the textbook-correct choice —
 `O(n^3/3)` flops with a small constant, exactly what `numpy.linalg.solve`
-and MATLAB's `\` both dispatch to — versus SVD's `O(n^3)` with a
+dispatches to — versus SVD's `O(n^3)` with a
 substantially larger constant (multiple bidiagonalization + iterative QR
 sweeps per factor). Qu already has a working, verified LU decomposition
 (`lu(A)`, exercised at this same scale in `benchmarks/linalg/bench.qu`) —
 the fix is not "add a new algorithm," it's "give `\` a fast path: LU-solve
 when `A` is square, fall back to the existing SVD-based pseudoinverse only
 for a genuinely rectangular/rank-deficient `A`," mirroring exactly the kind
-of dispatch numpy/MATLAB already do. This is **not a correctness bug** —
+of dispatch numpy already does. This is **not a correctness bug** —
 the answer `x` matches numpy to CSV round-trip precision (5e-7) at both
 sizes — purely a performance/architecture gap, reported here rather than
 fixed directly per this exercise's rule about not touching shared engine

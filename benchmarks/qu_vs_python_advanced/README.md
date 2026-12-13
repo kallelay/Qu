@@ -59,88 +59,67 @@ only (commit `1d1af50`) — not via the shared `Rng::normal()`, which would
 have altered every other seeded script's output. Result: matches NumPy
 almost exactly, same RMS accuracy, full workspace suite still green.
 
-### `qu_fluid_simulation.qu` / `fluid_simulation.{py,m}` — 2D scalar diffusion, 91x91 grid, 180 explicit FTCS steps
+### `qu_fluid_simulation.qu` / `fluid_simulation.py` — 2D scalar diffusion, 91x91 grid, 180 explicit FTCS steps
 
 Solves the linear 2-D diffusion equation `du/dt = D*(d2u/dx2 + d2u/dy2)`
 (NOT full Navier-Stokes — see the header comment in `qu_fluid_simulation.qu`
 for why the lid-driven-cavity attempt was dropped in favor of an honestly-
 scoped, closed-form-verifiable diffusion demo) for a Gaussian blob, on an
-identical 91x91 grid with identical parameters in all three languages. The
+identical 91x91 grid with identical parameters in both languages. The
 Qu side computes the Laplacian stencil with a genuine nested `for i / for j`
-scalar loop; the Python and MATLAB sides compute the identical stencil via
-vectorized array slicing — the deliberate point of the comparison. All
-three were actually run (release `qu.exe`, Python 3.13 + NumPy, and MATLAB
-R2025b via `matlab -batch`, non-interactive — note the machine also has a
-separate R2026a install whose license is expired; R2025b's is not).
+scalar loop; the Python side computes the identical stencil via
+vectorized array slicing — the deliberate point of the comparison. Both
+were actually run (release `qu.exe`, Python 3.13 + NumPy).
 
-| | Qu | Python (NumPy) | MATLAB R2025b |
-|---|---|---|---|
-| Wall-clock | 2.7-2.9 s | **5.6-5.8 ms** (~490x faster) | 134.6-134.7 ms (~20x faster) |
-| Peak memory | **7-8 MB** (`--profile` RSS) | 34-35 MB (sampled RSS) | ~1380 MB (`memory().MemUsedMATLAB`) |
-| max\|err\| vs analytic Gaussian | 2.077297e-4 | 2.077297e-4 | 2.077297e-4 |
-| max\|err\| vs analytic, % of peak | 0.0577% | 0.0577% | 0.0577% |
-| Mass conservation drift | ~0.0000% | ~0.0000% | ~0.0000% |
-| max\|diff\| vs Qu's own final field | — | 4.76e-14 | 4.76e-14 |
+| | Qu | Python (NumPy) |
+|---|---|---|
+| Wall-clock | 2.7-2.9 s | **5.6-5.8 ms** (~490x faster) |
+| Peak memory | **7-8 MB** (`--profile` RSS) | 34-35 MB (sampled RSS) |
+| max\|err\| vs analytic Gaussian | 2.077297e-4 | 2.077297e-4 |
+| max\|err\| vs analytic, % of peak | 0.0577% | 0.0577% |
+| Mass conservation drift | ~0.0000% | ~0.0000% |
+| max\|diff\| vs Qu's own final field | — | 4.76e-14 |
 
-All three solve the exact same discretized equation to float64 precision:
-the Qu field dumped to `qu_fluid_field.csv` and diffed directly against
-both the Python and MATLAB fields agrees to ~5e-14 — round-off, not
-algorithm difference — and all three land on the identical deviation from
-the closed-form analytic Gaussian-diffusion reference (0.0577% of peak
-amplitude, from the scheme's own O(dt, dx^2) truncation error, not from any
-implementation bug). The memory comparison is not apples-to-apples the way
-Qu-vs-Python is: MATLAB's `memory` function reports whole-process
-`MemUsedMATLAB`, and R2025b's baseline footprint before this script
-allocates a single array is already ~1.3-1.4 GB — that fixed platform
-overhead, not the 91x91 double arrays (a few hundred KB each), is what the
-"~1380 MB" number mostly reflects. Qu's and Python's peak-RSS numbers are
-directly comparable to each other (both are the actual process's resident
-set), and MATLAB's number is included for completeness with that caveat
-stated plainly rather than presented as a fair three-way memory race.
+Both solve the exact same discretized equation to float64 precision: the
+Qu field dumped to `qu_fluid_field.csv` and diffed directly against the
+Python field agrees to ~5e-14 — round-off, not algorithm difference — and
+both land on the identical deviation from the closed-form analytic
+Gaussian-diffusion reference (0.0577% of peak amplitude, from the scheme's
+own O(dt, dx^2) truncation error, not from any implementation bug).
 
 
 
-All three implementations run the *identical* algorithm (not a "different
+Both implementations run the *identical* algorithm (not a "different
 but comparable" stand-in): same 13-tone set (N=256, Fs=256), same beta
 schedule, same step size, and the same starting phase vector (`seed(7);
-rand(K,1)*2*pi` in Qu, its 15-digit values hardcoded into the Python and
-MATLAB scripts) — so the comparison isolates implementation/runtime
-differences, not RNG differences. All three were actually run (release
-`qu.exe`, Python 3.13.13 + NumPy 2.4.5, and MATLAB R2025b via `matlab
--batch`, non-interactive — same expired-R2026a/live-R2025b caveat as the
-fluid-simulation entry above), each 2-3 times for stability.
+rand(K,1)*2*pi` in Qu, its 15-digit values hardcoded into the Python script) — so the comparison isolates implementation/runtime
+differences, not RNG differences. Both were actually run (release
+`qu.exe`, Python 3.13.13 + NumPy 2.4.5), each 2-3 times for stability.
 
-| | Qu | Python (NumPy) | MATLAB R2025b |
-|---|---|---|---|
-| Crest factor: start -> final | 9.47 dB -> **5.31 dB** | 9.47 dB -> **5.31 dB** | 9.47 dB -> **5.31 dB** |
-| Tone amplitude drift (before vs after) | 1.11e-15 | 1.22e-15 | 1.61e-15 |
-| Wall-clock (900 steps) | 180-200 ms (`--profile`) | **74-80 ms** (~2.5x faster) | 156-190 ms |
-| Peak memory | **7 MB** (`--profile` RSS) | 35.5 MB (sampled RSS) | ~1500-1520 MB (`memory().MemUsedMATLAB`) |
-| Memory baseline (idle interpreter) | 6 MB | 22.3 MB | ~1480 MB |
-| Memory delta (attributable to this script) | ~1 MB | ~13 MB | ~38.6 MB |
+| | Qu | Python (NumPy) |
+|---|---|---|
+| Crest factor: start -> final | 9.47 dB -> **5.31 dB** | 9.47 dB -> **5.31 dB** |
+| Tone amplitude drift (before vs after) | 1.11e-15 | 1.22e-15 |
+| Wall-clock (900 steps) | 180-200 ms (`--profile`) | **74-80 ms** (~2.5x faster) |
+| Peak memory | **7 MB** (`--profile` RSS) | 35.5 MB (sampled RSS) |
+| Memory baseline (idle interpreter) | 6 MB | 22.3 MB |
+| Memory delta (attributable to this script) | ~1 MB | ~13 MB |
 
-All three land on the exact same optimization trajectory: starting crest
+Both land on the exact same optimization trajectory: starting crest
 factor 9.47 dB, ending 5.31 dB after 900 steps, with per-tone amplitudes
-preserved to within 1-2e-15 (float round-off, not drift) — strong
-cross-language confirmation the port is a faithful, bit-for-bit-equivalent
-line-for-line translation, not merely "a similar algorithm that happens to
-land close." As with the fluid-simulation entry, the raw memory numbers are
-not an apples-to-apples three-way race: MATLAB's `memory().MemUsedMATLAB`
-reports the whole MATLAB process (dominated by ~1.48 GB of fixed runtime/
-desktop-services overhead present before this script allocates anything),
-so the "memory delta" row above — each language's peak minus its own idle
-baseline — is the fairer cross-language comparison, and even there Qu's
-~1 MB delta reflects a workload this small (13x256 matrices, 900 steps)
-rather than a fundamental ceiling. On wall-clock, this is a rare case where
-NumPy beats Qu on a workload with a real sequential loop (900 nested
-gradient-descent steps, each needing the previous step's result) — the
-loop itself is small and cheap per iteration (13x256 elementwise math),
-so Qu's per-statement interpreter dispatch overhead (attribute lookups,
+preserved to within 1-2e-15 (float round-off, not drift). Each language's
+"memory delta" is its peak minus its own idle baseline, and Qu's ~1 MB
+delta reflects a workload this small (13x256 matrices, 900 steps) rather
+than a fundamental ceiling. On wall-clock, this is a rare case where NumPy
+beats Qu on a workload with a real sequential loop (900 nested
+gradient-descent steps, each needing the previous step's result) — the loop
+itself is small and cheap per iteration (13x256 elementwise math), so Qu's
+per-statement interpreter dispatch overhead (attribute lookups,
 `:=`-function call overhead reinvoking `synth`/`grad` twice per step) shows
 up more than it did in the larger HMM/particle-filter workloads above,
 while NumPy's C-level vectorized ops stay cheap even at this small scale.
 
-### `bridge_shm.{qu,py,m}` -- synthetic bridge SHM: modal-frequency-shift damage detection + TDOA
+### `bridge_shm.{qu,py}` -- synthetic bridge SHM: modal-frequency-shift damage detection + TDOA
 
 Requested by Ahmed 2026-09-01 (a "bridge monitoring via distanced
 vibrational sensors" demo). A synthetic-but-realistic structural-health-
@@ -154,43 +133,27 @@ speed, producing a matched-filter TDOA sanity check), and independent
 per-sensor noise. Qu and Python share an exact, bit-for-bit-verified PRNG
 (a Python re-implementation of Qu's own `randn(seed=)` splitmix64/Box-
 Muller generator), so their recorded data -- and every downstream number
--- match exactly; MATLAB uses its own `rng`/`randn` stream instead (see
-the script header), so its noise draws differ, though the analysis lands
-on the same answers regardless.
+-- match exactly.
 
-All three actually ran (release `qu.exe`; Python 3.13.13 + NumPy 2.4.5 +
-SciPy 1.17.1; MATLAB R2025b via `matlab -batch`, the only currently-
-licensed local install -- R2026a's license is expired). MATLAB's Signal
-Processing Toolbox is not installed on this machine, so `bridge_shm.m`
-re-implements `periodogram`/`hilbert`/`findpeaks` from scratch on top of
-base MATLAB's `fft`; base `xcorr` (not toolbox-gated) is used directly and
-confirmed to share Qu's/SciPy's exact lag-sign convention before use.
+Both actually ran (release `qu.exe`; Python 3.13.13 + NumPy 2.4.5 +
+SciPy 1.17.1).
 
-| | Qu | Python | MATLAB |
-|---|---|---|---|
-| Wall-clock (simulate + analyze) | **~29 ms** (26-33 ms) | ~145 ms (135-155 ms, ~5x slower) | ~215 ms (211-251 ms, ~7.4x slower) |
-| Peak memory | **23 MB** (`--profile`) | 109 MB (psutil RSS sampling) | 1416 MB (`memory().MemUsedMATLAB`, checkpoint-sampled) |
-| Detected mode-1 shift | -0.117 Hz (injected -0.120 Hz) | -0.117 Hz (exact match) | -0.117 Hz (exact match) |
-| Max TDOA error, all sensors/events | 25 ms (5 samples @ 200 Hz) | 25 ms (exact match) | 25 ms (exact match) |
+| | Qu | Python |
+|---|---|---|
+| Wall-clock (simulate + analyze) | **~29 ms** (26-33 ms) | ~145 ms (135-155 ms, ~5x slower) |
+| Peak memory | **23 MB** (`--profile`) | 109 MB (psutil RSS sampling) |
+| Detected mode-1 shift | -0.117 Hz (injected -0.120 Hz) | -0.117 Hz (exact match) |
+| Max TDOA error, all sensors/events | 25 ms (5 samples @ 200 Hz) | 25 ms (exact match) |
 
 Qu wins on both axes here, and by a wider margin than the HMM case above:
 this is a straight-line, no-branching, no-user-function-call FFT/
 correlation/indexing pipeline over flat arrays -- exactly the shape where
-a compiled-loop interpreter with no per-call Python-object or MATLAB-
-array-copy overhead keeps its edge even against a vectorized-first
+a compiled-loop interpreter with no per-call Python-object
+overhead keeps its edge even against a vectorized-first
 competitor. Python's ~5x cost is mostly repeated `periodogram`/`hilbert`/
 `xcorr` calls over short (12000- and ~800-sample) arrays, where NumPy/
 SciPy's per-call dispatch overhead is a larger fraction of the total than
-in a single big vectorized op. MATLAB's ~7.4x cost reflects the same
-per-call overhead plus the hand-rolled `fft`-based `periodogram`/
-`hilbert`/`findpeaks` (no toolpath as optimized as a native SciPy/Qu
-implementation) and its own JIT/array-copy semantics; the ~1.4 GB peak
-figure is dominated by the MATLAB desktop engine's own baseline footprint
-even in `-batch` mode, not by this script's ~1.1 MB of actual sensor data
--- a genuinely different memory model from Qu/Python's process-level RSS,
-not a fair apples-to-apples number, and reported here as-is for honesty
-rather than adjusted to look more favorable either way. All three
-implementations agree exactly on the physics: the same injected -0.12 Hz
+in a single big vectorized op. Both implementations agree exactly on the physics: the same injected -0.12 Hz
 mode-1 shift and the same sub-30 ms TDOA precision.
 
 ## Pattern
@@ -210,7 +173,7 @@ The fluid-simulation case is the flip side: a finite-difference stencil
 over a dense grid is the textbook example of something that vectorizes
 *completely* — every interior cell's update is the same shift-and-combine
 of whole-array slices, with no sequential dependency within a time step.
-That's exactly what NumPy's slicing and MATLAB's colon-indexing express
+That's exactly what NumPy's slicing expresses
 directly in C, while Qu's nested `for i / for j` loop pays its interpreter's
 per-iteration tax (variable lookup, bounds-checked 2-D indexing, expression
 dispatch) once per grid cell per step — 91*89*89 ~= 1.46M inner-loop
@@ -218,8 +181,7 @@ executions here. That per-iteration tax is the same bottleneck flagged in
 [[qu-performance-benchmarks]] (Qu's `for`-loop was already measured at
 ~12x slower than CPython's on a trivial scalar loop); a genuine stencil
 solver multiplies that tax by every grid cell on every step, which is why
-this is Qu's largest loss in this benchmark set (~490x versus NumPy, ~20x
-versus MATLAB) rather than a close contest. It is not evidence of a
-correctness gap — all three fields agree to float round-off — only that
+this is Qu's largest loss in this benchmark set (~490x versus NumPy) rather than a close contest. It is not evidence of a
+correctness gap — the fields agree to float round-off — only that
 Qu's current interpreter has no compiled fast path for dense-grid stencil
-loops the way vectorized array slicing gives Python/MATLAB for free.
+loops the way vectorized array slicing gives Python for free.

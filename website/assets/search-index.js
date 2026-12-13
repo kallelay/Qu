@@ -2,7 +2,7 @@
 // [kind, url relative to the site root, title, summary]
 window.QU_SEARCH=[
 ["page","agents.html","Qu for AI agents","An MCP server that lets an assistant run Qu instead of guessing at it, plus llms.txt, an agent guide, and the language decisions that make mistakes visible."],
-["page","benchmarks.html","Benchmarks","Qu measured against MATLAB and NumPy on speed and on numerical accuracy, with the methodology, the losses, and the things that nearly went wrong."],
+["page","benchmarks.html","Benchmarks","Qu measured against NumPy on speed and on numerical accuracy, with the methodology, the losses, and the things that nearly went wrong."],
 ["page","changelog.html","Changelog","Every notable change to the Qu language, engine and Qu Studio, release by release, generated from CHANGELOG.md."],
 ["page","demos.html","Demos","Complete Qu programs from signal processing, measurement, statistics and data work, each run by the build and shown with the output and the figure it produced."],
 ["demo","demos/demo_filter.html","demo_filter","clean up a noisy measurement with a lowpass filter."],

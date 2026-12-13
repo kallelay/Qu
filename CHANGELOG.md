@@ -10,6 +10,26 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.41]
+
+### Changed
+
+- `read_csv` and `parse_csv`: an empty cell, `NA`, `N/A` or `#N/A` in a
+  column of numbers now reads as `nan` (v0.4.41). The column stays numeric
+  instead of becoming a list of strings. A script that looked for `""` or
+  `"NA"` in such a column needs `isnan` instead.
+
+### Fixed
+
+- **`for step = 1 to 3` now says that `step` is a keyword**, as do other places that expect a name; it said only "expected an identifier".
+- **A training loop written with `param` and `grad` no longer keeps every step.** `W = param(W - lr * g)` held each step's tensors for the life of the program: 800 steps of a small layer peaked at 1.6 GB, and now peak at 17 MB. Gradients are unchanged. A tensor made before `tape_reset()` now differentiates correctly; it could give a wrong gradient or crash the interpreter.
+- **A `for` loop no longer costs the length of the arrays it indexes on every entry.** An inner `for` reading or writing `b[k]`, nested in another loop, copied the whole of `b` twice each time it started; with 200 000 elements that was 17 s against 0.1 s for the same work with `while`. `for x in b ... break` no longer copies `b` either.
+- **Fast-path loops now behave like every other loop.** A simple `for` or `while` body could give different results from the same body run by the interpreter:
+  - `ref`-shared variables were treated as separate inside the loop, so writes through one were lost;
+  - a function that only read a global in a loop kept a private copy of it, and did not see later changes;
+  - a loop that ran zero times still assigned `0` to its loop variable and to names first assigned in its body;
+  - a fractional index such as `b[0.5]` was truncated instead of refused.
+
 ## [0.4.40]
 
 Fixes from the formal design review of 0.4.38. Several of them turn an answer

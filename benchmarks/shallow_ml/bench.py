@@ -1,7 +1,7 @@
 # bench.py -- shallow (classical) ML train+predict timing: k-means, SVM
 # (RBF), random forest, gradient boosting, and PCA, via scikit-learn.
 # Same classification_{train,test}.csv / clustering_{train,test}.csv
-# datasets as bench.qu/bench.m (generated once by make_dataset.py).
+# datasets as bench.qu (generated once by make_dataset.py).
 #
 # Run: python benchmarks/shallow_ml/bench.py
 

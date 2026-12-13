@@ -5,9 +5,9 @@ dataset, filter rows, group-by + aggregate, sort, and compute descriptive
 statistics/a correlation matrix. Unlike `csv_filters/`/`full_pipeline/`
 (where each language regenerates its own copy of the data from the same
 seed), this scenario is specifically about `Table`/DataFrame *engines*
-(load, index, group, sort), so correctness only means something if all
-three load the *exact same bytes* — `generate_data.py` builds ONE shared
-CSV, and `bench.qu`/`bench.py`/`bench.m` all read it unmodified.
+(load, index, group, sort), so correctness only means something if both
+load the *exact same bytes* — `generate_data.py` builds ONE shared
+CSV, and `bench.qu`/`bench.py` both read it unmodified.
 
 Run:
 
@@ -15,7 +15,6 @@ Run:
 python benchmarks/data_wrangling/generate_data.py   # writes dataset.csv once
 qu run benchmarks/data_wrangling/bench.qu
 python benchmarks/data_wrangling/bench.py
-matlab -batch "run('benchmarks/data_wrangling/bench.m')"
 ```
 
 ## Dataset
@@ -36,14 +35,14 @@ benchmark datasets in this directory).
 
 ## Operations benchmarked
 
-| step | Qu | pandas | MATLAB |
-|---|---|---|---|
-| load | `read_csv(path)` | `pd.read_csv(path)` | `readtable(path)` |
-| filter (`x1 > 0`) | `filter(df, df.x1 > 0)` | `df[df.x1 > 0]` | `T(T.x1 > 0, :)` |
-| groupby + agg (mean/sum/count of `x2` by `category`) | **`group_by_agg(df, "category", (("x2","mean"), ("x2","sum"), ("x2","count")))`** — one call, one pass over the table (fixed 2026-08-26, see below) | `df.groupby("category")["x2"].agg(["mean","sum","count"])` | `groupsummary(T, "category", {"mean","sum"}, "x2")` (`GroupCount` column comes free) |
-| sort by `x3` | `sort_by(df, "x3")` | `df.sort_values("x3")` | `sortrows(T, "x3")` |
-| descriptive stats | `describe(df)` | `df[cols].describe()` | manual `mean`/`std`/`min`/`prctile`/`max` (no one-call `describe` on a numeric matrix) |
-| correlation matrix | 10x pairwise `corr(x,y)` (no full-matrix builtin — see below) | `df[cols].corr()` | `corrcoef(X)` |
+| step | Qu | pandas |
+|---|---|---|
+| load | `read_csv(path)` | `pd.read_csv(path)` |
+| filter (`x1 > 0`) | `filter(df, df.x1 > 0)` | `df[df.x1 > 0]` |
+| groupby + agg (mean/sum/count of `x2` by `category`) | **`group_by_agg(df, "category", (("x2","mean"), ("x2","sum"), ("x2","count")))`** — one call, one pass over the table (fixed 2026-08-26, see below) | `df.groupby("category")["x2"].agg(["mean","sum","count"])` |
+| sort by `x3` | `sort_by(df, "x3")` | `df.sort_values("x3")` |
+| descriptive stats | `describe(df)` | `df[cols].describe()` |
+| correlation matrix | 10x pairwise `corr(x,y)` (no full-matrix builtin — see below) | `df[cols].corr()` |
 
 **Update, 2026-08-26**: `group_by_agg` now also accepts a list of
 `(value_col, agg)` pairs in one call (`Table::group_by_agg_multi`,
@@ -60,15 +59,15 @@ scope here — still scalar-pairwise only for two arbitrary vectors; only
 
 All times in seconds.
 
-| step | Qu (release) | pandas | MATLAB R2025b |
-|---|---:|---:|---:|
-| load | 0.58 – 0.64 | 0.59 – 0.77 | 3.67 – 6.48 |
-| filter | 0.22 – 0.43 | 0.02 – 0.05 | 0.07 – 0.14 |
-| groupby_agg | 0.70 – 1.46 | 0.05 – 0.07 | 0.34 – 0.46 |
-| sort_by | 0.35 – 0.58 | 0.25 – 0.28 | 0.11 – 0.22 |
-| describe | 0.51 – 0.99 | 0.16 – 0.28 | 0.40 – 0.85 |
-| corr_matrix | 1.79 – 2.55 | 0.04 – 0.06 | 0.06 – 0.19 |
-| **total** | **4.18 – 6.39** | **1.11 – 1.47** | **4.82 – 8.29** |
+| step | Qu (release) | pandas |
+|---|---:|---:|
+| load | 0.58 – 0.64 | 0.59 – 0.77 |
+| filter | 0.22 – 0.43 | 0.02 – 0.05 |
+| groupby_agg | 0.70 – 1.46 | 0.05 – 0.07 |
+| sort_by | 0.35 – 0.58 | 0.25 – 0.28 |
+| describe | 0.51 – 0.99 | 0.16 – 0.28 |
+| corr_matrix | 1.79 – 2.55 | 0.04 – 0.06 |
+| **total** | **4.18 – 6.39** | **1.11 – 1.47** |
 
 These original numbers pre-date the `group_by_agg` multi-agg fix below and
 still describe every other step (`corr_matrix` included — unchanged, out
@@ -93,20 +92,16 @@ results and to pandas' own numbers (see Correctness cross-check below), so
 this is a real 3x, not "faster because it computed less." Still slower
 than pandas' 0.05-0.07s (pandas' compiled Cython group kernel vs one
 Rust `HashMap`-bucketing pass plus interpreter dispatch overhead), but the
-structural N-passes gap against pandas'/MATLAB's single-call multi-agg
+structural N-passes gap against pandas' single-call multi-agg
 API — the thing flagged as unfixed in the original write-up below — is
 now closed.
 
 **Honest read (original findings, groupby_agg gap now fixed)**: pandas
 wins every single step here, often by 10-40x — this
 is pandas' home turf (compiled, vectorized C/Cython group/sort/corr
-kernels, no per-call re-parsing). Qu beats MATLAB's `readtable` clearly
-(MATLAB's own CSV reader is genuinely slow and highly variable — 3.7s to
-6.5s across trials on an identical 42 MB file) and is in the same
-ballpark on total wall time, but loses to MATLAB on every step *after*
-load: `groupby_agg` (now fixed, see above) and especially `corr_matrix`
-were Qu's worst gaps (1.8-2.6s for ten scalar `corr(x,y)` calls over
-1M-element vectors vs MATLAB's single vectorized `corrcoef`, 0.06-0.19s).
+kernels, no per-call re-parsing). The weakest step after load was
+`corr_matrix` (1.8-2.6s for ten scalar `corr(x,y)` calls over 1M-element
+vectors); `groupby_agg` is now fixed, see above.
 Two real, structural reasons, not just constant-factor slop:
 
 1. ~~**No multi-aggregate/multi-column API.**~~ **Fixed for `group_by_agg`
@@ -128,44 +123,26 @@ Two real, structural reasons, not just constant-factor slop:
 
 ## Correctness cross-check (not just speed)
 
-Every number below matches across all three languages, printed by each
+Every number below matches across both languages, printed by each
 script's own untimed cross-check section:
 
 - **Row counts**: 1,000,000 total, 500,392 after `x1 > 0` filter — exact
-  match, all three.
+  match, both.
 - **Group aggregates** (`category`, alphabetical `grp_0`..`grp_7` — Qu's
   `group_by_agg` returns first-seen order, so each script's result is
   `sort_by`/`sort_index`/`sortrows`'d by the group key before comparing,
   itself an untimed ~8-row sort): mean/sum/count per group match to 6
-  decimal places between Qu and pandas; MATLAB's mean/sum match too. Group
+  decimal places between Qu and pandas. Group
   counts: `125334, 124992, 124876, 124962, 125331, 125120, 124819, 124566`
-  (sums to 1,000,000) — identical across all three, **after fixing a real
-  bug caught by this cross-check**: the first `bench.m` draft used
-  `groupsummary(..., {"mean","sum","nnz"}, "x2")`, and MATLAB's `'nnz'`
-  method counts *nonzero* values, not row count — one `x2` value in this
-  dataset rounds to exactly `0.000000` at the CSV's 6-decimal precision, so
-  `nnz` silently undercounted `grp_6` by 1 (124818 vs the correct 124819,
-  total 999,999 instead of 1,000,000). Caught by comparing against pandas'
-  `.agg(["count"])`, not by inspection — exactly the kind of "fast because
-  it computed something different" trap this cross-check step exists to
-  catch. Fixed by using `groupsummary`'s always-present `GroupCount` column
-  instead (a true per-group row count, independent of any aggregate
-  method) — see the comment in `bench.m`.
+  (sums to 1,000,000), identical in both.
 - **Sort**: `sort_by(df, "x3")`'s first/last values (`-9.999995` /
-  `9.999984`) and monotonicity match exactly across all three.
+  `9.999984`) and monotonicity match exactly in both.
 - **`describe()`/`summary` stats**: count/mean/std/min/max match to 6
-  decimals on all four numeric columns across all three languages. The
-  25th/75th percentiles match pandas and Qu exactly (both use the same
-  linear-interpolation convention) but differ from MATLAB's `prctile` in
-  the 6th decimal (e.g. x1's 25th percentile: pandas/Qu `-0.672716` vs
-  MATLAB `-0.672718`) — a known, harmless difference in percentile
-  interpolation convention (MATLAB's empirical-CDF definition vs pandas'/
-  numpy's), not a bug in either.
+  decimals on all four numeric columns in both languages, including the
+  25th/75th percentiles.
 - **Correlation matrix**: `corr(x1,x2) = 0.700215` in both Qu and pandas
-  (MATLAB's `corrcoef` rounds to `0.7002` at its default display
-  precision); every off-diagonal near-zero pair (`x1`-`x3`, `x1`-`x4`,
-  `x2`-`x3`, `x2`-`x4`, `x3`-`x4`) also matches to 6 decimals across all
-  three.
+  ; every off-diagonal near-zero pair (`x1`-`x3`, `x1`-`x4`,
+  `x2`-`x3`, `x2`-`x4`, `x3`-`x4`) also matches to 6 decimals in both.
 
 ## Matty (4th language) — out of scope, confirmed not just assumed
 
@@ -212,4 +189,4 @@ No dedicated `#[ignore]`d regression test (same reasoning as `csv_filters`
 single-language algorithm-correctness check with a natural assertion to
 automate). The correctness cross-check above is the "did it actually
 compute the right thing" verification, confirmed matching (after fixing
-the `nnz` bug) across all three scripts' own printed output.
+the `nnz` bug) across both scripts' own printed output.

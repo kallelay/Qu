@@ -12,9 +12,6 @@ reproducible with `benchmarks/perf-0.4.9/` (see "How to reproduce").
 - Load: **this is a shared box and never quiet.** The baseline run was taken
   at 100% CPU load with other lanes building; the "after" run at ~45%. Raw
   per-replicate files are in `benchmarks/perf-0.4.9/results/`.
-- MATLAB was **not run** (the local licence is expired/unusable for this
-  lane) and no MATLAB number appears in this document. The README's MATLAB
-  claims are untouched and unverified here.
 
 ## Method
 
@@ -271,7 +268,7 @@ was a deep copy of the function's parameter list and body AST on every call:
    rustfft's algorithm cost for those lengths (mixed radix / Bluestein), at
    parity with or ahead of NumPy at every size measured (4999, 10007, 100000,
    1000003); the apparent 4x at n=1000 is first-call planning (0.35 ms once).
-8. Not measured: CPU time per process, GPU, memory use, and MATLAB.
+8. Not measured: CPU time per process, GPU and memory use.
 
 ## How to reproduce
 

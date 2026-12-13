@@ -80,8 +80,8 @@
 <div class="ioitem"><code>headers</code> <span class="iotype">boolean, optional (default <code>true</code>)</span><span class="iodesc"><code>headers</code> (boolean, optional, default <code>true</code>) — <code>false</code> treats the first line as data instead of column names (columns are then auto-named <code>col1</code>, <code>col2</code>, ...).</span></div>
 <div class="ioitem"><code>sep</code> <span class="iotype">string, optional (default <code>","</code>)</span><span class="iodesc"><code>sep</code> (string, optional, default <code>","</code>) is the field delimiter.</span></div>
 <div class="ioitem"><code>decimal</code> <span class="iotype">string, optional (default <code>"."</code>)</span><span class="iodesc"><code>decimal</code> (string, optional, default <code>"."</code>) is the decimal-point marker (e.g.</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
-</td><td>Returns a <code>Table</code> with one row per data line and one column per field. <code>table.load(path)</code> is sugar for this (no keyword-argument forwarding — use <code>read_csv</code> directly for <code>headers=</code>/<code>sep=</code>/<code>decimal=</code>).</td></tr>
+</td><td><div class="ioitem"><code>nan</code> <span class="iotype">&mdash;</span><span class="iodesc">changed in v0.4.41; such a column used to be text</span></div>
+</td><td>Returns a <code>Table</code> with one row per data line and one column per field. A column is numeric when it holds numbers and, at most, gaps: an empty cell, <code>NA</code>, <code>N/A</code> or <code>#N/A</code> reads as <code>nan</code> (changed in v0.4.41; such a column used to be text). <code>mean</code> and <code>sum</code> of it are then <code>nan</code> until you <code>fillna</code> or drop the gaps. A column with any other text, or with nothing but gaps, stays text exactly as written. <code>table.load(path)</code> is sugar for this (no keyword-argument forwarding — use <code>read_csv</code> directly for <code>headers=</code>/<code>sep=</code>/<code>decimal=</code>).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -213,7 +213,7 @@ mean(standardized) = -0.0000, std(standardized) = 1.0000</pre></div><figure clas
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.40 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

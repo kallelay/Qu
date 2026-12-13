@@ -1,8 +1,10 @@
 # File I/O benchmark: binary, CSV, image
 
+> The Matty `.m` scripts named in this file are not part of this repository.
+
 Ahmed asked for (1) file loading/saving benchmarks specifically (binary
 packed data, CSV, images) and (2) a much larger-scale signal-processing
-pipeline (see `../large_pipeline/`) — both **Qu vs Python vs MATLAB vs
+pipeline (see `../large_pipeline/`) — both **Qu vs Python vs
 Matty** (Matty added mid-task; see "Matty" notes throughout). This
 directory covers (1): three scenarios, each with a real, honest reason for
 the sizes chosen (not all "10M+" as originally suggested — see
@@ -16,7 +18,7 @@ pipeline). This directory is narrower and load/save-focused: pure I/O
 throughput, nothing downstream.
 
 Machine/methodology context: same machine as `../README.md`'s index (AMD
-Ryzen, RTX 5080; MATLAB R2025b via `matlab -batch`). Single-trial-per-run
+Ryzen, RTX 5080). Single-trial-per-run
 numbers, 3 trials per script where the run is fast enough, reported as
 ranges — not statistically rigorous, same convention as every other
 benchmark in this repo.
@@ -76,7 +78,7 @@ indexing/reading `x[k]`, which is cheap) and a **streaming** read loop
 N=20,000/40,000/80,000 to show the O(N²) shape without the multi-minute
 wait a 200k+ run would need.
 
-Python/MATLAB/Matty use their natural vectorized `tofile`/`fromfile` and
+Python/Matty use their natural vectorized `tofile`/`fromfile` and
 `fwrite`/`fread` — one call, not a loop — since that's the idiomatic way
 to do this in those languages; `binary_doubles.py` also includes a
 `struct.pack`/`unpack`-per-value variant (N=10,000 only) purely to show
@@ -85,10 +87,10 @@ apples-to-apples against Qu's *only* available API shape.
 
 ### Results (3 trials each; N=1,000,000 unless noted)
 
-| Operation | Qu | Python (numpy) | MATLAB | Matty |
-|---|---:|---:|---:|---:|
-| write (vectorized where available) | 14.0–19.5 s | 0.013–0.016 s | 0.022–0.040 s | 0.009–0.011 s |
-| read (streaming/vectorized) | 0.67–1.67 s | 0.003–0.031 s | 0.003–0.005 s | 0.003–0.005 s |
+| Operation | Qu | Python (numpy) | Matty |
+|---|---:|---:|---:|
+| write (vectorized where available) | 14.0–19.5 s | 0.013–0.016 s | 0.009–0.011 s |
+| read (streaming/vectorized) | 0.67–1.67 s | 0.003–0.031 s | 0.003–0.005 s |
 
 Python's own per-value loop, N=10,000 only (not the same N — shown for
 scale, not a row-for-row comparison): `struct.pack` **0.0074–0.0116 s**,
@@ -102,7 +104,7 @@ to Python's per-call cost once the O(N²) vector-store trap is avoided).
 loop) — the write side's ~14–20 μs/call is dominated by `fopen("wb")`
 opening a raw, **unbuffered** `std::fs::File` (`FileHandleState.writer`),
 so every `write_double` is a real, uncached OS write syscall, not a
-buffered one. The dramatically larger gap against numpy/MATLAB/Matty is
+buffered one. The dramatically larger gap against numpy/Matty is
 architectural: those call one vectorized bulk operation; Qu has no bulk
 binary read/write API at all today, only per-value calls, so N calls
 always means N syscalls/interpreter round-trips, regardless of how fast
@@ -134,12 +136,12 @@ refcount. Aliasing safety (`z = y; y[k] = ...` must leave `z` unchanged)
 is preserved and covered by existing/new unit tests in `qu-interp` (see
 `IMPL.md`).
 
-**Matty note**: `binary_doubles.m` fails immediately under
+**Matty note**: a seeded version of the script fails immediately under
 `matty_runner.py` — Matty has no `rng()` (`Undefined function or variable
-'rng'`). `binary_doubles_matty.m` is the same script with the seed call
+'rng'`). `binary_doubles_matty.m` is the script with the seed call
 removed (values aren't seed-reproducible run to run as a result, but the
 I/O mechanics are identical) — Matty's `fopen`/`fwrite`/`fread`/`fclose`
-are real and land in the same performance league as MATLAB/numpy.
+are real and land in the same performance league as numpy.
 
 ## 2. Large multi-column CSV load (`csv_load.*`)
 
@@ -149,23 +151,18 @@ throughput, no downstream filtering/table-ops.
 
 ### Results (3 trials each)
 
-| | Qu (`read_csv`) | Python (`pandas.read_csv`) | MATLAB (`readtable`) | Matty (`csvread`) |
-|---|---:|---:|---:|---:|
-| load | 0.93–1.14 s | 1.88–2.92 s | 6.24–7.16 s | 1.88–2.32 s |
+| | Qu (`read_csv`) | Python (`pandas.read_csv`) | Matty (`csvread`) |
+|---|---:|---:|---:|
+| load | 0.93–1.14 s | 1.88–2.92 s | 1.88–2.32 s |
 
-**Qu is fastest of all four** on this shape — ahead of pandas by ~2x and
-of MATLAB's `readtable` by ~6-7x. Consistent with `../csv_filters/`'s own
-finding that the `Table::from_csv` single-pass-parse rewrite "now edges
-out pandas." MATLAB's `readtable` builds a full table object (type
-inference, variable names, etc.) rather than a plain numeric matrix, which
-likely explains a meaningful part of its gap here — not investigated
-further (out of scope: this is a benchmark, not a MATLAB optimization
-task). Matty's `csvread` (plain-matrix, no table machinery, scipy/
-numpy-backed) lands close to pandas.
+**Qu is fastest** of the languages compared on this shape — ahead of pandas
+by ~2x. Consistent with `../csv_filters/`'s own finding that the
+`Table::from_csv` single-pass-parse rewrite "now edges out pandas."
+Matty's `csvread` (plain-matrix, no table machinery, scipy/numpy-backed)
+lands close to pandas.
 
-**Matty note**: `csv_load.m` (the real-MATLAB script, using
-`rng`+`table`+`readtable`+`writetable`) fails immediately under Matty —
-`rng` is missing, and separately, **Matty has no `table`/`readtable`/
+**Matty note**: a script using `rng`+`table`+`readtable`+`writetable`
+fails immediately under Matty — `rng` is missing, and separately, **Matty has no `table`/`readtable`/
 `writetable` at all** (checked `builtins.py`: only `csvread`/`csvwrite` on
 plain matrices exist). `csv_load_matty.m` is a from-scratch equivalent
 using those instead (numbers above) — not the same script, a genuine API
@@ -176,21 +173,20 @@ gap, not a one-line skip.
 2000x2000 grayscale-from-random image (4,000,000 pixels). Qu's
 `load_image` is BMP-only by design (see its own doc comment in `lib.rs` —
 no PNG/JPEG decoder), so the round trip is BMP→BMP; `.png` is timed
-save-only (encode), with no Qu-side decode to compare against Python/
-MATLAB's `imread(.png)`.
+save-only (encode), with no Qu-side decode to compare against Python's.
 
 ### Results (3 trials each)
 
-| Operation | Qu | Python (Pillow) | MATLAB |
-|---|---:|---:|---:|
-| save `.bmp` | 0.019–0.098 s | 0.031–0.056 s | 0.105–0.192 s |
-| save `.png` | 0.121–0.220 s | 0.369–0.414 s | 0.966–1.149 s |
-| load `.bmp` | 0.012–0.020 s | 0.012–0.017 s | 0.115–0.304 s |
+| Operation | Qu | Python (Pillow) |
+|---|---:|---:|
+| save `.bmp` | 0.019–0.098 s | 0.031–0.056 s |
+| save `.png` | 0.121–0.220 s | 0.369–0.414 s |
+| load `.bmp` | 0.012–0.020 s | 0.012–0.017 s |
 
 Qu is fastest on every row here, including `.png` save — consistent with
 `../README.md` item 10's note that Qu's PNG encoder is a real,
 spec-correct **but uncompressed** ("stored block" DEFLATE) encoder, so
-it's doing meaningfully less work than Pillow's/MATLAB's real DEFLATE
+it's doing meaningfully less work than Pillow's real DEFLATE
 compression, not a fully apples-to-apples "PNG encoder speed" comparison —
 flagged, not hidden. `.bmp` (uncompressed in every language) is the fairer
 comparison and Qu still leads there. Correctness: round-tripped mean pixel
@@ -199,19 +195,19 @@ language (e.g. Qu: 127.4575 vs 127.4572).
 
 **Matty note**: no `imwrite`/`imread`/any image-file codec exists in Matty
 at all (checked `src/graphics.py`/`builtins.py` — only a matplotlib-style
-`imshow` for interactive plotting). `image_io.m` also fails immediately on
+`imshow` for interactive plotting). A seeded script also fails immediately on
 `rng` regardless. This scenario **cannot run under Matty** — not a missing
 seed or a workaround-able gap, a genuine capability that doesn't exist
 there yet.
 
 ## Files
 
-- `binary_doubles.qu` / `.py` / `.m` — packed float64 round trip (§1)
+- `binary_doubles.qu` / `.py` — packed float64 round trip (§1)
 - `binary_doubles_matty.m` — Matty variant (no `rng`) for §1
 - `materialize_demo.qu` — the O(N²) vector-store cost demo (§1)
-- `csv_load.qu` / `.py` / `.m` — wide CSV load (§2)
+- `csv_load.qu` / `.py` — wide CSV load (§2)
 - `csv_load_matty.m` — Matty variant (no `rng`/`table`) for §2
-- `image_io.qu` / `.py` / `.m` — image round trip (§3; no Matty variant, see above)
+- `image_io.qu` / `.py` — image round trip (§3; no Matty variant, see above)
 
 Generated data files (`.bin`/`.csv`/`.bmp`/`.png` produced by running any
 of the above) are gitignored, same convention as every other benchmark
@@ -229,9 +225,6 @@ python benchmarks/file_io/binary_doubles.py
 python benchmarks/file_io/csv_load.py
 python benchmarks/file_io/image_io.py
 
-matlab -batch "cd('benchmarks/file_io'); binary_doubles"
-matlab -batch "cd('benchmarks/file_io'); csv_load"
-matlab -batch "cd('benchmarks/file_io'); image_io"
 
 # from the matty repo, its own .venv active:
 python matty_runner.py <path-to>/binary_doubles_matty.m

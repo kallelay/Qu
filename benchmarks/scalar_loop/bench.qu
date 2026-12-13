@@ -1,8 +1,8 @@
 # Sustained scalar iteration -- the workload the suite cannot measure.
 #
 # The fair suite's `loop_performance` kernel is 100,000 trivial additions and
-# contributes 0.5 ms of a 30.8 ms Qu-vs-MATLAB gap: 1.6%. That makes
-# interpreter overhead look irrelevant. But the kernel is tiny and does
+# contributes very little of the suite's total. That makes interpreter
+# overhead look irrelevant. But the kernel is tiny and does
 # almost nothing per iteration, so it measures loop ENTRY more than loop
 # BODY, and real code does not look like it.
 #
@@ -19,13 +19,13 @@
 # a filter looks like when a user writes it out rather than calling
 # `filter()`.
 #
-# Same coefficients, same input, same order as bench.py and bench.m beside
-# this file. The checksum is printed so the three languages can be shown to
+# Same coefficients, same input, same order as bench.py beside
+# this file. The checksum is printed so the two languages can be shown to
 # have computed the same thing.
 
 n = 1000000
 
-# Butterworth-ish lowpass biquad, coefficients fixed so all three agree.
+# Butterworth-ish lowpass biquad, coefficients fixed so both agree.
 b0 = 0.0675
 b1 = 0.1349
 b2 = 0.0675
@@ -33,7 +33,7 @@ a1 = -1.1430
 a2 = 0.4128
 
 # Input built outside the clock: a chirp-like deterministic signal, no RNG,
-# so the three languages process identical samples.
+# so both languages process identical samples.
 x = zeros(n)
 for i = 0 to n - 1
     x[i] = sin(i * 0.0001) + 0.5 * sin(i * 0.0013)

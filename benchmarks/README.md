@@ -1,13 +1,15 @@
 # Qu performance benchmarks — index
 
-Qu's standing goal is to get faster than MATLAB/Python/Octave (`IMPL.md` §1),
+> The Matty `.m` scripts named in this file are not part of this repository.
+
+Qu's standing goal is to get faster than Python/Octave (`IMPL.md` §1),
 tracked value-for-value on `BOARD.md`/`BACKLOG.md`, not just argued. Work on
 this has been spread across several contributors and sessions (a "Codex"
 agent, multiple Claude sessions, Ahmed himself) and several different
 directories. This is the consolidated index — every benchmark scenario that
 exists in this repo, where it lives, its latest cached numbers, and whether
 it's runnable right now on this machine or needs extra setup (GPU hardware,
-a MATLAB/Octave license, matty's own Python venv).
+an Octave install, matty's own Python venv).
 
 Numbers below are **cached from the session that produced them** unless
 marked "fresh" (re-run while assembling this index, 2026-08-23). None of
@@ -18,22 +20,22 @@ enough to see the shape of where Qu stands, not a publishable claim.
 
 | # | Scenario | Measures | Runnable now? |
 |---|---|---|---|
-| 1 | [`matty_suite/`](matty_suite/) | 5 standard kernels vs numpy/MATLAB/matty | ✅ Qu, numpy · MATLAB needs a licensed install · matty needs its venv |
+| 1 | [`matty_suite/`](matty_suite/) | 5 standard kernels vs numpy/matty | ✅ Qu, numpy · matty needs its venv |
 | 3 | [`qu-gpu` multisine + matmul](#3-gpu-multisine-synthesis--matmul) | GPU vs CPU vs scalar-oracle | ✅ this machine has an RTX 5080; `QU_REQUIRE_GPU=1` to force it |
 | 4 | [`qu-core/tests/matmul_bench.rs`](../qu-core/tests/matmul_bench.rs) | rayon-parallel vs naive matmul | ✅ `--features parallel` |
 | 5 | [`parallel_for_scaling.qu`](parallel_for_scaling.qu) | `parallel for` vs plain `for`, real multi-core | ✅ |
 | 6 | matty's own Rust-vs-Python numbers | context/prior art only, not a Qu benchmark | n/a — read-only reference |
 | 7 | [`matty_suite/`](matty_suite/) `element_wise_ops` | elementwise parallelization + redundant-clone fix | ✅ Qu, numpy · same as #1 |
-| 8 | [`matty_suite/`](matty_suite/) `fft` | `rustfft`-backed FFT vs numpy/MATLAB/matty | ✅ Qu, numpy · same as #1 |
+| 8 | [`matty_suite/`](matty_suite/) `fft` | `rustfft`-backed FFT vs numpy/matty | ✅ Qu, numpy · same as #1 |
 | 9 | [`csv_filters/`](csv_filters/) | CSV load + 5 filters (Butterworth low/high/band, filtfilt, FIR moving-average) vs pandas/scipy | ✅ Qu, Python |
 | 10 | [`full_pipeline/`](full_pipeline/) | end-to-end 7-stage chained pipeline (load→clean→filter→spectral→time-freq→features→export) vs pandas/scipy | ✅ Qu, Python |
-| 11 | [`data_wrangling/`](data_wrangling/) | Table/DataFrame ops (load, filter, groupby+agg, sort, describe, corr matrix) on a shared 1M-row CSV, vs pandas/MATLAB `table` | ✅ Qu, Python, MATLAB · Matty confirmed unable to run this scenario (no table/DataFrame type) |
-| 12 | [`image_processing/`](image_processing/) | CV pipeline: grayscale→Otsu→morphology→blob labeling→affine warp→histeq vs OpenCV | ✅ Qu, Python (OpenCV) · MATLAB Image Processing Toolbox not installed on this machine · Matty has no image-processing builtins |
-| 13 | [`linalg/`](linalg/) | `eig`/`svd`/`qr`/`lu`/`det`/`rank` at 100/500/1000, plus `polyfit` (large-N least squares) — vs numpy/scipy, MATLAB, and matty | ✅ Qu, numpy/scipy, MATLAB · matty needs its own venv (`matty/.venv`) |
-| 14 | [`filter_design/`](filter_design/) | filter DESIGN (`butter`/`cheby1`/`cheby2`/`ellip`/`fir1`/`firls` coefficient computation) + filter APPLICATION at 1M/10M samples, vs scipy/MATLAB/Matty | ✅ Qu, Python, Matty · MATLAB design N/A (no Signal Processing Toolbox on this machine, application-only via a workaround) |
-| 15 | [`shallow_ml/`](shallow_ml/) | k-means/PCA/SVM(RBF)/random forest/gradient boosting train+predict timing, vs scikit-learn and matty | ✅ Qu, scikit-learn · matty needs its own venv (`matty/.venv`), kmeans/PCA only · MATLAB licensed but Statistics and Machine Learning Toolbox not installed on this machine |
-| 17 | [`file_io/`](file_io/) | binary packed-double, wide-CSV, and image save/load throughput vs numpy/pandas/Pillow/MATLAB/Matty | ✅ Qu, Python, MATLAB · Matty partial (no `table`/`readtable`, no image codec at all) |
-| 18 | [`large_pipeline/`](large_pipeline/) | `full_pipeline/`'s 7-stage pipeline at 25x scale (5M samples) vs pandas/scipy/MATLAB (toolbox-free)/Matty | ✅ Qu, Python, MATLAB (toolbox-free, hand-rolled filter/STFT), Matty (real `butter`) |
+| 11 | [`data_wrangling/`](data_wrangling/) | Table/DataFrame ops (load, filter, groupby+agg, sort, describe, corr matrix) on a shared 1M-row CSV, vs pandas | ✅ Qu, Python · Matty confirmed unable to run this scenario (no table/DataFrame type) |
+| 12 | [`image_processing/`](image_processing/) | CV pipeline: grayscale→Otsu→morphology→blob labeling→affine warp→histeq vs OpenCV | ✅ Qu, Python (OpenCV) · Matty has no image-processing builtins |
+| 13 | [`linalg/`](linalg/) | `eig`/`svd`/`qr`/`lu`/`det`/`rank` at 100/500/1000, plus `polyfit` (large-N least squares) — vs numpy/scipy and matty | ✅ Qu, numpy/scipy · matty needs its own venv (`matty/.venv`) |
+| 14 | [`filter_design/`](filter_design/) | filter DESIGN (`butter`/`cheby1`/`cheby2`/`ellip`/`fir1`/`firls` coefficient computation) + filter APPLICATION at 1M/10M samples, vs scipy/Matty | ✅ Qu, Python, Matty |
+| 15 | [`shallow_ml/`](shallow_ml/) | k-means/PCA/SVM(RBF)/random forest/gradient boosting train+predict timing, vs scikit-learn and matty | ✅ Qu, scikit-learn · matty needs its own venv (`matty/.venv`), kmeans/PCA only |
+| 17 | [`file_io/`](file_io/) | binary packed-double, wide-CSV, and image save/load throughput vs numpy/pandas/Pillow/Matty | ✅ Qu, Python · Matty partial (no `table`/`readtable`, no image codec at all) |
+| 18 | [`large_pipeline/`](large_pipeline/) | `full_pipeline/`'s 7-stage pipeline at 25x scale (5M samples) vs pandas/scipy/Matty | ✅ Qu, Python, Matty (real `butter`) |
 | 19 | [`mlp/`](mlp/) | real MLP (20→64→32→4, 2 hidden layers) trained via manual `param`/`grad`/`stop_grad`, same init/data/loss, vs PyTorch autograd | ✅ Qu, PyTorch (CPU) |
 | 20 | [`sequential_api/`](sequential_api/) | same MLP, high-level one-liner API (`mlp_classifier`+`.fit()` vs Keras `Sequential`+`.compile()`+`.fit()`) — ease-of-use + speed | ✅ Qu, TensorFlow/Keras (CPU) |
 | 21 | [`multi_scenario/`](multi_scenario/) | 3 scenarios (tabular MLP, image CNN, sequence RNN) via the model-zoo `mlp_classifier`/`simple_cnn`/`simple_rnn_classifier`, each vs BOTH PyTorch (`nn.Sequential`/`nn.Conv2d`/`nn.GRU`) and Keras (`Sequential`/`Conv2D`/`GRU`) | ✅ Qu, PyTorch (CPU), TensorFlow/Keras (CPU) |
@@ -47,87 +49,46 @@ enough to see the shape of where Qu stands, not a publishable claim.
 
 Ports matty's own 5-kernel `BenchmarkSuite` (matrix_multiply, element_wise_ops,
 fft, array_creation, loop_performance — same sizes matty uses to compare its
-own Julia/JAX/Octave backends) to Qu, numpy, MATLAB, and matty's own JAX
+own Julia/JAX/Octave backends) to Qu, numpy, and matty's own JAX
 backend. Full methodology, re-run instructions, and the "how to read it"
 analysis live in [`matty_suite/README.md`](matty_suite/README.md) — the
-numbers move fast enough (60x on `loop_performance`, then `element_wise_ops`
-going from ~9x behind MATLAB to matched, both in one day) that duplicating
-the table here would just go stale.
+numbers move fast enough (60x on `loop_performance` in one day) that
+duplicating the table here would just go stale.
 
-> **Correction, 2026-09-10.** This section previously read: *"Qu beats
-> numpy/matty on every kernel but `fft`, matches MATLAB's own JIT on
-> `loop_performance`, and … is now matched with MATLAB on
-> `element_wise_ops`."* **Those claims do not survive a fair measurement**,
-> and the reason is the harness, not the engine — recorded here rather than
-> deleted, because how a number came to be wrong is worth more than its
-> absence.
+> **Correction, 2026-09-10.** This section previously made per-kernel claims
+> from `bench.qu`/`.py`, which time each kernel **once, cold, with `randn`
+> inside the timed region**. `randn` dominates some kernels: Python's
+> `matrix_multiply` row is **82%** random number generation; numpy's actual
+> matmul is ~0.0098 s, not the 0.0539 s the row shows.
 >
-> `bench.qu`/`.py`/`.m` time each kernel **once, cold, with `randn` inside
-> the timed region**. Two consequences, both measured:
+> `bench_fair.qu`/`.py` build data outside the clock, discard a warm-up run
+> and report best-of-three. On the same machine, same session (element-wise at
+> 3000×3000 rather than 10000×10000 so three repetitions finish; the others
+> are the original sizes):
 >
-> - **MATLAB's first call is warm-up.** `fft` takes 0.0237 s cold and
->   0.0007 s on its third call — 34×. The old "Qu 0.0062 vs MATLAB 0.1045,
->   17× faster" was timing MATLAB's library load. Qu's own warm-up is mild
->   (1.8× on fft, flat on matmul), so the distortion is one-sided.
-> - **`randn` dominates some kernels.** Python's `matrix_multiply` row is
->   **82%** random number generation; numpy's actual matmul is ~0.0098 s,
->   not the 0.0539 s the row shows.
->
-> `bench_fair.qu`/`.py`/`.m` build data outside the clock, discard a warm-up
-> run and report best-of-three. On the same machine, same session
-> (element-wise at 3000×3000 rather than 10000×10000 so three repetitions
-> finish; the others are the original sizes):
->
-> | kernel | size | Qu | Python | MATLAB |
-> |---|---|---|---|---|
-> | matrix_multiply | 1000² *(same as cold)* | 0.0069 | **0.0047** | 0.0095 |
-> | element_wise_ops | **3000² — NOT the cold suite's 10000²** | 0.0608 | 0.1422 | **0.0339** |
-> | fft | 100k *(same as cold)* | 0.0018 | 0.0028 | **0.0006** |
-> | array_creation | 5000² *(same as cold, minus `rand`)* | 0.0256 | 0.0245 | **0.0208** |
-> | loop_performance | 100k *(same as cold)* | 0.0007 | 0.0016 | **0.0002** |
-> | **total** | — | 0.0958 | 0.1759 | **0.0650** |
+> | kernel | size | Qu | Python |
+> |---|---|---|---|
+> | matrix_multiply | 1000² *(same as cold)* | 0.0069 | **0.0047** |
+> | element_wise_ops | **3000² — NOT the cold suite's 10000²** | 0.0608 | 0.1422 |
+> | fft | 100k *(same as cold)* | 0.0018 | 0.0028 |
+> | array_creation | 5000² *(same as cold, minus `rand`)* | 0.0256 | 0.0245 |
+> | loop_performance | 100k *(same as cold)* | 0.0007 | 0.0016 |
+> | **total** | — | 0.0958 | 0.1759 |
 >
 > **Do not compare the `element_wise_ops` row against the cold suite's
-> figure**: this one runs 3000×3000 so three repetitions finish, the cold
-> one runs 10000×10000. They are ~11× different in element count and are
-> not the same measurement. Comparing them would be the exact mistake this
-> whole correction is about — a number read against a label that does not
-> describe it — repeated one layer up. Every other row is like-for-like on
-> size; `array_creation` also drops `rand` so it measures allocation rather
-> than RNG.
+> figure**: they are ~11× different in element count and are not the same
+> measurement. Every other row is like-for-like on size; `array_creation` also
+> drops `rand` so it measures allocation rather than RNG.
 >
-> Measured this way **Qu wins no kernel**: MATLAB takes four and numpy takes
-> `matrix_multiply`. Qu is still comfortably ahead of numpy overall (0.0958
-> vs 0.1759) and behind MATLAB by 47%. `loop_performance` is the sharpest
-> reversal — Qu looked 2.4× faster than MATLAB cold and is 3.5× *slower*
-> warm, because MATLAB's JIT needs a call to warm up and then wins.
+> Use `bench_fair.*` for kernel claims and `bench.*` for start-up-inclusive
+> script claims, and say which.
 >
-> The old numbers are not fabricated and `bench.*` is not deleted: as an
-> end-to-end *cold script* measurement it is a real thing to want, and Qu
-> genuinely does start faster. What it cannot support is any claim of the
-> form "Qu beats X at FFT", because the per-kernel labels do not describe
-> what the per-kernel numbers contain. Use `bench_fair.*` for kernel claims
-> and `bench.*` for start-up-inclusive script claims, and say which.
->
-> **What the `loop_performance` row is actually measuring, and what would
-> close it.** 0.0007 s against MATLAB's 0.0002 s is not a library gap —
-> there is no BLAS in a scalar accumulation loop. It is Qu's tree-walking
-> interpreter against MATLAB's JIT, which is why the cold number flattered
-> Qu (MATLAB's JIT had not warmed up yet) and the warm number does not.
->
-> That is precisely the gap **M4 (Typed IR → Cranelift)** exists to close,
-> and M4 is already fully scoped in `IMPL.md` (§"M4 Typed IR — scoped
-> design, 2026-08-23") and has never been started — verified: no
-> `cranelift-*` dependency appears in any `Cargo.toml` in the repo, exactly
-> as that section says. So this row is the empirical case for a milestone
-> that was previously argued only from first principles. "Qu is 47% behind
-> MATLAB overall" and "the deficit is concentrated in interpreted scalar
-> loops, and the already-designed fix for that is M4" are the same fact and
-> very different messages.
+> The `loop_performance` row is interpreter cost, not a library gap: there is
+> no BLAS in a scalar accumulation loop. That is the gap **M4 (Typed IR →
+> Cranelift)**, scoped in `IMPL.md`, exists to close.
 
-`fft` and general elementwise/matmul throughput trail MATLAB's tuned
-BLAS/LAPACK by a real margin on quiet-machine numbers; nothing in this
-index closes that further yet.
+General matmul throughput still trails numpy's tuned BLAS by a real margin
+on quiet-machine numbers; nothing in this index closes that further yet.
 
 
 ## 3. GPU multisine synthesis + matmul
@@ -217,10 +178,10 @@ included in any table above.
 
 ## 7. Elementwise parallelization + redundant-clone fix (new this session)
 
-`element_wise_ops` went from Qu's biggest cross-language gap (~9.3x behind
-MATLAB) to matched with it (0.01% apart, same-moment run), via three
-compounding fixes, found in sequence — the second and third only became
-visible by profiling *after* the first didn't move the number much:
+`element_wise_ops` was one of Qu's biggest cross-language gaps. Three
+compounding fixes, found in sequence, closed much of it — the second and third
+only became visible by profiling *after* the first didn't move the number
+much:
 
 1. `qu-core::Matrix::map`/`::broadcast` were plain serial loops, unlike
    `matmul` (which already had a rayon path). Parallelized both the same
@@ -241,8 +202,8 @@ visible by profiling *after* the first didn't move the number much:
    `deterministic_randn_above_the_parallel_threshold`). `randn(10000,10000)`:
    ~2.7s → ~0.42s.
 
-Combined: `element_wise_ops` ~8.9s → ~1.9-3.3s depending on machine load,
-matching MATLAB back-to-back (3.2554s vs 3.2520s). Full writeup:
+Combined: `element_wise_ops` ~8.9s → ~1.9-3.3s depending on machine load.
+Full writeup:
 `BOARD.md`'s "ELEMENTWISE PARALLELIZATION" entry and
 `benchmarks/matty_suite/README.md`. New correctness tests: 2 in
 `qu-core/src/matrix.rs` (`large_map_takes_the_parallel_path_and_still_
@@ -267,9 +228,9 @@ implementation entirely (~140 lines deleted, not just supplemented). A
 thread-local `FftPlanner` is cached per thread so repeated same-length
 transforms (e.g. `stft`'s per-frame FFTs) only pay planning cost once.
 
-**Same-moment result**: Qu **0.0155s**, numpy **0.0315s**, MATLAB
-**0.0769s** — Qu is now **2.0x faster than numpy and 5.0x faster than
-MATLAB** on this kernel, up from being the one gap left. Own-number
+**Same-moment result**: Qu **0.0155s**, numpy **0.0315s** — Qu is now
+**2.0x faster than numpy** on this kernel, up from being the one gap left.
+Own-number
 speedup: **~5x** (0.080s → 0.0155s). Full workspace suite (349 tests)
 verified green across debug, release, `--features gpu`,
 `--no-default-features`, and the wasm32 compile check. Full writeup:
@@ -365,43 +326,34 @@ against numpy (a lot changed in the interpreter this session): **Qu ahead
 of numpy on every kernel, 2.3x–3.3x, 3.2x on the whole suite total** — a
 wider margin than that benchmark's own cached snapshot, consistent with
 the accumulated parallelization/rustfft/soft-compile work landing since
-those numbers were taken. Not re-checked against MATLAB this pass.
+those numbers were taken.
 
 ## 12. Table/DataFrame operations + descriptive statistics (new this session)
 
 Ahmed asked for a Table/DataFrame benchmark: load, filter, groupby+aggregate,
 sort, and descriptive stats/correlation matrix on a realistically large
-(1,000,000-row, mixed-numeric-plus-categorical) dataset, Qu vs pandas vs
-MATLAB `table` (Matty as a requested 4th language too). Unlike `csv_filters`/
+(1,000,000-row, mixed-numeric-plus-categorical) dataset, Qu vs pandas
+(Matty was requested too). Unlike `csv_filters`/
 `full_pipeline` above, this scenario is specifically about comparing
-Table *engines*, so all three scripts read one shared CSV built once by
+Table *engines*, so both scripts read one shared CSV built once by
 `data_wrangling/generate_data.py`, rather than each regenerating their own
 copy. Full methodology, exact commands, and the full correctness writeup:
 [`data_wrangling/README.md`](data_wrangling/).
 
 **Result**: pandas wins every step, often by 10-40x (its home turf — compiled
-vectorized group/sort/corr kernels). Qu beats MATLAB's `readtable` clearly
-(3.7-6.5s vs Qu's 0.58-0.64s) and lands in the same total-time ballpark
-(4.18-6.39s vs MATLAB's 4.82-8.29s), but loses to MATLAB on every step after
-load — `group_by_agg` and `corr` both only take one `(value_col, agg)`/
+vectorized group/sort/corr kernels). The structural
+reason: `group_by_agg` and `corr` both only take one `(value_col, agg)`/
 `(x,y)` pair per call (no multi-aggregate or matrix-correlation builtin yet),
 so getting mean+sum+count means 3 full grouping passes and a 4-column
 correlation matrix means 10 pairwise calls (each re-cloning its column),
-where pandas/MATLAB do the equivalent in one vectorized call. A real,
+where pandas does the equivalent in one vectorized call. A real,
 structural interpreter-surface gap — flagged, not fixed this session
 (`engine/crates/qu-interp/src/lib.rs` was off-limits, being actively edited
 by a concurrent autodiff/training session).
 
 **Correctness cross-checked, not just timed**: row counts, group aggregates,
 sort order, `describe()` stats, and the correlation matrix all match across
-Qu/pandas/MATLAB to at least 6 decimal places (small, expected percentile-
-interpolation-convention differences from MATLAB's `prctile` aside). The
-cross-check caught a real bug along the way: an early `bench.m` draft used
-`groupsummary`'s `'nnz'` (nonzero-count) method as a stand-in for row count,
-which silently undercounted one group by 1 row (a genuine `x2` value in the
-dataset rounds to exactly `0.000000` at the CSV's precision) — caught by
-diffing against pandas' `.agg(["count"])`, not by inspection. Fixed by using
-`groupsummary`'s always-present `GroupCount` column instead.
+Qu and pandas to at least 6 decimal places.
 
 **Matty**: confirmed, not assumed, unable to run this scenario — no `table`/
 `readtable`/`groupsummary`/DataFrame type anywhere in its builtins, and its
@@ -416,7 +368,7 @@ a different, easier scenario.
 Ahmed's ask: benchmark a representative CV pipeline (not an isolated
 kernel) on today's earlier-landed image/CV builtins
 (`grayscale`/`otsu_threshold`/`threshold`/`imopen`/`label_blobs`/
-`blob_stats`/`imrotate`/`imscale`/`imequalize`), Qu vs Python vs MATLAB vs
+`blob_stats`/`imrotate`/`imscale`/`imequalize`), Qu vs Python vs
 Matty, on the SAME 2000x2000 synthetic image across every language. Full
 methodology, pipeline mapping table, and per-stage numbers:
 [`image_processing/README.md`](image_processing/).
@@ -432,14 +384,10 @@ count (9 — the seeded 6 circles + 3 rectangles, with all 20 bright
 speckle-noise pixels correctly erased by the opening step) and total
 blob area (240609 px) match **exactly** between Qu and OpenCV, every
 trial — the strongest possible signal neither side is silently doing less
-work. **MATLAB**: no numbers — this machine's MATLAB R2025b has no Image
-Processing Toolbox installed (`imbinarize`/`bwlabel`/`regionprops`/
-`imopen`/`imwarp`/`histeq` all `exist(...) == 0`; only base-MATLAB
-`rgb2gray`/`imresize` are present); a believed-correct `bench.m` is
-included but explicitly marked not-run. **Matty**: no column at all —
+work. **Matty**: no column at all —
 grepped Matty's own `src/`, `README.md`, `TODO.md` for every relevant
 function name and found zero image-processing builtins; it's a numeric
-MATLAB-language interpreter, not an Image Processing Toolbox
+MATLAB-language interpreter, not an image-processing toolbox
 reimplementation. Also flagged (not fixed — touches the shared, actively-
 mutating `qu-interp/src/lib.rs`): `otsu_threshold` redundantly re-runs a
 full BT.601 grayscale conversion over all 4M pixels even when its input
@@ -455,7 +403,7 @@ point in that category — deliberately a *direct, non-iterative* solve this
 time, so
 there's no "same iteration count/starting point" ambiguity to get wrong
 across languages, unlike an iterative method. Ahmed's follow-up ask added a
-fourth language, matty, to this one specifically (Qu/numpy-scipy/MATLAB/
+fourth language, matty, to this one specifically (Qu/numpy-scipy/
 matty). Full methodology, results, and honest noise disclosure:
 [`linalg/README.md`](linalg/).
 
@@ -463,15 +411,13 @@ matty). Full methodology, results, and honest noise disclosure:
 uncontrolled 100% CPU load (confirmed via `Get-CimInstance
 Win32_Processor`/`Get-Process` — OneDrive/Dropbox sync, concurrent `claude`
 sessions, and the standing fact that another live session is doing engine
-work in this same repo, all at once) — real MATLAB's own `eig` at n=1000
-read **21.3s, 10.6s, then 0.96s** across three back-to-back trials, a 20x
-spread on the exact same operation/size/engine. Every table in
+work in this same repo, all at once). Every table in
 `linalg/README.md` is reported as a 3-trial median with this noise
 disclosed explicitly, not smoothed over — treat those numbers as order-of-
 magnitude/correctness, not a precision speed claim. What *did* survive the
 noise: every engine's decomposition residual (`norm(A - Q*R)`, etc.) lands
-at 1e-9 to 1e-14 — all four are numerically correct — `det` overflows to
-`+/-Inf` at n>=500 in **all four** engines identically (an expected property
+at 1e-9 to 1e-14 — all of them are numerically correct — `det` overflows to
+`+/-Inf` at n>=500 in **all** engines identically (an expected property
 of a large random matrix's determinant, not a bug), and `rank`/`svd` at
 n=1000 are Qu's clearest soft spots (nalgebra's dense SVD has no BLAS/LAPACK
 acceleration underneath — same root cause as every other "Qu trails a
@@ -482,11 +428,10 @@ not just observed behavior**: `[L, U, P] = lu(A)` returns completely
 mislabeled outputs — `src/builtins.py::f_lu` forwards `scipy.linalg.lu(A)`'s
 raw `(p, l, u)` tuple (satisfying `A = p@l@u`), and matty's interpreter
 binds it to the script's `(L, U, P)` names *by position*, not by what the
-factorization actually is. Checking the residual against real MATLAB's
-documented `P*A = L*U` convention gives garbage (thousands); checking `A =
-L*U*P` — exactly what the positional-swap theory predicts — lands at 1e-12
-at every size, confirming the factorization itself is correct and it's
-purely an output-labeling bug. Two more, smaller matty gaps found and
+factorization actually is. Checking `A = L*U*P` — exactly what the
+positional-swap theory predicts — lands at 1e-12 at every size, confirming
+the factorization itself is correct and it's purely an output-labeling bug.
+Two more, smaller matty gaps found and
 worked around (documented inline in `linalg/bench_matty.m`): no
 `rng`/seeded-RNG support anywhere, and no local/sub-function support in a
 script file (every one of matty's own `examples/*.m` is a flat script,
@@ -495,21 +440,20 @@ consistent with this being a real, confirmed gap, not a one-off).
 **Part 2 (`polyfit`, N=3,000,000, degree 5)**: a bit-identical
 (deterministic-formula, no RNG) dataset let every language's fitted
 coefficients be checked against each other directly, not just timed —
-**identical to 6 decimal places across Qu/numpy/MATLAB**, and the residual
-(`||y-yhat|| = 12.244523`) matches **exactly across all four engines**
-including matty, verified *before* trusting any timing comparison, per the
+**identical to 6 decimal places across Qu/numpy**, and the residual
+(`||y-yhat|| = 12.244523`) matches **exactly across Qu, numpy
+and matty**, verified *before* trusting any timing comparison, per the
 standing brief. This workload is small/fast enough that the machine-load
 noise above barely showed up (under 20% spread, not 5-20x), making it the
 one clean speed number from this session: **Qu ~1.586s vs numpy ~0.354s vs
-MATLAB ~0.394s vs matty ~0.422s — Qu a real, consistently-reproduced ~4x
-slower**, isolating the same nalgebra-has-no-LAPACK gap Part 1's `rank`/
+matty ~0.422s — Qu a real, consistently-reproduced ~4x slower**, isolating the same nalgebra-has-no-LAPACK gap Part 1's `rank`/
 `svd` numbers hinted at, without the confounding noise.
 
 ## 16. Shallow ML: k-means/PCA/SVM/random forest/gradient boosting train+predict timing (new this session)
 
 Ahmed's ask: benchmark shallow (classical) ML train **and** predict timing
 separately, k-means/SVM/random-forest-or-gradient-boosting/PCA at minimum,
-Qu vs scikit-learn vs MATLAB — plus matty, if it actually has real ML
+Qu vs scikit-learn — plus matty, if it actually has real ML
 support (checked, not assumed: `kmeans`/`pca` only, confirmed by grepping
 `matty/TODO.md` and `matty/src/builtins.py`, no SVM/tree/ensemble
 equivalent). Same `make_classification`/`make_blobs` datasets (4000×20
@@ -517,15 +461,6 @@ binary classification, 6000×8 six-blob clustering, both stratified 80/20
 split, seed 42) reused byte-identically across every language. Full
 methodology, hyperparameter mapping, and every result:
 [`shallow_ml/README.md`](shallow_ml/).
-
-**MATLAB got a real surprise**: `license('test','statistics_toolbox')`
-*and* `license('checkout',...)` both report `1` (licensed), but `ver` lists
-only base MATLAB + Parallel Computing Toolbox, and `kmeans`/`pca`/
-`fitcsvm`/`fitctree`/`fitcensemble` are all `exist(...) == 0` — the
-Statistics and Machine Learning Toolbox is **licensed but not installed**
-on this machine, a different failure mode than "no license" a naive check
-would have missed. No MATLAB column at all this time, honestly reported
-rather than guessed.
 
 **Result — timing**: Qu trails scikit-learn on every fit (PCA/k-means are
 sub-millisecond-scale on both and noise-dominated; SVM/random
@@ -564,29 +499,12 @@ likely expose the missing restarts.
 Two gaps `csv_filters/` (#9) didn't cover: the filter-design (coefficient
 computation) step timed on its own rather than mixed into application
 timing, and filter *application* (`sosfilt`/`filtfilt`) at 1M/10M samples
-rather than `csv_filters/`'s 500k. Four engines this time, not three —
+rather than `csv_filters/`'s 500k. Three engines this time —
 Ahmed's ask specifically added Matty (the sibling MATLAB/Octave-compatible
 interpreter at `../matty` (a sibling checkout), its own NumPy/
 SciPy-backed engine, not `matty_suite/`'s retired JAX script) alongside
-Qu/Python/MATLAB. Full methodology, exact commands, and the complete
+Qu/Python. Full methodology, exact commands, and the complete
 results tables: [`filter_design/README.md`](filter_design/).
-
-**A real, machine-specific blocker found immediately, not worked around
-silently**: this machine's licensed MATLAB R2025b has no Signal Processing
-Toolbox installed — confirmed directly (`ver` lists only base MATLAB +
-Parallel Computing Toolbox; `license('test','signal_toolbox')` reports the
-entitlement as available, but the toolbox itself isn't there), so
-`butter`/`cheby1`/`cheby2`/`ellip`/`fir1`/`firls`/`filtfilt`/`sosfilt` all
-throw "Undefined function" in real MATLAB here. The filter-*design*
-benchmark has **no real-MATLAB column at all** as a result (marked N/A, not
-fabricated) — Matty fills that comparison point instead (it reimplements
-the toolbox's design family over scipy). For the large-scale
-*application* benchmark, base MATLAB's `filter` (a core-language function,
-not toolbox) still works, so that one script hardcodes a literal
-scipy-computed `[b,a]` pair and substitutes a hand-rolled forward+backward
-double `filter()` call (labeled `manual_filtfilt`, not `filtfilt` — a
-similar but not identical zero-phase approximation) to get a real
-base-MATLAB application number despite the gap.
 
 **Design timing result**: Qu's IIR design (`butter`/`cheby1`/`cheby2`/
 `ellip`) is dramatically faster than scipy's at every order tested (4/8/16)
@@ -609,9 +527,9 @@ unavailable there rather than skipped silently.
 stay within roughly 1.3x of each other for both causal (`sosfilt`/`filter`)
 and zero-phase (`filtfilt`) application — the same "essentially tied,
 dominated by a tight compiled loop" picture `csv_filters/` found at 500k,
-still holding 20x larger. **Correctness cross-checked across all four
+still holding 20x larger. **Correctness cross-checked across the
 engines**, not just two: `rms(y)` on the causal output lands at
-0.7506-0.7507 in Qu, Python, MATLAB, and Matty alike, matching the
+0.7506-0.7507 in Qu, Python and Matty alike, matching the
 analytically-expected `1/sqrt(2)`.
 
 ## 17. File I/O throughput: binary packed doubles, wide CSV, image round trip (new this session)
@@ -619,7 +537,7 @@ analytically-expected `1/sqrt(2)`.
 Ahmed's ask, split from `csv_filters/`/`full_pipeline`'s load-then-process
 shape into pure I/O: (1) a packed float64 binary round trip, (2) a large
 multi-column CSV load, (3) an image save/load round trip — Qu vs Python vs
-MATLAB vs Matty. Full methodology and every number:
+Matty. Full methodology and every number:
 [`file_io/README.md`](file_io/).
 
 **The binary round trip is this section's real finding**: Qu's file I/O
@@ -640,15 +558,15 @@ assignment, not the read. Not fixed (`lib.rs` off-limits this session),
 but pinned down precisely enough that whoever picks it up next won't need
 to rediscover it.
 
-**CSV**: Qu **fastest of all four** languages on a 3M-row x 6-col load
-(0.93-1.14s vs pandas 1.88-2.92s vs MATLAB `readtable` 6.24-7.16s vs Matty
+**CSV**: Qu **fastest** of the languages compared on a 3M-row x 6-col load
+(0.93-1.14s vs pandas 1.88-2.92s vs Matty
 `csvread` 1.88-2.32s) — consistent with `csv_filters/`'s own `read_csv`
 fix "now edges out pandas," holding at 6x the row count and 3x the column
 count.
 
 **Image**: Qu fastest on BMP save/load and PNG save too (though Qu's PNG
 encoder is uncompressed "stored block" DEFLATE, doing measurably less work
-than Pillow's/MATLAB's real compression — flagged, not hidden). Matty has
+than Pillow's real compression — flagged, not hidden). Matty has
 no image codec of any kind (confirmed via source grep) — this scenario
 cannot run there at all, a hard capability gap rather than a missing
 seed/API-shape mismatch.
@@ -666,7 +584,7 @@ real, comparable numbers; image did not, because there's nothing to call.
 Ahmed's follow-up: build a genuinely larger version (10-100x) and see if
 Qu's standing holds, narrows, or widens. `large_pipeline/bench.qu` runs
 the identical 7 stages at **5,000,000 samples (25x)**. Full methodology,
-per-stage table, and the MATLAB-toolbox/Matty story below:
+per-stage table, and the Matty story below:
 [`large_pipeline/README.md`](large_pipeline/).
 
 **Answer: holds, and narrows slightly** — Qu **~1.4-1.6x** faster than
@@ -680,24 +598,8 @@ cross-checked at the new scale too: `rms`/`n_peaks`/`mean_entropy` match
 Qu-vs-Python to the same precision `full_pipeline/README.md` established
 at 200k.
 
-**A real MATLAB constraint, worked around transparently, not hidden**:
-this machine's MATLAB R2025b license has no Signal Processing Toolbox
-(confirmed via `ver`, same finding as `filter_design/README.md` and
-`shallow_ml/README.md` before it) — `butter`/`findpeaks`/`spectrogram`/
-`hann` all hard-error here. `large_pipeline/bench.m` hand-implements each
-from base `fft`/`filter`: a 2-pole RBJ biquad bandpass standing in for
-Qu/Python's order-4 (8-pole) Butterworth, a vectorized local-maxima peak
-scan, and a manual per-frame FFT loop with a hand-coded Hann window for
-the spectrogram/entropy stage. Isolates the same 200-1000 Hz band, but
-with a visibly different downstream `rms`/`crest`/`n_peaks` (a gentler
-filter passes more), flagged explicitly rather than presented as a
-matching cross-check. MATLAB's total (4.48-4.95s) is markedly slower than
-Qu/Python here, but that number reflects "an interpreted MATLAB script
-hand-rolling toolbox functionality," not "MATLAB's own toolbox is slow" —
-not a fair toolbox-vs-toolbox reading.
-
 **Matty ran the REAL order-4 Butterworth** (its `butter`/`filter` are
-real, scipy-backed, unlike this machine's MATLAB) via `bench_matty.m`,
+real, scipy-backed) via `bench_matty.m`,
 after three incompatibilities found and worked around in sequence: no
 `rng()` (dropped, values not seed-reproducible), no `table`/`readtable`/
 `writetable` (swapped for `csvwrite`/`csvread` on a plain matrix), and a
@@ -707,10 +609,7 @@ reshape and a fully-vectorized rewrite of the peak-detection line — a
 genuine Matty-side quirk, documented inline in the script, not silently
 patched over). Total: 3.46-3.95s, with the real-filter correctness numbers
 (`rms=0.4243`, `n_peaks=1`) landing much closer to Qu/Python's own
-(`0.4287-0.4288`, `n_peaks=1`) than MATLAB's toolbox-free substitute did —
-worth stating plainly: **on this specific machine, Matty's own
-signal-processing coverage is broader than this particular MATLAB
-license's.**
+(`0.4287-0.4288`, `n_peaks=1`).
 
 ## 19. MLP training: manual autodiff (`param`/`grad`/`stop_grad`) vs PyTorch
 
@@ -891,7 +790,7 @@ distance-suppression boundary test, and a genuinely ambiguous near-tied
 pair. **One real, root-caused behavioral gap found**: `findpeaks` misses
 flat-topped (plateau) peaks entirely (strict `x[i] > x[i-1] && x[i] >
 x[i+1]`, `qu-core/src/transforms.rs:782-786`) that scipy's plateau-aware
-algorithm detects — a genuine gap from scipy/MATLAB parity, not fixed this
+algorithm detects — a genuine gap from scipy parity, not fixed this
 pass but pinned to the exact line. Also found: Qu's distance-suppression
 step is measurably slower and scales worse than scipy's as candidate-peak
 count grows (up to ~23x on the heaviest case), traced to an `O(candidates
@@ -1003,10 +902,8 @@ way a dense square GEMM at the same multiply-add count never would.
 
 ## Should performance work continue?
 
-Every item this index has flagged as a next step is now closed —
-`for`/`while` loops, `element_wise_ops`, and `fft` all now match or beat
-MATLAB, from starting gaps of 12.2x, ~9.3x, and (implicitly) behind on
-`fft` respectively. What's left in the *performance* column is smaller and
+Every item this index has flagged as a next step (`for`/`while` loops,
+`element_wise_ops` and `fft`) has been worked on. What's left in the *performance* column is smaller and
 more speculative: true kernel fusion for chained elementwise expressions
 is a new compiler pass, not a scoped kernel change, and worth scoping
 deliberately rather than starting as a drive-by. The larger open work now

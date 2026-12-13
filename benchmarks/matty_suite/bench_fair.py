@@ -56,10 +56,9 @@ print(f"array_creation    : {t_ac:.4f} s   (no rand, best of {REPS})")
 
 # Two deliberate departures from bench.py's loop kernel, both measured; see
 # bench_fair.qu's loop_performance comment for the numbers. Short version:
-# n=100_000 is at timer resolution, and MATLAB's JIT folds the closed-form
-# sum (47x apart from a non-foldable body at the same trip count), so a
-# plain `r += i` loop measures constant folding rather than throughput.
-# All three ports must print result = 60000003.
+# n=100_000 is at timer resolution, and a plain `r += i` loop can be folded
+# into a closed-form sum rather than measuring throughput.
+# Both ports must print result = 60000003.
 N_LP = 20_000_000
 
 

@@ -28,7 +28,7 @@ substitute for them.
 ## The one finding worth leading with — found and fixed same-day
 
 This pass found that **`findpeaks` silently dropped flat-topped (plateau)
-peaks that both scipy's `find_peaks` and MATLAB's own `findpeaks` detect**
+peaks that scipy's `find_peaks` detects**
 — a real, reproducible, root-caused behavioral gap, not a flaky one-off.
 `find_peaks`'s peak candidate test in `qu-core/src/transforms.rs` was a
 strict `x[i] > x[i-1] && x[i] > x[i+1]` local maximum, which never accepts

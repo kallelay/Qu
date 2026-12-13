@@ -6,8 +6,8 @@
 # script take" figure, and bench.qu is kept as exactly that. Neither supports
 # a claim of the form "Qu beats X at FFT", for two measured reasons:
 #
-#   - MATLAB's first call is warm-up dominated: fft 0.0237 s cold, 0.0007 s
-#     on the third call -- 34x. A single cold trial compares start-up costs.
+#   - the first call of a kernel can be warm-up dominated, so a single cold
+#     trial compares start-up costs.
 #   - `randn` inside the timed region dominates some kernels. Python's
 #     "matrix_multiply" is 82% random number generation.
 #
@@ -85,15 +85,12 @@ print("array_creation    : {best_ac:.4f} s   (no rand, best of {reps})")
 #   - n is 20,000,000, not 100,000. At 100k every language lands in the
 #     0.2-1.9 ms band -- at or near timer resolution, so the row had no
 #     headroom to mean anything in either direction.
-#   - the body is `i - 7*floor(i/7)`, not `i`. MATLAB's JIT FOLDS the
-#     closed-form sum: at n=20e6, `result = result + i` runs in 0.0117 s
-#     (~2 cycles/iteration) while `result = result + mod(i,7)` takes
-#     0.5462 s -- 47x apart for the same trip count. A plain-sum loop
-#     measures constant folding, not loop throughput.
+#   - the body is `i - 7*floor(i/7)`, not `i`, so that the loop cannot be
+#     folded into a closed-form sum.
 #
 # `mod(i, 7)` is not usable here: `mod` is a KEYWORD in Qu, so it is a parse
 # error in an expression. `i - 7*floor(i/7)` is the same quantity and is a
-# fair, identical body in all three ports -- all three must print
+# fair, identical body in both ports -- both must print
 # result = 60000003, which is the cross-language correctness check.
 n_lp = 20000000
 warm = 0

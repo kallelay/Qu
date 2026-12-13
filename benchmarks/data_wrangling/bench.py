@@ -1,7 +1,7 @@
 """bench.py -- Table/DataFrame operations benchmark, Python (pandas) side.
 
 Same dataset (dataset.csv, built once by generate_data.py) and same six
-steps as bench.qu/bench.m: load, filter, groupby+agg, sort, descriptive
+steps as bench.qu: load, filter, groupby+agg, sort, descriptive
 stats, correlation matrix. Prints both timings and the actual computed
 values so results can be cross-checked against the other two languages,
 not just timed.

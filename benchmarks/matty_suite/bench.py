@@ -1,4 +1,4 @@
-"""bench.py -- numpy port of matty's BenchmarkSuite, same kernels/sizes as bench.qu/bench.m.
+"""bench.py -- numpy port of matty's BenchmarkSuite, same kernels/sizes as bench.qu.
 
 Run: python benchmarks/matty_suite/bench.py
 """

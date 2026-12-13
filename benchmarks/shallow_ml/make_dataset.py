@@ -1,5 +1,5 @@
 # make_dataset.py -- generates the shared dataset for the shallow_ml
-# benchmark, ONCE, so Qu/Python/MATLAB/Matty all train and predict on
+# benchmark, ONCE, so Qu/Python/Matty all train and predict on
 # byte-identical data (same rows, same order, same train/test split).
 #
 # Two datasets:

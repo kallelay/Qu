@@ -1,7 +1,7 @@
 # bench.qu — Qu port of matty's BenchmarkSuite (matty/benchmarks/benchmark_suite.py).
 #
 # Same five kernels, same problem sizes, so timings are directly comparable
-# across Qu / MATLAB / numpy / matty's own backends. Uses `tic`/`toc`
+# across Qu / numpy / matty's own backends. Uses `tic`/`toc`
 # (real wall-clock, MATLAB-compatible) for each kernel independently.
 #
 # Run: qu run benchmarks/matty_suite/bench.qu

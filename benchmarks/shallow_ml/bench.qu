@@ -1,7 +1,7 @@
 # bench.qu -- shallow (classical) ML train+predict timing: k-means, SVM
 # (RBF), random forest, gradient boosting, and PCA. Same
 # classification_{train,test}.csv / clustering_{train,test}.csv datasets
-# as bench.py/bench.m (generated once by make_dataset.py) -- byte-identical
+# as bench.py (generated once by make_dataset.py) -- byte-identical
 # rows across all languages.
 #
 # Run: qu run benchmarks/shallow_ml/bench.qu
@@ -53,7 +53,7 @@ print("kmeans        train_inertia={km_train_inertia:.4f}  test_inertia={km_test
 # restarts) -- dump the fitted labels alongside the dataset's own
 # true_label (never used for fitting, ground truth only) so the README's
 # cross-language quality check can compute an Adjusted Rand Index against
-# sklearn's/MATLAB's own cluster assignments.
+# sklearn's own cluster assignments.
 km_check = table(true_label=dfc.true_label, qu_label=km.labels)
 write_csv(km_check, DATA + "kmeans_qu_labels.csv")
 print("")

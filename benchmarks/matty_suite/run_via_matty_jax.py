@@ -1,5 +1,5 @@
 """Run matty's own BenchmarkSuite (matty/benchmarks/benchmark_suite.py) against its
-JAX backend (CPU), for a direct comparison against bench.qu/bench.py/bench.m on the
+JAX backend (CPU), for a direct comparison against bench.qu/bench.py on the
 same 5 kernels/sizes.
 
 Must run from the matty/ directory with its project-local venv, since matty's

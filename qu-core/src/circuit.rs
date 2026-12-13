@@ -566,8 +566,7 @@ mod tests {
         // the parallel branch pre-solved by hand:
         //     Rs + Rct / (1 + j w Rct Cdl)
         // Composing `Rs + (Rct | Cdl)` must agree with it exactly, at every
-        // frequency -- that closed form is already validated against MATLAB
-        // and Python, so agreeing with it is agreeing with them.
+        // frequency -- that closed form is already validated against Python, so agreeing with it is agreeing with them.
         let (rs, rct, cdl) = (0.2, 0.01, 100e-6);
         let built = Circuit::Series(vec![
             Circuit::Leaf(Element::Resistor(rs)),

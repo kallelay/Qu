@@ -1,5 +1,5 @@
 """generate_image.py -- builds the ONE shared test image every benchmark
-script (Qu, Python, MATLAB-when-available) loads via a plain `load_image`/
+script (Qu, Python) loads via a plain `load_image`/
 `cv2.imread`/`imread` call, so all three time-and-verify against
 byte-identical input rather than three independently-seeded RNGs that would
 never quite agree across languages.

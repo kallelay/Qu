@@ -2,7 +2,7 @@
 
 Goes well beyond `../../data_wrangling/bench.qu`: that script exercises the
 same table builtins at larger scale (1M rows) but is **self-timed only** —
-it prints its own numbers and never diffs them against pandas/MATLAB, so it
+it prints its own numbers and never diffs them against pandas, so it
 can't catch a correctness bug (its own doc comments say as much). This
 scenario takes the opposite priority — a realistic but modest 30,000-row
 table, and every result cross-checked against pandas/numpy ELEMENTWISE

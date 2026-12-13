@@ -1,10 +1,12 @@
 # Large-scale signal-processing pipeline (25x `full_pipeline/`)
 
+> The Matty `.m` scripts named in this file are not part of this repository.
+
 `../full_pipeline/` runs the same 7-stage chained pipeline (load → clean →
 bandpass filter → spectral → time-frequency → feature extraction → export)
 at 200,000 samples. This directory asks the follow-up question directly:
 **does Qu's relative standing hold, narrow, or widen at a much bigger
-scale?** — 5,000,000 samples (25x), Qu vs Python vs MATLAB vs Matty.
+scale?** — 5,000,000 samples (25x), Qu vs Python vs Matty.
 
 ## Why 5,000,000 (25x), not 100x
 
@@ -32,45 +34,9 @@ a qu-level loop over N elements. (Contrast `file_io/binary_doubles.qu`,
 which genuinely cannot avoid the cap — its whole point is a per-value
 loop.)
 
-## MATLAB: a real toolbox gap on this machine, worked around transparently
-
-This machine's MATLAB R2025b license does **not** include the Signal
-Processing Toolbox (confirmed via `ver`: only base MATLAB + Parallel
-Computing Toolbox are licensed). `butter`, `findpeaks`, `spectrogram`,
-`hann`/`hamming` all hard-error ("... requires Signal Processing Toolbox")
-here — this is a real constraint of this specific install, not a Qu/Python
-finding, and not something to route around by fabricating numbers. `fft`,
-`filter`, and `readtable`/`writetable` ARE base MATLAB and work fine.
-
-`bench.m` hand-implements every toolbox-gated piece from these base
-primitives, the same spirit as Qu's own native Rust implementations and
-scipy's compiled internals:
-
-- **Bandpass filter**: not the order-4 (8-pole) Butterworth Qu/Python use
-  — a single RBJ "constant peak gain" biquad bandpass (2-pole, closed-form
-  trig formulas, applied via base `filter()`). Isolates the same
-  200–1000 Hz band with a gentler rolloff, so downstream rms/crest/
-  energy/entropy are close in shape but don't match Qu/Python to the
-  precision `../full_pipeline/README.md`'s own cross-check achieves.
-- **Peak-finding**: a vectorized local-maxima-above-`min_height` scan,
-  `min_distance` enforced by a cheap loop over the (few) candidates.
-- **Spectrogram/entropy**: a manual per-frame `fft()` loop with a
-  hand-coded Hann window (`0.5 - 0.5*cos(2*pi*n/(nfft-1))`) — genuinely
-  **not vectorized** the way a toolbox call would be, so this stage's
-  MATLAB number reflects an interpreted ~9,766-iteration loop, a
-  different cost shape than Qu's/Python's vectorized STFT.
-
-**Matty, by contrast, has real Signal Processing Toolbox-equivalent
-coverage** (`butter`/`filter`/`findpeaks`/`spectrogram`/`hamming`, all
-scipy-backed) baked into its own interpreter — `bench_matty.m` uses
-Matty's real `butter`+`filter` (the same order-4 Butterworth Qu/Python
-use), not the RBJ substitute. Worth stating plainly: on this specific
-machine, **Matty's own signal-processing coverage is broader than this
-particular MATLAB license's**.
-
 ## Matty: three real incompatibilities hit, in sequence
 
-Tried `bench.m` unmodified against `matty_runner.py` first, per this
+Tried the same script unmodified against `matty_runner.py` first, per this
 task's own methodology (don't silently swap scripts):
 
 1. `rng(11)` — undefined. Matty has no RNG-seeding function at all
@@ -102,19 +68,18 @@ produces real, repeatable numbers (below).
 
 ## Results (3 trials each; N=5,000,000)
 
-| Stage | Qu | Python (pandas+scipy) | MATLAB (toolbox-free) | Matty (real butter) |
-|---|---:|---:|---:|---:|
-| load | 0.51–0.68 s | 0.98–1.03 s | 3.73–4.10 s | 0.82–0.91 s |
-| clean | 0.007–0.011 s | 0.009–0.014 s | 0.012 s | 0.012 s |
-| filter | 0.037–0.043 s | 0.037–0.038 s | 0.043–0.046 s | 0.68–0.72 s |
-| spectral | 0.114–0.139 s | 0.115–0.122 s | 0.123–0.136 s | 0.27–0.36 s |
-| timefreq | 0.271–0.288 s | 0.347–0.396 s | 0.489–0.536 s | 1.15–1.40 s |
-| features | 0.044–0.049 s | 0.078–0.093 s | 0.032–0.035 s | 0.44–0.58 s |
-| export | 0.005–0.009 s | 0.004–0.005 s | 0.056–0.087 s | 0.003–0.004 s |
-| **TOTAL** | **1.01–1.22 s** | **1.60–1.64 s** | **4.48–4.95 s** | **3.46–3.95 s** |
+| Stage | Qu | Python (pandas+scipy) | Matty (real butter) |
+|---|---:|---:|---:|
+| load | 0.51–0.68 s | 0.98–1.03 s | 0.82–0.91 s |
+| clean | 0.007–0.011 s | 0.009–0.014 s | 0.012 s |
+| filter | 0.037–0.043 s | 0.037–0.038 s | 0.68–0.72 s |
+| spectral | 0.114–0.139 s | 0.115–0.122 s | 0.27–0.36 s |
+| timefreq | 0.271–0.288 s | 0.347–0.396 s | 1.15–1.40 s |
+| features | 0.044–0.049 s | 0.078–0.093 s | 0.44–0.58 s |
+| export | 0.005–0.009 s | 0.004–0.005 s | 0.003–0.004 s |
+| **TOTAL** | **1.01–1.22 s** | **1.60–1.64 s** | **3.46–3.95 s** |
 
-Correctness (real signal, not the toolbox-free MATLAB's — see caveat
-above): Qu `rms=0.4288 crest=2.0456 energy=919314.89 n_peaks=1
+Correctness: Qu `rms=0.4288 crest=2.0456 energy=919314.89 n_peaks=1
 mean_entropy=0.1651`; Python `rms=0.4287 crest=2.0947 energy=918765.21
 n_peaks=1 mean_entropy=0.1651` — matching closely, same as
 `../full_pipeline/`'s own cross-check, now confirmed at 25x scale too.
@@ -122,9 +87,7 @@ Matty (`rms=0.4243 crest=1.4675 n_peaks=1 mean_entropy=0.1397`) is in the
 same ballpark using the real order-4 filter with unseeded noise — the
 `crest`/`entropy` gap vs Qu/Python is plausibly just a different noise
 draw plus Matty's own STFT-loop numerics, not investigated further.
-MATLAB's toolbox-free run (`rms=0.2616 crest=2.6846 n_peaks=3
-mean_entropy=0.2494`) diverges more, exactly as expected from a
-2-pole-vs-8-pole filter substitute — not a Qu/Python/Matty discrepancy.
+
 
 **Does the ~1.8-2x Qu-vs-Python gap from `full_pipeline/` hold at 25x?**
 Roughly yes, maybe slightly wider: **~1.4-1.6x** here (1.01-1.22s vs
@@ -139,7 +102,7 @@ the STFT stage, shows the largest relative Qu advantage of any stage).
 
 ## Files
 
-- `bench.qu` / `.py` / `.m` — Qu, Python, real-MATLAB (toolbox-free)
+- `bench.qu` / `.py` — Qu, Python
 - `bench_matty.m` — Matty variant (real `butter`, no `rng`/`table`)
 
 Generated `pipeline_signal*.csv`/`pipeline_features*.csv` files are
@@ -150,7 +113,6 @@ gitignored (fully reproducible from the scripts).
 ```bash
 qu run benchmarks/large_pipeline/bench.qu
 python benchmarks/large_pipeline/bench.py
-matlab -batch "cd('benchmarks/large_pipeline'); bench"
 # from the matty repo, its own .venv active:
 python matty_runner.py <path-to>/bench_matty.m
 ```

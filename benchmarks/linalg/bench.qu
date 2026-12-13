@@ -1,4 +1,4 @@
-# bench.qu — eig/svd/qr/lu/det/rank at scale, Qu vs numpy/scipy vs MATLAB vs matty.
+# bench.qu — eig/svd/qr/lu/det/rank at scale, Qu vs numpy/scipy vs matty.
 #
 # One symmetric "Wigner-style" random matrix per size (`A = M + M'`) feeds
 # every operation, including `eig` — Qu's `eig` only computes real
@@ -9,7 +9,7 @@
 # reporting the Frobenius-norm residual (`norm(...)` on a matrix flattens
 # and takes the 2-norm of every element, i.e. Frobenius) — a per-language
 # correctness check, not a cross-language bit-match (this script's `randn`
-# draws different numbers than numpy's/MATLAB's own RNG for the same seed,
+# draws different numbers than numpy's own RNG for the same seed,
 # same convention as `matty_suite/bench.qu`).
 #
 # Run: qu run benchmarks/linalg/bench.qu

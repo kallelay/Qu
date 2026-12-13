@@ -1,9 +1,9 @@
-"""bench.py -- numpy/scipy port of bench.qu/bench.m, same sizes/operations.
+"""bench.py -- numpy/scipy port of bench.qu, same sizes/operations.
 
 eig/svd/matrix_rank/det come from numpy.linalg (the exact functions named in
 the benchmark ask); qr/lu come from scipy.linalg (numpy.linalg has no lu, and
 its own qr doesn't expose the P/L/U split lu needs). scipy.linalg.lu's
-convention is A = P @ L @ U (not P @ A = L @ U like MATLAB/Qu/nalgebra) --
+convention is A = P @ L @ U (not P @ A = L @ U like Qu/nalgebra) --
 handled explicitly in the residual check below, not silently mismatched.
 
 Run: python benchmarks/linalg/bench.py

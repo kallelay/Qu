@@ -5,7 +5,7 @@
 # format qu itself only writes in an uncompressed "stored block" form
 # anyway). So the round trip below is BMP -> BMP; PNG is timed as a
 # save-only (encode) path, with no matching Qu-side decode to compare
-# against Python/MATLAB's imread(.png).
+# against Python's imread(.png).
 #
 # 2000x2000 grayscale-from-random-matrix image (4,000,000 pixels, 12MB RGB
 # raw) -- large enough that encode/decode cost is measurable, still fast

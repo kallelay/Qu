@@ -69,7 +69,7 @@ algorithmic regressions and accidental CPU fallback.
 ## Required future suites
 
 Each new numerical backend must add the same oracle/parity tests. The RPGx
-optimizer itself still needs golden MATLAB vectors and statistical multi-seed
+optimizer itself still needs golden reference vectors and statistical multi-seed
 quality tests once its full Qu runtime path executes; those tests must compare
 crest-factor distributions, convergence histories, and phase-equivalent output,
 not demand bit identity from stochastic optimization.

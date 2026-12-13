@@ -17,14 +17,12 @@
 # from nothing but the spectrum. Recovery error is a real number, not an
 # argument.
 #
-# Same hand-rolled Nelder-Mead in all three languages, deliberately, not
-# each language's own preferred optimizer: Qu's only general minimizer
-# (`minimize`) is gradient-based (L-BFGS); this MATLAB install has no
-# Optimization Toolbox, so `fminsearch` (Nelder-Mead) is the only
-# generic minimizer available at all. Using three different algorithm
-# classes would confound "which optimizer" with "which language" --
-# using the identical algorithm, ported line-for-line, isolates language
-# and floating-point behaviour instead. Verified on the Rosenbrock
+# Same hand-rolled Nelder-Mead in both languages, deliberately, not each
+# language's own preferred optimizer: Qu's only general minimizer
+# (`minimize`) is gradient-based (L-BFGS). Using different algorithm classes
+# would confound "which optimizer" with "which language" -- using the
+# identical algorithm, ported line-for-line, isolates language and
+# floating-point behaviour instead. Verified on the Rosenbrock
 # function (known minimum (1,1), f=0) before being trusted on anything
 # real: recovered (1.00000034, 1.00000065), f=2.45e-13 in 119 iterations.
 

@@ -123,7 +123,7 @@
 @media (max-width: 900px) { .studiogrid { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
 
 /* ── benchmarks ──────────────────────────────────────────────────── */
-.ratios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ratios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ratio { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: 20px 22px; }
 .ratio .vs { margin: 0; font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .ratio .val { margin: 6px 0 4px; font: 600 40px/1.1 var(--mono); letter-spacing: -.02em; color: var(--accent-2); font-variant-numeric: tabular-nums; }

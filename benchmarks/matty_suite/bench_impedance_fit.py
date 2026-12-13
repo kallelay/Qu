@@ -1,11 +1,8 @@
 """bench_impedance_fit.py -- numpy port of bench_impedance_fit.qu.
 
-Same hand-rolled Nelder-Mead (not scipy.optimize's, deliberately -- see
-the .qu header: this MATLAB install has no Optimization Toolbox, so
-fminsearch's Nelder-Mead is the only generic minimizer available there
-at all, and using the identical algorithm in all three languages
-isolates language/floating-point behaviour instead of confounding it
-with "which optimizer"), same Randles circuit. Runs the fit TWICE,
+Same hand-rolled Nelder-Mead (not scipy.optimize's, deliberately -- using the
+identical algorithm in both languages isolates language/floating-point
+behaviour instead of confounding it with "which optimizer"), same Randles circuit. Runs the fit TWICE,
 deliberately, over two different frequency sweeps: a bad one (1-10kHz,
 this file's actual first draft) that never reaches the ~159 kHz RC
 knee and leaves Rct/Cdl practically unidentifiable, and a good one

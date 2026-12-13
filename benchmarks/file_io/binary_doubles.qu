@@ -3,7 +3,7 @@
 # Qu has no bulk fread/fwrite-style vectorized binary I/O (its file library
 # is scalar-call-based: write_double(f, x)/read_double(f), one value per
 # call -- see IMPL.md "File I/O library" 2026-08-24). This benchmarks that
-# real, only-available API against numpy's/MATLAB's/Matty's vectorized
+# real, only-available API against numpy's/Matty's vectorized
 # tofile/fromfile/fwrite/fread.
 #
 # Two read variants are timed, both real, for an honest picture:

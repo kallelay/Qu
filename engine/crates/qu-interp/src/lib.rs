@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::Read as _;
 use std::io::Write as _;
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
 mod channel;
@@ -864,7 +864,7 @@ pub enum Value {
     /// actual foundational piece §38's `grad`/`param`/`train` design
     /// depends on; every gradient in Qu before this was a finite
     /// difference, which doesn't scale past a handful of parameters — see
-    /// `TapeEntry`'s own doc comment for the full design). Wraps a plain
+    /// `TapeNode`'s own doc comment for the full design). Wraps a plain
     /// value (`Num`/`Mat`, typically) plus its node index on `Interp::
     /// tape`. `Arc`-wrapped like every other handle-shaped variant, though
     /// here it's less about cheap sharing and more about `Value`'s own
@@ -1419,7 +1419,17 @@ impl TempScale {
 #[derive(Clone, Debug)]
 pub struct TensorState {
     value: Box<Value>,
-    node: usize,
+    node: Arc<TapeNode>,
+    /// Counted by `TapeNode::has_tensor`: released with the last value that
+    /// refers to this node.
+    _hold: Arc<()>,
+}
+
+impl TensorState {
+    fn new(value: Value, node: Arc<TapeNode>) -> Arc<TensorState> {
+        let _hold = node.hold.clone();
+        Arc::new(TensorState { value: Box::new(value), node, _hold })
+    }
 }
 
 /// One node's provenance on the autodiff tape (a "Wengert list" — the
@@ -1427,21 +1437,33 @@ pub struct TensorState {
 /// autograd and every other eager-mode AD system builds). Recorded
 /// automatically whenever a `Value::Tensor` operand flows through
 /// `binop`/`unop`/a differentiable reduction (`sum`/`mean`) — see
-/// `Interp::tensor_binop`. `grad(loss, wrt=...)` walks entries backward
-/// from `loss`'s own node index down to 0, maintaining a running
-/// "adjoint" (accumulated upstream gradient) per node seeded with
-/// `adjoint[loss] = 1`, and at each entry applies its `op`'s local
-/// vector-Jacobian-product rule (`tensor_vjp`) to propagate that adjoint
-/// to the entry's own inputs — summing when a node feeds more than one
-/// downstream op, which is the entire point of reverse-mode over finite
-/// differences: one backward pass regardless of fan-out or parameter
-/// count, instead of one forward pass *per parameter*.
-struct TapeEntry {
+/// `Interp::tensor_binop`. `grad(loss, wrt=...)` walks the nodes `loss` was
+/// built from, newest first, maintaining a running "adjoint" (accumulated
+/// upstream gradient) per node seeded with `adjoint[loss] = 1`, and at each
+/// applies its `op`'s local vector-Jacobian-product rule (`tensor_vjp`) to
+/// propagate that adjoint to the node's own inputs — summing when a node
+/// feeds more than one downstream op, which is the entire point of
+/// reverse-mode over finite differences: one backward pass regardless of
+/// fan-out or parameter count, instead of one forward pass *per parameter*.
+///
+/// The tape is the graph of these nodes, not a list the interpreter keeps: a
+/// node is owned by the tensors and the later nodes that refer to it, and is
+/// freed with the last of them. A list kept every step of a training loop
+/// for the life of the program, although nothing could differentiate it.
+struct TapeNode {
+    /// Creation order across the whole process; an input's is always lower
+    /// than its consumer's. This orders the backward pass.
+    seq: u64,
+    /// The number a tensor prints as (`node #3`); restarts at `tape_reset`.
+    id: usize,
     op: String,
-    /// Tape node ids this entry's inputs came from — `None` for an
-    /// operand that wasn't itself a tracked `Tensor` (an untracked
-    /// constant mixed into the expression); nothing accumulates for it.
-    inputs: [Option<usize>; 2],
+    /// The nodes this one's inputs came from — `None` for an operand that
+    /// wasn't itself a tracked `Tensor` (an untracked constant mixed into the
+    /// expression); nothing accumulates for it. A link is also cut once no
+    /// tensor at or behind it exists any more (`eval_grad_seeded`).
+    inputs: StdMutex<[Option<Arc<TapeNode>>; 2]>,
+    /// One extra reference per live tensor on this node.
+    hold: Arc<()>,
     /// The actual (untracked) input values — needed by `tensor_vjp` to
     /// compute local derivatives (e.g. `d(a*b)/da = b`). Only as many as
     /// the op actually used are meaningful; unary ops leave the second
@@ -1450,6 +1472,44 @@ struct TapeEntry {
     /// This node's own computed (untracked) value — some vjp rules need
     /// it directly (`d(exp(a))/da = exp(a)`, i.e. this node's own value).
     result: Value,
+}
+
+static TAPE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+impl TapeNode {
+    /// Whether any value can still name this node, as `wrt` or otherwise.
+    fn has_tensor(&self) -> bool {
+        Arc::strong_count(&self.hold) > 1
+    }
+
+    fn inputs(&self) -> [Option<Arc<TapeNode>>; 2] {
+        self.inputs.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+
+    fn take_inputs(&mut self) -> impl Iterator<Item = Arc<TapeNode>> {
+        let inputs = self.inputs.get_mut().unwrap_or_else(|p| p.into_inner());
+        std::mem::take(inputs).into_iter().flatten()
+    }
+}
+
+impl std::fmt::Debug for TapeNode {
+    // Not derived: that would print the whole graph behind a tensor.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "TapeNode(#{} {})", self.id, self.op)
+    }
+}
+
+impl Drop for TapeNode {
+    // Iterative: the default drop recurses once per node of a chain, and a
+    // long accumulation loop overflows the stack.
+    fn drop(&mut self) {
+        let mut orphans: Vec<Arc<TapeNode>> = self.take_inputs().collect();
+        while let Some(node) = orphans.pop() {
+            if let Some(mut node) = Arc::into_inner(node) {
+                orphans.extend(node.take_inputs());
+            }
+        }
+    }
 }
 
 /// Backing state for `Value::Timer`. `running`/`accumulated`/`started_at`
@@ -2404,10 +2464,10 @@ fn cmat_value(m: CMatrix) -> Value {
 /// op — e.g. the literal `2` in `x * 2`). Uses `Arc::try_unwrap` to avoid
 /// cloning the inner value when this was the only reference (the common
 /// case for a temporary mid-expression).
-fn untensor(v: Value) -> (Value, Option<usize>) {
+fn untensor(v: Value) -> (Value, Option<Arc<TapeNode>>) {
     match v {
         Value::Tensor(t) => {
-            let node = t.node;
+            let node = t.node.clone();
             let val = match Arc::try_unwrap(t) {
                 Ok(state) => *state.value,
                 Err(arc) => (*arc.value).clone(),
@@ -3463,7 +3523,7 @@ pub fn display_value(v: &Value) -> String {
                 None => format!("channel({} queued)", q.items.len()),
             }
         }
-        Value::Tensor(t) => format!("tensor({}, node #{})", display_value(&t.value), t.node),
+        Value::Tensor(t) => format!("tensor({}, node #{})", display_value(&t.value), t.node.id),
         Value::TcpListener(l) => format!(
             "tcp_listener({})",
             l.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| "?".to_string())
@@ -3895,8 +3955,12 @@ enum LoopSignal {
 /// strings `list_dir`/`grep`/`head`/`tail` return) — never eligible for the
 /// fast path, since the loop variable isn't a scalar `f64`.
 enum ForIterable {
-    Nums(Vec<f64>),
-    Values(Vec<Value>),
+    /// Shared with the variable it came from, not copied: a loop that is
+    /// left early must not have paid for the whole array. A write to that
+    /// variable inside the loop copies it first (`Arc::make_mut`), so the
+    /// loop still walks the array as it was on entry.
+    Nums(Arc<Vec<f64>>),
+    Values(Arc<Vec<Value>>),
     /// A numeric range, NOT materialised (§ loop cliff, 2026-09-09).
     ///
     /// `for i = 0 to 2_000_000` used to fail with "range would create
@@ -4548,15 +4612,10 @@ pub struct Interp {
     /// `index + 1` above `LINE_BITS` (0 = the main script). See
     /// `parse_tagged`.
     file_tags: Vec<String>,
-    /// The reverse-mode autodiff tape (see `TapeEntry`'s own doc comment)
-    /// — grows for as long as tracked `Value::Tensor` operations keep
-    /// happening; `grad(...)` reads it, doesn't clear it. A training loop
-    /// calling `grad` every iteration will accumulate entries across
-    /// iterations unless it calls `tape_reset()` — a deliberate, simple
-    /// default (never invalidates a live `Tensor`'s node index out from
-    /// under it) rather than an automatic-clear policy that would need to
-    /// reason about which tensors are still "live" across statements.
-    tape: Vec<TapeEntry>,
+    /// Tape nodes recorded since the last `tape_reset`: the number the
+    /// next one prints as. The tape itself is owned by the tensors (see
+    /// `TapeNode`).
+    tape_len: usize,
     /// Live `spawn(...)` handles, keyed by the id inside their `Value::
     /// Worker`. Not `Clone`, so it can't live inside `Value` itself — this
     /// side table is the real owner; `join`/`worker_done` look a handle up
@@ -5350,7 +5409,7 @@ enum FastExpr {
     Index(usize, i64),
 }
 
-fn eval_fast(e: &FastExpr, regs: &[f64], arrays: &[Vec<f64>]) -> f64 {
+fn eval_fast(e: &FastExpr, regs: &[f64], arrays: &[ArrayReg]) -> f64 {
     match e {
         FastExpr::Lit(x) => *x,
         FastExpr::Slot(i) => regs[*i],
@@ -5382,7 +5441,7 @@ struct FastCond {
     negate: bool,
 }
 
-fn eval_fast_cond(c: &FastCond, regs: &[f64], arrays: &[Vec<f64>]) -> bool {
+fn eval_fast_cond(c: &FastCond, regs: &[f64], arrays: &[ArrayReg]) -> bool {
     let r = (c.cmp)(eval_fast(&c.lhs, regs, arrays), eval_fast(&c.rhs, regs, arrays));
     if c.negate {
         !r
@@ -5415,12 +5474,37 @@ struct FastForPlan {
     locals: Vec<String>,
     body: Vec<FastStmt>,
     regs: Vec<f64>,
+    /// Which of `locals` the body assigns, and so must be written back.
+    /// Writing back a name the body only reads would give a function its
+    /// own stale copy of a global.
+    assigned: Vec<bool>,
     array_locals: Vec<String>,
-    array_regs: Vec<Vec<f64>>,
+    array_regs: Vec<ArrayReg>,
+}
+
+/// An array held in a register while a fast loop runs. Entering a loop must
+/// not cost the length of the array, so one the body only reads is shared
+/// with its variable, and one it writes is moved out of the variable (and
+/// copied only if something else still holds it).
+enum ArrayReg {
+    Shared(Arc<Vec<f64>>),
+    Owned(Vec<f64>),
+}
+
+impl std::ops::Deref for ArrayReg {
+    type Target = [f64];
+    fn deref(&self) -> &[f64] {
+        match self {
+            ArrayReg::Shared(a) => a,
+            ArrayReg::Owned(v) => v,
+        }
+    }
 }
 
 struct FastWhilePlan {
     locals: Vec<String>,
+    /// See `FastForPlan::assigned`.
+    assigned: Vec<bool>,
     cond: FastCond,
     body: Vec<FastStmt>,
     regs: Vec<f64>,
@@ -5747,6 +5831,26 @@ fn collect_fast_loop_locals(body: &[Stmt], names: &mut Vec<String>) -> bool {
     true
 }
 
+/// Every name a fast-loop body assigns. `always` gets the ones assigned by a
+/// statement that runs on every iteration (not inside an `if`).
+fn collect_fast_assigned<'a>(body: &'a [Stmt], top: bool, any: &mut Vec<&'a str>, always: &mut Vec<&'a str>) {
+    for s in body {
+        match s {
+            Stmt::Assign { name, .. } | Stmt::IndexAssign { name, .. } => {
+                any.push(name);
+                if top {
+                    always.push(name);
+                }
+            }
+            Stmt::If { then, else_, .. } => {
+                collect_fast_assigned(then, false, any, always);
+                collect_fast_assigned(else_, false, any, always);
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Whether `ex` reads `name` anywhere in it — the same expression shapes
 /// `collect_fast_cond_names` walks, just answering "does this specific
 /// name appear" instead of collecting every name it finds.
@@ -5951,7 +6055,7 @@ enum FastStmt {
     IndexAssign { slot: usize, offset: i64, expr: FastExpr },
 }
 
-fn run_fast_stmt(stmt: &FastStmt, regs: &mut [f64], arrays: &mut [Vec<f64>]) -> FastFlow {
+fn run_fast_stmt(stmt: &FastStmt, regs: &mut [f64], arrays: &mut [ArrayReg]) -> FastFlow {
     match stmt {
         FastStmt::Assign(a) => {
             let new_val = eval_fast(&a.expr, regs, arrays);
@@ -5966,13 +6070,16 @@ fn run_fast_stmt(stmt: &FastStmt, regs: &mut [f64], arrays: &mut [Vec<f64>]) -> 
         FastStmt::IndexAssign { slot, offset, expr } => {
             let new_val = eval_fast(expr, regs, arrays);
             let idx = (regs[0] as i64 + offset) as usize;
-            arrays[*slot][idx] = new_val;
+            match &mut arrays[*slot] {
+                ArrayReg::Owned(v) => v[idx] = new_val,
+                ArrayReg::Shared(a) => Arc::make_mut(a)[idx] = new_val,
+            }
             FastFlow::Continue
         }
     }
 }
 
-fn run_fast_stmts(stmts: &[FastStmt], regs: &mut [f64], arrays: &mut [Vec<f64>]) -> FastFlow {
+fn run_fast_stmts(stmts: &[FastStmt], regs: &mut [f64], arrays: &mut [ArrayReg]) -> FastFlow {
     for s in stmts {
         if let FastFlow::Return(v) = run_fast_stmt(s, regs, arrays) {
             return FastFlow::Return(v);
@@ -6748,7 +6855,7 @@ impl Interp {
             last_error_site: None,
             current_line: 0,
             file_tags: Vec::new(),
-            tape: Vec::new(),
+            tape_len: 0,
             workers: HashMap::new(),
             next_worker_id: 0,
             pool_registry: HashMap::new(),
@@ -8107,7 +8214,12 @@ impl Interp {
     /// below), same as any other local that isn't a plain `Num` today --
     /// no regression, only a missed optimization on the (already rare)
     /// loop this can't reach.
-    fn try_fast_for_plan(&self, var: &str, body: &[Stmt], known_range: Option<(f64, f64)>) -> Option<FastForPlan> {
+    fn try_fast_for_plan(
+        &mut self,
+        var: &str,
+        body: &[Stmt],
+        known_range: impl FnOnce() -> Option<(f64, f64)>,
+    ) -> Option<FastForPlan> {
         // Handlers are checked between statements, which the register path
         // does not have.
         if !self.on_handlers.is_empty() || self.body_writes_const(body) {
@@ -8128,10 +8240,13 @@ impl Interp {
         if self.typed_any && names.iter().any(|n| self.read_type(n).is_some()) {
             return None;
         }
+        let (assigned_any, assigned_always) = self.fast_loop_writes(&names, body)?;
+        // Only now: finding it can cost a pass over the iterable.
+        let known_range = known_range();
         let mut scalar_locals = vec![var.to_string()];
         let mut regs = vec![0.0]; // placeholder for var; overwritten each iteration
         let mut array_locals = Vec::new();
-        let mut array_regs: Vec<Vec<f64>> = Vec::new();
+        let mut array_regs: Vec<ArrayReg> = Vec::new();
         for name in &names[1..] {
             match self.var_get(name) {
                 Some(Value::Num(x)) => {
@@ -8141,7 +8256,7 @@ impl Interp {
                 Some(Value::Vec(xs)) => {
                     known_range?;
                     array_locals.push(name.clone());
-                    array_regs.push((**xs).clone());
+                    array_regs.push(ArrayReg::Shared(xs.clone()));
                 }
                 // Doesn't exist yet -- only safe when it's proven to be a
                 // fresh loop-local (see `first_use_is_a_fresh_assign`'s own
@@ -8166,6 +8281,11 @@ impl Interp {
             let mut offsets = Vec::new();
             collect_index_offsets(&fast_body, &mut offsets);
             if !offsets.is_empty() {
+                // The proof below is about the values the loop hands out; a
+                // body that reassigns its loop variable indexes with others.
+                if assigned_any.iter().any(|n| *n == var) {
+                    return None;
+                }
                 let (lo, hi) = known_range?;
                 if lo.fract() != 0.0 || hi.fract() != 0.0 {
                     return None;
@@ -8178,7 +8298,48 @@ impl Interp {
                 }
             }
         }
-        Some(FastForPlan { locals: scalar_locals, body: fast_body, regs, array_locals, array_regs })
+        let assigned = scalar_locals.iter().map(|n| assigned_any.iter().any(|a| *a == n.as_str())).collect();
+        // Nothing can fail from here on, so arrays the body writes may now
+        // leave their variables; `flush_fast_locals` puts them back.
+        for (name, reg) in array_locals.iter().zip(array_regs.iter_mut()) {
+            if !assigned_always.iter().chain(&assigned_any).any(|a| *a == name.as_str()) {
+                continue;
+            }
+            // Drop the register's share first, so a sole owner is not copied.
+            *reg = ArrayReg::Owned(Vec::new());
+            if let Some(Value::Vec(xs)) = self.var_take(name) {
+                *reg = ArrayReg::Owned(Arc::try_unwrap(xs).unwrap_or_else(|shared| (*shared).clone()));
+            }
+        }
+        Some(FastForPlan { locals: scalar_locals, body: fast_body, regs, assigned, array_locals, array_regs })
+    }
+
+    /// The names a fast loop will write back, as (all, every-iteration), or
+    /// `None` when holding `names` in registers could change what the script
+    /// sees.
+    fn fast_loop_writes<'a>(&self, names: &[String], body: &'a [Stmt]) -> Option<(Vec<&'a str>, Vec<&'a str>)> {
+        // Two registers cannot stand for one `ref`-shared variable.
+        let frame_refs = self.frame_refs.last();
+        if names.iter().any(|n| {
+            self.global_refs.contains_key(n.as_str()) || frame_refs.is_some_and(|r| r.contains_key(n.as_str()))
+        }) {
+            return None;
+        }
+        let (mut any, mut always) = (Vec::new(), Vec::new());
+        collect_fast_assigned(body, true, &mut any, &mut always);
+        // A write that may never happen, to a module name a function does
+        // not declare `global`: writing it back would create a local copy
+        // the interpreter would not have.
+        if !self.frames.is_empty()
+            && any.iter().any(|n| {
+                !always.contains(n)
+                    && !self.frames.last().is_some_and(|f| f.contains_key(*n))
+                    && !self.writes_to_global(n)
+            })
+        {
+            return None;
+        }
+        Some((any, always))
     }
 
     /// Write a finished fast-loop's registers back to real variables.
@@ -8189,17 +8350,19 @@ impl Interp {
     /// the loop body performed and keeps `var_set`'s normal scoping. Array
     /// locals go back the same way scalars do, just as a whole `Value::Vec`
     /// rather than one register at a time.
-    fn flush_fast_locals(&mut self, plan: &FastForPlan) {
+    fn flush_fast_locals(&mut self, plan: FastForPlan) {
         for (i, (name, val)) in plan.locals.iter().zip(plan.regs.iter()).enumerate() {
             if i == 0 {
                 let outer = self.loop_var_is_outer(name);
                 self.put_loop_var(name, Value::Num(*val), outer);
-            } else {
+            } else if plan.assigned[i] {
                 self.var_put(name, Value::Num(*val));
             }
         }
-        for (name, arr) in plan.array_locals.iter().zip(plan.array_regs.iter()) {
-            self.var_put(name, Value::Vec(Arc::new(arr.clone())));
+        for (name, arr) in plan.array_locals.iter().zip(plan.array_regs) {
+            if let ArrayReg::Owned(v) = arr {
+                self.var_put(name, Value::Vec(Arc::new(v)));
+            }
         }
     }
 
@@ -8224,20 +8387,20 @@ impl Interp {
         for x in seq {
             plan.regs[0] = x;
             if let FastFlow::Return(_) = run_fast_stmts(&plan.body, &mut plan.regs, &mut plan.array_regs) {
-                self.flush_fast_locals(&plan);
+                self.flush_fast_locals(plan);
                 return Ok(());
             }
             i += 1;
             if i % FAST_LOOP_INTERRUPT_STRIDE == 0 {
                 if let Some(flag) = &self.interrupt {
                     if flag.load(AtomicOrdering::Relaxed) {
-                        self.flush_fast_locals(&plan);
+                        self.flush_fast_locals(plan);
                         return e("interrupted");
                     }
                 }
             }
         }
-        self.flush_fast_locals(&plan);
+        self.flush_fast_locals(plan);
         Ok(())
     }
 
@@ -8264,6 +8427,8 @@ impl Interp {
         if self.typed_any && locals.iter().any(|n| self.read_type(n).is_some()) {
             return None;
         }
+        let (assigned_any, _) = self.fast_loop_writes(&locals, body)?;
+        let assigned = locals.iter().map(|n| assigned_any.iter().any(|a| *a == n.as_str())).collect();
         // A `while` loop has no loop variable to anchor an array-bounds
         // proof to (see this function's own doc comment), so it never
         // offers array registers -- `&[]` here, unlike `try_fast_for_plan`.
@@ -8276,7 +8441,7 @@ impl Interp {
                 _ => return None,
             }
         }
-        Some(FastWhilePlan { locals, cond: compiled_cond, body: fast_body, regs })
+        Some(FastWhilePlan { locals, assigned, cond: compiled_cond, body: fast_body, regs })
     }
 
     fn run_fast_while(&mut self, mut plan: FastWhilePlan) -> R<()> {
@@ -8292,33 +8457,35 @@ impl Interp {
         let mut guard = 0u64;
         while eval_fast_cond(&plan.cond, &plan.regs, &[]) {
             if let FastFlow::Return(_) = run_fast_stmts(&plan.body, &mut plan.regs, &mut []) {
-                for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-                    self.var_put(name, Value::Num(*val));
-                }
                 break;
             }
             guard += 1;
             if guard % FAST_LOOP_INTERRUPT_STRIDE == 0 {
                 if let Some(flag) = &self.interrupt {
                     if flag.load(AtomicOrdering::Relaxed) {
-                        for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-                            self.var_put(name, Value::Num(*val));
-                        }
+                        self.flush_fast_while(&plan);
                         return e("interrupted");
                     }
                 }
             }
             if guard > 10_000_000 {
-                for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-                    self.var_put(name, Value::Num(*val));
-                }
+                self.flush_fast_while(&plan);
                 return e("while loop exceeded 10M iterations (safety stop)");
             }
         }
-        for (name, val) in plan.locals.iter().zip(plan.regs.iter()) {
-            self.var_put(name, Value::Num(*val));
+        // A loop that never ran assigned nothing.
+        if guard > 0 {
+            self.flush_fast_while(&plan);
         }
         Ok(())
+    }
+
+    fn flush_fast_while(&mut self, plan: &FastWhilePlan) {
+        for ((name, val), assigned) in plan.locals.iter().zip(&plan.regs).zip(&plan.assigned) {
+            if *assigned {
+                self.var_put(name, Value::Num(*val));
+            }
+        }
     }
 
     /// Slow-path `for` driver, shared by both `ForIterable` arms (§ `for`
@@ -8333,7 +8500,7 @@ impl Interp {
         let mut early = false;
         match iterable {
             ForIterable::Nums(seq) => {
-                for x in seq {
+                for &x in seq.iter() {
                     self.var_set_loop(var, Value::Num(x), suffix)?;
                     if !self.on_handlers.is_empty() {
                         self.poll_handlers()?;
@@ -8345,8 +8512,8 @@ impl Interp {
                 }
             }
             ForIterable::Values(items) => {
-                for v in items {
-                    self.var_set_loop(var, v, suffix)?;
+                for v in items.iter() {
+                    self.var_set_loop(var, v.clone(), suffix)?;
                     if !self.on_handlers.is_empty() {
                         self.poll_handlers()?;
                     }
@@ -8954,31 +9121,33 @@ impl Interp {
                 // always runs.
                 match &iterable {
                     _ if suffix.is_some() => {}
-                    ForIterable::Nums(seq) => {
-                        // Already materialised, so its own min/max is
-                        // exactly the range the loop variable will take --
-                        // an O(n) pass, cheap next to the loop body it
-                        // gates, and it's what lets `for x in some_vec`
-                        // shapes (not just a literal range) offer the
-                        // array fast path too.
-                        let known_range = seq.iter().copied().fold(None, |acc: Option<(f64, f64)>, x| {
-                            Some(acc.map_or((x, x), |(lo, hi)| (lo.min(x), hi.max(x))))
-                        });
+                    // An empty loop takes the slow path, which touches
+                    // nothing; the registers would write their seeds back.
+                    ForIterable::Nums(seq) if !seq.is_empty() => {
+                        // Array indexing needs the loop variable's range, and
+                        // every value in it to be a whole number (`b[0.5]` is
+                        // an error, which truncating would hide).
+                        let known_range = || {
+                            seq.iter().try_fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &x| {
+                                (x.fract() == 0.0).then(|| (lo.min(x), hi.max(x)))
+                            })
+                        };
                         if let Some(plan) = self.try_fast_for_plan(var, body, known_range) {
-                            self.run_fast_for(plan, seq.clone().into_iter())?;
+                            self.run_fast_for(plan, seq.iter().copied())?;
                             return self.exec_block(else_);
                         }
                     }
-                    ForIterable::Counted { start, step, count } => {
+                    ForIterable::Counted { start, step, count } if *count > 0 => {
                         let (start, step, count) = (*start, *step, *count);
                         // A literal range's own bounds -- no materialising
                         // needed, and it's the shape `try_fast_for_plan`'s
                         // array-bounds proof exists for (`for i = 0 to
-                        // n-1`). `count == 0` never runs the loop at all,
-                        // so any placeholder here is safe; `start` alone
-                        // keeps the fold below from needing an `Option`.
-                        let last = numeric::inclusive_range_nth(start, step, count.saturating_sub(1));
-                        let known_range = Some(if step >= 0.0 { (start, last) } else { (last, start) });
+                        // n-1`).
+                        let known_range = || {
+                            let last = numeric::inclusive_range_nth(start, step, count - 1);
+                            (start.fract() == 0.0 && step.fract() == 0.0)
+                                .then(|| if step >= 0.0 { (start, last) } else { (last, start) })
+                        };
                         if let Some(plan) = self.try_fast_for_plan(var, body, known_range) {
                             self.run_fast_for(
                                 plan,
@@ -8987,6 +9156,7 @@ impl Interp {
                             return self.exec_block(else_);
                         }
                     }
+                    ForIterable::Nums(_) | ForIterable::Counted { .. } => {}
                     ForIterable::Values(_) => {}
                 }
                 self.loop_depth += 1;
@@ -13412,15 +13582,15 @@ impl Interp {
             return Ok(ForIterable::Counted { start: a, step: s, count });
         }
         match self.eval(ex)? {
-            Value::Vec(xs) => Ok(ForIterable::Nums(xs.to_vec())),
-            Value::Num(n) => Ok(ForIterable::Nums(vec![n])),
-            Value::Signal(xs, _, _) => Ok(ForIterable::Nums(xs.to_vec())),
-            Value::List(items) => Ok(ForIterable::Values(items.to_vec())),
-            Value::Mask(m) => Ok(ForIterable::Values(m.into_iter().map(Value::Bool).collect())),
-            v @ Value::Quantity(..) => Ok(ForIterable::Values(collection_elems(&v)?)),
+            Value::Vec(xs) => Ok(ForIterable::Nums(xs)),
+            Value::Num(n) => Ok(ForIterable::Nums(Arc::new(vec![n]))),
+            Value::Signal(xs, _, _) => Ok(ForIterable::Nums(xs)),
+            Value::List(items) => Ok(ForIterable::Values(items)),
+            Value::Mask(m) => Ok(ForIterable::Values(Arc::new(m.iter().map(|&t| Value::Bool(t)).collect()))),
+            v @ Value::Quantity(..) => Ok(ForIterable::Values(Arc::new(collection_elems(&v)?))),
             // `for row in table` walks the rows as records (feedback item 14: a
             // JSON array of objects parses to a Table, which could not be looped).
-            Value::Table(t) => Ok(ForIterable::Values((0..t.nrows()).map(|r| table_row_record(t.row_values(r))).collect())),
+            Value::Table(t) => Ok(ForIterable::Values(Arc::new((0..t.nrows()).map(|r| table_row_record(t.row_values(r))).collect()))),
             v => e(format!("cannot iterate a {}", v.type_name())),
         }
     }
@@ -13744,23 +13914,31 @@ impl Interp {
 
     // ---- reverse-mode autodiff (`param`/`track`/`grad`, §38) ----
 
+    /// Adds one node to the tape; whoever holds the result keeps it alive.
+    fn record(
+        &mut self,
+        op: impl Into<String>,
+        inputs: [Option<Arc<TapeNode>>; 2],
+        input_vals: [Value; 2],
+        result: Value,
+    ) -> Arc<TapeNode> {
+        let id = self.tape_len;
+        self.tape_len += 1;
+        let seq = TAPE_SEQ.fetch_add(1, AtomicOrdering::Relaxed);
+        Arc::new(TapeNode { seq, id, op: op.into(), inputs: StdMutex::new(inputs), hold: Arc::new(()), input_vals, result })
+    }
+
     /// Runs `op` through the ordinary (untracked) `binop` — autodiff never
     /// reimplements arithmetic, only records it — then appends a
-    /// `TapeEntry` and wraps the result as a new `Value::Tensor`. Called
+    /// `TapeNode` and wraps the result as a new `Value::Tensor`. Called
     /// from `eval`'s `Expr::Binary` arm whenever either operand is already
     /// a `Value::Tensor`.
     fn tensor_binop(&mut self, op: &str, a: Value, b: Value) -> R<Value> {
         let (a_val, a_node) = untensor(a);
         let (b_val, b_node) = untensor(b);
         let result = self.tensor_binop_forward(op, &a_val, &b_val)?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: op.to_string(),
-            inputs: [a_node, b_node],
-            input_vals: [a_val, b_val],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(op, [a_node, b_node], [a_val, b_val], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// `tensor_binop`'s forward-value computation, split out so a tracked
@@ -13776,7 +13954,7 @@ impl Interp {
     /// tracked `"*"` — it never touches `tensor_vjp`'s backward rule, which
     /// keeps computing `dA`/`dB` via `self.binop("*", ...)` directly (not
     /// through this method) on the plain, untracked `input_vals` stored on
-    /// the `TapeEntry`. Gradients are therefore correct regardless of which
+    /// the `TapeNode`. Gradients are therefore correct regardless of which
     /// path produced the forward result — reverse-mode AD differentiates
     /// the recorded op tag (`"*"`), not the code path that computed it —
     /// confirmed by finite-difference gradient-checking the GPU-forward
@@ -13871,14 +14049,8 @@ impl Interp {
         }
         let (a_val, a_node) = untensor(a);
         let result = self.unop(op, a_val.clone())?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: "neg".to_string(),
-            inputs: [a_node, None],
-            input_vals: [a_val, Value::Nothing],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record("neg", [a_node, None], [a_val, Value::Nothing], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Tracked elementwise math (`sin`/`cos`/`exp`/`ln`/`sqrt`/`tanh`) — the
@@ -13889,14 +14061,8 @@ impl Interp {
     fn tensor_math1(&mut self, name: &str, a: Value) -> R<Value> {
         let (a_val, a_node) = untensor(a);
         let result = self.call_builtin(name, vec![a_val.clone()], None, Vec::new())?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: name.to_string(),
-            inputs: [a_node, None],
-            input_vals: [a_val, Value::Nothing],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(name, [a_node, None], [a_val, Value::Nothing], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Tracked `conv1d(x, kernel)` — see the `"conv1d"` builtin's own doc
@@ -13910,14 +14076,8 @@ impl Interp {
         let (k_val, k_node) = untensor(k);
         let k_flat = to_vec(&k_val)?;
         let result = conv1d_forward(&x_val, &k_flat)?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: "conv1d".to_string(),
-            inputs: [x_node, k_node],
-            input_vals: [x_val, k_val],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record("conv1d", [x_node, k_node], [x_val, k_val], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Tracked `conv2d(x, kernel, stride, padding)` — see the `"conv2d"`
@@ -13930,7 +14090,7 @@ impl Interp {
     /// from `padding` plus the real input/kernel shapes) are packed
     /// straight into the tape entry's own `op` string
     /// (`"conv2d#{stride}#{pad_top}#{pad_left}"`) rather than growing
-    /// `TapeEntry` a new field — its two `input_vals` slots are already
+    /// `TapeNode` a new field — its two `input_vals` slots are already
     /// both spoken for by `x` and `kernel`, and every other tape entry in
     /// this file would need to grow that same field for no reason of its
     /// own, just to keep the struct literal exhaustive. Encoding the
@@ -13953,14 +14113,8 @@ impl Interp {
         let (k_h, k_w) = k_mat.shape();
         let (_, _, pad_top, pad_left) = conv2d_output_shape(in_h, in_w, k_h, k_w, stride, padding)?;
         let result = conv2d_forward(&x_val, &k_mat, stride, padding)?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: format!("conv2d#{stride}#{pad_top}#{pad_left}"),
-            inputs: [x_node, k_node],
-            input_vals: [x_val, mat_value(k_mat)],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(format!("conv2d#{stride}#{pad_top}#{pad_left}"), [x_node, k_node], [x_val, mat_value(k_mat)], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Tracked `maxpool2d(x, pool_size, stride)` — the argmax positions
@@ -13974,14 +14128,8 @@ impl Interp {
     fn tensor_maxpool2d(&mut self, x: Value, pool: usize, stride: usize) -> R<Value> {
         let (x_val, x_node) = untensor(x);
         let (result, argmax) = maxpool2d_forward(&x_val, pool, stride)?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: format!("maxpool2d#{pool}#{stride}"),
-            inputs: [x_node, None],
-            input_vals: [x_val, argmax],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(format!("maxpool2d#{pool}#{stride}"), [x_node, None], [x_val, argmax], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Tracked `avgpool2d(x, pool_size, stride)` — no aux data needed in
@@ -13993,14 +14141,8 @@ impl Interp {
     fn tensor_avgpool2d(&mut self, x: Value, pool: usize, stride: usize) -> R<Value> {
         let (x_val, x_node) = untensor(x);
         let result = avgpool2d_forward(&x_val, pool, stride)?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: format!("avgpool2d#{pool}#{stride}"),
-            inputs: [x_node, None],
-            input_vals: [x_val, Value::Nothing],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(format!("avgpool2d#{pool}#{stride}"), [x_node, None], [x_val, Value::Nothing], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Tracked `sum`/`mean` — a reduction to a scalar, recorded the same
@@ -14014,14 +14156,8 @@ impl Interp {
             "mean" => kmean(&xs),
             _ => unreachable!("tensor_reduce only called for sum/mean"),
         });
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: name.to_string(),
-            inputs: [a_node, None],
-            input_vals: [a_val, Value::Nothing],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(name, [a_node, None], [a_val, Value::Nothing], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Dispatches `op` (`"*"`/"+"`/".*"`/`"-"`) through `tensor_binop` when
@@ -14091,7 +14227,7 @@ impl Interp {
     ///
     /// Every step below is composed from EXISTING tracked primitives
     /// (`tb`'s `"*"`/`"+"`/".*"`, `tm1`'s `"sigmoid"`/`"tanh"`) — no new
-    /// `tensor_vjp` rule was needed for the cell as a whole. `TapeEntry`
+    /// `tensor_vjp` rule was needed for the cell as a whole. `TapeNode`
     /// only ever carries two `inputs` slots, so a single node covering all
     /// nine weight tensors was never on the table anyway; composing from
     /// primitives instead means backprop-through-time falls out for free
@@ -14203,19 +14339,13 @@ impl Interp {
     /// Same "record, don't reinvent" split as every other tracked op here:
     /// the actual math is `Matrix::sum_axis(1)`/`mean_axis(1)` (already in
     /// `qu-core`, reached via the recursive `call_builtin` on the untracked
-    /// inner value, exactly like `tensor_math1`), only the `TapeEntry`
+    /// inner value, exactly like `tensor_math1`), only the `TapeNode`
     /// bookkeeping is new.
     fn tensor_row_reduce(&mut self, name: &str, a: Value) -> R<Value> {
         let (a_val, a_node) = untensor(a);
         let result = self.call_builtin(name, vec![a_val.clone()], None, Vec::new())?;
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: name.to_string(),
-            inputs: [a_node, None],
-            input_vals: [a_val, Value::Nothing],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record(name, [a_node, None], [a_val, Value::Nothing], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Same tracked/untracked fork as [`tb`](Self::tb)/[`tm1`](Self::tm1),
@@ -14240,14 +14370,8 @@ impl Interp {
         let (a_val, a_node) = untensor(a);
         let m = a_val.to_matrix().map_err(|msg| EvalError { msg })?;
         let result = mat_value(m.transpose());
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: "transpose".to_string(),
-            inputs: [a_node, None],
-            input_vals: [a_val, Value::Nothing],
-            result: result.clone(),
-        });
-        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+        let node = self.record("transpose", [a_node, None], [a_val, Value::Nothing], result.clone());
+        Ok(Value::Tensor(TensorState::new(result, node)))
     }
 
     /// Same tracked/untracked fork as [`tb`](Self::tb)/[`tm1`](Self::tm1),
@@ -14687,11 +14811,11 @@ impl Interp {
     }
 
     /// `grad(loss, wrt=X)` / `grad(loss, wrt=[X, Y, ...])` — reverse-mode
-    /// backprop over `self.tape`. Seeds the adjoint of `loss`'s own node at
-    /// `1`, then walks every node index from `loss`'s down to `0`
-    /// (guaranteed reverse-topological order: a `TapeEntry`'s `inputs` can
-    /// only ever name *earlier* nodes, since a `Value::Tensor` must already
-    /// exist on the tape before it can be fed into another op), applying
+    /// backprop over the tape behind `loss`. Seeds the adjoint of `loss`'s own node at
+    /// `1`, then walks every node `loss` was built from, newest first
+    /// (guaranteed reverse-topological order: a `TapeNode`'s `inputs` are
+    /// always older than it, since a `Value::Tensor` must already
+    /// exist before it can be fed into another op), applying
     /// each visited node's local `tensor_vjp` rule and accumulating the
     /// result into its inputs' own adjoints. A node never touched by this
     /// walk (didn't feed into `loss`) simply has no adjoint, which reads as
@@ -14717,25 +14841,54 @@ impl Interp {
     /// `jacobian` does one forward pass and `m` backward passes, not `m`
     /// of each.
     fn eval_grad_seeded(&mut self, loss: Value, wrt: Value, seed: Value) -> R<Value> {
-        let loss_node = match &loss {
-            Value::Tensor(t) => t.node,
+        let root = match &loss {
+            Value::Tensor(t) => t.node.clone(),
             other => return e(format!(
                 "grad: the first argument must be a tracked tensor (built from `param`/`track`), found {}",
                 other.type_name()
             )),
         };
-        let mut adjoints: Vec<Option<Value>> = vec![None; self.tape.len()];
-        adjoints[loss_node] = Some(seed);
-        for node in (0..=loss_node).rev() {
-            let Some(upstream) = adjoints[node].clone() else { continue };
-            let (op, inputs, input_vals, result) = {
-                let entry = &self.tape[node];
-                (entry.op.clone(), entry.inputs, entry.input_vals.clone(), entry.result.clone())
-            };
+        // Everything `loss` was built from. An input is always older than
+        // its consumer, so newest-first is reverse topological order.
+        let mut nodes: Vec<Arc<TapeNode>> = Vec::new();
+        let mut seen: fxhash::FastSet<u64> = Default::default();
+        let mut pending: Vec<Arc<TapeNode>> = vec![root.clone()];
+        while let Some(node) = pending.pop() {
+            if seen.insert(node.seq) {
+                pending.extend(node.inputs().into_iter().flatten());
+                nodes.push(node);
+            }
+        }
+        nodes.sort_unstable_by_key(|n| std::cmp::Reverse(n.seq));
+        // Cut every link behind which no tensor exists. Nothing can ask for
+        // a gradient there, now or later (a tensor on an old node can only
+        // be copied from one that still exists), and keeping it is what made
+        // `W = param(W - lr * g)` hold every step of a training loop.
+        let mut wanted: fxhash::FastSet<u64> = Default::default();
+        for node in nodes.iter().rev() {
+            let mut any = node.has_tensor();
+            let mut inputs = node.inputs.lock().unwrap_or_else(|p| p.into_inner());
+            for slot in inputs.iter_mut() {
+                match slot {
+                    Some(input) if wanted.contains(&input.seq) => any = true,
+                    _ => *slot = None,
+                }
+            }
+            drop(inputs);
+            if any {
+                wanted.insert(node.seq);
+            }
+        }
+        let mut adjoints: fxhash::FastMap<u64, Value> = Default::default();
+        adjoints.insert(root.seq, seed);
+        for node in &nodes {
+            let Some(upstream) = adjoints.get(&node.seq).cloned() else { continue };
             // A leaf (`param`/`track`, or any node with no tracked inputs)
             // has nothing further to propagate to — its own accumulated
             // `upstream` *is* the answer `grad_of` reads back out below.
-            if inputs == [None, None] {
+            let inputs = node.inputs();
+            let needed = [inputs[0].is_some(), inputs[1].is_some()];
+            if needed == [false, false] {
                 continue;
             }
             // Tell `tensor_vjp` which slots are actually wired to a tracked
@@ -14743,18 +14896,18 @@ impl Interp {
             // unconditionally by this same loop just below, so there's no
             // reason to make `tensor_vjp` compute it (a real matmul, for
             // `"*"`) in the first place. See `tensor_vjp`'s own doc comment.
-            let needed = [inputs[0].is_some(), inputs[1].is_some()];
-            let contribs = self.tensor_vjp(&op, &input_vals, needed, &result, &upstream)?;
+            let contribs = self.tensor_vjp(&node.op, &node.input_vals, needed, &node.result, &upstream)?;
             for (slot, contrib) in contribs.into_iter().enumerate() {
-                let (Some(input_node), Some(contrib)) = (inputs[slot], contrib) else { continue };
-                adjoints[input_node] = Some(match adjoints[input_node].take() {
+                let (Some(input), Some(contrib)) = (&inputs[slot], contrib) else { continue };
+                let sum = match adjoints.remove(&input.seq) {
                     Some(existing) => self.binop("+", existing, contrib)?,
                     None => contrib,
-                });
+                };
+                adjoints.insert(input.seq, sum);
             }
         }
-        let grad_of = |t: &TensorState, adjoints: &[Option<Value>]| -> Value {
-            adjoints.get(t.node).cloned().flatten().unwrap_or_else(|| zero_like(&t.value))
+        let grad_of = |t: &TensorState, adjoints: &fxhash::FastMap<u64, Value>| -> Value {
+            adjoints.get(&t.node.seq).cloned().unwrap_or_else(|| zero_like(&t.value))
         };
         match wrt {
             Value::Tensor(t) => Ok(grad_of(&t, &adjoints)),
@@ -14783,14 +14936,8 @@ impl Interp {
     /// run, reachable from Rust so the transforms below don't have to
     /// re-enter `call_builtin` just to wrap an argument.
     fn make_param(&mut self, v: Value) -> Value {
-        let node = self.tape.len();
-        self.tape.push(TapeEntry {
-            op: "leaf".to_string(),
-            inputs: [None, None],
-            input_vals: [Value::Nothing, Value::Nothing],
-            result: v.clone(),
-        });
-        Value::Tensor(Arc::new(TensorState { value: Box::new(v), node }))
+        let node = self.record("leaf", [None, None], [Value::Nothing, Value::Nothing], v.clone());
+        Value::Tensor(TensorState::new(v, node))
     }
 
     /// `f(param(x))`, returning both the tracked output and the tracked
@@ -19624,7 +19771,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         let e1 = |g: fn(f64) -> f64, a: &Value| map1(a.clone(), g);
         // Tracked-tensor interception (§38 autodiff): a handful of builtins
         // (the differentiable elementwise math functions, plus the `sum`/
-        // `mean` reductions) need to record a `TapeEntry` instead of just
+        // `mean` reductions) need to record a `TapeNode` instead of just
         // computing a plain result whenever their argument is a
         // `Value::Tensor`. `tensor_math1`/`tensor_reduce` themselves
         // recurse back into `call_builtin` on the *untracked* inner value,
@@ -19728,14 +19875,8 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 if let Value::Tensor(_) = v {
                     return Ok(v);
                 }
-                let node = self.tape.len();
-                self.tape.push(TapeEntry {
-                    op: "leaf".to_string(),
-                    inputs: [None, None],
-                    input_vals: [Value::Nothing, Value::Nothing],
-                    result: v.clone(),
-                });
-                Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(v), node })))
+                let node = self.record("leaf", [None, None], [Value::Nothing, Value::Nothing], v.clone());
+                Ok(Value::Tensor(TensorState::new(v, node)))
             }
             // `stop_grad(v)` — detaches a tracked `Tensor` back to its plain
             // inner value, so gradients don't flow through it (e.g. holding
@@ -19943,7 +20084,7 @@ self.eval_grad(loss, wrt)
                     let mut node_ids = Vec::with_capacity(items.len());
                     for item in items.iter() {
                         let (val, node) = untensor(item.clone());
-                        node_ids.push(node.unwrap_or(0) as f64);
+                        node_ids.push(node.map_or(0, |n| n.id) as f64);
                         param_flats.push(Value::Vec(optimizer_param_flat(&val)?));
                     }
                     return Ok(Value::Model(Arc::new(ModelHandle::new(
@@ -19957,7 +20098,7 @@ self.eval_grad(loss, wrt)
                     ))));
                 }
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 // Store params as flat Arc<Vec<f64>> for in-place update
                 let params_flat = match &p_inner {
@@ -20020,7 +20161,7 @@ self.eval_grad(loss, wrt)
                     let mut node_ids = Vec::with_capacity(items.len());
                     for item in items.iter() {
                         let (val, node) = untensor(item.clone());
-                        node_ids.push(node.unwrap_or(0) as f64);
+                        node_ids.push(node.map_or(0, |n| n.id) as f64);
                         let flat = optimizer_param_flat(&val)?;
                         let n = flat.len();
                         m_flats.push(Value::Vec(Arc::new(vec![0.0; n])));
@@ -20044,7 +20185,7 @@ self.eval_grad(loss, wrt)
                     ))));
                 }
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20103,7 +20244,7 @@ self.eval_grad(loss, wrt)
                 let decay = style_num(&style, "decay").unwrap_or(0.9);
                 let eps = style_num(&style, "eps").unwrap_or(1e-8);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20161,7 +20302,7 @@ self.eval_grad(loss, wrt)
                 let beta2 = style_num(&style, "beta2").unwrap_or(0.999);
                 let eps = style_num(&style, "eps").unwrap_or(1e-8);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20222,7 +20363,7 @@ self.eval_grad(loss, wrt)
                 } else { 0.01 };
                 let momentum = style_num(&style, "momentum").unwrap_or(0.9);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20272,7 +20413,7 @@ self.eval_grad(loss, wrt)
                 } else { 0.01 };
                 let eps = style_num(&style, "eps").unwrap_or(1e-8);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20331,7 +20472,7 @@ self.eval_grad(loss, wrt)
                 let beta2 = style_num(&style, "beta2").unwrap_or(0.999);
                 let eps = style_num(&style, "eps").unwrap_or(1e-8);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20400,7 +20541,7 @@ self.eval_grad(loss, wrt)
                 let eps = style_num(&style, "eps").unwrap_or(1e-8);
                 let weight_decay = style_num(&style, "weight_decay").unwrap_or(0.01);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20454,7 +20595,7 @@ self.eval_grad(loss, wrt)
                 let rho = style_num(&style, "rho").unwrap_or(0.95);
                 let eps = style_num(&style, "eps").unwrap_or(1e-8);
                 let (p_val, p_node) = untensor(p.clone());
-                let p_node_id = p_node.unwrap_or(0);
+                let p_node_id = p_node.map_or(0, |n| n.id);
                 let p_inner = p_val.clone();
                 let params_flat = match &p_inner {
                     Value::Vec(v) => v.clone(),
@@ -20573,7 +20714,6 @@ self.eval_grad(loss, wrt)
                 match kind {
                     "sgd" => {
                         let lr = field_num(&opt, "lr")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let grads_flat = to_vec(grads)?;
                         // In-place update: Arc::make_mut copies only on multi-ref
                         let mut params = field_vec(&opt, "_params")?;
@@ -20605,9 +20745,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, params_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         // `opt.stages` is needed after `opt` itself is
                         // consumed by `Arc::try_unwrap` below, so it's
                         // captured first.
@@ -20633,7 +20770,6 @@ self.eval_grad(loss, wrt)
                         let beta1 = field_num(&opt, "beta1")?;
                         let beta2 = field_num(&opt, "beta2")?;
                         let eps = field_num(&opt, "eps")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         // Pre-compute bias correction terms ONCE per step
                         let t = field_num(&opt, "t")? + 1.0;
                         let beta1_t = beta1.powi(t as i32);
@@ -20673,9 +20809,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20713,7 +20846,6 @@ self.eval_grad(loss, wrt)
                         let lr = field_num(&opt, "lr")?;
                         let decay = field_num(&opt, "decay")?;
                         let eps = field_num(&opt, "eps")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let mut params = field_vec(&opt, "_params")?;
                         let mut v = field_vec(&opt, "v")?;
                         let grads_flat = to_vec(grads)?;
@@ -20728,9 +20860,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20754,7 +20883,6 @@ self.eval_grad(loss, wrt)
                         let beta1 = field_num(&opt, "beta1")?;
                         let beta2 = field_num(&opt, "beta2")?;
                         let eps = field_num(&opt, "eps")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let t = field_num(&opt, "t")? + 1.0;
                         let one_minus_beta1 = 1.0 - beta1;
                         let one_minus_beta1_t = 1.0 - beta1.powi(t as i32);
@@ -20774,9 +20902,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20801,7 +20926,6 @@ self.eval_grad(loss, wrt)
                     "nesterov_sgd" => {
                         let lr = field_num(&opt, "lr")?;
                         let momentum = field_num(&opt, "momentum")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let mut params = field_vec(&opt, "_params")?;
                         let mut velocity = field_vec(&opt, "velocity")?;
                         let grads_flat = to_vec(grads)?;
@@ -20813,9 +20937,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20837,7 +20958,6 @@ self.eval_grad(loss, wrt)
                     "adagrad" => {
                         let lr = field_num(&opt, "lr")?;
                         let eps = field_num(&opt, "eps")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let mut params = field_vec(&opt, "_params")?;
                         let mut g_sq = field_vec(&opt, "g_sq")?;
                         let grads_flat = to_vec(grads)?;
@@ -20849,9 +20969,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20875,7 +20992,6 @@ self.eval_grad(loss, wrt)
                         let beta1 = field_num(&opt, "beta1")?;
                         let beta2 = field_num(&opt, "beta2")?;
                         let eps = field_num(&opt, "eps")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let t = field_num(&opt, "t")? + 1.0;
                         let one_minus_beta1 = 1.0 - beta1;
                         let one_minus_beta2 = 1.0 - beta2;
@@ -20899,9 +21015,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20929,7 +21042,6 @@ self.eval_grad(loss, wrt)
                         let beta2 = field_num(&opt, "beta2")?;
                         let eps = field_num(&opt, "eps")?;
                         let weight_decay = field_num(&opt, "weight_decay")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let t = field_num(&opt, "t")? + 1.0;
                         let one_minus_beta1 = 1.0 - beta1;
                         let one_minus_beta2 = 1.0 - beta2;
@@ -20952,9 +21064,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -20979,7 +21088,6 @@ self.eval_grad(loss, wrt)
                     "adadelta" => {
                         let rho = field_num(&opt, "rho")?;
                         let eps = field_num(&opt, "eps")?;
-                        let param_node = field_num(&opt, "_param_node")? as usize;
                         let mut params = field_vec(&opt, "_params")?;
                         let mut eg2 = field_vec(&opt, "eg2")?;
                         let mut edx2 = field_vec(&opt, "edx2")?;
@@ -20993,9 +21101,6 @@ self.eval_grad(loss, wrt)
                         })?;
                         let (template, _) = untensor(template);
                         let new_val = flat_to_value(&template, p_mut.as_slice())?;
-                        if let Some(entry) = self.tape.get_mut(param_node) {
-                            entry.result = new_val.clone();
-                        }
                         let stages = opt.stages.clone();
                         let mut fields = Arc::try_unwrap(opt).map(|m| m.fields)
                             .unwrap_or_else(|arc| arc.fields.clone());
@@ -21099,19 +21204,13 @@ self.eval_grad(loss, wrt)
                     // wrong answer, not a clean error, is what a stale
                     // node index produces once the tape's been cleared
                     // out from under it.
-                    self.tape.clear();
+                    self.tape_len = 0;
                     let params_flat = field_vec(&opt, "_params").map_err(|_| EvalError {
                         msg: "train_loop: missing _params".into(),
                     })?;
                     let plain_params = flat_to_value(&params_template, &params_flat)?;
-                    let leaf_node = self.tape.len();
-                    self.tape.push(TapeEntry {
-                        op: "leaf".to_string(),
-                        inputs: [None, None],
-                        input_vals: [Value::Nothing, Value::Nothing],
-                        result: plain_params.clone(),
-                    });
-                    let current_params = Value::Tensor(Arc::new(TensorState { value: Box::new(plain_params), node: leaf_node }));
+                    let leaf_node = self.record("leaf", [None, None], [Value::Nothing, Value::Nothing], plain_params.clone());
+                    let current_params = Value::Tensor(TensorState::new(plain_params, leaf_node));
                     let loss = self.apply(&loss_fn, vec![current_params.clone()], Vec::new())?;
                     let loss_num = match &loss {
                         Value::Tensor(t) => {
@@ -21314,14 +21413,8 @@ self.eval_grad(loss, wrt)
                 if let Value::Tensor(ts) = v {
                     let inner = (*ts.value).clone();
                     let result = self.call_builtin("relu", vec![inner.clone()], None, Vec::new())?;
-                    let node = self.tape.len();
-                    self.tape.push(TapeEntry {
-                        op: "relu".to_string(),
-                        inputs: [Some(ts.node), None],
-                        input_vals: [inner, Value::Nothing],
-                        result: result.clone(),
-                    });
-                    Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node })))
+                    let node = self.record("relu", [Some(ts.node.clone()), None], [inner, Value::Nothing], result.clone());
+                    Ok(Value::Tensor(TensorState::new(result, node)))
                 } else {
                     // A bare `Value::Num(0.0)` scalar broadcasts correctly
                     // against every shape `binop_ew_named`/`map2` handle —
@@ -21361,7 +21454,7 @@ self.eval_grad(loss, wrt)
                 let (inner, node) = untensor(v);
                 if rate <= 0.0 {
                     return match node {
-                        Some(n) => Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(inner), node: n }))),
+                        Some(n) => Ok(Value::Tensor(TensorState::new(inner, n))),
                         None => Ok(inner),
                     };
                 }
@@ -21382,14 +21475,8 @@ self.eval_grad(loss, wrt)
                 match node {
                     Some(n) => {
                         let mask_val = flat_to_value(&inner, &mask)?;
-                        let new_node = self.tape.len();
-                        self.tape.push(TapeEntry {
-                            op: "dropout".to_string(),
-                            inputs: [Some(n), None],
-                            input_vals: [inner, mask_val],
-                            result: result.clone(),
-                        });
-                        Ok(Value::Tensor(Arc::new(TensorState { value: Box::new(result), node: new_node })))
+                        let new_node = self.record("dropout", [Some(n), None], [inner, mask_val], result.clone());
+                        Ok(Value::Tensor(TensorState::new(result, new_node)))
                     }
                     None => Ok(result),
                 }
@@ -22013,25 +22100,12 @@ self.eval_grad(loss, wrt)
                     ],
                 ))))
             }
-            // `tape_reset()` — frees every recorded `TapeEntry` (memory
-            // hygiene for a long-running script that keeps building new
-            // Tensors and never needs to `grad()` against an old one).
-            // Danger: any `Value::Tensor` created *before* this call has
-            // its `.node` index invalidated — the tape's own numbering
-            // starts over from 0, so a stale Tensor's old index can
-            // silently collide with a brand-new node created after the
-            // reset, corrupting *that* node's gradient rather than
-            // erroring (traced down inside `train_loop`, which used to
-            // clear the tape and then keep reusing the same pre-reset
-            // Tensor every epoch — fixed there by building a genuinely
-            // fresh leaf Tensor each time, right after each reset, never
-            // carrying one across the boundary). Safe usage: reset only
-            // when nothing you still hold a `Value::Tensor` reference to
-            // will be used in a later `grad()` call — re-wrap any value
-            // you need to keep training through via `param()`/`track()`
-            // again after resetting.
+            // `tape_reset()` — restarts the numbers tensors print as
+            // (`node #0`). Nothing needs freeing: a tape node goes with the
+            // last tensor built from it. A tensor made before the reset
+            // still differentiates correctly.
             "tape_reset" => {
-                self.tape.clear();
+                self.tape_len = 0;
                 Ok(Value::Nothing)
             }
             // `conv1d(x, kernel)` — 1-D cross-correlation (the operation
@@ -22637,7 +22711,7 @@ self.eval_grad(loss, wrt)
             // Concatenating the heads' `(seq_len, d_head)` outputs and
             // multiplying by one big `(n_heads*d_head, d_model)` `Wo` is the
             // textbook formulation, but it needs a `concat` tracked
-            // primitive nothing else here needs (`TapeEntry` only carries
+            // primitive nothing else here needs (`TapeNode` only carries
             // two input slots, so a variadic concat was never on the table
             // anyway). Splitting `Wo` into per-head row blocks (`wo` above)
             // and SUMMING `attn_head @ wo_head` instead is the identical
@@ -55162,7 +55236,6 @@ fn adadelta_update_inplace(param: &mut [f64], eg2: &mut [f64], edx2: &mut [f64],
 /// same `_param_node` tape write-back, see that arm's own doc comment for
 /// why), just once per list element via [`sgd_update_inplace`].
 fn optimizer_step_sgd_list(interp: &mut Interp, opt: Arc<ModelHandle>, grads: &Value, lr: f64) -> R<Value> {
-    let param_nodes = field_vec(&opt, "_param_node")?;
     let params_list = match opt.field("_params") {
         Some(Value::List(l)) => l.clone(),
         _ => return e("optimizer_step: optimizer missing `_params` list"),
@@ -55195,11 +55268,6 @@ fn optimizer_step_sgd_list(interp: &mut Interp, opt: Arc<ModelHandle>, grads: &V
         sgd_update_inplace(buf_mut, &grad_flat, lr)?;
         let (template, _) = untensor(templates[i].clone());
         let new_val = flat_to_value(&template, buf.as_slice())?;
-        if let Some(&node_f) = param_nodes.get(i) {
-            if let Some(entry) = interp.tape.get_mut(node_f as usize) {
-                entry.result = new_val;
-            }
-        }
         new_params.push(Value::Vec(buf));
     }
     let stages = opt.stages.clone();
@@ -55226,7 +55294,6 @@ fn optimizer_step_adam_list(interp: &mut Interp, opt: Arc<ModelHandle>, grads: &
     let beta1 = field_num(&opt, "beta1")?;
     let beta2 = field_num(&opt, "beta2")?;
     let eps = field_num(&opt, "eps")?;
-    let param_nodes = field_vec(&opt, "_param_node")?;
     let t = field_num(&opt, "t")? + 1.0;
     let beta1_t = beta1.powi(t as i32);
     let beta2_t = beta2.powi(t as i32);
@@ -55288,11 +55355,6 @@ fn optimizer_step_adam_list(interp: &mut Interp, opt: Arc<ModelHandle>, grads: &
         )?;
         let (template, _) = untensor(templates[i].clone());
         let new_val = flat_to_value(&template, p_buf.as_slice())?;
-        if let Some(&node_f) = param_nodes.get(i) {
-            if let Some(entry) = interp.tape.get_mut(node_f as usize) {
-                entry.result = new_val;
-            }
-        }
         new_params.push(Value::Vec(p_buf));
         new_m.push(Value::Vec(m_buf));
         new_v.push(Value::Vec(v_buf));
@@ -55336,7 +55398,7 @@ fn train_loop_list(
     };
     let mut losses = Vec::with_capacity(epochs);
     for ep in 0..epochs {
-        interp.tape.clear();
+        interp.tape_len = 0;
         let params_list = match opt.field("_params") {
             Some(Value::List(l)) => l.clone(),
             _ => return e("train_loop: missing _params"),
@@ -55351,14 +55413,8 @@ fn train_loop_list(
                 other => return e(format!("train_loop: `_params` list entry must be a Vec, found {}", other.type_name())),
             };
             let plain = flat_to_value(&templates[i], flat)?;
-            let leaf_node = interp.tape.len();
-            interp.tape.push(TapeEntry {
-                op: "leaf".to_string(),
-                inputs: [None, None],
-                input_vals: [Value::Nothing, Value::Nothing],
-                result: plain.clone(),
-            });
-            current.push(Value::Tensor(Arc::new(TensorState { value: Box::new(plain), node: leaf_node })));
+            let leaf_node = interp.record("leaf", [None, None], [Value::Nothing, Value::Nothing], plain.clone());
+            current.push(Value::Tensor(TensorState::new(plain, leaf_node)));
         }
         let current_params = Value::List(Arc::new(current));
         let loss = interp.apply(loss_fn, vec![current_params.clone()], Vec::new())?;
@@ -59604,7 +59660,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
                 norm_stats = step.stats;
                 (step.loss, Arc::new(step.grads))
             } else {
-                interp.tape.clear();
+                interp.tape_len = 0;
                 let out = sequential_forward(interp, &layers, &current_params, xb.clone(), true, &mut leaves)?;
                 let loss = sequential_loss_ex(interp, &loss_kind, huber_delta, out, yb.clone())?;
                 let loss_num = match &loss {
@@ -60529,7 +60585,7 @@ fn simple_cnn_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     let n = images.len();
     let mut loss_history = Vec::with_capacity(epochs);
     for _ in 0..epochs {
-        interp.tape.clear();
+        interp.tape_len = 0;
         let kernel_t = interp.call_builtin("param", vec![kernel.clone()], None, Vec::new())?;
         let kbias_t = interp.call_builtin("param", vec![kernel_bias.clone()], None, Vec::new())?;
         let class_w_t: Vec<Value> = class_w
@@ -60982,7 +61038,7 @@ fn simple_rnn_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     }).transpose()?;
     let mut loss_history = Vec::with_capacity(epochs);
     for _ in 0..epochs {
-        interp.tape.clear();
+        interp.tape_len = 0;
         let (gru_w_t, mut leaves) = wrap_gru_weights(interp, &gru_weights)?;
         let out_w_t = interp.call_builtin("param", vec![out_w.clone()], None, Vec::new())?;
         let out_b_t = interp.call_builtin("param", vec![out_b.clone()], None, Vec::new())?;
@@ -65674,11 +65730,16 @@ fn value_unchanged(a: &Value, b: &Value) -> bool {
         (Value::TcpListener(x), Value::TcpListener(y)) => Arc::ptr_eq(x, y),
         (Value::TcpConn(x), Value::TcpConn(y)) => Arc::ptr_eq(x, y),
         (Value::Pool(x), Value::Pool(y)) => Arc::ptr_eq(x, y),
+        // `ptr_eq` first: an array the body never wrote is still the same
+        // buffer, and comparing it costs its length on every loop entry.
         (Value::Vec(x), Value::Vec(y)) => {
-            x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| p.to_bits() == q.to_bits())
+            Arc::ptr_eq(x, y)
+                || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| p.to_bits() == q.to_bits()))
         }
         (Value::Mat(x), Value::Mat(y)) => {
-            x.shape() == y.shape() && x.as_slice().iter().zip(y.as_slice()).all(|(p, q)| p.to_bits() == q.to_bits())
+            Arc::ptr_eq(x, y)
+                || (x.shape() == y.shape()
+                    && x.as_slice().iter().zip(y.as_slice()).all(|(p, q)| p.to_bits() == q.to_bits()))
         }
         (Value::Signal(xs, fx, _), Value::Signal(ys, fy, _)) => {
             fx.to_bits() == fy.to_bits() && xs.len() == ys.len() && xs.iter().zip(ys.iter()).all(|(p, q)| p.to_bits() == q.to_bits())
@@ -81300,7 +81361,7 @@ end for");
     fn a_composed_randles_matches_the_hand_solved_closed_form() {
         // `bench_impedance_fit.qu:129` writes the parallel branch pre-solved:
         //     Rs + Rct ./ (1 + j w Rct Cdl)
-        // That form is already validated against MATLAB and Python, so
+        // That form is already validated against Python, so
         // agreeing with it is agreeing with them -- which is the whole reason
         // composing a circuit is safe to offer as a replacement for it.
         let it = run(
@@ -84832,14 +84893,8 @@ end for");
         let (a_val, a_node) = untensor(a_t2.clone());
         let (b_val, b_node) = untensor(b_t2.clone());
         let c_val = it_cpu.binop("*", a_val.clone(), b_val.clone()).unwrap();
-        let node = it_cpu.tape.len();
-        it_cpu.tape.push(TapeEntry {
-            op: "*".to_string(),
-            inputs: [a_node, b_node],
-            input_vals: [a_val, b_val],
-            result: c_val.clone(),
-        });
-        let c_cpu = Value::Tensor(Arc::new(TensorState { value: Box::new(c_val), node }));
+        let node = it_cpu.record("*", [a_node, b_node], [a_val, b_val], c_val.clone());
+        let c_cpu = Value::Tensor(TensorState::new(c_val, node));
         let sq_cpu = it_cpu.tensor_binop(".*", c_cpu.clone(), c_cpu.clone()).unwrap();
         let loss_cpu = it_cpu.tensor_reduce("sum", sq_cpu).unwrap();
         let grads_cpu = it_cpu
@@ -98957,5 +99012,88 @@ s = jsonify(Z)");
     fn erfc_of_zero_is_one() {
         let it = run("y = erfc(0)");
         assert!((num(&it, "y") - 1.0).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod tape_lifetime_tests {
+    use super::*;
+
+    fn run(src: &str) -> Interp {
+        let mut it = Interp::new();
+        it.run(src).unwrap_or_else(|e| panic!("run failed: {e}\nsrc:\n{src}"));
+        it
+    }
+
+    fn num(it: &Interp, n: &str) -> f64 {
+        match it.get(n) {
+            Some(Value::Num(x)) => *x,
+            other => panic!("`{n}` is {other:?}, expected a number"),
+        }
+    }
+
+    /// Nodes reachable from the tensor in `name`, itself included.
+    fn nodes_behind(it: &Interp, name: &str) -> usize {
+        let Some(Value::Tensor(t)) = it.get(name) else { panic!("`{name}` is not a tensor") };
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![t.node.clone()];
+        while let Some(node) = pending.pop() {
+            if seen.insert(node.seq) {
+                pending.extend(node.inputs().into_iter().flatten());
+            }
+        }
+        seen.len()
+    }
+
+    /// `W = param(W - lr * g)` keeps the old `W` as an input of the new one.
+    /// Once no tensor on the old one is left, the link must go, or a training
+    /// loop holds every step it ever took.
+    #[test]
+    fn a_training_loop_does_not_keep_its_past_steps() {
+        let it = run(
+            "w = param(1.0)\nfor i = 1 to 200\n loss = (w - 3) ^ 2\n g = grad(loss, w)\n w = param(w - 0.1 * g)\nend for\n",
+        );
+        assert!(nodes_behind(&it, "w") <= 3, "{} nodes", nodes_behind(&it, "w"));
+        assert!(nodes_behind(&it, "loss") <= 6, "{} nodes", nodes_behind(&it, "loss"));
+    }
+
+    /// A tensor that still exists, on any earlier step, keeps its path.
+    #[test]
+    fn gradients_reach_every_tensor_still_held() {
+        let it = run(
+            "w = param(2.0)\nfirst = w\nfor i = 1 to 3\n loss = w * w\n g = grad(loss, w)\n w = param(w * 2)\nend for\n\
+             a = grad(w * w, first)\n\
+             p = param(3.0)\nmid = p * p\nout = mid * p\np = 0\n\
+             b = grad(out, mid)\nmid2 = mid\nmid = 0\nc = grad(out, mid2)\n",
+        );
+        // w = 8 * first, so d(w^2)/d(first) = 2 * 8 * 8 * 2.
+        assert_eq!(num(&it, "a"), 256.0);
+        assert_eq!((num(&it, "b"), num(&it, "c")), (3.0, 3.0));
+    }
+
+    #[test]
+    fn graphs_kept_across_iterations_still_differentiate() {
+        let it = run(
+            "w = param(1.5)\nfirst = w\none = 0\ntwo = 0\n\
+             for i = 1 to 4\n l = w * i\n if i == 1 then\n  one = l\n end if\n if i == 2 then\n  two = l\n end if\n\
+              g = grad(l, w)\n w = param(w - 0.25 * g)\nend for\nl = 0\n\
+             a = grad(one, first)\nb = grad(two, first)\n",
+        );
+        // each step only subtracts a constant, so d(w_i * i)/d(first) = i
+        assert_eq!((num(&it, "a"), num(&it, "b")), (1.0, 2.0));
+    }
+
+    /// Used to reuse node numbers, so an old tensor pointed at a new node.
+    #[test]
+    fn a_tensor_from_before_tape_reset_stays_correct() {
+        let it = run("p = param(3.0)\ny = p * p\ntape_reset()\nq = param(5.0)\nz = y * q\na = grad(z, p)\nb = grad(z, q)\n");
+        assert_eq!((num(&it, "a"), num(&it, "b")), (30.0, 9.0));
+    }
+
+    /// Both the backward pass and the drop walk the chain without recursing.
+    #[test]
+    fn a_very_long_chain_is_walked_and_dropped() {
+        let it = run("s = param(1.0)\nfirst = s\nfor i = 1 to 200000\n s = s * 1\nend for\ng = grad(s, first)\ns = 0\n");
+        assert_eq!(num(&it, "g"), 1.0);
     }
 }

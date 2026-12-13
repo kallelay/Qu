@@ -1,8 +1,7 @@
 # CV pipeline benchmark: grayscale -> Otsu -> morphology -> blobs -> affine -> histeq
 
 A representative computer-vision pipeline (not an isolated kernel) run on
-the SAME 2000x2000 synthetic image in Qu, Python (OpenCV), and — where the
-toolbox is available — MATLAB: grayscale conversion, Otsu thresholding,
+the SAME 2000x2000 synthetic image in Qu and Python (OpenCV): grayscale conversion, Otsu thresholding,
 morphological opening (noise cleanup), connected-component labeling +
 per-blob stats, an affine transform (rotate 15 deg + scale 0.75x), and
 global histogram equalization.
@@ -28,18 +27,18 @@ binary pixels).
 
 ## Pipeline mapping
 
-| Stage | Qu | Python (OpenCV) | MATLAB (Image Processing Toolbox) |
-|---|---|---|---|
-| Grayscale | `grayscale(img)` | `cv2.cvtColor(img, COLOR_BGR2GRAY)` | `rgb2gray(img)` |
-| Otsu threshold | `otsu_threshold(gray)` + `threshold(gray, level)` | `cv2.threshold(gray, 0, 255, THRESH_BINARY+THRESH_OTSU)` | `graythresh(gray)` + `imbinarize(gray, level)` |
-| Morphological opening | `imopen(binary, 2)` (square SE, side 5) | `cv2.morphologyEx(binary, MORPH_OPEN, 5x5 rect kernel)` | `imopen(binary, strel('square',5))` |
-| Labeling + stats | `label_blobs(opened)` + `blob_stats(...)` | `cv2.connectedComponentsWithStats(opened, connectivity=8)` | `bwlabel(opened,8)` + `regionprops(...,'Area','Centroid')` |
-| Affine (rotate+scale) | `imrotate(gray, 15, bbox="crop")` + `imscale(rotated, 0.75, bbox="crop")` | `cv2.warpAffine(gray, getRotationMatrix2D(center,15,0.75), (w,h))` | `imwarp(gray, affine2d(...), 'OutputView', imref2d(size(gray)))` |
-| Histogram equalization | `imequalize(warped)` | `cv2.equalizeHist(warped)` | `histeq(warped)` |
+| Stage | Qu | Python (OpenCV) |
+|---|---|---|
+| Grayscale | `grayscale(img)` | `cv2.cvtColor(img, COLOR_BGR2GRAY)` |
+| Otsu threshold | `otsu_threshold(gray)` + `threshold(gray, level)` | `cv2.threshold(gray, 0, 255, THRESH_BINARY+THRESH_OTSU)` |
+| Morphological opening | `imopen(binary, 2)` (square SE, side 5) | `cv2.morphologyEx(binary, MORPH_OPEN, 5x5 rect kernel)` |
+| Labeling + stats | `label_blobs(opened)` + `blob_stats(...)` | `cv2.connectedComponentsWithStats(opened, connectivity=8)` |
+| Affine (rotate+scale) | `imrotate(gray, 15, bbox="crop")` + `imscale(rotated, 0.75, bbox="crop")` | `cv2.warpAffine(gray, getRotationMatrix2D(center,15,0.75), (w,h))` |
+| Histogram equalization | `imequalize(warped)` | `cv2.equalizeHist(warped)` |
 
 Qu composes the affine stage as two separate builtin calls
 (`imrotate`+`imscale`, each its own `imwarp` dispatch internally); OpenCV
-and MATLAB fold rotate+scale into one combined affine matrix and a single
+folds rotate+scale into one combined affine matrix and a single
 resampling pass. Both are legitimate ways to express "rotate and scale
 this image" — the timed block covers the whole stage in every language,
 so the comparison is still apples-to-apples on wall-clock cost, just not
@@ -57,25 +56,9 @@ single flag on `cv2.threshold`, connected-components + stats is one call
 separate calls (`filters.threshold_otsu`, `measure.label` +
 `regionprops`) for the same result.
 
-## MATLAB: Image Processing Toolbox NOT available on this machine
-
-`bench.m` is written and believed correct but **was not run** — this
-machine's MATLAB R2025b has no Image Processing Toolbox installed.
-`license('test','Image_Toolbox')` reports `1` (the license entitlement
-exists) but the toolbox itself isn't present: `ver` lists only `MATLAB`
-and `Parallel Computing Toolbox`, and `exist(...)` returns `0` for every
-function this pipeline needs (`imbinarize`, `graythresh`, `imopen`,
-`imclose`, `imerode`, `imdilate`, `bwlabel`, `regionprops`, `imwarp`,
-`imrotate`, `histeq`, `strel`, `affine2d`) — confirmed directly:
-`imbinarize` errors with `"imbinarize requires Image Processing
-Toolbox."`. Only two base-MATLAB image utilities exist at all
-(`rgb2gray`, `imresize`) — not enough to run this pipeline. **No MATLAB
-numbers are reported below; do not treat `bench.m` as validated until it's
-actually run on a machine with the toolbox installed.**
-
 ## Matty: no image-processing support at all
 
-Ahmed's original ask was a four-way Qu/Python/MATLAB/Matty comparison.
+Ahmed's original ask was a four-way comparison that included Matty.
 Checked Matty (`../matty` (a sibling checkout), the standalone
 sibling MATLAB-interpreter project — its own repo, not the nested
 `Qu/matty/` dir or the retired `matty_suite/run_via_matty_jax.py` JAX
@@ -194,7 +177,6 @@ the algorithmic gap to OpenCV.
 
 ## Out of scope
 
-- No MATLAB numbers (toolbox not installed on this machine — see above).
 - No Matty column (no image-processing builtins exist there at all — see
   above).
 - Not statistically rigorous: 3 single-process trials per language on a

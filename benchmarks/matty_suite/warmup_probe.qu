@@ -1,7 +1,6 @@
 # Is the one-shot timing in bench.qu measuring steady state, or first-call
-# warm-up? MATLAB's fft is 34x faster on its second call, which makes a
-# single cold trial per kernel a comparison of start-up costs rather than of
-# the kernels. Same question asked of Qu, so the answer is not one-sided.
+# warm-up? A single cold trial per kernel can compare start-up costs rather
+# than the kernels.
 
 x = randn(100000, 1)
 tic()

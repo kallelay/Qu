@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Qu","alternateName":"Qu programming language","description":"Qu is an open-source array language for signal processing, numerical computing, measurement science and machine learning, with a Rust engine, the Qu Studio IDE and print-ready figures.","applicationCategory":"DeveloperApplication","applicationSubCategory":"Programming language","operatingSystem":"Windows, macOS, Linux","softwareVersion":"0.4.40","url":"https://qu.kallelay.com/","downloadUrl":"https://qu.kallelay.com/download.html","image":"https://qu.kallelay.com/assets/og-card.png","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Ahmed Yahia Kallel"}},{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Qu","codeRepository":"https://github.com/kallelay/Qu","programmingLanguage":"Rust","runtimePlatform":"Windows, macOS, Linux","license":"https://www.apache.org/licenses/LICENSE-2.0","version":"0.4.40","url":"https://qu.kallelay.com/"},{"@context":"https://schema.org","@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/","potentialAction":{"@type":"SearchAction","target":"https://qu.kallelay.com/?q={search_term_string}","query-input":"required name=search_term_string"}}]</script>
-<!--/qu:head-->
+<!--/qu:head-->
 
 
 
@@ -60,6 +60,7 @@
 </div></header>
 <div id="main" tabindex="-1"></div><!--/qu:top-->
 
+
 
 
 
@@ -87,7 +88,7 @@
           <button type="button" role="tab" id="tab-filter" aria-controls="pane-filter" aria-selected="false" tabindex="-1">filter.qu</button>
           <button type="button" role="tab" id="tab-impedance" aria-controls="pane-impedance" aria-selected="false" tabindex="-1">impedance.qu</button>
         </div>
-        <p class="benchnote">Each program was run by the site build with Qu <!--eng-->0.4.40<!--/eng-->. The output and figure are what it produced.</p>
+        <p class="benchnote">Each program was run by the site build with Qu <!--eng-->0.4.41<!--/eng-->. The output and figure are what it produced.</p>
       </div>
 
       <div class="pane on" id="pane-spectrum" role="tabpanel" aria-labelledby="tab-spectrum">
@@ -503,23 +504,18 @@ worst residual 19.4 % at 115.1 Hz<!--/spec:impedance:out--></pre></div>
 <section class="measured"><div class="wrap">
   <p class="eyebrow">Benchmarks, measured 11 September 2026</p>
   <h2>Measured, including the losses</h2>
-  <p class="sub">Five small kernels timed against MATLAB R2025b and NumPy on one machine,
-  best of three. The number is Qu's time divided by the other's, so below 1 means Qu was faster.</p>
+  <p class="sub">Five small kernels timed against NumPy on one machine,
+  best of three. The number is Qu's time divided by NumPy's, so below 1 means Qu was faster.</p>
   <div class="ratios">
     <div class="ratio">
       <p class="vs">Qu / NumPy, all five</p>
       <p class="val">0.52&times;</p>
-      <p class="note-s">Qu was 48&nbsp;% faster overall and won three of the five.</p>
-    </div>
-    <div class="ratio">
-      <p class="vs">Qu / MATLAB, all five</p>
-      <p class="val loss">1.46&times;</p>
-      <p class="note-s">Qu won only matrix multiplication and was 46&nbsp;% slower overall.</p>
+      <p class="note-s">Qu was 48&nbsp;% faster overall.</p>
     </div>
     <div class="ratio">
       <p class="vs">FFT error, exact spectrum</p>
       <p class="val">9.20e&minus;6</p>
-      <p class="note-s">The largest error on the signal bins: the same in Qu, MATLAB and NumPy.</p>
+      <p class="note-s">The largest error on the signal bins: the same in Qu and NumPy.</p>
     </div>
   </div>
   <p class="morelinks"><a href="benchmarks.html">How it was measured, and every number &rarr;</a></p>
@@ -538,7 +534,7 @@ worst residual 19.4 % at 115.1 Hz<!--/spec:impedance:out--></pre></div>
   </table></div>
   <p class="sub tablenote">Measured in September 2026, while these analyses were being ported; not
   re-measured since.</p>
-  <div class="note"><p><strong>Version 0.4.40, young and growing.</strong> The examples in the
+  <div class="note"><p><strong>Version 0.4.41, young and growing.</strong> The examples in the
   <a href="docs.html">documentation</a> are run against Qu as a check, apart from the few marked
   as needing hardware or outside files. If something does not work for you,
   <a href="https://github.com/kallelay/Qu/issues">please tell us</a>.</p></div>
@@ -573,6 +569,7 @@ worst residual 19.4 % at 115.1 Hz<!--/spec:impedance:out--></pre></div>
 
 
 
+
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
 <div class="cols">
 <div class="about"><a class="brand" href="index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
@@ -581,7 +578,7 @@ worst residual 19.4 % at 115.1 Hz<!--/spec:impedance:out--></pre></div>
 <div><h2>Explore</h2><ul><li><a href="demos.html">Demos</a></li><li><a href="showcase.html">Hall of Fame</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="editors.html">Editors</a></li><li><a href="agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="download.html">Download</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.40 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="assets/site.js"></script><!--/qu:foot-->
 </body>

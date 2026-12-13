@@ -72,9 +72,7 @@ benchmark, since a lot changed in the interpreter this session:
 Qu ahead of numpy on every kernel, by a wider margin than the session's
 earlier snapshots (`matty_suite/README.md`'s own cached numbers) — expected,
 given the accumulated parallelization/rustfft/soft-compile work landed
-since those were taken. Not re-verified against MATLAB this pass (would
-need the `R2025b` install specifically, per that README's own note about
-`R2026a`'s expired trial license) — numpy-only confirmation.
+since those were taken. Numpy-only confirmation.
 
 ## Tests
 

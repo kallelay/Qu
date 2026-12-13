@@ -2,8 +2,8 @@
 
 Same biquad, same coefficients, same input, same order as bench.qu beside
 this file. See bench.qu's header for why this scenario exists: the fair
-suite's loop kernel is 100,000 trivial additions and contributes 1.6% of the
-Qu-vs-MATLAB gap, which makes interpreter overhead look irrelevant. A
+suite's loop kernel is 100,000 trivial additions and contributes very little of the
+suite's total, which makes interpreter overhead look irrelevant. A
 sequential filter cannot be vectorized away, so it measures per-iteration
 dispatch, which is what the M4 JIT decision turns on.
 
@@ -19,7 +19,7 @@ N = 1000000
 b0, b1, b2 = 0.0675, 0.1349, 0.0675
 a1, a2 = -1.1430, 0.4128
 
-# Input built outside the clock, no RNG, identical to the other two ports.
+# Input built outside the clock, no RNG, identical to the other port.
 x = [0.0] * N
 for i in range(N):
     x[i] = math.sin(i * 0.0001) + 0.5 * math.sin(i * 0.0013)
