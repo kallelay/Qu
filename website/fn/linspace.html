@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>linspace — Qu function reference</title>
+<meta name="description" content="linspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers): the inclusive endpoints; n (optional number, integer count).">
+<link rel="canonical" href="https://qu.kallelay.com/fn/linspace.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="linspace — Qu function reference">
+<meta property="og:description" content="linspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers): the inclusive endpoints; n (optional number, integer count).">
+<meta property="og:url" content="https://qu.kallelay.com/fn/linspace.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="linspace — Qu function reference">
+<meta name="twitter:description" content="linspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers): the inclusive endpoints; n (optional number, integer count).">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"linspace","item":"https://qu.kallelay.com/fn/linspace.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"linspace","description":"linspace([a=0], [b=1], [n=50]) in the Qu programming language. a, b (optional numbers): the inclusive endpoints; n (optional number, integer count).","url":"https://qu.kallelay.com/fn/linspace.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html" aria-current="page">Reference</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<div class="doclayout">
+
+<main class="docmain">
+<h1>linspace</h1>
+<nav class="onthispage"></nav>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/signal-processing.html">Signal processing</a></p>
+<pre class="fnsig">result = <code>linspace([a=0], [b=1], [n=50])</code></pre>
+<p class="fnnote">Input: a, b, n &middot; Output: result</p>
+<h2>What it is</h2>
+<p><code>a</code>, <code>b</code> (optional numbers): the inclusive endpoints; <code>n</code> (optional number, integer count).</p>
+<h2>Overloads</h2>
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
+<div class="tablewrap"><table class="iotable">
+<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
+<tr><td class="iocode"><code>result = linspace([a=0], [b=1], [n=50])</code></td><td><div class="ioitem"><code>a</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iodesc"><code>a</code>, <code>b</code> (optional numbers): the inclusive endpoints.</span></div>
+<div class="ioitem"><code>b</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">as for <code>a</code> above</span></div>
+<div class="ioitem"><code>n</code> <span class="iotype">number, optional (default <code>50</code>)</span><span class="iodesc"><code>n</code> (optional number, integer count).</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">vector</span></div>
+</td><td>Returns a length-<code>n</code> real vector, <code>n</code> linearly spaced points from <code>a</code> to <code>b</code> inclusive — the standard companion for building a time or frequency axis to plot alongside a generated/transformed signal.</td></tr>
+</table></div>
+<h3>Examples</h3>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">50</span>)
+<span class="f">plot</span>(t, <span class="f">sin</span>(t), <span class="a">label</span> = <span class="s">"sin(x)"</span>)
+legend top left
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 5 (50 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="560" height="560" fill="#ffffff"/>
+<line x1="71.55" y1="508.93" x2="526.00" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="508.93" x2="71.55" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="512.45" font-size="10.08" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="71.55" y1="455.47" x2="526.00" y2="455.47" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="455.47" x2="71.55" y2="455.47" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="459.00" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.1</text>
+<line x1="71.55" y1="402.02" x2="526.00" y2="402.02" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="402.02" x2="71.55" y2="402.02" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="405.55" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="71.55" y1="348.57" x2="526.00" y2="348.57" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="348.57" x2="71.55" y2="348.57" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="352.10" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.3</text>
+<line x1="71.55" y1="295.12" x2="526.00" y2="295.12" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="295.12" x2="71.55" y2="295.12" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="298.65" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="71.55" y1="241.67" x2="526.00" y2="241.67" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="241.67" x2="71.55" y2="241.67" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="245.20" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="71.55" y1="188.22" x2="526.00" y2="188.22" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="188.22" x2="71.55" y2="188.22" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="191.75" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="71.55" y1="134.77" x2="526.00" y2="134.77" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="134.77" x2="71.55" y2="134.77" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="138.30" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.7</text>
+<line x1="71.55" y1="81.32" x2="526.00" y2="81.32" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="68.75" y1="81.32" x2="71.55" y2="81.32" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="84.85" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="71.55" y1="36.67" x2="71.55" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="71.55" y1="508.93" x2="71.55" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="71.55" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="114.83" y1="36.67" x2="114.83" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="114.83" y1="508.93" x2="114.83" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="114.83" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="158.11" y1="36.67" x2="158.11" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="158.11" y1="508.93" x2="158.11" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="158.11" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="201.39" y1="36.67" x2="201.39" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="201.39" y1="508.93" x2="201.39" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="201.39" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="244.67" y1="36.67" x2="244.67" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="244.67" y1="508.93" x2="244.67" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="244.67" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="287.95" y1="36.67" x2="287.95" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="287.95" y1="508.93" x2="287.95" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="287.95" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="331.24" y1="36.67" x2="331.24" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="331.24" y1="508.93" x2="331.24" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="331.24" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="374.52" y1="36.67" x2="374.52" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="374.52" y1="508.93" x2="374.52" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="374.52" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="417.80" y1="36.67" x2="417.80" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="417.80" y1="508.93" x2="417.80" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="417.80" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="461.08" y1="36.67" x2="461.08" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="461.08" y1="508.93" x2="461.08" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="461.08" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="504.36" y1="36.67" x2="504.36" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
+<line x1="504.36" y1="508.93" x2="504.36" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="504.36" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="71.55" y1="508.93" x2="526.00" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<line x1="71.55" y1="36.67" x2="71.55" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<line x1="71.55" y1="36.67" x2="526.00" y2="36.67" stroke="#333333" stroke-width="0.509090909090909"/>
+<line x1="526.00" y1="36.67" x2="526.00" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<clipPath id="qu-clip-7155-3667-45445-47226"><rect x="71.55" y="36.67" width="454.45" height="472.26"/></clipPath><g clip-path="url(#qu-clip-7155-3667-45445-47226)">
+<polyline points="71.55,508.93 80.38,498.02 89.22,487.11 98.05,476.22 106.88,465.34 115.71,454.48 124.55,443.64 133.38,432.83 142.21,422.05 151.05,411.30 159.88,400.60 168.71,389.94 177.54,379.33 186.38,368.78 195.21,358.28 204.04,347.84 212.88,337.48 221.71,327.18 230.54,316.96 239.37,306.82 248.21,296.77 257.04,286.80 265.87,276.93 274.71,267.15 283.54,257.47 292.37,247.90 301.20,238.43 310.04,229.08 318.87,219.85 327.70,210.73 336.54,201.74 345.37,192.88 354.20,184.15 363.03,175.55 371.87,167.10 380.70,158.78 389.53,150.61 398.37,142.60 407.20,134.73 416.03,127.02 424.86,119.47 433.70,112.08 442.53,104.85 451.36,97.80 460.20,90.91 469.03,84.20 477.86,77.67 486.69,71.31 495.53,65.14 504.36,59.16" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+<rect x="79.55" y="44.67" width="58.07" height="26.14" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="85.06" y1="57.74" x2="100.81" y2="57.74" stroke="#5B7CFA" stroke-width="2.2"/>
+<text x="105.54" y="61.24" font-size="10.08" text-anchor="start" fill="#222">sin(x)</text>
+</svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">50</span>)
+<span class="f">plot</span>(t, <span class="f">sin</span>(t))
+grid off
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 6 (50 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="560" height="560" fill="#ffffff"/>
+<line x1="68.75" y1="508.93" x2="71.55" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="512.45" font-size="10.08" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="68.75" y1="455.47" x2="71.55" y2="455.47" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="459.00" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.1</text>
+<line x1="68.75" y1="402.02" x2="71.55" y2="402.02" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="405.55" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="68.75" y1="348.57" x2="71.55" y2="348.57" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="352.10" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.3</text>
+<line x1="68.75" y1="295.12" x2="71.55" y2="295.12" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="298.65" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="68.75" y1="241.67" x2="71.55" y2="241.67" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="245.20" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="68.75" y1="188.22" x2="71.55" y2="188.22" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="191.75" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="68.75" y1="134.77" x2="71.55" y2="134.77" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="138.30" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.7</text>
+<line x1="68.75" y1="81.32" x2="71.55" y2="81.32" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="64.55" y="84.85" font-size="10.08" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="71.55" y1="508.93" x2="71.55" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="71.55" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="114.83" y1="508.93" x2="114.83" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="114.83" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.1</text>
+<line x1="158.11" y1="508.93" x2="158.11" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="158.11" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.2</text>
+<line x1="201.39" y1="508.93" x2="201.39" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="201.39" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.3</text>
+<line x1="244.67" y1="508.93" x2="244.67" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="244.67" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.4</text>
+<line x1="287.95" y1="508.93" x2="287.95" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="287.95" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="331.24" y1="508.93" x2="331.24" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="331.24" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.6</text>
+<line x1="374.52" y1="508.93" x2="374.52" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="374.52" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.7</text>
+<line x1="417.80" y1="508.93" x2="417.80" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="417.80" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.8</text>
+<line x1="461.08" y1="508.93" x2="461.08" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="461.08" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">0.9</text>
+<line x1="504.36" y1="508.93" x2="504.36" y2="511.73" stroke="#333333" stroke-width="0.509090909090909"/>
+<text x="504.36" y="521.52" font-size="10.08" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="71.55" y1="508.93" x2="526.00" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<line x1="71.55" y1="36.67" x2="71.55" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<line x1="71.55" y1="36.67" x2="526.00" y2="36.67" stroke="#333333" stroke-width="0.509090909090909"/>
+<line x1="526.00" y1="36.67" x2="526.00" y2="508.93" stroke="#333333" stroke-width="0.509090909090909"/>
+<clipPath id="qu-clip-7155-3667-45445-47226"><rect x="71.55" y="36.67" width="454.45" height="472.26"/></clipPath><g clip-path="url(#qu-clip-7155-3667-45445-47226)">
+<polyline points="71.55,508.93 80.38,498.02 89.22,487.11 98.05,476.22 106.88,465.34 115.71,454.48 124.55,443.64 133.38,432.83 142.21,422.05 151.05,411.30 159.88,400.60 168.71,389.94 177.54,379.33 186.38,368.78 195.21,358.28 204.04,347.84 212.88,337.48 221.71,327.18 230.54,316.96 239.37,306.82 248.21,296.77 257.04,286.80 265.87,276.93 274.71,267.15 283.54,257.47 292.37,247.90 301.20,238.43 310.04,229.08 318.87,219.85 327.70,210.73 336.54,201.74 345.37,192.88 354.20,184.15 363.03,175.55 371.87,167.10 380.70,158.78 389.53,150.61 398.37,142.60 407.20,134.73 416.03,127.02 424.86,119.47 433.70,112.08 442.53,104.85 451.36,97.80 460.20,90.91 469.03,84.20 477.86,77.67 486.69,71.31 495.53,65.14 504.36,59.16" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+</svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
+<div class="example hasout"><pre class="hl"><code>xl = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">10</span>, <span class="n">60</span>)
+yl = <span class="n">3</span> * xl + <span class="n">1</span>
+r = <span class="f">learning_curve</span>(knn_model, xl, yl, <span class="n">1</span>, <span class="a">seed</span> = <span class="n">11</span>)
+<span class="f">print</span>(<span class="s">"rows:       {r.sizes}"</span>)
+<span class="f">print</span>(<span class="s">"train R2:   {round(r.train_mean, 4)}"</span>)
+<span class="f">print</span>(<span class="s">"validation: {round(r.val_mean, 4)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>rows:       [10, 19, 29, 38, 48]
+train R2:   [1, 1, 1, 1, 1]
+validation: [0.9394, 0.9832, 0.9917, 0.9936, 0.9949]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example"><pre class="hl"><code>x = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">12</span>)
+a = <span class="f">randn</span>(<span class="n">3</span>, <span class="n">4</span>, <span class="a">seed</span> = <span class="n">6</span>)
+b = <span class="f">randn</span>(<span class="n">3</span>, <span class="n">4</span>, <span class="a">seed</span> = <span class="n">7</span>)
+v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]
+n = <span class="n">4</span>
+r = <span class="n">3</span>
+c = <span class="n">4</span>
+df = <span class="f">table</span>(<span class="a">price</span> = [<span class="n">10.0</span>, <span class="n">12.5</span>, <span class="n">9.75</span>, <span class="n">14.0</span>], <span class="a">volume</span> = [<span class="n">100</span>, <span class="n">80</span>, <span class="n">140</span>, <span class="n">60</span>])
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
+</main>
+</div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Function pages are generated from the engine's own builtin table and the documentation; the examples were run by the build.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

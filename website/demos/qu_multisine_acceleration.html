@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Multisine acceleration — Qu example program</title>
+<meta name="description" content="A complete Qu program: the same multisine, several ways to compute it, and what &quot;accelerated&quot; actually buys you here. Five ways exist to compute this exact…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_multisine_acceleration.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Multisine acceleration — Qu example program">
+<meta property="og:description" content="A complete Qu program: the same multisine, several ways to compute it, and what &quot;accelerated&quot; actually buys you here. Five ways exist to compute this exact…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_multisine_acceleration.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Multisine acceleration — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: the same multisine, several ways to compute it, and what &quot;accelerated&quot; actually buys you here. Five ways exist to compute this exact…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"Multisine acceleration","item":"https://qu.kallelay.com/demos/qu_multisine_acceleration.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Signal processing</p>
+<h1>Multisine acceleration</h1>
+<p class="lede">the same multisine, several ways to compute it, and what "accelerated" actually buys you here.</p>
+<p class="srcpath">catalog/qu_multisine_acceleration.qu</p>
+<p>Five ways exist to compute this exact workload; this file runs the two that matter for a script you'd actually write (baseline loop vs. full vectorization) and documents all five so the choice is informed, not guessed:</p>
+<p>[1] BASELINE (unaccelerated) — a scalar `for` loop over the 51 tones, each iteration vectorized over the N-length time axis. Run below. Qu has no reasonable scalar-loop-over-N alternative, so this IS the right "unaccelerated" reference, not a strawman. [2] FULL VECTORIZATION (accelerated) — zero explicit loops: reshape into an (N,1) time column and a (1,K) frequency row, outer-product them into an (N,K) phase matrix via broadcast multiply, `sin()` it, then collapse to (N,1) with one matmul against the amplitude vector. Run below, ~1.6-1.9x faster than [1] on a 16-core desktop. [3] `parallel for` (accelerated, usually) — disjoint per-tone writes into a shared (N,K) matrix, summed after the loop closes. NOT run here: at this problem's size the one large shared output matrix hits a real copy-on-write perf trap (see benchmarks/ multisine_acceleration/README.md's "parallel for and reductions" section) and comes out ~30x SLOWER than [1] — a genuine, measured result, not a demo simplification. `parallel for` is NOT slow in general (the same directory's parallel_isolation.qu shows a clean ~4.7x speedup on a workload with no large shared buffer); it is slow specifically for a multisine synthesized this way. [4] pool + queue + workers (accelerated) — split the 51 tones into 8 chunks, each a queued job on a worker pool, partial sums combined after `run jobs on pool(...)` returns. NOT run here for brevity; tied for fastest of all five methods in the referenced benchmark, because no method-3-style shared mutable buffer is ever touched. [5] `gpu_matmul` (accelerated, sometimes) — method [2]'s own basis matrix collapsed on the GPU instead of the CPU. NOT run here: it needs a `qu.exe` built with `--features gpu`, off by default. Also the one genuine surprise: ~3x SLOWER than [1] on this workload, because a "skinny" (N,51)x(51,1) multiply is dominated by upload/dispatch/readback overhead, not by the raw FLOP count GPUs are good at — see the benchmark README's "GPU" section.</p>
+<p>`benchmarks/multisine_acceleration/bench.qu` runs and cross-checks all five in one process, plus a full write-up of what changed the timing results (`benchmarks/multisine_acceleration/README.md`).</p>
+<p>Where does `backend auto` (line below) fit into this? It's a different axis entirely: not "which of the 5 algorithms did YOU write", but "for each individual operation (matmul, FFT, elementwise) the RUNTIME already does, which physical backend runs it" — CPU vs. GPU vs. a specific vendor library, decided per call by measured speed on representative workloads (see spec §20), not a fixed compile-time choice. Methods [1] and [2] below both run under `backend auto`; it does not turn one into the other; it only affects how the arithmetic THEY already specify gets dispatched underneath.</p>
+<p>The workload: x(t) = sum_{k=1..51} A_k * sin(2*pi*f_k*t + phi_k), Fs = 5000 Hz, duration = 300 s (N = 1,500,000 samples). 51 tones log-spaced from 5 Hz to 2000 Hz (comfortably under Nyquist), unit-ish RMS amplitude, phases drawn from a fixed seed so the signal is reproducible run to run.</p>
+<p>Construct exercised (spec section -&gt; use): §12  logspace, ranges, reshape §21  seed()/rand() for reproducible phases §16  for loop, vectorized per-tone (method [1]) §14  broadcasting, outer products via matmul (method [2]) §24  rms, crest factor via max/abs</p>
+<h2>How it works</h2>
+<section class="step">
+<h3>Setup</h3>
+<pre class="hl"><code><span class="f">seed</span>(<span class="n">2026</span>)
+
+Fs = <span class="n">5000</span>                      <span class="c"># sample rate (Hz)</span>
+duration = <span class="n">300</span>                 <span class="c"># record length (s)</span>
+N = <span class="f">round</span>(Fs * duration)       <span class="c"># 1,500,000 samples</span>
+K = <span class="n">51</span>                         <span class="c"># number of tones</span>
+
+dt = <span class="n">1</span> / Fs
+t = <span class="f">linspace</span>(<span class="n">0</span>, (N - <span class="n">1</span>) * dt, N)   <span class="c"># N-length time vector -- plain `to`/`step`</span>
+                                    <span class="c"># ranges cap out at 1,000,000 elements</span>
+                                    <span class="c"># (qu-core::DEFAULT_ELEMENT_LIMIT), so</span>
+                                    <span class="c"># `linspace`, which has no such cap, is</span>
+                                    <span class="c"># used here to reach N = 1,500,000</span>
+
+f   = <span class="f">logspace</span>(<span class="f">log10</span>(<span class="n">5</span>), <span class="f">log10</span>(<span class="n">2000</span>), K)   <span class="c"># 51 tones, 5 Hz .. 2000 Hz</span>
+A   = <span class="f">ones</span>(K) / <span class="f">sqrt</span>(K)                    <span class="c"># unit-ish RMS amplitude budget</span>
+phi = <span class="f">rand</span>(K) * <span class="n">2</span> * pi                     <span class="c"># reproducible random phases</span>
+
+<span class="f">print</span>(<span class="s">"N = {N} samples, K = {K} tones, Fs = {Fs} Hz, duration = {duration} s"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>[1] Baseline (unaccelerated) -- loop over tones, vectorized per tone over N</h3>
+<p>`mem_usage()` reports this process's RESIDENT set (pages actually mapped in), not what was merely requested -- `zeros(N)` alone barely moves it (the OS backs a fresh zero-filled allocation with a shared zero page until something writes to it), so the delta below is taken AFTER x is filled with real values, when the pages are genuinely touched and the number means something.</p>
+<pre class="hl"><code>mem0 = <span class="f">mem_usage</span>()
+<span class="f">tic</span>()
+x = <span class="f">zeros</span>(N)
+<span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> K - <span class="n">1</span>
+    x = x + A[k] * <span class="f">sin</span>(<span class="n">2</span> * pi * f[k] * t + phi[k])
+<span class="k">end</span> <span class="k">for</span>
+t_baseline = <span class="f">toc</span>()
+mem1 = <span class="f">mem_usage</span>()
+
+<span class="f">print</span>(<span class="s">"[1] baseline loop      : {t_baseline:.4f} s"</span>)
+<span class="f">print</span>(<span class="s">"rms(x)   = {rms(x):.6f}"</span>)
+<span class="f">print</span>(<span class="s">"crest(x) = {max(abs(x)) / rms(x):.4f}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>[2] Full vectorization (accelerated) -- one broadcast/matmul expression</h3>
+<pre class="hl"><code><span class="f">tic</span>()
+T_col   = <span class="f">reshape</span>(t, N, <span class="n">1</span>)
+F_row   = <span class="f">reshape</span>(f, <span class="n">1</span>, K)
+Phi_row = <span class="f">reshape</span>(phi, <span class="n">1</span>, K)
+A_col   = <span class="f">reshape</span>(A, K, <span class="n">1</span>)
+
+Phase = <span class="n">2</span> * pi * (T_col * F_row)    <span class="c"># (N,1) x (1,K) -&gt; (N,K) outer product</span>
+Basis = <span class="f">sin</span>(Phase + Phi_row)        <span class="c"># (N,K), phi broadcast across all N rows</span>
+x2    = (Basis * A_col)[:, <span class="n">0</span>]       <span class="c"># (N,K) x (K,1) -&gt; (N,1), flattened to N</span>
+t_vectorized = <span class="f">toc</span>()
+mem2 = <span class="f">mem_usage</span>()
+
+<span class="f">print</span>(<span class="s">"[2] full vectorization : {t_vectorized:.4f} s  ({t_baseline / t_vectorized:.2f}x vs [1])"</span>)
+<span class="f">print</span>(<span class="s">"max|x - x2| = {max(abs(x - x2)):.3e}  (both methods, same signal)"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Speed AND memory, side by side -- timing alone hides the tradeoff</h3>
+<p>[1] holds only N-length arrays (x, t, and one tone's worth of scratch per iteration): O(N) memory. [2] builds an explicit (N,K) `Basis` matrix -- N=1,500,000 x K=51 doubles, ~612 MB -- to buy its speedup: O(N*K) memory. Faster is not automatically lighter; here it is the opposite, and only measuring both numbers shows that.</p>
+<pre class="hl"><code>mb1 = (mem1 - mem0) / <span class="n">1e6</span>
+mb2 = (mem2 - mem1) / <span class="n">1e6</span>
+basis_mb = <span class="f">numel</span>(Basis) * <span class="n">8</span> / <span class="n">1e6</span>
+<span class="f">print</span>(<span class="s">""</span>)
+<span class="f">print</span>(<span class="s">"           time (s)   RSS delta (MB)"</span>)
+<span class="f">print</span>(<span class="s">"[1] baseline    {t_baseline:8.4f}   {mb1:8.1f}"</span>)
+<span class="f">print</span>(<span class="s">"[2] vectorized  {t_vectorized:8.4f}   {mb2:8.1f}   ({basis_mb:.0f} MB is Basis alone)"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Plot (first 0.05 s only -- 1.5M points is too dense to eyeball otherwise)</h3>
+<pre class="hl"><code>n_show = <span class="f">round</span>(<span class="n">0.05</span> * Fs)
+<span class="f">plot</span>(t[<span class="n">0</span>:n_show - <span class="n">1</span>], x[<span class="n">0</span>:n_show - <span class="n">1</span>])
+<span class="f">xlabel</span>(<span class="s">"Time (s)"</span>)
+<span class="f">ylabel</span>(<span class="s">"Amplitude"</span>)
+<span class="f">title</span>(<span class="s">"Multisine, K={K} tones (first 0.05 s)"</span>)
+grid on
+box on
+show plot
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>N = 1500000 samples, K = 51 tones, Fs = 5000 Hz, duration = 300 s
+[1] baseline loop      : 0.6198 s
+rms(x)   = 0.707099
+crest(x) = 4.6611
+[2] full vectorization : 0.3974 s  (1.56x vs [1])
+max|x - x2| = 3.441e-10  (both methods, same signal)
+
+           time (s)   RSS delta (MB)
+[1] baseline    0.62   12.14
+[2] vectorized  0.40   1250.63   (612 MB is Basis alone)</pre></div>
+<figure class="demofig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="473.29" x2="866.00" y2="473.29" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="473.29" x2="104.06" y2="473.29" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="478.96" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1.5</text>
+<line x1="104.06" y1="399.35" x2="866.00" y2="399.35" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="399.35" x2="104.06" y2="399.35" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="405.02" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1.0</text>
+<line x1="104.06" y1="325.42" x2="866.00" y2="325.42" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="325.42" x2="104.06" y2="325.42" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="331.09" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.5</text>
+<line x1="104.06" y1="251.49" x2="866.00" y2="251.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="251.49" x2="104.06" y2="251.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="257.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="177.56" x2="866.00" y2="177.56" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="177.56" x2="104.06" y2="177.56" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="183.23" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.5</text>
+<line x1="104.06" y1="103.62" x2="866.00" y2="103.62" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="103.62" x2="104.06" y2="103.62" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="109.29" font-size="16.2" text-anchor="end" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="176.92" y1="48.00" x2="176.92" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="176.92" y1="528.84" x2="176.92" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="176.92" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.5</text>
+<line x1="249.78" y1="48.00" x2="249.78" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="249.78" y1="528.84" x2="249.78" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="249.78" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.0</text>
+<line x1="322.63" y1="48.00" x2="322.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="322.63" y1="528.84" x2="322.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="322.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.5</text>
+<line x1="395.49" y1="48.00" x2="395.49" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="395.49" y1="528.84" x2="395.49" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="395.49" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2.0</text>
+<line x1="468.35" y1="48.00" x2="468.35" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="468.35" y1="528.84" x2="468.35" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="468.35" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2.5</text>
+<line x1="541.20" y1="48.00" x2="541.20" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="541.20" y1="528.84" x2="541.20" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="541.20" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">3.0</text>
+<line x1="614.06" y1="48.00" x2="614.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="614.06" y1="528.84" x2="614.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="614.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">3.5</text>
+<line x1="686.92" y1="48.00" x2="686.92" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="686.92" y1="528.84" x2="686.92" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="686.92" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">4.0</text>
+<line x1="759.77" y1="48.00" x2="759.77" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="759.77" y1="528.84" x2="759.77" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="759.77" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">4.5</text>
+<line x1="832.63" y1="48.00" x2="832.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="832.63" y1="528.84" x2="832.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="832.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">5.0</text>
+<text x="866.00" y="567.72" font-size="16.2" text-anchor="end" fill="#4d4d4d" aria-label="×10−²"><tspan font-size="16.20">×10</tspan><tspan dy="-0.350em" font-size="11.66">−2</tspan></text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="104.06,313.68 106.98,329.04 109.89,349.07 112.81,396.32 115.72,411.47 118.63,294.48 121.55,242.30 124.46,252.33 127.38,328.86 130.29,400.90 133.21,371.90 136.12,381.44 139.03,301.73 141.95,297.14 144.86,324.37 147.78,156.14 150.69,220.94 153.61,290.78 156.52,158.13 159.43,219.29 162.35,319.80 165.26,315.06 168.18,230.33 171.09,168.95 174.01,215.60 176.92,261.28 179.83,329.37 182.75,342.69 185.66,351.12 188.58,372.64 191.49,364.51 194.41,454.39 197.32,436.89 200.23,367.14 203.15,349.22 206.06,310.80 208.98,373.78 211.89,264.77 214.80,159.56 217.72,292.98 220.63,300.16 223.55,360.05 226.46,424.10 229.38,294.99 232.29,255.05 235.20,272.55 238.12,209.13 241.03,119.03 243.95,177.15 246.86,238.47 249.78,119.79 252.69,69.86 255.60,74.17 258.52,124.38 261.43,165.17 264.35,131.35 267.26,228.90 270.18,231.92 273.09,200.90 276.00,281.75 278.92,290.44 281.83,383.97 284.75,348.13 287.66,200.65 290.58,236.95 293.49,203.14 296.40,217.41 299.32,359.12 302.23,375.21 305.15,300.64 308.06,306.17 310.98,388.28 313.89,348.87 316.80,335.61 319.72,338.02 322.63,256.99 325.55,364.45 328.46,444.49 331.38,393.50 334.29,328.40 337.20,266.33 340.12,377.06 343.03,350.47 345.95,249.84 348.86,339.77 351.78,330.12 354.69,314.77 357.60,281.92 360.52,203.92 363.43,266.26 366.35,278.58 369.26,262.80 372.18,358.44 375.09,479.71 378.00,455.57 380.92,390.56 383.83,437.51 386.75,332.63 389.66,283.10 392.58,379.92 395.49,332.27 398.40,350.89 401.32,360.65 404.23,334.54 407.15,364.65 410.06,340.61 412.98,450.50 415.89,487.54 418.80,408.59 421.72,429.08 424.63,329.15 427.55,281.37 430.46,412.28 433.38,506.99 436.29,478.24 439.20,376.58 442.12,363.19 445.03,400.72 447.95,450.51 450.86,357.60 453.78,216.85 456.69,334.36 459.60,320.31 462.52,240.32 465.43,345.58 468.35,334.19 471.26,330.59 474.18,330.77 477.09,311.07 480.00,333.14 482.92,259.10 485.83,299.42 488.75,350.97 491.66,327.07 494.58,421.77 497.49,450.28 500.40,388.96 503.32,348.64 506.23,341.09 509.15,280.43 512.06,223.03 514.98,287.38 517.89,240.03 520.80,236.58 523.72,297.05 526.63,225.24 529.55,277.69 532.46,243.89 535.38,183.05 538.29,348.86 541.20,372.53 544.12,324.36 547.03,352.00 549.95,412.37 552.86,401.09 555.78,194.53 558.69,139.92 561.60,248.48 564.52,304.34 567.43,337.21 570.35,309.01 573.26,242.11 576.18,186.16 579.09,280.77 582.00,340.95 584.92,275.94 587.83,345.73 590.75,277.47 593.66,189.18 596.58,261.26 599.49,201.59 602.40,225.75 605.32,254.74 608.23,205.84 611.15,289.36 614.06,313.94 616.98,315.47 619.89,349.50 622.80,379.66 625.72,374.71 628.63,283.81 631.55,294.09 634.46,282.03 637.38,163.93 640.29,115.69 643.20,189.86 646.12,266.10 649.03,146.02 651.95,167.57 654.86,304.69 657.77,236.65 660.69,268.45 663.60,250.93 666.52,194.70 669.43,322.97 672.35,306.37 675.26,263.06 678.17,302.27 681.09,350.72 684.00,444.38 686.92,433.06 689.83,361.62 692.75,283.45 695.66,269.29 698.57,281.95 701.49,214.19 704.40,214.49 707.32,200.61 710.23,207.84 713.15,283.32 716.06,345.51 718.97,393.95 721.89,209.76 724.80,128.38 727.72,245.29 730.63,151.89 733.55,208.35 736.46,354.51 739.37,290.83 742.29,225.13 745.20,160.92 748.12,175.60 751.03,231.98 753.95,238.83 756.86,246.37 759.77,271.54 762.69,348.55 765.60,311.10 768.52,255.92 771.43,274.08 774.35,277.99 777.26,345.33 780.17,289.55 783.09,220.24 786.00,237.87 788.92,208.98 791.83,264.94 794.75,170.98 797.66,99.29 800.57,260.85 803.49,217.73 806.40,184.37 809.32,284.03 812.23,265.99 815.15,259.40 818.06,341.34 820.97,414.38 823.89,333.39 826.80,275.30 829.72,333.85" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Multisine, K=51 tones (first 0.05 s)</text>
+<text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">Time (s)</text>
+<text x="51.86" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 51.86 288.42)">Amplitude</text>
+</svg>
+<figcaption>Drawn by running the program above.</figcaption></figure>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_multisine_acceleration.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_multisine_acceleration.qu — the same multisine, several ways to</span>
+<span class="c"># compute it, and what "accelerated" actually buys you here.</span>
+<span class="c">#</span>
+<span class="c"># Five ways exist to compute this exact workload; this file runs the two</span>
+<span class="c"># that matter for a script you'd actually write (baseline loop vs. full</span>
+<span class="c"># vectorization) and documents all five so the choice is informed, not</span>
+<span class="c"># guessed:</span>
+<span class="c">#</span>
+<span class="c">#   [1] BASELINE (unaccelerated) — a scalar `for` loop over the 51 tones,</span>
+<span class="c">#       each iteration vectorized over the N-length time axis. Run below.</span>
+<span class="c">#       Qu has no reasonable scalar-loop-over-N alternative, so this IS</span>
+<span class="c">#       the right "unaccelerated" reference, not a strawman.</span>
+<span class="c">#   [2] FULL VECTORIZATION (accelerated) — zero explicit loops: reshape</span>
+<span class="c">#       into an (N,1) time column and a (1,K) frequency row, outer-product</span>
+<span class="c">#       them into an (N,K) phase matrix via broadcast multiply, `sin()`</span>
+<span class="c">#       it, then collapse to (N,1) with one matmul against the amplitude</span>
+<span class="c">#       vector. Run below, ~1.6-1.9x faster than [1] on a 16-core desktop.</span>
+<span class="c">#   [3] `parallel for` (accelerated, usually) — disjoint per-tone writes</span>
+<span class="c">#       into a shared (N,K) matrix, summed after the loop closes. NOT run</span>
+<span class="c">#       here: at this problem's size the one large shared output matrix</span>
+<span class="c">#       hits a real copy-on-write perf trap (see benchmarks/</span>
+<span class="c">#       multisine_acceleration/README.md's "parallel for and reductions"</span>
+<span class="c">#       section) and comes out ~30x SLOWER than [1] — a genuine, measured</span>
+<span class="c">#       result, not a demo simplification. `parallel for` is NOT slow in</span>
+<span class="c">#       general (the same directory's parallel_isolation.qu shows a clean</span>
+<span class="c">#       ~4.7x speedup on a workload with no large shared buffer); it is</span>
+<span class="c">#       slow specifically for a multisine synthesized this way.</span>
+<span class="c">#   [4] pool + queue + workers (accelerated) — split the 51 tones into 8</span>
+<span class="c">#       chunks, each a queued job on a worker pool, partial sums combined</span>
+<span class="c">#       after `run jobs on pool(...)` returns. NOT run here for brevity;</span>
+<span class="c">#       tied for fastest of all five methods in the referenced benchmark,</span>
+<span class="c">#       because no method-3-style shared mutable buffer is ever touched.</span>
+<span class="c">#   [5] `gpu_matmul` (accelerated, sometimes) — method [2]'s own basis</span>
+<span class="c">#       matrix collapsed on the GPU instead of the CPU. NOT run here: it</span>
+<span class="c">#       needs a `qu.exe` built with `--features gpu`, off by default. Also</span>
+<span class="c">#       the one genuine surprise: ~3x SLOWER than [1] on this workload,</span>
+<span class="c">#       because a "skinny" (N,51)x(51,1) multiply is dominated by</span>
+<span class="c">#       upload/dispatch/readback overhead, not by the raw FLOP count GPUs</span>
+<span class="c">#       are good at — see the benchmark README's "GPU" section.</span>
+<span class="c">#</span>
+<span class="c"># `benchmarks/multisine_acceleration/bench.qu` runs and cross-checks all</span>
+<span class="c"># five in one process, plus a full write-up of what changed the timing</span>
+<span class="c"># results (`benchmarks/multisine_acceleration/README.md`).</span>
+<span class="c">#</span>
+<span class="c"># Where does `backend auto` (line below) fit into this? It's a different</span>
+<span class="c"># axis entirely: not "which of the 5 algorithms did YOU write", but "for</span>
+<span class="c"># each individual operation (matmul, FFT, elementwise) the RUNTIME already</span>
+<span class="c"># does, which physical backend runs it" — CPU vs. GPU vs. a specific</span>
+<span class="c"># vendor library, decided per call by measured speed on representative</span>
+<span class="c"># workloads (see spec §20), not a fixed compile-time choice. Methods [1]</span>
+<span class="c"># and [2] below both run under `backend auto`; it does not turn one into</span>
+<span class="c"># the other; it only affects how the arithmetic THEY already specify gets</span>
+<span class="c"># dispatched underneath.</span>
+<span class="c">#</span>
+<span class="c"># The workload: x(t) = sum_{k=1..51} A_k * sin(2*pi*f_k*t + phi_k),</span>
+<span class="c"># Fs = 5000 Hz, duration = 300 s (N = 1,500,000 samples). 51 tones</span>
+<span class="c"># log-spaced from 5 Hz to 2000 Hz (comfortably under Nyquist), unit-ish</span>
+<span class="c"># RMS amplitude, phases drawn from a fixed seed so the signal is</span>
+<span class="c"># reproducible run to run.</span>
+<span class="c">#</span>
+<span class="c"># Construct exercised (spec section -&gt; use):</span>
+<span class="c">#   §12  logspace, ranges, reshape</span>
+<span class="c">#   §21  seed()/rand() for reproducible phases</span>
+<span class="c">#   §16  for loop, vectorized per-tone (method [1])</span>
+<span class="c">#   §14  broadcasting, outer products via matmul (method [2])</span>
+<span class="c">#   §24  rms, crest factor via max/abs</span>
+
+<span class="k">backend</span> auto
+
+<span class="c">#%% Setup</span>
+<span class="f">seed</span>(<span class="n">2026</span>)
+
+Fs = <span class="n">5000</span>                      <span class="c"># sample rate (Hz)</span>
+duration = <span class="n">300</span>                 <span class="c"># record length (s)</span>
+N = <span class="f">round</span>(Fs * duration)       <span class="c"># 1,500,000 samples</span>
+K = <span class="n">51</span>                         <span class="c"># number of tones</span>
+
+dt = <span class="n">1</span> / Fs
+t = <span class="f">linspace</span>(<span class="n">0</span>, (N - <span class="n">1</span>) * dt, N)   <span class="c"># N-length time vector -- plain `to`/`step`</span>
+                                    <span class="c"># ranges cap out at 1,000,000 elements</span>
+                                    <span class="c"># (qu-core::DEFAULT_ELEMENT_LIMIT), so</span>
+                                    <span class="c"># `linspace`, which has no such cap, is</span>
+                                    <span class="c"># used here to reach N = 1,500,000</span>
+
+f   = <span class="f">logspace</span>(<span class="f">log10</span>(<span class="n">5</span>), <span class="f">log10</span>(<span class="n">2000</span>), K)   <span class="c"># 51 tones, 5 Hz .. 2000 Hz</span>
+A   = <span class="f">ones</span>(K) / <span class="f">sqrt</span>(K)                    <span class="c"># unit-ish RMS amplitude budget</span>
+phi = <span class="f">rand</span>(K) * <span class="n">2</span> * pi                     <span class="c"># reproducible random phases</span>
+
+<span class="f">print</span>(<span class="s">"N = {N} samples, K = {K} tones, Fs = {Fs} Hz, duration = {duration} s"</span>)
+
+<span class="c">#%% [1] Baseline (unaccelerated) -- loop over tones, vectorized per tone over N</span>
+<span class="c">#</span>
+<span class="c"># `mem_usage()` reports this process's RESIDENT set (pages actually</span>
+<span class="c"># mapped in), not what was merely requested -- `zeros(N)` alone barely</span>
+<span class="c"># moves it (the OS backs a fresh zero-filled allocation with a shared</span>
+<span class="c"># zero page until something writes to it), so the delta below is taken</span>
+<span class="c"># AFTER x is filled with real values, when the pages are genuinely</span>
+<span class="c"># touched and the number means something.</span>
+mem0 = <span class="f">mem_usage</span>()
+<span class="f">tic</span>()
+x = <span class="f">zeros</span>(N)
+<span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> K - <span class="n">1</span>
+    x = x + A[k] * <span class="f">sin</span>(<span class="n">2</span> * pi * f[k] * t + phi[k])
+<span class="k">end</span> <span class="k">for</span>
+t_baseline = <span class="f">toc</span>()
+mem1 = <span class="f">mem_usage</span>()
+
+<span class="f">print</span>(<span class="s">"[1] baseline loop      : {t_baseline:.4f} s"</span>)
+<span class="f">print</span>(<span class="s">"rms(x)   = {rms(x):.6f}"</span>)
+<span class="f">print</span>(<span class="s">"crest(x) = {max(abs(x)) / rms(x):.4f}"</span>)
+
+<span class="c">#%% [2] Full vectorization (accelerated) -- one broadcast/matmul expression</span>
+<span class="f">tic</span>()
+T_col   = <span class="f">reshape</span>(t, N, <span class="n">1</span>)
+F_row   = <span class="f">reshape</span>(f, <span class="n">1</span>, K)
+Phi_row = <span class="f">reshape</span>(phi, <span class="n">1</span>, K)
+A_col   = <span class="f">reshape</span>(A, K, <span class="n">1</span>)
+
+Phase = <span class="n">2</span> * pi * (T_col * F_row)    <span class="c"># (N,1) x (1,K) -&gt; (N,K) outer product</span>
+Basis = <span class="f">sin</span>(Phase + Phi_row)        <span class="c"># (N,K), phi broadcast across all N rows</span>
+x2    = (Basis * A_col)[:, <span class="n">0</span>]       <span class="c"># (N,K) x (K,1) -&gt; (N,1), flattened to N</span>
+t_vectorized = <span class="f">toc</span>()
+mem2 = <span class="f">mem_usage</span>()
+
+<span class="f">print</span>(<span class="s">"[2] full vectorization : {t_vectorized:.4f} s  ({t_baseline / t_vectorized:.2f}x vs [1])"</span>)
+<span class="f">print</span>(<span class="s">"max|x - x2| = {max(abs(x - x2)):.3e}  (both methods, same signal)"</span>)
+
+<span class="c">#%% Speed AND memory, side by side -- timing alone hides the tradeoff</span>
+<span class="c">#</span>
+<span class="c"># [1] holds only N-length arrays (x, t, and one tone's worth of scratch</span>
+<span class="c"># per iteration): O(N) memory. [2] builds an explicit (N,K) `Basis`</span>
+<span class="c"># matrix -- N=1,500,000 x K=51 doubles, ~612 MB -- to buy its speedup:</span>
+<span class="c"># O(N*K) memory. Faster is not automatically lighter; here it is the</span>
+<span class="c"># opposite, and only measuring both numbers shows that.</span>
+mb1 = (mem1 - mem0) / <span class="n">1e6</span>
+mb2 = (mem2 - mem1) / <span class="n">1e6</span>
+basis_mb = <span class="f">numel</span>(Basis) * <span class="n">8</span> / <span class="n">1e6</span>
+<span class="f">print</span>(<span class="s">""</span>)
+<span class="f">print</span>(<span class="s">"           time (s)   RSS delta (MB)"</span>)
+<span class="f">print</span>(<span class="s">"[1] baseline    {t_baseline:8.4f}   {mb1:8.1f}"</span>)
+<span class="f">print</span>(<span class="s">"[2] vectorized  {t_vectorized:8.4f}   {mb2:8.1f}   ({basis_mb:.0f} MB is Basis alone)"</span>)
+
+<span class="c">#%% Plot (first 0.05 s only -- 1.5M points is too dense to eyeball otherwise)</span>
+n_show = <span class="f">round</span>(<span class="n">0.05</span> * Fs)
+<span class="f">plot</span>(t[<span class="n">0</span>:n_show - <span class="n">1</span>], x[<span class="n">0</span>:n_show - <span class="n">1</span>])
+<span class="f">xlabel</span>(<span class="s">"Time (s)"</span>)
+<span class="f">ylabel</span>(<span class="s">"Amplitude"</span>)
+<span class="f">title</span>(<span class="s">"Multisine, K={K} tones (first 0.05 s)"</span>)
+grid on
+box on
+show plot
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

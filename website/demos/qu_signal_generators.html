@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Waveform generators — Qu example program</title>
+<meta name="description" content="A complete Qu program: the `signals.` namespace sugar for the five periodic-waveform generators (square, impulse, pwm, sawtooth, triangle). Backstory (see…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_signal_generators.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Waveform generators — Qu example program">
+<meta property="og:description" content="A complete Qu program: the `signals.` namespace sugar for the five periodic-waveform generators (square, impulse, pwm, sawtooth, triangle). Backstory (see…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_signal_generators.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Waveform generators — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: the `signals.` namespace sugar for the five periodic-waveform generators (square, impulse, pwm, sawtooth, triangle). Backstory (see…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"Waveform generators","item":"https://qu.kallelay.com/demos/qu_signal_generators.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Signal processing</p>
+<h1>Waveform generators</h1>
+<p class="lede">the `signals.` namespace sugar for the five periodic-waveform generators (square, impulse, pwm, sawtooth, triangle).</p>
+<p class="srcpath">catalog/qu_signal_generators.qu</p>
+<p>Backstory (see docs/qu-language-tour.md's write-up of the 2026-09-01 argument-validation audit): `square` the *waveform generator* and "square" as in "x squared" are both completely reasonable readings of the bare name `square(...)` to a new reader, and that ambiguity is a real footgun in a language where `x^2` and `square(freq, fs, n)` can both plausibly appear on the same page. The fix wasn't renaming anything -- the bare `square`/`impulse`/`pwm`/`sawtooth`/`triangle` builtins are unchanged and still callable directly -- it was adding a closed, parser-level `signals.*` namespace alias (the same mechanism `table.load`/`timer.start` already used) that rewrites `signals.square(...)` straight to the exact same `Call` AST as `square(...)`, byte-identical, zero runtime cost, pure disambiguation. This demo always spells the namespaced form for that reason, even though the bare names would produce identical output.</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>signals.square(freq, fs, n, [duty=])   -- bipolar +-1 pulse train</li>
+<li>signals.impulse(n, [index=], [amplitude=]) -- single spike in a zero vector</li>
+<li>signals.pwm(modulator, carrier_freq, fs, [carrier=]) -- natural-sampling PWM</li>
+<li>signals.sawtooth(freq, fs, n)          -- linear ramp -1 -&gt; +1, instant drop</li>
+<li>signals.triangle(freq, fs, n)          -- continuous -1 -&gt; +1 -&gt; -1 ramp</li>
+<li>plot(t, x, label=, color=) / legend() / subplot-free overlay</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>Shared timebase</h3>
+<pre class="hl"><code>Fs = <span class="n">1000</span>
+N  = <span class="n">200</span>
+t  = (<span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>) / Fs
+</code></pre>
+</section>
+<section class="step">
+<h3>Generate all five, all through the disambiguating signals.* spelling</h3>
+<pre class="hl"><code>sq  = signals.<span class="f">square</span>(<span class="n">10</span>, Fs, N, <span class="a">duty</span>=<span class="n">0.5</span>)
+imp = signals.<span class="f">impulse</span>(N, <span class="a">index</span>=<span class="n">20</span>, <span class="a">amplitude</span>=<span class="n">1.0</span>)
+saw = signals.<span class="f">sawtooth</span>(<span class="n">10</span>, Fs, N)
+tri = signals.<span class="f">triangle</span>(<span class="n">10</span>, Fs, N)
+
+<span class="c"># pwm needs a modulator signal to compare against its triangle carrier --</span>
+<span class="c"># a slow sine, well within [-1, 1], sampled at the same Fs/N.</span>
+modulator = <span class="n">0.6</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t)
+pwm_sig = signals.<span class="f">pwm</span>(modulator, <span class="n">50</span>, Fs)
+
+<span class="f">print</span>(<span class="s">"square  : first 5 samples = {sq[0:4]}"</span>)          <span class="c"># +1 while duty phase &lt; 0.5</span>
+<span class="f">print</span>(<span class="s">"impulse : nonzero at index 20 = {imp[20]}, elsewhere e.g. imp[0] = {imp[0]}"</span>)
+<span class="f">print</span>(<span class="s">"sawtooth: first 5 samples = {saw[0:4]}"</span>)          <span class="c"># linear ramp from -1</span>
+<span class="f">print</span>(<span class="s">"triangle: first 5 samples = {tri[0:4]}"</span>)          <span class="c"># linear ramp from -1, different slope than sawtooth</span>
+<span class="f">print</span>(<span class="s">"pwm     : first 5 samples = {pwm_sig[0:4]}"</span>)     <span class="c"># +-1, natural-sampled against a triangle carrier</span>
+
+<span class="c"># Same instant (sample 55), five different generators -- the values below</span>
+<span class="c"># are read straight off each waveform, not hand-picked to differ.</span>
+i = <span class="n">55</span>
+<span class="f">print</span>(<span class="s">"at sample {i}: square={sq[i]}, impulse={imp[i]}, sawtooth={saw[i]:.3f}, triangle={tri[i]:.3f}, pwm={pwm_sig[i]}"</span>)
+
+<span class="c"># Prove square is genuinely a WAVEFORM, not "x squared": compare against the</span>
+<span class="c"># actual squaring operation on the same time vector to show they are nothing</span>
+<span class="c"># alike -- this is precisely the confusion `signals.square` exists to avoid.</span>
+squared_t = t ^ <span class="n">2</span>
+<span class="f">print</span>(<span class="s">"signals.square(10,{Fs},{N})[0:2] = {sq[0:2]}  vs.  t^2 [0:2] = {squared_t[0:2]:.5f} -- unrelated waveforms"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Overlaid plot with a legend and distinct colors</h3>
+<pre class="hl"><code><span class="f">plot</span>(t, sq,      <span class="a">label</span>=<span class="s">"square (duty=0.5)"</span>, <span class="a">color</span>=<span class="s">"blue"</span>)
+<span class="f">plot</span>(t, imp,     <span class="a">label</span>=<span class="s">"impulse (idx=20)"</span>,  <span class="a">color</span>=<span class="s">"black"</span>)
+<span class="f">plot</span>(t, saw,     <span class="a">label</span>=<span class="s">"sawtooth"</span>,          <span class="a">color</span>=<span class="s">"orange"</span>)
+<span class="f">plot</span>(t, tri,     <span class="a">label</span>=<span class="s">"triangle"</span>,          <span class="a">color</span>=<span class="s">"green"</span>)
+<span class="f">plot</span>(t, pwm_sig, <span class="a">label</span>=<span class="s">"pwm (mod=3Hz sine)"</span>, <span class="a">color</span>=<span class="s">"red"</span>)
+<span class="f">xlabel</span>(<span class="s">"Time (s)"</span>)
+<span class="f">ylabel</span>(<span class="s">"Amplitude"</span>)
+<span class="f">title</span>(<span class="s">"signals.* generators: square / impulse / sawtooth / triangle / pwm"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>square  : first 5 samples = signal(Fs=1000) [1, 1, 1, 1, 1]
+impulse : nonzero at index 20 = 1, elsewhere e.g. imp[0] = 0
+sawtooth: first 5 samples = signal(Fs=1000) [-1, -0.98, -0.96, -0.94, -0.92]
+triangle: first 5 samples = signal(Fs=1000) [-1, -0.96, -0.92, -0.88, -0.84]
+pwm     : first 5 samples = signal(Fs=1000) [1, 1, 1, 1, 1]
+at sample 55: square=-1, impulse=0, sawtooth=0.100, triangle=0.800, pwm=1
+signals.square(10,1000,200)[0:2] = signal(Fs=1000) [1, 1, 1]  vs.  t^2 [0:2] = [0, 1e-6, 4e-6] -- unrelated waveforms</pre></div>
+<figure class="demofig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="508.09" x2="634.05" y2="508.09" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="508.09" x2="104.06" y2="508.09" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="513.76" font-size="16.2" text-anchor="end" fill="#4d4d4d">-1.0</text>
+<line x1="104.06" y1="466.57" x2="634.05" y2="466.57" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="466.57" x2="104.06" y2="466.57" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="472.24" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.8</text>
+<line x1="104.06" y1="425.06" x2="634.05" y2="425.06" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="425.06" x2="104.06" y2="425.06" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="430.73" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.6</text>
+<line x1="104.06" y1="383.55" x2="634.05" y2="383.55" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="383.55" x2="104.06" y2="383.55" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="389.22" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.4</text>
+<line x1="104.06" y1="342.03" x2="634.05" y2="342.03" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="342.03" x2="104.06" y2="342.03" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="347.70" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.2</text>
+<line x1="104.06" y1="300.52" x2="634.05" y2="300.52" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="300.52" x2="104.06" y2="300.52" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="306.19" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="259.00" x2="634.05" y2="259.00" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="259.00" x2="104.06" y2="259.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="264.67" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.2</text>
+<line x1="104.06" y1="217.49" x2="634.05" y2="217.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="217.49" x2="104.06" y2="217.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="223.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.4</text>
+<line x1="104.06" y1="175.98" x2="634.05" y2="175.98" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="175.98" x2="104.06" y2="175.98" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="181.65" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.6</text>
+<line x1="104.06" y1="134.46" x2="634.05" y2="134.46" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="134.46" x2="104.06" y2="134.46" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="140.13" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.8</text>
+<line x1="104.06" y1="92.95" x2="634.05" y2="92.95" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="92.95" x2="104.06" y2="92.95" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="98.62" font-size="16.2" text-anchor="end" fill="#4d4d4d">1.0</text>
+<line x1="104.06" y1="72.19" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="205.52" y1="72.19" x2="205.52" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="205.52" y1="528.84" x2="205.52" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="205.52" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.04</text>
+<line x1="306.98" y1="72.19" x2="306.98" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="306.98" y1="528.84" x2="306.98" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="306.98" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.08</text>
+<line x1="408.44" y1="72.19" x2="408.44" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="408.44" y1="528.84" x2="408.44" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="408.44" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.12</text>
+<line x1="509.89" y1="72.19" x2="509.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="509.89" y1="528.84" x2="509.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="509.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.16</text>
+<line x1="611.35" y1="72.19" x2="611.35" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="611.35" y1="528.84" x2="611.35" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="611.35" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0.20</text>
+<line x1="104.06" y1="528.84" x2="634.05" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="72.19" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="72.19" x2="634.05" y2="72.19" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="634.05" y1="72.19" x2="634.05" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-7219-52999-45665"><rect x="104.06" y="72.19" width="529.99" height="456.65"/></clipPath><g clip-path="url(#qu-clip-10406-7219-52999-45665)">
+<polyline points="104.06,92.95 106.60,92.95 109.14,92.95 111.67,92.95 114.21,92.95 116.74,92.95 119.28,92.95 121.82,92.95 124.35,92.95 126.89,92.95 129.43,92.95 131.96,92.95 134.50,92.95 137.04,92.95 139.57,92.95 142.11,92.95 144.65,92.95 147.18,92.95 149.72,92.95 152.25,92.95 154.79,92.95 157.33,92.95 159.86,92.95 162.40,92.95 164.94,92.95 167.47,92.95 170.01,92.95 172.55,92.95 175.08,92.95 177.62,92.95 180.16,92.95 182.69,92.95 185.23,92.95 187.77,92.95 190.30,92.95 192.84,92.95 195.37,92.95 197.91,92.95 200.45,92.95 202.98,92.95 205.52,92.95 208.06,92.95 210.59,92.95 213.13,92.95 215.67,92.95 218.20,92.95 220.74,92.95 223.28,92.95 225.81,92.95 228.35,92.95 230.88,508.09 233.42,508.09 235.96,508.09 238.49,508.09 241.03,508.09 243.57,508.09 246.10,508.09 248.64,508.09 251.18,508.09 253.71,508.09 256.25,508.09 258.79,508.09 261.32,508.09 263.86,508.09 266.39,508.09 268.93,508.09 271.47,508.09 274.00,508.09 276.54,508.09 279.08,508.09 281.61,508.09 284.15,508.09 286.69,508.09 289.22,508.09 291.76,508.09 294.30,508.09 296.83,508.09 299.37,508.09 301.91,508.09 304.44,508.09 306.98,508.09 309.51,508.09 312.05,508.09 314.59,508.09 317.12,508.09 319.66,508.09 322.20,508.09 324.73,508.09 327.27,508.09 329.81,508.09 332.34,508.09 334.88,508.09 337.42,508.09 339.95,508.09 342.49,508.09 345.02,508.09 347.56,508.09 350.10,508.09 352.63,508.09 355.17,508.09 357.71,92.95 360.24,92.95 362.78,92.95 365.32,92.95 367.85,92.95 370.39,92.95 372.93,92.95 375.46,92.95 378.00,92.95 380.54,92.95 383.07,92.95 385.61,92.95 388.14,92.95 390.68,92.95 393.22,92.95 395.75,92.95 398.29,92.95 400.83,92.95 403.36,92.95 405.90,92.95 408.44,92.95 410.97,92.95 413.51,92.95 416.05,92.95 418.58,92.95 421.12,92.95 423.65,92.95 426.19,92.95 428.73,92.95 431.26,92.95 433.80,92.95 436.34,92.95 438.87,92.95 441.41,92.95 443.95,92.95 446.48,92.95 449.02,92.95 451.56,92.95 454.09,92.95 456.63,92.95 459.16,92.95 461.70,92.95 464.24,92.95 466.77,92.95 469.31,92.95 471.85,92.95 474.38,92.95 476.92,92.95 479.46,92.95 481.99,92.95 484.53,508.09 487.07,508.09 489.60,508.09 492.14,508.09 494.68,508.09 497.21,508.09 499.75,508.09 502.28,508.09 504.82,508.09 507.36,508.09 509.89,508.09 512.43,508.09 514.97,508.09 517.50,508.09 520.04,508.09 522.58,508.09 525.11,508.09 527.65,508.09 530.19,508.09 532.72,508.09 535.26,508.09 537.79,508.09 540.33,508.09 542.87,508.09 545.40,508.09 547.94,508.09 550.48,508.09 553.01,508.09 555.55,508.09 558.09,508.09 560.62,508.09 563.16,508.09 565.70,508.09 568.23,508.09 570.77,508.09 573.30,508.09 575.84,508.09 578.38,508.09 580.91,508.09 583.45,508.09 585.99,508.09 588.52,508.09 591.06,508.09 593.60,508.09 596.13,508.09 598.67,508.09 601.21,508.09 603.74,508.09 606.28,508.09 608.82,508.09" fill="none" stroke="#0000ff" stroke-width="1.5"/>
+<polyline points="104.06,300.52 106.60,300.52 109.14,300.52 111.67,300.52 114.21,300.52 116.74,300.52 119.28,300.52 121.82,300.52 124.35,300.52 126.89,300.52 129.43,300.52 131.96,300.52 134.50,300.52 137.04,300.52 139.57,300.52 142.11,300.52 144.65,300.52 147.18,300.52 149.72,300.52 152.25,300.52 154.79,92.95 157.33,300.52 159.86,300.52 162.40,300.52 164.94,300.52 167.47,300.52 170.01,300.52 172.55,300.52 175.08,300.52 177.62,300.52 180.16,300.52 182.69,300.52 185.23,300.52 187.77,300.52 190.30,300.52 192.84,300.52 195.37,300.52 197.91,300.52 200.45,300.52 202.98,300.52 205.52,300.52 208.06,300.52 210.59,300.52 213.13,300.52 215.67,300.52 218.20,300.52 220.74,300.52 223.28,300.52 225.81,300.52 228.35,300.52 230.88,300.52 233.42,300.52 235.96,300.52 238.49,300.52 241.03,300.52 243.57,300.52 246.10,300.52 248.64,300.52 251.18,300.52 253.71,300.52 256.25,300.52 258.79,300.52 261.32,300.52 263.86,300.52 266.39,300.52 268.93,300.52 271.47,300.52 274.00,300.52 276.54,300.52 279.08,300.52 281.61,300.52 284.15,300.52 286.69,300.52 289.22,300.52 291.76,300.52 294.30,300.52 296.83,300.52 299.37,300.52 301.91,300.52 304.44,300.52 306.98,300.52 309.51,300.52 312.05,300.52 314.59,300.52 317.12,300.52 319.66,300.52 322.20,300.52 324.73,300.52 327.27,300.52 329.81,300.52 332.34,300.52 334.88,300.52 337.42,300.52 339.95,300.52 342.49,300.52 345.02,300.52 347.56,300.52 350.10,300.52 352.63,300.52 355.17,300.52 357.71,300.52 360.24,300.52 362.78,300.52 365.32,300.52 367.85,300.52 370.39,300.52 372.93,300.52 375.46,300.52 378.00,300.52 380.54,300.52 383.07,300.52 385.61,300.52 388.14,300.52 390.68,300.52 393.22,300.52 395.75,300.52 398.29,300.52 400.83,300.52 403.36,300.52 405.90,300.52 408.44,300.52 410.97,300.52 413.51,300.52 416.05,300.52 418.58,300.52 421.12,300.52 423.65,300.52 426.19,300.52 428.73,300.52 431.26,300.52 433.80,300.52 436.34,300.52 438.87,300.52 441.41,300.52 443.95,300.52 446.48,300.52 449.02,300.52 451.56,300.52 454.09,300.52 456.63,300.52 459.16,300.52 461.70,300.52 464.24,300.52 466.77,300.52 469.31,300.52 471.85,300.52 474.38,300.52 476.92,300.52 479.46,300.52 481.99,300.52 484.53,300.52 487.07,300.52 489.60,300.52 492.14,300.52 494.68,300.52 497.21,300.52 499.75,300.52 502.28,300.52 504.82,300.52 507.36,300.52 509.89,300.52 512.43,300.52 514.97,300.52 517.50,300.52 520.04,300.52 522.58,300.52 525.11,300.52 527.65,300.52 530.19,300.52 532.72,300.52 535.26,300.52 537.79,300.52 540.33,300.52 542.87,300.52 545.40,300.52 547.94,300.52 550.48,300.52 553.01,300.52 555.55,300.52 558.09,300.52 560.62,300.52 563.16,300.52 565.70,300.52 568.23,300.52 570.77,300.52 573.30,300.52 575.84,300.52 578.38,300.52 580.91,300.52 583.45,300.52 585.99,300.52 588.52,300.52 591.06,300.52 593.60,300.52 596.13,300.52 598.67,300.52 601.21,300.52 603.74,300.52 606.28,300.52 608.82,300.52" fill="none" stroke="#000000" stroke-width="1.5"/>
+<polyline points="104.06,508.09 106.60,503.94 109.14,499.78 111.67,495.63 114.21,491.48 116.74,487.33 119.28,483.18 121.82,479.03 124.35,474.88 126.89,470.72 129.43,466.57 131.96,462.42 134.50,458.27 137.04,454.12 139.57,449.97 142.11,445.82 144.65,441.66 147.18,437.51 149.72,433.36 152.25,429.21 154.79,425.06 157.33,420.91 159.86,416.76 162.40,412.61 164.94,408.45 167.47,404.30 170.01,400.15 172.55,396.00 175.08,391.85 177.62,387.70 180.16,383.55 182.69,379.39 185.23,375.24 187.77,371.09 190.30,366.94 192.84,362.79 195.37,358.64 197.91,354.49 200.45,350.33 202.98,346.18 205.52,342.03 208.06,337.88 210.59,333.73 213.13,329.58 215.67,325.43 218.20,321.27 220.74,317.12 223.28,312.97 225.81,308.82 228.35,304.67 230.88,300.52 233.42,296.37 235.96,292.22 238.49,288.06 241.03,283.91 243.57,279.76 246.10,275.61 248.64,271.46 251.18,267.31 253.71,263.16 256.25,259.00 258.79,254.85 261.32,250.70 263.86,246.55 266.39,242.40 268.93,238.25 271.47,234.10 274.00,229.94 276.54,225.79 279.08,221.64 281.61,217.49 284.15,213.34 286.69,209.19 289.22,205.04 291.76,200.88 294.30,196.73 296.83,192.58 299.37,188.43 301.91,184.28 304.44,180.13 306.98,175.98 309.51,171.83 312.05,167.67 314.59,163.52 317.12,159.37 319.66,155.22 322.20,151.07 324.73,146.92 327.27,142.77 329.81,138.61 332.34,134.46 334.88,130.31 337.42,126.16 339.95,122.01 342.49,117.86 345.02,113.71 347.56,109.55 350.10,105.40 352.63,101.25 355.17,97.10 357.71,508.09 360.24,503.94 362.78,499.78 365.32,495.63 367.85,491.48 370.39,487.33 372.93,483.18 375.46,479.03 378.00,474.88 380.54,470.72 383.07,466.57 385.61,462.42 388.14,458.27 390.68,454.12 393.22,449.97 395.75,445.82 398.29,441.66 400.83,437.51 403.36,433.36 405.90,429.21 408.44,425.06 410.97,420.91 413.51,416.76 416.05,412.61 418.58,408.45 421.12,404.30 423.65,400.15 426.19,396.00 428.73,391.85 431.26,387.70 433.80,383.55 436.34,379.39 438.87,375.24 441.41,371.09 443.95,366.94 446.48,362.79 449.02,358.64 451.56,354.49 454.09,350.33 456.63,346.18 459.16,342.03 461.70,337.88 464.24,333.73 466.77,329.58 469.31,325.43 471.85,321.27 474.38,317.12 476.92,312.97 479.46,308.82 481.99,304.67 484.53,300.52 487.07,296.37 489.60,292.22 492.14,288.06 494.68,283.91 497.21,279.76 499.75,275.61 502.28,271.46 504.82,267.31 507.36,263.16 509.89,259.00 512.43,254.85 514.97,250.70 517.50,246.55 520.04,242.40 522.58,238.25 525.11,234.10 527.65,229.94 530.19,225.79 532.72,221.64 535.26,217.49 537.79,213.34 540.33,209.19 542.87,205.04 545.40,200.88 547.94,196.73 550.48,192.58 553.01,188.43 555.55,184.28 558.09,180.13 560.62,175.98 563.16,171.83 565.70,167.67 568.23,163.52 570.77,159.37 573.30,155.22 575.84,151.07 578.38,146.92 580.91,142.77 583.45,138.61 585.99,134.46 588.52,130.31 591.06,126.16 593.60,122.01 596.13,117.86 598.67,113.71 601.21,109.55 603.74,105.40 606.28,101.25 608.82,97.10" fill="none" stroke="#ffa500" stroke-width="1.5"/>
+<polyline points="104.06,508.09 106.60,499.78 109.14,491.48 111.67,483.18 114.21,474.88 116.74,466.57 119.28,458.27 121.82,449.97 124.35,441.66 126.89,433.36 129.43,425.06 131.96,416.76 134.50,408.45 137.04,400.15 139.57,391.85 142.11,383.55 144.65,375.24 147.18,366.94 149.72,358.64 152.25,350.33 154.79,342.03 157.33,333.73 159.86,325.43 162.40,317.12 164.94,308.82 167.47,300.52 170.01,292.22 172.55,283.91 175.08,275.61 177.62,267.31 180.16,259.00 182.69,250.70 185.23,242.40 187.77,234.10 190.30,225.79 192.84,217.49 195.37,209.19 197.91,200.88 200.45,192.58 202.98,184.28 205.52,175.98 208.06,167.67 210.59,159.37 213.13,151.07 215.67,142.77 218.20,134.46 220.74,126.16 223.28,117.86 225.81,109.55 228.35,101.25 230.88,92.95 233.42,101.25 235.96,109.55 238.49,117.86 241.03,126.16 243.57,134.46 246.10,142.77 248.64,151.07 251.18,159.37 253.71,167.67 256.25,175.98 258.79,184.28 261.32,192.58 263.86,200.88 266.39,209.19 268.93,217.49 271.47,225.79 274.00,234.10 276.54,242.40 279.08,250.70 281.61,259.00 284.15,267.31 286.69,275.61 289.22,283.91 291.76,292.22 294.30,300.52 296.83,308.82 299.37,317.12 301.91,325.43 304.44,333.73 306.98,342.03 309.51,350.33 312.05,358.64 314.59,366.94 317.12,375.24 319.66,383.55 322.20,391.85 324.73,400.15 327.27,408.45 329.81,416.76 332.34,425.06 334.88,433.36 337.42,441.66 339.95,449.97 342.49,458.27 345.02,466.57 347.56,474.88 350.10,483.18 352.63,491.48 355.17,499.78 357.71,508.09 360.24,499.78 362.78,491.48 365.32,483.18 367.85,474.88 370.39,466.57 372.93,458.27 375.46,449.97 378.00,441.66 380.54,433.36 383.07,425.06 385.61,416.76 388.14,408.45 390.68,400.15 393.22,391.85 395.75,383.55 398.29,375.24 400.83,366.94 403.36,358.64 405.90,350.33 408.44,342.03 410.97,333.73 413.51,325.43 416.05,317.12 418.58,308.82 421.12,300.52 423.65,292.22 426.19,283.91 428.73,275.61 431.26,267.31 433.80,259.00 436.34,250.70 438.87,242.40 441.41,234.10 443.95,225.79 446.48,217.49 449.02,209.19 451.56,200.88 454.09,192.58 456.63,184.28 459.16,175.98 461.70,167.67 464.24,159.37 466.77,151.07 469.31,142.77 471.85,134.46 474.38,126.16 476.92,117.86 479.46,109.55 481.99,101.25 484.53,92.95 487.07,101.25 489.60,109.55 492.14,117.86 494.68,126.16 497.21,134.46 499.75,142.77 502.28,151.07 504.82,159.37 507.36,167.67 509.89,175.98 512.43,184.28 514.97,192.58 517.50,200.88 520.04,209.19 522.58,217.49 525.11,225.79 527.65,234.10 530.19,242.40 532.72,250.70 535.26,259.00 537.79,267.31 540.33,275.61 542.87,283.91 545.40,292.22 547.94,300.52 550.48,308.82 553.01,317.12 555.55,325.43 558.09,333.73 560.62,342.03 563.16,350.33 565.70,358.64 568.23,366.94 570.77,375.24 573.30,383.55 575.84,391.85 578.38,400.15 580.91,408.45 583.45,416.76 585.99,425.06 588.52,433.36 591.06,441.66 593.60,449.97 596.13,458.27 598.67,466.57 601.21,474.88 603.74,483.18 606.28,491.48 608.82,499.78" fill="none" stroke="#008000" stroke-width="1.5"/>
+<polyline points="104.06,92.95 106.60,92.95 109.14,92.95 111.67,92.95 114.21,92.95 116.74,92.95 119.28,508.09 121.82,508.09 124.35,508.09 126.89,508.09 129.43,508.09 131.96,508.09 134.50,508.09 137.04,508.09 139.57,508.09 142.11,92.95 144.65,92.95 147.18,92.95 149.72,92.95 152.25,92.95 154.79,92.95 157.33,92.95 159.86,92.95 162.40,92.95 164.94,92.95 167.47,92.95 170.01,92.95 172.55,508.09 175.08,508.09 177.62,508.09 180.16,508.09 182.69,508.09 185.23,508.09 187.77,508.09 190.30,92.95 192.84,92.95 195.37,92.95 197.91,92.95 200.45,92.95 202.98,92.95 205.52,92.95 208.06,92.95 210.59,92.95 213.13,92.95 215.67,92.95 218.20,92.95 220.74,92.95 223.28,92.95 225.81,508.09 228.35,508.09 230.88,508.09 233.42,508.09 235.96,508.09 238.49,92.95 241.03,92.95 243.57,92.95 246.10,92.95 248.64,92.95 251.18,92.95 253.71,92.95 256.25,92.95 258.79,92.95 261.32,92.95 263.86,92.95 266.39,92.95 268.93,92.95 271.47,92.95 274.00,92.95 276.54,508.09 279.08,508.09 281.61,508.09 284.15,508.09 286.69,508.09 289.22,92.95 291.76,92.95 294.30,92.95 296.83,92.95 299.37,92.95 301.91,92.95 304.44,92.95 306.98,92.95 309.51,92.95 312.05,92.95 314.59,92.95 317.12,92.95 319.66,92.95 322.20,92.95 324.73,92.95 327.27,508.09 329.81,508.09 332.34,508.09 334.88,508.09 337.42,508.09 339.95,92.95 342.49,92.95 345.02,92.95 347.56,92.95 350.10,92.95 352.63,92.95 355.17,92.95 357.71,92.95 360.24,92.95 362.78,92.95 365.32,92.95 367.85,92.95 370.39,92.95 372.93,92.95 375.46,92.95 378.00,508.09 380.54,508.09 383.07,508.09 385.61,508.09 388.14,508.09 390.68,92.95 393.22,92.95 395.75,92.95 398.29,92.95 400.83,92.95 403.36,92.95 405.90,92.95 408.44,92.95 410.97,92.95 413.51,92.95 416.05,92.95 418.58,92.95 421.12,92.95 423.65,92.95 426.19,92.95 428.73,508.09 431.26,508.09 433.80,508.09 436.34,508.09 438.87,508.09 441.41,508.09 443.95,92.95 446.48,92.95 449.02,92.95 451.56,92.95 454.09,92.95 456.63,92.95 459.16,92.95 461.70,92.95 464.24,92.95 466.77,92.95 469.31,92.95 471.85,92.95 474.38,92.95 476.92,508.09 479.46,508.09 481.99,508.09 484.53,508.09 487.07,508.09 489.60,508.09 492.14,508.09 494.68,508.09 497.21,92.95 499.75,92.95 502.28,92.95 504.82,92.95 507.36,92.95 509.89,92.95 512.43,92.95 514.97,92.95 517.50,92.95 520.04,92.95 522.58,92.95 525.11,508.09 527.65,508.09 530.19,508.09 532.72,508.09 535.26,508.09 537.79,508.09 540.33,508.09 542.87,508.09 545.40,508.09 547.94,508.09 550.48,92.95 553.01,92.95 555.55,92.95 558.09,92.95 560.62,92.95 563.16,92.95 565.70,92.95 568.23,92.95 570.77,92.95 573.30,508.09 575.84,508.09 578.38,508.09 580.91,508.09 583.45,508.09 585.99,508.09 588.52,508.09 591.06,508.09 593.60,508.09 596.13,508.09 598.67,508.09 601.21,508.09 603.74,92.95 606.28,92.95 608.82,92.95" fill="none" stroke="#ff0000" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">signals.* generators: square / impulse / sawtooth /</text>
+<text x="104.06" y="55.69" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">triangle / pwm</text>
+<text x="369.06" y="577.50" font-size="18" text-anchor="middle" fill="#444444">Time (s)</text>
+<text x="51.01" y="300.52" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 51.01 300.52)">Amplitude</text>
+<rect x="642.05" y="230.91" width="215.95" height="139.22" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="650.91" y1="251.92" x2="676.22" y2="251.92" stroke="#0000ff" stroke-width="2.2"/>
+<text x="683.82" y="255.42" font-size="16.2" text-anchor="start" fill="#222">square (duty=0.5)</text>
+<line x1="650.91" y1="276.22" x2="676.22" y2="276.22" stroke="#000000" stroke-width="2.2"/>
+<text x="683.82" y="279.72" font-size="16.2" text-anchor="start" fill="#222">impulse (idx=20)</text>
+<line x1="650.91" y1="300.52" x2="676.22" y2="300.52" stroke="#ffa500" stroke-width="2.2"/>
+<text x="683.82" y="304.02" font-size="16.2" text-anchor="start" fill="#222">sawtooth</text>
+<line x1="650.91" y1="324.82" x2="676.22" y2="324.82" stroke="#008000" stroke-width="2.2"/>
+<text x="683.82" y="328.32" font-size="16.2" text-anchor="start" fill="#222">triangle</text>
+<line x1="650.91" y1="349.12" x2="676.22" y2="349.12" stroke="#ff0000" stroke-width="2.2"/>
+<text x="683.82" y="352.62" font-size="16.2" text-anchor="start" fill="#222">pwm (mod=3Hz sine)</text>
+</svg>
+<figcaption>Drawn by running the program above.</figcaption></figure>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_signal_generators.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_signal_generators.qu -- the `signals.` namespace sugar for the five</span>
+<span class="c"># periodic-waveform generators (square, impulse, pwm, sawtooth, triangle).</span>
+<span class="c">#</span>
+<span class="c"># Backstory (see docs/qu-language-tour.md's write-up of the 2026-09-01</span>
+<span class="c"># argument-validation audit): `square` the *waveform generator* and "square"</span>
+<span class="c"># as in "x squared" are both completely reasonable readings of the bare</span>
+<span class="c"># name `square(...)` to a new reader, and that ambiguity is a real footgun</span>
+<span class="c"># in a language where `x^2` and `square(freq, fs, n)` can both plausibly</span>
+<span class="c"># appear on the same page. The fix wasn't renaming anything -- the bare</span>
+<span class="c"># `square`/`impulse`/`pwm`/`sawtooth`/`triangle` builtins are unchanged and</span>
+<span class="c"># still callable directly -- it was adding a closed, parser-level</span>
+<span class="c"># `signals.*` namespace alias (the same mechanism `table.load`/`timer.start`</span>
+<span class="c"># already used) that rewrites `signals.square(...)` straight to the exact</span>
+<span class="c"># same `Call` AST as `square(...)`, byte-identical, zero runtime cost, pure</span>
+<span class="c"># disambiguation. This demo always spells the namespaced form for that</span>
+<span class="c"># reason, even though the bare names would produce identical output.</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   signals.square(freq, fs, n, [duty=])   -- bipolar +-1 pulse train</span>
+<span class="c">#   signals.impulse(n, [index=], [amplitude=]) -- single spike in a zero vector</span>
+<span class="c">#   signals.pwm(modulator, carrier_freq, fs, [carrier=]) -- natural-sampling PWM</span>
+<span class="c">#   signals.sawtooth(freq, fs, n)          -- linear ramp -1 -&gt; +1, instant drop</span>
+<span class="c">#   signals.triangle(freq, fs, n)          -- continuous -1 -&gt; +1 -&gt; -1 ramp</span>
+<span class="c">#   plot(t, x, label=, color=) / legend() / subplot-free overlay</span>
+
+<span class="k">backend</span> auto
+
+<span class="c">#%% Shared timebase</span>
+Fs = <span class="n">1000</span>
+N  = <span class="n">200</span>
+t  = (<span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>) / Fs
+
+<span class="c">#%% Generate all five, all through the disambiguating signals.* spelling</span>
+sq  = signals.<span class="f">square</span>(<span class="n">10</span>, Fs, N, <span class="a">duty</span>=<span class="n">0.5</span>)
+imp = signals.<span class="f">impulse</span>(N, <span class="a">index</span>=<span class="n">20</span>, <span class="a">amplitude</span>=<span class="n">1.0</span>)
+saw = signals.<span class="f">sawtooth</span>(<span class="n">10</span>, Fs, N)
+tri = signals.<span class="f">triangle</span>(<span class="n">10</span>, Fs, N)
+
+<span class="c"># pwm needs a modulator signal to compare against its triangle carrier --</span>
+<span class="c"># a slow sine, well within [-1, 1], sampled at the same Fs/N.</span>
+modulator = <span class="n">0.6</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">3</span> * t)
+pwm_sig = signals.<span class="f">pwm</span>(modulator, <span class="n">50</span>, Fs)
+
+<span class="f">print</span>(<span class="s">"square  : first 5 samples = {sq[0:4]}"</span>)          <span class="c"># +1 while duty phase &lt; 0.5</span>
+<span class="f">print</span>(<span class="s">"impulse : nonzero at index 20 = {imp[20]}, elsewhere e.g. imp[0] = {imp[0]}"</span>)
+<span class="f">print</span>(<span class="s">"sawtooth: first 5 samples = {saw[0:4]}"</span>)          <span class="c"># linear ramp from -1</span>
+<span class="f">print</span>(<span class="s">"triangle: first 5 samples = {tri[0:4]}"</span>)          <span class="c"># linear ramp from -1, different slope than sawtooth</span>
+<span class="f">print</span>(<span class="s">"pwm     : first 5 samples = {pwm_sig[0:4]}"</span>)     <span class="c"># +-1, natural-sampled against a triangle carrier</span>
+
+<span class="c"># Same instant (sample 55), five different generators -- the values below</span>
+<span class="c"># are read straight off each waveform, not hand-picked to differ.</span>
+i = <span class="n">55</span>
+<span class="f">print</span>(<span class="s">"at sample {i}: square={sq[i]}, impulse={imp[i]}, sawtooth={saw[i]:.3f}, triangle={tri[i]:.3f}, pwm={pwm_sig[i]}"</span>)
+
+<span class="c"># Prove square is genuinely a WAVEFORM, not "x squared": compare against the</span>
+<span class="c"># actual squaring operation on the same time vector to show they are nothing</span>
+<span class="c"># alike -- this is precisely the confusion `signals.square` exists to avoid.</span>
+squared_t = t ^ <span class="n">2</span>
+<span class="f">print</span>(<span class="s">"signals.square(10,{Fs},{N})[0:2] = {sq[0:2]}  vs.  t^2 [0:2] = {squared_t[0:2]:.5f} -- unrelated waveforms"</span>)
+
+<span class="c">#%% Overlaid plot with a legend and distinct colors</span>
+<span class="f">plot</span>(t, sq,      <span class="a">label</span>=<span class="s">"square (duty=0.5)"</span>, <span class="a">color</span>=<span class="s">"blue"</span>)
+<span class="f">plot</span>(t, imp,     <span class="a">label</span>=<span class="s">"impulse (idx=20)"</span>,  <span class="a">color</span>=<span class="s">"black"</span>)
+<span class="f">plot</span>(t, saw,     <span class="a">label</span>=<span class="s">"sawtooth"</span>,          <span class="a">color</span>=<span class="s">"orange"</span>)
+<span class="f">plot</span>(t, tri,     <span class="a">label</span>=<span class="s">"triangle"</span>,          <span class="a">color</span>=<span class="s">"green"</span>)
+<span class="f">plot</span>(t, pwm_sig, <span class="a">label</span>=<span class="s">"pwm (mod=3Hz sine)"</span>, <span class="a">color</span>=<span class="s">"red"</span>)
+<span class="f">xlabel</span>(<span class="s">"Time (s)"</span>)
+<span class="f">ylabel</span>(<span class="s">"Amplitude"</span>)
+<span class="f">title</span>(<span class="s">"signals.* generators: square / impulse / sawtooth / triangle / pwm"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

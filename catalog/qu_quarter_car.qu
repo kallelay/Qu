@@ -1,0 +1,100 @@
+# qu_quarter_car.qu -- a quarter-car suspension driving over a bump, a pothole and a rough patch
+#
+# A fourth `import sim` example (v0.4.18). The model is the textbook
+# quarter-car: one wheel (unsprung mass) and the quarter of the body it carries
+# (sprung mass), joined by a spring and a damper, standing on a tyre that is
+# a spring:
+#
+#   ms zs'' = -ks (zs - zu) - cs (zs' - zu')
+#   mu zu'' =  ks (zs - zu) + cs (zs' - zu') - kt (zu - zr(s))
+#   s' = v                       (the car advances at the speed you set)
+#
+# zs, zu are heights measured from static equilibrium (gravity is already
+# balanced there, so it does not appear); zr(s) is the road height under the
+# wheel at distance s. Parameters are typical passenger-car values, not those
+# of one particular car: ms = 250 kg, mu = 35 kg, ks = 16 kN/m, kt = 190 kN/m.
+# What it leaves out on purpose: tyre damping, tyre lift-off, body pitch and
+# roll, nonlinear damper curves. A road that repeats every 25 m is used so a
+# live run never runs out of road.
+#
+# In the animation the vertical motion is drawn 5 times larger than the
+# horizontal scale (a 8 cm bump would otherwise be a hair), the plots are true.
+import sim
+
+MS = 250.0
+MU = 35.0
+KS = 16000.0
+KT = 190000.0
+EXAG = 5.0
+
+# Road height (m) at distance s: a bump, a pothole, and optional ripples.
+function road(s)
+    sm = s - 25 * floor(s / 25)
+    z = 0.0
+    if sm > 8 and sm < 9
+        z = 0.08 * sin(pi * (sm - 8))
+    end if
+    if sm > 16 and sm < 18
+        z = -0.05 * sin(pi * (sm - 16) / 2)
+    end if
+    return z + sim_u("rough") * 0.008 * sin(2 * pi * s / 1.2)
+end function
+
+function rhs(t, y)
+    cs = sim_u("damping")
+    fs = KS * (y[0] - y[2]) + cs * (y[1] - y[3])
+    return [y[1], -fs / MS, y[3], (fs - KT * (y[2] - road(y[4]))) / MU, sim_u("speed")]
+end function
+
+function signals_of(t, y)
+    cs = sim_u("damping")
+    fs = KS * (y[0] - y[2]) + cs * (y[1] - y[3])
+    return [y[0] * 1000, y[2] * 1000, road(y[4]) * 1000, -fs / MS, KT * (y[2] - road(y[4]))]
+end function
+
+# Side view: the car stays put and the road scrolls under it.
+function scene_of(y)
+    zs = y[0] * EXAG
+    zu = y[2] * EXAG
+    pts = ("poly", 5)
+    for q = 0 to 28
+        dx = -2 + q * 0.25
+        pts = append(pts, dx)
+        pts = append(pts, road(y[4] + dx) * EXAG)
+    end for
+    return (pts, ("circle", 4, 0.0, 0.3 + zu, 0.3), ("line", 2, 0.0, 0.3 + zu, 0.0, 0.75 + zs), ("rect", 0, -0.7, 0.75 + zs, 1.4, 0.35))
+end function
+
+s = sim_new("A quarter-car over a bump and a pothole", rhs, [0, 0, 0, 0, 0], 1 / 60, 6)
+s = sim_about(s, "One wheel and a quarter of the body (250 kg) on a spring and a damper, driving at a set speed over a bump (8 cm) and a pothole (5 cm) that repeat every 25 m. Recorded runs: a soft damper and a stiff one at 10 m/s. Live (served by the Qu script): change speed and damping while you drive, switch the rough patch on. Vertical motion in the drawing is exaggerated 5 times; the plots are true.")
+s = sim_param(s, "sprung_mass_kg", MS)
+s = sim_param(s, "unsprung_mass_kg", MU)
+s = sim_param(s, "suspension_N_per_m", KS)
+s = sim_param(s, "tyre_N_per_m", KT)
+s = sim_control(s, "slider", "speed", "Speed (m/s)", 10, 3, 25, 0.5)
+s = sim_control(s, "slider", "damping", "Damper (N s/m)", 1000, 200, 4000, 100)
+s = sim_control(s, "toggle", "rough", "Rough patch", 0, 0, 1, 1)
+s = sim_bind(s, "speed", ("key:ArrowUp:+1", "key:ArrowDown:-1", "pad:axis1:inv", "pointer:wheel"))
+s = sim_bind(s, "damping", ("pointer:drag-x", "key:ArrowRight:+1", "key:ArrowLeft:-1"))
+s = sim_bind(s, "rough", ("key:g", "pad:button0"))
+s = sim_signals(s, signals_of, ("zs", "zu", "zr", "acc", "ftyre"), ("body", "wheel", "road", "body accel", "tyre force"))
+s = sim_panel(s, "Heights (mm)", ("zs", "zu", "zr"), (), 1)
+s = sim_panel(s, "Body acceleration (m/s^2): comfort", ("acc",), (), 2)
+s = sim_panel(s, "Dynamic tyre force (N): grip", ("ftyre",), (), 0)
+s = sim_scene(s, scene_of, [-2.2, 5.2, -0.4, 1.4], "")
+s = sim_record(s, "Soft damper (1000 N s/m)", (), 6)
+s = sim_record(s, "Stiff damper (3500 N s/m)", (("damping", 3500),), 6)
+
+soft = get(get(s, "runs")[0], "signals")
+stiff = get(get(s, "runs")[1], "signals")
+print("peak body acceleration, soft damper: {max(abs(soft[3])):.2f} m/s^2; stiff damper: {max(abs(stiff[3])):.2f} m/s^2")
+print("peak dynamic tyre force, soft: {max(abs(soft[4])):.0f} N; stiff: {max(abs(stiff[4])):.0f} N")
+fn_body = sqrt(KS / MS) / (2 * pi)
+print("sprung-mass natural frequency (no damper, wheel held): {fn_body:.2f} Hz")
+
+sim_export_html(s, "quarter_car.html")
+sim_save(s, "quarter_car.qusim")
+
+if (getenv("QU_SIM_SERVE") ?? "") != ""
+    sim_serve(s, to_float(getenv("QU_SIM_PORT") ?? "8788"), 0)
+end if

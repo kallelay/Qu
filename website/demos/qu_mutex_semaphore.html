@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Mutex &amp; semaphore — Qu example program</title>
+<meta name="description" content="A complete Qu program: shared mutable state across real worker threads. Every other concurrency demo in this catalog (qu_distributed_pool.qu, qu_tcp_echo.qu)…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_mutex_semaphore.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Mutex &amp; semaphore — Qu example program">
+<meta property="og:description" content="A complete Qu program: shared mutable state across real worker threads. Every other concurrency demo in this catalog (qu_distributed_pool.qu, qu_tcp_echo.qu)…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_mutex_semaphore.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mutex &amp; semaphore — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: shared mutable state across real worker threads. Every other concurrency demo in this catalog (qu_distributed_pool.qu, qu_tcp_echo.qu)…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"Mutex & semaphore","item":"https://qu.kallelay.com/demos/qu_mutex_semaphore.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Concurrency &amp; performance</p>
+<h1>Mutex &amp; semaphore</h1>
+<p class="lede">shared mutable state across real worker threads.</p>
+<p class="srcpath">catalog/qu_mutex_semaphore.qu</p>
+<p>Every other concurrency demo in this catalog (qu_distributed_pool.qu, qu_tcp_echo.qu) uses `spawn`/`pool`/`queue`'s default SHARE-NOTHING model: each worker gets its own snapshot of the environment, and results come back through the queue's return values, not shared variables. `mutex` and `semaphore` are the deliberate, explicit opt-out of that default -- real shared, lockable state for when a script genuinely needs it (a running counter, a bounded-concurrency resource). Cloning a `Value::Mutex` clones the `Arc`, not the data, so even though each queued job runs against its own snapshotted environment, the mutex/semaphore CELL itself is still the one, real, shared cell every job's snapshot points at.</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>mutex(v) / mutex_get(m) / mutex_set(m, v)</li>
+<li>mutex_add(m, delta)         -- atomic read-modify-write (no lost updates)</li>
+<li>mutex_update(m, "fnName")   -- atomic read-modify-write via a user function</li>
+<li>semaphore(n)                -- n permits, bounds concurrent access</li>
+<li>semaphore_acquire(s) / semaphore_release(s) / semaphore_available(s)</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>mutex_add: a shared counter incremented by many concurrent jobs.</h3>
+<p>The whole point of `mutex_add` over `mutex_set(m, mutex_get(m) + 1)`: the read-then-write is a SINGLE lock acquisition, so concurrent increments can never race and lose an update.</p>
+<pre class="hl"><code>counter = <span class="f">mutex</span>(<span class="n">0</span>)
+
+<span class="k">function</span> <span class="f">bump</span>(m)
+    <span class="f">mutex_add</span>(m, <span class="n">1</span>)
+    <span class="k">return</span> <span class="n">0</span>
+<span class="k">end</span> <span class="k">function</span>
+
+N = <span class="n">500</span>
+q = <span class="f">queue</span>()
+<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
+    q.<span class="f">push</span>(<span class="s">"bump"</span>, counter, <span class="a">on</span>=<span class="s">"cpu"</span>)
+<span class="k">end</span> <span class="k">for</span>
+run q on workers
+
+final_count = <span class="f">mutex_get</span>(counter)
+<span class="f">print</span>(<span class="s">"mutex_add: {N} concurrent increments -&gt; counter = {final_count}"</span>)
+<span class="f">print</span>(<span class="s">"no lost updates: {final_count == N}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>semaphore: bound concurrent access to a simulated limited resource (a</h3>
+<p>hardware port, a connection-pool slot). 2 permits means at most 2 jobs are ever "inside" the critical section at once -- verified below by a mutex-protected high-water-mark counter, not just assumed.</p>
+<pre class="hl"><code>active = <span class="f">mutex</span>(<span class="n">0</span>)
+peak = <span class="f">mutex</span>(<span class="n">0</span>)
+pool_permits = <span class="f">semaphore</span>(<span class="n">2</span>)
+
+<span class="k">function</span> <span class="f">track_peak</span>(current)
+    now_active = <span class="f">mutex_get</span>(active)
+    <span class="k">if</span> now_active &gt; current
+        <span class="k">return</span> now_active
+    <span class="k">else</span>
+        <span class="k">return</span> current
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">use_resource</span>(sem)
+    <span class="f">semaphore_acquire</span>(sem)
+    <span class="f">mutex_add</span>(active, <span class="n">1</span>)
+    <span class="f">mutex_update</span>(peak, <span class="s">"track_peak"</span>)
+    <span class="f">sleep</span>(<span class="n">3</span>)
+    <span class="f">mutex_add</span>(active, -<span class="n">1</span>)
+    <span class="f">semaphore_release</span>(sem)
+    <span class="k">return</span> <span class="n">0</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">print</span>(<span class="s">"semaphore starts with {semaphore_available(pool_permits)} permits available"</span>)
+q2 = <span class="f">queue</span>()
+<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">7</span>
+    q2.<span class="f">push</span>(<span class="s">"use_resource"</span>, pool_permits, <span class="a">on</span>=<span class="s">"cpu"</span>)
+<span class="k">end</span> <span class="k">for</span>
+run q2 on workers
+
+peak_seen = <span class="f">mutex_get</span>(peak)
+<span class="f">print</span>(<span class="s">"8 jobs, 4 worker threads, but only 2 permits -&gt; peak concurrent active = {peak_seen}"</span>)
+<span class="f">print</span>(<span class="s">"semaphore held the line: {peak_seen &lt;= 2}"</span>)
+<span class="f">print</span>(<span class="s">"semaphore released everything back: {semaphore_available(pool_permits) == 2}"</span>)
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>mutex_add: 500 concurrent increments -&gt; counter = 500
+no lost updates: true
+semaphore starts with 2 permits available
+8 jobs, 4 worker threads, but only 2 permits -&gt; peak concurrent active = 2
+semaphore held the line: true
+semaphore released everything back: true</pre></div>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_mutex_semaphore.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_mutex_semaphore.qu -- shared mutable state across real worker threads.</span>
+<span class="c">#</span>
+<span class="c"># Every other concurrency demo in this catalog (qu_distributed_pool.qu,</span>
+<span class="c"># qu_tcp_echo.qu) uses `spawn`/`pool`/`queue`'s default SHARE-NOTHING model:</span>
+<span class="c"># each worker gets its own snapshot of the environment, and results come</span>
+<span class="c"># back through the queue's return values, not shared variables. `mutex`</span>
+<span class="c"># and `semaphore` are the deliberate, explicit opt-out of that default --</span>
+<span class="c"># real shared, lockable state for when a script genuinely needs it (a</span>
+<span class="c"># running counter, a bounded-concurrency resource). Cloning a `Value::Mutex`</span>
+<span class="c"># clones the `Arc`, not the data, so even though each queued job runs</span>
+<span class="c"># against its own snapshotted environment, the mutex/semaphore CELL itself</span>
+<span class="c"># is still the one, real, shared cell every job's snapshot points at.</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   mutex(v) / mutex_get(m) / mutex_set(m, v)</span>
+<span class="c">#   mutex_add(m, delta)         -- atomic read-modify-write (no lost updates)</span>
+<span class="c">#   mutex_update(m, "fnName")   -- atomic read-modify-write via a user function</span>
+<span class="c">#   semaphore(n)                -- n permits, bounds concurrent access</span>
+<span class="c">#   semaphore_acquire(s) / semaphore_release(s) / semaphore_available(s)</span>
+
+<span class="k">backend</span> auto
+
+pool workers <span class="k">with</span> cpu = <span class="n">4</span>
+<span class="k">end</span> pool
+
+<span class="c">#%% mutex_add: a shared counter incremented by many concurrent jobs.</span>
+<span class="c"># The whole point of `mutex_add` over `mutex_set(m, mutex_get(m) + 1)`:</span>
+<span class="c"># the read-then-write is a SINGLE lock acquisition, so concurrent</span>
+<span class="c"># increments can never race and lose an update.</span>
+counter = <span class="f">mutex</span>(<span class="n">0</span>)
+
+<span class="k">function</span> <span class="f">bump</span>(m)
+    <span class="f">mutex_add</span>(m, <span class="n">1</span>)
+    <span class="k">return</span> <span class="n">0</span>
+<span class="k">end</span> <span class="k">function</span>
+
+N = <span class="n">500</span>
+q = <span class="f">queue</span>()
+<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
+    q.<span class="f">push</span>(<span class="s">"bump"</span>, counter, <span class="a">on</span>=<span class="s">"cpu"</span>)
+<span class="k">end</span> <span class="k">for</span>
+run q on workers
+
+final_count = <span class="f">mutex_get</span>(counter)
+<span class="f">print</span>(<span class="s">"mutex_add: {N} concurrent increments -&gt; counter = {final_count}"</span>)
+<span class="f">print</span>(<span class="s">"no lost updates: {final_count == N}"</span>)
+
+<span class="c">#%% semaphore: bound concurrent access to a simulated limited resource (a</span>
+<span class="c"># hardware port, a connection-pool slot). 2 permits means at most 2 jobs</span>
+<span class="c"># are ever "inside" the critical section at once -- verified below by a</span>
+<span class="c"># mutex-protected high-water-mark counter, not just assumed.</span>
+active = <span class="f">mutex</span>(<span class="n">0</span>)
+peak = <span class="f">mutex</span>(<span class="n">0</span>)
+pool_permits = <span class="f">semaphore</span>(<span class="n">2</span>)
+
+<span class="k">function</span> <span class="f">track_peak</span>(current)
+    now_active = <span class="f">mutex_get</span>(active)
+    <span class="k">if</span> now_active &gt; current
+        <span class="k">return</span> now_active
+    <span class="k">else</span>
+        <span class="k">return</span> current
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="k">function</span> <span class="f">use_resource</span>(sem)
+    <span class="f">semaphore_acquire</span>(sem)
+    <span class="f">mutex_add</span>(active, <span class="n">1</span>)
+    <span class="f">mutex_update</span>(peak, <span class="s">"track_peak"</span>)
+    <span class="f">sleep</span>(<span class="n">3</span>)
+    <span class="f">mutex_add</span>(active, -<span class="n">1</span>)
+    <span class="f">semaphore_release</span>(sem)
+    <span class="k">return</span> <span class="n">0</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">print</span>(<span class="s">"semaphore starts with {semaphore_available(pool_permits)} permits available"</span>)
+q2 = <span class="f">queue</span>()
+<span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> <span class="n">7</span>
+    q2.<span class="f">push</span>(<span class="s">"use_resource"</span>, pool_permits, <span class="a">on</span>=<span class="s">"cpu"</span>)
+<span class="k">end</span> <span class="k">for</span>
+run q2 on workers
+
+peak_seen = <span class="f">mutex_get</span>(peak)
+<span class="f">print</span>(<span class="s">"8 jobs, 4 worker threads, but only 2 permits -&gt; peak concurrent active = {peak_seen}"</span>)
+<span class="f">print</span>(<span class="s">"semaphore held the line: {peak_seen &lt;= 2}"</span>)
+<span class="f">print</span>(<span class="s">"semaphore released everything back: {semaphore_available(pool_permits) == 2}"</span>)
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

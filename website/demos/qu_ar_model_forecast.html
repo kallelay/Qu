@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>AR model forecast — Qu example program</title>
+<meta name="description" content="A complete Qu program: classical AR(2) autoregressive fitting via the Yule-Walker equations, recovering KNOWN generating coefficients from a synthetic…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_ar_model_forecast.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AR model forecast — Qu example program">
+<meta property="og:description" content="A complete Qu program: classical AR(2) autoregressive fitting via the Yule-Walker equations, recovering KNOWN generating coefficients from a synthetic…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_ar_model_forecast.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AR model forecast — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: classical AR(2) autoregressive fitting via the Yule-Walker equations, recovering KNOWN generating coefficients from a synthetic…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"AR model forecast","item":"https://qu.kallelay.com/demos/qu_ar_model_forecast.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Machine learning</p>
+<h1>AR model forecast</h1>
+<p class="lede">classical AR(2) autoregressive fitting via the Yule-Walker equations, recovering KNOWN generating coefficients from a synthetic series, then forecasting beyond the observed data.</p>
+<p class="srcpath">catalog/qu_ar_model_forecast.qu</p>
+<p>The synthetic series uses the exact generating formula from the engine's own regression test (`ar_model_recovers_known_ar2_coefficients_from_a_ synthetic_series` in engine/crates/qu-interp/src/lib.rs): x[t] = c1*x[t-1] + c2*x[t-2] + 0.1*randn(),  c1=0.6, c2=-0.3 a stationary AR(2) pair (characteristic roots outside the unit circle). That test measured (while writing it) that n=20000 recovers c1 within ~0.015 of the true 0.6 -- ordinary Yule-Walker finite-sample noise, not a fitting bug -- so this demo uses the same n and the same tolerance logic.</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>seed(n)               -- fixes the interpreter's persistent RNG stream</li>
+<li>ar_model(x, order)     -- Yule-Walker AR(p) fit; fields coef/order/mean/</li>
+<li>history/fitted/residuals</li>
+<li>model.predict(n_ahead) -- recursive multi-step-ahead forecast</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>Generate a synthetic AR(2) series with KNOWN coefficients.</h3>
+<pre class="hl"><code><span class="f">seed</span>(<span class="n">12345</span>)
+n = <span class="n">20000</span>
+c1 = <span class="n">0.6</span>
+c2 = -<span class="n">0.3</span>
+x = <span class="f">zeros</span>(n)
+x[<span class="n">0</span>] = <span class="f">randn</span>()
+x[<span class="n">1</span>] = <span class="f">randn</span>()
+<span class="k">for</span> t = <span class="n">2</span> <span class="k">to</span> n - <span class="n">1</span>
+    x[t] = c1 * x[t - <span class="n">1</span>] + c2 * x[t - <span class="n">2</span>] + <span class="n">0.1</span> * <span class="f">randn</span>()
+<span class="k">end</span> <span class="k">for</span>
+</code></pre>
+</section>
+<section class="step">
+<h3>Fit an AR(2) model and compare recovered coefficients to the truth.</h3>
+<pre class="hl"><code>m = <span class="f">ar_model</span>(x, <span class="n">2</span>)
+c1_hat = m.coef[<span class="n">0</span>]
+c2_hat = m.coef[<span class="n">1</span>]
+<span class="f">print</span>(<span class="s">"True coefficients:      c1={c1:.3f}, c2={c2:.3f}"</span>)
+<span class="f">print</span>(<span class="s">"Yule-Walker recovered:  c1={c1_hat:.4f}, c2={c2_hat:.4f}"</span>)
+<span class="f">print</span>(<span class="s">"Fitted mean: {m.mean:.4f} (series mean, series is zero-mean by construction)"</span>)
+
+<span class="k">if</span> <span class="f">abs</span>(c1_hat - c1) &lt; <span class="n">0.05</span> <span class="k">then</span>
+    <span class="f">print</span>(<span class="s">"c1 recovered within the test suite's own 0.05 tolerance."</span>)
+<span class="k">else</span>
+    <span class="f">print</span>(<span class="s">"MISMATCH: c1_hat is further than 0.05 from the true c1!"</span>)
+<span class="k">end</span> <span class="k">if</span>
+<span class="k">if</span> <span class="f">abs</span>(c2_hat - c2) &lt; <span class="n">0.05</span> <span class="k">then</span>
+    <span class="f">print</span>(<span class="s">"c2 recovered within the test suite's own 0.05 tolerance."</span>)
+<span class="k">else</span>
+    <span class="f">print</span>(<span class="s">"MISMATCH: c2_hat is further than 0.05 from the true c2!"</span>)
+<span class="k">end</span> <span class="k">if</span>
+</code></pre>
+</section>
+<section class="step">
+<h3>Forecast 20 steps beyond the observed series.</h3>
+<pre class="hl"><code>horizon = <span class="n">20</span>
+future = m.<span class="f">predict</span>(horizon)
+<span class="f">print</span>(<span class="s">"Last 5 observed values:   {x[n-5:end]}"</span>)
+<span class="f">print</span>(<span class="s">"Next {horizon} forecast values: {future}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Plot the tail of the observed series plus the forecast.</h3>
+<pre class="hl"><code>tail = <span class="n">100</span>
+history_x = (n - tail) <span class="k">to</span> (n - <span class="n">1</span>)
+future_x = n <span class="k">to</span> (n + horizon - <span class="n">1</span>)
+<span class="f">plot</span>(history_x, x[n-tail:<span class="k">end</span>], <span class="a">label</span>=<span class="s">"observed"</span>, <span class="a">color</span>=<span class="s">"blue"</span>)
+<span class="f">plot</span>(future_x, future, <span class="a">label</span>=<span class="s">"AR(2) forecast"</span>, <span class="a">color</span>=<span class="s">"red"</span>)
+<span class="f">xlabel</span>(<span class="s">"t"</span>)
+<span class="f">ylabel</span>(<span class="s">"x"</span>)
+<span class="f">title</span>(<span class="s">"AR(2) Yule-Walker fit: history and forecast"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>True coefficients:      c1=0.600, c2=-0.300
+Yule-Walker recovered:  c1=0.5848, c2=-0.2929
+Fitted mean: 0.0003 (series mean, series is zero-mean by construction)
+c1 recovered within the test suite's own 0.05 tolerance.
+c2 recovered within the test suite's own 0.05 tolerance.
+Last 5 observed values:   [0.161765, 0.006374, 0.121317, 0.089219, -0.043995]
+Next 20 forecast values: [-0.051665, -0.017132, 0.005309, 0.008318, 0.003504, -0.000192, -0.000944, -0.000301, ... (20 elements)]</pre></div>
+<figure class="demofig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="522.04" x2="866.00" y2="522.04" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="522.04" x2="104.06" y2="522.04" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="527.71" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.25</text>
+<line x1="104.06" y1="482.86" x2="866.00" y2="482.86" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="482.86" x2="104.06" y2="482.86" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="488.53" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.20</text>
+<line x1="104.06" y1="443.68" x2="866.00" y2="443.68" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="443.68" x2="104.06" y2="443.68" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="449.35" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.15</text>
+<line x1="104.06" y1="404.49" x2="866.00" y2="404.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="404.49" x2="104.06" y2="404.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="410.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.10</text>
+<line x1="104.06" y1="365.31" x2="866.00" y2="365.31" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="365.31" x2="104.06" y2="365.31" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="370.98" font-size="16.2" text-anchor="end" fill="#4d4d4d">-0.05</text>
+<line x1="104.06" y1="326.13" x2="866.00" y2="326.13" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="326.13" x2="104.06" y2="326.13" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="331.80" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="286.94" x2="866.00" y2="286.94" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="286.94" x2="104.06" y2="286.94" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="292.61" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.05</text>
+<line x1="104.06" y1="247.76" x2="866.00" y2="247.76" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="247.76" x2="104.06" y2="247.76" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="253.43" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.10</text>
+<line x1="104.06" y1="208.58" x2="866.00" y2="208.58" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="208.58" x2="104.06" y2="208.58" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="214.25" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.15</text>
+<line x1="104.06" y1="169.39" x2="866.00" y2="169.39" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="169.39" x2="104.06" y2="169.39" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="175.06" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.20</text>
+<line x1="104.06" y1="130.21" x2="866.00" y2="130.21" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="130.21" x2="104.06" y2="130.21" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="135.88" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.25</text>
+<line x1="104.06" y1="91.02" x2="866.00" y2="91.02" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="91.02" x2="104.06" y2="91.02" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="96.69" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.30</text>
+<line x1="104.06" y1="51.84" x2="866.00" y2="51.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="51.84" x2="104.06" y2="51.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="57.51" font-size="16.2" text-anchor="end" fill="#4d4d4d">0.35</text>
+<line x1="138.70" y1="48.00" x2="138.70" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="138.70" y1="528.84" x2="138.70" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="138.70" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.990</text>
+<line x1="255.11" y1="48.00" x2="255.11" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="255.11" y1="528.84" x2="255.11" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="255.11" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.992</text>
+<line x1="371.53" y1="48.00" x2="371.53" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="371.53" y1="528.84" x2="371.53" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="371.53" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.994</text>
+<line x1="487.94" y1="48.00" x2="487.94" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="487.94" y1="528.84" x2="487.94" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="487.94" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.996</text>
+<line x1="604.36" y1="48.00" x2="604.36" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="604.36" y1="528.84" x2="604.36" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="604.36" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1.998</text>
+<line x1="720.77" y1="48.00" x2="720.77" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="720.77" y1="528.84" x2="720.77" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="720.77" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2.000</text>
+<line x1="837.19" y1="48.00" x2="837.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="837.19" y1="528.84" x2="837.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="837.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2.002</text>
+<text x="866.00" y="567.72" font-size="16.2" text-anchor="end" fill="#4d4d4d" aria-label="×10⁴"><tspan font-size="16.20">×10</tspan><tspan dy="-0.350em" font-size="11.66">4</tspan></text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="138.70,316.31 144.52,267.60 150.34,287.46 156.16,177.45 161.98,320.99 167.80,386.28 173.62,331.15 179.44,255.23 185.26,244.82 191.08,302.46 196.90,460.29 202.72,336.24 208.55,413.82 214.37,499.44 220.19,433.14 226.01,319.04 231.83,339.72 237.65,305.56 243.47,288.63 249.29,364.60 255.11,341.55 260.93,453.63 266.75,410.59 272.57,279.99 278.39,242.59 284.22,361.77 290.04,418.07 295.86,428.13 301.68,372.51 307.50,483.79 313.32,451.75 319.14,362.59 324.96,413.38 330.78,357.87 336.60,269.42 342.42,473.11 348.24,406.73 354.06,346.39 359.88,417.06 365.71,296.01 371.53,273.85 377.35,225.52 383.17,274.18 388.99,242.88 394.81,291.92 400.63,323.05 406.45,279.14 412.27,236.64 418.09,297.33 423.91,415.54 429.73,383.52 435.55,322.20 441.38,302.68 447.20,69.86 453.02,99.91 458.84,200.82 464.66,407.46 470.48,410.04 476.30,369.91 482.12,230.65 487.94,279.07 493.76,382.78 499.58,405.51 505.40,281.05 511.22,244.97 517.05,297.67 522.87,506.99 528.69,398.81 534.51,278.06 540.33,214.14 546.15,250.96 551.97,187.33 557.79,310.52 563.61,241.23 569.43,289.12 575.25,334.71 581.07,398.27 586.89,234.15 592.72,313.94 598.54,340.41 604.36,283.22 610.18,203.12 616.00,136.08 621.82,164.33 627.64,339.16 633.46,359.67 639.28,200.39 645.10,216.46 650.92,335.13 656.74,438.74 662.56,432.55 668.39,295.75 674.21,336.73 680.03,348.91 685.85,314.61 691.67,199.36 697.49,321.13 703.31,231.05 709.13,256.21 714.95,360.60" fill="none" stroke="#0000ff" stroke-width="1.5"/>
+<polyline points="720.77,366.62 726.59,339.55 732.41,321.97 738.23,319.61 744.06,323.38 749.88,326.28 755.70,326.87 761.52,326.36 767.34,325.89 773.16,325.77 778.98,325.83 784.80,325.91 790.62,325.93 796.44,325.92 802.26,325.91 808.08,325.91 813.90,325.91 819.72,325.91 825.55,325.91 831.37,325.91" fill="none" stroke="#ff0000" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">AR(2) Yule-Walker fit: history and forecast</text>
+<text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">t</text>
+<text x="41.37" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 41.37 288.42)">x</text>
+<rect x="696.06" y="56.00" width="161.94" height="66.32" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="704.92" y1="77.01" x2="730.24" y2="77.01" stroke="#0000ff" stroke-width="2.2"/>
+<text x="737.83" y="80.51" font-size="16.2" text-anchor="start" fill="#222">observed</text>
+<line x1="704.92" y1="101.31" x2="730.24" y2="101.31" stroke="#ff0000" stroke-width="2.2"/>
+<text x="737.83" y="104.81" font-size="16.2" text-anchor="start" fill="#222">AR(2) forecast</text>
+</svg>
+<figcaption>Drawn by running the program above.</figcaption></figure>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_ar_model_forecast.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_ar_model_forecast.qu -- classical AR(2) autoregressive fitting via the</span>
+<span class="c"># Yule-Walker equations, recovering KNOWN generating coefficients from a</span>
+<span class="c"># synthetic series, then forecasting beyond the observed data.</span>
+<span class="c">#</span>
+<span class="c"># The synthetic series uses the exact generating formula from the engine's</span>
+<span class="c"># own regression test (`ar_model_recovers_known_ar2_coefficients_from_a_</span>
+<span class="c"># synthetic_series` in engine/crates/qu-interp/src/lib.rs):</span>
+<span class="c">#   x[t] = c1*x[t-1] + c2*x[t-2] + 0.1*randn(),  c1=0.6, c2=-0.3</span>
+<span class="c"># a stationary AR(2) pair (characteristic roots outside the unit circle).</span>
+<span class="c"># That test measured (while writing it) that n=20000 recovers c1 within</span>
+<span class="c"># ~0.015 of the true 0.6 -- ordinary Yule-Walker finite-sample noise, not a</span>
+<span class="c"># fitting bug -- so this demo uses the same n and the same tolerance logic.</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   seed(n)               -- fixes the interpreter's persistent RNG stream</span>
+<span class="c">#   ar_model(x, order)     -- Yule-Walker AR(p) fit; fields coef/order/mean/</span>
+<span class="c">#                              history/fitted/residuals</span>
+<span class="c">#   model.predict(n_ahead) -- recursive multi-step-ahead forecast</span>
+
+<span class="k">backend</span> auto
+
+<span class="c">#%% Generate a synthetic AR(2) series with KNOWN coefficients.</span>
+<span class="f">seed</span>(<span class="n">12345</span>)
+n = <span class="n">20000</span>
+c1 = <span class="n">0.6</span>
+c2 = -<span class="n">0.3</span>
+x = <span class="f">zeros</span>(n)
+x[<span class="n">0</span>] = <span class="f">randn</span>()
+x[<span class="n">1</span>] = <span class="f">randn</span>()
+<span class="k">for</span> t = <span class="n">2</span> <span class="k">to</span> n - <span class="n">1</span>
+    x[t] = c1 * x[t - <span class="n">1</span>] + c2 * x[t - <span class="n">2</span>] + <span class="n">0.1</span> * <span class="f">randn</span>()
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="c">#%% Fit an AR(2) model and compare recovered coefficients to the truth.</span>
+m = <span class="f">ar_model</span>(x, <span class="n">2</span>)
+c1_hat = m.coef[<span class="n">0</span>]
+c2_hat = m.coef[<span class="n">1</span>]
+<span class="f">print</span>(<span class="s">"True coefficients:      c1={c1:.3f}, c2={c2:.3f}"</span>)
+<span class="f">print</span>(<span class="s">"Yule-Walker recovered:  c1={c1_hat:.4f}, c2={c2_hat:.4f}"</span>)
+<span class="f">print</span>(<span class="s">"Fitted mean: {m.mean:.4f} (series mean, series is zero-mean by construction)"</span>)
+
+<span class="k">if</span> <span class="f">abs</span>(c1_hat - c1) &lt; <span class="n">0.05</span> <span class="k">then</span>
+    <span class="f">print</span>(<span class="s">"c1 recovered within the test suite's own 0.05 tolerance."</span>)
+<span class="k">else</span>
+    <span class="f">print</span>(<span class="s">"MISMATCH: c1_hat is further than 0.05 from the true c1!"</span>)
+<span class="k">end</span> <span class="k">if</span>
+<span class="k">if</span> <span class="f">abs</span>(c2_hat - c2) &lt; <span class="n">0.05</span> <span class="k">then</span>
+    <span class="f">print</span>(<span class="s">"c2 recovered within the test suite's own 0.05 tolerance."</span>)
+<span class="k">else</span>
+    <span class="f">print</span>(<span class="s">"MISMATCH: c2_hat is further than 0.05 from the true c2!"</span>)
+<span class="k">end</span> <span class="k">if</span>
+
+<span class="c">#%% Forecast 20 steps beyond the observed series.</span>
+horizon = <span class="n">20</span>
+future = m.<span class="f">predict</span>(horizon)
+<span class="f">print</span>(<span class="s">"Last 5 observed values:   {x[n-5:end]}"</span>)
+<span class="f">print</span>(<span class="s">"Next {horizon} forecast values: {future}"</span>)
+
+<span class="c">#%% Plot the tail of the observed series plus the forecast.</span>
+tail = <span class="n">100</span>
+history_x = (n - tail) <span class="k">to</span> (n - <span class="n">1</span>)
+future_x = n <span class="k">to</span> (n + horizon - <span class="n">1</span>)
+<span class="f">plot</span>(history_x, x[n-tail:<span class="k">end</span>], <span class="a">label</span>=<span class="s">"observed"</span>, <span class="a">color</span>=<span class="s">"blue"</span>)
+<span class="f">plot</span>(future_x, future, <span class="a">label</span>=<span class="s">"AR(2) forecast"</span>, <span class="a">color</span>=<span class="s">"red"</span>)
+<span class="f">xlabel</span>(<span class="s">"t"</span>)
+<span class="f">ylabel</span>(<span class="s">"x"</span>)
+<span class="f">title</span>(<span class="s">"AR(2) Yule-Walker fit: history and forecast"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

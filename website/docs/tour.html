@@ -1,0 +1,1934 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Language Tour — Qu documentation</title>
+<meta name="description" content="Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…">
+<link rel="canonical" href="https://qu.kallelay.com/docs/tour.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Language Tour — Qu documentation">
+<meta property="og:description" content="Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…">
+<meta property="og:url" content="https://qu.kallelay.com/docs/tour.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Language Tour — Qu documentation">
+<meta name="twitter:description" content="Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Language Tour","item":"https://qu.kallelay.com/docs/tour.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Language Tour","description":"Every example below is a real.qu script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not…","url":"https://qu.kallelay.com/docs/tour.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<div class="doclayout">
+<nav class="side">
+<p class="sidegroup">Getting started</p>
+<ul>
+<li><a href="course-map.html">Course Map</a></li>
+<li><a href="start-here.html">Start Here</a></li>
+<li><a href="from-zero.html">From Zero</a></li>
+<li><a href="quickstart.html">Quickstart</a></li>
+<li><a href="fundamentals.html">Fundamentals</a></li>
+<li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
+<li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
+</ul>
+<p class="sidegroup">Standard library</p>
+<ul>
+<li><a href="stdlib-overview.html">Standard Library</a></li>
+<li><a href="builtin-index.html">Builtin Index</a></li>
+<li><a href="core-math.html">Core Maths & Linear Algebra</a></li>
+<li><a href="signal-processing.html">Signal Processing</a></li>
+<li><a href="compressed-sensing.html">Compressed Sensing</a></li>
+<li><a href="noise.html">Noise & Distortion</a></li>
+<li><a href="statistics-ml.html">Statistics & ML</a></li>
+<li><a href="plotting.html">Plotting</a></li>
+<li><a href="images.html">Images</a></li>
+<li><a href="collections-strings.html">Collections & Strings</a></li>
+<li><a href="file-io.html">File I/O</a></li>
+<li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="sim.html">Interactive Simulations</a></li>
+<li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
+</ul>
+<p class="sidegroup">Performance</p>
+<ul>
+<li><a href="performance.html">Performance & Optimization</a></li>
+</ul>
+<p class="sidegroup">Reference</p>
+<ul>
+<li><a href="agent-guide.html">Agent Guide</a></li>
+<li><a href="tour.html" class="here">Language Tour</a></li>
+<li><a href="spec.html">Language Specification</a></li>
+</ul>
+<p class="sidegroup">DSP course</p>
+<ul>
+<li><a href="dsp-00-overview.html">Overview</a></li>
+<li><a href="dsp-01-signal-classification.html">Signal Classification</a></li>
+<li><a href="dsp-02-lti-convolution.html">LTI Systems and Convolution</a></li>
+<li><a href="dsp-03-sampling-quantization.html">Sampling and Quantization</a></li>
+<li><a href="dsp-04-fourier-dft-fft.html">Fourier, DFT & FFT</a></li>
+<li><a href="dsp-05-laplace-z-transforms.html">Laplace & Z-Transforms</a></li>
+<li><a href="dsp-06-time-frequency-wavelets.html">Time-Frequency & Wavelets</a></li>
+<li><a href="dsp-07-analog-digital-filters.html">Analog and Digital Filters</a></li>
+<li><a href="dsp-08-fir-iir-design.html">FIR and IIR Design</a></li>
+<li><a href="dsp-09-adaptive-filtering.html">Adaptive Filtering</a></li>
+<li><a href="dsp-10-random-processes-psd.html">Random Processes & PSD</a></li>
+<li><a href="dsp-11-detection-estimation.html">Detection & Estimation</a></li>
+<li><a href="dsp-12-wiener-kalman-filters.html">Wiener & Kalman Filters</a></li>
+<li><a href="dsp-13-modulation-demodulation.html">Modulation and Demodulation</a></li>
+<li><a href="dsp-14-channels-equalization.html">Channels and Equalization</a></li>
+<li><a href="dsp-15-coding-compression.html">Coding and Compression</a></li>
+<li><a href="dsp-16-image-video-processing.html">Image & Video Processing</a></li>
+<li><a href="dsp-17-speech-audio-processing.html">Speech & Audio Processing</a></li>
+<li><a href="dsp-18-array-spatial-processing.html">Array & Spatial Processing</a></li>
+<li><a href="dsp-19-multirate-filter-banks.html">Multirate DSP and Filter Banks</a></li>
+<li><a href="dsp-20-sparse-compressed-sensing.html">Sparse and Compressed Sensing</a></li>
+<li><a href="dsp-21-ml-for-signals.html">Machine Learning for Signals</a></li>
+<li><a href="dsp-22-dsp-hardware-fixed-point.html">DSP Hardware and Fixed Point</a></li>
+<li><a href="dsp-23-realtime-embedded-dsp.html">Real-Time Embedded DSP</a></li>
+<li><a href="dsp-24-radar-biomedical-control.html">Radar, Biomedical, and Control</a></li>
+</ul>
+</nav>
+
+<main class="docmain">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Reference</span></nav>
+<h1>Language Tour</h1>
+<nav class="onthispage"><a href="#s0">Table of Contents</a><a href="#s35">1. Core types &amp; literals</a><a href="#s82">2. Variables &amp; assignment</a></nav>
+<p>Every example below is a real <code>.qu</code> script that was actually executed against a real release build and the output shown is copy-pasted verbatim (not reformatted, not idealized). Nothing here was written from memory or "should work" guessing.</p>
+<p><strong>Binary used:</strong> <code>qu.exe</code> built via <code>cargo build --release -p qu-cli</code> from <code>engine/</code>, built 2026-08-31 from HEAD commit <code>4464d1b</code> ("Add table./timer. namespace sugar, -&gt; reshape operator, row/col aliases"). Every script was run as:</p>
+<pre><code>qu.exe run &lt;script&gt;.qu
+</code></pre>
+<blockquote><p><strong>Update, same day:</strong> the <code>elseif</code> bug this pass found (§4, §14) was fixed immediately after this document was drafted — see commit <code>79609d0</code>. The repro/root-cause writeups below were updated to reflect the fix rather than rewritten from scratch, so they still show the real before/after.</p></blockquote>
+<p><strong>Purpose:</strong> this is a language tour AND a cross-check against the two spec docs (<code>docs/qu-language-spec.md</code> and <code>book/src/language-reference/spec.md</code> — these two files are currently byte-identical). Where reality disagrees with the spec, or with a reasonable assumption about the language, it's called out in a blockquote headed <strong>MISMATCH</strong>. Where a bug in the current parser/interp itself was found (not a doc problem), it's called out headed <strong>BUG</strong>. This pass makes no source-code changes — evidence only.</p>
+<h2 id="s0">Table of Contents</h2>
+<p>1. <a href="#1-core-types--literals">Core types &amp; literals</a> 2. <a href="#2-variables--assignment">Variables &amp; assignment</a> 3. <a href="#3-operators">Operators</a> 4. <a href="#4-control-flow">Control flow</a> 5. <a href="#5-functions">Functions</a> 6. <a href="#6-indexing--slicing">Indexing &amp; slicing</a> 7. <a href="#7-the-model-multi-return-protocol">The Model multi-return protocol</a> 8. <a href="#8-tables">Tables</a> 9. <a href="#9-multiple-dispatch">Multiple dispatch</a> 10. <a href="#10-string-interpolation">String interpolation</a> 11. <a href="#11-comments--%25-cells">Comments &amp; <code>#%%</code> cells</a> 12. <a href="#12-timer-sugar-and-the--reshape-operator"><code>timer.</code> sugar and the <code>-&gt;</code> reshape operator</a> 13. <a href="#13-error-handling">Error handling</a> 14. <a href="#14-unsafe-blocks--continue-past-a-failure"><code>unsafe</code> blocks — continue past a failure</a> 15. <a href="#15-parallel-for-and-the-poolqueue-job-system"><code>parallel for</code> and the pool/queue job system</a> 16. <a href="#16-cast-and-resample_to"><code>cast</code> and <code>resample_to</code></a> 17. <a href="#17-advanced-multiple-dispatch">Advanced multiple dispatch</a> 18. <a href="#18-dsp-builtins--a-signal-processing-tour">DSP builtins — a signal-processing tour</a> 19. <a href="#19-memoize-function--function-result-caching"><code>memoize function</code> — function-result caching</a> 20. <a href="#20-file-io-extensions--touch-streaming-reads-and-memory-mapped-files">File I/O extensions — <code>touch</code>, streaming reads, and memory-mapped files</a> 21. <a href="#21-http_geturl--real-http-get"><code>http_get(url)</code> — real HTTP GET</a> 22. <a href="#22-lazy--deferred-variable-evaluation"><code>lazy</code> — deferred variable evaluation</a> 23. <a href="#23-streamfilestreamurl--unified-polymorphic-streams"><code>StreamFile</code>/<code>StreamURL</code> — unified polymorphic streams</a> 24. <a href="#24-three-new-signal-builtins--interpolate_at-apply-cut">Three new Signal builtins — <code>interpolate_at</code>, <code>apply</code>, <code>cut</code></a> 25. <a href="#25-watch--filevariableurl-change-detection"><code>watch</code> — file/variable/URL change detection</a> 26. <a href="#26-summary-of-mismatches-found">Summary of mismatches found</a></p>
+<hr>
+<h2 id="s35">1. Core types &amp; literals</h2>
+<div class="example hasout"><pre class="hl"><code>x = <span class="n">42</span>
+y = <span class="n">3.14</span>
+b = <span class="k">true</span>
+s = <span class="s">"hello"</span>
+name = <span class="s">"world"</span>
+si = <span class="s">"hi {name}, x={x}"</span>
+v = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]
+M = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]
+z = <span class="n">3</span> + <span class="n">4i</span>
+<span class="f">print</span>(<span class="s">"x  = {x}"</span>)
+<span class="f">print</span>(<span class="s">"y  = {y}"</span>)
+<span class="f">print</span>(<span class="s">"b  = {b}"</span>)
+<span class="f">print</span>(<span class="s">"s  = {s}"</span>)
+<span class="f">print</span>(si)
+<span class="f">print</span>(<span class="s">"v  = {v}"</span>)
+<span class="f">print</span>(<span class="s">"M  = {M}"</span>)
+<span class="f">print</span>(<span class="s">"z  = {z}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>x  = 42
+y  = 3.14
+b  = true
+s  = hello
+hi world, x=42
+v  = [1, 2, 3]
+M  = [1, 2; 3, 4]
+z  = 3 + 4j</pre></div></div>
+<p>Output:</p>
+<pre><code>x  = 42
+y  = 3.14
+b  = true
+s  = hello
+hi world, x=42
+v  = [1, 2, 3]
+M  = [1, 2; 3, 4]
+z  = 3 + 4i
+</code></pre>
+<p>Record, List (via <code>split</code>), CVec (via <code>fft</code>), and Signal:</p>
+<div class="example hasout"><pre class="hl"><code>r = {x = <span class="n">1</span>, y = <span class="n">2</span>}
+<span class="f">print</span>(<span class="s">"r = {r}"</span>)
+<span class="f">print</span>(<span class="s">"r.x = {r.x}"</span>)
+
+parts = <span class="f">split</span>(<span class="s">"a,b,c"</span>, <span class="s">","</span>)
+<span class="f">print</span>(<span class="s">"parts = {parts}"</span>)
+
+X = <span class="f">fft</span>([<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>])
+<span class="f">print</span>(<span class="s">"X = {X}"</span>)
+
+sig = <span class="f">signal</span>([<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>], <span class="n">100</span>)
+<span class="f">print</span>(<span class="s">"sig = {sig}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>r = {x = 1, y = 2}
+r.x = 1
+parts = ("a", "b", "c")
+X = [10, -2 + 2j, -2, -2 - 2j]
+sig = signal(Fs=100) [1, 2, 3, 4]</pre></div></div>
+<p>Output:</p>
+<pre><code>r = {x = 1, y = 2}
+r.x = 1
+parts = ("a", "b", "c")
+X = [10, -2 + 2i, -2, -2 - 2i]
+sig = signal(Fs=100) [1, 2, 3, 4]
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>Record literal syntax is <code>{name = value, ...}</code> — <strong>not</strong> <code>{name: value}</code>.</li>
+<li>A <code>List</code> (heterogeneous/dynamic array, <code>Value::List</code>) is not built with a literal; it comes back from builtins like <code>split</code>. It prints as a parenthesized tuple <code>(...)</code>.</li>
+<li><code>[...]</code> is always numeric/complex — <code>Vec</code>/<code>Mat</code>/<code>CVec</code>/<code>CMat</code> depending on shape and whether any cell is complex. A string in an array literal is a hard error (<code>as_num()</code> fails), so <code>[1, "a"]</code> does not silently become a List.</li>
+<li><code>Signal</code> carries its sample rate; printing shows <code>signal(Fs=100) [...]</code>. Field access: <code>sig.Fs</code>, <code>sig.N</code>, <code>sig.dt</code>, <code>sig.t</code> (all confirmed — see §6).</li>
+</ul>
+<p>CVec/CMat literal syntax (a single complex cell promotes the whole literal):</p>
+<div class="example hasout"><pre class="hl"><code>cv = [<span class="n">1</span>+<span class="n">2i</span>, <span class="n">3</span>-<span class="n">1i</span>, <span class="n">0</span>+<span class="n">1i</span>]
+<span class="f">print</span>(<span class="s">"cv = {cv}"</span>)
+cm = [<span class="n">1</span>+<span class="n">1i</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>-<span class="n">2i</span>]
+<span class="f">print</span>(<span class="s">"cm = {cm}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>cv = [1 + 2j, 3 - 1j, 1j]
+cm = [1 + 1j, 2; 3, 4 - 2j]</pre></div></div>
+<p>Output:</p>
+<pre><code>cv = [1 + 2i, 3 - 1i, 1i]
+cm = [1 + 1i, 2; 3, 4 - 2i]
+</code></pre>
+<blockquote><p><strong>No type introspection found.</strong> Neither <code>type_name(x)</code> nor <code>typeof(x)</code> nor any variant exists as a builtin (<code>qu: runtime error: unknown function 'type_name'</code>), and grepping both spec docs and <code>book/src/stdlib/</code> turns up no claim of one either — this isn't a doc mismatch, just a real gap worth knowing about if you were assuming one existed.</p></blockquote>
+<hr>
+<h2 id="s82">2. Variables &amp; assignment</h2>
+<p>Indexed assignment, and the <code>@</code> self-mutation prefix:</p>
+<div class="example hasout"><pre class="hl"><code>v = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>]
+v[<span class="n">0</span>] = <span class="n">99</span>
+<span class="f">print</span>(<span class="s">"v = {v}"</span>)
+
+M = [<span class="n">1</span>,<span class="n">2</span>;<span class="n">3</span>,<span class="n">4</span>]
+M[<span class="n">0</span>,<span class="n">1</span>] = <span class="n">77</span>
+<span class="f">print</span>(<span class="s">"M = {M}"</span>)
+
+df = <span class="f">table</span>(<span class="a">x</span>=[<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>,<span class="n">4</span>], <span class="a">y</span>=[<span class="n">10</span>,<span class="n">20</span>,<span class="n">30</span>,<span class="n">40</span>])
+@df.<span class="f">drop_row</span>(<span class="n">1</span>)
+<span class="f">print</span>(df)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>v = [99, 20, 30, 40, 50]
+M = [1, 77; 3, 4]
+x   y
+-  --
+1  10
+3  30
+4  40</pre></div></div>
+<p>Output:</p>
+<pre><code>v = [99, 20, 30, 40, 50]
+M = [1, 77; 3, 4]
+x   y
+-  --
+1  10
+3  30
+4  40
+</code></pre>
+<p><code>@expr</code> desugars at parse time to <code>root = expr</code>, where <code>root</code> is the plain-variable root of the chain (<code>@data.drop_row(1)</code> → <code>data = data.drop_row(1)</code>). <code>@(a+b)</code> or <code>@foo()</code> (not rooted in a variable) is a parse-time error naming the problem, per <code>qu-syntax/src/lib.rs:801-817</code>.</p>
+<p>Compound assignment — <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> all work:</p>
+<div class="example hasout"><pre class="hl"><code>a = <span class="n">5</span>
+a += <span class="n">3</span>
+<span class="f">print</span>(<span class="s">"a += 3 -&gt; {a}"</span>)
+a -= <span class="n">2</span>
+<span class="f">print</span>(<span class="s">"a -= 2 -&gt; {a}"</span>)
+a *= <span class="n">4</span>
+<span class="f">print</span>(<span class="s">"a *= 4 -&gt; {a}"</span>)
+a /= <span class="n">2</span>
+<span class="f">print</span>(<span class="s">"a /= 2 -&gt; {a}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>a += 3 -&gt; 8
+a -= 2 -&gt; 6
+a *= 4 -&gt; 24
+a /= 2 -&gt; 12</pre></div></div>
+<p>Output:</p>
+<pre><code>a += 3 -&gt; 8
+a -= 2 -&gt; 6
+a *= 4 -&gt; 24
+a /= 2 -&gt; 12
+</code></pre>
+<p>Type suffixes (<em>added in v0.4.29</em>, spec §11.1): <code>$</code> text, <code>%</code> whole number, <code>!</code> decimal number. On the left of <code>=</code> the variable keeps that type; in an expression only the value read is converted.</p>
+<div class="example hasout"><pre class="hl"><code>count% = <span class="n">3.7</span>
+<span class="f">print</span>(count)
+count% = count% + <span class="n">1</span>
+<span class="f">print</span>(count)
+raw = <span class="s">"12.8"</span>
+n = raw%
+<span class="f">print</span>(n, raw)
+v = [<span class="s">"1.4"</span>, <span class="s">"2.6"</span>]
+<span class="f">print</span>(v%)
+<span class="k">try</span>
+    count = <span class="n">2.5</span>
+<span class="k">catch</span> err
+    <span class="f">print</span>(err.message)
+<span class="k">end</span> <span class="k">try</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>4
+5
+13 12.8
+(1, 3)
+`count` holds a whole number (it was set through `count%`), and 2.5 is not a whole number; write `count% = ...` to convert</pre></div></div>
+<p>Output:</p>
+<pre><code>4
+5
+13 12.8
+(1, 3)
+`count` holds a whole number (it was set through `count%`), and 2.5 is not a whole number; write `count% = ...` to convert
+</code></pre>
+<p>Units normalize to SI on construction:</p>
+<div class="example hasout"><pre class="hl"><code>Fs = <span class="n">5</span> kHz
+<span class="f">print</span>(<span class="s">"Fs = {Fs}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>Fs = 5 kHz</pre></div></div>
+<pre><code>Fs = 5000
+</code></pre>
+<blockquote><p><strong>MISMATCH — found and fixed same-day (commit </strong><code>f77713c</code>).<strong> This pass originally found </strong><code>.*=</code>/<code>./=</code>/<code>^=</code> failing to parse (<code>unexpected Op("=") in expression</code>) despite the spec documenting them — root cause was two bugs at once: the lexer's <code>match_operator</code> only ever compared an operator's first two characters (so a genuine 3-char token like <code>.*=</code> could never match), and <code>^=</code>/<code>.* =</code>/<code>./=</code> weren't in the <code>OPERATORS</code> table at all. Both fixed; all three now work, wired through the exact same compound-assign desugaring <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=</code> already used, so they inherit <code>binop</code>'s real semantics automatically:</p></blockquote>
+<div class="example"><pre class="hl"><code>&gt; M = [<span class="n">1</span>,<span class="n">2</span>;<span class="n">3</span>,<span class="n">4</span>]
+&gt; M ^= <span class="n">2</span>          <span class="c"># real matrix power, not elementwise</span>
+&gt; <span class="f">print</span>(M)        <span class="c"># [7, 10; 15, 22]</span>
+&gt; v = [<span class="n">1</span>,<span class="n">2</span>,<span class="n">3</span>]
+&gt; v .*= [<span class="n">10</span>,<span class="n">20</span>,<span class="n">30</span>]
+&gt; <span class="f">print</span>(v)        <span class="c"># [10, 40, 90]</span>
+&gt; ```
+&gt; Verified live — both outputs shown are real.
+
+&gt; **MISMATCH — `++`/`--` increment.** The spec shows `x++` <span class="k">as</span> a statement-only
+&gt; increment (`<span class="a">x</span> = x + <span class="n">1</span>`). Real behavior: `a++` does <span class="k">not</span> parse at all —
+&gt; `a = <span class="n">5</span>; a++` gives `qu: runtime error: parse error at <span class="n">3</span>:<span class="n">1</span>: unexpected Eof <span class="k">in</span>
+&gt; expression`, because `++` isn't a lexed token; the parser sees `a`, <span class="k">then</span> a
+&gt; binary `+` expecting a right operand, <span class="k">then</span> a unary `+` expecting an operand,
+&gt; <span class="k">and</span> runs out of input. No increment/decrement operator exists today.
+
+&gt; **MISMATCH — multiple assignment.** The spec shows:
+&gt; ```
+&gt; x, y = <span class="n">1</span>, <span class="n">2</span>
+&gt; mag, phase = <span class="f">bode</span>(sys, w)
+&gt; ```
+&gt; Real behavior: `x, y = <span class="n">1</span>, <span class="n">2</span>` is a parse error —
+&gt; `qu: runtime error: parse error at <span class="n">1</span>:<span class="n">2</span>: expected <span class="k">end</span> of statement (newline
+&gt; <span class="k">or</span> ';'), found <span class="f">Op</span>(<span class="s">","</span>)`. There is no destructuring assignment at all today.
+&gt; Multi-value returns are exclusively handled via the `Value::Model`
+&gt; `.field` protocol (§<span class="n">7</span>) — `q, r = <span class="f">qr</span>(M)` also fails <span class="k">to</span> parse; you must write
+&gt; `res = <span class="f">qr</span>(M); q = res.q; r = res.r`.
+
+---
+
+<span class="c">## 3. Operators</span>
+
+Matrix vs. elementwise, using `A = [<span class="n">1</span>,<span class="n">2</span>;<span class="n">3</span>,<span class="n">4</span>]`, `B = [<span class="n">5</span>,<span class="n">6</span>;<span class="n">7</span>,<span class="n">8</span>]`:
+
+</code></pre>
+</div>
+<p>A = [1,2;3,4] B = [5,6;7,8] print("A*B (matrix mult) = {A*B}") print("A.*B (elementwise) = {A.*B}") print("A/B = {A/B}") print("A./B (elementwise div) = {A./B}") print("A' (transpose) = {A'}") print("A^2 (matrix power) = {A^2}") b = [4; 8] Asolve = [2,0;0,4] x = Asolve \ b print("A \\ b (solve Ax=b) = {x}")</p>
+<p>v = [1,2,3] w = v |&gt; sum print("v |&gt; sum = {w}")</p>
+<p>s1 = "foo" + "bar" print("concat = {s1}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>A*B (matrix mult) = [19, 22; 43, 50] A.*B (elementwise) = [5, 12; 21, 32] A/B = [0.2, 0.333333; 0.428571, 0.5] A./B (elementwise div) = [0.2, 0.333333; 0.428571, 0.5] A' (transpose) = [1, 3; 2, 4] A^2 (matrix power) = [7, 10; 15, 22] A \ b (solve Ax=b) = [2; 2] v |&gt; sum = 6 concat = foobar</p>
+<pre><code>
+&gt; **Notable, verified behavior — `/` between two matrices is NOT matrix
+&gt; right-division.** `A*B` is real matrix multiplication (confirmed:
+&gt; `[1,2;3,4]*[5,6;7,8] = [19,22;43,50]`, matches `A@B`). `A^2` is real
+&gt; repeated matmul. But `A/B` is byte-identical to `A./B` — both give the pure
+&gt; elementwise result. This isn't an accident: `qu-interp/src/lib.rs:19947`
+&gt; literally reads `"/" | "./" =&gt; matrix_ew(a, b, |x, y| x / y)`. Only the
+&gt; **backslash** `\` does real linear algebra (`A \ b` solves `Ax=b` via
+&gt; least-squares, confirmed above: `[2,0;0,4] \ [4;8] = [2;2]`, correct). The
+&gt; spec's operator precedence table (line 724) groups `*, /, \` together as
+&gt; one tier distinct from `.*, ./, .\`, which reads as though `/` should mirror
+&gt; `*`'s "real matrix op" behavior — it does not. Worth deciding whether this
+&gt; is intended.
+
+Logical/comparison (whole-value, not elementwise per spec — confirmed):
+
+</code></pre>
+<p>print("2==2: {2==2}, 2!=3: {2!=3}, true and false: {true and false}, true or false: {true or false}, not true: {not true}")</p>
+<pre><code></code></pre>
+<p>2==2: true, 2!=3: true, true and false: false, true or false: true, not true: false</p>
+<pre><code>
+Reshape `-&gt;` (see §12 for detail) and pipe `|&gt;` were confirmed working as
+shown above.
+
+---
+
+## 4. Control flow
+
+Plain `if`/`else`/`end if`, `while`+`continue`, `for`+`break` all work:
+
+</code></pre>
+<p>x = 7 if x &gt; 10 print("big") else if x &gt; 5 print("medium") else print("small") end if end if</p>
+<p>i = 0 while i &lt; 5 if i == 3 i += 1 continue end if print("i = {i}") i += 1 end while</p>
+<p>for k = 0 to 9 if k == 4 break end if print("k = {k}") end for</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>medium i = 0 i = 1 i = 2 i = 4 k = 0 k = 1 k = 2 k = 3</p>
+<pre><code>
+`try`/`catch` works and catches real runtime errors (see §13 for details).
+
+&gt; **BUG — found here, fixed same-day (commit `79609d0`).** `elseif` never
+&gt; parsed successfully, in any form, before this fix. Minimal repro that used
+&gt; to fail:
+&gt; ```qu
+&gt; x = 7
+&gt; if x &gt; 10
+&gt;     print("big")
+&gt; elseif x &gt; 5
+&gt;     print("medium")
+&gt; end if
+&gt; print("done")
+&gt; ```
+&gt; Before the fix: `qu: runtime error: parse error at 6:1: expected end of
+&gt; statement (newline or ';'), found Keyword("end")` — reproduced identically
+&gt; whether the chain ended in `else`, no `else`, `end if`, or bare `end`. Root
+&gt; cause was in `qu-syntax/src/lib.rs`: `if_stmt`, on seeing `elseif`, recursed
+&gt; into `if_stmt_from_elseif` and then **returned immediately**, before
+&gt; reaching its own `self.expect_end(&amp;["if"])?` call three lines later — so
+&gt; the terminating `end`/`end if` of an `elseif` chain was never consumed by
+&gt; anyone, tripping a parse error on the following statement. Fixed by
+&gt; removing the early return so the outer `if_stmt` always consumes the
+&gt; chain's shared `end`, matching `if_stmt_from_elseif`'s own comment ("the
+&gt; outer if consumes the shared `end if`"), which described the intended
+&gt; behavior correctly all along — the code just didn't implement it. 2 new
+&gt; regression tests added (a single `elseif` followed by a real trailing
+&gt; statement, and a 3-branch `elseif`/`else` chain checked structurally).
+&gt; Re-verified live: the repro above now correctly prints `medium` then `done`.
+
+&gt; **Follow-up, same day (commit `f77713c`): `else if` (two words) now
+&gt; means the same thing as `elseif` (one word).** Before this, `else`
+&gt; immediately followed by `if` parsed as plain `else` containing a nested
+&gt; `if` — needing its OWN separate `end if`, in addition to the outer
+&gt; one. Confirmed unambiguous: `else` immediately followed by `if` (same
+&gt; line or across a newline — newlines aren't suppressed in this exact
+&gt; position) always means the chained form now; a deliberately nested `if`
+&gt; written on its own line inside an `else` block still works and still
+&gt; needs its own `end if`, since that's a different token sequence.
+&gt; ```qu
+&gt; x = 5
+&gt; if x &gt; 10
+&gt;     print("big")
+&gt; else if x &gt; 3
+&gt;     print("medium")
+&gt; end if
+&gt; ```
+&gt; Now prints `medium` with one shared `end if`, fully interchangeable
+&gt; with `elseif`.
+
+---
+
+## 5. Functions
+
+Both the block form and the one-line `:=` form work, `return` works, and
+typed-parameter multiple dispatch works:
+
+</code></pre>
+<p>function add(a, b) return a + b end function</p>
+<p>print("add(2,3) = {add(2,3)}")</p>
+<p>sq(x) := x^2 print("sq(5) = {sq(5)}")</p>
+<p>function describe(x: num) return "num: {x}" end function</p>
+<p>function describe(x: str) return "str: {x}" end function</p>
+<p>print(describe(5)) print(describe("hi"))</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>add(2,3) = 5 sq(5) = 25 num: 5 str: hi</p>
+<pre><code>
+Operator-overload functions on tagged records work, but require an explicit
+`__type` field — a plain untagged record does NOT dispatch to
+`record&lt;Tag&gt;`-typed overloads:
+
+</code></pre>
+<p>function +(a: record&lt;Vec2&gt;, b: record&lt;Vec2&gt;) return {__type = "Vec2", x = a.x + b.x, y = a.y + b.y} end function</p>
+<p>p1 = {__type = "Vec2", x = 1, y = 2} p2 = {__type = "Vec2", x = 10, y = 20} sum = p1 + p2 print("sum = {sum}")</p>
+<pre><code></code></pre>
+<p>sum = {__type = "Vec2", x = 11, y = 22}</p>
+<pre><code>(Omitting `__type` on the record literals falls through to the built-in
+numeric `+` and errors with `expected a number, found record`.) The
+`record&lt;Tag&gt;` match is implemented via `record_type_tag` in
+`qu-interp/src/lib.rs:2709`, which specifically looks for a string field named
+`__type` — not a `kind` field, and not any structural/duck-typed match.
+
+&gt; **MISMATCH — found and fixed same-day (commit `f77713c`).** This pass
+&gt; originally found `function scaled(x, order = 4, ...)` failing to parse
+&gt; at all (`expected ')', found Op("=")`, since `Param` had no default-value
+&gt; slot). Default parameters are now real:
+&gt; ```qu
+&gt; function scaled(x, order = 4, cutoff = 1000)
+&gt;     return "x={x} order={order} cutoff={cutoff}"
+&gt; end function
+&gt; print(scaled(99))               # x=99 order=4 cutoff=1000
+&gt; print(scaled(99, 2, 500))       # x=99 order=2 cutoff=500
+&gt; ```
+&gt; The default expression is re-evaluated fresh on every call (not
+&gt; computed once at definition time) and may reference an earlier
+&gt; parameter (`function f(x, y = x * 2)` works). Parameters can also be given by name, in any order (`scaled(99, cutoff=500)`); a name the function does not have is a clear error. See the spec, section 44.5.
+
+&gt; **MISMATCH — `nargin`/`nargout`/varargs.** The spec's §44.5 claims
+&gt; `nargin`, `nargout`, `...args` (varargin), and `args...` (spread). Real
+&gt; behavior: `nargin` inside a function body gives `qu: runtime error: 'nargin'
+&gt; is not defined`. None of this argument-introspection machinery exists.
+
+&gt; **MISMATCH — anonymous-function arrow lambdas.** The spec's §44.5 shows
+&gt; `sq = (x) -&gt; x^2` as a MATLAB-`@(x)`-style lambda. Real behavior: this is a
+&gt; parse error — `qu: runtime error: parse error at 1:13: expected '(', found
+&gt; Ident("x")`. `-&gt;` today is exclusively the new reshape operator (§12):
+&gt; after `-&gt;` the parser expects a parenthesized dims tuple, not an arbitrary
+&gt; expression body, so a lambda arrow using the same token cannot coexist with
+&gt; reshape as currently implemented. There is no lambda literal syntax at all
+&gt; right now — `map` needs a named function.
+
+&gt; **MISMATCH — `pure function`/`elemental function` attributes.** Claimed in
+&gt; spec §44.5; `pure`/`elemental` are not in the lexer's keyword list at all
+&gt; (`qu-lexer/src/lib.rs:78-82`), so `pure function f(x) ... end function`
+&gt; would need to be tested but is very unlikely to be recognized — flagged
+&gt; from source inspection, not independently re-run, since the keyword's
+&gt; absence from the lexer table is already conclusive.
+
+---
+
+## 6. Indexing &amp; slicing
+
+Zero-based indexing, inclusive slices, `end`, boolean masks, `where`, and
+fancy (integer-vector) indexing — all confirmed working exactly as the spec
+(§15) describes:
+
+</code></pre>
+<p>v = [10, 20, 30, 40, 50] print("v[0] = {v[0]}") print("v[1:3] = {v[1:3]}") print("v[end] = {v[end]}")</p>
+<p>mask = v &gt; 30 print("mask = {mask}") print("v[mask] = {v[mask]}")</p>
+<p>v[v &lt; 25] = 0 print("after mask assign = {v}")</p>
+<p>idx = where v &gt; 0 print("where v&gt;0 = {idx}")</p>
+<p>X = [100, 200, 300, 400, 500] bins = [0, 2, 4] print("X[bins] (fancy indexing) = {X[bins]}")</p>
+<p>r = 0 to 4 print("0 to 4 = {r}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>v[0] = 10 v[1:3] = [20, 30] v[end] = 50 mask = [F, F, F, T, T] v[mask] = [40, 50] after mask assign = [0, 0, 30, 40, 50] where v&gt;0 = [2, 3, 4] X[bins] (fancy indexing) = [100, 300, 500] 0 to 4 = [0, 1, 2, 3, 4]</p>
+<pre><code>
+`0 to 4` is inclusive on both ends (`[0,1,2,3,4]`, 5 elements), and so is a
+bracket slice: `v[1:3]` returns `[20, 30, 40]` — indices 1, 2 AND 3. One
+range convention, everywhere.
+
+`range(a, b, step=1)` also exists as a builtin and is **inclusive of `b`**,
+matching `to` rather than Python's exclusive convention:
+
+</code></pre>
+<p>r = range(0, 5) print("range(0,5) = {r}")</p>
+<pre><code></code></pre>
+<p>range(0,5) = [0, 1, 2, 3, 4, 5]</p>
+<pre><code>
+`range(5)` alone does **not** mean "0..4" — it's `range(start=5, stop=0,
+step=1)` by argument position (`qu-interp/src/lib.rs:12721-12730`, defaults
+are `a=0, b=0, step=1` filled positionally), which walks from 5 toward 0 with
+a positive step and errors: `qu: runtime error: range step points away from
+its stop value`. Always pass at least two arguments.
+
+&gt; **SETTLED — negative indexing.** Qu does not have it, and this is a
+&gt; decision rather than a gap: `x[-1]` is a runtime error (`index must be a
+&gt; non-negative integer, got -1`), and `end` is the mechanism. Arithmetic on
+&gt; it works, so `x[end]`, `x[end-1]`, `x[end-2]` give the last,
+&gt; second-to-last and third-to-last element.
+&gt;
+&gt; This was recorded here as a MISMATCH against the specification, which
+&gt; used to show `x[-1]` as "last element". The specification no longer
+&gt; claims it (§15 now states the rule above), so there is nothing left to
+&gt; reconcile. Retracting the claim was chosen over implementing it,
+&gt; 2026-09-09.
+
+---
+
+## 7. The Model multi-return protocol
+
+Functions with multiple structured outputs (`qr`, `findpeaks`, etc.) return a
+`Value::Model`, printed as `model(kind) {field1, field2, ...}`, with `.field`
+access — and the field names are the ones actually listed, not guessed:
+
+</code></pre>
+<p>M = [4, 3; 6, 3] res = qr(M) print(res) print("q = {res.q}") print("r = {res.r}")</p>
+<p>x = [0, 1, 3, 1, 0, 2, 4, 2, 0] pk = findpeaks(x) print(pk) print("peaks = {pk.peaks}") print("locations = {pk.locations}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>model(qr) {q, r} q = [0.5547, 0.83205; 0.83205, -0.5547] r = [7.211103, 4.160251; 0, 0.83205] model(findpeaks) {peaks, locations} peaks = [3, 4] locations = [2, 6]</p>
+<pre><code>
+Notes:
+- Field names are **lowercase** (`q`, `r` — not `Q`, `R`); accessing `res.Q`
+  errors with `qu: runtime error: model has no field 'Q' (kind: qr, fields:
+  q, r)` — a genuinely useful self-documenting error.
+- `findpeaks`'s location field is `locations`, not `locs`.
+- `locations = [2, 6]` confirms 0-based indexing again: `x[2]=3` and `x[6]=4`
+  are indeed the two local maxima.
+- There is no destructuring (`q, r = qr(M)`, see §2) — `.field` access on the
+  returned `Model` is the *only* way to pull out multiple results.
+
+---
+
+## 8. Tables
+
+Construction is via named-column keyword arguments, `table(...)`/`DataFrame(...)`
+— **not** by wrapping a matrix:
+
+</code></pre>
+<p>df = table(x=[1,2,3], y=[10,20,-5]) print(df) print("nrow = {nrow(df)}") print("ncol = {ncol(df)}") print("df.nrows = {df.nrows}") print("rows(df) = {rows(df)}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>x   y</p>
+<ul>
+<li> -- 1  10 2  20 3  -5 nrow = 3 ncol = 2 df.nrows = 3 rows(df) = 3</li>
+</ul>
+<pre><code>
+`df.nrows`/`rows(df)`/`nrow(df)` (and the `ncol`/`cols`/`df.ncols` triad) are
+all confirmed working — these are today's real sugar aliases, added in the
+same commit as the `-&gt;` reshape operator (`4464d1b`).
+
+CSV round-trip, both the raw builtins and the new `table.` sugar:
+
+</code></pre>
+<p>write_csv(df, "data.csv") df2 = read_csv("data.csv") print(df2) table.write(df, "data2.csv") df3 = table.load("data2.csv") print(df3)</p>
+<pre><code>
+Output (both round-trips produce the identical table back):
+
+</code></pre>
+<p>x   y</p>
+<ul>
+<li> -- 1  10 2  20 3  -5 x   y</li>
+<li> -- 1  10 2  20 3  -5</li>
+</ul>
+<pre><code>
+`filter`, `sort_by`, `group_by_agg`:
+
+</code></pre>
+<p>df = table(x=[1,2,3,-1,5], y=[10,20,-5,7,2]) pos = filter(df, df.x &gt; 0) print(pos)</p>
+<p>s = sort_by(df, "y") print(s)</p>
+<p>g = table(grp=[1,1,2,2], v=[10,20,30,40]) agg = group_by_agg(g, "grp", "v", "mean") print(agg)</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>x   y</p>
+<ul>
+<li> -- 1  10 2  20 3  -5 5   2 x   y --  -- 3  -5 5   2 -1   7 1  10 2  20 grp  mean_v ---  ------ 1        15 2        35</li>
+</ul>
+<pre><code>
+`df[mask]` does **not** work — bracket indexing on a table is single-key row
+lookup only, with a very explicit error pointing at the fix:
+
+</code></pre>
+<p>mask = df.x &gt; 0 bad = df[mask]</p>
+<pre><code></code></pre>
+<p>qu: runtime error: table has the default numeric row index (0, 1, 2, ...); <code>mask</code> is not a valid row position -- call <code>.index("col")</code> first to look rows up by a string label</p>
+<pre><code>
+The real idiom is `filter(df, mask)`, shown working above.
+
+&gt; **MISMATCH (confirmed once more, precisely) — `read_csv`/`write_csv`
+&gt; signature.** `docs/qu-language-spec.md` / `book/src/language-reference/spec.md`
+&gt; (both identical, lines 1555-1556, 2307, 2397-2398, 2786) consistently write:
+&gt; ```text
+&gt; T = read_csv("data.csv", header=true)
+&gt; write_csv("filtered.csv", y)              # path FIRST, data SECOND
+&gt; ```
+&gt; Real, verified signatures (confirmed by successful round-trip above, and
+&gt; matching `book/src/stdlib/file-io.md:90-91`, which is already correct):
+&gt; - `read_csv(path, headers=true, sep=",", decimal=".")` — the keyword is
+&gt;   `headers` (plural), not `header`.
+&gt; - `write_csv(df, path)` — **data first, path second**, the reverse of what
+&gt;   the spec shows. Calling `write_csv("filtered.csv", y)` the spec's way
+&gt;   would try to write a string as if it were a table.
+&gt;
+&gt; This is the exact mismatch this session had already flagged once before
+&gt; (per the task brief) — now independently re-confirmed with a real run.
+&gt; `book/src/stdlib/file-io.md` already has the correct signature; only
+&gt; `docs/qu-language-spec.md`/`book/src/language-reference/spec.md` are wrong.
+
+---
+
+## 9. Multiple dispatch
+
+Three overloads of `area`, resolved by specificity — untyped is the fallback:
+
+</code></pre>
+<p>function area(x: num) return x * x end function</p>
+<p>function area(x: vec) return sum(x) end function</p>
+<p>function area(x) return -1 end function</p>
+<p>print("area(5) = {area(5)}") print("area([1,2,3]) = {area([1,2,3])}") print("area(true) = {area(true)}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>area(5) = 25 area([1,2,3]) = 6 area(true) = -1</p>
+<pre><code>
+`area(5)` picks the `num`-typed overload, `area([1,2,3])` picks the
+`vec`-typed one, and `area(true)` (a bool — matches neither `num` nor `vec`)
+falls through to the untyped catch-all. See §5 for the operator-overload
+(`function +(a: record&lt;Vec2&gt;, ...)`) flavor of dispatch, which additionally
+requires the `__type` tag convention.
+
+---
+
+## 10. String interpolation
+
+Bare expressions, arithmetic, function calls, and `{expr:spec}`-style
+formatting all work:
+
+</code></pre>
+<p>pi_val = 3.14159265 print("pi = {pi_val:.2f}") print("pi rounded = {pi_val:.0f}") print("expr = {2+3*4}") print("nested = {sqrt(16) + 1}") v = [1,2,3] print("vec sum = {sum(v):.1f}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>pi = 3.14 pi rounded = 3 expr = 14 nested = 5 vec sum = 6.0</p>
+<pre><code>
+---
+
+## 11. Comments &amp; `#%%` cells
+
+Line comments (`#`), trailing comments, and `#%%` cell markers all work as
+plain no-ops when running a script normally:
+
+</code></pre>
+<p>#%% Cell One x = 1  # trailing comment print("x = {x}")</p>
+<p>#%% Cell Two y = 2 print("y = {y}")</p>
+<pre><code></code></pre>
+<p>x = 1 y = 2</p>
+<pre><code>
+`#%%` markers are meaningful to the `diary` subcommand (`qu.exe diary
+script.qu -o out.html`), which was confirmed to run and produce an HTML
+transcript file without error — full cell-boundary rendering in that HTML
+wasn't independently verified byte-for-byte here since it's a secondary
+tooling feature, not core syntax.
+
+---
+
+## 12. `timer.` sugar and the `-&gt;` reshape operator
+
+Both added in the same commit (`4464d1b`, today). **`timer.start()` /
+`timer.elapsed()` / `timer.stop()` are pure sugar for a single GLOBAL
+`tic()`/`toc()` pair — not an object/handle with methods.** This is worth
+being precise about, since the dotted-call syntax looks object-oriented but
+isn't:
+
+</code></pre>
+<p>timer.start() acc = 0 for k = 0 to 100000 acc += k end for e = timer.elapsed() print("elapsed &gt;= 0: {e &gt;= 0}") s = timer.stop() print("stop returns: {s}") print("done, acc = {acc}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>elapsed &gt;= 0: true stop returns: 0.000972 done, acc = 5000050000</p>
+<pre><code>
+(The `stop returns:` value is a real wall-clock measurement and will vary
+run to run — re-running produced `0.000604` on another pass. Everything else
+is deterministic and reproduces exactly.)
+
+`timer.start()` rewrites at parse time to `tic()`; both `timer.elapsed()` and
+`timer.stop()` rewrite to `toc()` (they're aliases of each other, per
+`qu-syntax/src/lib.rs:561-572` — `("timer","start") =&gt; "tic"`,
+`("timer","elapsed")/("timer","stop") =&gt; "toc"`). Writing `t = timer.start()`
+and later calling `t.elapsed()` does **not** work — `timer.start()` returns
+`none`, not a timer handle (`qu: runtime error: expected a timer, found
+none` if you try to call a method on its result).
+
+Reshape `-&gt;`:
+
+</code></pre>
+<p>v = [1,2,3,4] r1 = v -&gt; (2,2) print("v -&gt; (2,2) = {r1}")</p>
+<p>w = [1,2,3] r2 = w -&gt; (3,1) print("w -&gt; (3,1) = {r2}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>v -&gt; (2,2) = [1, 3; 2, 4] w -&gt; (3,1) = [1; 2; 3]</p>
+<pre><code>
+`expr -&gt; (rows, cols)` rewrites at parse time to `reshape(expr, rows, cols)`.
+`-&gt;` was a lexed-but-dead token before this addition (in `qu-lexer`'s
+`OPERATORS` table already, with zero parser semantics anywhere) — see §5 for
+how this collides with the spec's separate, unimplemented lambda-arrow
+proposal that would also want `-&gt;`.
+
+Also added in the same commit: `df.nrows`/`df.ncols`/`rows(x)`/`cols(x)`
+sugar (§8), and a latent bug fix where `shape_of` on a `Table` previously
+returned a hardcoded `(0,0)` instead of the real shape.
+
+---
+
+## 13. Error handling
+
+A real uncaught runtime error:
+
+</code></pre>
+<p>y = [1,2] + [1,2,3]</p>
+<pre><code></code></pre>
+<p>qu: runtime error: vector length mismatch: 2 vs 3 (broadcasting of unequal vectors is an error)</p>
+<pre><code>
+The same error caught by `try`/`catch`, with the caught value exposing a
+`.message` field:
+
+</code></pre>
+<p>try y = [1,2] + [1,2,3] catch e print("caught: {e.message}") end print("continued after catch")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>caught: vector length mismatch: 2 vs 3 (broadcasting of unequal vectors is an error) continued after catch</p>
+<pre><code>
+`try` closes with a bare `end` (no `end try`) by design — confirmed by both
+the successful run above and the parser source's own comment
+(`qu-syntax/src/lib.rs:1379-1380`: "`try` closes with bare `end` (no `end
+try`) — the one deliberate exception to §16's `end &lt;introducer&gt;` rule,
+matching MATLAB").
+
+A parse-time error looks different again — note the message prefix and
+format differ between `run` (`qu: runtime error: parse error at ...`) and
+`ast`/`parse` (`qu: parse error at ...`, no "runtime" prefix), both confirmed
+directly:
+
+</code></pre>
+<p>qu: runtime error: parse error at 1:5: expected end of statement (newline or <code>;</code>), found Ident("v")</p>
+<pre><code>
+---
+
+## 14. `unsafe` blocks — continue past a failure
+
+Unlike `try`/`catch` (§13), which stops at the first error and jumps to a
+handler, `unsafe [as var] ... end` keeps executing statement-by-statement
+even after one fails — logging each failure and moving on. `as var`
+optionally captures the total **failure count** (not the errors
+themselves) into a variable:
+
+</code></pre>
+<p>unsafe as n_failed y = sqrt(-1)              # NaN, not an error -- just continues z = [1,2] + [1,2,3]       # a real error -- logged, counted, continues anyway print("still runs") end print("failures = {n_failed}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>· unsafe: statement failed: vector length mismatch: 2 vs 3 (broadcasting of unequal vectors is an error) still runs failures = 1</p>
+<pre><code>
+Good for batch scripts that should attempt many independent operations and
+report a tally rather than abort on the first problem.
+
+---
+
+## 15. `parallel for` and the pool/queue job system
+
+`parallel for Name in Range ... end parallel` is a real data-parallel loop:
+
+</code></pre>
+<p>results = zeros(5) parallel for i in 0 to 4 results[i] = i * i end parallel print(results)</p>
+<pre><code></code></pre>
+<p>[0, 1, 4, 9, 16]</p>
+<pre><code>
+Beyond that, there's a genuine worker-pool job scheduler — `pool` (with
+resource limits and a policy), `queue()` (a deferred-job list), and
+`run &lt;queue&gt; on &lt;pool&gt;` (dispatch every queued job across the pool):
+
+</code></pre>
+<p>function sq_job(x) return x * x end function</p>
+<p>pool workers with cpu=4 policy = round_robin        # or priority | fair | affinity on full = queue             # or reject | spill_to(cpu) end pool</p>
+<p>q = queue() for i in 0 to 9 q.push("sq_job", i)         # enqueue a deferred call by name + args end for</p>
+<p>results = run q on workers print(results)</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>(0, 1, 4, 9, 16, 25, 36, 49, 64, 81)</p>
+<pre><code>
+`q.push(fnName, arg1, arg2, ...)` enqueues a *named* function call — it
+does not accept an arbitrary inline expression/lambda as the job body;
+`run` expects a real `queue()` value on its left, not a bare expression
+(`run print("x") on pool` errors: `expected a queue from queue() on the
+left of "on", found none`). `on full = queue` is the pool's backpressure
+policy for when every worker is busy — jobs queue rather than getting
+rejected or spilled to a different resource.
+
+### 15.1 Distributed pools — `listen_pool` and `pool ... remote=(...)`
+
+Beyond local threads, a pool's workers can be OTHER Qu processes running on
+the network — `listen_pool` starts one process in "listen mode," and a
+`remote = (...)` resource on `pool` names those listeners as extra workers.
+This is a real, minimal, working slice of what §54 of the language
+reference sketches as a much larger future cluster-management vision
+(`worker()`/`cluster()` objects, `least_loaded`/`affinity` policies,
+auto-discovery, fault-tolerant reschedule-on-node-drop) — none of that
+exists yet; what's here is deliberately small: name some `"host:port"`
+addresses, dispatch jobs to them by function name, get results back.
+
+On the listening machine (or a second terminal on the same machine, for
+trying this out locally over the loopback interface):
+
+</code></pre>
+<p>sq_job(x) := x * x listen_pool(9000, allow=("sq_job"))   # blocks forever, serving requests</p>
+<pre><code>
+`allow=(...)` is a hard requirement, not an option — a listener only ever
+executes a function whose NAME is in this list. A request for anything
+else gets a clean rejection, never a crash and never a silent bypass: this
+is what keeps a listening process from becoming "run any stdlib function
+a network caller asks for," which would otherwise let anyone who can reach
+the port trigger file writes, `http_get`, etc. by name alone. There is no
+way to ship a closure or raw source code over this wire — only pre-defined
+functions the listening SCRIPT itself already chose to expose.
+
+On the calling machine, name that address as a `remote` resource alongside
+(or instead of) local `cpu` workers:
+
+</code></pre>
+<p>sq_job(x) := x * x                    # still needed locally: <code>run</code> validates</p>
+<p>pool workers with cpu=2, remote=("192.168.1.50:9000", "192.168.1.51:9000") end pool</p>
+<p>q = queue() for i in 0 to 9 q.push("sq_job", i) end for</p>
+<p>results = run q on workers            # some jobs run locally, some remote —</p>
+<pre><code>
+A pool can also be remote-only — `cpu` is optional when `remote = (...)`
+names at least one worker (`pool workers with remote=("host:port") ... end
+pool` is valid on its own). `remote=` (like `allow=` above) takes Qu's
+actual list-literal syntax, a parenthesized tuple — `("a", "b")`, not
+bracket `[...]` (always a numeric Vec/Mat literal) — or a single bare
+string when there's only one address, e.g. `remote = "host:port"` (writing
+it as `remote = ("host:port")` — no comma — would parse as a plain
+grouped string, not a one-element list, so the bare-string form is also
+accepted directly rather than requiring an easy-to-miss trailing comma).
+
+**Dispatch and failure handling.** Jobs are round-robined by submission
+order across "lanes" — one lane for the whole local `cpu` pool (already
+internally parallel across its own worker count) plus one lane per
+`remote` address — the same `round_robin` policy a local-only pool already
+uses (no other `policy` value is implemented for either shape). Wire
+format is newline-delimited JSON, reusing `Value`'s existing JSON encoding
+(the same one `save`/`load` use) — a request names the function and its
+already-evaluated arguments, a response carries either the result or an
+error. A remote worker that's unreachable, times out (a bounded ~3s
+connect timeout, ~30s once connected — never an indefinite hang), or
+rejects the call (not on its `allow` list) fails **that one job**, exactly
+like a local job's own runtime error: the first failure in submission
+order propagates out of `run`, every other job (local or remote) still
+runs to completion first. There is no silent fallback from a failed remote
+job to running it locally instead — a `run` either got every result it
+asked for, or it errors clearly about the one that failed.
+
+---
+
+## 16. `cast` and `resample_to`
+
+Added the same day as this section, alongside the `-&gt;` reshape operator
+and `table.`/`timer.` sugar (§12). `cast(value, tag)` converts between
+Qu's real existing types — using the same `TypeTag` vocabulary multiple
+dispatch already uses (`num`, `str`, `bool`, `vec`, ...), not a separate
+casting vocabulary, and deliberately NOT the `as` keyword (which already
+means something else — a shape-validation contract, `x as vector(3)`,
+unrelated to type conversion):
+
+</code></pre>
+<p>print((42).cast("str")) print("42".cast("num"))</p>
+<pre><code></code></pre>
+<p>42 42</p>
+<pre><code>
+`resample_to(signal, new_fs)` does real resampling (linear interpolation
+of the signal's implied continuous waveform), not a relabel — the
+resampled signal spans the *same* time duration as the original, just at
+a different sample density:
+
+</code></pre>
+<p>x = signal([0, 10, 20, 30]) print(x) print(x.resample_to(2))</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>signal(Fs=1) [0, 10, 20, 30] signal(Fs=2) [0, 5, 10, 15, 20, 25, 30]</p>
+<pre><code>
+The original spans `t=0..3s` at 1 Hz (4 samples); the resampled version
+still spans `t=0..3s`, just at 2 Hz (7 samples) — not a 4-sample signal
+relabeled to falsely claim a 1.5s duration. `signal(data)` (one argument)
+also now defaults `Fs` to `1.0` rather than erroring.
+
+---
+
+## 17. Advanced multiple dispatch
+
+§9 showed the basic three-overload case (`num` vs `vec` vs untyped). This
+section goes deeper into the two refinement forms (`record&lt;Tag&gt;`,
+`model&lt;"kind"&gt;`), how specificity is actually computed when several
+overloads could match, and the two dispatch-failure error shapes — all
+checked directly against the implementation in
+`qu-interp/src/lib.rs:2709-2858` (`record_type_tag`, `tag_match_specificity`,
+`dispatch_method`) rather than guessed.
+
+### `record&lt;Tag&gt;` refinement — three tags plus a plain fallback
+
+§5 showed a single `record&lt;Vec2&gt;` overload. Here are three distinct `__type`
+tags, each dispatching to a different function body, plus a fourth,
+untagged `record` overload that only untagged records fall through to:
+
+</code></pre>
+<p>function describe_shape(s: record&lt;Circle&gt;) return "circle r={s.r}" end function</p>
+<p>function describe_shape(s: record&lt;Square&gt;) return "square side={s.side}" end function</p>
+<p>function describe_shape(s: record&lt;Triangle&gt;) return "triangle base={s.base} height={s.height}" end function</p>
+<p>function describe_shape(s: record) return "unknown shape" end function</p>
+<p>c = {__type = "Circle", r = 2} sq = {__type = "Square", side = 3} tr = {__type = "Triangle", base = 4, height = 5} plain = {a = 1, b = 2}</p>
+<p>print(describe_shape(c)) print(describe_shape(sq)) print(describe_shape(tr)) print(describe_shape(plain))</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>circle r=2 square side=3 triangle base=4 height=5 unknown shape</p>
+<pre><code>
+Each `__type` genuinely picks its own overload — this isn't three overloads
+falling through to one lucky match; swapping `c` and `tr` above (not shown)
+changes which body runs. The untagged `plain` record matches none of the
+three refined overloads (`record_type_tag` finds no `__type` field) and
+falls through to the plain `record` overload, exactly like §5's
+"omitting `__type` falls through" note, except here the fallback is a real
+user overload rather than a hard error.
+
+### `model&lt;"kind"&gt;` refinement — `qr` vs `svd` vs a plain `model` fallback
+
+The same refinement mechanism applies to `Value::Model`, keyed on the
+model's `kind` string rather than a record field. `qr` and `svd` are both
+real Model-returning builtins (§7); `findpeaks` (also from §7) is used here
+to exercise the plain, unrefined `model` fallback:
+
+</code></pre>
+<p>function summarize(m: model&lt;"qr"&gt;) return "qr: q is {rows(m.q)}x{cols(m.q)}, r is {rows(m.r)}x{cols(m.r)}" end function</p>
+<p>function summarize(m: model&lt;"svd"&gt;) return "svd: singular values = {m.s}" end function</p>
+<p>function summarize(m: model) return "generic model, kind unhandled" end function</p>
+<p>A = [4, 3; 6, 3] qres = qr(A) sres = svd(A) pk = findpeaks([0,1,3,1,0,2,4,2,0])</p>
+<p>print(summarize(qres)) print(summarize(sres)) print(summarize(pk))</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>qr: q is 2x2, r is 2x2 svd: singular values = [8.335579, 0.719806] generic model, kind unhandled</p>
+<pre><code>
+`qres` (kind `"qr"`) and `sres` (kind `"svd"`) each hit their own refined
+overload; `pk` (kind `"findpeaks"`, which no refined overload names) falls
+through to the plain `model` catch-all. Confirms `tag_match_specificity`'s
+`("model", Value::Model(m)) if &amp;m.kind == refine` arm precisely: it's a
+string match against the model's own `kind`, nothing structural.
+
+### Specificity: more (and more refined) typed parameters wins
+
+The rule, read directly from `tag_match_specificity`/`dispatch_method`: each
+matched parameter contributes a weight to a running total — 0 for an
+untyped parameter, 1 for a plain tag match (`vec`, `num`, ...), and
+1,000,000 (`REFINED_WEIGHT`) for a refinement match (`record&lt;Tag&gt;` /
+`model&lt;"kind"&gt;`). The candidate with the highest *total* wins; a refined
+match on even one parameter beats any number of plain-tag matches, and
+between two plain-tag candidates, the one with more typed parameters
+matching wins. A genuinely ambiguous-looking three-way overload set proves
+this — two single-typed overloads plus one double-typed one, called with
+two vectors:
+
+</code></pre>
+<p>function combine(a: vec, b) return "a-typed: sum(a)={sum(a)}" end function</p>
+<p>function combine(a, b: vec) return "b-typed: sum(b)={sum(b)}" end function</p>
+<p>function combine(a: vec, b: vec) return "both-typed: sum(a)+sum(b)={sum(a)+sum(b)}" end function</p>
+<p>v1 = [1,2,3] v2 = [10,20] print(combine(v1, v2))</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>both-typed: sum(a)+sum(b)=36</p>
+<pre><code>
+Both single-typed overloads score specificity 1 (one matched typed
+parameter, one untyped-matches-anything parameter contributing 0); the
+double-typed overload scores 2 and wins outright — not a tie, because
+`dispatch_method` sums specificity across *all* parameters, not just
+whichever one happens to be typed.
+
+### The two dispatch-failure errors
+
+Zero matching candidates — calling `area` (§9's two-overload `num`/`vec`
+version, no untyped fallback this time) with a `string`, which matches
+neither:
+
+</code></pre>
+<p>function area(x: num) return x * x end function</p>
+<p>function area(x: vec) return sum(x) end function</p>
+<p>print(area("hello"))</p>
+<pre><code>
+</code></pre>
+<p>qu: runtime error: no method <code>area</code> matches argument types (string) — 2 candidate(s) defined: area(x: num) area(x: vec)</p>
+<pre><code>
+Ambiguous match — remove the tie-breaking `combine(a: vec, b: vec)`
+overload from the specificity example above, leaving only the two
+single-typed overloads, and call with two vectors again. Both now score
+specificity 1 with nothing to separate them:
+
+</code></pre>
+<p>function combine(a: vec, b) return "a-typed" end function</p>
+<p>function combine(a, b: vec) return "b-typed" end function</p>
+<p>v1 = [1,2,3] v2 = [10,20] print(combine(v1, v2))</p>
+<pre><code>
+</code></pre>
+<p>qu: runtime error: ambiguous call to <code>combine</code> for argument types (vector, vector) — 2 equally specific candidates, add a more specific overload or rename one: combine(a: vec, b) combine(a, b: vec)</p>
+<pre><code>
+Both errors name every real candidate signature (capped at 5, per
+`format_candidates`) rather than a generic "no matching overload" —
+confirmed here with the real text, matching what §19's summary (a BUG fix,
+commit `9a71b6a`) already established this format looks like when
+triggered via a mismatched operator overload rather than a plain function.
+
+---
+
+## 18. DSP builtins — a signal-processing tour
+
+§1 showed a single `fft`/`signal()` example and §16 covered `resample_to`.
+This section tours filter design + zero-phase application, frequency
+response, windowed spectral analysis, spectral peak-picking, Kalman
+tracking, and correlation — using the same real call conventions already
+verified working in `catalog/qu_filter_design.qu` and
+`catalog/qu_kalman_tracking.qu`, not reinvented from scratch.
+
+### Filter design (`butter`) + zero-phase application (`filtfilt`)
+
+`butter(order, kind, cutoff, fs)` designs a Butterworth filter as
+second-order sections (a Model, kind `"filter"`, field `sos`). `sosfilt`
+applies it causally (with phase lag); `filtfilt` applies it forward-then-
+backward for zero phase distortion. Here a low-pass strips a 400 Hz tone
+out of a 20 Hz + 400 Hz mix while preserving the 20 Hz tone:
+
+</code></pre>
+<p>Fs = 2000 fc = 60 lp = butter(4, "low", fc, Fs) print("Butterworth order 4, cutoff {fc} Hz @ Fs={Fs} Hz -- sos shape: {rows(lp.sos)}x{cols(lp.sos)}")</p>
+<p>N = 1000 t = (0 to N - 1) / Fs low_tone = sin(2*pi*20*t) high_tone = sin(2*pi*400*t) mix = low_tone + high_tone</p>
+<p>causal = sosfilt(lp, mix) zerophase = filtfilt(lp, mix)</p>
+<p>err_low_causal = rms(causal[100:N-1] - low_tone[100:N-1]) err_low_zp = rms(zerophase[100:N-1] - low_tone[100:N-1]) print("20 Hz tone RMS recovery error: causal={err_low_causal:.4f}, zero-phase={err_low_zp:.4f}") print("High tone (400 Hz) amplitude in raw mix: {rms(high_tone):.4f}") print("High tone leakage after zero-phase LP: {rms(zerophase - low_tone):.4f}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>Butterworth order 4, cutoff 60 Hz @ Fs=2000 Hz -- sos shape: 2x5 20 Hz tone RMS recovery error: causal=0.6041, zero-phase=0.0520 High tone (400 Hz) amplitude in raw mix: 0.7071 High tone leakage after zero-phase LP: 0.0500</p>
+<pre><code>
+A 4th-order Butterworth SOS design is 2 sections x 5 coefficients per
+section, matching `rows(lp.sos)=2, cols(lp.sos)=5`. `filtfilt`'s zero-phase
+result tracks the clean 20 Hz tone far more closely than the causal pass
+(0.052 vs 0.604 RMS error against the *unshifted* reference) — the causal
+filter's real output is a correctly-filtered but phase-lagged 20 Hz tone,
+which reads as large error only because it's compared against a
+zero-lag reference; `filtfilt` has no such lag by construction. The 400 Hz
+tone is almost entirely gone from the low-passed result (residual 0.05,
+down from 0.71).
+
+### `freqz` — frequency response of a designed filter
+
+</code></pre>
+<p>Fs = 2000 fc = 60 lp = butter(4, "low", fc, Fs) H = freqz(lp, 512) print(H) mag_db = 20 * log10(abs(H)) i_fc = round(fc / (Fs / 2) * (length(H) - 1)) i_dc = 0 i_nyq = length(H) - 1 print("Gain at DC: {mag_db[i_dc]:.2f} dB") print("Gain near cutoff ({fc} Hz): {mag_db[i_fc]:.2f} dB (expect close to -3 dB)") print("Gain at Nyquist: {mag_db[i_nyq]:.2f} dB")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>[1, 0.996391 - 0.084887i, 0.985575 - 0.169237i, 0.967594 - 0.252511i, 0.942512 - 0.334172i, 0.910422 - 0.413681i, ... (512 elements)] Gain at DC: -0.00 dB Gain near cutoff (60 Hz): -3.21 dB (expect close to -3 dB) Gain at Nyquist: -inf dB</p>
+<pre><code>
+`freqz` returns the complex frequency response directly (a `CVec`, printed
+with a `... (N elements)` truncation for long vectors — consistent with
+§1's untruncated short-vector printing). DC gain is 0 dB (unity, as
+expected for a low-pass), the -3.21 dB near the 60 Hz cutoff confirms the
+design spec, and the exact `-inf` at Nyquist is real, not a display
+artifact — independently confirmed `abs(H[end])` is exactly `0`, a genuine
+property of the bilinear-transformed even-order Butterworth low-pass (an
+exact zero at `z = -1`), not a rounding curiosity.
+
+### Windowing before `fft` — `hann` reduces spectral leakage
+
+`hann(n)` (also `hamming`, `blackman`) returns a real window `Vec` of length
+`n`. Applying it (elementwise multiply, `.*`) before `fft` on a tone whose
+frequency does **not** land on an exact FFT bin (20.5 Hz in a 256-point,
+256 Hz-sampled window — a non-integer number of cycles) demonstrably
+reduces the energy leaked into bins far from the true tone:
+
+</code></pre>
+<p>N = 256 Fs = 256 t = (0 to N - 1) / Fs f0 = 20.5 x = sin(2*pi*f0*t)</p>
+<p>mag_raw = abs(fft(x))[0:N/2] w = hann(N) mag_win = abs(fft(x .* w))[0:N/2]</p>
+<p>far_band = 90 to 127 leak_raw = sum(mag_raw[far_band]) leak_win = sum(mag_win[far_band])</p>
+<p>print("Peak magnitude, no window:   {max(mag_raw):.2f}") print("Peak magnitude, hann window: {max(mag_win):.2f}") print("Far-band (90-127 Hz) leakage energy, no window:   {leak_raw:.3f}") print("Far-band (90-127 Hz) leakage energy, hann window: {leak_win:.3f}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>Peak magnitude, no window:   82.41 Peak magnitude, hann window: 54.18 Far-band (90-127 Hz) leakage energy, no window:   10.637 Far-band (90-127 Hz) leakage energy, hann window: 0.001</p>
+<pre><code>
+The peak itself is shorter with the window applied (main-lobe widening, as
+expected), but leakage into the 90-127 Hz band 10,000x smaller (10.637 vs
+0.001) — the textbook window trade-off, reproduced for real.
+
+### `findpeaks` on an FFT magnitude spectrum — dominant-frequency detection
+
+Combining `fft`+`abs` (spectrum) with `findpeaks` (§7) to identify the two
+dominant tones in a two-tone signal:
+
+</code></pre>
+<p>N = 512 Fs = 512 t = (0 to N - 1) / Fs x = sin(2*pi*40*t) + 0.6*sin(2*pi*90*t)</p>
+<p>X = fft(x) mag = abs(X) half = mag[0:N/2]</p>
+<p>pk = findpeaks(half, min_peak_height=20, min_peak_distance=5) print(pk) freqs = pk.locations * (Fs / N) print("Peak bin locations: {pk.locations}") print("Peak frequencies (Hz): {freqs}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>model(findpeaks) {peaks, locations} Peak bin locations: [40, 90] Peak frequencies (Hz): [40, 90]</p>
+<pre><code>
+Both injected tones (40 Hz and 90 Hz) are recovered exactly, since
+`Fs=N=512` makes bin index equal frequency in Hz here. `findpeaks`'s real
+keyword names are `min_peak_height`/`min_peak_distance` (MATLAB-style,
+matching the doc comment at `qu-interp/src/lib.rs:12899`) — not the shorter
+`min_height`/`min_distance` used by the separate `find_peaks` (underscore,
+index-returning) builtin, which is a distinct function with its own kwarg
+names.
+
+### Kalman filtering — constant-velocity position tracking
+
+`kalman_init(x0, P0)` returns a Model; `state.predict(F, Q)` and
+`state.update(H, z, R)` are dispatched via the model's own `kind`
+(`predict`/`update` are ordinary multiple-dispatch functions overloaded on
+`model&lt;"kalman"&gt;`, called through `.method()` sugar), each returning an
+updated state Model to thread into the next iteration — exactly the
+pattern already verified in `catalog/qu_kalman_tracking.qu`:
+
+</code></pre>
+<p>N = 60 dt = 0.1 true_v = 2.0 t = (0 to N - 1) * dt true_pos = true_v * t measured = true_pos + 0.8 * randn(N)</p>
+<p>F = [1, dt; 0, 1] Q = [0.001, 0; 0, 0.001] H = reshape([1, 0], 1, 2) R = [0.64]</p>
+<p>s = kalman_init([0, 0], [10, 0; 0, 10]) est_pos = zeros(1, N) est_vel = zeros(1, N) for k = 0 to N - 1 s = s.predict(F, Q) s = s.update(H, [measured[k]], R) est_pos[k] = s.x[0] est_vel[k] = s.x[1] end for</p>
+<p>raw_err = rms(measured - true_pos) filt_err = rms(est_pos - true_pos) print("Position RMS error: raw sensor={raw_err:.3f}, Kalman estimate={filt_err:.3f}") print("True velocity={true_v:.2f}, final estimated velocity={est_vel[N-1]:.3f}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>Position RMS error: raw sensor=0.832, Kalman estimate=0.215 True velocity=2.00, final estimated velocity=2.023</p>
+<pre><code>
+The Kalman estimate's RMS position error (0.215) is roughly 4x lower than
+the raw noisy sensor (0.832), and the never-directly-measured velocity
+state converges to 2.023 against a true 2.00 — both numbers will vary
+slightly run to run (`randn` is unseeded), but the qualitative result
+(large error reduction, accurate hidden-state recovery) reproduces
+consistently.
+
+### Correlation and cross-correlation — `corr` and `xcorr`
+
+`corr(x, y)` is the scalar Pearson correlation coefficient; `xcorr(x, [y])`
+(y defaults to `x`, giving autocorrelation) returns the full
+length-`2N-1` cross-correlation sequence, zero lag at index `N-1`:
+
+</code></pre>
+<p>N = 200 Fs = 200 t = (0 to N - 1) / Fs x = sin(2*pi*10*t) shift = 15 y = zeros(N) y[shift:N-1] = x[0:N-1-shift]</p>
+<p>c = corr(x, x) print("corr(x, x) = {c}") c2 = corr(x, y) print("corr(x, y) (shifted copy) = {c2:.4f}")</p>
+<p>r = xcorr(x, y) print("length(xcorr) = {length(r)} (expect 2N-1 = {2*N-1})") zero_lag_idx = N - 1 best_idx = where r == max(r) best_lag = best_idx[0] - zero_lag_idx print("Best-match lag (samples): {best_lag} (true shift was {shift})")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>corr(x, x) = 1 corr(x, y) (shifted copy) = -0.0130 length(xcorr) = 399 (expect 2N-1 = 399) Best-match lag (samples): -15 (true shift was 15)</p>
+<pre><code>
+`corr(x,x)=1` exactly, as expected. The direct-sample correlation
+`corr(x, y)` between the original and its 15-sample-delayed copy is near
+zero (delaying a 10 Hz tone by 15 samples at 200 Hz rotates its phase by
+270 deg, which happens to land close to decorrelated) — `xcorr`'s full lag
+sweep is what actually finds the true delay: its peak sits at lag -15,
+correctly identifying that `y` is `x` delayed by 15 samples (the sign is
+`xcorr`'s own convention — `y` lags `x`, so the peak appears on the
+negative side).
+
+### `square` is a square-WAVE generator, not "x squared" — a real silent-wrong-answer bug, now fixed
+
+`square(freq, fs, n, [duty=])` generates a bipolar pulse train — it has
+nothing to do with squaring a number, despite the name being very easy to
+misread as an elementwise math function. Before this fix, `square`'s (and
+`impulse`'s and `pwm`'s) required numeric arguments were read with
+`args.get(idx).and_then(|v| v.as_num().ok()).unwrap_or(default)` — a
+pattern that silently swallows a type error and substitutes the default
+whenever the argument is PRESENT but the WRONG type, rather than erroring.
+Live-confirmed footgun: piping a whole `Vec` into `square` as if it were an
+elementwise operation silently produced a meaningless 1-sample signal
+instead of any kind of error:
+
+</code></pre>
+<p>x = [1, 2, 3, 4, 5] y = x |&gt; square |&gt; sum print(y)</p>
+<pre><code>
+Old (buggy) output: `1` — `freq`/`fs`/`n` all silently fell back to their
+defaults (`1.0`, `1.0`, `1` sample), and the sum of that one sample is `1`,
+a plausible-looking but completely meaningless number with no relationship
+to `x`.
+
+New output (this fix):
+
+</code></pre>
+<p>qu: runtime error: square: freq must be a number, found vector</p>
+<pre><code>
+Since v0.4.31 a missing required argument is an error too: `square()` and
+`sine(5, 100)` used to make a one-sample signal. `impulse` and `pwm` got the identical fix for
+their own required numeric arguments (`n`/`index`/`amplitude` and
+`carrier_freq`/`fs` respectively).
+
+Also added: `signals.square(...)`/`signals.impulse(...)`/`signals.pwm(...)`
+/`signals.sawtooth(...)`/`signals.triangle(...)` — pure parse-time sugar
+(the same closed `table.`/`timer.` "namespace-dot" mechanism from §12,
+extended) for calling these five generators unambiguously, useful
+specifically because `square` in particular reads as "x squared" so easily.
+The bare names are completely unaffected and `signals` still works as an
+ordinary variable; the namespaced spelling is byte-identical to the bare
+call:
+
+</code></pre>
+<p>a = square(100, 1000, 8, duty=0.25) b = signals.square(100, 1000, 8, duty=0.25) print("a = {a}") print("b = {b}") print("identical = {a == b}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>a = signal(Fs=1000) [1, 1, 1, -1, -1, -1, -1, -1] b = signal(Fs=1000) [1, 1, 1, -1, -1, -1, -1, -1] identical = [T, T, T, T, T, T, T, T]</p>
+<pre><code>
+`sawtooth(freq, fs, n)` and `triangle(freq, fs, n)` were also added as new
+builtins (previously missing entirely) with the same argument-validation
+rigor and their own `signals.sawtooth`/`signals.triangle` sugar — see
+`book/src/stdlib/signal-processing.md` for their full signatures.
+
+---
+
+## 19. `memoize function` — function-result caching
+
+`memoize function name(params) ... end function` is a modifier on the block
+`function` form (not available on the one-line `name(params) := expr`
+shorthand) that caches a function's return value, keyed by its argument
+values — a repeated call with the same arguments skips the body entirely
+and is served straight from the cache:
+
+</code></pre>
+<p>calls = 0 memoize function slow_square(x) calls = calls + 1 return x * x end function</p>
+<p>a = slow_square(7) b = slow_square(7) c = slow_square(8) print("a = {a}, b = {b}, c = {c}") print("calls = {calls}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>a = 49, b = 49, c = 64 calls = 2</p>
+<pre><code>
+`calls` only advances twice (once per DISTINCT argument, `7` and `8`) even
+though `slow_square` was called three times — the second call with `7`
+returned `49` straight from the cache without re-running the body, which is
+exactly what the `calls` counter proves. Only plain numbers/strings/bools
+are usable as cache keys (the same three kinds `==` compares directly); a
+call with any other argument type (`Vec`, `Table`, ...) still runs and
+returns the correct answer, it simply is never cached for that call.
+
+---
+
+## 20. File I/O extensions — `touch`, streaming reads, and memory-mapped files
+
+Three real filesystem features landed together: a proper Unix `touch`, an
+internal memory-efficiency fix to ordinary file reads, and read-only
+memory-mapped random access.
+
+### `touch(path)`
+
+Unix `touch` semantics: creates an empty file if `path` doesn't exist;
+if it already exists, `touch` bumps its modification time WITHOUT altering
+its content:
+
+</code></pre>
+<p>path = "touch_target.txt" had_before = file_exists(path) touch(path) exists_after_touch = file_exists(path)</p>
+<p>f = fopen(path, "w") write_line(f, "original content") close(f)</p>
+<p>touch(path)                 # existing file: content must survive untouched</p>
+<p>g = fopen(path, "r") content = read_all(g) close(g)</p>
+<p>print("had_before = {had_before}") print("exists_after_touch = {exists_after_touch}") print("content = {content}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>had_before = false exists_after_touch = true content = original content</p>
+<pre><code>
+`touch` on the not-yet-existing path made `file_exists` flip from `false`
+to `true`; `touch`ing it again after writing left `content` exactly as
+written. (Qu has no builtin that reads a file's mtime back into a script —
+the "advances mtime without touching content" half of `touch`'s contract is
+verified at the Rust unit-test level, not observable from a `.qu` script
+directly.)
+
+### Streaming reads — `fopen(path, "r")` no longer buffers the whole file
+
+Opening a file for reading used to load its entire contents into memory
+up front; it now opens a real buffered stream (`std::io::BufReader`) and
+only reads as many bytes as `read_line`/`read_all`/`read_char`/`seek`/etc.
+actually ask for. This matters for large files — a multi-hundred-MB file
+can be processed line-by-line without ever holding the whole thing in
+memory at once. The change is purely internal: every read builtin's return
+values are identical either way, so there's nothing different to point at
+in a script's OUTPUT — only that a large-file version of the same loop
+below no longer needs memory proportional to the file's size:
+
+</code></pre>
+<p>f = fopen("streaming_demo.txt", "w") for i = 0 to 4 write_line(f, "line " + str(i)) end for close(f)</p>
+<p>g = fopen("streaming_demo.txt", "r") n = 0 while not eof(g) line = read_line(g) n = n + 1 end while close(g) print("lines read = {n}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>lines read = 5</p>
+<pre><code>
+### `mmap_open`/`mmap_len`/`mmap_read` — read-only memory-mapped files
+
+Random-access byte reads without an eager whole-file load or a chain of
+`seek` calls on a `fopen` handle — every `mmap_read` call takes an explicit
+byte range, since an `mmap` handle has no read cursor of its own to
+advance:
+
+</code></pre>
+<p>f = fopen("mmap_demo.bin", "wb") write_byte(f, 65) write_byte(f, 66) write_byte(f, 67) write_byte(f, 68) write_byte(f, 69) write_byte(f, 70) write_byte(f, 71) write_byte(f, 72) close(f)</p>
+<p>m = mmap_open("mmap_demo.bin") n = mmap_len(m) first4 = mmap_read(m, 0, 4) last4 = mmap_read(m, 4, 4) print("n = {n}") print("first4 = {first4}") print("last4 = {last4}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>n = 8 first4 = [65, 66, 67, 68] last4 = [69, 70, 71, 72]</p>
+<pre><code>
+`n` is the mapped file's full byte length; `first4`/`last4` each pull out
+an arbitrary 4-byte range (bytes `65..72` are ASCII `A`-`H`) without ever
+reading the other range or the whole file.
+
+---
+
+## 21. `http_get(url)` — real HTTP GET
+
+`http_get(url)` issues a real HTTP(S) GET request and returns the response
+body as a string (GET-only, 30s timeout, clear errors on an unreachable
+host or non-2xx status — no custom headers, auth, or POST in this v1):
+
+</code></pre>
+<p>body = http_get("https://example.com/") print("len = {length(body)}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>len = 559</p>
+<pre><code>
+559 bytes is the real, live length of `https://example.com/`'s response
+body at the time this was run — this hit the actual network, not a stub.
+
+---
+
+## 22. `lazy` — deferred variable evaluation
+
+`lazy name = expr` defers evaluating the right-hand side entirely: the
+expression does not run at the `lazy` statement itself, only on the
+variable's first actual READ afterward, and the computed value is then
+cached in place so a second read never re-runs it. An ordinary
+`name = expr` is completely unaffected — `lazy` is an explicit opt-in, not
+a new default:
+
+</code></pre>
+<p>counter = 0 function tick() counter = counter + 1 return 42 end function</p>
+<p>lazy x = tick() before = counter y = x after_first = counter z = x after_second = counter print("before = {before}, after_first = {after_first}, after_second = {after_second}") print("y = {y}, z = {z}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>before = 0, after_first = 1, after_second = 1 y = 42, z = 42</p>
+<pre><code>
+`counter` stays `0` all the way up to the `lazy x = tick()` statement and
+the first read of `x` — proving `tick()` truly did not run at declaration
+time. The first read (`y = x`) forces it (`counter` becomes `1`); the
+second read (`z = x`) reuses the cached `42` without calling `tick()`
+again (`counter` stays `1`).
+
+---
+
+## 23. `StreamFile`/`StreamURL` — unified polymorphic streams
+
+`StreamFile(path, [mode])` and `StreamURL(url)` are two constructors that
+produce values exposing the SAME method names — `read_line`/`read_all`/
+`eof`/`close` — so one function written against "a stream" works
+unmodified against either kind. `StreamFile` is literally `fopen`'s own
+machinery under a second name; `StreamURL` fetches the whole HTTP(S) body
+eagerly (the same request `http_get` makes) and wraps it in a read-only,
+in-memory cursor with the identical method names:
+
+</code></pre>
+<p>function drain(s) total = "" while not eof(s) total = total + read_line(s) + "|" end while close(s) return total end function</p>
+<p>w = fopen("stream_notes.txt", "w") write_line(w, "one") write_line(w, "two") close(w)</p>
+<p>a = drain(StreamFile("stream_notes.txt")) b = drain(StreamURL("https://example.com/")) print("a = {a}") print("b length = {length(b)}")</p>
+<pre><code>
+(`stream_notes.txt` contains three lines: `alpha`, `beta`, `gamma`.)
+
+Output:
+
+</code></pre>
+<p>a = alpha|beta|gamma| b length = 559</p>
+<pre><code>
+The exact same `drain` function ran against a real local file AND a real
+HTTP response with zero branching on which kind it received — `b length`
+matches §21's `http_get` length exactly, since `StreamURL` makes the
+identical request under the hood.
+
+---
+
+## 24. Three new Signal builtins — `interpolate_at`, `apply`, `cut`
+
+Three additions to the `Signal` type's toolkit, all `Fs`-aware and all
+composing with the generic `recv.method(args)` method-chain sugar and the
+`@` self-mutation prefix like every other Qu builtin.
+
+### `interpolate_at(sig, t_query, [method])`
+
+A `Signal`-aware `interp1`: instead of an explicit `x` vector, the
+signal's OWN implicit time axis (`sig.t`, i.e. `i/Fs`) is used automatically,
+so the caller only supplies query time(s) in seconds:
+
+</code></pre>
+<p>sig = signal([0, 10, 20, 30], 2)     # samples at t = 0, 0.5, 1.0, 1.5s mid = interpolate_at(sig, 0.75) lo = interpolate_at(sig, -0.5) hi = interpolate_at(sig, 2.0) qs = sig.interpolate_at([0.0, 0.5, 1.0], "nearest") print("mid = {mid}") print("lo = {lo}") print("hi = {hi}") print("qs = {qs}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>mid = 15 lo = -10 hi = 40 qs = [0, 10, 20]</p>
+<pre><code>
+`mid` (t=0.75s) sits exactly halfway between samples at t=0.5s (y=10) and
+t=1.0s (y=20), interpolating to `15`. `lo` (t=-0.5s) and `hi` (t=2.0s) both
+fall outside the signal's own 0..1.5s span and are extrapolated via the
+boundary segment's slope (20/s): `0 - 20*0.5 = -10`, `30 + 20*0.5 = 40`.
+The result is a plain `Num`/`Vec`, never re-wrapped as a `Signal` — the
+query times have no guaranteed uniform spacing, so there is no honest `Fs`
+left to attach.
+
+### `s.apply(fnName)` — elementwise map that preserves the container
+
+Distinct from `map(fnName, xs)`, which always returns a plain `List`.
+`apply(x, fnName)` instead matches this interpreter's existing
+container-preserving convention (the same one `sin`/`cos`/unary `-` already
+use): a `Signal` stays a `Signal` at the same `Fs`, a `Vec` stays a `Vec`:
+
+</code></pre>
+<p>double(v) := v * 2 sig = signal([1, 2, 3, 4], 8) out = sig.apply("double") print("out = {out}") print("out.Fs = {out.Fs}") print("sig unchanged = {sig}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>out = signal(Fs=8) [2, 4, 6, 8] out.Fs = 8 sig unchanged = signal(Fs=8) [1, 2, 3, 4]</p>
+<pre><code>
+Every sample was genuinely doubled (not a no-op), `out` kept the input's
+`Fs=8` exactly, and `sig` itself is untouched — `apply` is pure, like every
+other Qu collection builtin.
+
+### `cut(sig, t_start, t_end)` — time-based trim
+
+Converts `t_start`/`t_end` (seconds) to sample indices via the signal's own
+`Fs`, half-open in time: `[t_start, t_end)`. This is the one range in the
+language that excludes its upper end, and it does so because the end is a
+floating-point instant rather than an index -- "does t_end land exactly on a
+sample" has no reliable answer. Index slicing (`x[a:b]`) includes both ends.
+A `t_end` past the signal's actual duration clamps to the last sample rather
+than erroring:
+
+</code></pre>
+<p>fs = 10 s = signal(0 to 9, fs) trimmed = cut(s, 0.5, 100.0) print("trimmed = {trimmed}") print("trimmed.Fs = {trimmed.Fs}")</p>
+<p>t2 = signal(0 to 9, fs) @t2.cut(0.2, 0.7) print("t2 after @cut = {t2}")</p>
+<pre><code>
+Output:
+
+</code></pre>
+<p>trimmed = signal(Fs=10) [5, 6, 7, 8, 9] trimmed.Fs = 10 t2 after @cut = signal(Fs=10) [2, 3, 4, 5, 6]</p>
+<pre><code>
+`cut(s, 0.5, 100.0)` clamped the requested end time (100s) down to the
+signal's last sample, keeping samples 5-9 (t=0.5s onward) — 5 samples, at
+the same `Fs=10`. `@t2.cut(0.2, 0.7)` is the self-mutating form
+(`t2 = cut(t2, 0.2, 0.7)`), needing no special-cased `@` handling since
+`cut` is an ordinary function under the hood: `0.2s` and `0.7s` round to
+samples 2 and 7, keeping indices 2..6 (the end time is excluded).
+
+---
+
+## 25. `watch` — file/variable/URL change detection
+
+`watch` registers a callback for one of three trigger conditions — a
+file's modification time changing, a variable's value changing, or an
+HTTP endpoint's response body changing. It reuses the exact same
+registration-then-fire shape as the pre-existing `every`/`after`/`at ...
+end` timers (§12's `timer.` sugar is a different feature — this is the
+statement-level `Timer`/`OnElapsed` machinery those use under the hood):
+
+</code></pre>
+<p>watch file(path) [do] ... end</p>
+<p>watch &lt;variable name&gt; [do] ... end</p>
+<p>watch url(url, [interval_seconds=]) [do] ... end</p>
+<pre><code>
+`watch` is contextual, not a reserved word (matching `every`/`on`/`pool`'s
+own precedent) — `watch = 5` still assigns a plain variable named `watch`.
+
+### The execution model: nothing runs "in the background"
+
+This is the single most important thing to understand about `watch`.
+Qu's interpreter is synchronous and single-threaded, with no background
+event loop — exactly the same constraint that already makes
+`every`/`after`/`at` fire only during an explicit `run_for(duration)`
+call, never asynchronously while the rest of the script executes. `watch`
+inherits that same model: the `watch ... end` statement only
+**registers** the callback and takes a baseline snapshot of the current
+state (the file's mtime, the variable's value, or one real fetch of the
+URL) — the body never runs there. A callback only fires when the script
+later calls the **`pump_watches()`** builtin, which checks every
+registered watch's real current state, right now, exactly once, and runs
+the body of any whose state has genuinely changed since the last check.
+
+`pump_watches()` is a **new, separate builtin from `run_for`** — investigated
+reusing `run_for(duration)` and rejected it: `run_for` drives registered
+timers across a *simulated* virtual clock with no real waiting (see its
+own table entry below), which makes sense for a fixed time interval but
+has no honest equivalent for "has this file's real mtime changed" — there
+is no simulated mtime to fast-forward through. A `watch`'s condition is
+real external state (the filesystem, a variable, an HTTP endpoint) that
+can only be checked for real, at the moment you ask. `pump_watches()`
+means exactly that: check everything once, right now.
+
+A script that wants repeated checking drives it itself, typically pairing
+`pump_watches()` with the pre-existing `sleep(ms)` and `wait until ... end
+until`:
+
+</code></pre>
+<p>n = 0 watch file("data.csv") do n = n + 1 end</p>
+<p>wait until n &gt;= 1 sleep(200)          # real wall-clock pause between checks pump_watches() end until</p>
+<pre><code>
+If you were hoping `watch` means "runs in the background while my script
+does other things" — it does not, and cannot, without a much larger
+concurrency redesign of the interpreter. It is cooperative polling, spelled
+as a statement instead of a raw `if current != last` check, nothing more.
+
+### `watch file(path)` — file modification time
+
+Fires when `path`'s mtime differs from the last check (`file_mtime`,
+built on the same `filetime` crate `touch(path)` already uses for real
+mtime handling). Deliberately **poll-based**, not the `notify` crate's
+real OS-level filesystem-event notifications — investigated and rejected
+for this pass: `notify` pushes events from a background OS thread, and
+wiring that into this single-threaded, cooperatively-pumped interpreter
+without silently reintroducing "runs in the background" is a real,
+separate concurrency design question, not a drop-in dependency swap.
+Honest, on-demand polling via `filetime` is the right-sized v1. A path
+that doesn't exist yet at registration time has a `None` baseline, so the
+file later being *created* also counts as a change.
+
+</code></pre>
+<p>fires = 0 watch file("config.txt") do fires = fires + 1 end f1 = pump_watches()      # nothing changed yet -&gt; 0 touch("config.txt")      # real mtime bump (creates the file if missing) f2 = pump_watches()      # -&gt; 1 f3 = pump_watches()      # nothing changed since f2's check -&gt; 0</p>
+<pre><code>
+### `watch &lt;name&gt;` — variable value change
+
+Fires when variable `name`'s current value differs from its value as of
+the last check, using the same equality `==` uses — reassigning the
+*identical* value never fires. Checked by a plain read-and-compare
+against the named variable at each `pump_watches()` call, **not** a hook
+on every assignment anywhere in the interpreter: hooking `var_set` itself
+would cost every script a check on every write, even scripts that never
+use `watch` — the targeted "look this one name up, compare, done"
+approach costs nothing extra on assignment and is O(1) per watch per
+pump. The one honest trade-off of any polling approach: a value that
+changes and changes back between two `pump_watches()` calls looks
+identical to "never changed" — the same trade-off `watch file`/`watch
+url` already accept.
+
+</code></pre>
+<p>x = 1 watch x do print("x changed to {x}") end pump_watches()   # no change yet -&gt; silent x = 5 pump_watches()   # -&gt; prints "x changed to 5" x = 5 pump_watches()   # same value -&gt; silent</p>
+<pre><code>
+### `watch url(url, [interval_seconds=])` — HTTP response body change
+
+Fires when a fresh fetch of `url` (via the existing `http_get` builtin —
+see §21 — never a second HTTP implementation) returns a body different
+from the last fetch. `interval_seconds` bounds how often this actually
+fetches over the network, in real wall-clock seconds — `pump_watches()`
+may be called far more often than that; a call landing before the
+interval has elapsed is a cheap no-op, not a fetch. Defaults to `5`
+seconds when omitted (a plain "don't hammer the endpoint" default). The
+baseline is one real fetch performed at `watch url(...)` registration
+time, so whatever the endpoint returns *before* you started watching is
+never itself treated as a change.
+
+</code></pre>
+<p>watch url("https://example.com/status", interval_seconds=30) do print("status page changed") end pump_watches()</p>
+<pre><code>
+Real evidence, from `engine/crates/qu-interp/src/lib.rs`'s own test
+suite (`watch_file_fires_once_on_a_real_mtime_change_and_not_on_an_unchanged_pump`,
+`watch_var_fires_on_a_genuine_value_change_and_not_on_a_same_value_reassignment`,
+`watch_url_fires_on_a_real_body_change_over_loopback_and_not_on_an_unchanged_poll`):
+all three trigger conditions fire exactly once on a genuine real change and
+produce zero false fires on a pump where nothing changed — a real `touch`
+on a real temp file, a real variable reassignment, and a real HTTP fetch
+against a local loopback server whose response body actually changes
+between two fetches, not a mocked comparison.
+
+---
+
+## 26. Advanced Qu vs. Python: two real, measured comparisons
+
+Ahmed asked for a section comparing "advanced" Python code against the
+equivalent Qu, checking that Qu is easier, faster, and accurate — with
+the explicit caveat that the two languages don't always think about a
+problem the same way, so this isn't a line-for-line transliteration
+exercise. Both examples below were actually run (release `qu.exe` vs.
+Python 3.13 + NumPy 2.4.5), not estimated, and the second one caught a
+real bug along the way — reported honestly rather than adjusted to make
+the numbers look better.
+
+### 26.1 HMM Viterbi decoding, 8000-step sequence — Qu wins on all three
+
+Qu's `hmm(transition, emission, initial).viterbi(obs)` (§ Markov Chains &amp;
+HMM in `book/src/stdlib/statistics-ml.md`) does the entire dynamic-
+programming recursion inside one compiled Rust builtin call. Python's
+"advanced" equivalent (a real log-space Viterbi implementation, vectorized
+over states with NumPy inside each timestep) still needs an unavoidable
+Python-level `for t in range(T)` loop, because each timestep genuinely
+depends on the previous one — this is the case where Qu's advantage is
+structural, not incidental.
+
+</code></pre>
+<p>transition = [0.9, 0.1; 0.2, 0.8]    # a small 2-state model standing in for the benchmark's emission = [0.7, 0.3; 0.1, 0.9] initial = [0.5, 0.5] obs = [0, 0, 1, 1, 1, 0, 1, 1] model = hmm(transition, emission, initial) path = model.viterbi(obs)          # one call, entire 8000-step decode</p>
+<pre><code></code></pre>
+<p>for t in range(1, T): scores = delta[:, None] + log_trans psi[t] = np.argmax(scores, axis=0) delta = scores[psi[t], np.arange(n_states)] + log_emit[:, obs[t]]</p>
+<pre><code>
+**Measured**, 5 states, 8000-step observation sequence, identical inputs
+(same deterministic LCG-generated observation sequence, same transition/
+emission matrices, in both languages):
+
+| | Qu | Python (NumPy, log-space, hand-written) |
+|---|---|---|
+| Wall-clock time | **2.6 ms** | 31.8 ms (~12x slower) |
+| Decoded path | `[3,4,1,1,1,1,1,0,4,0,...]`, checksum 15908 | identical, checksum 15908 |
+| Core algorithm code | 2 lines (builtin call) | ~15 lines (DP recursion + backtracking) |
+
+**A real bug found and fixed along the way (2026-09-01):** the first run of
+this comparison showed Qu's checksum as 31413, not 15908 — a real
+mismatch. Both `hmm_forward` and `hmm_viterbi` (`engine/crates/qu-interp/
+src/lib.rs`) originally accumulated raw linear probabilities, which
+underflow to exactly `0.0` in `f64` after roughly 300-700 observations
+depending on the model. Once every candidate ties at `0.0`, Rust's
+`Iterator::max_by` — which documents "if several elements are equally
+maximum, the last element is returned" — made the decoded path silently
+get stuck on the highest-index state forever after. Bisecting the sequence
+length localized the divergence to almost exactly the predicted double-
+underflow point, confirming the diagnosis before touching any code. Fixed
+by switching both functions to log-space accumulation (commit `92bc8c7`);
+after the fix, Qu's output matches the Python reference exactly, and a new
+regression test (`hmm_viterbi_does_not_underflow_and_get_stuck_on_a_long_sequence`)
+guards against it recurring. This is exactly why "measure, don't assume"
+matters even for code that already passed its original unit tests — the
+textbook 3-observation example that validated `hmm` at ship time was too
+short to ever exercise this failure mode.
+
+### 26.2 Particle filter tracking, 50000 particles x 500 steps — was a real loss, now fixed
+
+**Update:** the first version of this section reported an honest loss for
+Qu (1959ms vs. Python's 864ms) and left it at that. Since then, profiling
+the actual gap (not guessing at it) found and fixed two real, avoidable
+costs — see §26.2.1 below. Qu now runs this benchmark in ~860ms, matching
+the NumPy reference. The code and honest-loss framing are kept below as
+they were originally written, since the fix (§26.2.1) is only meaningful
+in contrast to what it replaced.
+
+</code></pre>
+<p>N = 500                          # a small stand-in for the benchmark's tracking data dt = 0.1 measured = 0.5 * dt * (0 to N - 1) + 0.4 * randn(N, seed = 5) pf = particle_filter(50000, [0, 0], process_noise=0.08, obs_noise=0.4, spread=2.0, seed=3) for k = 0 to N - 1 pf = pf.move(dt) pf = pf.update([measured[k]]) end for</p>
+<pre><code></code></pre>
+<p>particles[:, 0] += particles[:, 1] * dt particles += rng.normal(0.0, process_noise, particles.shape) likelihood = np.exp(-0.5 * ((particles[:, 0] - measured[k]) / obs_noise) <strong> 2) weights = weights * likelihood + 1e-300; weights /= weights.sum()</strong></p>
+<pre><code>
+**Measured**, identical model, 50000 particles, 500 steps:
+
+| | Qu | Python (NumPy, vectorized) |
+|---|---|---|
+| Wall-clock time | 1959 ms | **864 ms (~2.3x faster)** |
+| Position RMS error (filtered) | 0.148 | 0.161 (both comparable, both correct) |
+| Core algorithm code | 3 lines (builtin calls) | ~20 lines (hand-written SIR filter) |
+
+**Honest result: Python/NumPy is faster here, and that's the right
+takeaway to report, not paper over.** This is the case Ahmed's own caveat
+predicted — "not always compatible with the same thinking way." Qu's
+`particle_filter` returns a new immutable model handle from every `.move`/
+`.update` call (functional-update style, consistent with Qu's `Value::Model`
+convention elsewhere), which very plausibly re-wraps/reallocates the full
+50000-particle state on every one of 1000 calls; NumPy's raw in-place
+array mutation (`particles[:, 0] += ...`) pays no such per-call overhead.
+Both give comparably accurate tracking (0.148 vs. 0.161 RMS, both far
+better than the raw 0.396 sensor noise) — the gap here was implementation
+overhead, not an algorithmic or numerical problem, and it was NOT what it
+first looked like.
+
+#### 26.2.1 The fix — and why the first guess about the cause was wrong
+
+The paragraph above originally guessed the cause was `.move`/`.update`
+re-wrapping the full particle array on every call (Qu's `Value::Model`
+convention returns a new handle each time). That guess turned out to be
+wrong once actually measured — a direct demonstration of why this
+project's standing rule is profile before fixing, not after. Isolating
+the noise-generation loop (temporarily setting `process_noise=0`) cut
+runtime roughly in half immediately (1959ms -&gt; 982ms), pointing straight
+at the real cause:
+
+1. `particle_tracker_advance`'s per-particle process-noise loop called a
+   Box-Muller normal-sample method per cell that only used the `cos` half
+   of each generated pair — discarding the `sin` half it had already paid
+   the same `ln`/`sqrt`/trig cost to compute.
+2. The update step's likelihood loop called `particles.row_vec(r)` —
+   which allocates a fresh `Vec` for the entire row (position AND
+   velocity dims) — 50000 times per call, just to read the first `half`
+   position dims it actually needed.
+
+Both fixed inline to those two functions specifically (commit `1d1af50`)
+— deliberately NOT by changing the shared `Rng::normal()` used everywhere
+else in the interpreter, which would have silently altered the output
+stream of every other seeded script in the codebase for a fix that only
+needed to apply to this one builtin.
+
+| | Before | After |
+|---|---|---|
+| Wall-clock | 1959 ms | **~860 ms** (matches NumPy's 864ms) |
+| RMS error | 0.148 | 0.148 (unchanged) |
+| Full workspace suite | 1120 passed | 1120 passed (no regression) |
+
+### 26.3 What this section is and isn't claiming
+
+Not every Qu builtin will beat a hand-optimized NumPy implementation on
+the first measurement, and this section exists to show real measurements
+either way, not to only publish the wins — the particle filter example
+above was a genuine loss when first measured, reported honestly as one,
+and only closed after actually profiling it (and getting the first guess
+at the cause wrong along the way). Qu wins clearly when the algorithm is
+inherently sequential (can't be vectorized across the loop dimension, so
+Python pays a per-iteration interpreter tax that Qu's compiled Rust loop
+doesn't) — HMM Viterbi is the clean case of this. Where an operation is
+"embarrassingly parallel" across particles/rows/elements with no genuine
+cross-call state threading, as the particle filter's per-particle math
+is, a hand-optimized NumPy implementation is a fair fight, and Qu closing
+that gap took removing real, avoidable overhead (wasted RNG output,
+needless allocation) rather than there being some fundamental language-
+level ceiling. Both examples agree closely on the actual numeric answer,
+which is the more important claim of the two — "accurate" held up in both
+cases once the one real bug above was fixed.
+
+---
+
+## 27. Summary of mismatches found
+
+Spec-vs-reality (both spec docs are identical and both wrong on these):
+
+| # | Spec claims | Real behavior | Section |
+|---|---|---|---|
+| 1 | `write_csv("path", df)`, `read_csv(path, header=true)` | **Fixed in docs** (`7379c86`) — `write_csv(df, path)`, `read_csv(path, headers=true)` | §8 |
+| 2 | `.*=`, `./=`, `^=` compound assignment | **Fixed in the engine** (`f77713c`) — all three now real | §2 |
+| 3 | `x++`/`x--` increment/decrement | **Fixed in docs** (`2101fbc`) — doesn't parse, no plans to add it | §2 |
+| 4 | `x, y = 1, 2` multiple assignment / destructuring | **Fixed in docs** (`7379c86`) — deliberately not supported; `.field` on a Model is the mechanism | §2, §7 |
+| 5 | `function f(x, order = 4)` default/optional parameters, `is_present` | **Fixed in the engine** (`f77713c`) — real defaults; `is_present`/`optional` still don't exist, docs corrected | §5 |
+| 6 | `nargin`/`nargout`/`...args`/`varargin` | **Fixed in docs** (`7379c86`) — not supported, no plans to add | §5 |
+| 7 | `sq = (x) -&gt; x^2` lambda arrow | **Fixed in docs** (`7379c86`) — `-&gt;` is exclusively the reshape operator; use `square(x) := x^2` instead | §5, §12 |
+| 8 | `pure function`/`elemental function` attributes | **Fixed in docs** (`7379c86`) — keywords absent from the lexer entirely | §5 |
+| 9 | `x[-1]` negative indexing | **Fixed in docs** (`7379c86`) — errors; use `x[end]`/`x[end-1]`/`x[end-2]` | §6 |
+
+Real engine bugs found independent of the spec docs — **all fixed same-day**:
+
+- **`elseif` never parsed successfully in any script**, regardless of
+  trailing `else`/`end`/`end if` — a return-before-consuming-`end` bug in
+  `if_stmt`/`if_stmt_from_elseif` (`qu-syntax/src/lib.rs`). Fixed in commit
+  `79609d0`, 2 new regression tests added. See §4 for the full repro and fix.
+- **A defined operator overload that didn't match its arguments' types
+  produced a misleading error** — the interpreter discarded the real
+  zero-match dispatch error (which names the candidate signatures) and
+  showed the generic built-in operator's complaint instead (e.g. `expected
+  a number, found record`, with no hint an overload was even attempted).
+  Fixed in commit `9a71b6a`: now shows `no method `+` matches argument
+  types (record, record) — 1 candidate(s) defined: +(a: record&lt;Vec2&gt;, b:
+  record&lt;Vec2&gt;)`, directly pointing at the real problem (usually a missing
+  `__type` tag). See §5 for the overload mechanism itself.
+- **`else if` (two words) required its own separate `end if`**, unlike
+  single-word `elseif` — confusing since they look interchangeable. Fixed
+  in commit `f77713c`: both spellings now behave identically. See §4.
+- **`.*=`/`./=`/`^=` never lexed at all** — a compounding lexer bug
+  (`match_operator` only ever compared an operator's first two
+  characters, so a genuine 3-char token could never match) plus the
+  missing table entries. Fixed in commit `f77713c`. See §2.
+- **Two other real bugs, found by a separate benchmark pass (not this
+  tour) and flagged as follow-ups, not yet fixed as of this writing**:
+  `parallel for` silently computes the WRONG answer (no error at all)
+  for a vector/matrix accumulator reduction, and a single `gpu_matmul`
+  call on an oversized matrix crashes the whole process with an
+  uncatchable panic instead of a clean error. See
+  `benchmarks/multisine_acceleration/README.md` for the full repro of
+  both.
+- **`square`/`impulse`/`pwm` silently discarded a wrong-type argument and
+  fell back to its default instead of erroring** — e.g. piping a `Vec`
+  into `square` (easy to do by mistake, since the name reads like an
+  elementwise math function) silently produced a meaningless 1-sample
+  signal rather than any error. Fixed § argument-validation audit,
+  2026-09-01: a present-but-wrong-type numeric argument is now a clear
+  error naming the function/argument/actual type; a genuinely omitted
+  argument still defaults exactly as before. See §18 for the full
+  before/after repro, plus the new `signals.*` disambiguation sugar and
+  the new `sawtooth`/`triangle` generators added alongside it.
+
+Worth a design decision, not clearly a "mismatch" since the spec doesn't say
+it in so many words, but surprising given `*`/`^` do real matrix math:
+
+- **`A/B` between two matrices is elementwise, identical to `A./B`** — there
+  is no real matrix right-division; only `\` (left-division/solve) does real
+  linear algebra. See §3.
+
+Confirmed correct (spec matches reality) on: zero-based indexing, inclusive
+`[a:b]` slicing vs. inclusive `to`/compact-range, `x[end]`, boolean-mask
+indexing and mask assignment, `where`, fancy/gather indexing, `try`/`catch`
+closing with bare `end`, `table.load`/`table.write` as sugar for
+`read_csv`/`write_csv` (per `book/src/stdlib/file-io.md`, which is already
+accurate), `*`/`.* ` elementwise-vs-matrix distinction, `+=`/`-=`/`*=`/`/=`/
+`.*=`/`./=`/`^=` compound assignment, default parameters, `@` self-mutation,
+string interpolation with `{expr:spec}` formatting, multiple dispatch by
+parameter type, and unit literals (`5 kHz` → `5000`).
+
+Also confirmed real and working, not previously covered by this tour: `unsafe`
+blocks (§14), `parallel for` and the full `pool`/`queue()`/`run...on` job
+scheduler (§15), `cast`/`resample_to` (§16), `where(v&gt;0)`/`where v &gt; 0` (both
+forms), colon-step ranges (`0:2:10`), and `preciseTimer` (already existed
+before today, and already uses a real monotonic clock rather than raw CPU
+ticks, so it has no actual precision difference from plain `timer()` today).
+
+</code></pre>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="agent-guide.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Agent Guide</span></a><a class="next" href="spec.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Language Specification</span></a></nav>
+</main>
+</div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

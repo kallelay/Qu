@@ -1,0 +1,12 @@
+# Two tones buried in noise: find them in the spectrum.
+fs = 1000
+t  = (0 to 4095) / fs
+x  = sin(2*pi*50*t) + 0.5*sin(2*pi*120*t) + randn(4096, seed = 7)
+
+P = welch(x, fs, nperseg = 512)
+print("bin spacing: {P.df} Hz")
+print("strongest:   {P.freq[argmax(P)]} Hz")
+
+semilogy(P.freq, P)
+xlabel("frequency $f$ [Hz]")
+ylabel("PSD [V$^2$/Hz]")

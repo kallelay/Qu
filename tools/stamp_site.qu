@@ -1,0 +1,37 @@
+# Writes the facts the website must not carry by hand, from their sources:
+#   - the version in every page footer and on the home page, from
+#     engine/Cargo.toml
+#   - website/llms.txt, from llms.txt, with its repository links made
+#     absolute so they resolve on the site
+# Run it after every page generator, from the repository root:
+#
+# Run:  qu run tools/stamp_site.qu
+
+cargo = read_all_text("engine/Cargo.toml")
+version = regex_groups(cargo, "(?m)^version = \"(\\d+\\.\\d+\\.\\d+)\"")[0]
+
+changed = 0
+footers = 0
+for page in list_files("website", "*.html", recursive = true)
+    old = read_all_text(page)
+    fresh = regex_replace(old, "<div>Qu \\d+\\.\\d+\\.\\d+ &middot; Apache", "<div>Qu {version} &middot; Apache")
+    fresh = regex_replace(fresh, "<strong>Version \\d+\\.\\d+\\.\\d+, ", "<strong>Version {version}, ")
+    footers += regex_count(fresh, "<div>Qu \\d+\\.\\d+\\.\\d+ &middot; Apache")
+    if fresh != old
+        write_text(page, fresh)
+        changed += 1
+    end if
+end for
+
+if footers == 0
+    error("stamp_site: found no page footer to stamp -- has the footer markup changed?")
+end if
+
+base = "https://github.com/kallelay/Qu/blob/main/"
+llms = read_all_text("llms.txt")
+for folder in ["docs/", "book/", "catalog/"]
+    llms = replace(llms, "](" + folder, "](" + base + folder)
+end for
+write_text("website/llms.txt", llms)
+
+print("site stamped with Qu {version}: {footers} footers, {changed} pages changed, llms.txt copied")

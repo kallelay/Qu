@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Linked list &amp; graph — Qu example program</title>
+<meta name="description" content="A complete Qu program: a double-ended `linked_list` used to build a small road network's edge list, then a weighted `graph` over the same five towns, solved…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_linked_list_and_graph.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linked list &amp; graph — Qu example program">
+<meta property="og:description" content="A complete Qu program: a double-ended `linked_list` used to build a small road network's edge list, then a weighted `graph` over the same five towns, solved…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_linked_list_and_graph.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Linked list &amp; graph — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: a double-ended `linked_list` used to build a small road network's edge list, then a weighted `graph` over the same five towns, solved…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"Linked list & graph","item":"https://qu.kallelay.com/demos/qu_linked_list_and_graph.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Data &amp; I/O</p>
+<h1>Linked list &amp; graph</h1>
+<p class="lede">a double-ended `linked_list` used to build a small road network's edge list, then a weighted `graph` over the same five towns, solved with Dijkstra's algorithm via `.shortest_path`.</p>
+<p class="srcpath">catalog/qu_linked_list_and_graph.qu</p>
+<p>The linked_list plays a genuinely double-ended role here: edges are discovered in two directions during a (fictional) survey -- forward discoveries get appended with `.push_back`, but a late report of a previously-missed direct link between the depot and the first town needs to be recorded as the FIRST leg of the route, so it goes in with `.push_front`. `.to_vec()` then materializes the whole deque, in final front-to-back order, for printing.</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>linked_list()                         -- new empty deque</li>
+<li>l.push_back(v), l.push_front(v)        -- append / prepend</li>
+<li>l.pop_front(), l.pop_back()            -- remove from either end</li>
+<li>l.to_vec()                            -- materialize front-to-back</li>
+<li>len(l)                                -- element count</li>
+<li>graph([directed=])                     -- new node+edge graph</li>
+<li>g.add_node(id), g.add_edge(a, b, weight=)</li>
+<li>g.neighbors(id), g.has_edge(a, b)</li>
+<li>g.shortest_path(source, target)        -- Dijkstra</li>
+<li>len(g)                                -- node count</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>Part 1: linked_list -- recording a road survey's discovered legs</h3>
+<pre class="hl"><code>legs = <span class="f">linked_list</span>()
+legs.<span class="f">push_back</span>(<span class="s">"Depot-&gt;A"</span>)
+legs.<span class="f">push_back</span>(<span class="s">"A-&gt;B"</span>)
+legs.<span class="f">push_back</span>(<span class="s">"B-&gt;C"</span>)
+legs.<span class="f">push_back</span>(<span class="s">"C-&gt;D"</span>)
+<span class="c"># Late correction: a direct Depot-&gt;A link was actually surveyed FIRST,</span>
+<span class="c"># before any of the above -- push it onto the front, not the back.</span>
+legs.<span class="f">push_front</span>(<span class="s">"Survey-start marker"</span>)
+
+<span class="f">print</span>(<span class="s">"Survey legs recorded (front to back): {legs.to_vec()}"</span>)
+<span class="f">print</span>(<span class="s">"Leg count: {len(legs)}"</span>)
+
+first_leg = legs.<span class="f">pop_front</span>()
+last_leg = legs.<span class="f">pop_back</span>()
+<span class="f">print</span>(<span class="s">"Popped front: {first_leg}"</span>)
+<span class="f">print</span>(<span class="s">"Popped back: {last_leg}"</span>)
+<span class="f">print</span>(<span class="s">"Remaining legs: {legs.to_vec()}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Part 2: graph -- five towns (Depot, A, B, C, D), weighted roads, Dijkstra</h3>
+<pre class="hl"><code>g = <span class="f">graph</span>()
+g.<span class="f">add_node</span>(<span class="s">"Depot"</span>)
+g.<span class="f">add_edge</span>(<span class="s">"Depot"</span>, <span class="s">"A"</span>, <span class="a">weight</span>=<span class="n">4</span>)
+g.<span class="f">add_edge</span>(<span class="s">"Depot"</span>, <span class="s">"C"</span>, <span class="a">weight</span>=<span class="n">1</span>)
+g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"A"</span>, <span class="a">weight</span>=<span class="n">2</span>)
+g.<span class="f">add_edge</span>(<span class="s">"A"</span>, <span class="s">"B"</span>, <span class="a">weight</span>=<span class="n">5</span>)
+g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">8</span>)
+g.<span class="f">add_edge</span>(<span class="s">"B"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">1</span>)
+g.<span class="f">add_edge</span>(<span class="s">"D"</span>, <span class="s">"A"</span>, <span class="a">weight</span>=<span class="n">3</span>)
+
+<span class="f">print</span>(<span class="s">""</span>)
+<span class="f">print</span>(<span class="s">"Town count: {len(g)}"</span>)
+<span class="f">print</span>(<span class="s">"Neighbors of C: {g.neighbors('C')}"</span>)
+<span class="f">print</span>(<span class="s">"Direct Depot&lt;-&gt;B road exists: {g.has_edge('Depot', 'B')}"</span>)
+<span class="f">print</span>(<span class="s">"Direct Depot&lt;-&gt;A road exists: {g.has_edge('Depot', 'A')}"</span>)
+
+cost = g.<span class="f">shortest_path</span>(<span class="s">"Depot"</span>, <span class="s">"D"</span>)
+<span class="f">print</span>(<span class="s">"Shortest Depot-&gt;D route cost: {cost}"</span>)
+<span class="c"># Hand-verified Dijkstra trace from Depot (undirected graph, so every edge</span>
+<span class="c"># weight applies both ways):</span>
+<span class="c">#   dist(Depot) = 0</span>
+<span class="c">#   relax Depot's edges: dist(A) = 4, dist(C) = 1</span>
+<span class="c">#   pop C (dist 1): relax C's edges: dist(A) = min(4, 1+2) = 3, dist(D) = min(inf, 1+8) = 9</span>
+<span class="c">#   pop A (dist 3): relax A's edges: dist(B) = min(inf, 3+5) = 8, dist(D) = min(9, 3+3) = 6</span>
+<span class="c">#   pop D (dist 6): relax D's edges: dist(B) = min(8, 6+1) = 7</span>
+<span class="c">#   pop B (dist 7): done</span>
+<span class="c"># Cheapest route Depot-&gt;D costs 6, via Depot-&gt;C-&gt;A-&gt;D (1 + 2 + 3 = 6) --</span>
+<span class="c"># matching the printed `cost` value exactly.</span>
+
+unreachable = <span class="f">graph</span>(<span class="a">directed</span>=<span class="k">true</span>)
+unreachable.<span class="f">add_node</span>(<span class="s">"X"</span>)
+unreachable.<span class="f">add_node</span>(<span class="s">"Y"</span>)
+result = unreachable.<span class="f">shortest_path</span>(<span class="s">"X"</span>, <span class="s">"Y"</span>)
+<span class="f">print</span>(<span class="s">"Shortest path with no edge at all (directed, unreachable): {result}"</span>)
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>Survey legs recorded (front to back): ("Survey-start marker", "Depot-&gt;A", "A-&gt;B", "B-&gt;C", "C-&gt;D")
+Leg count: 5
+Popped front: Survey-start marker
+Popped back: C-&gt;D
+Remaining legs: ("Depot-&gt;A", "A-&gt;B", "B-&gt;C")
+
+Town count: 5
+Neighbors of C: ("Depot", "A", "D")
+Direct Depot&lt;-&gt;B road exists: false
+Direct Depot&lt;-&gt;A road exists: true
+Shortest Depot-&gt;D route cost: 6
+Shortest path with no edge at all (directed, unreachable): none</pre></div>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_linked_list_and_graph.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_linked_list_and_graph.qu -- a double-ended `linked_list` used to build</span>
+<span class="c"># a small road network's edge list, then a weighted `graph` over the same</span>
+<span class="c"># five towns, solved with Dijkstra's algorithm via `.shortest_path`.</span>
+<span class="c">#</span>
+<span class="c"># The linked_list plays a genuinely double-ended role here: edges are</span>
+<span class="c"># discovered in two directions during a (fictional) survey -- forward</span>
+<span class="c"># discoveries get appended with `.push_back`, but a late report of a</span>
+<span class="c"># previously-missed direct link between the depot and the first town needs</span>
+<span class="c"># to be recorded as the FIRST leg of the route, so it goes in with</span>
+<span class="c"># `.push_front`. `.to_vec()` then materializes the whole deque, in final</span>
+<span class="c"># front-to-back order, for printing.</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   linked_list()                         -- new empty deque</span>
+<span class="c">#   l.push_back(v), l.push_front(v)        -- append / prepend</span>
+<span class="c">#   l.pop_front(), l.pop_back()            -- remove from either end</span>
+<span class="c">#   l.to_vec()                            -- materialize front-to-back</span>
+<span class="c">#   len(l)                                -- element count</span>
+<span class="c">#   graph([directed=])                     -- new node+edge graph</span>
+<span class="c">#   g.add_node(id), g.add_edge(a, b, weight=)</span>
+<span class="c">#   g.neighbors(id), g.has_edge(a, b)</span>
+<span class="c">#   g.shortest_path(source, target)        -- Dijkstra</span>
+<span class="c">#   len(g)                                -- node count</span>
+
+<span class="k">backend</span> auto
+
+<span class="c">#%% Part 1: linked_list -- recording a road survey's discovered legs</span>
+legs = <span class="f">linked_list</span>()
+legs.<span class="f">push_back</span>(<span class="s">"Depot-&gt;A"</span>)
+legs.<span class="f">push_back</span>(<span class="s">"A-&gt;B"</span>)
+legs.<span class="f">push_back</span>(<span class="s">"B-&gt;C"</span>)
+legs.<span class="f">push_back</span>(<span class="s">"C-&gt;D"</span>)
+<span class="c"># Late correction: a direct Depot-&gt;A link was actually surveyed FIRST,</span>
+<span class="c"># before any of the above -- push it onto the front, not the back.</span>
+legs.<span class="f">push_front</span>(<span class="s">"Survey-start marker"</span>)
+
+<span class="f">print</span>(<span class="s">"Survey legs recorded (front to back): {legs.to_vec()}"</span>)
+<span class="f">print</span>(<span class="s">"Leg count: {len(legs)}"</span>)
+
+first_leg = legs.<span class="f">pop_front</span>()
+last_leg = legs.<span class="f">pop_back</span>()
+<span class="f">print</span>(<span class="s">"Popped front: {first_leg}"</span>)
+<span class="f">print</span>(<span class="s">"Popped back: {last_leg}"</span>)
+<span class="f">print</span>(<span class="s">"Remaining legs: {legs.to_vec()}"</span>)
+
+<span class="c">#%% Part 2: graph -- five towns (Depot, A, B, C, D), weighted roads, Dijkstra</span>
+g = <span class="f">graph</span>()
+g.<span class="f">add_node</span>(<span class="s">"Depot"</span>)
+g.<span class="f">add_edge</span>(<span class="s">"Depot"</span>, <span class="s">"A"</span>, <span class="a">weight</span>=<span class="n">4</span>)
+g.<span class="f">add_edge</span>(<span class="s">"Depot"</span>, <span class="s">"C"</span>, <span class="a">weight</span>=<span class="n">1</span>)
+g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"A"</span>, <span class="a">weight</span>=<span class="n">2</span>)
+g.<span class="f">add_edge</span>(<span class="s">"A"</span>, <span class="s">"B"</span>, <span class="a">weight</span>=<span class="n">5</span>)
+g.<span class="f">add_edge</span>(<span class="s">"C"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">8</span>)
+g.<span class="f">add_edge</span>(<span class="s">"B"</span>, <span class="s">"D"</span>, <span class="a">weight</span>=<span class="n">1</span>)
+g.<span class="f">add_edge</span>(<span class="s">"D"</span>, <span class="s">"A"</span>, <span class="a">weight</span>=<span class="n">3</span>)
+
+<span class="f">print</span>(<span class="s">""</span>)
+<span class="f">print</span>(<span class="s">"Town count: {len(g)}"</span>)
+<span class="f">print</span>(<span class="s">"Neighbors of C: {g.neighbors('C')}"</span>)
+<span class="f">print</span>(<span class="s">"Direct Depot&lt;-&gt;B road exists: {g.has_edge('Depot', 'B')}"</span>)
+<span class="f">print</span>(<span class="s">"Direct Depot&lt;-&gt;A road exists: {g.has_edge('Depot', 'A')}"</span>)
+
+cost = g.<span class="f">shortest_path</span>(<span class="s">"Depot"</span>, <span class="s">"D"</span>)
+<span class="f">print</span>(<span class="s">"Shortest Depot-&gt;D route cost: {cost}"</span>)
+<span class="c"># Hand-verified Dijkstra trace from Depot (undirected graph, so every edge</span>
+<span class="c"># weight applies both ways):</span>
+<span class="c">#   dist(Depot) = 0</span>
+<span class="c">#   relax Depot's edges: dist(A) = 4, dist(C) = 1</span>
+<span class="c">#   pop C (dist 1): relax C's edges: dist(A) = min(4, 1+2) = 3, dist(D) = min(inf, 1+8) = 9</span>
+<span class="c">#   pop A (dist 3): relax A's edges: dist(B) = min(inf, 3+5) = 8, dist(D) = min(9, 3+3) = 6</span>
+<span class="c">#   pop D (dist 6): relax D's edges: dist(B) = min(8, 6+1) = 7</span>
+<span class="c">#   pop B (dist 7): done</span>
+<span class="c"># Cheapest route Depot-&gt;D costs 6, via Depot-&gt;C-&gt;A-&gt;D (1 + 2 + 3 = 6) --</span>
+<span class="c"># matching the printed `cost` value exactly.</span>
+
+unreachable = <span class="f">graph</span>(<span class="a">directed</span>=<span class="k">true</span>)
+unreachable.<span class="f">add_node</span>(<span class="s">"X"</span>)
+unreachable.<span class="f">add_node</span>(<span class="s">"Y"</span>)
+result = unreachable.<span class="f">shortest_path</span>(<span class="s">"X"</span>, <span class="s">"Y"</span>)
+<span class="f">print</span>(<span class="s">"Shortest path with no edge at all (directed, unreachable): {result}"</span>)
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

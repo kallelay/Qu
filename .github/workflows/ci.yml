@@ -1,0 +1,153 @@
+name: CI
+
+# Runs on every push and pull request against main -- unlike release.yml
+# (which only fires on a version tag), this is the thing that catches a
+# break before it lands, not after someone tags a release with it.
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.os }}
+          workspaces: engine
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev pkg-config
+
+      - name: Format check
+        # Advisory, not blocking: a handful of pre-existing files aren't
+        # fully rustfmt-clean and this isn't the place to force a
+        # repo-wide reformat as a side effect of unrelated CI setup.
+        continue-on-error: true
+        run: cargo fmt --manifest-path engine/Cargo.toml --all -- --check
+
+      - name: Build
+        run: cargo build --release --locked --manifest-path engine/Cargo.toml
+
+      - name: Test (qu-interp)
+        run: cargo test --release --locked -p qu-interp --lib --manifest-path engine/Cargo.toml
+
+      - name: Test (qu-core)
+        run: cargo test --release --locked -p qu-core --lib --manifest-path engine/Cargo.toml
+
+      # The integration tests (engine/crates/qu-interp/tests) and the lexer
+      # and parser tests. CI ran only the in-file unit tests until v0.4.40, so
+      # the tests written for a release's own fixes never ran here.
+      # `working-directory: engine` so `engine/.cargo/config.toml`
+      # (RUST_MIN_STACK) applies. qu-cli is left out: its tests build and run
+      # binaries and have not been checked on a clean runner.
+      # Advisory on Linux until it has been seen green there: these tests have
+      # only been run on Windows.
+      - name: Test (integration, lexer, parser)
+        # One link per test file (65+). With LTO that took over an hour on a
+        # runner, so it is off for this step only.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        continue-on-error: ${{ runner.os == 'Linux' }}
+        working-directory: engine
+        run: cargo test --release --locked --no-fail-fast -p qu-interp -p qu-syntax -p qu-lexer --test '*'
+
+      - name: Test (qu-syntax, qu-lexer unit tests)
+        working-directory: engine
+        run: cargo test --release --locked -p qu-syntax -p qu-lexer --lib
+
+      - name: Smoke test the built binary
+        shell: bash
+        run: |
+          BIN="engine/target/release/qu"
+          [ -f "$BIN" ] || BIN="$BIN.exe"
+          echo 'print("ok {1 + 1}")' > smoke.qu
+          "$BIN" run smoke.qu
+
+  studio:
+    name: Qu Studio (typecheck, smoke render)
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 cannot install
+    # Chromium on ("Playwright does not support chromium on ubuntu26.04-x64").
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: qu-studio-tauri/package-lock.json
+
+      # Explicit two-step install, `--ignore-scripts` on the second -- see
+      # release.yml's studio job for why (a nested-npm-under-load failure
+      # on Windows; same postinstall exists here too, matching for
+      # consistency even though this job runs on ubuntu-latest).
+      - name: Install
+        shell: bash
+        run: |
+          npm ci --prefix qu-ui-components
+          npm ci --prefix qu-studio-tauri --ignore-scripts
+
+      - name: Typecheck
+        working-directory: qu-studio-tauri
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        working-directory: qu-studio-tauri
+        run: npm test
+
+      # Load the BUILT frontend in a real browser and fail unless the app
+      # mounts. 0.4.4 shipped opening to a blank window (two Reacts in the
+      # bundle) because nothing between `vite build` and the installer ever
+      # rendered the page -- typecheck and build both passed.
+      - name: Build and smoke-render
+        working-directory: qu-studio-tauri
+        run: |
+          npx vite build
+          npm install --no-save --no-audit --no-fund playwright@1.56
+          npx playwright install --with-deps chromium
+          node scripts/smoke-render.mjs
+
+  links:
+    name: Doc links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check internal links
+        run: |
+          if [ -x tools/check_links.sh ]; then
+            bash tools/check_links.sh
+          else
+            echo "tools/check_links.sh not found or not executable, skipping"
+          fi

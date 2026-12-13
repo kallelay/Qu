@@ -1,0 +1,47 @@
+# qu_combinatorics.qu -- every arrangement, pairing and subset, and a
+# brute-force knapsack, with no loops written for the enumeration itself.
+#
+# Exercises:
+#   permutations, combinations, powerset, cartesian, flat_map, compose,
+#   memoize, n_permutations
+
+#%% All finishing orders of four teams
+teams = ["Ants", "Bees", "Cats", "Dogs"]
+orders = permutations(teams)
+print("{length(orders)} possible finishing orders; first {orders[0]}, last {orders[23]}")
+print("podiums (top 3 of 4): {n_permutations(4, 3)}")
+
+#%% Every pairing, and a round-robin schedule
+games = combinations(teams, 2)
+print("{length(games)} games: {games}")
+
+#%% Knapsack by powerset: best value within the weight limit
+weights = [12, 7, 11, 8, 9]
+values  = [24, 13, 23, 15, 16]
+limit = 26
+best = 0
+best_items = []
+for items in powerset(0 to 4)
+    w = 0
+    v = 0
+    for i in items
+        w = w + weights[i]
+        v = v + values[i]
+    end
+    if w <= limit and v > best
+        best = v
+        best_items = items
+    end
+end
+print("best value {best} with items {best_items}")
+
+#%% Huge enumerations: count first, or take only the start
+print("12 items have {n_permutations(12)} orderings")
+few = permutations(1 to 12, first=3)
+print("kept {length(few)} of them, the third is {few[2]}")
+
+#%% Functions as values: compose and flat_map
+double_then_inc = compose((x) := x + 1, (x) := x * 2)
+print(map([1, 2, 3], double_then_inc))
+print(flat_map(["ab", "cd"], (s) := [s, upper(s)]))
+print(length(cartesian(["red", "green"], [1, 2, 3])))

@@ -1,0 +1,128 @@
+# Pull every fenced code block out of the course chapters, one file per
+# block, plus a manifest. Driven by tools/check_course_blocks.sh -- run that,
+# not this.
+#
+# TAG CONVENTION (the info string after the fence)
+#
+#   ```qu            runs. Blocks of one chapter run in order, as ONE script,
+#                    so a later block may use what an earlier one made.
+#   ```qu no-run     shown, never run: installer/shell text, output-only
+#                    text, a block that needs a file or device the reader
+#                    supplies. Say why in the prose next to it.
+#   ```qu fails      must ERROR when run (it teaches an error message). It
+#                    runs alone, after the chapter's runnable blocks, and the
+#                    check fails if it succeeds. If the next fence is tagged
+#                    ```error, its first non-empty line must appear in the
+#                    real error text.
+#   ```bash / ```text / ```         not Qu, never run (counted as "other").
+#
+# Older spellings still honoured: `qu,ignore` and `qu no_run` mean no-run.
+# Tags may be separated by spaces or commas.
+#
+# Output, per block:  <OUT>/<chapter>__bNN.qu  (the body, de-indented)
+#                     <OUT>/<chapter>__bNN.expect  (only for `fails` + `error`)
+# and <OUT>/manifest.tsv:  chapter <TAB> NN <TAB> kind <TAB> first-line-number
+# where kind is one of run, no-run, fails, other.
+#
+# Run:  QU_COURSE_OUT=<dir> [QU_COURSE_DIRS=getting-started,course-dsp] \
+#       qu run tools/extract_course_blocks.qu
+
+OUT = getenv("QU_COURSE_OUT") ?? "course-blocks"
+DIRS = split(getenv("QU_COURSE_DIRS") ?? "getting-started,course-dsp", ",")
+FENCE = "```"
+
+function stem_of(f)
+    return replace(f, ".md", "")
+end function
+
+function words_of(info)
+    return split(replace(info, ",", " "), " ")
+end function
+
+function has_word(ws, w)
+    for x in ws
+        if x == w
+            return true
+        end if
+    end for
+    return false
+end function
+
+man = fopen(OUT + "/manifest.tsv", "w")
+n_chapters = 0
+for d in DIRS
+    for f in list_dir("book/src/" + d, "*.md")
+        stem = d + "-" + stem_of(f)
+        ls = lines(read_all_text("book/src/" + d + "/" + f))
+        n_chapters = n_chapters + 1
+        in_fence = false
+        indent = 0
+        info = ""
+        body = ""
+        start = 0
+        idx = 0
+        pending_fails = ""
+        ln = 0
+        for l in ls
+            ln = ln + 1
+            t = ltrim(l)
+            if starts_with(t, FENCE)
+                if not in_fence
+                    in_fence = true
+                    indent = len(l) - len(t)
+                    info = trim(substr(t, 3, len(t) - 3))
+                    body = ""
+                    start = ln + 1
+                else
+                    in_fence = false
+                    ws = words_of(info)
+                    lang = ws[0]
+                    if lang == "error" and pending_fails != ""
+                        # expected error text for the preceding `fails` block
+                        h = fopen(pending_fails, "w")
+                        write(h, body)
+                        close(h)
+                        pending_fails = ""
+                    else
+                        pending_fails = ""
+                        kind = "other"
+                        if lang == "qu"
+                            kind = "run"
+                            if has_word(ws, "no-run") or has_word(ws, "no_run") or has_word(ws, "ignore")
+                                kind = "no-run"
+                            end if
+                            if has_word(ws, "fails")
+                                kind = "fails"
+                            end if
+                        end if
+                        idx = idx + 1
+                        tag = str(idx)
+                        if idx < 10
+                            tag = "0" + tag
+                        end if
+                        name = OUT + "/" + stem + "__b" + tag
+                        if kind != "other"
+                            h = fopen(name + ".qu", "w")
+                            write(h, body)
+                            close(h)
+                        end if
+                        if kind == "fails"
+                            pending_fails = name + ".expect"
+                        end if
+                        write(man, stem + "\t" + tag + "\t" + kind + "\t" + str(start) + "\n")
+                    end if
+                end if
+            else
+                if in_fence
+                    if len(l) >= indent
+                        body = body + substr(l, indent, len(l) - indent) + "\n"
+                    else
+                        body = body + l + "\n"
+                    end if
+                end if
+            end if
+        end for
+    end for
+end for
+close(man)
+print("extracted blocks from {n_chapters} chapters")

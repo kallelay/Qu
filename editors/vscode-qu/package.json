@@ -1,0 +1,100 @@
+{
+  "name": "qu-language",
+  "displayName": "Qu Language",
+  "description": "Qu scientific scripting language (.qu files): syntax highlighting, run command, and hover, completion, signature help, outline and diagnostics from the qu language server.",
+  "version": "0.2.2",
+  "publisher": "qu-project",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:qu"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "qu",
+        "aliases": [
+          "Qu",
+          "qu"
+        ],
+        "extensions": [
+          ".qu"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "qu",
+        "scopeName": "source.qu",
+        "path": "./syntaxes/qu.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "qu.runFile",
+        "title": "Qu: Run File",
+        "category": "Qu"
+      },
+      {
+        "command": "qu.htmlDiff",
+        "title": "Qu: HTML Diff With File...",
+        "category": "Qu"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "qu.runFile",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorTextFocus && resourceLangId == qu"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "qu.runFile",
+          "when": "resourceLangId == qu",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "qu.htmlDiff",
+          "group": "3_compare"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "qu.htmlDiff"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Qu",
+      "properties": {
+        "qu.executablePath": {
+          "type": "string",
+          "default": "qu",
+          "description": "The qu executable: a bare name (default `qu`, looked up on PATH) or a full path such as C:\\path\\to\\qu.exe. `qu editors status` prints the path of the qu that installed this extension."
+        },
+        "qu.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show live parse-error diagnostics (squiggles + Problems panel) for .qu files, from the language server (`qu lsp`) or, when it is not running, via `qu parse --json`."
+        },
+        "qu.languageServer.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start `qu lsp` for hover, completion, signature help, the outline, go-to-definition and diagnostics. Needs a qu that has the `lsp` command; with an older qu (or with this off) only syntax highlighting, Run File and `qu parse --json` diagnostics are available."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>FIFO &amp; double buffer — Qu example program</title>
+<meta name="description" content="A complete Qu program: a small acquisition-loop simulation showing why a real sensor pipeline needs BOTH a `fifo` and a `double_buffer`, not just one or the…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_fifo_double_buffer.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="FIFO &amp; double buffer — Qu example program">
+<meta property="og:description" content="A complete Qu program: a small acquisition-loop simulation showing why a real sensor pipeline needs BOTH a `fifo` and a `double_buffer`, not just one or the…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_fifo_double_buffer.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="FIFO &amp; double buffer — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: a small acquisition-loop simulation showing why a real sensor pipeline needs BOTH a `fifo` and a `double_buffer`, not just one or the…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"FIFO & double buffer","item":"https://qu.kallelay.com/demos/qu_fifo_double_buffer.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Data &amp; I/O</p>
+<h1>FIFO &amp; double buffer</h1>
+<p class="lede">a small acquisition-loop simulation showing why a real sensor pipeline needs BOTH a `fifo` and a `double_buffer`, not just one or the other.</p>
+<p class="srcpath">catalog/qu_fifo_double_buffer.qu</p>
+<p>The scenario: a noisy sensor is sampled once per tick. A `fifo(capacity)` keeps a short rolling HISTORY of raw samples (for on-the-fly smoothing -- a moving average over the last few readings), while a `double_buffer` holds the single CURRENT, ready-to-read "frame" that a consumer (e.g. a display or a control loop) pulls from. The two data structures solve two different problems that a real acquisition loop always has at once:</p>
+<ul>
+<li>fifo: bounded rolling history, oldest sample evicted automatically</li>
+<p>once the ring is full -- exactly what a moving-average window needs.</p>
+<li>double_buffer: the consumer must NEVER see a half-written frame --</li>
+<p>`.write` only ever touches the back buffer, so the smoothed value is only exposed via `.read()` once `.swap()` makes it current.</p>
+</ul>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>fifo(capacity)               -- bounded ring buffer of raw samples</li>
+<li>f.push(value), f.pop()        -- ring-buffer push/evict, FIFO pop</li>
+<li>f.peek(), f.is_full(), f.is_empty()</li>
+<li>len(f)                       -- element count</li>
+<li>double_buffer(initial)        -- front/back current-frame holder</li>
+<li>b.write(value), b.read(), b.swap()</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>Simulate a noisy sensor: a slow sine wave plus noise, sampled 12 times</h3>
+<pre class="hl"><code>N = <span class="n">12</span>
+true_signal = <span class="n">5</span> + <span class="n">2</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * (<span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>) / N)
+noisy_samples = true_signal + <span class="n">0.3</span> * <span class="f">randn</span>(N)
+</code></pre>
+</section>
+<section class="step">
+<h3>considered "the current reading" a downstream consumer may read.</h3>
+<pre class="hl"><code>history = <span class="f">fifo</span>(<span class="n">4</span>)
+frame = <span class="f">double_buffer</span>(<span class="n">0.0</span>)
+
+<span class="f">print</span>(<span class="s">"Acquisition loop -- fifo(4) rolling history feeding a double-buffered frame"</span>)
+<span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
+    was_full_before = history.<span class="f">is_full</span>()
+    history.<span class="f">push</span>(noisy_samples[k])
+
+    <span class="c"># Moving average over whatever is currently in the ring (&lt;=4 samples).</span>
+    n_in_ring = <span class="f">len</span>(history)
+    total = <span class="n">0</span>
+    tmp = <span class="f">fifo</span>(<span class="n">4</span>)
+    <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_in_ring - <span class="n">1</span>
+        v = history.<span class="f">pop</span>()
+        total = total + v
+        tmp.<span class="f">push</span>(v)          <span class="c"># preserve the samples we just drained</span>
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_in_ring - <span class="n">1</span>
+        history.<span class="f">push</span>(tmp.<span class="f">pop</span>())
+    <span class="k">end</span> <span class="k">for</span>
+    avg = total / n_in_ring
+
+    <span class="c"># Stage the smoothed value in the back buffer; the front buffer (what</span>
+    <span class="c"># `.read()` returns) does NOT change until we explicitly `.swap()`.</span>
+    stale_reading = frame.<span class="f">read</span>()
+    frame.<span class="f">write</span>(avg)
+    reading_before_swap = frame.<span class="f">read</span>()
+    frame.<span class="f">swap</span>()
+    reading_after_swap = frame.<span class="f">read</span>()
+
+    <span class="f">print</span>(<span class="s">"tick {k}: raw={noisy_samples[k]:.3f} ring_full_before_push={was_full_before} "</span> +
+          <span class="s">"avg={avg:.3f} pre_swap_read={reading_before_swap:.3f} post_swap_read={reading_after_swap:.3f}"</span>)
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="f">print</span>(<span class="s">""</span>)
+<span class="f">print</span>(<span class="s">"Final rolling history (oldest to newest): peek={history.peek():.3f}, count={len(history)}, is_full={history.is_full()}"</span>)
+<span class="f">print</span>(<span class="s">"Final current frame (front buffer): {frame.read():.3f}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Plot the raw noisy samples against the ground truth for context</h3>
+<pre class="hl"><code>t = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
+<span class="f">plot</span>(t, true_signal, <span class="a">label</span>=<span class="s">"true signal"</span>, <span class="a">color</span>=<span class="s">"black"</span>)
+<span class="f">plot</span>(t, noisy_samples, <span class="a">label</span>=<span class="s">"noisy sensor sample"</span>, <span class="a">color</span>=<span class="s">"gray"</span>)
+<span class="f">xlabel</span>(<span class="s">"Tick"</span>)
+<span class="f">ylabel</span>(<span class="s">"Value"</span>)
+<span class="f">title</span>(<span class="s">"Sensor acquisition: fifo history + double-buffered current frame"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>Acquisition loop -- fifo(4) rolling history feeding a double-buffered frame
+tick 0: raw=5.696 ring_full_before_push=false avg=5.696 pre_swap_read=0.000 post_swap_read=5.696
+tick 1: raw=5.702 ring_full_before_push=false avg=5.699 pre_swap_read=5.696 post_swap_read=5.699
+tick 2: raw=6.242 ring_full_before_push=false avg=5.880 pre_swap_read=5.699 post_swap_read=5.880
+tick 3: raw=7.298 ring_full_before_push=false avg=6.235 pre_swap_read=5.880 post_swap_read=6.235
+tick 4: raw=7.049 ring_full_before_push=true avg=6.573 pre_swap_read=6.235 post_swap_read=6.573
+tick 5: raw=6.075 ring_full_before_push=true avg=6.666 pre_swap_read=6.573 post_swap_read=6.666
+tick 6: raw=5.103 ring_full_before_push=true avg=6.381 pre_swap_read=6.666 post_swap_read=6.381
+tick 7: raw=4.239 ring_full_before_push=true avg=5.617 pre_swap_read=6.381 post_swap_read=5.617
+tick 8: raw=2.939 ring_full_before_push=true avg=4.589 pre_swap_read=5.617 post_swap_read=4.589
+tick 9: raw=2.898 ring_full_before_push=true avg=3.795 pre_swap_read=4.589 post_swap_read=3.795
+tick 10: raw=2.913 ring_full_before_push=true avg=3.247 pre_swap_read=3.795 post_swap_read=3.247
+tick 11: raw=4.322 ring_full_before_push=true avg=3.268 pre_swap_read=3.247 post_swap_read=3.268
+
+Final rolling history (oldest to newest): peek=2.939, count=4, is_full=true
+Final current frame (front buffer): 3.268</pre></div>
+<figure class="demofig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="496.84" x2="866.00" y2="496.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="496.84" x2="104.06" y2="496.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="502.51" font-size="16.2" text-anchor="end" fill="#4d4d4d">3.0</text>
+<line x1="104.06" y1="447.17" x2="866.00" y2="447.17" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="447.17" x2="104.06" y2="447.17" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="452.84" font-size="16.2" text-anchor="end" fill="#4d4d4d">3.5</text>
+<line x1="104.06" y1="397.49" x2="866.00" y2="397.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="397.49" x2="104.06" y2="397.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="403.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.0</text>
+<line x1="104.06" y1="347.82" x2="866.00" y2="347.82" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="347.82" x2="104.06" y2="347.82" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="353.49" font-size="16.2" text-anchor="end" fill="#4d4d4d">4.5</text>
+<line x1="104.06" y1="298.14" x2="866.00" y2="298.14" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="298.14" x2="104.06" y2="298.14" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="303.81" font-size="16.2" text-anchor="end" fill="#4d4d4d">5.0</text>
+<line x1="104.06" y1="248.47" x2="866.00" y2="248.47" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="248.47" x2="104.06" y2="248.47" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="254.14" font-size="16.2" text-anchor="end" fill="#4d4d4d">5.5</text>
+<line x1="104.06" y1="198.79" x2="866.00" y2="198.79" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="198.79" x2="104.06" y2="198.79" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="204.46" font-size="16.2" text-anchor="end" fill="#4d4d4d">6.0</text>
+<line x1="104.06" y1="149.12" x2="866.00" y2="149.12" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="149.12" x2="104.06" y2="149.12" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="154.79" font-size="16.2" text-anchor="end" fill="#4d4d4d">6.5</text>
+<line x1="104.06" y1="99.44" x2="866.00" y2="99.44" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="99.44" x2="104.06" y2="99.44" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="105.11" font-size="16.2" text-anchor="end" fill="#4d4d4d">7.0</text>
+<line x1="104.06" y1="49.76" x2="866.00" y2="49.76" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="49.76" x2="104.06" y2="49.76" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="55.43" font-size="16.2" text-anchor="end" fill="#4d4d4d">7.5</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="170.03" y1="48.00" x2="170.03" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="170.03" y1="528.84" x2="170.03" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="170.03" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1</text>
+<line x1="236.00" y1="48.00" x2="236.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="236.00" y1="528.84" x2="236.00" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="236.00" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">2</text>
+<line x1="301.97" y1="48.00" x2="301.97" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="301.97" y1="528.84" x2="301.97" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="301.97" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">3</text>
+<line x1="367.94" y1="48.00" x2="367.94" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="367.94" y1="528.84" x2="367.94" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="367.94" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">4</text>
+<line x1="433.91" y1="48.00" x2="433.91" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="433.91" y1="528.84" x2="433.91" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="433.91" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">5</text>
+<line x1="499.87" y1="48.00" x2="499.87" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="499.87" y1="528.84" x2="499.87" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="499.87" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">6</text>
+<line x1="565.84" y1="48.00" x2="565.84" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="565.84" y1="528.84" x2="565.84" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="565.84" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">7</text>
+<line x1="631.81" y1="48.00" x2="631.81" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="631.81" y1="528.84" x2="631.81" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="631.81" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">8</text>
+<line x1="697.78" y1="48.00" x2="697.78" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="697.78" y1="528.84" x2="697.78" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="697.78" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">9</text>
+<line x1="763.75" y1="48.00" x2="763.75" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="763.75" y1="528.84" x2="763.75" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="763.75" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">10</text>
+<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">11</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="104.06,298.14 170.03,198.79 236.00,126.06 301.97,99.44 367.94,126.06 433.91,198.79 499.87,298.14 565.84,397.49 631.81,470.22 697.78,496.84 763.75,470.22 829.72,397.49" fill="none" stroke="#000000" stroke-width="1.5"/>
+<polyline points="104.06,228.96 170.03,228.38 236.00,174.73 301.97,69.86 367.94,94.53 433.91,191.37 499.87,287.87 565.84,373.73 631.81,502.91 697.78,506.99 763.75,505.48 829.72,365.53" fill="none" stroke="#808080" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Sensor acquisition: fifo history + double-buffered current frame</text>
+<text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">Tick</text>
+<text x="58.46" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 58.46 288.42)">Value</text>
+<rect x="650.34" y="56.00" width="207.66" height="66.32" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="659.20" y1="77.01" x2="684.51" y2="77.01" stroke="#000000" stroke-width="2.2"/>
+<text x="692.11" y="80.51" font-size="16.2" text-anchor="start" fill="#222">true signal</text>
+<line x1="659.20" y1="101.31" x2="684.51" y2="101.31" stroke="#808080" stroke-width="2.2"/>
+<text x="692.11" y="104.81" font-size="16.2" text-anchor="start" fill="#222">noisy sensor sample</text>
+</svg>
+<figcaption>Drawn by running the program above.</figcaption></figure>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_fifo_double_buffer.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_fifo_double_buffer.qu -- a small acquisition-loop simulation showing</span>
+<span class="c"># why a real sensor pipeline needs BOTH a `fifo` and a `double_buffer`, not</span>
+<span class="c"># just one or the other.</span>
+<span class="c">#</span>
+<span class="c"># The scenario: a noisy sensor is sampled once per tick. A `fifo(capacity)`</span>
+<span class="c"># keeps a short rolling HISTORY of raw samples (for on-the-fly smoothing --</span>
+<span class="c"># a moving average over the last few readings), while a `double_buffer`</span>
+<span class="c"># holds the single CURRENT, ready-to-read "frame" that a consumer (e.g. a</span>
+<span class="c"># display or a control loop) pulls from. The two data structures solve two</span>
+<span class="c"># different problems that a real acquisition loop always has at once:</span>
+<span class="c">#   - fifo: bounded rolling history, oldest sample evicted automatically</span>
+<span class="c">#     once the ring is full -- exactly what a moving-average window needs.</span>
+<span class="c">#   - double_buffer: the consumer must NEVER see a half-written frame --</span>
+<span class="c">#     `.write` only ever touches the back buffer, so the smoothed value is</span>
+<span class="c">#     only exposed via `.read()` once `.swap()` makes it current.</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   fifo(capacity)               -- bounded ring buffer of raw samples</span>
+<span class="c">#   f.push(value), f.pop()        -- ring-buffer push/evict, FIFO pop</span>
+<span class="c">#   f.peek(), f.is_full(), f.is_empty()</span>
+<span class="c">#   len(f)                       -- element count</span>
+<span class="c">#   double_buffer(initial)        -- front/back current-frame holder</span>
+<span class="c">#   b.write(value), b.read(), b.swap()</span>
+
+<span class="k">backend</span> auto
+<span class="f">seed</span>(<span class="n">7</span>)
+
+<span class="c">#%% Simulate a noisy sensor: a slow sine wave plus noise, sampled 12 times</span>
+N = <span class="n">12</span>
+true_signal = <span class="n">5</span> + <span class="n">2</span> * <span class="f">sin</span>(<span class="n">2</span> * pi * (<span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>) / N)
+noisy_samples = true_signal + <span class="n">0.3</span> * <span class="f">randn</span>(N)
+
+<span class="c">#%% A 4-sample rolling-history FIFO feeds a moving average into a</span>
+<span class="c">#%% double-buffered "current frame" the way a real acquisition loop would:</span>
+<span class="c">#%% raw samples land in the fifo every tick; only a SWAPPED frame is ever</span>
+<span class="c">#%% considered "the current reading" a downstream consumer may read.</span>
+history = <span class="f">fifo</span>(<span class="n">4</span>)
+frame = <span class="f">double_buffer</span>(<span class="n">0.0</span>)
+
+<span class="f">print</span>(<span class="s">"Acquisition loop -- fifo(4) rolling history feeding a double-buffered frame"</span>)
+<span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
+    was_full_before = history.<span class="f">is_full</span>()
+    history.<span class="f">push</span>(noisy_samples[k])
+
+    <span class="c"># Moving average over whatever is currently in the ring (&lt;=4 samples).</span>
+    n_in_ring = <span class="f">len</span>(history)
+    total = <span class="n">0</span>
+    tmp = <span class="f">fifo</span>(<span class="n">4</span>)
+    <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_in_ring - <span class="n">1</span>
+        v = history.<span class="f">pop</span>()
+        total = total + v
+        tmp.<span class="f">push</span>(v)          <span class="c"># preserve the samples we just drained</span>
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_in_ring - <span class="n">1</span>
+        history.<span class="f">push</span>(tmp.<span class="f">pop</span>())
+    <span class="k">end</span> <span class="k">for</span>
+    avg = total / n_in_ring
+
+    <span class="c"># Stage the smoothed value in the back buffer; the front buffer (what</span>
+    <span class="c"># `.read()` returns) does NOT change until we explicitly `.swap()`.</span>
+    stale_reading = frame.<span class="f">read</span>()
+    frame.<span class="f">write</span>(avg)
+    reading_before_swap = frame.<span class="f">read</span>()
+    frame.<span class="f">swap</span>()
+    reading_after_swap = frame.<span class="f">read</span>()
+
+    <span class="f">print</span>(<span class="s">"tick {k}: raw={noisy_samples[k]:.3f} ring_full_before_push={was_full_before} "</span> +
+          <span class="s">"avg={avg:.3f} pre_swap_read={reading_before_swap:.3f} post_swap_read={reading_after_swap:.3f}"</span>)
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="f">print</span>(<span class="s">""</span>)
+<span class="f">print</span>(<span class="s">"Final rolling history (oldest to newest): peek={history.peek():.3f}, count={len(history)}, is_full={history.is_full()}"</span>)
+<span class="f">print</span>(<span class="s">"Final current frame (front buffer): {frame.read():.3f}"</span>)
+
+<span class="c">#%% Plot the raw noisy samples against the ground truth for context</span>
+t = <span class="n">0</span> <span class="k">to</span> N - <span class="n">1</span>
+<span class="f">plot</span>(t, true_signal, <span class="a">label</span>=<span class="s">"true signal"</span>, <span class="a">color</span>=<span class="s">"black"</span>)
+<span class="f">plot</span>(t, noisy_samples, <span class="a">label</span>=<span class="s">"noisy sensor sample"</span>, <span class="a">color</span>=<span class="s">"gray"</span>)
+<span class="f">xlabel</span>(<span class="s">"Tick"</span>)
+<span class="f">ylabel</span>(<span class="s">"Value"</span>)
+<span class="f">title</span>(<span class="s">"Sensor acquisition: fifo history + double-buffered current frame"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

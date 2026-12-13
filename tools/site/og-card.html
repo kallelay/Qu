@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- The share image (website/assets/og-card.png, 1200 x 630). Rendered by
+     tools/site/make_og_card.sh with a headless browser; the figure is the
+     spectrum specimen the site build ran, read from .site-run/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Qu share card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background-color: #f5f7fa;
+    background-image:
+      linear-gradient(rgba(0,114,189,.13) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,114,189,.13) 1px, transparent 1px),
+      linear-gradient(rgba(0,114,189,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,114,189,.06) 1px, transparent 1px);
+    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    font-family: "IBM Plex Sans", sans-serif; color: #10141b;
+    display: grid; grid-template-columns: 500px 1fr; gap: 36px; padding: 56px 56px 48px; box-sizing: border-box;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; font: 600 46px "Source Serif 4", serif; }
+  .brand svg { width: 58px; height: 58px; }
+  .brand span span { color: #0072bd; }
+  h1 { font: 600 44px/1.1 "Source Serif 4", serif; letter-spacing: -.02em; margin: 34px 0 18px; }
+  p { font-size: 21px; line-height: 1.45; color: #4d5665; margin: 0; }
+  .foot { position: absolute; left: 56px; bottom: 44px; font: 500 17px "IBM Plex Mono", monospace; color: #005b98; }
+  .plate { background: #fff; border: 1px solid #d3d9e2; border-radius: 12px; padding: 14px 16px 10px;
+           box-shadow: 0 12px 36px -16px rgba(16,20,27,.35); align-self: center; }
+  .plate svg { display: block; width: 100%; height: auto; }
+  .cap { font: 15px "Source Serif 4", serif; color: #4d5665; margin-top: 6px; }
+  .cap b { color: #10141b; }
+</style>
+</head>
+<body>
+  <div>
+    <div class="brand">
+      <svg viewBox="9.5 5.5 75.64 65.76" aria-hidden="true"><circle cx="42" cy="38" r="24" fill="none" stroke="#10141b" stroke-width="9"/><path transform="translate(54,47) rotate(35)" fill="none" stroke="#0072bd" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle cx="76.94" cy="63.06" r="4.2" fill="#0072bd"/></svg>
+      <span>Q<span>u</span></span>
+    </div>
+    <h1>The measurement, the analysis, and the figure, in one file.</h1>
+    <p>An open-source array language for signal processing, numerical computing and measurement science.</p>
+    <div class="foot">qu.kallelay.com</div>
+  </div>
+  <div class="plate">
+    <!--figure-->
+    <div class="cap"><b>Fig.</b> Welch PSD of two tones in noise, drawn by Qu from spectrum.qu.</div>
+  </div>
+</body>
+</html>

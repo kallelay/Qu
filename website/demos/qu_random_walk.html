@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Random walk — Qu example program</title>
+<meta name="description" content="A complete Qu program: a discretized Wiener-process-style random walk with a real, nonzero drift, checking that the walk's mean per-step increment converges…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_random_walk.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Random walk — Qu example program">
+<meta property="og:description" content="A complete Qu program: a discretized Wiener-process-style random walk with a real, nonzero drift, checking that the walk's mean per-step increment converges…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_random_walk.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Random walk — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: a discretized Wiener-process-style random walk with a real, nonzero drift, checking that the walk's mean per-step increment converges…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"Random walk","item":"https://qu.kallelay.com/demos/qu_random_walk.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Statistics &amp; estimation</p>
+<h1>Random walk</h1>
+<p class="lede">a discretized Wiener-process-style random walk with a real, nonzero drift, checking that the walk's mean per-step increment converges toward the specified drift as n_steps grows (the Law of Large Numbers applied to `random_walk`'s own definition).</p>
+<p class="srcpath">catalog/qu_random_walk.qu</p>
+<p>`random_walk(n_steps, drift=, volatility=, seed=)` builds x[0]=0, x[i] = x[i-1] + drift + volatility*randn(). Since x[n] is just the sum of n i.i.d. increments each with mean `drift` and variance `volatility^2`, the sample mean increment x[n]/n has mean `drift` and standard error `volatility/sqrt(n)` -- an exact, checkable statistical property (see book/src/stdlib/statistics-ml.md's own `random_walk_final_position_variance_grows_roughly_linearly_with_step_ count` reference and the `Var(x[n]) = n*volatility^2` note).</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>random_walk(n_steps, drift, volatility, [seed=]) -- drift/volatility</li>
+<li>are positional (confirmed against the engine's own regression tests</li>
+<li>in engine/crates/qu-interp/src/lib.rs, e.g.</li>
+<li>`random_walk(30, 0, 1, seed=11)`), only `seed` is named.</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>A walk with a real, nonzero drift and unit volatility.</h3>
+<pre class="hl"><code>true_drift = <span class="n">0.05</span>
+volatility = <span class="n">1.0</span>
+</code></pre>
+</section>
+<section class="step">
+<h3>Try a few step counts and show the estimated per-step drift converging,</h3>
+<p>each with its own 4-standard-error band (a generous, still-checkable bound: under the CLT, a sample mean landing outside +/-4 SE happens for well under 1% of seeds).</p>
+<pre class="hl"><code>step_counts = [<span class="n">1000</span>, <span class="n">100000</span>, <span class="n">4000000</span>]
+<span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(step_counts) - <span class="n">1</span>
+    n_steps = step_counts[k]
+    path = <span class="f">random_walk</span>(n_steps, true_drift, volatility, <span class="a">seed</span>=k + <span class="n">1</span>)
+    est_drift = path[n_steps] / n_steps   <span class="c"># path[0] = 0, so this IS the mean increment</span>
+    se = volatility / <span class="f">sqrt</span>(n_steps)
+    err = <span class="f">abs</span>(est_drift - true_drift)
+    <span class="f">print</span>(<span class="s">"n_steps={n_steps:&gt;8}: estimated drift={est_drift:.5f}, true drift={true_drift:.5f}, |error|={err:.5f}, 4*SE={4.0*se:.5f}"</span>)
+    <span class="k">if</span> err &lt; <span class="n">4.0</span> * se <span class="k">then</span>
+        <span class="f">print</span>(<span class="s">"  -&gt; within the 4-standard-error band (converging as expected)."</span>)
+    <span class="k">else</span>
+        <span class="f">print</span>(<span class="s">"  -&gt; MISMATCH: estimated drift is further than 4 standard errors from the truth!"</span>)
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">for</span>
+</code></pre>
+</section>
+<section class="step">
+<h3>Plot the smallest walk (most visually interesting -- still noisy).</h3>
+<pre class="hl"><code>small_path = <span class="f">random_walk</span>(step_counts[<span class="n">0</span>], true_drift, volatility, <span class="a">seed</span>=<span class="n">1</span>)
+steps = <span class="n">0</span> <span class="k">to</span> step_counts[<span class="n">0</span>]
+<span class="f">plot</span>(steps, small_path, <span class="a">label</span>=<span class="s">"random walk (drift={true_drift})"</span>, <span class="a">color</span>=<span class="s">"purple"</span>)
+<span class="f">xlabel</span>(<span class="s">"step"</span>)
+<span class="f">ylabel</span>(<span class="s">"position"</span>)
+<span class="f">title</span>(<span class="s">"Random walk with drift: n_steps={step_counts[0]}"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>n_steps=1000: estimated drift=0.04732, true drift=0.05000, |error|=0.00268, 4*SE=0.12649
+  -&gt; within the 4-standard-error band (converging as expected).
+n_steps=100000: estimated drift=0.05080, true drift=0.05000, |error|=0.00080, 4*SE=0.01265
+  -&gt; within the 4-standard-error band (converging as expected).
+n_steps=4000000: estimated drift=0.05037, true drift=0.05000, |error|=0.00037, 4*SE=0.00200
+  -&gt; within the 4-standard-error band (converging as expected).</pre></div>
+<figure class="demofig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="474.02" x2="866.00" y2="474.02" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="474.02" x2="104.06" y2="474.02" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="479.69" font-size="16.2" text-anchor="end" fill="#4d4d4d">-10</text>
+<line x1="104.06" y1="403.51" x2="866.00" y2="403.51" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="403.51" x2="104.06" y2="403.51" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="409.18" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="332.99" x2="866.00" y2="332.99" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="332.99" x2="104.06" y2="332.99" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="338.66" font-size="16.2" text-anchor="end" fill="#4d4d4d">10</text>
+<line x1="104.06" y1="262.48" x2="866.00" y2="262.48" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="262.48" x2="104.06" y2="262.48" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="268.15" font-size="16.2" text-anchor="end" fill="#4d4d4d">20</text>
+<line x1="104.06" y1="191.97" x2="866.00" y2="191.97" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="191.97" x2="104.06" y2="191.97" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="197.64" font-size="16.2" text-anchor="end" fill="#4d4d4d">30</text>
+<line x1="104.06" y1="121.45" x2="866.00" y2="121.45" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="121.45" x2="104.06" y2="121.45" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="127.12" font-size="16.2" text-anchor="end" fill="#4d4d4d">40</text>
+<line x1="104.06" y1="50.94" x2="866.00" y2="50.94" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="50.94" x2="104.06" y2="50.94" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="56.61" font-size="16.2" text-anchor="end" fill="#4d4d4d">50</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="176.63" y1="48.00" x2="176.63" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="176.63" y1="528.84" x2="176.63" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="176.63" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">100</text>
+<line x1="249.19" y1="48.00" x2="249.19" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="249.19" y1="528.84" x2="249.19" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="249.19" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">200</text>
+<line x1="321.76" y1="48.00" x2="321.76" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="321.76" y1="528.84" x2="321.76" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="321.76" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">300</text>
+<line x1="394.32" y1="48.00" x2="394.32" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="394.32" y1="528.84" x2="394.32" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="394.32" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">400</text>
+<line x1="466.89" y1="48.00" x2="466.89" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="466.89" y1="528.84" x2="466.89" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="466.89" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">500</text>
+<line x1="539.46" y1="48.00" x2="539.46" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="539.46" y1="528.84" x2="539.46" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="539.46" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">600</text>
+<line x1="612.02" y1="48.00" x2="612.02" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="612.02" y1="528.84" x2="612.02" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="612.02" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">700</text>
+<line x1="684.59" y1="48.00" x2="684.59" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="684.59" y1="528.84" x2="684.59" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="684.59" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">800</text>
+<line x1="757.15" y1="48.00" x2="757.15" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="757.15" y1="528.84" x2="757.15" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="757.15" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">900</text>
+<line x1="829.72" y1="48.00" x2="829.72" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.72" y1="528.84" x2="829.72" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.72" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">1000</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="104.06,403.51 104.79,397.84 105.51,405.93 106.24,401.85 106.97,403.28 107.69,406.87 108.42,413.30 109.14,420.26 109.87,428.06 110.59,429.58 111.32,426.03 112.04,441.46 112.77,444.43 113.50,461.38 114.22,455.45 114.95,455.48 115.67,460.95 116.40,460.78 117.12,468.08 117.85,465.50 118.58,461.06 119.30,460.20 120.03,455.45 120.75,456.98 121.48,446.00 122.20,446.62 122.93,452.77 123.66,454.36 124.38,466.17 125.11,452.68 125.83,455.91 126.56,455.32 127.28,456.42 128.01,445.13 128.73,462.48 129.46,454.48 130.19,449.80 130.91,455.00 131.64,460.81 132.36,459.13 133.09,467.53 133.81,478.02 134.54,479.03 135.27,478.67 135.99,471.97 136.72,470.58 137.44,462.26 138.17,463.71 138.89,453.88 139.62,449.42 140.35,450.01 141.07,453.35 141.80,461.25 142.52,461.53 143.25,450.37 143.97,452.34 144.70,460.99 145.42,457.80 146.15,442.36 146.88,451.35 147.60,453.62 148.33,447.89 149.05,445.77 149.78,434.85 150.50,433.82 151.23,432.94 151.96,439.48 152.68,454.55 153.41,463.37 154.13,447.35 154.86,452.57 155.58,456.92 156.31,450.13 157.04,444.56 157.76,440.40 158.49,439.71 159.21,437.66 159.94,436.76 160.66,428.13 161.39,421.89 162.11,418.95 162.84,420.94 163.57,421.83 164.29,415.09 165.02,421.61 165.74,436.17 166.47,426.68 167.19,427.97 167.92,414.02 168.65,404.44 169.37,405.78 170.10,398.75 170.82,402.26 171.55,396.79 172.27,397.20 173.00,402.45 173.73,398.24 174.45,392.47 175.18,391.00 175.90,398.33 176.63,391.76 177.35,399.87 178.08,393.73 178.80,384.88 179.53,375.30 180.26,372.19 180.98,375.47 181.71,376.59 182.43,372.80 183.16,368.59 183.88,371.16 184.61,387.49 185.34,380.71 186.06,392.93 186.79,397.28 187.51,397.29 188.24,408.67 188.96,413.37 189.69,409.23 190.42,418.84 191.14,413.75 191.87,410.35 192.59,416.53 193.32,427.47 194.04,431.93 194.77,421.03 195.49,420.14 196.22,414.69 196.95,423.58 197.67,438.61 198.40,438.60 199.12,450.17 199.85,453.70 200.57,430.94 201.30,431.60 202.03,437.89 202.75,443.13 203.48,440.68 204.20,439.12 204.93,443.94 205.65,449.22 206.38,459.59 207.11,468.72 207.83,476.40 208.56,472.84 209.28,460.59 210.01,471.48 210.73,474.03 211.46,464.66 212.19,466.59 212.91,467.92 213.64,475.99 214.36,479.64 215.09,484.21 215.81,486.22 216.54,487.73 217.26,484.71 217.99,489.21 218.72,484.07 219.44,480.15 220.17,476.20 220.89,470.55 221.62,469.98 222.34,463.67 223.07,467.32 223.80,467.13 224.52,459.96 225.25,468.75 225.97,457.46 226.70,459.34 227.42,451.08 228.15,438.44 228.88,431.49 229.60,442.50 230.33,443.43 231.05,439.16 231.78,439.52 232.50,450.31 233.23,450.80 233.95,453.72 234.68,460.56 235.41,461.98 236.13,466.57 236.86,458.03 237.58,453.70 238.31,451.86 239.03,468.04 239.76,473.95 240.49,476.09 241.21,484.76 241.94,486.01 242.66,489.17 243.39,494.06 244.11,498.71 244.84,502.41 245.57,497.94 246.29,492.16 247.02,506.64 247.74,503.04 248.47,498.71 249.19,493.99 249.92,485.98 250.64,488.08 251.37,491.35 252.10,490.23 252.82,486.57 253.55,482.67 254.27,473.62 255.00,465.92 255.72,451.05 256.45,439.50 257.18,438.34 257.90,431.75 258.63,434.35 259.35,437.06 260.08,429.30 260.80,441.12 261.53,439.23 262.26,439.26 262.98,439.88 263.71,454.58 264.43,448.34 265.16,450.13 265.88,453.89 266.61,464.84 267.33,464.43 268.06,469.82 268.79,467.71 269.51,468.99 270.24,467.58 270.96,461.07 271.69,456.91 272.41,460.17 273.14,466.94 273.87,476.73 274.59,479.74 275.32,482.48 276.04,462.86 276.77,471.98 277.49,460.66 278.22,477.18 278.95,498.91 279.67,492.59 280.40,494.59 281.12,489.21 281.85,488.24 282.57,482.94 283.30,477.22 284.02,480.46 284.75,482.25 285.48,483.80 286.20,478.70 286.93,480.07 287.65,489.04 288.38,499.30 289.10,506.99 289.83,496.99 290.56,487.44 291.28,484.54 292.01,484.43 292.73,494.05 293.46,493.29 294.18,484.58 294.91,484.83 295.64,479.84 296.36,488.42 297.09,500.06 297.81,497.69 298.54,503.29 299.26,503.10 299.99,502.03 300.71,501.51 301.44,499.18 302.17,490.91 302.89,477.84 303.62,473.52 304.34,480.37 305.07,486.46 305.79,483.81 306.52,487.86 307.25,494.41 307.97,500.43 308.70,505.49 309.42,480.63 310.15,494.06 310.87,482.00 311.60,485.84 312.33,481.72 313.05,477.46 313.78,480.79 314.50,477.88 315.23,482.26 315.95,479.30 316.68,479.64 317.41,476.56 318.13,476.48 318.86,478.09 319.58,477.56 320.31,482.27 321.03,471.53 321.76,468.58 322.48,474.28 323.21,469.29 323.94,462.80 324.66,473.27 325.39,476.79 326.11,475.77 326.84,472.75 327.56,470.56 328.29,477.22 329.02,466.51 329.74,474.74 330.47,462.44 331.19,455.01 331.92,461.38 332.64,466.05 333.37,476.55 334.10,476.89 334.82,479.41 335.55,485.55 336.27,479.79 337.00,487.58 337.72,484.72 338.45,490.23 339.17,487.11 339.90,481.28 340.63,480.39 341.35,474.72 342.08,476.15 342.80,472.01 343.53,461.21 344.25,460.86 344.98,447.32 345.71,443.24 346.43,439.98 347.16,441.53 347.88,432.45 348.61,437.07 349.33,430.60 350.06,435.94 350.79,424.29 351.51,425.28 352.24,420.25 352.96,420.30 353.69,406.00 354.41,395.50 355.14,397.11 355.86,397.67 356.59,389.94 357.32,394.14 358.04,383.33 358.77,393.86 359.49,399.36 360.22,393.61 360.94,390.65 361.67,395.72 362.40,396.02 363.12,405.47 363.85,411.36 364.57,413.71 365.30,404.48 366.02,404.98 366.75,407.91 367.48,427.06 368.20,426.64 368.93,432.00 369.65,431.08 370.38,439.84 371.10,438.71 371.83,441.96 372.55,438.20 373.28,446.26 374.01,458.60 374.73,454.55 375.46,442.88 376.18,444.45 376.91,441.50 377.63,445.04 378.36,448.97 379.09,446.70 379.81,452.50 380.54,445.21 381.26,449.79 381.99,430.12 382.71,428.68 383.44,430.90 384.17,442.11 384.89,446.01 385.62,449.23 386.34,434.93 387.07,434.17 387.79,418.27 388.52,405.03 389.24,399.13 389.97,400.94 390.70,398.62 391.42,393.45 392.15,395.89 392.87,403.66 393.60,401.88 394.32,401.52 395.05,399.71 395.78,395.88 396.50,400.92 397.23,416.40 397.95,420.95 398.68,422.19 399.40,422.30 400.13,424.03 400.86,419.78 401.58,428.25 402.31,441.09 403.03,439.97 403.76,451.04 404.48,441.29 405.21,440.46 405.93,435.03 406.66,427.82 407.39,433.03 408.11,437.13 408.84,431.75 409.56,417.17 410.29,415.24 411.01,417.19 411.74,423.74 412.47,425.77 413.19,441.68 413.92,426.21 414.64,435.30 415.37,429.30 416.09,443.58 416.82,459.35 417.55,449.22 418.27,446.26 419.00,443.80 419.72,440.16 420.45,450.91 421.17,446.49 421.90,460.50 422.62,450.58 423.35,461.00 424.08,453.24 424.80,457.81 425.53,451.23 426.25,441.45 426.98,439.84 427.70,460.80 428.43,448.77 429.16,441.19 429.88,453.47 430.61,448.96 431.33,444.39 432.06,455.57 432.78,457.41 433.51,459.12 434.24,447.73 434.96,424.02 435.69,426.59 436.41,420.25 437.14,428.39 437.86,431.61 438.59,422.78 439.31,428.46 440.04,422.19 440.77,428.02 441.49,427.14 442.22,423.11 442.94,424.69 443.67,421.48 444.39,419.81 445.12,414.83 445.85,415.38 446.57,402.90 447.30,403.75 448.02,410.47 448.75,414.29 449.47,422.63 450.20,413.17 450.93,409.82 451.65,404.87 452.38,410.70 453.10,414.16 453.83,408.78 454.55,402.50 455.28,393.73 456.01,400.36 456.73,398.80 457.46,403.30 458.18,418.56 458.91,417.30 459.63,419.92 460.36,419.15 461.08,417.33 461.81,414.19 462.54,421.94 463.26,428.83 463.99,428.43 464.71,425.45 465.44,422.16 466.16,423.04 466.89,425.80 467.62,427.91 468.34,425.09 469.07,412.79 469.79,415.94 470.52,420.28 471.24,426.53 471.97,414.47 472.70,422.16 473.42,421.48 474.15,414.10 474.87,407.33 475.60,413.94 476.32,405.00 477.05,403.98 477.77,418.04 478.50,422.79 479.23,425.81 479.95,432.65 480.68,435.47 481.40,439.13 482.13,444.99 482.85,452.34 483.58,447.55 484.31,441.57 485.03,446.77 485.76,445.32 486.48,441.44 487.21,436.03 487.93,428.77 488.66,421.42 489.39,426.73 490.11,424.46 490.84,424.38 491.56,419.05 492.29,426.41 493.01,428.85 493.74,436.89 494.46,439.29 495.19,421.38 495.92,411.02 496.64,412.34 497.37,405.27 498.09,408.48 498.82,405.79 499.54,408.48 500.27,408.46 501.00,410.59 501.72,412.07 502.45,414.32 503.17,395.92 503.90,391.13 504.62,391.22 505.35,392.48 506.08,396.06 506.80,399.45 507.53,394.93 508.25,397.77 508.98,392.44 509.70,396.37 510.43,391.14 511.15,402.58 511.88,406.33 512.61,410.62 513.33,401.54 514.06,392.06 514.78,385.63 515.51,387.66 516.23,383.15 516.96,377.51 517.69,380.41 518.41,387.01 519.14,386.07 519.86,384.55 520.59,383.68 521.31,388.51 522.04,400.95 522.77,408.72 523.49,410.74 524.22,407.77 524.94,399.24 525.67,406.15 526.39,409.09 527.12,411.95 527.84,405.06 528.57,423.84 529.30,437.74 530.02,446.51 530.75,449.64 531.47,452.31 532.20,446.55 532.92,453.63 533.65,456.94 534.38,458.08 535.10,456.04 535.83,445.64 536.55,442.03 537.28,441.67 538.00,441.89 538.73,438.31 539.46,444.95 540.18,437.19 540.91,433.25 541.63,430.34 542.36,429.44 543.08,421.73 543.81,421.45 544.53,425.54 545.26,432.49 545.99,426.10 546.71,426.29 547.44,423.67 548.16,422.93 548.89,419.81 549.61,411.41 550.34,403.09 551.07,391.72 551.79,399.57 552.52,401.42 553.24,396.22 553.97,391.36 554.69,395.36 555.42,392.68 556.15,382.30 556.87,386.58 557.60,378.38 558.32,382.72 559.05,377.16 559.77,375.43 560.50,375.77 561.22,371.50 561.95,380.30 562.68,379.68 563.40,373.86 564.13,377.98 564.85,365.25 565.58,366.33 566.30,347.86 567.03,341.01 567.76,335.81 568.48,340.60 569.21,352.80 569.93,357.27 570.66,356.25 571.38,346.60 572.11,349.10 572.84,348.67 573.56,344.92 574.29,364.49 575.01,365.05 575.74,353.11 576.46,352.89 577.19,355.30 577.92,358.03 578.64,362.97 579.37,363.79 580.09,356.23 580.82,363.72 581.54,367.48 582.27,357.38 582.99,357.21 583.72,341.35 584.45,343.84 585.17,343.25 585.90,340.15 586.62,338.12 587.35,345.07 588.07,339.98 588.80,342.83 589.53,338.69 590.25,336.64 590.98,329.57 591.70,344.00 592.43,340.85 593.15,330.61 593.88,331.21 594.61,340.12 595.33,347.07 596.06,335.93 596.78,332.35 597.51,348.80 598.23,346.64 598.96,342.15 599.68,348.57 600.41,343.85 601.14,341.09 601.86,345.32 602.59,351.78 603.31,342.45 604.04,351.68 604.76,353.66 605.49,361.06 606.22,356.65 606.94,370.41 607.67,380.48 608.39,380.56 609.12,380.52 609.84,378.58 610.57,374.32 611.30,375.44 612.02,376.74 612.75,378.66 613.47,375.30 614.20,375.50 614.92,375.46 615.65,375.31 616.37,378.32 617.10,372.70 617.83,367.27 618.55,375.25 619.28,381.60 620.00,381.87 620.73,388.05 621.45,380.28 622.18,364.46 622.91,359.23 623.63,350.68 624.36,352.56 625.08,350.19 625.81,358.78 626.53,358.59 627.26,353.14 627.99,345.75 628.71,342.73 629.44,334.38 630.16,324.39 630.89,330.23 631.61,338.60 632.34,334.06 633.06,333.04 633.79,334.77 634.52,339.55 635.24,345.62 635.97,327.03 636.69,341.58 637.42,341.57 638.14,344.87 638.87,343.91 639.60,331.57 640.32,325.68 641.05,328.66 641.77,334.04 642.50,334.56 643.22,328.93 643.95,330.86 644.68,330.90 645.40,331.30 646.13,329.94 646.85,329.46 647.58,324.34 648.30,317.00 649.03,316.79 649.75,314.57 650.48,307.14 651.21,309.46 651.93,301.97 652.66,299.95 653.38,294.18 654.11,291.88 654.83,294.69 655.56,291.52 656.29,292.06 657.01,300.95 657.74,297.35 658.46,309.15 659.19,293.34 659.91,303.74 660.64,300.75 661.37,299.17 662.09,303.59 662.82,306.07 663.54,295.93 664.27,294.15 664.99,293.61 665.72,285.35 666.44,284.26 667.17,287.54 667.90,282.31 668.62,271.78 669.35,270.45 670.07,263.15 670.80,265.82 671.52,263.40 672.25,254.85 672.98,247.16 673.70,241.60 674.43,242.05 675.15,234.05 675.88,224.84 676.60,209.21 677.33,206.48 678.06,211.09 678.78,205.27 679.51,218.30 680.23,207.64 680.96,203.29 681.68,204.40 682.41,203.86 683.13,191.80 683.86,193.91 684.59,199.36 685.31,196.44 686.04,199.34 686.76,191.64 687.49,188.36 688.21,187.68 688.94,188.97 689.67,177.33 690.39,174.20 691.12,179.47 691.84,180.01 692.57,183.10 693.29,187.79 694.02,179.03 694.75,181.32 695.47,182.43 696.20,189.33 696.92,181.59 697.65,187.09 698.37,196.51 699.10,206.29 699.83,202.00 700.55,207.84 701.28,202.53 702.00,197.82 702.73,196.99 703.45,203.77 704.18,201.76 704.90,189.03 705.63,195.13 706.36,187.02 707.08,190.14 707.81,192.19 708.53,194.10 709.26,203.85 709.98,196.20 710.71,197.30 711.44,203.45 712.16,212.62 712.89,222.97 713.61,225.10 714.34,229.06 715.06,229.43 715.79,231.13 716.52,224.99 717.24,227.22 717.97,215.25 718.69,197.82 719.42,205.54 720.14,199.59 720.87,196.52 721.59,198.94 722.32,204.65 723.05,200.41 723.77,199.61 724.50,190.78 725.22,191.08 725.95,193.19 726.67,188.93 727.40,178.87 728.13,182.25 728.85,181.50 729.58,165.28 730.30,168.27 731.03,169.34 731.75,160.38 732.48,150.60 733.21,156.34 733.93,147.04 734.66,156.53 735.38,165.09 736.11,150.13 736.83,141.17 737.56,149.32 738.28,155.09 739.01,161.40 739.74,166.88 740.46,158.93 741.19,150.90 741.91,163.49 742.64,144.13 743.36,135.76 744.09,131.41 744.82,127.21 745.54,120.05 746.27,121.88 746.99,115.75 747.72,114.83 748.44,109.68 749.17,108.56 749.90,109.53 750.62,123.08 751.35,115.87 752.07,126.87 752.80,129.64 753.52,126.19 754.25,128.65 754.97,123.53 755.70,120.92 756.43,119.24 757.15,128.91 757.88,131.96 758.60,126.40 759.33,129.98 760.05,118.92 760.78,126.39 761.51,120.35 762.23,122.33 762.96,125.87 763.68,134.05 764.41,126.07 765.13,132.42 765.86,130.38 766.59,133.14 767.31,128.35 768.04,137.05 768.76,141.78 769.49,132.26 770.21,140.76 770.94,141.87 771.66,144.61 772.39,142.93 773.12,151.02 773.84,148.83 774.57,164.05 775.29,164.47 776.02,166.46 776.74,171.05 777.47,171.92 778.20,179.40 778.92,178.14 779.65,171.43 780.37,170.26 781.10,176.40 781.82,178.02 782.55,179.67 783.28,177.42 784.00,182.21 784.73,167.20 785.45,176.31 786.18,189.39 786.90,196.78 787.63,195.16 788.35,186.12 789.08,170.82 789.81,173.30 790.53,165.79 791.26,151.23 791.98,150.25 792.71,145.73 793.43,137.75 794.16,137.08 794.89,132.31 795.61,131.90 796.34,125.25 797.06,126.15 797.79,121.72 798.51,125.77 799.24,105.90 799.97,102.55 800.69,103.05 801.42,107.84 802.14,108.95 802.87,125.23 803.59,125.79 804.32,127.18 805.05,128.92 805.77,130.22 806.50,124.21 807.22,121.20 807.95,121.07 808.67,128.78 809.40,122.14 810.12,128.38 810.85,112.07 811.58,109.35 812.30,109.70 813.03,110.49 813.75,102.77 814.48,95.29 815.20,95.14 815.93,90.60 816.66,92.47 817.38,97.79 818.11,95.23 818.83,83.82 819.56,88.05 820.28,93.60 821.01,96.45 821.74,95.24 822.46,106.06 823.19,108.23 823.91,118.22 824.64,113.83 825.36,107.21 826.09,100.14 826.81,90.67 827.54,85.36 828.27,83.23 828.99,80.56 829.72,69.86" fill="none" stroke="#800080" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Random walk with drift: n_steps=1000</text>
+<text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">step</text>
+<text x="59.55" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 59.55 288.42)">position</text>
+<rect x="112.06" y="56.00" width="241.99" height="42.02" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="120.92" y1="77.01" x2="146.23" y2="77.01" stroke="#800080" stroke-width="2.2"/>
+<text x="153.83" y="80.51" font-size="16.2" text-anchor="start" fill="#222">random walk (drift=0.05)</text>
+</svg>
+<figcaption>Drawn by running the program above.</figcaption></figure>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_random_walk.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_random_walk.qu -- a discretized Wiener-process-style random walk with</span>
+<span class="c"># a real, nonzero drift, checking that the walk's mean per-step increment</span>
+<span class="c"># converges toward the specified drift as n_steps grows (the Law of Large</span>
+<span class="c"># Numbers applied to `random_walk`'s own definition).</span>
+<span class="c">#</span>
+<span class="c"># `random_walk(n_steps, drift=, volatility=, seed=)` builds x[0]=0,</span>
+<span class="c"># x[i] = x[i-1] + drift + volatility*randn(). Since x[n] is just the sum</span>
+<span class="c"># of n i.i.d. increments each with mean `drift` and variance</span>
+<span class="c"># `volatility^2`, the sample mean increment x[n]/n has mean `drift` and</span>
+<span class="c"># standard error `volatility/sqrt(n)` -- an exact, checkable statistical</span>
+<span class="c"># property (see book/src/stdlib/statistics-ml.md's own</span>
+<span class="c"># `random_walk_final_position_variance_grows_roughly_linearly_with_step_</span>
+<span class="c"># count` reference and the `Var(x[n]) = n*volatility^2` note).</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   random_walk(n_steps, drift, volatility, [seed=]) -- drift/volatility</span>
+<span class="c">#     are positional (confirmed against the engine's own regression tests</span>
+<span class="c">#     in engine/crates/qu-interp/src/lib.rs, e.g.</span>
+<span class="c">#     `random_walk(30, 0, 1, seed=11)`), only `seed` is named.</span>
+
+<span class="k">backend</span> auto
+
+<span class="c">#%% A walk with a real, nonzero drift and unit volatility.</span>
+true_drift = <span class="n">0.05</span>
+volatility = <span class="n">1.0</span>
+
+<span class="c">#%% Try a few step counts and show the estimated per-step drift converging,</span>
+<span class="c"># each with its own 4-standard-error band (a generous, still-checkable</span>
+<span class="c"># bound: under the CLT, a sample mean landing outside +/-4 SE happens for</span>
+<span class="c"># well under 1% of seeds).</span>
+step_counts = [<span class="n">1000</span>, <span class="n">100000</span>, <span class="n">4000000</span>]
+<span class="k">for</span> k = <span class="n">0</span> <span class="k">to</span> <span class="f">length</span>(step_counts) - <span class="n">1</span>
+    n_steps = step_counts[k]
+    path = <span class="f">random_walk</span>(n_steps, true_drift, volatility, <span class="a">seed</span>=k + <span class="n">1</span>)
+    est_drift = path[n_steps] / n_steps   <span class="c"># path[0] = 0, so this IS the mean increment</span>
+    se = volatility / <span class="f">sqrt</span>(n_steps)
+    err = <span class="f">abs</span>(est_drift - true_drift)
+    <span class="f">print</span>(<span class="s">"n_steps={n_steps:&gt;8}: estimated drift={est_drift:.5f}, true drift={true_drift:.5f}, |error|={err:.5f}, 4*SE={4.0*se:.5f}"</span>)
+    <span class="k">if</span> err &lt; <span class="n">4.0</span> * se <span class="k">then</span>
+        <span class="f">print</span>(<span class="s">"  -&gt; within the 4-standard-error band (converging as expected)."</span>)
+    <span class="k">else</span>
+        <span class="f">print</span>(<span class="s">"  -&gt; MISMATCH: estimated drift is further than 4 standard errors from the truth!"</span>)
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">for</span>
+
+<span class="c">#%% Plot the smallest walk (most visually interesting -- still noisy).</span>
+small_path = <span class="f">random_walk</span>(step_counts[<span class="n">0</span>], true_drift, volatility, <span class="a">seed</span>=<span class="n">1</span>)
+steps = <span class="n">0</span> <span class="k">to</span> step_counts[<span class="n">0</span>]
+<span class="f">plot</span>(steps, small_path, <span class="a">label</span>=<span class="s">"random walk (drift={true_drift})"</span>, <span class="a">color</span>=<span class="s">"purple"</span>)
+<span class="f">xlabel</span>(<span class="s">"step"</span>)
+<span class="f">ylabel</span>(<span class="s">"position"</span>)
+<span class="f">title</span>(<span class="s">"Random walk with drift: n_steps={step_counts[0]}"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

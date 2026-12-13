@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Reinforcement learning — Qu example program</title>
+<meta name="description" content="A complete Qu program: tabular reinforcement learning on a grid world: Q-learning (off-policy) vs SARSA (on-policy), trained side by side. `gridworld_env`…">
+<link rel="canonical" href="https://qu.kallelay.com/demos/qu_gridworld_rl.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Reinforcement learning — Qu example program">
+<meta property="og:description" content="A complete Qu program: tabular reinforcement learning on a grid world: Q-learning (off-policy) vs SARSA (on-policy), trained side by side. `gridworld_env`…">
+<meta property="og:url" content="https://qu.kallelay.com/demos/qu_gridworld_rl.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Reinforcement learning — Qu example program">
+<meta name="twitter:description" content="A complete Qu program: tabular reinforcement learning on a grid world: Q-learning (off-policy) vs SARSA (on-policy), trained side by side. `gridworld_env`…">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Demos","item":"https://qu.kallelay.com/demos.html"},{"@type":"ListItem","position":3,"name":"Reinforcement learning","item":"https://qu.kallelay.com/demos/qu_gridworld_rl.html"}]}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/demo.css">
+</head>
+<body class="demopage">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html" aria-current="page">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<main class="demomain"><div class="wrap">
+<p class="backlink"><a href="../demos.html">&larr; All demos</a></p>
+<p class="eyebrow">Machine learning</p>
+<h1>Reinforcement learning</h1>
+<p class="lede">tabular reinforcement learning on a grid world: Q-learning (off-policy) vs SARSA (on-policy), trained side by side.</p>
+<p class="srcpath">catalog/qu_gridworld_rl.qu</p>
+<p>`gridworld_env` builds an NxN grid with a start/goal cell and a per-step reward; `q_learning`/`sarsa` share the same signature and both return a Model with `.q_table` and `.rewards` (one total-reward entry per episode) so the two algorithms can be compared directly on identical episodes.</p>
+<h2>What it exercises</h2>
+<ul class="uses">
+<li>gridworld_env(n, start=, goal=, step_reward=, goal_reward=)</li>
+<li>q_learning(env, episodes, alpha=, gamma=, epsilon=, seed=) -- off-policy</li>
+<li>sarsa(env, episodes, ...)                                 -- on-policy</li>
+<li>env.reset() / env.step(state, action)                     -- manual rollout</li>
+<li>argmax                                                     -- greedy policy from a Q-row</li>
+</ul>
+<h2>How it works</h2>
+<section class="step">
+<h3>Build a 6x6 grid world: start top-left, goal bottom-right</h3>
+<pre class="hl"><code>env = <span class="f">gridworld_env</span>(<span class="n">6</span>, <span class="a">start</span>=<span class="n">0</span>, <span class="a">goal</span>=<span class="n">35</span>, <span class="a">step_reward</span>=-<span class="n">1</span>, <span class="a">goal_reward</span>=<span class="n">20</span>)
+<span class="f">print</span>(<span class="s">"grid: {env.n}x{env.n}, {env.n_states} states, {env.n_actions} actions"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Train both algorithms on the same number of episodes</h3>
+<pre class="hl"><code>episodes = <span class="n">400</span>
+q = <span class="f">q_learning</span>(env, episodes, <span class="a">alpha</span>=<span class="n">0.2</span>, <span class="a">gamma</span>=<span class="n">0.95</span>, <span class="a">epsilon</span>=<span class="n">0.15</span>, <span class="a">seed</span>=<span class="n">1</span>)
+s = <span class="f">sarsa</span>(env, episodes, <span class="a">alpha</span>=<span class="n">0.2</span>, <span class="a">gamma</span>=<span class="n">0.95</span>, <span class="a">epsilon</span>=<span class="n">0.15</span>, <span class="a">seed</span>=<span class="n">1</span>)
+
+mean_first_50 = <span class="f">mean</span>(q.rewards[<span class="n">0</span>:<span class="n">49</span>])
+mean_last_50 = <span class="f">mean</span>(q.rewards[episodes-<span class="n">50</span>:<span class="k">end</span>])
+<span class="f">print</span>(<span class="s">"Q-learning: mean reward first 50 eps = {mean_first_50:.2f}, last 50 eps = {mean_last_50:.2f}"</span>)
+
+mean_first_50_s = <span class="f">mean</span>(s.rewards[<span class="n">0</span>:<span class="n">49</span>])
+mean_last_50_s = <span class="f">mean</span>(s.rewards[episodes-<span class="n">50</span>:<span class="k">end</span>])
+<span class="f">print</span>(<span class="s">"SARSA:      mean reward first 50 eps = {mean_first_50_s:.2f}, last 50 eps = {mean_last_50_s:.2f}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Roll out the greedy Q-learning policy from the start state</h3>
+<pre class="hl"><code>state = env.<span class="f">reset</span>()
+path = [state]
+total_reward = <span class="n">0</span>
+<span class="k">for</span> hop = <span class="n">1</span> <span class="k">to</span> env.n_states
+    action = <span class="f">argmax</span>(q.q_table[state, :])
+    result = env.<span class="k">step</span>(state, action)
+    total_reward = total_reward + result.reward
+    state = result.next_state
+    path = [path, state]
+    <span class="k">if</span> result.done
+        break
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">for</span>
+<span class="f">print</span>(<span class="s">"Greedy rollout: {length(path)} steps, total reward = {total_reward}, reached goal cell {path[length(path)-1]}"</span>)
+</code></pre>
+</section>
+<section class="step">
+<h3>Learning curves</h3>
+<pre class="hl"><code><span class="f">plot</span>(<span class="n">1</span> <span class="k">to</span> episodes, q.rewards, <span class="a">label</span>=<span class="s">"Q-learning"</span>, <span class="a">color</span>=<span class="s">"blue"</span>)
+<span class="f">plot</span>(<span class="n">1</span> <span class="k">to</span> episodes, s.rewards, <span class="a">label</span>=<span class="s">"SARSA"</span>, <span class="a">color</span>=<span class="s">"orange"</span>)
+<span class="f">xlabel</span>(<span class="s">"Episode"</span>)
+<span class="f">ylabel</span>(<span class="s">"Total reward"</span>)
+<span class="f">title</span>(<span class="s">"Gridworld: Q-learning vs SARSA"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</section>
+<h2>Results</h2>
+<div class="out"><span class="lbl">printed</span><pre>grid: 6x6, 36 states, 4 actions
+Q-learning: mean reward first 50 eps = -7.36, last 50 eps = 9.22
+SARSA:      mean reward first 50 eps = -7.54, last 50 eps = 9.14
+Greedy rollout: 11 steps, total reward = 11, reached goal cell 35</pre></div>
+<figure class="demofig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<line x1="104.06" y1="495.71" x2="866.00" y2="495.71" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="495.71" x2="104.06" y2="495.71" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="501.38" font-size="16.2" text-anchor="end" fill="#4d4d4d">-140</text>
+<line x1="104.06" y1="439.30" x2="866.00" y2="439.30" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="439.30" x2="104.06" y2="439.30" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="444.97" font-size="16.2" text-anchor="end" fill="#4d4d4d">-120</text>
+<line x1="104.06" y1="382.90" x2="866.00" y2="382.90" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="382.90" x2="104.06" y2="382.90" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="388.57" font-size="16.2" text-anchor="end" fill="#4d4d4d">-100</text>
+<line x1="104.06" y1="326.49" x2="866.00" y2="326.49" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="326.49" x2="104.06" y2="326.49" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="332.16" font-size="16.2" text-anchor="end" fill="#4d4d4d">-80</text>
+<line x1="104.06" y1="270.09" x2="866.00" y2="270.09" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="270.09" x2="104.06" y2="270.09" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="275.76" font-size="16.2" text-anchor="end" fill="#4d4d4d">-60</text>
+<line x1="104.06" y1="213.69" x2="866.00" y2="213.69" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="213.69" x2="104.06" y2="213.69" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="219.36" font-size="16.2" text-anchor="end" fill="#4d4d4d">-40</text>
+<line x1="104.06" y1="157.28" x2="866.00" y2="157.28" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="157.28" x2="104.06" y2="157.28" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="162.95" font-size="16.2" text-anchor="end" fill="#4d4d4d">-20</text>
+<line x1="104.06" y1="100.88" x2="866.00" y2="100.88" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="99.56" y1="100.88" x2="104.06" y2="100.88" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="92.81" y="106.55" font-size="16.2" text-anchor="end" fill="#4d4d4d">0</text>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="528.84" x2="104.06" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="104.06" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">0</text>
+<line x1="194.78" y1="48.00" x2="194.78" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="194.78" y1="528.84" x2="194.78" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="194.78" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">50</text>
+<line x1="285.50" y1="48.00" x2="285.50" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="285.50" y1="528.84" x2="285.50" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="285.50" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">100</text>
+<line x1="376.22" y1="48.00" x2="376.22" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="376.22" y1="528.84" x2="376.22" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="376.22" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">150</text>
+<line x1="466.93" y1="48.00" x2="466.93" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="466.93" y1="528.84" x2="466.93" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="466.93" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">200</text>
+<line x1="557.65" y1="48.00" x2="557.65" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="557.65" y1="528.84" x2="557.65" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="557.65" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">250</text>
+<line x1="648.37" y1="48.00" x2="648.37" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="648.37" y1="528.84" x2="648.37" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="648.37" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">300</text>
+<line x1="739.09" y1="48.00" x2="739.09" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="739.09" y1="528.84" x2="739.09" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="739.09" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">350</text>
+<line x1="829.80" y1="48.00" x2="829.80" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
+<line x1="829.80" y1="528.84" x2="829.80" y2="533.34" stroke="#333333" stroke-width="0.8181818181818182"/>
+<text x="829.80" y="549.09" font-size="16.2" text-anchor="middle" fill="#4d4d4d">400</text>
+<line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="104.06" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="104.06" y1="48.00" x2="866.00" y2="48.00" stroke="#333333" stroke-width="0.8181818181818182"/>
+<line x1="866.00" y1="48.00" x2="866.00" y2="528.84" stroke="#333333" stroke-width="0.8181818181818182"/>
+<clipPath id="qu-clip-10406-4800-76194-48084"><rect x="104.06" y="48.00" width="761.94" height="480.84"/></clipPath><g clip-path="url(#qu-clip-10406-4800-76194-48084)">
+<polyline points="105.88,318.03 107.69,289.83 109.51,174.20 111.32,425.20 113.13,196.77 114.95,298.29 116.76,103.70 118.58,233.43 120.39,188.30 122.21,171.38 124.02,98.06 125.83,89.60 127.65,162.92 129.46,109.34 131.28,98.06 133.09,103.70 134.91,137.54 136.72,98.06 138.54,100.88 140.35,78.32 142.16,95.24 143.98,78.32 145.79,98.06 147.61,86.78 149.42,72.68 151.24,83.96 153.05,83.96 154.86,86.78 156.68,114.98 158.49,75.50 160.31,86.78 162.12,129.08 163.94,78.32 165.75,103.70 167.56,81.14 169.38,78.32 171.19,81.14 173.01,143.18 174.82,81.14 176.64,72.68 178.45,75.50 180.27,75.50 182.08,92.42 183.89,103.70 185.71,75.50 187.52,75.50 189.34,75.50 191.15,69.86 192.97,75.50 194.78,75.50 196.59,72.68 198.41,69.86 200.22,75.50 202.04,69.86 203.85,75.50 205.67,89.60 207.48,83.96 209.29,75.50 211.11,75.50 212.92,78.32 214.74,69.86 216.55,75.50 218.37,75.50 220.18,69.86 222.00,69.86 223.81,69.86 225.62,81.14 227.44,75.50 229.25,75.50 231.07,69.86 232.88,69.86 234.70,69.86 236.51,69.86 238.32,75.50 240.14,69.86 241.95,86.78 243.77,78.32 245.58,75.50 247.40,69.86 249.21,75.50 251.03,81.14 252.84,81.14 254.65,69.86 256.47,92.42 258.28,69.86 260.10,69.86 261.91,72.68 263.73,69.86 265.54,83.96 267.35,83.96 269.17,69.86 270.98,83.96 272.80,72.68 274.61,75.50 276.43,81.14 278.24,69.86 280.05,83.96 281.87,72.68 283.68,69.86 285.50,75.50 287.31,69.86 289.13,78.32 290.94,75.50 292.76,75.50 294.57,75.50 296.38,81.14 298.20,69.86 300.01,75.50 301.83,69.86 303.64,81.14 305.46,69.86 307.27,95.24 309.08,75.50 310.90,86.78 312.71,69.86 314.53,75.50 316.34,78.32 318.16,72.68 319.97,69.86 321.78,78.32 323.60,72.68 325.41,69.86 327.23,75.50 329.04,69.86 330.86,75.50 332.67,78.32 334.49,69.86 336.30,75.50 338.11,75.50 339.93,69.86 341.74,69.86 343.56,75.50 345.37,69.86 347.19,83.96 349.00,81.14 350.81,69.86 352.63,86.78 354.44,69.86 356.26,86.78 358.07,86.78 359.89,69.86 361.70,69.86 363.51,75.50 365.33,75.50 367.14,75.50 368.96,86.78 370.77,69.86 372.59,75.50 374.40,78.32 376.22,69.86 378.03,81.14 379.84,86.78 381.66,69.86 383.47,72.68 385.29,72.68 387.10,72.68 388.92,75.50 390.73,75.50 392.54,69.86 394.36,72.68 396.17,72.68 397.99,75.50 399.80,69.86 401.62,81.14 403.43,81.14 405.25,92.42 407.06,69.86 408.87,69.86 410.69,75.50 412.50,75.50 414.32,92.42 416.13,75.50 417.95,75.50 419.76,69.86 421.57,69.86 423.39,75.50 425.20,75.50 427.02,81.14 428.83,69.86 430.65,69.86 432.46,69.86 434.27,72.68 436.09,69.86 437.90,75.50 439.72,78.32 441.53,69.86 443.35,81.14 445.16,69.86 446.98,86.78 448.79,75.50 450.60,72.68 452.42,69.86 454.23,81.14 456.05,81.14 457.86,72.68 459.68,86.78 461.49,69.86 463.30,72.68 465.12,69.86 466.93,75.50 468.75,81.14 470.56,69.86 472.38,81.14 474.19,78.32 476.00,69.86 477.82,72.68 479.63,69.86 481.45,69.86 483.26,83.96 485.08,81.14 486.89,81.14 488.71,72.68 490.52,81.14 492.33,75.50 494.15,69.86 495.96,75.50 497.78,69.86 499.59,86.78 501.41,69.86 503.22,72.68 505.03,72.68 506.85,69.86 508.66,81.14 510.48,81.14 512.29,92.42 514.11,75.50 515.92,75.50 517.73,81.14 519.55,83.96 521.36,75.50 523.18,75.50 524.99,69.86 526.81,75.50 528.62,69.86 530.44,75.50 532.25,69.86 534.06,75.50 535.88,69.86 537.69,69.86 539.51,75.50 541.32,81.14 543.14,69.86 544.95,69.86 546.76,69.86 548.58,75.50 550.39,72.68 552.21,78.32 554.02,69.86 555.84,81.14 557.65,69.86 559.47,72.68 561.28,69.86 563.09,75.50 564.91,75.50 566.72,69.86 568.54,69.86 570.35,75.50 572.17,69.86 573.98,72.68 575.79,69.86 577.61,69.86 579.42,75.50 581.24,75.50 583.05,81.14 584.87,75.50 586.68,69.86 588.49,81.14 590.31,78.32 592.12,75.50 593.94,81.14 595.75,89.60 597.57,86.78 599.38,75.50 601.20,69.86 603.01,69.86 604.82,81.14 606.64,72.68 608.45,69.86 610.27,81.14 612.08,86.78 613.90,69.86 615.71,69.86 617.52,69.86 619.34,69.86 621.15,72.68 622.97,75.50 624.78,75.50 626.60,69.86 628.41,69.86 630.22,69.86 632.04,69.86 633.85,81.14 635.67,75.50 637.48,75.50 639.30,81.14 641.11,69.86 642.93,69.86 644.74,83.96 646.55,98.06 648.37,103.70 650.18,75.50 652.00,75.50 653.81,89.60 655.63,83.96 657.44,86.78 659.25,78.32 661.07,69.86 662.88,75.50 664.70,81.14 666.51,78.32 668.33,69.86 670.14,81.14 671.95,95.24 673.77,69.86 675.58,78.32 677.40,75.50 679.21,86.78 681.03,75.50 682.84,75.50 684.66,75.50 686.47,69.86 688.28,69.86 690.10,83.96 691.91,78.32 693.73,81.14 695.54,75.50 697.36,75.50 699.17,75.50 700.98,92.42 702.80,69.86 704.61,75.50 706.43,92.42 708.24,81.14 710.06,75.50 711.87,75.50 713.69,86.78 715.50,69.86 717.31,78.32 719.13,75.50 720.94,75.50 722.76,81.14 724.57,69.86 726.39,81.14 728.20,75.50 730.01,78.32 731.83,69.86 733.64,69.86 735.46,69.86 737.27,75.50 739.09,83.96 740.90,75.50 742.71,75.50 744.53,75.50 746.34,69.86 748.16,72.68 749.97,75.50 751.79,69.86 753.60,75.50 755.42,75.50 757.23,75.50 759.04,69.86 760.86,69.86 762.67,81.14 764.49,69.86 766.30,83.96 768.12,72.68 769.93,75.50 771.74,72.68 773.56,95.24 775.37,69.86 777.19,83.96 779.00,75.50 780.82,69.86 782.63,81.14 784.44,78.32 786.26,69.86 788.07,75.50 789.89,69.86 791.70,69.86 793.52,69.86 795.33,78.32 797.15,75.50 798.96,72.68 800.77,81.14 802.59,75.50 804.40,75.50 806.22,75.50 808.03,69.86 809.85,75.50 811.66,78.32 813.47,81.14 815.29,81.14 817.10,75.50 818.92,75.50 820.73,69.86 822.55,69.86 824.36,75.50 826.17,69.86 827.99,69.86 829.80,72.68" fill="none" stroke="#0000ff" stroke-width="1.5"/>
+<polyline points="105.88,506.99 107.69,193.95 109.51,171.38 111.32,394.18 113.13,250.35 114.95,117.80 116.76,112.16 118.58,100.88 120.39,334.96 122.21,151.64 124.02,171.38 125.83,103.70 127.65,213.69 129.46,114.98 131.28,81.14 133.09,78.32 134.91,81.14 136.72,75.50 138.54,78.32 140.35,179.84 142.16,109.34 143.98,86.78 145.79,98.06 147.61,89.60 149.42,98.06 151.24,112.16 153.05,75.50 154.86,69.86 156.68,95.24 158.49,92.42 160.31,81.14 162.12,81.14 163.94,89.60 165.75,75.50 167.56,112.16 169.38,100.88 171.19,75.50 173.01,75.50 174.82,98.06 176.64,81.14 178.45,75.50 180.27,89.60 182.08,75.50 183.89,92.42 185.71,95.24 187.52,72.68 189.34,81.14 191.15,75.50 192.97,69.86 194.78,69.86 196.59,69.86 198.41,81.14 200.22,69.86 202.04,81.14 203.85,69.86 205.67,92.42 207.48,72.68 209.29,72.68 211.11,75.50 212.92,75.50 214.74,78.32 216.55,69.86 218.37,75.50 220.18,75.50 222.00,69.86 223.81,69.86 225.62,69.86 227.44,81.14 229.25,75.50 231.07,69.86 232.88,69.86 234.70,69.86 236.51,69.86 238.32,69.86 240.14,75.50 241.95,69.86 243.77,69.86 245.58,78.32 247.40,72.68 249.21,75.50 251.03,69.86 252.84,75.50 254.65,75.50 256.47,83.96 258.28,81.14 260.10,81.14 261.91,69.86 263.73,75.50 265.54,69.86 267.35,69.86 269.17,89.60 270.98,75.50 272.80,86.78 274.61,69.86 276.43,72.68 278.24,69.86 280.05,81.14 281.87,69.86 283.68,81.14 285.50,75.50 287.31,69.86 289.13,75.50 290.94,69.86 292.76,78.32 294.57,75.50 296.38,75.50 298.20,75.50 300.01,81.14 301.83,69.86 303.64,75.50 305.46,69.86 307.27,75.50 309.08,69.86 310.90,81.14 312.71,72.68 314.53,69.86 316.34,81.14 318.16,69.86 319.97,81.14 321.78,81.14 323.60,69.86 325.41,75.50 327.23,81.14 329.04,69.86 330.86,69.86 332.67,75.50 334.49,69.86 336.30,78.32 338.11,75.50 339.93,69.86 341.74,81.14 343.56,69.86 345.37,69.86 347.19,69.86 349.00,72.68 350.81,75.50 352.63,98.06 354.44,69.86 356.26,92.42 358.07,69.86 359.89,95.24 361.70,83.96 363.51,69.86 365.33,69.86 367.14,75.50 368.96,75.50 370.77,69.86 372.59,69.86 374.40,72.68 376.22,69.86 378.03,81.14 379.84,69.86 381.66,69.86 383.47,81.14 385.29,83.96 387.10,69.86 388.92,69.86 390.73,69.86 392.54,72.68 394.36,69.86 396.17,69.86 397.99,69.86 399.80,75.50 401.62,75.50 403.43,69.86 405.25,72.68 407.06,69.86 408.87,78.32 410.69,75.50 412.50,86.78 414.32,69.86 416.13,69.86 417.95,72.68 419.76,75.50 421.57,86.78 423.39,75.50 425.20,75.50 427.02,69.86 428.83,69.86 430.65,75.50 432.46,69.86 434.27,75.50 436.09,72.68 437.90,69.86 439.72,69.86 441.53,78.32 443.35,72.68 445.16,75.50 446.98,81.14 448.79,69.86 450.60,81.14 452.42,69.86 454.23,83.96 456.05,75.50 457.86,75.50 459.68,69.86 461.49,81.14 463.30,69.86 465.12,81.14 466.93,69.86 468.75,78.32 470.56,69.86 472.38,69.86 474.19,75.50 476.00,75.50 477.82,75.50 479.63,75.50 481.45,86.78 483.26,69.86 485.08,75.50 486.89,69.86 488.71,69.86 490.52,81.14 492.33,75.50 494.15,100.88 495.96,72.68 497.78,81.14 499.59,75.50 501.41,69.86 503.22,78.32 505.03,69.86 506.85,86.78 508.66,75.50 510.48,75.50 512.29,69.86 514.11,69.86 515.92,81.14 517.73,78.32 519.55,81.14 521.36,75.50 523.18,75.50 524.99,75.50 526.81,72.68 528.62,75.50 530.44,81.14 532.25,69.86 534.06,69.86 535.88,72.68 537.69,75.50 539.51,69.86 541.32,69.86 543.14,75.50 544.95,69.86 546.76,72.68 548.58,69.86 550.39,78.32 552.21,69.86 554.02,75.50 555.84,69.86 557.65,69.86 559.47,83.96 561.28,69.86 563.09,69.86 564.91,78.32 566.72,75.50 568.54,69.86 570.35,69.86 572.17,72.68 573.98,75.50 575.79,69.86 577.61,69.86 579.42,78.32 581.24,75.50 583.05,69.86 584.87,69.86 586.68,75.50 588.49,75.50 590.31,75.50 592.12,75.50 593.94,72.68 595.75,69.86 597.57,75.50 599.38,75.50 601.20,75.50 603.01,81.14 604.82,81.14 606.64,69.86 608.45,83.96 610.27,69.86 612.08,69.86 613.90,69.86 615.71,81.14 617.52,69.86 619.34,75.50 621.15,81.14 622.97,75.50 624.78,69.86 626.60,69.86 628.41,69.86 630.22,69.86 632.04,69.86 633.85,75.50 635.67,75.50 637.48,69.86 639.30,69.86 641.11,69.86 642.93,69.86 644.74,81.14 646.55,75.50 648.37,75.50 650.18,81.14 652.00,69.86 653.81,69.86 655.63,83.96 657.44,81.14 659.25,69.86 661.07,92.42 662.88,75.50 664.70,81.14 666.51,83.96 668.33,83.96 670.14,95.24 671.95,75.50 673.77,72.68 675.58,75.50 677.40,72.68 679.21,78.32 681.03,69.86 682.84,83.96 684.66,81.14 686.47,75.50 688.28,75.50 690.10,78.32 691.91,75.50 693.73,75.50 695.54,75.50 697.36,72.68 699.17,75.50 700.98,69.86 702.80,86.78 704.61,75.50 706.43,78.32 708.24,72.68 710.06,72.68 711.87,75.50 713.69,69.86 715.50,81.14 717.31,72.68 719.13,75.50 720.94,75.50 722.76,69.86 724.57,86.78 726.39,69.86 728.20,81.14 730.01,81.14 731.83,69.86 733.64,81.14 735.46,69.86 737.27,75.50 739.09,72.68 740.90,69.86 742.71,75.50 744.53,78.32 746.34,81.14 748.16,69.86 749.97,69.86 751.79,69.86 753.60,69.86 755.42,86.78 757.23,78.32 759.04,75.50 760.86,75.50 762.67,69.86 764.49,75.50 766.30,75.50 768.12,69.86 769.93,75.50 771.74,69.86 773.56,75.50 775.37,69.86 777.19,69.86 779.00,81.14 780.82,69.86 782.63,69.86 784.44,86.78 786.26,69.86 788.07,78.32 789.89,98.06 791.70,69.86 793.52,83.96 795.33,69.86 797.15,72.68 798.96,69.86 800.77,81.14 802.59,72.68 804.40,75.50 806.22,69.86 808.03,69.86 809.85,69.86 811.66,81.14 813.47,75.50 815.29,75.50 817.10,81.14 818.92,75.50 820.73,69.86 822.55,78.32 824.36,75.50 826.17,75.50 827.99,81.14 829.80,75.50" fill="none" stroke="#ffa500" stroke-width="1.5"/>
+</g>
+<text x="104.06" y="31.50" font-size="21.599999999999998" text-anchor="start" fill="#444444" font-weight="700">Gridworld: Q-learning vs SARSA</text>
+<text x="485.03" y="577.50" font-size="18" text-anchor="middle" fill="#444444">Episode</text>
+<text x="49.09" y="288.42" font-size="18" text-anchor="middle" fill="#444444" transform="rotate(-90 49.09 288.42)">Total reward</text>
+<rect x="725.97" y="454.52" width="132.03" height="66.32" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="734.83" y1="475.53" x2="760.14" y2="475.53" stroke="#0000ff" stroke-width="2.2"/>
+<text x="767.74" y="479.03" font-size="16.2" text-anchor="start" fill="#222">Q-learning</text>
+<line x1="734.83" y1="499.83" x2="760.14" y2="499.83" stroke="#ffa500" stroke-width="2.2"/>
+<text x="767.74" y="503.33" font-size="16.2" text-anchor="start" fill="#222">SARSA</text>
+</svg>
+<figcaption>Drawn by running the program above.</figcaption></figure>
+<h2>The whole program</h2>
+<p class="srcnote">Runnable as it stands: <code>qu run catalog/qu_gridworld_rl.qu</code></p>
+<pre class="hl"><code><span class="c"># qu_gridworld_rl.qu -- tabular reinforcement learning on a grid world:</span>
+<span class="c"># Q-learning (off-policy) vs SARSA (on-policy), trained side by side.</span>
+<span class="c">#</span>
+<span class="c"># `gridworld_env` builds an NxN grid with a start/goal cell and a per-step</span>
+<span class="c"># reward; `q_learning`/`sarsa` share the same signature and both return a</span>
+<span class="c"># Model with `.q_table` and `.rewards` (one total-reward entry per episode)</span>
+<span class="c"># so the two algorithms can be compared directly on identical episodes.</span>
+<span class="c">#</span>
+<span class="c"># Constructs exercised (all real, verified-working builtins):</span>
+<span class="c">#   gridworld_env(n, start=, goal=, step_reward=, goal_reward=)</span>
+<span class="c">#   q_learning(env, episodes, alpha=, gamma=, epsilon=, seed=) -- off-policy</span>
+<span class="c">#   sarsa(env, episodes, ...)                                 -- on-policy</span>
+<span class="c">#   env.reset() / env.step(state, action)                     -- manual rollout</span>
+<span class="c">#   argmax                                                     -- greedy policy from a Q-row</span>
+
+<span class="k">backend</span> auto
+
+<span class="c">#%% Build a 6x6 grid world: start top-left, goal bottom-right</span>
+env = <span class="f">gridworld_env</span>(<span class="n">6</span>, <span class="a">start</span>=<span class="n">0</span>, <span class="a">goal</span>=<span class="n">35</span>, <span class="a">step_reward</span>=-<span class="n">1</span>, <span class="a">goal_reward</span>=<span class="n">20</span>)
+<span class="f">print</span>(<span class="s">"grid: {env.n}x{env.n}, {env.n_states} states, {env.n_actions} actions"</span>)
+
+<span class="c">#%% Train both algorithms on the same number of episodes</span>
+episodes = <span class="n">400</span>
+q = <span class="f">q_learning</span>(env, episodes, <span class="a">alpha</span>=<span class="n">0.2</span>, <span class="a">gamma</span>=<span class="n">0.95</span>, <span class="a">epsilon</span>=<span class="n">0.15</span>, <span class="a">seed</span>=<span class="n">1</span>)
+s = <span class="f">sarsa</span>(env, episodes, <span class="a">alpha</span>=<span class="n">0.2</span>, <span class="a">gamma</span>=<span class="n">0.95</span>, <span class="a">epsilon</span>=<span class="n">0.15</span>, <span class="a">seed</span>=<span class="n">1</span>)
+
+mean_first_50 = <span class="f">mean</span>(q.rewards[<span class="n">0</span>:<span class="n">49</span>])
+mean_last_50 = <span class="f">mean</span>(q.rewards[episodes-<span class="n">50</span>:<span class="k">end</span>])
+<span class="f">print</span>(<span class="s">"Q-learning: mean reward first 50 eps = {mean_first_50:.2f}, last 50 eps = {mean_last_50:.2f}"</span>)
+
+mean_first_50_s = <span class="f">mean</span>(s.rewards[<span class="n">0</span>:<span class="n">49</span>])
+mean_last_50_s = <span class="f">mean</span>(s.rewards[episodes-<span class="n">50</span>:<span class="k">end</span>])
+<span class="f">print</span>(<span class="s">"SARSA:      mean reward first 50 eps = {mean_first_50_s:.2f}, last 50 eps = {mean_last_50_s:.2f}"</span>)
+
+<span class="c">#%% Roll out the greedy Q-learning policy from the start state</span>
+state = env.<span class="f">reset</span>()
+path = [state]
+total_reward = <span class="n">0</span>
+<span class="k">for</span> hop = <span class="n">1</span> <span class="k">to</span> env.n_states
+    action = <span class="f">argmax</span>(q.q_table[state, :])
+    result = env.<span class="k">step</span>(state, action)
+    total_reward = total_reward + result.reward
+    state = result.next_state
+    path = [path, state]
+    <span class="k">if</span> result.done
+        break
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">for</span>
+<span class="f">print</span>(<span class="s">"Greedy rollout: {length(path)} steps, total reward = {total_reward}, reached goal cell {path[length(path)-1]}"</span>)
+
+<span class="c">#%% Learning curves</span>
+<span class="f">plot</span>(<span class="n">1</span> <span class="k">to</span> episodes, q.rewards, <span class="a">label</span>=<span class="s">"Q-learning"</span>, <span class="a">color</span>=<span class="s">"blue"</span>)
+<span class="f">plot</span>(<span class="n">1</span> <span class="k">to</span> episodes, s.rewards, <span class="a">label</span>=<span class="s">"SARSA"</span>, <span class="a">color</span>=<span class="s">"orange"</span>)
+<span class="f">xlabel</span>(<span class="s">"Episode"</span>)
+<span class="f">ylabel</span>(<span class="s">"Total reward"</span>)
+<span class="f">title</span>(<span class="s">"Gridworld: Q-learning vs SARSA"</span>)
+<span class="f">legend</span>()
+show plot
+</code></pre>
+</div></main>
+
+
+
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<p class="fine">Every program in the demos is a file in <code>catalog/</code>, run by the build. The output and the figure are what it produced.</p>
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.41 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

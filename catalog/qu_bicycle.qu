@@ -1,0 +1,95 @@
+# qu_bicycle.qu -- a car you can steer and throttle (kinematic bicycle model)
+#
+# A fifth `import sim` example (v0.4.18), and the one made for input devices:
+# steering and throttle are sliders that the keyboard, a drag on the canvas
+# (mouse, touch, pen) or a gamepad stick can drive, and that spring back to
+# zero when released.
+#
+# THE MODEL is the kinematic bicycle (the two wheels of each axle lumped into
+# one), reference point at the centre of gravity, a distance lf from the front
+# axle and lr from the rear one, steering angle delta at the front wheel:
+#
+#   beta = atan( lr / (lf + lr) * tan(delta) )
+#   X' = v cos(psi + beta)      Y' = v sin(psi + beta)
+#   psi' = v / lr * sin(beta)
+#   v' = 4 * throttle - 0.015 v |v| - 0.2 tanh(5 v)       (drive, drag, rolling)
+#
+# WHAT IT LEAVES OUT, and where it stops being true: no tyre slip, no weight
+# transfer, no steering lag. That is fine at low lateral acceleration and wrong
+# above it: the lateral-acceleration panel draws a dashed line at 5 m/s^2
+# (about 0.5 g); beyond it a real car slides and this model does not. Nothing
+# stops you driving past that line; the panel says you are no longer simulating
+# a real car.
+import sim
+
+LF = 1.2
+LR = 1.6
+L_AX = LF + LR
+
+function rhs(t, y)
+    delta = sim_u("steer")
+    v = y[3]
+    beta = atan(LR / L_AX * tan(delta))
+    return [v * cos(y[2] + beta), v * sin(y[2] + beta), v / LR * sin(beta), 4 * sim_u("throttle") - 0.015 * v * abs(v) - 0.2 * tanh(5 * v)]
+end function
+
+function signals_of(t, y)
+    delta = sim_u("steer")
+    beta = atan(LR / L_AX * tan(delta))
+    psid = y[3] / LR * sin(beta)
+    return [y[0], y[1], y[2] * 180 / pi, y[3], y[3] * psid, delta * 180 / pi]
+end function
+
+# Top view: body, two front wheels (turned by delta), the path travelled.
+function scene_of(y)
+    c = cos(y[2])
+    s2 = sin(y[2])
+    delta = sim_u("steer")
+    corners = ("poly", 0)
+    for p = ((2.1, 0.9), (2.1, -0.9), (-2.1, -0.9), (-2.1, 0.9), (2.1, 0.9))
+        corners = append(corners, y[0] + p[0] * c - p[1] * s2)
+        corners = append(corners, y[1] + p[0] * s2 + p[1] * c)
+    end for
+    fx = y[0] + LF * c
+    fy = y[1] + LF * s2
+    a = y[2] + delta
+    wl = ("line", 2, fx - 0.9 * s2 - 0.4 * cos(a), fy + 0.9 * c - 0.4 * sin(a), fx - 0.9 * s2 + 0.4 * cos(a), fy + 0.9 * c + 0.4 * sin(a))
+    wr = ("line", 2, fx + 0.9 * s2 - 0.4 * cos(a), fy - 0.9 * c - 0.4 * sin(a), fx + 0.9 * s2 + 0.4 * cos(a), fy - 0.9 * c + 0.4 * sin(a))
+    return (("circle", 5, 0.0, 0.0, 0.3), corners, wl, wr, ("trace", 3, y[0], y[1]))
+end function
+
+function start_of()
+    return [0, 0, 0, sim_u("v0")]
+end function
+
+s = sim_new("A car you can steer: kinematic bicycle model", rhs, [0, 0, 0, 6], 1 / 60, 12)
+s = sim_about(s, "Steering and throttle are sliders. Recorded runs: steering held at 0.3 rad with the throttle half open from 6 m/s (a widening spiral), and steering held at -0.2 rad coasting from 10 m/s. Live (served by the Qu script): drive it with the arrow keys, by dragging on the canvas, or with a gamepad stick. The lateral-acceleration panel marks where this model stops being a real car.")
+s = sim_param(s, "front_axle_m", LF)
+s = sim_param(s, "rear_axle_m", LR)
+s = sim_control(s, "slider", "steer", "Steering (rad)", 0, -0.5, 0.5, 0.01)
+s = sim_control(s, "slider", "throttle", "Throttle (-1 brake, 1 full)", 0, -1, 1, 0.05)
+s = sim_control(s, "start", "v0", "Start speed (m/s)", 6, 0, 20, 1)
+s = sim_bind(s, "steer", ("key:ArrowLeft:+1:spring", "key:ArrowRight:-1:spring", "pad:axis0:inv", "pointer:drag-x:inv:spring"))
+s = sim_bind(s, "throttle", ("key:ArrowUp:+1:spring", "key:ArrowDown:-1:spring", "pad:axis3:inv", "pointer:drag-y:spring"))
+s = sim_signals(s, signals_of, ("x", "y", "psi", "v", "alat", "delta"), ("x", "y", "heading", "speed", "lateral accel", "steer"))
+s = sim_panel(s, "Speed (m/s)", ("v",), (), 1)
+s = sim_panel(s, "Lateral acceleration (m/s^2)", ("alat",), ((5.0, "model limit"), (-5.0, "model limit")), 1)
+s = sim_panel(s, "Steering angle (deg)", ("delta",), (), 1)
+s = sim_scene(s, scene_of, [-22, 22, -14, 14], "")
+s = sim_start(s, start_of)
+s = sim_record(s, "Steer 0.3 rad, throttle 0.5: spiral out", (("steer", 0.3), ("throttle", 0.5)), 12)
+s = sim_record(s, "Steer -0.2 rad, coasting from 10 m/s", (("steer", -0.2), ("v0", 10)), 12)
+
+r0 = get(s, "runs")[0]
+sg = get(r0, "signals")
+n = len(sg[3])
+print("run 1: speed {sg[3][0]:.1f} -> {sg[3][n - 1]:.1f} m/s, heading turned {sg[2][n - 1]:.0f} degrees, peak lateral acceleration {max(abs(sg[4])):.1f} m/s^2")
+sg1 = get(get(s, "runs")[1], "signals")
+print("run 2: speed {sg1[3][0]:.1f} -> {sg1[3][n - 1]:.1f} m/s (drag and rolling resistance only)")
+
+sim_export_html(s, "bicycle.html")
+sim_save(s, "bicycle.qusim")
+
+if (getenv("QU_SIM_SERVE") ?? "") != ""
+    sim_serve(s, to_float(getenv("QU_SIM_PORT") ?? "8788"), 0)
+end if

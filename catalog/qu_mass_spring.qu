@@ -1,0 +1,97 @@
+# qu_mass_spring.qu -- a mass on a spring and a damper, as an interactive page
+#
+# The second example of Qu's `sim` module (`import sim`, v0.4.18), written to
+# show that the module is not about pendulums: a different model, different
+# controls (a damper switch, a live spring-stiffness slider, a hit, a start
+# offset) and a different drawing (a zig-zag spring), and no page code at all.
+# Everything this script says about the page is data: names, panels and shapes.
+#
+#   m x'' = -k x - c v + F        c is the damper (switched), F is a hit
+#
+# Run it to write mass_spring.html (animated, engine-computed numbers only)
+# and mass_spring.qusim (reopens the simulation). With QU_SIM_SERVE=1 it also
+# serves the page, and the Live tab is stepped by this process.
+# Not the same object as the Studio Loop tab's "Mass-spring-damper (PID)"
+# environment (qu-studio-tauri/src/loopEnvironments.ts): that one is a fixed
+# linear state-space plant (m = 2 kg, c = 1.2, k = 8) wrapped in the Loop tab's
+# step-function contract for a controller to drive. This one is a continuous
+# right-hand side for ode45 with live parameters, so the parameters differ on
+# purpose and no definition is shared.
+import sim
+
+M = 1.0             # kg
+C_DAMP = 0.8         # N s / m, when the damper is on
+DT = 1 / 60
+T_END = 10.0
+
+# The controls reach the model through sim_u(name).
+function rhs(t, y)
+    k = sim_u("k")
+    c = sim_u("damper") * C_DAMP
+    return [y[1], (-k * y[0] - c * y[1] + sim_u("hit")) / M]
+end function
+
+function signals_of(t, y)
+    k = sim_u("k")
+    ke = 0.5 * M * y[1] ^ 2
+    pe = 0.5 * k * y[0] ^ 2
+    return [y[0], y[1], sim_u("hit"), ke, pe, ke + pe]
+end function
+
+# Wall, ground, a zig-zag spring from the wall to the mass, and the mass.
+SPRING_PTS = 14
+function scene_of(y)
+    x = y[0]
+    wall = -1.5
+    face = x - 0.15
+    zig = ("poly", 1, wall, 0)
+    for q = 1 to SPRING_PTS
+        px = wall + (face - wall) * q / (SPRING_PTS + 1)
+        py = ((q mod 2) == 0 ? -0.09 : 0.09)
+        zig = append(zig, px)
+        zig = append(zig, py)
+    end for
+    zig = append(zig, face)
+    zig = append(zig, 0)
+    f = sim_u("hit")
+    return (("line", 5, -3, -0.15, 3, -0.15), ("line", 5, wall, -0.4, wall, 0.4), zig, ("rect", 0, face, -0.15, 0.3, 0.3), ("line", 2, x, 0.22, x + f / 40, 0.22))
+end function
+
+function start_of()
+    return [sim_u("x0"), 0]
+end function
+
+s = sim_new("A mass on a spring", rhs, [0.8, 0], DT, T_END)
+s = sim_about(s, "A 1 kg mass on a spring with a switchable damper. Recorded runs: damper on (the oscillation dies away) and damper off (it rings on). In the Live tab, served by the Qu script, change the spring stiffness while it moves, switch the damper, hit the mass, or change the start offset.")
+s = sim_param(s, "mass_kg", M)
+s = sim_param(s, "damping_Ns_per_m", C_DAMP)
+s = sim_control(s, "toggle", "damper", "Damper", 1, 0, 1, 1)
+s = sim_control(s, "slider", "k", "Stiffness k (N/m)", 20, 5, 60, 1)
+s = sim_control(s, "impulse", "hit", "Hit", 10, 2, 40, 1)
+s = sim_control(s, "start", "x0", "Start offset (m)", 0.8, -1, 1, 0.05)
+# Input is declared, not coded: keyboard, pointer (mouse, touch, pen, touchpad) and gamepad.
+s = sim_bind(s, "damper", ("key:d", "pad:button0", "pointer:tap"))
+s = sim_bind(s, "k", ("key:ArrowUp:+1", "key:ArrowDown:-1", "pad:axis1:inv", "pointer:wheel"))
+s = sim_bind(s, "hit", ("key:ArrowLeft:-1", "key:ArrowRight:+1", "pad:button14:-1", "pad:button15:+1"))
+s = sim_signals(s, signals_of, ("x", "v", "hit", "ke", "pe", "e"), ("x", "v", "hit", "kinetic", "potential", "total"))
+s = sim_panel(s, "Displacement (m) and velocity (m/s)", ("x", "v"), (), 2)
+s = sim_panel(s, "Energy (J)", ("ke", "pe", "e"), (), 2)
+s = sim_panel(s, "Hit force (N)", ("hit",), (), 1)
+s = sim_scene(s, scene_of, [-1.8, 1.8, -0.55, 0.55], "")
+s = sim_start(s, start_of)
+s = sim_record(s, "Damper on: decays", (), T_END)
+s = sim_record(s, "Damper off: rings", (("damper", 0),), T_END)
+
+run = get(s, "runs")[0]
+xs = get(run, "signals")[0]
+es = get(run, "signals")[5]
+print("damper on: |x| after {T_END:.0f} s is {abs(xs[len(xs) - 1]):.4f} m, energy {es[0]:.2f} J -> {es[len(es) - 1]:.4f} J")
+ring = get(get(s, "runs")[1], "signals")[5]
+print("damper off: energy {ring[0]:.3f} J -> {ring[len(ring) - 1]:.3f} J (conserved to the integrator's tolerance)")
+
+sim_export_html(s, "mass_spring.html")
+sim_save(s, "mass_spring.qusim")
+
+if (getenv("QU_SIM_SERVE") ?? "") != ""
+    sim_serve(s, to_float(getenv("QU_SIM_PORT") ?? "8788"), 0)
+end if
