@@ -112,6 +112,11 @@ impl Pacer {
         late
     }
 
+    /// How long until a step scheduled at `virtual_t` is due (zero if it is).
+    pub(crate) fn remaining(&self, virtual_t: f64) -> Duration {
+        self.deadline(virtual_t).saturating_duration_since(Instant::now())
+    }
+
     /// Whether a step scheduled at `virtual_t` is already due.
     pub(crate) fn is_due(&self, virtual_t: f64) -> bool {
         Instant::now() >= self.deadline(virtual_t)

@@ -10,6 +10,23 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.43]
+
+### Added
+
+- **`on frame(port, layout, ...) do f ... end on`** calls a handler for each frame whose check passed, while `run_for` or `wait until` waits. Damaged frames are counted (`frame_stats`) and never delivered; the run prints the counts. A half-received frame is thrown away and counted after `timeout=` (default 1 s). (*Added in v0.4.43*)
+- **`on timeout(port, seconds) do q ... end on`** fires when a port has been quiet that long, and again only after new data. (*Added in v0.4.43*)
+- **`every 0.1, worker=true as h do ... end`** runs each firing on its own worker; a firing that finds the previous one still running is skipped and counted, never queued. `handler_stats(h)` reports `fired` and `skipped`. (*Added in v0.4.43*)
+- **`cancel(h)`** and **`cancelled(h)`** stop a `spawn`ed worker or a handler cooperatively; `finally` always runs, no `catch` stops it. (*Added in v0.4.43*)
+- **`wait until cond, timeout=seconds`** waits while serving timers and handlers, and raises a `TimeoutError` at the limit. (*Added in v0.4.43*)
+
+### Changed
+
+- `wait until cond` followed by statements is the polling loop only with `do` or a closing `end until`; otherwise it is the new bodiless wait. (*Changed in v0.4.43*)
+- A `run_for` with an event source or a worker timer follows the wall clock. (*Changed in v0.4.43*)
+
+Tried on virtual ports and a local TCP connection only; no real serial instrument.
+
 ## [0.4.42]
 
 ### Added

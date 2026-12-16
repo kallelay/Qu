@@ -587,10 +587,18 @@ pub enum Stmt {
     /// not reserved keywords — matching `type implicit`/`explicit`'s
     /// pattern — so a variable named e.g. `every` still assigns normally;
     /// only `<word> <expr> ...` (not `<word> = ...`) is the timer form.
+    ///
+    /// v0.4.43: `every 0.1, worker=true as h do ... end`. `worker=true` runs
+    /// each firing on its own worker thread (a slow body cannot delay the
+    /// other timers; a firing that finds the previous one still running is
+    /// skipped and counted); `as h` / `name=h` gives a handle for
+    /// `cancel(h)`, `pause(h)` and `timer_stats(h)`.
     Timer {
         kind: String,
         interval: Expr,
         body: Vec<Stmt>,
+        worker: Option<Expr>,
+        name: Option<String>,
     },
     /// `on elapsed(timer) do ... end` / `on elapsedOnce(timer) do ... end`
     /// (2026-08-24) — like `Timer` above, but the interval comes from a
@@ -633,6 +641,14 @@ pub enum Stmt {
         now: Option<Expr>,
         count: Option<OnCount>,
         body: Vec<Stmt>,
+    },
+    /// `wait until <condition> [timeout=seconds]` (v0.4.43): wait, serving
+    /// the event handlers and timers, until the condition holds; on timeout
+    /// a `TimeoutError`. (`wait until <condition> ... end until` with a body
+    /// is still the old polling loop, `Stmt::While`.)
+    WaitUntil {
+        cond: Expr,
+        timeout: Option<Expr>,
     },
     /// `watch file(path) [do] ... end` / `watch url(url, [interval_seconds=])
     /// [do] ... end` / `watch <name> [do] ... end` (§ watch, 2026-09-01) —
@@ -811,6 +827,10 @@ pub enum OnTrigger {
     Condition(Expr),
     /// `on error e`: an error that nothing caught, about to stop the script.
     Error(String),
+    /// `on frame(port, layout, ...)` / `on timeout(port, seconds)` (v0.4.43):
+    /// an event source. The expression is the call, kept unevaluated; the
+    /// interpreter reads the callee and the arguments.
+    Source(Expr),
 }
 
 /// How many times an `on` handler may fire; without one, every time.
@@ -2532,16 +2552,43 @@ impl Parser {
         self.bump(); // wait
         self.bump(); // until
         let cond = self.expression()?;
-        let _ = self.eat_kw("do");
-        let body = self.block(&["end"])?;
-        self.expect_end(&["until"])?;
-        Ok(Stmt::While {
-            cond: Expr::Unary {
-                op: "not".to_string(),
-                rhs: Box::new(cond),
-            },
-            body,
-        })
+        // v0.4.43: `wait until cond [, timeout=t]` with no body waits (serving
+        // handlers and timers) and raises a TimeoutError at the limit.
+        let _ = self.at_op(",")
+            && matches!(self.peek_at(1), Tok::Ident(w) if w == "timeout")
+            && matches!(self.peek_at(2), Tok::Op("="))
+            && self.eat_op(",");
+        if matches!(self.peek(), Tok::Ident(w) if w == "timeout") && matches!(self.peek_at(1), Tok::Op("=")) {
+            self.bump();
+            self.bump();
+            let t = self.expression()?;
+            return Ok(Stmt::WaitUntil { cond, timeout: Some(t) });
+        }
+        // The polling form has a body and closes with `end until` (or begins
+        // with `do`). Anything else is the bodiless wait: try the body, and
+        // if it does not close that way, read the line as the bodiless one.
+        let save = self.i;
+        let had_do = self.at_kw("do");
+        let attempt = (|| -> PResult<(Vec<Stmt>, bool)> {
+            let _ = self.eat_kw("do");
+            let body = self.block(&["end"])?;
+            if !self.eat_kw("end") {
+                return self.err("expected `end`");
+            }
+            let explicit = self.eat_kw("until");
+            Ok((body, explicit))
+        })();
+        match attempt {
+            Ok((body, explicit)) if explicit || had_do => Ok(Stmt::While {
+                cond: Expr::Unary { op: "not".to_string(), rhs: Box::new(cond) },
+                body,
+            }),
+            Err(err) if had_do => Err(err),
+            _ => {
+                self.i = save;
+                Ok(Stmt::WaitUntil { cond, timeout: None })
+            }
+        }
     }
 
     fn if_stmt(&mut self) -> PResult<Stmt> {
@@ -2873,11 +2920,41 @@ impl Parser {
     // (§16's block-introducer keywords are consistently optional here).
     fn timer_stmt(&mut self, kind: &str) -> PResult<Stmt> {
         self.bump(); // every/after/at
-        let interval = self.expression()?;
+        let interval = self.on_header_expr()?;
+        let (mut worker, mut name) = (None, None);
+        loop {
+            if self.eat_kw("as") {
+                if name.is_some() {
+                    return self.err(format!("`{kind}`: `as h` and `name=h` mean the same thing; give the handle only once"));
+                }
+                name = Some(self.expect_name()?);
+            } else if self.eat_op(",") {
+                let key = self.expect_name()?;
+                self.expect_op("=")?;
+                match key.as_str() {
+                    "worker" => {
+                        if worker.replace(self.on_header_expr()?).is_some() {
+                            return self.err(format!("`{kind}`: `worker=` is given twice"));
+                        }
+                    }
+                    "name" => {
+                        if name.is_some() {
+                            return self.err(format!("`{kind}`: `as h` and `name=h` mean the same thing; give the handle only once"));
+                        }
+                        name = Some(self.expect_name()?);
+                    }
+                    other => {
+                        return self.err(format!("`{kind}`: unknown option `{other}=` (expected `worker=` or `name=`)"));
+                    }
+                }
+            } else {
+                break;
+            }
+        }
         let _ = self.eat_kw("do");
         let body = self.block(&["end"])?;
         self.expect_end(&[])?;
-        Ok(Stmt::Timer { kind: kind.to_string(), interval, body })
+        Ok(Stmt::Timer { kind: kind.to_string(), interval, body, worker, name })
     }
 
     fn on_elapsed_stmt(&mut self, once: bool) -> PResult<Stmt> {
@@ -3065,6 +3142,38 @@ impl Parser {
             let body = self.block(&["end"])?;
             self.expect_end(&["on", "do"])?;
             return Ok(Stmt::On { trigger: OnTrigger::Error(param), param: None, name, reentry, now, count, body });
+        }
+        // `on frame(port, layout, ...)` / `on timeout(port, seconds)` (v0.4.43):
+        // an event source, recognised the way `change` is: the word, a
+        // parenthesised argument list, then what ends a header.
+        let is_source = matches!(self.peek(), Tok::Ident(w) if w == "frame" || w == "timeout")
+            && matches!(self.peek_at(1), Tok::Op("("))
+            && self.paren_close_offset(1).is_some_and(|c| {
+                matches!(
+                    self.peek_at(c + 1),
+                    Tok::Keyword("do" | "as") | Tok::Newline | Tok::Eof | Tok::Op(";") | Tok::Op(",") | Tok::Ident(_)
+                )
+            });
+        if is_source {
+            let call = self.on_header_expr()?;
+            let OnOptions { name, count, reentry, now } = self.on_options()?;
+            if reentry.is_some() || now.is_some() {
+                let key = if reentry.is_some() { "reentry=" } else { "now=" };
+                return self.err(format!("`on frame` / `on timeout`: {key} applies to `on change(x)` and `on <condition>` only"));
+            }
+            let header_line = self.toks[self.i.saturating_sub(1)].span.line;
+            let had_do = self.on_do(true)?;
+            let mut param = None;
+            if matches!(self.peek(), Tok::Ident(_))
+                && self.span().line == header_line
+                && matches!(self.peek_at(1), Tok::Newline | Tok::Eof | Tok::Op(";"))
+            {
+                param = Some(self.expect_name()?);
+            }
+            let _ = had_do;
+            let body = self.block(&["end"])?;
+            self.expect_end(&["on", "do"])?;
+            return Ok(Stmt::On { trigger: OnTrigger::Source(call), param, name, reentry: None, now: None, count, body });
         }
         let is_change = matches!(self.peek(), Tok::Ident(w) if w == "change")
             && matches!(self.peek_at(1), Tok::Op("("))

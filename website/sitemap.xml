@@ -290,6 +290,8 @@
   <url><loc>https://qu.kallelay.com/fn/cache_clear.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cache_info.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/calibrate.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cancel.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cancelled.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/capacitor.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/capitalize.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/capture.html</loc></url>
@@ -709,6 +711,7 @@
   <url><loc>https://qu.kallelay.com/fn/hamming74_decode.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hamming74_encode.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hampel.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/handler_stats.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hankel.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hann.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/has_edge.html</loc></url>

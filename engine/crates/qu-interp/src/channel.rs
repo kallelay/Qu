@@ -20,6 +20,10 @@ use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex as StdMutex};
 use std::time::{Duration, Instant};
 
+/// How long a blocked send or receive sleeps before it looks again at
+/// whether its worker was cancelled.
+const SLICE: Duration = Duration::from_millis(20);
+
 use crate::{e, style_entry, EvalError, Value, R};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -99,14 +103,18 @@ impl Channel {
                 self.room.notify_one();
                 return Some(v);
             }
+            // A worker being cancelled stops waiting (the caller reports it).
+            if crate::cancel::pending() {
+                return None;
+            }
             match deadline {
-                None => g = self.arrived.wait(g).unwrap(),
+                None => g = self.arrived.wait_timeout(g, SLICE).unwrap().0,
                 Some(d) => {
                     let now = Instant::now();
                     if now >= d {
                         return None;
                     }
-                    g = self.arrived.wait_timeout(g, d - now).unwrap().0;
+                    g = self.arrived.wait_timeout(g, (d - now).min(SLICE)).unwrap().0;
                 }
             }
         }
@@ -133,19 +141,22 @@ impl Channel {
                              receive faster, raise cap=, or pick on_full=\"drop_oldest\" to keep the newest"
                         ));
                     }
-                    OnFull::Block => match deadline {
-                        None => g = self.room.wait(g).unwrap(),
-                        Some(d) => {
-                            let now = Instant::now();
-                            if now >= d {
-                                return e(format!(
-                                    "channel_send: the channel stayed full ({cap} queued) for the whole \
-                                     timeout -- nobody is receiving; the message was NOT sent"
-                                ));
+                    OnFull::Block => {
+                        crate::cancel::check()?;
+                        match deadline {
+                            None => g = self.room.wait_timeout(g, SLICE).unwrap().0,
+                            Some(d) => {
+                                let now = Instant::now();
+                                if now >= d {
+                                    return e(format!(
+                                        "channel_send: the channel stayed full ({cap} queued) for the whole \
+                                         timeout -- nobody is receiving; the message was NOT sent"
+                                    ));
+                                }
+                                g = self.room.wait_timeout(g, (d - now).min(SLICE)).unwrap().0;
                             }
-                            g = self.room.wait_timeout(g, d - now).unwrap().0;
                         }
-                    },
+                    }
                 }
             }
         }

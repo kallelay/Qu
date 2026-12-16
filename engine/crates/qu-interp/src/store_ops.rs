@@ -603,6 +603,9 @@ impl Interp {
                 Arc::new(StdMutex::new(TimerState {
                     handler: None,
                     left: None,
+                    fired: 0,
+                    skipped: 0,
+                    inflight: None,
                     rearmed: false,
                     precise: false,
                     interval_s: 0.0,
@@ -690,6 +693,7 @@ impl Interp {
         let end = std::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
         loop {
             let left = end.saturating_duration_since(std::time::Instant::now());
+            cancel::check()?;
             let stopped = self.interrupt.as_ref().is_some_and(|i| i.load(AtomicOrdering::Relaxed));
             if left.is_zero() || stopped {
                 return Ok(Value::Nothing);

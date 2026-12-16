@@ -1013,3 +1013,24 @@ pub(crate) fn serial_mock(it: &mut Interp, args: &[Value], style: &[(String, Val
     collections::callable_arg(it, args, 0, "serial_mock", "called")?;
     serial_ops::mock(args[0].clone(), style)
 }
+
+/// Run `f` with a TCP connection in non-blocking mode, so that a read the
+/// handler machinery makes cannot wait for bytes that are not there. Other
+/// sources are unchanged.
+pub(crate) fn nonblocking<T>(h: &Value, f: impl FnOnce() -> R<T>) -> R<T> {
+    let Value::TcpConn(c) = h else { return f() };
+    {
+        let st = c.lock().unwrap();
+        if !st.closed {
+            st.stream
+                .set_nonblocking(true)
+                .map_err(|err| EvalError { msg: format!("on frame: {}: {err}", st.peer) })?;
+        }
+    }
+    let r = f();
+    let st = c.lock().unwrap();
+    if !st.closed {
+        let _ = st.stream.set_nonblocking(false);
+    }
+    r
+}

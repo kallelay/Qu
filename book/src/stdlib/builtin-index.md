@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1501 builtins, 1424 described.** The rest are
+**1504 builtins, 1427 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -173,6 +173,8 @@ program, and a misspelled call suggests the nearest match.
 | [`cache_clear`](../fn/cache_clear.html) | Empties a memoized function's cache | [Collections & strings](collections-strings.md) |
 | [`cache_info`](../fn/cache_info.html) | Reports a memoized function's cache statistics | [Collections & strings](collections-strings.md) |
 | [`calibrate`](../fn/calibrate.html) | Added in v0.2.4. Turns a raw `Signal` into a physically calibrated one, scaling the samples and stamping the resulting unit | [Signal processing](signal-processing.md) |
+| [`cancel`](../fn/cancel.html) | Asks a worker from `spawn(...)` to stop, or removes a handler (`on ... as h`, `every ... as h`) for good and asks a running `worker=true` firing to stop | [Concurrency](concurrency.md) |
+| [`cancelled`](../fn/cancelled.html) | True once `cancel(h)` was called on `h` | [Concurrency](concurrency.md) |
 | [`capacitor`](../fn/capacitor.html) | `1/(jwC)` | [Signal processing](signal-processing.md) |
 | [`capitalize`](../fn/capitalize.html) | Uppercases the first character, leaves the rest untouched | [Collections & strings](collections-strings.md) |
 | [`capture`](../fn/capture.html) | Runs the named drawing function `"fn"` (string, a function you defined) into a scratch panel, passing along any further positional `args...`, and keeps what it drew as a value (a "layer") | [Plotting](plotting.md) |
@@ -540,6 +542,7 @@ program, and a misspelled call suggests the nearest match.
 | [`hamming74_decode`](../fn/hamming74_decode.html) | Computes each block's syndrome, flips the bit it names, and recovers the data | [Signal processing](signal-processing.md) |
 | [`hamming74_encode`](../fn/hamming74_encode.html) | Hamming(7,4) systematic encoder, 7 bits out per 4 in, laid out `[p1, p2, d1, p4, d2, d3, d4]` with the parity bits at the power-of-two positions — the layout that makes a nonzero syndrome.. | [Signal processing](signal-processing.md) |
 | [`hampel`](../fn/hampel.html) | Outlier removal: replaces a sample by the local median only when it is more than `n_sigma` robust deviations (`1.4826 × MAD`) from it | [Noise](noise.md) |
+| [`handler_stats`](../fn/handler_stats.html) | A record `{handler, fired, skipped, running, removed}` for a handler handle | [Concurrency](concurrency.md) |
 | [`hankel`](../fn/hankel.html) | Hankel matrix (constant anti-diagonals) with first column `c`; with `r` (the last row, whose first element is ignored in favour of `c`'s last) it is `length(c)×length(r)`, without it.. | [Core maths](core-math.md) |
 | [`hann`](../fn/hann.html) | Returns a length-`n` real vector | [Signal processing](signal-processing.md) |
 | [`has_edge`](../fn/has_edge.html) | `has_edge(g, a, b)` returns a `bool`; `neighbors(g, name)` returns a `List` of `Str` node ids | [Collections & strings](collections-strings.md) |

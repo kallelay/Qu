@@ -141,7 +141,7 @@
 <nav class="onthispage"><a href="#s0">A</a><a href="#s19">B</a><a href="#s39">C</a><a href="#s59">D</a><a href="#s79">E</a><a href="#s99">F</a><a href="#s119">G</a><a href="#s140">H</a><a href="#s161">I</a><a href="#s182">J</a><a href="#s203">K</a><a href="#s224">L</a><a href="#s245">M</a><a href="#s266">N</a><a href="#s287">O</a><a href="#s308">P</a><a href="#s329">Q</a><a href="#s350">R</a><a href="#s371">S</a><a href="#s392">T</a><a href="#s413">U</a><a href="#s434">V</a><a href="#s455">W</a><a href="#s476">X</a><a href="#s497">Y</a><a href="#s518">Z</a><a href="#s539">Native modules</a><a href="#s573">Not yet described</a></nav>
 <p>Every function the engine will answer to, with a line saying what it does and where it is documented properly.</p>
 <p>The names come from the interpreter's own dispatch table, so this page cannot claim a function the engine lacks or omit one it has. The descriptions come from the chapters, joined on the name -- so a description is written in exactly one place, the chapter that teaches the subject, and this page is a view onto it rather than a second copy that can drift.</p>
-<p><strong>1501 builtins, 1424 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
+<p><strong>1504 builtins, 1427 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
 <p><code>apropos("filter")</code> searches these names from inside a running program, and a misspelled call suggests the nearest match.</p>
 <h2 id="s0">A</h2>
 <div class="tablewrap"><table>
@@ -296,6 +296,8 @@
 <tr><td><a href="../fn/cache_clear.html"><code>cache_clear</code></a></td><td>Empties a memoized function's cache</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/cache_info.html"><code>cache_info</code></a></td><td>Reports a memoized function's cache statistics</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/calibrate.html"><code>calibrate</code></a></td><td>Added in v0.2.4. Turns a raw <code>Signal</code> into a physically calibrated one, scaling the samples and stamping the resulting unit</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
+<tr><td><a href="../fn/cancel.html"><code>cancel</code></a></td><td>Asks a worker from <code>spawn(...)</code> to stop, or removes a handler (<code>on ... as h</code>, <code>every ... as h</code>) for good and asks a running <code>worker=true</code> firing to stop</td><td><a href="concurrency.html">Concurrency</a></td></tr>
+<tr><td><a href="../fn/cancelled.html"><code>cancelled</code></a></td><td>True once <code>cancel(h)</code> was called on <code>h</code></td><td><a href="concurrency.html">Concurrency</a></td></tr>
 <tr><td><a href="../fn/capacitor.html"><code>capacitor</code></a></td><td><code>1/(jwC)</code></td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/capitalize.html"><code>capitalize</code></a></td><td>Uppercases the first character, leaves the rest untouched</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/capture.html"><code>capture</code></a></td><td>Runs the named drawing function <code>"fn"</code> (string, a function you defined) into a scratch panel, passing along any further positional <code>args...</code>, and keeps what it drew as a value (a "layer")</td><td><a href="plotting.html">Plotting</a></td></tr>
@@ -658,6 +660,7 @@
 <tr><td><a href="../fn/hamming74_decode.html"><code>hamming74_decode</code></a></td><td>Computes each block's syndrome, flips the bit it names, and recovers the data</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/hamming74_encode.html"><code>hamming74_encode</code></a></td><td>Hamming(7,4) systematic encoder, 7 bits out per 4 in, laid out <code>[p1, p2, d1, p4, d2, d3, d4]</code> with the parity bits at the power-of-two positions — the layout that makes a nonzero syndrome..</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/hampel.html"><code>hampel</code></a></td><td>Outlier removal: replaces a sample by the local median only when it is more than <code>n_sigma</code> robust deviations (<code>1.4826 × MAD</code>) from it</td><td><a href="noise.html">Noise</a></td></tr>
+<tr><td><a href="../fn/handler_stats.html"><code>handler_stats</code></a></td><td>A record <code>{handler, fired, skipped, running, removed}</code> for a handler handle</td><td><a href="concurrency.html">Concurrency</a></td></tr>
 <tr><td><a href="../fn/hankel.html"><code>hankel</code></a></td><td>Hankel matrix (constant anti-diagonals) with first column <code>c</code>; with <code>r</code> (the last row, whose first element is ignored in favour of <code>c</code>'s last) it is <code>length(c)×length(r)</code>, without it..</td><td><a href="core-math.html">Core maths</a></td></tr>
 <tr><td><a href="../fn/hann.html"><code>hann</code></a></td><td>Returns a length-<code>n</code> real vector</td><td><a href="signal-processing.html">Signal processing</a></td></tr>
 <tr><td><a href="../fn/has_edge.html"><code>has_edge</code></a></td><td><code>has_edge(g, a, b)</code> returns a <code>bool</code>; <code>neighbors(g, name)</code> returns a <code>List</code> of <code>Str</code> node ids</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
@@ -1937,7 +1940,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.42 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.43 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

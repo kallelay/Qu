@@ -313,6 +313,7 @@ fn stmt_label(s: &Stmt) -> Option<String> {
         Stmt::OnElapsed { .. } => "on elapsed".to_string(),
         Stmt::Watch { .. } => "watch".to_string(),
         Stmt::On { .. } => "on".to_string(),
+        Stmt::WaitUntil { .. } => "wait until".to_string(),
         Stmt::Pool { .. } => "pool".to_string(),
         Stmt::Function { name, .. } => format!("function {name}"),
         Stmt::DefFn { name, .. } => format!("function {name}"),

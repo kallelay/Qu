@@ -703,6 +703,9 @@ constructor returns a live handle, and `handle.method(...)` sugar makes
 | `wait_any` | `wait_any(sources, [timeout=])` | Waits until one of `sources` (a list of channels and byte sources: serial ports, TCP connections, streams, files, processes; a single source also works) has something, or `timeout=` seconds pass. Returns a record `{index, ready, timed_out, value}`. A channel is ready when a message is queued, and `wait_any` takes it: `value` is the message. A byte source is ready when `available(src) > 0`; nothing is read, `value` is `none`, and you read it yourself. When several are ready the lowest index wins. On a timeout the record is `{index = none, ready = false, timed_out = true, value = none}`, so a timeout cannot be mistaken for data; test `r.timed_out`, not `r.value`, because a message may itself be `none`. Without `timeout=` it waits for ever. A source that has reached its end (a drained stream, a closed connection) never becomes ready. An empty list, an element that is not a channel or byte source, a closed port, or an unknown keyword is an error. It polls every millisecond (virtual ports only were tested). *Added in v0.4.37.* |
 | `read_frame` | `read_frame(src, layout, [sync=, count=, crc=, crc_len=, crc_over="frame", max_len=, endian="little", on_bad="skip", timeout=])` | Reads the next good frame from any byte source and returns it, or `none` when none arrives in time. A frame is the `sync=` bytes (one byte `0xAA`, a list `[0xAA, 0x55]` or text; none means frames follow each other directly), an optional length prefix, the payload, and an optional check. `layout` is the payload in `unpack` syntax: `"{id: u8, volts: f32}"` gives a record, `"u8 u16"` a vector, `"2{t: u8, v: u16}"` a table. With `count="u16"` (or `"u8"`, `"u32"`) the frame carries its element count and `layout` is ONE element (`"i16"`, or a named record): the result is a vector of the samples, or a table. `crc=` is one of `"crc8"`, `"crc16-ccitt"`, `"crc16-xmodem"`, `"crc16-modbus"`, `"crc32"` (computed over everything from the sync byte up to the check; `crc_over="body"` starts after the sync), or your own function that takes the whole frame as a byte vector and returns `true` or `false`, with `crc_len=` saying how many trailing bytes are the check. Count, fields and check use `endian=`. A frame is returned only after its check passed. A failed check, an impossible length (`max_len=` elements, default the prefix type's maximum) or a stray sync byte makes the reader drop one byte and hunt on from the next, so a good frame hiding inside the damaged bytes is still found; nothing is lost that was not damaged. A frame that stops part-way stays unread for the next call to finish, unless another sync pattern lies inside the bytes held, in which case it is abandoned (counted as `truncated`). `on_bad="error"` raises an error at the first bad frame instead of skipping it. `timeout=` is the per-call wait of a serial port. Without `crc=` frames are NOT verified. Unknown keywords are rejected before any byte is read. *Added in v0.4.37.* |
 | `frame_stats` | `frame_stats(src, [reset=false])` | What `read_frame` has done on `src` so far, as a record: `frames` returned, `bad_crc` (candidates whose check failed), `bad_length` (a length over `max_len`), `truncated` (candidates cut short by the next sync), `resyncs` (times it lost sync and found a frame again) and `skipped_bytes`. All zero for a source never read with `read_frame`. `reset=true` returns the counts and starts again from zero. *Added in v0.4.37.* |
+| `cancel` | `cancel(h)` | Asks a worker from `spawn(...)` to stop, or removes a handler (`on ... as h`, `every ... as h`) for good and asks a running `worker=true` firing to stop. Cooperative: see "Event sources, worker timers and `wait until`" below. Returns true if this call asked, false if it was already finished or removed. `join(w)` of a cancelled worker gives `none`. *Added in v0.4.43.* |
+| `cancelled` | `cancelled(h)` | True once `cancel(h)` was called on `h`. *Added in v0.4.43.* |
+| `handler_stats` | `handler_stats(h)` | A record `{handler, fired, skipped, running, removed}` for a handler handle. `skipped` counts `worker=true` firings dropped because the previous one was still running. *Added in v0.4.43.* |
 | `crc_value` | `crc_value(bytes, kind)` | The check value `read_frame(..., crc=kind)` expects for `bytes` (a byte vector or text): a number. `kind` is `"crc8"` (poly 0x07), `"crc16-ccitt"` (CCITT-FALSE, init 0xFFFF), `"crc16-xmodem"`, `"crc16-modbus"` or `"crc32"` (the same as `crc32`). Use it to build frames to send, and in tests. *Added in v0.4.37.* |
 
 A port, real or virtual, takes the readers and writers of the
@@ -1238,6 +1241,102 @@ join(w)
 ```text
 OUT7
 ```
+
+## Event sources, worker timers and `wait until`
+
+*Added in v0.4.43.* No `async`/`await`: the `on` handlers of Events gain
+sources, `every` gains a worker option, and a script can wait for a condition.
+Handlers still run one at a time on the main thread, so they cannot race the
+script. Events are served **only while `run_for` or `wait until` waits**;
+nothing is read from a port anywhere else.
+
+### `on frame` and `on timeout`
+
+```qu
+ends = serial_pair()
+tx = ends[0]
+rx = ends[1]
+on frame(rx, "i16", sync=0xAA, count="u16", crc="crc16-ccitt") do f
+    print("samples: {f}")
+end on
+on timeout(rx, 0.5) do quiet
+    print("instrument silent for {quiet} s")
+end on
+run_for(10)
+```
+
+`on frame(port, layout, ...)` takes the options of `read_frame` and calls the
+handler once for each frame whose check passed. A damaged frame (bad check,
+impossible length, cut short) is counted in `frame_stats(port)` and **never**
+handed to the handler; `run_for` ends by printing, for each `on frame`, how
+many frames it delivered, how many damaged ones it counted and how many bytes it
+threw away. `on_bad="error"` makes a damaged frame a `FrameError` instead.
+`timeout=` here is how long a half-received frame may wait for its rest
+(default 1 s): then it is thrown away and counted as `truncated`, so the next
+good frame is not read through a stale half.
+
+`on timeout(port, seconds) [do q]` fires when no byte has arrived for that long
+(`q` is the measured quiet time), and again only after new data has arrived. It
+starts counting when the run starts. Arrival is noticed while a run is waiting;
+data that came in between runs counts as arriving at the next one.
+
+Both take `once`, `as h` / `name=h` and `repeat=` like every `on`, and work on
+serial ports (real and virtual), TCP connections, streams and files; the port is
+a byte source. A handler that itself blocks on a read delays the others, so work
+on the frame it was given. A run with an event source is real time (as
+`realtime=true`): sources cannot be fast-forwarded. At most 64 frames per handler
+are served before the other handlers get a turn; the rest wait in the port.
+A handler registered but never pumped is reported when the script ends.
+
+### Worker timers
+
+```qu
+every 0.1, worker=true as poll do      # one-line common case: add worker=true
+    v = scpi(slow_instrument, "MEAS?", reply="number", timeout=2)
+    channel_send(results, v)
+end
+run_for(30)
+print(handler_stats(poll))
+```
+
+Each firing runs on its own worker, so a slow body cannot delay the other
+timers. Like `spawn`, the body sees a copy of the globals as they were at the
+firing: pass results out through a channel; ports, channels and workers are
+shared. If the previous firing is still running at the next tick, the new
+firing is **skipped and counted**, never queued
+(`handler_stats(poll).skipped`, `run_for_stats().skipped_times`, and a line
+printed at the end of the run). An error in a worker body ends `run_for` with
+that error, which `try/catch` and `on error` see as for any handler. When the
+run ends, firings still running get `drain=` seconds (default 5, an option of
+`run_for`), then are cancelled and a line says so; one that will not stop in 2
+seconds more is an error. A run with a worker timer is real time.
+
+### `cancel`
+
+`cancel(w)` for `spawn`ed workers and `cancel(h)` for handler handles. It is
+cooperative: the worker stops at its next statement, or inside `wait_any`,
+`channel_recv`, `channel_send` and `pause(t)`; a native call already blocked
+(a read on a real port with a long `timeout_ms=`) finishes first. A handler body
+is never interrupted midway: it finishes and never runs again. **Guarantee:** a
+cancelled worker unwinds through every `finally` block, no `catch` stops the
+unwinding, and the cleanup in a `finally` is not cancelled a second time.
+`join` of a cancelled worker gives `none`; `cancelled(w)` says it was asked.
+Workers started by a cancelled worker are not cancelled with it.
+
+### `wait until`
+
+```qu
+wait until seen >= 10, timeout=5
+```
+
+Runs the timers, event handlers and worker reaping in real time until the
+condition holds, then goes on; at the limit it raises a `TimeoutError`
+(`e.type`). Without `timeout=` it waits for ever. A condition already true
+does not wait. (`wait until cond ... end until` with a body is still the old
+polling loop; a body needs `do` or an `end until`.)
+
+Tested on virtual ports (`serial_pair`) and a local TCP socket only; not on a
+real serial line.
 
 ## More functions
 

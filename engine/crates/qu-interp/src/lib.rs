@@ -32,6 +32,10 @@ mod channel;
 mod const_ops;
 mod acq_ops;
 mod scpi_ops;
+mod cancel;
+mod async3;
+#[cfg(test)]
+mod async3_tests;
 pub use text::Text;
 
 /// SFNT parsing for the PDF backend's font embedding (`pdf_font::parse`).
@@ -1543,6 +1547,12 @@ pub struct TimerState {
     left: Option<u64>,
     /// `rearm` was called and no `run_for` has finished since.
     rearmed: bool,
+    /// Times the handler ran (v0.4.43, `handler_stats`).
+    fired: u64,
+    /// Worker firings skipped because the previous one was still running.
+    skipped: u64,
+    /// The firing of a worker timer that is running now (for `cancel`).
+    inflight: Option<Arc<cancel::CancelToken>>,
 }
 
 impl TimerState {
@@ -1553,6 +1563,7 @@ impl TimerState {
 
     /// Take one firing from a counted handler.
     fn count_firing(&mut self) {
+        self.fired += 1;
         if let Some(n) = &mut self.left {
             *n = n.saturating_sub(1);
         }
@@ -1570,6 +1581,9 @@ impl TimerState {
             handler: Some(label.to_string()),
             left,
             rearmed: false,
+            fired: 0,
+            skipped: 0,
+            inflight: None,
         }))
     }
 }
@@ -1610,22 +1624,52 @@ fn timer_elapsed_secs(st: &TimerState) -> f64 {
 #[derive(Clone)]
 struct WorkerHandle {
     state: Arc<(StdMutex<Option<R<Value>>>, Condvar)>,
+    /// `cancel(w)` (v0.4.43); `None` for the workers that cannot be cancelled.
+    cancel: Option<Arc<cancel::CancelToken>>,
 }
 
 impl WorkerHandle {
     /// Runs `work` on `rayon`'s global pool, returning a handle immediately.
     fn spawn(work: impl FnOnce() -> R<Value> + Send + 'static) -> WorkerHandle {
+        Self::spawn_inner(None, work)
+    }
+
+    /// As `spawn`, for a worker `cancel` can stop. A worker that ends
+    /// because it was cancelled has the result `none`; `cancelled(w)` says
+    /// it was asked to stop.
+    fn spawn_cancellable(
+        token: Arc<cancel::CancelToken>,
+        work: impl FnOnce() -> R<Value> + Send + 'static,
+    ) -> WorkerHandle {
+        Self::spawn_inner(Some(token), work)
+    }
+
+    fn spawn_inner(
+        token: Option<Arc<cancel::CancelToken>>,
+        work: impl FnOnce() -> R<Value> + Send + 'static,
+    ) -> WorkerHandle {
         let state: Arc<(StdMutex<Option<R<Value>>>, Condvar)> =
             Arc::new((StdMutex::new(None), Condvar::new()));
         let state_for_worker = state.clone();
+        let token_for_worker = token.clone();
         rayon::spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
                 .unwrap_or_else(|_| e("worker thread panicked"));
+            // A worker that unwound because it was cancelled did what it was
+            // asked: its result is `none`, not an error.
+            let result = match (result, &token_for_worker) {
+                (Err(err), Some(t)) if t.is_requested() && err.msg.ends_with("interrupted") => Ok(Value::Nothing),
+                (r, _) => r,
+            };
             let (lock, cvar) = &*state_for_worker;
             *lock.lock().unwrap() = Some(result);
             cvar.notify_all();
         });
-        WorkerHandle { state }
+        WorkerHandle { state, cancel: token }
+    }
+
+    fn cancel_token(&self) -> Option<Arc<cancel::CancelToken>> {
+        self.cancel.clone()
     }
 
     /// Blocks until the result is ready, then consumes it.
@@ -4218,6 +4262,15 @@ pub struct Interp {
     /// almost every script, which is the only thing statement execution
     /// tests.
     on_handlers: Vec<on_events::OnHandler>,
+    /// `on frame` / `on timeout` handlers (v0.4.43): read only while
+    /// `run_for` or `wait until` waits, so they are kept apart from the
+    /// handlers that are checked after every statement.
+    sources: Vec<async3::SourceHandler>,
+    sources_pumped: u64,
+    source_depth: u32,
+    pump_cycle: u64,
+    /// Set in a worker that `cancel` can stop.
+    cancel_token: Option<Arc<cancel::CancelToken>>,
     /// Every registered handler's header and switch, in registration order
     /// (kept after a handler is used up): what `checkpoint` stores.
     handler_log: Vec<(String, Arc<StdMutex<TimerState>>)>,
@@ -4805,6 +4858,8 @@ struct TimerDef {
     control: Option<Arc<StdMutex<TimerState>>>,
     /// The header it was registered with, for messages (`every 0.5 s`).
     what: String,
+    /// `every ..., worker=true`: each firing runs on its own worker.
+    worker: bool,
 }
 
 impl TimerDef {
@@ -4930,7 +4985,10 @@ fn classify_error_kind(msg: &str) -> &'static str {
     let m = msg.to_ascii_lowercase();
     // First the ones a script is likely to branch on, by their own opening
     // words: the rest of such a message quotes data.
-    if m.contains("scpi: timeout:") || m.starts_with("channel_send: the channel stayed full") {
+    if m.contains("scpi: timeout:")
+        || m.starts_with("channel_send: the channel stayed full")
+        || m.starts_with("wait until: timed out")
+    {
         "TimeoutError"
     } else if m.contains("scpi: bad reply:") {
         "ReplyError"
@@ -6826,6 +6884,11 @@ impl Interp {
             typed_any: false,
             frozen_types: None,
             on_handlers: Vec::new(),
+            sources: Vec::new(),
+            sources_pumped: 0,
+            source_depth: 0,
+            pump_cycle: 0,
+            cancel_token: None,
             handler_log: Vec::new(),
             save_bare: Vec::new(),
             save_by_name: false,
@@ -8634,7 +8697,13 @@ impl Interp {
                     // `finally` should quietly change.
                     // `exit()` travels as an error so that it unwinds; it is
                     // not one, and no `catch` may keep the script running.
-                    if !has_catch || self.exit_code.is_some() {
+                    //
+                    // Neither does a worker being cancelled (v0.4.43): it
+                    // unwinds through every `finally` and nothing else.
+                    if !has_catch
+                        || self.exit_code.is_some()
+                        || (self.cancel_token.is_some() && err.msg.ends_with("interrupted"))
+                    {
                         return Err(err);
                     }
                     let record = self.exception_record(&err.msg);
@@ -9330,6 +9399,19 @@ impl Interp {
                 // right rather than being cut short by the very jump it
                 // is cleaning up after.
                 let (held_ret, held_signal) = (self.ret.take(), self.loop_signal.take());
+                // A cancel that arrived while the body ended anyway still
+                // unwinds (after the cleanup), or the worker would go on.
+                let outcome = match (&self.cancel_token, outcome) {
+                    (Some(t), Ok(())) if t.flag.load(AtomicOrdering::SeqCst) => e("interrupted"),
+                    (_, o) => o,
+                };
+                // A cancelled worker's cleanup must not be cancelled again:
+                // the first `finally` the unwinding reaches clears the flag.
+                if let (Some(t), Err(err)) = (&self.cancel_token, &outcome) {
+                    if err.msg.ends_with("interrupted") {
+                        t.flag.store(false, AtomicOrdering::SeqCst);
+                    }
+                }
                 let cleanup = self.exec_block(finally);
                 self.ret = held_ret;
                 self.loop_signal = held_signal;
@@ -9386,15 +9468,35 @@ impl Interp {
             // callback; it does not run here. `run_for(duration)` is what
             // actually fires registered timers (see its doc comment for why
             // firing is simulated/virtual time, not a real wall-clock sleep).
-            Stmt::Timer { kind, interval, body } => {
+            Stmt::Timer { kind, interval, body, worker, name } => {
                 let secs = self.eval(interval)?.as_num().map_err(|msg| EvalError { msg })?;
                 if secs <= 0.0 {
                     return e(format!("`{kind} {secs}` needs a positive number of seconds"));
                 }
                 let once = kind == "after" || kind == "at";
-                self.timers.push(TimerDef { interval_s: secs, once, body: body.clone(), handle: None, control: None, what: format!("{kind} {} s", fmt_num(secs)) });
+                let worker = match worker {
+                    None => false,
+                    Some(x) => match self.eval(x)? {
+                        Value::Bool(b) => b,
+                        other => {
+                            return e(format!("`{kind}`: worker= is true or false, found {}", other.type_name()))
+                        }
+                    },
+                };
+                let what = format!("{kind} {} s", fmt_num(secs));
+                let control = match name {
+                    None => None,
+                    Some(h) => {
+                        let c = TimerState::handler(&what, None);
+                        self.bind_handler(h, &c)?;
+                        self.handler_log.push((what.clone(), c.clone()));
+                        Some(c)
+                    }
+                };
+                self.timers.push(TimerDef { interval_s: secs, once, body: body.clone(), handle: None, control, what, worker });
                 Ok(())
             }
+            Stmt::WaitUntil { cond, timeout } => self.exec_wait_until(cond, timeout.as_ref()),
             // `on elapsed(t) do ... end` / `on elapsedOnce(t) do ... end`
             // (2026-08-24) — same registration as `every`/`after`/`at`
             // above (both are fired by `run_for`'s simulated timeline;
@@ -9428,7 +9530,7 @@ impl Interp {
                     self.bind_handler(h, &control)?;
                 }
                 self.handler_log.push((what.clone(), control.clone()));
-                self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), control: Some(control), what });
+                self.timers.push(TimerDef { interval_s, once: *once, body: body.clone(), handle: Some(handle), control: Some(control), what, worker: false });
                 Ok(())
             }
             // `watch file(path)`/`watch url(url, [interval_seconds=])`/
@@ -23914,7 +24016,16 @@ self.eval_grad(loss, wrt)
                 // what it printed this round should be visible while it
                 // waits, even when stdout is a file or a pipe.
                 self.drain_out(true);
-                std::thread::sleep(std::time::Duration::from_secs_f64(ms / 1000.0));
+                // In slices, so a cancelled worker stops sleeping (v0.4.43).
+                let end = std::time::Instant::now() + std::time::Duration::from_secs_f64((ms / 1000.0).min(1e9));
+                loop {
+                    cancel::check()?;
+                    let left = end.saturating_duration_since(std::time::Instant::now());
+                    if left.is_zero() {
+                        break;
+                    }
+                    std::thread::sleep(left.min(std::time::Duration::from_millis(20)));
+                }
                 Ok(Value::Nothing)
             }
             // `timer([interval])` / `preciseTimer([interval])` — a real,
@@ -23940,6 +24051,9 @@ self.eval_grad(loss, wrt)
                     handler: None,
                     left: None,
                     rearmed: false,
+                    fired: 0,
+                    skipped: 0,
+                    inflight: None,
                     precise: f == "preciseTimer",
                     interval_s,
                     running: false,
@@ -24596,7 +24710,7 @@ self.eval_grad(loss, wrt)
                         }
                     },
                 };
-                if pace.is_none() {
+                if pace.is_none() && self.needs_real_time().is_none() {
                     let lone = [("tolerance", style_entry(&style, "tolerance").is_some()), ("overrun", overrun.is_some())];
                     if let Some((option, _)) = lone.iter().find(|(_, given)| *given) {
                         return e(format!("run_for: {option}= only applies to a paced run; add realtime=true to run against the wall clock"));
@@ -24604,145 +24718,35 @@ self.eval_grad(loss, wrt)
                 }
                 let report = realtime || overrun.is_some();
                 let overrun = overrun.unwrap_or_else(|| "run".to_string());
-                if self.timers.is_empty() {
-                    return e("run_for(...) needs at least one `every`/`after`/`at ... end` registered first");
+                if self.timers.is_empty() && !self.sources_active() {
+                    return e("run_for(...) needs at least one `every`/`after`/`at ... end` timer, or an `on frame` / `on timeout` handler, registered first");
                 }
-                let wall_start = std::time::Instant::now();
-                let mut pacer = pace.map(|p| pace::Pacer::new(p, tolerance));
-                let timers = self.timers.clone();
-                self.timers_covered = timers.len();
-                let mut skipped = vec![0usize; timers.len()];
-                let mut skipped_times: Vec<f64> = Vec::new();
-                // Each tick is `k * interval`, not the previous tick plus the
-                // interval: adding 0.05 twenty times lands just above 1.0 and
-                // dropped the last firing of `run_for(1)` (19 instead of 20),
-                // and 5 s at 0.001 gave 4999 steps. A multiplication is off by
-                // at most one rounding, and the end of the run allows for that.
-                let mut tick: Vec<u64> = vec![1; timers.len()];
-                let mut next_fire: Vec<f64> = timers.iter().map(|t| t.interval_s).collect();
-                let mut done: Vec<bool> = vec![false; timers.len()];
-                let mut fired = 0i64;
-                let limit = duration + duration.abs() * 1e-12 + 1e-12;
-                loop {
-                    let next = next_fire
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, _)| !done[*i])
-                        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap());
-                    let Some((idx, &t)) = next else { break };
-                    if t > limit {
-                        break;
-                    }
-                    // `on elapsed(t)`/`on elapsedOnce(t)` carry a live
-                    // handle: re-check `running`/`removed` on *every*
-                    // scheduled tick, not just at registration, so
-                    // `pause`/`stop`/`remove` — even called from inside
-                    // another timer's own body, mid-loop — genuinely
-                    // suppresses firing. `removed` is permanent (done);
-                    // `!running` (paused/stopped) just skips this one tick
-                    // without derailing the schedule, so a timer resumed
-                    // later with `start` picks back up on its next tick.
-                    let mut skip = match &timers[idx].handle {
-                        Some(h) => {
-                            let st = h.lock().unwrap();
-                            if st.removed {
-                                done[idx] = true;
-                                true
-                            } else {
-                                !st.running
-                            }
-                        }
-                        None => false,
-                    };
-                    // The handler's own switch and count. A used-up one stays
-                    // scheduled: something may `rearm` it during this run.
-                    let mut one_shot = timers[idx].once;
-                    if let Some(c) = &timers[idx].control {
-                        let st = c.lock().unwrap();
-                        if st.removed {
-                            done[idx] = true;
-                        }
-                        skip |= st.removed || !st.running || st.used_up();
-                        one_shot |= st.left == Some(1);
-                    }
-                    // `overrun="skip"`: a repeating firing whose successor
-                    // is already due is dropped, so a slow body falls back
-                    // onto the grid instead of running further behind. A
-                    // one-shot has no successor and always runs.
-                    let dropped = !skip
-                        && overrun == "skip"
-                        && !one_shot
-                        && pacer.as_ref().is_some_and(|p| p.is_due((tick[idx] + 1) as f64 * timers[idx].interval_s));
-                    if dropped {
-                        skipped[idx] += 1;
-                        skipped_times.push(t);
-                    }
-                    if !skip && !dropped {
-                        if let Some(p) = pacer.as_mut() {
-                            let late = p.step(t.min(duration));
-                            if overrun == "error" && late > tolerance {
-                                self.last_run_stats = Some(p.stats().with_skips(&overrun, skipped, skipped_times));
-                                return e(format!(
-                                    "run_for: `{}` missed its deadline at t = {} s by {:.3} ms (tolerance {:.3} ms) and overrun=\"error\"",
-                                    timers[idx].label(),
-                                    fmt_num(t),
-                                    late * 1e3,
-                                    tolerance * 1e3
-                                ));
-                            }
-                        }
-                        if let Some(c) = &timers[idx].control {
-                            c.lock().unwrap().count_firing();
-                        }
-                        self.exec_block(&timers[idx].body)?;
-                        fired += 1;
-                        if timers[idx].once {
-                            done[idx] = true;
-                        }
-                    }
-                    // A paused `elapsedOnce` at its scheduled tick neither
-                    // fires nor counts as done — it just waits: reschedule
-                    // and retry next tick, so it still fires exactly once
-                    // whenever it's next running, rather than silently
-                    // expiring unfired.
-                    if !done[idx] {
-                        tick[idx] += 1;
-                        next_fire[idx] = tick[idx] as f64 * timers[idx].interval_s;
-                    }
-                }
-                for c in timers.iter().filter_map(|t| t.control.as_ref()) {
-                    c.lock().unwrap().rearmed = false;
-                }
-                let _ = writeln!(
-                    self.out,
-                    "· run_for({duration}s): {fired} timer firing(s) across {} registered timer(s)",
-                    timers.len()
-                );
-                let stats = match pacer {
-                    Some(p) => p.finish(duration),
-                    None => pace::RunStats::unpaced(fired as usize, wall_start.elapsed()),
-                }
-                .with_skips(&overrun, skipped, skipped_times);
-                if report {
-                    let _ = writeln!(
-                        self.out,
-                        "· real time (soft): start lateness mean {:.3} ms, max {:.3} ms; {} of {} firing(s) late by more than {:.3} ms; {} skipped (overrun=\"{}\")",
-                        stats.mean_lateness_ms,
-                        stats.max_lateness_ms,
-                        stats.overruns,
-                        stats.steps,
-                        tolerance * 1e3,
-                        stats.skipped_times.len(),
-                        stats.overrun_policy
-                    );
-                    for (t, n) in timers.iter().zip(&stats.skipped_per_timer) {
-                        if *n > 0 {
-                            let _ = writeln!(self.out, "·   skipped {n} firing(s) of `{}`", t.label());
-                        }
-                    }
-                }
-                self.last_run_stats = Some(stats);
-                Ok(Value::Num(fired as f64))
+                let drain = match style_entry(&style, "drain") {
+                    None => 5.0,
+                    Some((_, v)) => match v.as_num() {
+                        Ok(d) if d >= 0.0 && d.is_finite() => d,
+                        _ => return e("run_for: drain must be a number of seconds >= 0 (how long a worker timer's last firing may run on after the end before it is cancelled)"),
+                    },
+                };
+                // Event sources and worker timers are real: they cannot be
+                // fast-forwarded, so the run follows the wall clock.
+                let forced_real_time = pace.is_none() && self.needs_real_time().is_some();
+                let pace = match (pace, self.needs_real_time()) {
+                    (None, Some(_)) => Some(1.0),
+                    (p, _) => p,
+                };
+                let outcome = self.run_core(async3::RunSpec {
+                    label: "run_for",
+                    duration,
+                    pace,
+                    tolerance,
+                    overrun: Some(overrun.clone()),
+                    report,
+                    forced_real_time,
+                    drain,
+                    until: None,
+                })?;
+                Ok(Value::Num(outcome.fired as f64))
             }
             // `run_for_stats()`: how the most recent `run_for` went against
             // the wall clock. A getter rather than a different return value
@@ -24856,7 +24860,10 @@ self.eval_grad(loss, wrt)
                 let worker_seed = self.rng.next_u64();
                 let typed_any = self.typed_any;
                 let types_snapshot = self.visible_types();
-                let handle = WorkerHandle::spawn(move || {
+                let token = cancel::CancelToken::new();
+                let worker_token = token.clone();
+                let handle = WorkerHandle::spawn_cancellable(token, move || {
+                    let _scope = cancel::enter(worker_token.clone());
                     let mut worker = Interp::new();
                     worker.env = env_snapshot;
                     worker.typed_any = typed_any;
@@ -24864,6 +24871,8 @@ self.eval_grad(loss, wrt)
                     worker.methods = methods_snapshot;
                     worker.lambdas = lambdas_snapshot;
                     worker.rng = Rng::new(worker_seed);
+                    worker.interrupt = Some(worker_token.flag.clone());
+                    worker.cancel_token = Some(worker_token.clone());
                     worker.apply(&name, call_args, Vec::new())
                 });
                 let id = self.next_worker_id;
@@ -25167,7 +25176,11 @@ self.eval_grad(loss, wrt)
                     ));
                 }
                 let wait = channel::timeout_arg("channel_recv", &style)?;
-                Ok(ch.recv(wait).unwrap_or(Value::Nothing))
+                let got = ch.recv(wait);
+                if got.is_none() {
+                    cancel::check()?;
+                }
+                Ok(got.unwrap_or(Value::Nothing))
             }
             // `channel_try_recv(ch)` — non-blocking: `none` if nothing is
             // queued right now, instead of waiting.
@@ -45019,6 +45032,8 @@ self.eval_grad(loss, wrt)
 
             // Serial ports (`serial_ops.rs`); reading and writing them is
             // `stream_ops.rs`.
+            // v0.4.43, `async3.rs`: cooperative cancellation and handler counts.
+            "cancel" | "cancelled" | "handler_stats" => self.async3_builtin(f, arg_all(&args), &style),
             "serial_open" | "serial_ports" | "serial_pair" | "serial_flush" => serial_ops::call(f, arg_all(&args), &style),
 
             // `fifo(capacity)` (§ data structures pass, 2026-09-01,
@@ -49481,7 +49496,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "binopdf", "binornd", "binostat", "bitand", "bitcmp", "bitor", "bitshift", "bitxor", "blackman",
     "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
     "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
-    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "capacitor",
+    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "cancel", "cancelled", "capacitor",
     "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
     "channel_dropped", "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
@@ -49526,7 +49541,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "goertzel", "goertzel_freq", "gpu_matmul", "gpu_probe_info", "grad", "gradient",
     "gradient_boosting_model", "graph", "grayscale", "grep", "grid", "grid_search", "gridworld_env",
     "group_by_agg", "group_delay", "groupbar", "gru_cell", "gru_forward", "gru_init", "gru_layer", "gunzip", "gzip", "h5info",
-    "h5read", "hamming", "hamming74_decode", "hamming74_encode", "hampel", "hankel", "hann",
+    "h5read", "hamming", "hamming74_decode", "hamming74_encode", "hampel", "handler_stats", "hankel", "hann",
     "has_edge", "has_key", "havriliak_negami", "head", "heatmap", "help", "hessian", "hex2dec",
     "hex_decode", "hex_encode", "hexbin", "hexdump", "high_time", "hilb", "hilbert", "hist", "histeq",
     "histogram", "hit_miss", "hline", "hmm", "hourly_profile", "hsl", "hstack", "hsv", "html2md",

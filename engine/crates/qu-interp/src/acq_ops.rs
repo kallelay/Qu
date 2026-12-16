@@ -279,6 +279,10 @@ type Alive = Box<dyn Fn() -> bool + Send>;
 /// still here, and entries whose handle is gone are dropped.
 static REGISTRY: Mutex<Vec<(usize, Alive, Stats)>> = Mutex::new(Vec::new());
 
+pub(crate) fn port_key(v: &Value) -> usize {
+    handle_key("on frame", v).map_or(0, |(k, _)| k)
+}
+
 fn handle_key(who: &str, v: &Value) -> R<(usize, Alive)> {
     fn weak_of<T: Send + 'static>(a: &Arc<Mutex<T>>) -> (usize, Alive) {
         let w: Weak<Mutex<T>> = Arc::downgrade(a);
@@ -727,4 +731,60 @@ fn read_frame(it: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R<V
             }
         }
     }
+}
+
+// ------------------------------------------------- hooks for `on frame` (v0.4.43)
+
+/// Check the options of an `on frame(port, layout, ...)` header the way
+/// `read_frame` will, so a mistake is reported where the handler is
+/// registered and not on its first frame.
+pub(crate) fn validate_frame_options(it: &Interp, spec: &str, style: &[(String, Value)]) -> R<()> {
+    parse_opts(it, spec, style).map(|_| ())
+}
+
+/// The counters of `read_frame` on `h` as (frames delivered, damaged
+/// candidates thrown away: bad check + bad length + truncated, bytes
+/// skipped). Used to see whether a source has been active, and to report.
+pub(crate) fn counters(h: &Value) -> R<(u64, u64, u64)> {
+    with_stats("on frame", h, |s| (s.frames, s.bad_crc + s.bad_length + s.truncated, s.skipped_bytes))
+}
+
+/// Bytes sit unread in `h` and no frame has formed out of them for the
+/// whole abandon time: a frame cut short (the sender stopped or the line
+/// dropped bytes). Throw them away and count one `truncated` frame, so the
+/// next frame is not read through a stale half. Returns how many bytes.
+pub(crate) fn abandon_partial(h: &Value) -> R<usize> {
+    let n = stream_ops::available_for("on frame", h)?;
+    if n == 0 {
+        return Ok(0);
+    }
+    let got = stream_ops::nonblocking(h, || {
+        let _now = matches!(h, Value::Serial(_)).then(|| crate::serial_ops::call_deadline(Instant::now()));
+        let mut s = Src::readable("on frame", h)?;
+        s.upto(n)
+    })?;
+    with_stats("on frame", h, |st| {
+        st.truncated += 1;
+        st.skipped_bytes += got.len() as u64;
+        st.lost_sync = true;
+    })?;
+    Ok(got.len())
+}
+
+/// One non-waiting `read_frame` for a handler: a frame, or `none`.
+pub(crate) fn poll_frame(
+    it: &mut Interp,
+    port: &Value,
+    spec: &str,
+    style: &[(String, Value)],
+) -> R<Value> {
+    if stream_ops::available_for("on frame", port)? == 0 {
+        return Ok(Value::Nothing);
+    }
+    let mut style: Vec<(String, Value)> = style.iter().filter(|(k, _)| k != "timeout").cloned().collect();
+    if matches!(port, Value::Serial(_)) {
+        style.push(("timeout".to_string(), Value::Num(0.0)));
+    }
+    let args = [port.clone(), Value::Str(spec.into())];
+    stream_ops::nonblocking(port, || read_frame(it, &args, &style))
 }

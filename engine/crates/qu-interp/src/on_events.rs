@@ -274,7 +274,14 @@ impl Interp {
             OnTrigger::Change(t) => format!("on change({})", diagram::expr_label(t)),
             OnTrigger::Condition(c) => format!("on {}", diagram::expr_label(c)),
             OnTrigger::Error(param) => format!("on error {param}"),
+            OnTrigger::Source(call) => format!("on {}", diagram::expr_label(call)),
         };
+        if let OnTrigger::Source(call) = trigger {
+            if reentry.is_some() || now.is_some() {
+                return e(format!("`{label}`: reentry= and now= apply to `on change(x)` and `on <condition>` only"));
+            }
+            return self.register_source(call, param, name, count, body);
+        }
         if let OnTrigger::Error(param) = trigger {
             let control = TimerState::handler(&label, None);
             if let Some(h) = name {
@@ -309,7 +316,7 @@ impl Interp {
 
         let mut initial = None;
         let kind = match trigger {
-            OnTrigger::Error(_) => unreachable!("registered above"),
+            OnTrigger::Error(_) | OnTrigger::Source(_) => unreachable!("registered above"),
             OnTrigger::Change(target) => {
                 fn root(e: &Expr) -> Option<&str> {
                     match e {
@@ -654,6 +661,13 @@ impl Interp {
     /// registered but that no `run_for` ever drove. Not for a REPL or a
     /// notebook, where `run_for` may still come.
     pub fn unrun_timer_warning(&self) -> Option<String> {
+        match (self.unrun_timers(), self.unrun_source_warning()) {
+            (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+            (a, b) => a.or(b),
+        }
+    }
+
+    fn unrun_timers(&self) -> Option<String> {
         let gone = |h: &Option<Arc<StdMutex<TimerState>>>| h.as_ref().is_some_and(|h| h.lock().unwrap().removed);
         let live = |t: &&TimerDef| !gone(&t.handle) && !gone(&t.control);
         let mut idle: Vec<String> =
