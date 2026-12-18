@@ -69,6 +69,13 @@ pub(crate) fn to_value(a: NpyArray) -> R<Value> {
             }
             real_value(&shape, d.into_iter().map(|b| b as u8 as f64).collect(), "array")
         }
+        NpyData::Text(mut d) => match shape.as_slice() {
+            [] => Ok(Value::Str(d.swap_remove(0).into())),
+            [_] => Ok(Value::List(Arc::new(d.into_iter().map(|s| Value::Str(s.into())).collect()))),
+            _ => Err(format!(
+                "string array has shape {shape:?}; only scalar and 1-d string arrays are supported"
+            )),
+        },
         NpyData::Complex(d) => {
             let z: Vec<Complex64> = d.into_iter().map(|(re, im)| Complex64::new(re, im)).collect();
             match shape.as_slice() {

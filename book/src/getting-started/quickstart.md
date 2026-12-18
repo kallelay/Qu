@@ -840,6 +840,31 @@ processes or network calls; use `--sandbox` for those.
 `other` as ONE element (nesting); `extend(list, other)` adds its elements
 (concatenation). `for row in table` walks a table's rows as records.
 
+A **list comprehension** builds a new collection from a loop in one line
+(*added in v0.4.44*):
+
+```qu
+xs = [1, -2, 3, 4]
+print([x * 2 for x in xs])          # [2, -4, 6, 8]
+print([x * x for x in xs if x > 0]) # [1, 9, 16]
+print([i^2 for i in 0 to 10 step 5])# [0, 25, 100]
+print(["a" + str(i) for i in 1 to 2])  # ("a1", "a2")
+```
+
+`for x in <collection>` inside the brackets walks exactly what a `for` loop
+walks (ranges, vectors, lists, a table's rows as records; a string is
+refused, as in a loop), and the optional `if` filter must give `true` or
+`false`. Unlike a loop, the variable does not outlive the brackets: a `x`
+you had before is still what it was afterwards, and a name you never set
+stays unset. The result follows the `[a, b, c]` literal: all numbers give a
+vector, all booleans a mask (so it can select), and `[]` when the filter
+keeps nothing. Anything else (strings, records, vectors, units) gives a
+list that holds each result as it is -- a comprehension never joins its
+results end to end the way `[v1, v2]` joins two vectors. There is one `for`
+clause; for two loops nest them, `[[f(x, y) for y in ys] for x in xs]`. The
+brackets may span lines. An error inside is reported on the line of the
+statement that holds the comprehension.
+
 ## Scientific notation and formatted numbers
 
 | You want | Write | Result |

@@ -851,6 +851,25 @@ struct OnOptions {
     now: Option<Expr>,
 }
 
+/// Whether a statement-leading `every` / `after` / `at` starts a timer block,
+/// given the token after it. Shared with the REPL's completeness check and
+/// `qu fmt`, so the three cannot disagree.
+///
+/// These words are contextual: a plain variable can carry the name. The
+/// statement is NOT a timer when an assignment operator follows
+/// (`after = [1]`), nor `[` (`after[i] = v`, `after[0] + 1`), nor `.`
+/// (`after.x = 1`; a timer duration like `.5` is lexed as one number, not
+/// as a `.`), nor when the line simply ends (a bare `after`). A timer always
+/// has a duration expression after the word.
+pub fn timer_word_opens_block(next: Option<&Tok>) -> bool {
+    !matches!(
+        next,
+        Some(Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".=" | ".*=" | "./=" | "^=" | "[" | "."))
+            | Some(Tok::Newline | Tok::Eof | Tok::Op(";"))
+            | None
+    )
+}
+
 /// Whether the statement starting `on <next> <after...>` opens a block closed
 /// by `end`. Shared with the REPL's completeness check and `qu fmt`, so the
 /// three cannot disagree. `tok_at(k)` is the token `k` places after `on`.
@@ -1032,6 +1051,15 @@ pub enum Expr {
     Coalesce {
         lhs: Box<Expr>,
         rhs: Box<Expr>,
+    },
+    /// `[expr for x in xs]` / `[expr for x in xs if cond]` (v0.4.44): a list
+    /// comprehension. `iter` is read exactly as a `for` loop reads its
+    /// range, and `var` exists only while the comprehension runs.
+    Comp {
+        expr: Box<Expr>,
+        var: String,
+        iter: Box<Expr>,
+        cond: Option<Box<Expr>>,
     },
     Call {
         callee: Box<Expr>,
@@ -1699,7 +1727,7 @@ impl Parser {
         // still assigns a plain variable named `every`.
         if let Tok::Ident(name) = self.peek().clone() {
             if matches!(name.as_str(), "every" | "after" | "at")
-                && !matches!(self.peek_at(1), Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".=" | ".*=" | "./=" | "^="))
+                && timer_word_opens_block(Some(self.peek_at(1)))
             {
                 return self.timer_stmt(&name);
             }
@@ -4326,6 +4354,28 @@ impl Parser {
         let mut row: Vec<Expr> = Vec::new();
         loop {
             row.push(self.expression()?);
+            // A comprehension may be laid out over several lines:
+            // `[expr` / `for x in xs` / `if cond]`. Only when `for` is what
+            // follows the line break; an ordinary literal is untouched.
+            if rows.is_empty() && row.len() == 1 {
+                let mut k = 0;
+                while matches!(self.peek_at(k), Tok::Newline) {
+                    k += 1;
+                }
+                if k > 0 && matches!(self.peek_at(k), Tok::Keyword("for")) {
+                    self.skip_newlines_in_parens();
+                }
+            }
+            if self.at_kw("for") {
+                if !rows.is_empty() || row.len() != 1 {
+                    return self.err(
+                        "a list comprehension is `[expr for x in xs]` with exactly one expression \
+                         before `for`; to build rows or several results, nest comprehensions or use \
+                         a loop",
+                    );
+                }
+                return self.comprehension_tail(row.pop().unwrap());
+            }
             if self.eat_op(",") {
                 continue;
             }
@@ -4338,6 +4388,35 @@ impl Parser {
         rows.push(row);
         self.expect_op("]")?;
         Ok(Expr::Matrix(rows))
+    }
+
+    /// The part of `[expr for x in xs [if cond]]` after `expr`.
+    fn comprehension_tail(&mut self, expr: Expr) -> PResult<Expr> {
+        self.bump(); // for
+        if let Tok::Suffixed(name, s) = self.peek().clone() {
+            return self.suffix_refused(&name, s, "a comprehension variable cannot carry a type suffix");
+        }
+        let var = self.expect_name()?;
+        if !self.eat_kw("in") {
+            return self.err(format!(
+                "a list comprehension reads `[expr for {var} in xs]` -- expected `in` after `{var}`"
+            ));
+        }
+        let iter = self.range_expr()?;
+        self.skip_newlines_in_parens();
+        let cond = if self.eat_kw("if") { Some(Box::new(self.expression()?)) } else { None };
+        self.skip_newlines_in_parens();
+        if self.at_kw("for") {
+            return self.err(
+                "a list comprehension has one `for` clause; for two loops, nest them: \
+                 `[[f(x, y) for y in ys] for x in xs]`",
+            );
+        }
+        if !self.at_op("]") {
+            return self.err("a list comprehension ends with `]` after the `for` clause (and optional `if` filter)");
+        }
+        self.bump();
+        Ok(Expr::Comp { expr: Box::new(expr), var, iter: Box::new(iter), cond })
     }
 
     fn record_literal(&mut self) -> PResult<Expr> {

@@ -3161,11 +3161,9 @@ pub fn input_looks_complete(src: &str) -> bool {
                 }
             }
             Tok::Ident(name) if at_stmt_start => {
-                let next_is_assign = matches!(
-                    tokens.get(i + 1).map(|t| &t.tok),
-                    Some(Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".="))
-                );
-                if matches!(name.as_str(), "every" | "after" | "at") && !next_is_assign {
+                if matches!(name.as_str(), "every" | "after" | "at")
+                    && qu_syntax::timer_word_opens_block(tokens.get(i + 1).map(|t| &t.tok))
+                {
                     block_depth += 1; // timer_stmt — closes with a bare `end`
                 } else if name == "on" && qu_syntax::on_opens_block(|k| tokens.get(i + k).map(|t| &t.tok)) {
                     block_depth += 1; // every `on ...` block closes with `end`
@@ -10709,6 +10707,7 @@ impl Interp {
                 self.transpose_value(v, *conjugate)
             }
             Expr::Matrix(rows) => self.eval_matrix_literal(rows),
+            Expr::Comp { expr, var, iter, cond } => self.eval_comprehension(expr, var, iter, cond.as_deref()),
             // `{a = 1, b = 2}` — a script-constructible `Value::Record`
             // (see its own doc comment). Field order is preserved exactly
             // as written (a `Vec`, not a `HashMap`).
@@ -10872,6 +10871,83 @@ impl Interp {
     /// Evaluate a matrix literal `[a, b; c, d]`. A single row or a single column
     /// collapses to an orientation-free vector (Â§14); anything genuinely 2-D
     /// becomes a `Mat`.
+    /// `[expr for x in xs [if cond]]` (v0.4.44).
+    ///
+    /// The iterable is read by `eval_for_iterable`, so a comprehension walks
+    /// exactly what a `for` loop walks (ranges, vectors, lists, tables as
+    /// row records, ...) and refuses what it refuses (a string: "cannot
+    /// iterate a string").
+    ///
+    /// UNLIKE a `for` loop, the variable does not outlive the expression:
+    /// whatever `x` was before (a value, or nothing at all) is put back
+    /// afterwards, even when the body raises an error.
+    ///
+    /// The result follows the `[a, b, c]` literal where that is unambiguous:
+    /// all numbers give a vector, all booleans a mask, a complex number
+    /// among numbers a complex vector, and `[]` when nothing was kept. Any
+    /// other element (a string, a record, a vector, a unit) gives a LIST
+    /// holding each result as it is -- a comprehension never concatenates
+    /// its results the way `[v1, v2]` joins two vectors.
+    fn eval_comprehension(&mut self, body: &Expr, var: &str, iter: &Expr, cond: Option<&Expr>) -> R<Value> {
+        let iterable = self.eval_for_iterable(iter)?;
+        let outer = self.loop_var_is_outer(var);
+        let saved = if outer {
+            self.env.get(var).cloned()
+        } else {
+            self.frames.last().and_then(|f| f.get(var)).cloned()
+        };
+        let mut out: Vec<Value> = Vec::new();
+        let mut step = |me: &mut Self, v: Value| -> R<()> {
+            me.put_loop_var(var, v, outer);
+            if let Some(c) = cond {
+                match me.eval(c)? {
+                    Value::Bool(true) => {}
+                    Value::Bool(false) => return Ok(()),
+                    other => {
+                        return e(format!(
+                            "the `if` filter of a list comprehension must give true or false, found {}",
+                            other.type_name()
+                        ))
+                    }
+                }
+            }
+            out.push(me.eval(body)?);
+            Ok(())
+        };
+        let walked: R<()> = (|| {
+            match iterable {
+                ForIterable::Nums(seq) => {
+                    for &x in seq.iter() {
+                        step(self, Value::Num(x))?;
+                    }
+                }
+                ForIterable::Values(items) => {
+                    for v in items.iter() {
+                        step(self, v.clone())?;
+                    }
+                }
+                ForIterable::Counted { start, step: by, count } => {
+                    for k in 0..count {
+                        step(self, Value::Num(numeric::inclusive_range_nth(start, by, k)))?;
+                    }
+                }
+            }
+            Ok(())
+        })();
+        match saved {
+            Some(v) => self.put_loop_var(var, v, outer),
+            None => {
+                if outer {
+                    self.env.remove(var);
+                } else if let Some(f) = self.frames.last_mut() {
+                    f.remove(var);
+                }
+            }
+        }
+        walked?;
+        Ok(comprehension_result(out))
+    }
+
     fn eval_matrix_literal(&mut self, rows: &[Vec<Expr>]) -> R<Value> {
         // The tag rides out on `tag` rather than in the return type, so
         // every existing return site inside stays exactly as it was --
@@ -20017,6 +20093,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "get" => collections::dict_get(arg_all(&args)),
             "set" => collections::dict_set(arg_all(&args)),
             "keys" => collections::dict_keys(arg_all(&args)),
+            "colnames" => collections::table_colnames("colnames", arg_all(&args)),
             "values" => collections::dict_values(arg_all(&args)),
             "items" => collections::dict_items(arg_all(&args)),
             "has_key" => collections::dict_has_key(arg_all(&args)),
@@ -49502,7 +49579,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
     "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
-    "coherence", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
+    "coherence", "colnames", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
     "conv2d", "conv_layer", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
@@ -65865,6 +65942,24 @@ fn demask(v: Value) -> Value {
 }
 
 /// The reverse, for an operation that only moves or picks elements of a mask.
+/// The value a list comprehension's results collapse to; see
+/// `Interp::eval_comprehension` for the rule.
+fn comprehension_result(items: Vec<Value>) -> Value {
+    if items.iter().all(|v| matches!(v, Value::Bool(_))) && !items.is_empty() {
+        let xs: Vec<f64> = items.iter().map(|v| matches!(v, Value::Bool(true)) as u8 as f64).collect();
+        return remask(Value::Vec(Arc::new(xs)));
+    }
+    if items.iter().all(|v| matches!(v, Value::Num(_) | Value::Bool(_))) {
+        return Value::Vec(Arc::new(items.iter().map(|v| v.as_num().unwrap_or(f64::NAN)).collect()));
+    }
+    if items.iter().all(|v| matches!(v, Value::Num(_) | Value::Bool(_) | Value::Complex(_))) {
+        return Value::CVec(Arc::new(
+            items.iter().map(|v| v.as_complex_flat().map(|z| z[0]).unwrap_or(Complex64 { re: f64::NAN, im: 0.0 })).collect(),
+        ));
+    }
+    Value::List(Arc::new(items))
+}
+
 fn remask(v: Value) -> Value {
     match v {
         Value::Vec(xs) if xs.iter().all(|&x| x == 0.0 || x == 1.0) => Value::Mask(xs.iter().map(|&x| x != 0.0).collect()),

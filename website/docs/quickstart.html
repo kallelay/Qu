@@ -726,6 +726,18 @@ result = <span class="f">join</span>(w)
 <p><code>qu run --watch script.qu</code> runs the script again every time you save it (a run still going is stopped first; only the script file itself is watched, not the files it imports). <code>qu run --dry-run script.qu</code> runs it but skips every call that writes or deletes files (<code>write_text</code>, <code>write_csv</code>, <code>remove_file</code>, ...) and prints <code>dry-run: skipped write_text(path)</code> on stderr for each, so a script that publishes to a share can be rehearsed first. <code>--dry-run</code> does not stop processes or network calls; use <code>--sandbox</code> for those.</p>
 <h2 id="s661">Lists</h2>
 <p><code>xs[i] = value</code> replaces one element of a list. <code>append(list, other)</code> adds <code>other</code> as ONE element (nesting); <code>extend(list, other)</code> adds its elements (concatenation). <code>for row in table</code> walks a table's rows as records.</p>
+<p>A <strong>list comprehension</strong> builds a new collection from a loop in one line (<em>added in v0.4.44</em>):</p>
+<div class="example hasout"><pre class="hl"><code>xs = [<span class="n">1</span>, -<span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]
+<span class="f">print</span>([x * <span class="n">2</span> <span class="k">for</span> x <span class="k">in</span> xs])          <span class="c"># [2, -4, 6, 8]</span>
+<span class="f">print</span>([x * x <span class="k">for</span> x <span class="k">in</span> xs <span class="k">if</span> x &gt; <span class="n">0</span>]) <span class="c"># [1, 9, 16]</span>
+<span class="f">print</span>([i^<span class="n">2</span> <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> <span class="n">10</span> <span class="k">step</span> <span class="n">5</span>])<span class="c"># [0, 25, 100]</span>
+<span class="f">print</span>([<span class="s">"a"</span> + <span class="f">str</span>(i) <span class="k">for</span> i <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> <span class="n">2</span>])  <span class="c"># ("a1", "a2")</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>[2, -4, 6, 8]
+[1, 9, 16]
+[0, 25, 100]
+("a1", "a2")</pre></div></div>
+<p><code>for x in &lt;collection&gt;</code> inside the brackets walks exactly what a <code>for</code> loop walks (ranges, vectors, lists, a table's rows as records; a string is refused, as in a loop), and the optional <code>if</code> filter must give <code>true</code> or <code>false</code>. Unlike a loop, the variable does not outlive the brackets: a <code>x</code> you had before is still what it was afterwards, and a name you never set stays unset. The result follows the <code>[a, b, c]</code> literal: all numbers give a vector, all booleans a mask (so it can select), and <code>[]</code> when the filter keeps nothing. Anything else (strings, records, vectors, units) gives a list that holds each result as it is -- a comprehension never joins its results end to end the way <code>[v1, v2]</code> joins two vectors. There is one <code>for</code> clause; for two loops nest them, <code>[[f(x, y) for y in ys] for x in xs]</code>. The brackets may span lines. An error inside is reported on the line of the statement that holds the comprehension.</p>
 <h2 id="s686">Scientific notation and formatted numbers</h2>
 <div class="tablewrap"><table>
 <tr><td>You want</td><td>Write</td><td>Result</td></tr>
@@ -747,7 +759,7 @@ result = <span class="f">join</span>(w)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.43 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.44 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

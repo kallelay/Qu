@@ -257,12 +257,7 @@ pub fn analyse(src: &str) -> Analysis {
                     stack.push(Block::Plain);
                     skip_tail = true;
                 }
-                "every" | "after" | "at"
-                    if !matches!(
-                        next,
-                        Some(Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".=" | ".*=" | "./=" | "^="))
-                    ) =>
-                {
+                "every" | "after" | "at" if qu_syntax::timer_word_opens_block(next) => {
                     stack.push(Block::Plain)
                 }
                 "on" if qu_syntax::on_opens_block(|k| toks.get(i + k).map(|t| &t.tok)) => stack.push(Block::Plain),

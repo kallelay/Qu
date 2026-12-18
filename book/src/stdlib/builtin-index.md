@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1504 builtins, 1427 described.** The rest are
+**1505 builtins, 1428 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -219,6 +219,7 @@ program, and a misspelled call suggests the nearest match.
 | [`cm`](../fn/cm.html) | Length units as functions, converting a scalar `v` (millimetres/centimetres/inches/points as named) to the figure's own coordinate space — a tenth of a millimetre, so `mm(1)` is `10`,.. | [Core maths](core-math.md) |
 | [`cmyk`](../fn/cmyk.html) | Builds a colour from the printer's subtractive space: cyan `c`, magenta `m`, yellow `y`, key/black `k`, each a number 0–1 | [Plotting](plotting.md) |
 | [`coherence`](../fn/coherence.html) | Returns a single number: the largest inner product between any two different normalised columns of `A` | [Noise](noise.md) |
+| [`colnames`](../fn/colnames.html) | Returns a `List` of its column names, in column order: `colnames(table(a=[1,2], b=[3,4]))` is `("a", "b")` | [Collections & strings](collections-strings.md) |
 | [`colorbar`](../fn/colorbar.html) | Accepted, with or without a `[extend=]`-style argument in the function form (so MATLAB-style scripts parse) but currently a documented no-op in both forms — no colorbar is actually drawn | [Plotting](plotting.md) |
 | [`colormap`](../fn/colormap.html) | Sets the current panel's categorical/sequential palette to `name` (string — see the Markers & Styling reference below for the full list) | [Plotting](plotting.md) |
 | [`cols`](../fn/cols.html) | Row / column count of `A`. On a `Vec` (shape `(n, 1)`), a `Mat`/`Signal` (shape `(r, c)`), or a bare scalar (shape `(1, 1)`), returns the corresponding dimension as a scalar `Num` | [Core maths](core-math.md) |

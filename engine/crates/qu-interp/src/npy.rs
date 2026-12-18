@@ -10,8 +10,9 @@
 //! decompression is capped, so a header claiming a 10^18-element array or a
 //! deflate bomb fails with a message instead of exhausting memory.
 //!
-//! What is deliberately **not** handled, each refused by name: object
-//! (pickled) arrays -- the pickle is never parsed, let alone run -- string,
+//! String arrays (`<U5`, `|S3`) are read as text. What is deliberately
+//! **not** handled, each refused by name: object
+//! (pickled) arrays -- the pickle is never parsed, let alone run --
 //! datetime and structured dtypes, and zip members using anything but
 //! "stored" or DEFLATE.
 
@@ -39,6 +40,8 @@ pub enum NpyData {
     Real(Vec<f64>),
     Bool(Vec<bool>),
     Complex(Vec<(f64, f64)>),
+    /// Fixed-width string arrays (`<U5`, `|S3`), one `String` per element.
+    Text(Vec<String>),
 }
 
 impl NpyData {
@@ -47,6 +50,7 @@ impl NpyData {
             NpyData::Real(v) => v.len(),
             NpyData::Bool(v) => v.len(),
             NpyData::Complex(v) => v.len(),
+            NpyData::Text(v) => v.len(),
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -71,6 +75,9 @@ enum Kind {
     Uint,
     Bool,
     Complex,
+    /// `U` (UCS-4 code points, `size` is bytes per element) or `S` (bytes).
+    TextU,
+    TextS,
 }
 
 struct Dtype {
@@ -94,6 +101,15 @@ fn parse_descr(descr: &str) -> Result<Dtype, String> {
     let mut chars = rest.chars();
     let k = chars.next().ok_or_else(|| format!("dtype `{descr}` has no kind"))?;
     let size_text: String = chars.collect();
+    // String descriptors are `<U5`: the number is a *character* count.
+    let size_text = if k == 'U' {
+        match size_text.parse::<usize>() {
+            Ok(c) if c > 0 => c.checked_mul(4).map(|b| b.to_string()).ok_or_else(|| format!("dtype `{descr}` is implausibly wide"))?,
+            _ => return Err(format!("dtype `{descr}` has no element size")),
+        }
+    } else {
+        size_text
+    };
     // Refuse the kinds we never decode before looking for a size: NumPy
     // writes object arrays as plain `|O` with no size at all.
     if k == 'O' {
@@ -121,9 +137,8 @@ fn parse_descr(descr: &str) -> Result<Dtype, String> {
                         refused -- re-save it from NumPy with a numeric dtype"
                 .into())
         }
-        'U' | 'S' | 'a' => {
-            return Err(format!("string dtype `{descr}` is not supported (numeric arrays only)"))
-        }
+        'U' => (Kind::TextU, size > 0 && size % 4 == 0),
+        'S' | 'a' => (Kind::TextS, size > 0),
         'M' | 'm' => {
             return Err(format!("datetime/timedelta dtype `{descr}` is not supported"))
         }
@@ -355,6 +370,33 @@ pub fn read_npy(bytes: &[u8]) -> Result<NpyArray, String> {
     let body = &body[..nbytes];
 
     let data = match dt.kind {
+        Kind::TextU => {
+            let mut v = Vec::with_capacity(count);
+            for c in body.chunks_exact(item) {
+                let mut s = String::new();
+                for q in c.chunks_exact(4) {
+                    let mut b = [q[0], q[1], q[2], q[3]];
+                    if dt.big {
+                        b.reverse();
+                    }
+                    let cp = u32::from_le_bytes(b);
+                    if cp == 0 {
+                        break; // NumPy pads with NULs
+                    }
+                    s.push(char::from_u32(cp).unwrap_or('\u{fffd}'));
+                }
+                v.push(s);
+            }
+            NpyData::Text(if h.fortran { fortran_to_c(&v, &h.shape) } else { v })
+        }
+        Kind::TextS => {
+            let mut v = Vec::with_capacity(count);
+            for c in body.chunks_exact(item) {
+                let end = c.iter().position(|&b| b == 0).unwrap_or(c.len());
+                v.push(String::from_utf8_lossy(&c[..end]).into_owned());
+            }
+            NpyData::Text(if h.fortran { fortran_to_c(&v, &h.shape) } else { v })
+        }
         Kind::Bool => {
             let v: Vec<bool> = body.iter().map(|&b| b != 0).collect();
             NpyData::Bool(if h.fortran { fortran_to_c(&v, &h.shape) } else { v })
@@ -402,10 +444,15 @@ fn shape_repr(shape: &[usize]) -> String {
 /// Encode an array as a version-1.0 `.npy` file: `<f8`, `|b1` or `<c16`,
 /// C order. NaN, infinities and the sign of zero are preserved bit for bit.
 pub fn write_npy(arr: &NpyArray) -> Vec<u8> {
+    let width = match &arr.data {
+        NpyData::Text(v) => v.iter().map(|s| s.chars().count()).max().unwrap_or(0).max(1),
+        _ => 0,
+    };
     let descr = match arr.data {
-        NpyData::Real(_) => "<f8",
-        NpyData::Bool(_) => "|b1",
-        NpyData::Complex(_) => "<c16",
+        NpyData::Real(_) => "<f8".to_string(),
+        NpyData::Bool(_) => "|b1".to_string(),
+        NpyData::Complex(_) => "<c16".to_string(),
+        NpyData::Text(_) => format!("<U{width}"),
     };
     let mut header =
         format!("{{'descr': '{descr}', 'fortran_order': False, 'shape': {}, }}", shape_repr(&arr.shape));
@@ -425,6 +472,18 @@ pub fn write_npy(arr: &NpyArray) -> Vec<u8> {
             }
         }
         NpyData::Bool(v) => out.extend(v.iter().map(|&b| b as u8)),
+        NpyData::Text(v) => {
+            for s in v {
+                let mut n = 0;
+                for ch in s.chars() {
+                    out.extend_from_slice(&(ch as u32).to_le_bytes());
+                    n += 1;
+                }
+                for _ in n..width {
+                    out.extend_from_slice(&[0, 0, 0, 0]);
+                }
+            }
+        }
         NpyData::Complex(v) => {
             for (re, im) in v {
                 out.extend_from_slice(&re.to_le_bytes());

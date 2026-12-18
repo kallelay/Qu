@@ -797,6 +797,7 @@ window.QU_SEARCH=[
 ["fn","fn/codec.write_wav.html","codec.write_wav","Writes audio out as a WAV file."],
 ["fn","fn/codepoints.html","codepoints","No chapter describes this one yet."],
 ["fn","fn/coherence.html","coherence","A is an M×N sensing matrix."],
+["fn","fn/colnames.html","colnames","t is a table."],
 ["fn","fn/colorbar.html","colorbar","Accepted, with or without a [extend=] -style argument in the function form (so MATLAB-style scripts parse)…"],
 ["fn","fn/colormap.html","colormap","Sets the current panel's categorical/sequential palette to name (string — see the Markers & Styling reference…"],
 ["fn","fn/cols.html","cols","Row / column count of A. On a Vec (shape (n, 1)), a Mat / Signal (shape (r, c)), or a bare scalar (shape (1…"],

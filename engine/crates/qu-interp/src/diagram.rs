@@ -159,6 +159,7 @@ pub(crate) fn expr_label(ex: &Expr) -> String {
         Expr::Suffixed { value, sigil } => format!("{}{}", expr_label(value), sigil.symbol()),
         Expr::Transpose { value, conjugate } => format!("{}{}", expr_label(value), if *conjugate { "'" } else { ".'" }),
         Expr::Matrix(_) => "[matrix]".to_string(),
+        Expr::Comp { expr, var, iter, .. } => format!("[{} for {var} in {}]", expr_label(expr), expr_label(iter)),
         Expr::Record(_) => "{record}".to_string(),
         Expr::Tuple(items) => format!("({})", items.iter().map(expr_label).collect::<Vec<_>>().join(", ")),
         Expr::Lambda { .. } => "<lambda>".to_string(),

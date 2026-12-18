@@ -10,6 +10,22 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.44]
+
+### Added
+
+- **List comprehensions**: `[x * 2 for x in xs]` and `[f(x) for x in xs if x > 0]`. The iterable is read as a `for` loop reads it (ranges, vectors, lists, table rows); the variable does not leak or overwrite an outer one. All numbers give a vector, all booleans a mask, anything else a list. One `for` clause only; the brackets may span lines. (*Added in v0.4.44*)
+- **`colnames(t)`** returns a table's column names as a list of strings, and **`keys(t)`** now accepts a table and returns the same. (*Added in v0.4.44*)
+
+### Changed
+
+- **`read_npz` / `read_npy` read string arrays** (`<U5`, `|S3`): numeric members load as before and a string member becomes a list of strings, instead of the whole file being refused. Strings in two or more dimensions are still an error. (*Changed in v0.4.44*)
+- **`after`, `every` and `at` as variable names**: `after[i] = v`, `after[0] + 1` and `after.x` no longer parse as a timer with a missing duration; `after .5 do ... end` is unchanged. `qu fmt` and the REPL's block detection share the rule. (*Changed in v0.4.44*)
+
+### Verified, not changed
+
+- `welch(...)` already returned a spectrum with `.freq` (Hz, one per bin), `.df`, `.bins` and `.N` since v0.2.4; a test now pins it.
+
 ## [0.4.43]
 
 ### Added

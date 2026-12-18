@@ -314,6 +314,9 @@ AssertStatement ::= 'assert' Expression [',' Expression]
 
 TimerStatement ::= ('every' | 'after' | 'at') Expression
                     ['do'] Statement* 'end'                          (* 0.6 *)
+                   (* contextual: not a timer when '=' (or another assignment
+                      operator), '[', '.', or the end of the line follows the
+                      word, so `after[i] = v` assigns a variable (0.4.44) *)
 
 SpawnStatement ::= 'spawn' Expression ['on' DeviceExpr]              (* §47.2 *)
 AwaitExpression ::= 'await' ('all' '(' Expression ')' | Expression)
@@ -621,6 +624,8 @@ Tuple          ::= '(' Expression ',' Expression ','? ')'
                  | '(' Expression ',' ')'
 ArrayLiteral   ::= '[' [MatrixRow (';' MatrixRow)*] ']'
 MatrixRow      ::= Expression (',' Expression)*
+ListComprehension ::= '[' Expression 'for' Name 'in' RangeExpr
+                      ['if' Expression] ']'                       (* 0.4.44 *)
 RecordLiteral  ::= '{' FieldInit (',' FieldInit)* '}'
 FieldInit      ::= Name '=' Expression
 

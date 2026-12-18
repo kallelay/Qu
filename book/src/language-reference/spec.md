@@ -4470,6 +4470,12 @@ after 10 s do stop acq end       # one-shot: stop acquisition after 10 s
 `stop handle` cancels. Timers are scheduled cooperatively and are deterministic in
 headless runs.
 
+`every`, `after` and `at` are not reserved words: a statement that starts with
+one is a timer only when a duration follows. `after = [1]`, `after[i] = v`,
+`after.x`, and `every += 1` are ordinary assignments to a variable of that name
+(the `[` and `.` cases since v0.4.44; `after .5 do ... end` still reads `.5` as
+the duration).
+
 ### 47.2 Concurrency and multithreading
 
 `spawn` starts a task and returns a future; `await` collects it. `parallel for`

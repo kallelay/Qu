@@ -447,10 +447,29 @@ pub fn dict_set(args: &[Value]) -> R<Value> {
 
 /// `keys(d)` — every key, in insertion order, as a `List` of `Str`s.
 pub fn dict_keys(args: &[Value]) -> R<Value> {
+    // A table answers with its column names (v0.4.44) -- the same list
+    // `colnames(t)` returns.
+    if let Value::Table(_) = arg0(args)? {
+        return table_colnames("keys", args);
+    }
     let d = as_pairs(arg0(args)?, "keys")?;
     Ok(Value::List(Arc::new(
         d.iter().map(|(k, _)| Value::Str(k.clone().into())).collect(),
     )))
+}
+
+/// `colnames(t)` (v0.4.44) -- a table's column names, in column order, as a
+/// `List` of `Str`s. `keys(t)` returns the same.
+pub fn table_colnames(who: &str, args: &[Value]) -> R<Value> {
+    if args.len() != 1 {
+        return e(format!("{who}(t) takes exactly one argument, a table"));
+    }
+    match &args[0] {
+        Value::Table(t) => Ok(Value::List(Arc::new(
+            t.column_names().into_iter().map(|n| Value::Str(n.to_string().into())).collect(),
+        ))),
+        other => e(format!("{who}: expected a table, found {}", other.type_name())),
+    }
 }
 
 /// `values(d)` — every value, in the same order as `keys(d)`, as a `List`.

@@ -136,8 +136,12 @@ fn npy_format_versions_2_and_3() {
 fn npy_refuses_object_string_and_structured_dtypes_by_name() {
     let e = npy::read_npy(&npy_file(1, "|O", false, "(2,)", &[0; 16])).unwrap_err();
     assert!(e.contains("pickle"), "{e}");
-    let e = npy::read_npy(&npy_file(1, "<U3", false, "(1,)", &[0; 12])).unwrap_err();
-    assert!(e.contains("string dtype"), "{e}");
+    // string arrays are read as text since v0.4.44 (see the tests below);
+    // a malformed one is still refused cleanly
+    let e = npy::read_npy(&npy_file(1, "<U3", false, "(2,)", &[0; 12])).unwrap_err();
+    assert!(e.contains("truncated"), "{e}");
+    let e = npy::read_npy(&npy_file(1, "<Uxyz", false, "(1,)", &[0; 12])).unwrap_err();
+    assert!(e.contains("dtype"), "{e}");
     let e = npy::read_npy(&npy_file(1, "<M8[ns]", false, "(1,)", &[0; 8])).unwrap_err();
     assert!(e.contains("datetime"), "{e}");
     let mut b = b"\x93NUMPY\x01\x00".to_vec();
@@ -368,6 +372,57 @@ fn npz_reads_stored_and_deflate_members_and_round_trips() {
     assert_eq!(real(&back[0].1)[0], 1.0);
     assert!(real(&back[0].1)[1].is_nan());
     assert_eq!(real(&back[0].1)[2].to_bits(), (-0.0f64).to_bits());
+}
+
+fn ucs4(s: &str, width: usize) -> Vec<u8> {
+    let mut v: Vec<u8> = s.chars().flat_map(|c| (c as u32).to_le_bytes()).collect();
+    v.resize(width * 4, 0);
+    v
+}
+
+#[test]
+fn npy_reads_string_arrays_as_text() {
+    let mut p = ucs4("ab", 3);
+    p.extend(ucs4("cde", 3));
+    let a = npy::read_npy(&npy_file(1, "<U3", false, "(2,)", &p)).unwrap();
+    assert_eq!(a.data, NpyData::Text(vec!["ab".into(), "cde".into()]));
+    // bytes strings, NUL padded
+    let a = npy::read_npy(&npy_file(1, "|S3", false, "(2,)", b"ab\0xyz")).unwrap();
+    assert_eq!(a.data, NpyData::Text(vec!["ab".into(), "xyz".into()]));
+    // non-ASCII, and a round trip through the writer
+    let a = NpyArray { shape: vec![2], data: NpyData::Text(vec!["\u{e4}x".into(), "q".into()]) };
+    assert_eq!(npy::read_npy(&npy::write_npy(&a)).unwrap(), a);
+}
+
+#[test]
+fn script_read_npz_keeps_numbers_and_returns_strings_as_a_list() {
+    // what np.savez('s.npz', a=np.arange(3.0), ch=np.array(['ab','cd'])) writes
+    let num = npy_file(1, "<f8", false, "(3,)", &[0.0f64, 1.0, 2.0].iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>());
+    let mut p = ucs4("ab", 2);
+    p.extend(ucs4("cd", 2));
+    let txt = npy_file(1, "<U2", false, "(2,)", &p);
+    // a two-member archive, via the writer
+    let arrays = vec![
+        ("a".to_string(), npy::read_npy(&num).unwrap()),
+        ("ch".to_string(), npy::read_npy(&txt).unwrap()),
+    ];
+    let m = npy::write_npz(&arrays).unwrap();
+    let path = tmp("strs.npz");
+    std::fs::write(&path, &m).unwrap();
+    let mut it = Interp::new();
+    run(&mut it, &format!(
+        r#"
+r = read_npz("{path}")
+n = length(r.a)
+c = length(r.ch)
+first = r.ch[0]
+second = r.ch[1]
+"#));
+    assert_eq!(show(it.get("n").unwrap()), "3");
+    assert_eq!(show(it.get("c").unwrap()), "2");
+    assert_eq!(show(it.get("first").unwrap()), "ab");
+    assert_eq!(show(it.get("second").unwrap()), "cd");
+    let _ = std::fs::remove_file(path);
 }
 
 #[test]

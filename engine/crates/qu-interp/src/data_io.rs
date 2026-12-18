@@ -678,6 +678,7 @@ fn npy_bytes(v: &Value, append_to: Option<&[u8]>, appending: bool) -> Result<Vec
         (D::Real(a), D::Real(b)) => a.extend(b),
         (D::Bool(a), D::Bool(b)) => a.extend(b),
         (D::Complex(a), D::Complex(b)) => a.extend(b),
+        (D::Text(a), D::Text(b)) => a.extend(b),
         _ => return Err("the file's array and the new data are of different types".into()),
     }
     old.shape[0] += new.shape[0];
