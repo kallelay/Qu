@@ -297,6 +297,9 @@ StopStatement  ::= 'stop' Expression                                (* §47.1 *)
 (* `test`, `bench`, and `testbench` are contextual block openers.       *)
 (* ------------------------------------------------------------------ *)
 
+(* STATUS (v0.4.46): `AssertStatement` is implemented, as are the calls   *)
+(* assert_close and assert_equal. TestBlock, BenchBlock, TestbenchBlock,  *)
+(* TestOptions and `for all` are PLANNED, not implemented in this version. *)
 TestBlock      ::= 'test' String
                     ['for' 'all' Name 'in' Expression]
                     Statement* 'end' 'test'
@@ -306,7 +309,8 @@ TestbenchBlock ::= 'testbench' String [TestOptions]
                     Statement* 'end' 'testbench'
 TestOptions    ::= 'with' OptionBinding (',' OptionBinding)*
 OptionBinding  ::= Ident '=' Expression
-AssertStatement ::= 'assert' Expression [',' Expression]
+AssertStatement ::= 'assert' Expression [',' Expression]          (* implemented, v0.4.46 *)
+                 | 'assert' '(' Expression [',' Expression] ')'
 
 (* ------------------------------------------------------------------ *)
 (* Runtime & systems (§47, §50, §52, §54)                               *)
@@ -654,6 +658,8 @@ SpecType       ::= 'd' | 'f' | 'e' | 'g' | 's' | 'x' | '%'
 Escape         ::= '\' 'n' | '\' 't' | '\' '\' | '\' '"' | '\' "'"
 DfdxToken      ::= 'd' Name '/' 'd' Name                           (* §43.3 *)
 Name           ::= NameStart { NameChar }
+                 | '`' NameStart { NameChar } '`'                  (* v0.4.46: always a plain name,
+                                                                      never a keyword or introducer *)
 NameStart      ::= Letter | '_' | Greek
 NameChar       ::= Letter | Digit | '_' | Greek | Subscript         (* §42.1 *)
 Digit          ::= '0'..'9'

@@ -180,8 +180,8 @@ pub fn analyse(src: &str) -> Analysis {
                 Tok::Keyword("else") | Tok::Keyword("elseif") | Tok::Keyword("catch") => len.saturating_sub(1),
                 Tok::Keyword("until") if top == Some(Block::Loop) => len.saturating_sub(1),
                 Tok::Keyword("while") if top == Some(Block::Loop) => len.saturating_sub(1),
-                Tok::Ident(w) if w == "loop" && top == Some(Block::Loop) => len.saturating_sub(1),
-                Tok::Ident(w) if w == "case" && top == Some(Block::Case) => len.saturating_sub(1),
+                Tok::Ident(w) if w == "loop" && !t.is_escaped() && top == Some(Block::Loop) => len.saturating_sub(1),
+                Tok::Ident(w) if w == "case" && !t.is_escaped() && top == Some(Block::Case) => len.saturating_sub(1),
                 _ => len,
             };
             line_level[line] = lvl;
@@ -232,7 +232,7 @@ pub fn analyse(src: &str) -> Analysis {
                 "do" | "repeat" => stack.push(Block::Loop),
                 _ => {}
             },
-            Tok::Ident(w) if head => match w.as_str() {
+            Tok::Ident(w) if head && !t.is_escaped() => match w.as_str() {
                 "select" if matches!(next, Some(Tok::Ident(c)) if c == "case") => stack.push(Block::Select),
                 "case" if matches!(stack.last(), Some(Block::Select) | Some(Block::Case)) => {
                     if stack.last() == Some(&Block::Case) {

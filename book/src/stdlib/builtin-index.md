@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1505 builtins, 1428 described.** The rest are
+**1507 builtins, 1430 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -87,6 +87,8 @@ program, and a misspelled call suggests the nearest match.
 | [`asc`](../fn/asc.html) | Returns a `number`: the code point of its first character | [Collections & strings](collections-strings.md) |
 | [`asin`](../fn/asin.html) | Inverse trigonometric functions, single-argument only (the two-argument form is `atan2`, below) | [Core maths](core-math.md) |
 | [`asinh`](../fn/asinh.html) | Inverse hyperbolics. `asinh` is defined and finite on the whole real line | [Core maths](core-math.md) |
+| [`assert_close`](../fn/assert_close.html) | Raises an AssertionError unless `a` and `b` match element by element within `atol + rtol * abs(b)`; returns nothing when they do | [REPL & diagnostics](repl-diagnostics.md) |
+| [`assert_equal`](../fn/assert_equal.html) | Raises an AssertionError unless `a` and `b` are exactly equal, and returns nothing when they are | [REPL & diagnostics](repl-diagnostics.md) |
 | [`astar_mrmr`](../fn/astar_mrmr.html) | A guided (A*) search on an `N`-row, `D`-column `X` and length-`N` `y` for a feature subset of size `n_features` (integer) that is relevant to the target and not redundant with itself.. | [Statistics & ML](statistics-ml.md) |
 | [`at`](../fn/at.html) | Returns a `Record`: one row of the table by position, always positional even when the table carries a string index | [Collections & strings](collections-strings.md) |
 | [`atan`](../fn/atan.html) | Inverse trigonometric functions, single-argument only (the two-argument form is `atan2`, below) | [Core maths](core-math.md) |

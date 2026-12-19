@@ -10,6 +10,13 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.46]
+
+### Added
+
+- **Backtick-escaped names**: `` `end` `` is always a plain identifier, so a reserved word can be a name, in every position a name stands: assignment targets (`` `end` = 1 ``, `` `after`[2] = 5 ``, `` `end` += 1 ``), reads, function names and parameters, `for` variables, record fields (`` r.`end` ``, `` {`end` = 1} ``), table columns, keyword arguments and `` on change(`on`) ``. An escaped soft word (`` `on` ``, `` `after` ``, `` `print` ``) opens no block or command. The content must be a plain identifier; `` `a b` ``, an empty pair of backticks and an unterminated backtick are parse errors that say so, and `` `x` `` is just `x`. A bare keyword used as a name now says "`end` is a keyword; write `` `end` `` to use it as a name". `qu fmt` leaves the backticks as written. (*Added in v0.4.46*)
+- **`assert`, `assert_close`, `assert_equal`**: `assert <condition> [, <message>]` (also `assert(cond, message)`) does nothing when the condition is `true` and otherwise raises a catchable error of type `AssertionError` reading `assertion failed: x >= 3 -- x must be at least 3`, with the line number; uncaught, it ends the script with exit code 1. The condition must be `true` or `false`: a number or text is an error, and a vector comparison is an error pointing at `all(...)` / `any(...)`. `assert` stays an ordinary variable name where no condition could follow (`assert = 3`, `assert[1]`). `assert_close(a, b, rtol=1e-9, atol=0, equal_nan=false, message=)` compares numbers, vectors, matrices, complex values and values with units (same unit required) and reports the first bad element, how many are bad, the largest absolute and relative errors and the tolerances; a shape mismatch is an error naming both shapes, and NaN never equals NaN unless `equal_nan=true`. `assert_equal(a, b, message=)` compares any two values exactly and says where they first differ (vector index, list index, record field, table column and row, string character). The rest of spec §59 (`test`/`bench`/`testbench` blocks, property tests, `assert_shape` and the other assertion families) is marked in the spec and grammar as planned, not implemented. (*Added in v0.4.46*)
+
 ## [0.4.45]
 
 ### Added

@@ -42,6 +42,51 @@ a 1 b
 hello file
 ```
 
+## Assertions (v0.4.46)
+
+The `assert` statement checks one condition; `assert_close` and `assert_equal`
+compare two values and say what differed. All three raise an error that
+`try`/`catch` sees as `e.type == "AssertionError"`, and an uncaught one ends the
+script with exit code 1 and the line number.
+
+```qu
+x = 5
+assert x >= 3, "x must be at least 3"      # nothing happens: it holds
+assert_close(0.1 + 0.2, 0.3)               # equal within rtol=1e-9
+assert_equal("abc", "abc")
+```
+
+`assert <condition> [, <message>]` (also written `assert(<condition>, <message>)`)
+needs a real `true` or `false`. A number or text is an error ("assert needs true
+or false, found number 1"), never "truthy", and a vector comparison such as
+`assert v > 0` is an error that points at `all(...)` / `any(...)`: say which
+you mean. A failure reads `assertion failed: x >= 3 -- x must be at least 3`:
+the condition's own text, then the message, which is only evaluated when the
+check fails. `assert` is an ordinary variable name wherever nothing that could
+be a condition follows it (`assert = 3`, `assert[1]`); `` `assert` `` is
+always a name (see "Using a reserved word as a name" in the language
+reference).
+
+| Function | Signature | Description |
+|---|---|---|
+| `assert_close` <br> *Added in v0.4.46* | `assert_close(a, b, [rtol=1e-9], [atol=0], [equal_nan=false], [message=])` | Raises an AssertionError unless `a` and `b` match element by element within `atol + rtol * abs(b)`; returns nothing when they do. `a` and `b` may be numbers, vectors, matrices, complex values, or values with units (both with the same unit, or neither). Two values of different shapes are an error that names both shapes, not a quiet `false`. NaN never equals NaN unless `equal_nan=true`; an infinity matches only itself. On failure the message gives the first element that is off with both values, how many elements are, the largest absolute and relative error, and the tolerances used; `message=` text is appended after ` -- `. For complex values the distance is the modulus of the difference. |
+| `assert_equal` <br> *Added in v0.4.46* | `assert_equal(a, b, [message=])` | Raises an AssertionError unless `a` and `b` are exactly equal, and returns nothing when they are. Works on any pair of values: numbers, text, vectors, matrices, lists, records, dicts and tables, compared as `==` compares them (so `0.1 + 0.2` is not equal to `0.3`, and NaN is not equal to NaN; use `assert_close` for those). On failure the message says where they first differ: the index of a vector or list, the field of a record, the column and row of a table, the character of a string. `message=` text is appended after ` -- `. |
+
+```qu
+try
+  assert_close([1, 2, 3.5], [1, 2, 3])
+catch e
+  print(e.type)
+  print(e.message)
+end
+```
+```
+AssertionError
+assertion failed: assert_close: 1 of 3 elements differ beyond the tolerance (rtol=1e-9, atol=0); first at [2]: 3.5 vs 3; max abs error 0.5 at [2], max rel error 0.1667
+```
+
+The test runner `qu test` counts any of these failures as a failed test.
+
 ## Showing figures in the REPL (v0.4.16)
 
 In the interactive `qu repl`, the `show` command displays what you have drawn: it writes the figures finished since the last `show` as one self-contained HTML page in the system temp folder, prints the path (`show: wrote <path>`) and opens it in your default browser (`cmd /c start` on Windows, `open` on macOS, `xdg-open` elsewhere). Set `QU_NO_BROWSER=1` to write the file and print its path without opening anything. In `qu run`, Qu Studio and Jupyter, `show` does not open a browser. `:help` lists this too.

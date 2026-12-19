@@ -31,6 +31,7 @@ pub mod text;
 mod channel;
 mod const_ops;
 mod acq_ops;
+mod assert_ops;
 mod scpi_ops;
 mod cancel;
 mod async3;
@@ -4990,7 +4991,9 @@ fn classify_error_kind(msg: &str) -> &'static str {
     let m = msg.to_ascii_lowercase();
     // First the ones a script is likely to branch on, by their own opening
     // words: the rest of such a message quotes data.
-    if m.contains("scpi: timeout:")
+    if m.starts_with("assertion failed") {
+        "AssertionError"
+    } else if m.contains("scpi: timeout:")
         || m.starts_with("channel_send: the channel stayed full")
         || m.starts_with("wait until: timed out")
     {
@@ -9219,6 +9222,20 @@ impl Interp {
                 register_custom_unit(name, scale);
                 self.var_set(name, Value::Num(scale))?;
                 Ok(())
+            }
+            // `assert <cond> [, <message>]` (v0.4.46): only a real true/false
+            // passes judgement; the message is evaluated only on failure.
+            Stmt::Assert { cond, msg, text } => {
+                let v = self.eval(cond)?;
+                if assert_ops::check_condition(&v, text)? {
+                    Ok(())
+                } else {
+                    let m = match msg {
+                        Some(m) => Some(display_value(&self.eval(m)?)),
+                        None => None,
+                    };
+                    e(assert_ops::failure(text, m))
+                }
             }
             Stmt::Contract { name, contract } => {
                 self.declared.insert(name.clone());
@@ -20122,6 +20139,8 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "set" => collections::dict_set(arg_all(&args)),
             "keys" => collections::dict_keys(arg_all(&args)),
             "colnames" => collections::table_colnames("colnames", arg_all(&args)),
+            "assert_close" => assert_ops::assert_close(&args, &style),
+            "assert_equal" => assert_ops::assert_equal(&args, &style),
             "values" => collections::dict_values(arg_all(&args)),
             "items" => collections::dict_items(arg_all(&args)),
             "has_key" => collections::dict_has_key(arg_all(&args)),
@@ -49592,7 +49611,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "append", "append_all", "append_entry", "append_text", "apply", "apply_calibration", "apply_calibration_curve",
     "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "archive", "archive_defaults", "area", "arg",
     "argmax", "argmean", "argmedian", "argmin", "argquantile", "argsort", "argv", "arima", "arrow",
-    "arrowtext", "as_text", "asc", "asin", "asinh", "astar_mrmr", "at", "atan", "atan2", "atanh",
+    "arrowtext", "as_text", "asc", "asin", "asinh", "assert_close", "assert_equal", "astar_mrmr", "at", "atan", "atan2", "atanh",
     "auc", "available", "avgpool2d", "avgpool_layer", "balanced_accuracy", "band_power", "band_zero", "bandwidth", "bar", "base64_decode", "base64_encode",
     "basin_hopping", "batchnorm_layer", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
     "berninv", "bernpdf", "bernrnd", "bernstat", "bessel", "besseli", "besselj", "besselk",

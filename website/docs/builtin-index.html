@@ -141,7 +141,7 @@
 <nav class="onthispage"><a href="#s0">A</a><a href="#s19">B</a><a href="#s39">C</a><a href="#s59">D</a><a href="#s79">E</a><a href="#s99">F</a><a href="#s119">G</a><a href="#s140">H</a><a href="#s161">I</a><a href="#s182">J</a><a href="#s203">K</a><a href="#s224">L</a><a href="#s245">M</a><a href="#s266">N</a><a href="#s287">O</a><a href="#s308">P</a><a href="#s329">Q</a><a href="#s350">R</a><a href="#s371">S</a><a href="#s392">T</a><a href="#s413">U</a><a href="#s434">V</a><a href="#s455">W</a><a href="#s476">X</a><a href="#s497">Y</a><a href="#s518">Z</a><a href="#s539">Native modules</a><a href="#s573">Not yet described</a></nav>
 <p>Every function the engine will answer to, with a line saying what it does and where it is documented properly.</p>
 <p>The names come from the interpreter's own dispatch table, so this page cannot claim a function the engine lacks or omit one it has. The descriptions come from the chapters, joined on the name -- so a description is written in exactly one place, the chapter that teaches the subject, and this page is a view onto it rather than a second copy that can drift.</p>
-<p><strong>1505 builtins, 1428 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
+<p><strong>1507 builtins, 1430 described.</strong> The rest are listed at the end, by name: a gap you can see is worth more than one quietly omitted.</p>
 <p><code>apropos("filter")</code> searches these names from inside a running program, and a misspelled call suggests the nearest match.</p>
 <h2 id="s0">A</h2>
 <div class="tablewrap"><table>
@@ -212,6 +212,8 @@
 <tr><td><a href="../fn/asc.html"><code>asc</code></a></td><td>Returns a <code>number</code>: the code point of its first character</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/asin.html"><code>asin</code></a></td><td>Inverse trigonometric functions, single-argument only (the two-argument form is <code>atan2</code>, below)</td><td><a href="core-math.html">Core maths</a></td></tr>
 <tr><td><a href="../fn/asinh.html"><code>asinh</code></a></td><td>Inverse hyperbolics. <code>asinh</code> is defined and finite on the whole real line</td><td><a href="core-math.html">Core maths</a></td></tr>
+<tr><td><a href="../fn/assert_close.html"><code>assert_close</code></a></td><td>Raises an AssertionError unless <code>a</code> and <code>b</code> match element by element within <code>atol + rtol * abs(b)</code>; returns nothing when they do</td><td><a href="repl-diagnostics.html">REPL &amp; diagnostics</a></td></tr>
+<tr><td><a href="../fn/assert_equal.html"><code>assert_equal</code></a></td><td>Raises an AssertionError unless <code>a</code> and <code>b</code> are exactly equal, and returns nothing when they are</td><td><a href="repl-diagnostics.html">REPL &amp; diagnostics</a></td></tr>
 <tr><td><a href="../fn/astar_mrmr.html"><code>astar_mrmr</code></a></td><td>A guided (A*) search on an <code>N</code>-row, <code>D</code>-column <code>X</code> and length-<code>N</code> <code>y</code> for a feature subset of size <code>n_features</code> (integer) that is relevant to the target and not redundant with itself..</td><td><a href="statistics-ml.html">Statistics &amp; ML</a></td></tr>
 <tr><td><a href="../fn/at.html"><code>at</code></a></td><td>Returns a <code>Record</code>: one row of the table by position, always positional even when the table carries a string index</td><td><a href="collections-strings.html">Collections &amp; strings</a></td></tr>
 <tr><td><a href="../fn/atan.html"><code>atan</code></a></td><td>Inverse trigonometric functions, single-argument only (the two-argument form is <code>atan2</code>, below)</td><td><a href="core-math.html">Core maths</a></td></tr>
@@ -1941,7 +1943,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.45 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.46 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -451,7 +451,7 @@ const AWARE: &[&str] = &[
     "print", "println", "disp", "display", "str", "string", "repr", "info", "debug", "warn", "warning",
     "error", "assert", "contains", "indexof", "index_of", "find", "write_data", "save", "save_all",
     "checkpoint", "list", "dict", "record", "set", "tuple", "get", "has_key", "insert", "spawn", "send",
-    "isequal", "enumerate", "zip",
+    "isequal", "enumerate", "zip", "assert_close", "assert_equal",
 ];
 
 /// Reads a frequency or a time as an input, so those units are what it wants.

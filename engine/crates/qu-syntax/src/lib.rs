@@ -429,6 +429,12 @@ pub enum Stmt {
     /// identifier into a resolvable one, by giving that runtime lookup a
     /// second table to check.
     UnitDecl { name: String, rhs: Expr },
+    /// `assert <cond> [, <message>]` (v0.4.46). `assert` is contextual, not
+    /// reserved: it opens this statement only when an expression follows it
+    /// (so `assert = 3`, `assert.x` and `assert[1]` stay plain-name uses; the
+    /// backtick escape `` `assert` `` is the explicit way out). `text` is the
+    /// condition's source text, for the failure message.
+    Assert { cond: Expr, msg: Option<Expr>, text: String },
     For {
         var: String,
         suffix: Option<Sigil>,
@@ -1190,6 +1196,9 @@ pub struct Parser {
     /// The `as` of an `on ... as h` header: it names the handler, so the
     /// expression before it must stop there instead of reading a cast.
     header_as: Option<usize>,
+    /// The source text being parsed (empty for `parse_expr`), so a statement
+    /// can quote itself in a message (`assert`).
+    src: String,
 }
 
 /// Number of low bits of a `Stmt::SourceLine` value that hold the line
@@ -1204,7 +1213,7 @@ pub fn parse_tagged(src: &str, file_tag: u32) -> PResult<Program> {
     if let Some(e) = errs.into_iter().next() {
         return Err(ParseError { msg: e.msg, span: e.span });
     }
-    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS, header_as: None };
+    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS, header_as: None, src: src.to_string() };
     p.program()
 }
 
@@ -1227,7 +1236,7 @@ pub fn parse(src: &str) -> PResult<Program> {
 /// the interpolation bug write-up in IMPL.md for the full repro.
 pub fn parse_expr(src: &str) -> PResult<Expr> {
     let toks = lex(src);
-    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0, header_as: None };
+    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0, header_as: None, src: String::new() };
     p.skip_terms();
     let e = p.range_expr()?;
     p.skip_terms();
@@ -1327,6 +1336,32 @@ pub fn namespace_method_alias(namespace: &str, method: &str) -> Option<&'static 
         ("signals", "triangle") => Some("triangle"),
         _ => None,
     }
+}
+
+/// `(x > 5)` -> `x > 5`, when the first parenthesis closes at the very end.
+fn strip_outer_parens(s: &str) -> String {
+    let t = s.trim();
+    if t.starts_with('(') && t.ends_with(')') {
+        let mut depth = 0i32;
+        let mut in_str: Option<char> = None;
+        for (i, ch) in t.char_indices() {
+            match (in_str, ch) {
+                (Some(q), c) if c == q => in_str = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'') => in_str = Some(ch),
+                (None, '(') => depth += 1,
+                (None, ')') => {
+                    depth -= 1;
+                    if depth == 0 && i != t.len() - 1 {
+                        return t.to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+        return t[1..t.len() - 1].trim().to_string();
+    }
+    t.to_string()
 }
 
 impl Parser {
@@ -1473,7 +1508,7 @@ impl Parser {
             // used before this was a keyword, and a keyword can never
             // arrive as an `Ident`.
             if let Tok::Ident(w) = self.peek() {
-                if stops.contains(&w.as_str()) {
+                if stops.contains(&w.as_str()) && !self.toks[self.i].is_escaped() {
                     break;
                 }
             }
@@ -1486,6 +1521,32 @@ impl Parser {
     }
 
     fn statement(&mut self) -> PResult<Stmt> {
+        // A backtick-escaped name (v0.4.46) opens no contextual statement
+        // (`on`, `after`, `print`, `break` ...): it is a plain name, so only
+        // the assignment shapes and the expression fallback apply.
+        if let Tok::Keyword(k) = self.peek() {
+            if matches!(self.peek_at(1), Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".=" | "^="))
+                && !matches!(*k, "true" | "false" | "none")
+            {
+                return self.err(format!("`{k}` is a reserved word; write `` `{k}` `` to use it as a name (or pick another name)"));
+            }
+        }
+        if self.toks[self.i].is_escaped() {
+            if let Tok::Ident(name) = self.peek().clone() {
+                if matches!(self.peek_at(1), Tok::Op("(")) {
+                    if let Some(after) = self.paren_close_offset(1) {
+                        if matches!(self.peek_at(after + 1), Tok::Op(":=")) {
+                            return self.fn_def_short(name);
+                        }
+                    }
+                }
+                if let Some(stmt) = self.name_led_assignment(name)? {
+                    return Ok(stmt);
+                }
+                let e = self.expression()?;
+                return Ok(Stmt::Expr(e));
+            }
+        }
         // `<name> means <name>` -- contextual, not a keyword. Checked
         // before anything else consumes the leading identifier, and only
         // when the shape matches exactly, so `means` stays usable as an
@@ -1557,6 +1618,19 @@ impl Parser {
             self.expect_op("=")?;
             let rhs = self.assign_rhs()?;
             return Ok(Stmt::Const { name, contract, rhs });
+        }
+        // `assert <cond> [, <message>]` (v0.4.46) -- contextual: it needs an
+        // expression after it, and not an assignment, `.`, `[` or a bare end
+        // of statement, so `assert = 1`, `assert.x`, `assert[2]` are names.
+        if matches!(self.peek(), Tok::Ident(w) if w == "assert")
+            && !matches!(
+                self.peek_at(1),
+                Tok::Newline | Tok::Eof
+                    | Tok::Keyword("and" | "or" | "mod" | "in" | "as" | "to" | "step" | "skip" | "by" | "then" | "else" | "elseif" | "end" | "do" | "until" | "catch")
+                    | Tok::Op("=" | ":=" | "+=" | "-=" | "*=" | "/=" | ".=" | "^=" | ".*=" | "./=" | "." | "[" | ";" | "," | ")" | "]" | "}")
+            )
+        {
+            return self.assert_stmt();
         }
         // `unit <name> = <expr>` — user-defined unit declaration. `unit` is
         // contextual, exactly like `type implicit`/`type explicit` above: a
@@ -1943,71 +2017,8 @@ impl Parser {
             {
                 return self.command_stmt(name);
             }
-            // indexed / logical-mask assignment: `x[...] = v`, `x[mask] op= v`
-            if matches!(self.peek_at(1), Tok::Op("[")) {
-                if let Some(op) = self.index_assign_op() {
-                    self.bump(); // name
-                    let indices = self.index_list()?;
-                    self.bump(); // the assign operator token
-                    let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::IndexAssign { name, indices, op, rhs, suffix: None });
-                }
-            }
-            // `name.field = value`. Guarded on the `=` three tokens along,
-            // so `obj.method(...)` -- which has `(` there -- is untouched.
-            if matches!(self.peek_at(1), Tok::Op("."))
-                && matches!(self.peek_at(3), Tok::Op("="))
-            {
-                if let Tok::Suffixed(field, s) = self.peek_at(2).clone() {
-                    return self.suffix_refused(&field, s, "a suffix cannot be used when assigning a field");
-                }
-                if let Tok::Ident(field) = self.peek_at(2).clone() {
-                    self.bump(); // name
-                    self.bump(); // .
-                    self.bump(); // field
-                    self.bump(); // =
-                    let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::FieldAssign { name, field, rhs });
-                }
-            }
-            match self.peek_at(1) {
-                Tok::Op("=") => {
-                    self.bump(); // name
-                    self.bump(); // =
-                    let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::Assign {
-                        name,
-                        op: String::new(),
-                        rhs,
-                        in_place: false,
-                        suffix: None,
-                    });
-                }
-                Tok::Op(":=") => {
-                    self.bump();
-                    self.bump();
-                    let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::Deferred { name, rhs });
-                }
-                Tok::Op(o @ ("+=" | "-=" | "*=" | "/=" | ".=" | ".*=" | "./=" | "^=")) => {
-                    let op = o.trim_end_matches('=').to_string();
-                    self.bump();
-                    self.bump();
-                    let rhs = self.assign_rhs()?;
-                    return Ok(Stmt::Assign { name, op, rhs, in_place: false, suffix: None });
-                }
-                Tok::Keyword("as") => {
-                    self.bump(); // name
-                    self.bump(); // as
-                    let contract = self.postfix()?;
-                    // `name as contract = rhs` declares and initializes together.
-                    if self.eat_op("=") {
-                        let rhs = self.assign_rhs()?;
-                        return Ok(Stmt::Declare { name, contract, rhs });
-                    }
-                    return Ok(Stmt::Contract { name, contract });
-                }
-                _ => { /* fall through to expression statement */ }
+            if let Some(stmt) = self.name_led_assignment(name)? {
+                return Ok(stmt);
             }
         }
 
@@ -2032,6 +2043,124 @@ impl Parser {
         // expression statement
         let e = self.expression()?;
         Ok(Stmt::Expr(e))
+    }
+
+    /// `assert <cond> [, <message>]`, also written `assert(<cond>, <message>)`.
+    fn assert_stmt(&mut self) -> PResult<Stmt> {
+        let first = self.toks[self.i + 1].span.start;
+        self.bump(); // assert
+        let mut cond = self.range_expr()?;
+        let last = self.toks[self.i - 1].span.end;
+        let text = self.src.get(first..last).unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut text = strip_outer_parens(&text);
+        let mut msg = None;
+        if self.eat_op(",") {
+            msg = Some(self.range_expr()?);
+        } else if let Expr::Tuple(items) = &cond {
+            // call spelling: `assert(x > 1, "why")`
+            if items.len() == 2 {
+                let mut it = items.clone().into_iter();
+                cond = it.next().unwrap();
+                msg = it.next();
+                let t = text.trim();
+                let t = t.strip_prefix('(').and_then(|t| t.strip_suffix(')')).unwrap_or(t);
+                // the condition text ends at the top-level comma
+                let mut depth = 0i32;
+                let mut cut = t.len();
+                let mut in_str: Option<char> = None;
+                for (i, ch) in t.char_indices() {
+                    match (in_str, ch) {
+                        (Some(q), c) if c == q => in_str = None,
+                        (Some(_), _) => {}
+                        (None, '"' | '\'') => in_str = Some(ch),
+                        (None, '(' | '[' | '{') => depth += 1,
+                        (None, ')' | ']' | '}') => depth -= 1,
+                        (None, ',') if depth == 0 => {
+                            cut = i;
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                text = strip_outer_parens(t[..cut].trim());
+            } else {
+                return self.err("`assert` takes a condition and an optional message: assert cond, \"message\"");
+            }
+        }
+        Ok(Stmt::Assert { cond, msg, text })
+    }
+
+    /// The assignment shapes that start with a plain name: `x[i] = v`,
+    /// `x.f = v`, `x = v`, `x := v`, `x += v`, `x as C [= v]`. `None` when
+    /// the statement is an ordinary expression instead.
+    fn name_led_assignment(&mut self, name: String) -> PResult<Option<Stmt>> {
+        // indexed / logical-mask assignment: `x[...] = v`, `x[mask] op= v`
+        if matches!(self.peek_at(1), Tok::Op("[")) {
+            if let Some(op) = self.index_assign_op() {
+                self.bump(); // name
+                let indices = self.index_list()?;
+                self.bump(); // the assign operator token
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::IndexAssign { name, indices, op, rhs, suffix: None }));
+            }
+        }
+        // `name.field = value`. Guarded on the `=` three tokens along,
+        // so `obj.method(...)` -- which has `(` there -- is untouched.
+        if matches!(self.peek_at(1), Tok::Op("."))
+            && matches!(self.peek_at(3), Tok::Op("="))
+        {
+            if let Tok::Suffixed(field, s) = self.peek_at(2).clone() {
+                return self.suffix_refused(&field, s, "a suffix cannot be used when assigning a field");
+            }
+            if let Tok::Ident(field) = self.peek_at(2).clone() {
+                self.bump(); // name
+                self.bump(); // .
+                self.bump(); // field
+                self.bump(); // =
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::FieldAssign { name, field, rhs }));
+            }
+        }
+        match self.peek_at(1) {
+            Tok::Op("=") => {
+                self.bump(); // name
+                self.bump(); // =
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::Assign {
+                    name,
+                    op: String::new(),
+                    rhs,
+                    in_place: false,
+                    suffix: None,
+                }));
+            }
+            Tok::Op(":=") => {
+                self.bump();
+                self.bump();
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::Deferred { name, rhs }));
+            }
+            Tok::Op(o @ ("+=" | "-=" | "*=" | "/=" | ".=" | ".*=" | "./=" | "^=")) => {
+                let op = o.trim_end_matches('=').to_string();
+                self.bump();
+                self.bump();
+                let rhs = self.assign_rhs()?;
+                return Ok(Some(Stmt::Assign { name, op, rhs, in_place: false, suffix: None }));
+            }
+            Tok::Keyword("as") => {
+                self.bump(); // name
+                self.bump(); // as
+                let contract = self.postfix()?;
+                // `name as contract = rhs` declares and initializes together.
+                if self.eat_op("=") {
+                    let rhs = self.assign_rhs()?;
+                    return Ok(Some(Stmt::Declare { name, contract, rhs }));
+                }
+                return Ok(Some(Stmt::Contract { name, contract }));
+            }
+            _ => { /* fall through to expression statement */ }
+        }
+        Ok(None)
     }
 
     /// A statement starting with `name%`: an assignment through the suffix,
@@ -3440,7 +3569,7 @@ impl Parser {
                 Ok(s)
             }
             Tok::Suffixed(name, s) => self.suffix_refused(&name, s, "a type suffix cannot be used here"),
-            Tok::Keyword(k) => self.err(format!("`{k}` is a keyword and cannot be used as a name; pick another one")),
+            Tok::Keyword(k) => self.err(format!("`{k}` is a keyword; write `` `{k}` `` to use it as a name (or pick another name)")),
             _ => self.err("expected an identifier"),
         }
     }
@@ -4360,7 +4489,7 @@ impl Parser {
             ),
             Tok::Keyword(k) => self.err(format!(
                 "`{k}` is a reserved word (keywords: {}) and cannot be used as a name or value here; \
-                 pick another identifier",
+                 write `` `{k}` `` to use it as a name, or pick another identifier",
                 qu_lexer::KEYWORDS.join(", ")
             )),
             other => self.err(format!("unexpected {:?} in expression", other)),

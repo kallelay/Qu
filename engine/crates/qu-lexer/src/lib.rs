@@ -112,6 +112,34 @@ pub struct Token {
     pub span: Span,
 }
 
+impl Token {
+    /// True for an identifier written with backticks (`` `end` ``, v0.4.46).
+    /// An unescaped identifier's span is exactly as long as its name, so the
+    /// two extra backtick bytes are what give an escaped one away.
+    pub fn is_escaped(&self) -> bool {
+        matches!(&self.tok, Tok::Ident(n) if self.span.end - self.span.start != n.len())
+    }
+}
+
+/// Words the parser treats as keywords only in statement-head position
+/// (they lex as plain identifiers). A backtick escape (v0.4.46) opts out of
+/// that reading; `qu fmt` keeps the backticks on exactly these and on the
+/// hard [`KEYWORDS`].
+pub const SOFT_WORDS: &[&str] = &[
+    "after", "at", "every", "on", "watch", "parallel", "means", "ignore", "type",
+    "enum", "table", "record", "pool", "queue", "timer", "mutex", "semaphore",
+    "case", "loop", "where", "async", "await", "lazy", "memoize", "finally",
+    "once", "print", "disp", "writeline", "echo", "printtex", "grid", "box", "hold",
+    "show", "close", "legend", "clear", "axis", "colorbar", "next", "pan", "zoom",
+    "yyaxis", "xxaxis", "split", "xor", "break", "continue", "redo", "select",
+    "unit", "def", "fn", "assert",
+];
+
+/// Does `name` have to be written `` `name` `` to stay a plain name?
+pub fn needs_escape(name: &str) -> bool {
+    KEYWORDS.contains(&name) || SOFT_WORDS.contains(&name)
+}
+
 /// Reserved words that are keywords in *any* position. Per the grammar's
 /// austerity rule most domain vocabulary is *contextual* (plain idents that
 /// only act as keywords in statement/clause-head position), so this list is
@@ -465,6 +493,49 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
                     span,
                 });
             }
+            last_significant = Some(tok.clone());
+            out.push(Token { tok, span });
+            continue;
+        }
+
+        // backtick-escaped name (v0.4.46): `` `end` `` is always a plain
+        // identifier, never a keyword, so a reserved word can be a name.
+        if c == '`' {
+            lx.bump();
+            let mut body = String::new();
+            let mut closed = false;
+            while let Some(ch) = lx.peek() {
+                if ch == '\n' {
+                    break;
+                }
+                lx.bump();
+                if ch == '`' {
+                    closed = true;
+                    break;
+                }
+                body.push(ch);
+            }
+            let span = lx.span(sb, sl, sc);
+            let shape_ok = {
+                let mut it = body.chars();
+                it.next().is_some_and(is_ident_start) && it.all(is_ident_continue)
+            };
+            let tok = if closed && shape_ok {
+                Tok::Ident(body)
+            } else {
+                let msg = if !closed {
+                    format!("unterminated backtick name starting at line {sl}:{sc} (missing closing `)")
+                } else if body.is_empty() {
+                    "empty backtick name: write the name between the backticks, as in `end`".to_string()
+                } else {
+                    format!(
+                        "`{body}` is not a valid name: backticks may wrap only a plain identifier \
+                         (letters, digits and underscore, not starting with a digit)"
+                    )
+                };
+                errors.push(LexError { msg, span });
+                Tok::Unknown('`')
+            };
             last_significant = Some(tok.clone());
             out.push(Token { tok, span });
             continue;

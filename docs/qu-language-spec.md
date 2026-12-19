@@ -19,6 +19,8 @@ Status: Specification first; engine later
 > and provider-neutral AI evaluation. AI services, including OpenAI integrations,
 > remain packages rather than core syntax. The language records the exact model,
 > grader, tool trace, seed, resource use, and latency needed to reproduce a run.
+> *(Status, v0.4.46: only `assert`, `assert_close` and `assert_equal` are
+> implemented; the rest of §59 is planned, not implemented in this version.)*
 
 > **What changed in 0.11 — familiar-first syntax.** §58 defines a small canonical
 > teaching surface and progressive disclosure: ordinary `=`, parenthesized calls,
@@ -306,6 +308,17 @@ from, function, if, implicit, import, in, local, mod, module, none, not, on,
 optional, or, otherwise, repeat, return, select, skip, step, sub, then, to,
 true, try, until, using, where, while, with
 ```
+
+**Using a reserved word as a name (v0.4.46).** Write it between backticks:
+`` `end` = 4 ``, `` `after`[2] = 5 ``, `` function f(`end`) ``, `` r.`end` ``,
+`` {`end` = 1} ``, `` for `step` in 1 to 3 ``. A backtick name is always a plain
+identifier, in every position a name may stand, never a keyword and never a
+contextual introducer (`` `on` `` and `` `after` `` open no block). The content
+must be a plain identifier (letters, digits, underscore; not starting with a
+digit); `` `a b` ``, an empty pair or an unterminated backtick is a parse error.
+The backtick form of an ordinary name is that name: `` `x` `` is `x`. A bare
+reserved word used as a name is refused with
+"`after` is a keyword; write `` `after` `` to use it as a name".
 
 Notes: `await` is reserved because it appears inside expressions (`X1 = await t1`).
 `optional` appears inside parameter lists. `error` and `warn` are builtin
@@ -5887,12 +5900,25 @@ only after predictability.
 
 ## 59. Algorithm Testing, Sandboxes, Testbenches, and AI Evaluation
 
+> **Status (v0.4.46).** What runs today in this chapter: the `assert condition
+> [, message]` statement, `assert_close` and `assert_equal` (§59.1). Everything
+> else here is **planned, not implemented in this version**: the `test`, `bench`
+> and `testbench` blocks, property tests (`for all`), `assert_shape`,
+> `assert_units`, `assert_allclose_ulps`, `assert_stable`, `assert_causal`,
+> `assert_band`, `assert_path`, sandboxes, replay artifacts and AI evaluation.
+> The code samples that use them show the intended syntax and do not run yet. For
+> tests that run today, write `test_` functions and use `qu test` (quickstart).
+
 Scientific software is not trustworthy because it ran once. It is trustworthy
 when numerical error is bounded, invariants survive generated inputs, performance
 is measured separately from correctness, and an exact failure can be replayed.
 Qu therefore treats evaluation as part of the scientific workflow.
 
 ### 59.1 A deliberately small syntax surface
+
+> **Implemented (v0.4.46):** `assert`, `assert_close`, `assert_equal`. **Planned,
+> not implemented in this version:** the `test` / `bench` / `testbench` blocks
+> and `for all`, shown next.
 
 Qu adds only three contextual block words. They are recognized at statement start
 and remain available as identifiers elsewhere:
@@ -5922,16 +5948,30 @@ software-in-the-loop, a recording, or live hardware.
 Assertions are calls so libraries can extend them without growing the grammar.
 The core `assert condition [, message]` statement is the sole exception.
 
-| Assertion | Scientific intent |
-|---|---|
-| `assert_equal(a, b)` | exact values, labels, and discrete states |
-| `assert_close(a, b, rtol=..., atol=...)` | floating/complex error with explicit tolerances |
-| `assert_shape(x, expected)` | dimensions and orientation |
-| `assert_units(x, expected)` | dimensional compatibility |
-| `assert_allclose_ulps(a, b, max_ulps=...)` | representation-level regression |
-| `assert_stable(system)` / `assert_causal(system)` | DSP/control invariants |
-| `assert_band(response, pass=..., stop=...)` | ripple and attenuation masks |
-| `assert_path(path, graph)` | endpoints, edges, and accumulated cost |
+`assert x >= 3, "x must be at least 3"` does nothing when the condition is `true`.
+When it is `false` it raises an error whose type is `AssertionError` and whose
+message starts `assertion failed:` followed by the condition's own source text
+and the message (`assertion failed: x >= 3 -- x must be at least 3`); uncaught,
+it ends the script with exit code 1 and names the line. The condition must be
+`true` or `false`: a number or text is an error, not "truthy", and a vector
+comparison (a mask) is an error that points at `all(...)` / `any(...)`. The
+spelling `assert(x >= 3, "message")` means the same. `assert` stays usable as a
+variable name where nothing could be read as a condition after it
+(`assert = 3`, `assert[1]`); `` `assert` `` always names a variable.
+
+| Assertion | Scientific intent | Status |
+|---|---|---|
+| `assert_equal(a, b)` | exact values, labels, and discrete states | implemented, v0.4.46 |
+| `assert_close(a, b, rtol=..., atol=...)` | floating/complex error with explicit tolerances | implemented, v0.4.46 |
+| `assert_shape(x, expected)` | dimensions and orientation | planned, not implemented in this version |
+| `assert_units(x, expected)` | dimensional compatibility | planned, not implemented in this version |
+| `assert_allclose_ulps(a, b, max_ulps=...)` | representation-level regression | planned, not implemented in this version |
+| `assert_stable(system)` / `assert_causal(system)` | DSP/control invariants | planned, not implemented in this version |
+| `assert_band(response, pass=..., stop=...)` | ripple and attenuation masks | planned, not implemented in this version |
+| `assert_path(path, graph)` | endpoints, edges, and accumulated cost | planned, not implemented in this version |
+
+`assert_close` and `assert_equal` are documented with their options in the
+standard library chapter "REPL, Diagnostics & Units".
 
 Tolerance is never guessed from the backend. Tests state it or select a named,
 reviewable policy such as `float64_reference`; reports print the resolved limits.

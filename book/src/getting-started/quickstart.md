@@ -141,10 +141,20 @@ qu test --timeout 10          # kill a test running longer than 10 s (default 60
 
 A **test** is a top-level function with no parameters whose name starts
 with `test_`. It passes if it returns and fails if it raises an error.
-Qu has no `assert` builtin; the idiom is `error(...)`:
+The `assert` statement raises one for you (*new in v0.4.46*), and
+`assert_close` / `assert_equal` compare values and say what differed:
 
 ```qu
 function test_sum()
+  assert sum([1, 2, 3]) == 6, "sum of 1..3"
+  assert_close(0.1 + 0.2, 0.3)
+end function
+```
+
+`error("...")` also fails a test, when a plain message is all you need:
+
+```qu
+function test_sum_error_style()
   if sum([1, 2, 3]) != 6
     error("sum([1,2,3]) was not 6")
   end if

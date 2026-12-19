@@ -293,6 +293,7 @@ fn stmt_label(s: &Stmt) -> Option<String> {
         Stmt::Const { name, rhs, .. } => format!("const {name} = {}", expr_label(rhs)),
         Stmt::Contract { name, contract } => format!("{name} as {}", expr_label(contract)),
         Stmt::UnitDecl { name, .. } => format!("unit {name}"),
+        Stmt::Assert { text, .. } => format!("assert {text}"),
         Stmt::EnumDef { name, .. } => format!("enum {name}"),
         Stmt::Command { verb, words } => {
             if words.is_empty() {
