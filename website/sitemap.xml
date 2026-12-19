@@ -1523,6 +1523,7 @@
   <url><loc>https://qu.kallelay.com/fn/serial_pair.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/serial_ports.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/series.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/serve.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/set.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/set_bit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/set_metadata.html</loc></url>
@@ -1695,6 +1696,7 @@
   <url><loc>https://qu.kallelay.com/fn/to_hsl.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/to_hsv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/to_int.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/to_json.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/to_lab.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/to_rgb.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/to_unit.html</loc></url>

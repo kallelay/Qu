@@ -10,7 +10,7 @@ description is written in exactly one place, the chapter that teaches
 the subject, and this page is a view onto it rather than a second copy
 that can drift.
 
-**1507 builtins, 1430 described.** The rest are
+**1509 builtins, 1432 described.** The rest are
 listed at the end, by name: a gap you can see is worth more than
 one quietly omitted.
 
@@ -1252,6 +1252,7 @@ program, and a misspelled call suggests the nearest match.
 | [`serial_pair`](../fn/serial_pair.html) | Makes two connected virtual ports and returns them as a list: what one writes, the other reads | [Concurrency](concurrency.md) |
 | [`serial_ports`](../fn/serial_ports.html) | Lists the short names of every serial device the OS currently reports (e.g. `"COM3"` on Windows, `"/dev/ttyUSB0"` on Linux/macOS) | [Concurrency](concurrency.md) |
 | [`series`](../fn/series.html) | Two or more circuits in series; impedances add | [Signal processing](signal-processing.md) |
+| [`serve`](../fn/serve.html) | Serves a folder over HTTP, optionally with a JSON API handler written in Qu, and blocks until interrupted | [Concurrency](concurrency.md) |
 | [`set`](../fn/set.html) | `get` returns the stored value (any type) or `default` (`none` when you give none) if `key` is absent -- the optional third argument is new in v0.4.7; before it was accepted and ignored | [Collections & strings](collections-strings.md) |
 | [`set_metadata`](../fn/set_metadata.html) | Added in v0.2.4. Writes one field of the named schema: `channel`, `comment`, `experiment`, `gain`, `instrument`, `offset`, `operator`, `sample`, `sampling_rate`, `sensor`, `start_time`,.. | [Signal processing](signal-processing.md) |
 | [`set_start_time`](../fn/set_start_time.html) | Added in v0.2.4. Dates the signal: sets the time of sample 0 in seconds | [Signal processing](signal-processing.md) |
@@ -1391,6 +1392,7 @@ program, and a misspelled call suggests the nearest match.
 | [`to_hsl`](../fn/to_hsl.html) | Takes apart any colour the language accepts (`color`, a string) into that space's own coordinates, returned as a Vec of numbers — `to_rgb` gives `(r,g,b)`, `to_hsl` gives `(h,s,l)`,.. | [Plotting](plotting.md) |
 | [`to_hsv`](../fn/to_hsv.html) | Takes `color` (any string/value the language accepts as a colour — name, hex, `rgb(...)`, etc.) and returns its `(h, s, v)` triple as a Vec of numbers | [Plotting](plotting.md) |
 | [`to_int`](../fn/to_int.html) | Rounds to the nearest whole number, ties away from zero — the same primitive `round` uses, so the two agree by construction rather than by coincidence | [Collections & strings](collections-strings.md) |
+| [`to_json`](../fn/to_json.html) | Converts `value` to ordinary JSON text, the kind every other tool reads (unlike `jsonify`, which writes Qu's own `{"type": ...}` save envelope) | [File I/O](file-io.md) |
 | [`to_lab`](../fn/to_lab.html) | Takes apart any colour the language accepts (`color`, a string) into that space's own coordinates, returned as a Vec of numbers — `to_rgb` gives `(r,g,b)`, `to_hsl` gives `(h,s,l)`,.. | [Plotting](plotting.md) |
 | [`to_rgb`](../fn/to_rgb.html) | Takes apart any colour the language accepts (`color`, a string) into that space's own coordinates, returned as a Vec of numbers — `to_rgb` gives `(r,g,b)`, `to_hsl` gives `(h,s,l)`,.. | [Plotting](plotting.md) |
 | [`to_unit`](../fn/to_unit.html) | Added in v0.2.4. Alias of `convert_unit(s, unit)` above — the spec's own second spelling, kept so a reader following `toolkit-signal.md` §10 literally finds it | [Signal processing](signal-processing.md) |

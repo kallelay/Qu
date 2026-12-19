@@ -428,6 +428,52 @@ print(length(body))            # e.g. 559 -- byte length of the fetched page
 (`read_line`/`read_all`/`eof`/`close`), polymorphic with `StreamFile` — see
 [Polymorphic Streams: `StreamFile` / `StreamURL`](file-io.md#polymorphic-streams-streamfile--streamurl).
 
+### Serving a folder and a JSON API: `serve`
+
+Two one-liners:
+
+```qu,no-run
+serve(8080)                       # this folder, like `python -m http.server`
+serve(8080, api=handler)          # ...and /api/... answered by your function
+```
+
+Then open `http://127.0.0.1:8080/`. The call blocks the script (like a
+`tcp_accept` loop) and serves until you press Ctrl+C.
+
+| Function | Signature | Description |
+|---|---|---|
+| `serve` | `serve(port, [folder], [api=handler], [prefix="/api"], [open=false], [max_requests=n])` | Serves a folder over HTTP, optionally with a JSON API handler written in Qu, and blocks until interrupted. `port` (integer, 0-65535; 0 asks the OS for a free one, and the banner `serve` prints says which) is the TCP port. `folder` (string, default `"."`) is the folder to serve, e.g. `serve(8080, "site/")`. Static files: GET and HEAD only, `index.html` for a folder, correct `Content-Type` for html/css/js/json/png/jpg/gif/svg/txt/csv/wasm/pdf and a few more (anything else `application/octet-stream`), 404 for a missing file, for a folder without `index.html` (there is no listing) and for any dot-file, and a 301 from `/sub` to `/sub/`. Nothing outside the folder is ever served: `..`, `%2e%2e`, backslashes, drive letters and absolute paths all end as 404. `api=` is a function of one argument, `req`, a record with `method` (`"GET"`, `"POST"`, ...), `path` (decoded, prefix included), `query` (a record of strings), `headers` (a dict, lower-case names) and `body` (the parsed JSON when the request's `Content-Type` says JSON, otherwise the raw text, or `none` when empty). **The rule: a request whose path is `prefix` or starts with `prefix/` goes to the handler, every other request is a static-file request.** Whatever the handler returns is sent as plain JSON (see `to_json`) with status 200; if it raises (or returns something with no JSON form), the reply is a 500 with `{"error": "..."}` and the server keeps going; a malformed JSON body is answered 400 without calling the handler. `prefix` (string starting with `/`) changes the handler's prefix. `open=true` binds every network interface; the default binds `127.0.0.1` only, so other machines cannot connect. `max_requests=n` makes `serve` return `none` after answering `n` requests instead of serving forever (used by the tests, handy in scripts). Requests are answered one at a time; a request must arrive within 10 seconds, headers are capped at 16 KB and a body at 1 MB, and a slow client delays nobody else. Unknown options are an error, and `--sandbox` refuses `serve`. *Added in v0.4.47* |
+
+A page, a folder and a small API in one script:
+
+```qu,no-run
+items = ("pi", "e", "phi")
+
+function handler(req)
+    if req.method == "POST"
+        items = append(items, req.body.name)
+        return {count = len(items)}
+    end if
+    return {items = items, query = req.query}
+end function
+
+serve(8080, "site/", api=handler)
+```
+
+`curl "http://127.0.0.1:8080/api/items?limit=2"` answers with the record as JSON
+(`{"items":["pi","e","phi"],"limit":"2", ...}`: query values are always strings);
+`curl -X POST -H "Content-Type: application/json" -d '{"name":"tau"}' http://127.0.0.1:8080/api/items`
+reaches the handler with `req.body.name` already parsed. The handler runs on
+the script's own interpreter, one request at a time.
+
+**Not delivered** (not in `serve`, by design or not yet): a config file,
+virtual hosts, a reverse proxy, TLS/HTTPS, WebSockets, directory listings,
+CGI, templates. Also absent: custom status codes or response headers from the
+handler (it always answers 200 or 500), cookies and sessions, authentication,
+chunked request bodies, range requests, keep-alive and concurrent handler
+calls (each connection answers one request, then closes), access logs, and
+a background/stop handle (use `max_requests`, or Ctrl+C).
+
 ### TCP sockets
 
 Reach for raw TCP sockets when `http_get`'s one-shot GET isn't enough —

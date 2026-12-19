@@ -10,6 +10,13 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.47]
+
+### Added
+
+- **`serve(port)`**: serves the current folder over HTTP like `python -m http.server` (GET/HEAD, `index.html` for a folder, content types, 404, no directory listing, nothing outside the folder). `serve(8080, "site/")` serves another folder; `serve(8080, api=handler)` sends `/api/...` requests to a Qu function of one argument `req` (`method`, `path`, `query`, `headers`, `body`) and replies with whatever it returns as plain JSON, 500 with a JSON error if it raises. Binds 127.0.0.1 unless `open=true`; 1 MB body cap, read timeouts; denied by `--sandbox`; `max_requests=n` makes it return. Documented with a "Not delivered" list (TLS, WebSockets, listings, ...).
+- **`to_json(value)`**: plain JSON text (records to objects, tables to arrays of row objects, NaN/Inf to `null`); `jsonify` still writes Qu's own save envelope.
+
 ## [0.4.46]
 
 ### Added

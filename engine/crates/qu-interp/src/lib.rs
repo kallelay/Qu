@@ -268,6 +268,9 @@ pub mod proc_ops;
 /// `fs_ops`/`py_exec`/`llm_bridge` already established.
 pub mod net_ops;
 
+/// `serve(port)` — static folder + optional JSON API server (v0.4.47).
+pub mod serve_ops;
+
 /// `serial_open`/`serial_ports`/`.read_line()`/`.read_bytes(n)`/`.write(data)`/
 /// `.available()`/`.close()` (§ real serial port I/O, 2026-09-01) — genuine
 /// UART/RS-232/USB-serial support via the `serialport` crate, following the
@@ -3038,7 +3041,7 @@ fn flatten_labels(args: &[Value]) -> Vec<String> {
 /// ohms with nothing saying so. Everywhere else the tag is only lost for
 /// the rest of the expression.
 const UNIT_REFUSING: &[&str] = &[
-    "jsonify", "xmlify", "csvify", "write_csv", "write_report",
+    "jsonify", "to_json", "xmlify", "csvify", "write_csv", "write_report",
     "report", "h1", "h2", "h3", "p", "flush", "span", "element_at",
 ];
 
@@ -19419,6 +19422,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "tcp_recv",
             "tcp_close",
             "listen_pool",
+            "serve",
             "python_exec",
             // `js_exec`/`matlab_exec` run a guest interpreter on the same
             // contract `python_exec` does and were simply missed when this
@@ -45079,7 +45083,7 @@ self.eval_grad(loss, wrt)
             // § JSON dotted-path access (2026-09-23, `json_ops.rs`) -- see
             // that module's own doc comment for why it re-parses the raw
             // JSON rather than reusing parse_json's content-shape inference.
-            "json_get" | "json_set" | "json_delete" => json_ops::call(f, arg_all(&args), &style),
+            "json_get" | "json_set" | "json_delete" | "to_json" => json_ops::call(f, arg_all(&args), &style),
 
             // § archives and compressed files (v0.4.25, `archive_ops.rs`).
             n if archive_ops::NAMES.contains(&n) => archive_ops::call(self, f, arg_all(&args), &style),
@@ -45153,6 +45157,8 @@ self.eval_grad(loss, wrt)
             // `StreamURL(url)` (§ StreamFile/StreamURL polymorphic streams,
             // 2026-08-31) — see `net_ops::stream_url`'s own doc comment.
             "http_get" | "StreamURL" => net_ops::call(f, arg_all(&args)),
+            // `serve(port, dir, api=handler, ...)` (v0.4.47, `serve_ops.rs`).
+            "serve" => serve_ops::call(self, arg_all(&args), &style),
 
             // Serial ports (`serial_ops.rs`); reading and writing them is
             // `stream_ops.rs`.
@@ -49752,7 +49758,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "score_classifier", "score_regressor", "scpi", "search_space", "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
     "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_flush", "serial_mock", "serial_open", "serial_pair", "serial_ports",
-    "series", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256", "shap_values",
+    "series", "serve", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256", "shap_values",
     "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
     "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
     "simulate", "sin", "sinad", "sinad_estimate", "sine", "sinh", "size", "sizeof", "skewness",
@@ -49770,7 +49776,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "tanh", "tape_reset", "tcdf", "tcp_accept", "tcp_close", "tcp_connect", "tcp_listen",
     "tcp_port", "tcp_recv", "tcp_send", "tell", "tex", "text", "tf", "thd", "thd_n", "theme",
     "threshold", "tic", "time_to_sample", "timer", "timestamps", "tinv", "title", "tkeo",
-    "tmp_file", "to_bool", "to_cmyk", "to_digital", "to_float", "to_hsl", "to_hsv", "to_int",
+    "tmp_file", "to_bool", "to_cmyk", "to_digital", "to_float", "to_hsl", "to_hsv", "to_int", "to_json",
     "to_lab", "to_rgb", "to_unit", "to_vec", "toc", "toeplitz", "toggle_bit", "tolower", "touch",
     "toupper", "tpdf", "trace", "trace_diff", "trace_load", "trace_save", "track", "train_loop",
     "train_test_split", "train_val_test_split", "transfer_function", "transform",

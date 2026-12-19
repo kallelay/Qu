@@ -9,7 +9,7 @@
   },
   "package": {
     "productName": "Qu Studio",
-    "version": "0.4.46"
+    "version": "0.4.47"
   },
   "tauri": {
     "allowlist": {

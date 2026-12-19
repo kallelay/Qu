@@ -42,6 +42,7 @@ use crate::{e, text_arg, EvalError, Value, R};
 
 pub fn call(f: &str, args: &[Value], _style: &[(String, Value)]) -> R<Value> {
     match f {
+        "to_json" => to_json(args),
         "json_get" => json_get(args),
         "json_set" => json_set(args),
         "json_delete" => json_delete(args),
@@ -372,4 +373,153 @@ mod tests {
         let out = s(json_delete(&a));
         assert_eq!(out, r#"{"a":1}"#);
     }
+}
+
+// ================= to_json: a plain JSON writer =================
+//
+// `jsonify` writes Qu's tagged save envelope (`{"type": "vec", ...}`);
+// `to_json` writes the JSON every other tool expects. Mapping:
+//   none -> null, bool -> true/false, number -> number (a whole number is
+//   written without a decimal point), NaN/Inf -> null (JSON has no such
+//   numbers), string -> string, vector/list -> array, matrix -> array of row
+//   arrays, record/dict -> object (field order kept), table -> array of one
+//   object per row, mask -> array of booleans.
+// A value with a unit is refused (`UNIT_REFUSING` in lib.rs) and so is
+// anything with no plain JSON shape (complex, signal, function, handles...):
+// an error, never a quietly wrong document.
+
+fn to_json(args: &[Value]) -> R<Value> {
+    let v = crate::arg0(args)?;
+    let mut out = String::new();
+    write_json(v, &mut out)?;
+    Ok(Value::Str(out.into()))
+}
+
+/// The plain JSON text for `v` (see the section comment above).
+pub fn to_json_text(v: &Value) -> R<String> {
+    let mut out = String::new();
+    write_json(v, &mut out)?;
+    Ok(out)
+}
+
+fn write_num(x: f64, out: &mut String) {
+    if !x.is_finite() {
+        out.push_str("null");
+    } else if x == x.trunc() && x.abs() < 1e15 {
+        // `-0` prints as 0.
+        out.push_str(&format!("{}", x as i64));
+    } else {
+        match serde_json::Number::from_f64(x) {
+            Some(n) => out.push_str(&n.to_string()),
+            None => out.push_str("null"),
+        }
+    }
+}
+
+fn write_str(s: &str, out: &mut String) {
+    out.push_str(&serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string()));
+}
+
+fn write_json(v: &Value, out: &mut String) -> R<()> {
+    match v {
+        Value::Nothing => out.push_str("null"),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Num(x) => write_num(*x, out),
+        Value::Str(s) => write_str(s, out),
+        Value::Vec(xs) => {
+            out.push('[');
+            for (i, x) in xs.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_num(*x, out);
+            }
+            out.push(']');
+        }
+        Value::Mask(bs) => {
+            out.push('[');
+            for (i, b) in bs.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(if *b { "true" } else { "false" });
+            }
+            out.push(']');
+        }
+        Value::Mat(m) => {
+            let (rows, cols) = m.shape();
+            out.push('[');
+            for r in 0..rows {
+                if r > 0 {
+                    out.push(',');
+                }
+                out.push('[');
+                for c in 0..cols {
+                    if c > 0 {
+                        out.push(',');
+                    }
+                    write_num(m.get(r, c).unwrap_or(f64::NAN), out);
+                }
+                out.push(']');
+            }
+            out.push(']');
+        }
+        Value::List(items) => {
+            out.push('[');
+            for (i, it) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_json(it, out)?;
+            }
+            out.push(']');
+        }
+        Value::Dict(_) | Value::Record(_) => {
+            let pairs = v.pair_slice().unwrap_or(&[]);
+            out.push('{');
+            for (i, (k, val)) in pairs.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_str(k, out);
+                out.push(':');
+                write_json(val, out)?;
+            }
+            out.push('}');
+        }
+        Value::Table(t) => {
+            let names = t.column_names();
+            out.push('[');
+            for r in 0..t.nrows() {
+                if r > 0 {
+                    out.push(',');
+                }
+                out.push('{');
+                for (ci, name) in names.iter().enumerate() {
+                    if ci > 0 {
+                        out.push(',');
+                    }
+                    write_str(name, out);
+                    out.push(':');
+                    match t.col(name) {
+                        Some(crate::table::Column::Num(xs)) => write_num(xs.get(r).copied().unwrap_or(f64::NAN), out),
+                        Some(crate::table::Column::Str(xs)) => write_str(xs.get(r).map(|s| s.as_str()).unwrap_or(""), out),
+                        None => out.push_str("null"),
+                    }
+                }
+                out.push('}');
+            }
+            out.push(']');
+        }
+        Value::Quantity(..) => {
+            return e("to_json: a value with a unit has no plain JSON form -- strip the unit first, so the number is not mistaken for a bare one")
+        }
+        other => {
+            return e(format!(
+                "to_json: a {} has no plain JSON representation -- expected a number, string, boolean, none, vector, matrix, list, dict, record or table",
+                other.type_name()
+            ))
+        }
+    }
+    Ok(())
 }
