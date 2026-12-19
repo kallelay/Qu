@@ -81,7 +81,7 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>()
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>()
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 on <span class="f">frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>) <span class="k">do</span> f
@@ -92,21 +92,7 @@ on <span class="f">timeout</span>(rx, <span class="n">0.5</span>) <span class="k
 <span class="k">end</span> on
 <span class="f">run_for</span>(<span class="n">10</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-    ... 1990 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
