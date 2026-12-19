@@ -107,10 +107,21 @@ on <span class="f">timeout</span>(rx, <span class="n">0.5</span>) <span class="k
 <span class="k">end</span> on
 <span class="f">run_for</span>(<span class="n">10</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>instrument silent for 0.501111 s
-run started
-· run_for(10s): 1001 timer firing(s) across 3 registered timer(s) (ran in real time)
-· on frame(rx, "i16", sync=170, count="u16", crc="crc16-ccitt"): no frame arrived</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="out"><span class="lbl">output</span><pre>low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+    ... 1990 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example hasout"><pre class="hl"><code>every <span class="n">0.01</span> <span class="k">do</span>
     x = <span class="f">sin</span>(<span class="n">1</span>)
 <span class="k">end</span>
@@ -118,7 +129,7 @@ run started
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+· real time (soft): start lateness mean 0.000 ms, max 0.013 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example"><pre class="hl"><code>every <span class="n">0.1</span>, worker=<span class="k">true</span> <span class="k">as</span> poll <span class="k">do</span>      <span class="c"># one-line common case: add worker=true</span>
     v = <span class="f">scpi</span>(slow_instrument, <span class="s">"MEAS?"</span>, <span class="a">reply</span>=<span class="s">"number"</span>, <span class="a">timeout</span>=<span class="n">2</span>)
     <span class="f">channel_send</span>(results, v)
@@ -141,7 +152,7 @@ stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max l
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.44 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.45 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

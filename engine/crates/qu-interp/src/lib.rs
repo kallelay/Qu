@@ -4260,6 +4260,13 @@ pub struct Interp {
     /// almost every script, which is the only thing statement execution
     /// tests.
     on_handlers: Vec<on_events::OnHandler>,
+    /// Module-level writes since the last poll; kept only while an
+    /// `on every` handler exists (`every_on`). See `on_events::WriteNote`.
+    write_notes: Vec<on_events::WriteNote>,
+    every_on: bool,
+    /// The variable an element assignment is writing: its `var_put` is not a
+    /// write to the whole variable.
+    partial_write: Option<String>,
     /// `on frame` / `on timeout` handlers (v0.4.43): read only while
     /// `run_for` or `wait until` waits, so they are kept apart from the
     /// handlers that are checked after every statement.
@@ -6882,6 +6889,9 @@ impl Interp {
             typed_any: false,
             frozen_types: None,
             on_handlers: Vec::new(),
+            write_notes: Vec::new(),
+            every_on: false,
+            partial_write: None,
             sources: Vec::new(),
             sources_pumped: 0,
             source_depth: 0,
@@ -7297,12 +7307,17 @@ impl Interp {
                         self.frames[idx].insert(k, v);
                     }
                 },
-                Scope::Global => match self.env.get_mut(name) {
-                    Some(slot) => *slot = v,
-                    None => {
-                        self.env.insert(name.to_string(), v);
+                Scope::Global => {
+                    match self.env.get_mut(name) {
+                        Some(slot) => *slot = v,
+                        None => {
+                            self.env.insert(name.to_string(), v);
+                        }
                     }
-                },
+                    if self.every_on {
+                        self.note_write(name);
+                    }
+                }
             },
             Some(group) => {
                 let members = {
@@ -7317,6 +7332,9 @@ impl Interp {
                 for (mscope, mname) in members {
                     match mscope {
                         Scope::Global => {
+                            if self.every_on {
+                                self.note_write(&mname);
+                            }
                             self.env.insert(mname, v.clone());
                         }
                         Scope::Frame(idx) => {
@@ -8878,6 +8896,9 @@ impl Interp {
                 Ok(())
             }
             Stmt::FieldAssign { name, field, rhs } => {
+                if self.every_on && self.writes_to_global(name) && !self.frames.last().is_some_and(|f| f.contains_key(name.as_str())) {
+                    self.write_notes.push(on_events::WriteNote::Field(name.clone(), field.clone()));
+                }
                 let target = self
                     .var_get(name)
                     .cloned()
@@ -9092,15 +9113,10 @@ impl Interp {
                 rhs,
                 suffix,
             } => {
-                if suffix.is_none() && !self.typed_any {
-                    return self.exec_index_assign(name, indices, op, rhs, None);
+                if self.every_on {
+                    return self.exec_index_assign_noted(name, indices, op, rhs, *suffix);
                 }
-                let typed = self.element_type(name, *suffix)?;
-                self.exec_index_assign(name, indices, op, rhs, typed)?;
-                match typed {
-                    Some((s, _)) => self.set_type(name, s),
-                    None => Ok(()),
-                }
+                self.exec_index_assign_plain(name, indices, op, rhs, *suffix)
             }
             Stmt::Deferred { name, rhs } => {
                 // eager in M2; the fusing planner is a later milestone
@@ -12369,6 +12385,18 @@ impl Interp {
     /// `x[i] = v`, `x[a:b] = v`, `x[mask] = v`, `x[idx] = v` (and `op=` forms).
     /// Resolves the target positions, then writes through
     /// `qu_core::selection::indexed_assign` so native/WASM share the semantics.
+    fn exec_index_assign_plain(&mut self, name: &str, indices: &[Idx], op: &str, rhs: &Expr, suffix: Option<Sigil>) -> R<()> {
+        if suffix.is_none() && !self.typed_any {
+            return self.exec_index_assign(name, indices, op, rhs, None);
+        }
+        let typed = self.element_type(name, suffix)?;
+        self.exec_index_assign(name, indices, op, rhs, typed)?;
+        match typed {
+            Some((s, _)) => self.set_type(name, s),
+            None => Ok(()),
+        }
+    }
+
     fn exec_index_assign(
         &mut self,
         name: &str,

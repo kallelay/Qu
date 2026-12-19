@@ -825,6 +825,12 @@ pub enum OnTrigger {
     Change(Expr),
     /// `on x > 5`: a condition turning from false to true.
     Condition(Expr),
+    /// `on every(x)` (v0.4.45): every write to a variable, field or element,
+    /// the same value included.
+    EveryChange(Expr),
+    /// `on every x > 5` (v0.4.45): every write to what the condition reads,
+    /// for as long as it is true.
+    EveryCondition(Expr),
     /// `on error e`: an error that nothing caught, about to stop the script.
     Error(String),
     /// `on frame(port, layout, ...)` / `on timeout(port, seconds)` (v0.4.43):
@@ -868,6 +874,27 @@ pub fn timer_word_opens_block(next: Option<&Tok>) -> bool {
             | Some(Tok::Newline | Tok::Eof | Tok::Op(";"))
             | None
     )
+}
+
+/// After `on every`: does the next token start what `every` modifies
+/// (`on every x < 3`, `on every(x)`, `on every not done`), or does it continue
+/// a condition that is just a variable named `every` (`on every == 1`,
+/// `on every do`, `on every once`, `on every as h`)? Shared by the parser only:
+/// `on_opens_block` already treats both spellings as blocks.
+fn on_every_modifies(next: Option<&Tok>) -> bool {
+    matches!(
+        next,
+        Some(
+            Tok::Ident(_)
+                | Tok::Suffixed(..)
+                | Tok::Int(_)
+                | Tok::Float(_)
+                | Tok::Str(_)
+                | Tok::UnitLit(_, _)
+                | Tok::Op("(")
+                | Tok::Keyword("not" | "true" | "false")
+        )
+    ) && !matches!(next, Some(Tok::Ident(w)) if w == "once")
 }
 
 /// Whether the statement starting `on <next> <after...>` opens a block closed
@@ -3203,7 +3230,11 @@ impl Parser {
             self.expect_end(&["on", "do"])?;
             return Ok(Stmt::On { trigger: OnTrigger::Source(call), param, name, reentry: None, now: None, count, body });
         }
-        let is_change = matches!(self.peek(), Tok::Ident(w) if w == "change")
+        // `on every ...` (v0.4.45): `every` directly after `on`, followed by
+        // something it can modify. A variable called `every` in a plain
+        // condition (`on every == 1`, `on every do`) is still a condition.
+        let every = matches!(self.peek(), Tok::Ident(w) if w == "every") && on_every_modifies(Some(self.peek_at(1)));
+        let every_call = every
             && matches!(self.peek_at(1), Tok::Op("("))
             && self.paren_close_offset(1).is_some_and(|c| {
                 matches!(
@@ -3211,12 +3242,27 @@ impl Parser {
                     Tok::Keyword("do" | "as") | Tok::Newline | Tok::Eof | Tok::Op(";") | Tok::Op(",") | Tok::Ident(_)
                 )
             });
+        if every {
+            self.bump(); // every
+        }
+        let is_change = every_call
+            || (matches!(self.peek(), Tok::Ident(w) if w == "change")
+                && matches!(self.peek_at(1), Tok::Op("("))
+                && self.paren_close_offset(1).is_some_and(|c| {
+                    matches!(
+                        self.peek_at(c + 1),
+                        Tok::Keyword("do" | "as") | Tok::Newline | Tok::Eof | Tok::Op(";") | Tok::Op(",") | Tok::Ident(_)
+                    )
+                }));
         let trigger = if is_change {
-            self.bump(); // change
+            let form = if every_call { "on every" } else { "on change" };
+            if !every_call {
+                self.bump(); // change
+            }
             self.expect_op("(")?;
             let target = self.expression()?;
             if self.at_op(",") {
-                return self.err("`on change(...)` watches one value; write one `on change` per value, and put options after the `)`");
+                return self.err(format!("`{form}(...)` watches one value; write one `{form}` per value, and put options after the `)`"));
             }
             self.expect_op(")")?;
             fn plain(e: &Expr) -> bool {
@@ -3228,14 +3274,24 @@ impl Parser {
             }
             if let Expr::Suffixed { sigil, .. } = &target {
                 return self.err(format!(
-                    "`on change(...)`: watch the variable without the `{}` suffix",
+                    "`{form}(...)`: watch the variable without the `{}` suffix",
                     sigil.symbol()
                 ));
             }
             if !plain(&target) {
-                return self.err("`on change(...)` takes a variable, field or element (`x`, `r.a`, `v[2]`); to react to a computed value, write a condition: `on max(v) > 5`");
+                return self.err(if every_call {
+                    "`on every(...)` takes a variable, field or element (`x`, `r.a`, `v[2]`); to run on every write while a condition holds, write it without parentheses: `on every max(v) > 5`".to_string()
+                } else {
+                    "`on change(...)` takes a variable, field or element (`x`, `r.a`, `v[2]`); to react to a computed value, write a condition: `on max(v) > 5`".to_string()
+                });
             }
-            OnTrigger::Change(target)
+            if every_call {
+                OnTrigger::EveryChange(target)
+            } else {
+                OnTrigger::Change(target)
+            }
+        } else if every {
+            OnTrigger::EveryCondition(self.on_header_expr()?)
         } else {
             OnTrigger::Condition(self.on_header_expr()?)
         };

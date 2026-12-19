@@ -519,6 +519,62 @@ temperature = 80        # prints "now 80"; the condition is still true
 |---|---|
 | `on change(x) [do] [v] ... end` | `x` gets a different value. `x` may be a variable, a field (`r.a`) or an element (`v[2]`). The optional `v`, on the same line, is the new value. |
 | `on <condition> [do] ... end` | the condition goes from false to true. One that is already true at registration does not fire. |
+| `on every <condition> [do] ... end` | after every assignment to something the condition reads, while the condition is true. Same-value writes count. *Added in v0.4.45.* |
+| `on every(x) [do] [v] ... end` | on every write to `x` (a variable, field or element), the same value included. `v` is the value written. *Added in v0.4.45.* |
+
+### Which form fires when
+
+*Added in v0.4.45.* The four forms differ in what counts as an event. For
+`x = 5` followed by the writes in the first column:
+
+| Write | `on x < 3` | `on change(x)` | `on every x < 3` | `on every(x)` |
+|---|---|---|---|---|
+| `x = 2` (5 to 2) | fires (false to true) | fires | fires | fires |
+| `x = 1` (still true) | no | fires | fires | fires |
+| `x = 1` (same value) | no | no | fires | fires |
+| `x = 9` (condition false) | no | fires | no | fires |
+| `x = 9` (same value, false) | no | no | no | fires |
+
+```qu
+x = 5
+on every x < 3 do
+    print("low: {x}")
+end
+x = 2                   # prints "low: 2"
+x = 1                   # prints "low: 1"
+x = 1                   # prints "low: 1" again: a write, same value
+x = 8                   # nothing: the condition is false
+
+on every(x) do v
+    print("wrote {v}")
+end
+x = 8                   # prints "wrote 8", although it did not change
+```
+
+What counts as a write: a plain, compound (`x += 1`), element (`v[2] = 5`),
+handle field (`h.color = "red"`) or `@` assignment, a `for` loop variable, and
+a `global` assignment inside a function. A function's own local of the same
+name is not the watched variable. Assigning a whole vector, matrix or record is
+a write to each of its elements and fields, so `on every(v[2])` also runs on
+`v = [0, 0, 0]`. An element write through a slice or a mask (`v[1:3] = 0`)
+cannot say whether it hit the one watched element; there `on every(v[2])` runs
+only if that element's value changed. A condition on a whole-array write is
+always one write.
+
+`on every <condition>` has to know which variables to look at, so the
+condition may use variables, operators, indexing and the plain functions `abs`,
+`all`, `any`, `ceil`, `floor`, `isempty`, `isnan`, `length`, `max`, `mean`,
+`median`, `min`, `norm`, `numel`, `rms`, `round`, `sqrt`, `std` and `sum`. A
+condition that calls a function of your own, or reads a handle (a queue, a
+channel, a file), is an error at the `on` line; write `on every(x)` for the
+variable that matters, and test the rest in the body. It does not run at
+registration unless `now=true` (and then only if the condition is true).
+
+`every` is also the timer word (`every 0.1 do ... end`). `on` followed directly
+by `every` and then something `every` can modify (a name, a number, `not`, a
+parenthesis) is the new form; a variable called `every` used as the whole
+condition (`on every == 1`, `on every do`, `on every once`, `on every as h`)
+is still a plain condition.
 
 `on elapsed(t)` and `on elapsedOnce(t)` are the timer forms: they fire inside
 `run_for`, while the timer `t` is running.
@@ -535,7 +591,8 @@ options:
 | `reentry="ignore"` | Lets the handler write what it watches (clamping, for instance) without being run again for that write. The default, `"error"`, stops with an error instead of recursing. |
 | `now=true` | Also run once at registration (a condition: only if already true). It counts as one of the firings. |
 
-`reentry=` and `now=` apply to `on change` and `on <condition>` only. Close a
+`reentry=` and `now=` apply to `on change`, `on <condition>` and the `on every`
+forms only. Close a
 handler with `end`, `end on` or `end do` (the last two since v0.4.28).
 
 ```qu

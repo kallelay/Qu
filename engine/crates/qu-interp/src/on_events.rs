@@ -1,4 +1,5 @@
-//! `on change(x)` and `on <condition>` handlers (v0.4.27).
+//! `on change(x)`, `on <condition>`, `on every(x)` and `on every <condition>`
+//! handlers (v0.4.27, v0.4.45).
 //!
 //! There is no event loop and no thread: after each statement, while at least
 //! one handler is registered, the watched values are compared with what they
@@ -6,6 +7,11 @@
 //! compound, indexed, `@`, a function with `global`, a loop variable) without
 //! each of those paths having to announce itself. With no handlers the whole
 //! mechanism is one `is_empty` test per statement.
+//!
+//! `on every` cannot be told by comparing: a write of the same value changes
+//! nothing. While such a handler exists, writes to module-level variables are
+//! noted as they happen (`var_put`, element and field assignment), and the
+//! poll after the statement reads the notes.
 //!
 //! The comparison keeps a reference to the last value seen, so an unchanged
 //! array costs a pointer test. The price is that the first element write to a
@@ -24,8 +30,34 @@ const PURE_CALLS: &[&str] = &[
     "norm", "numel", "rms", "round", "sqrt", "std", "sum",
 ];
 
+/// A write to a module-level variable, noted while an `on every` handler
+/// exists.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum WriteNote {
+    /// The variable as a whole (also what `x += 1`, `@`, a loop variable do).
+    Whole(String),
+    /// `h.field = v` on a handle.
+    Field(String, String),
+    /// `v[i] = x`: the indices that were scalar numbers, `None` for a slice,
+    /// mask or anything else.
+    Index(String, Vec<Option<f64>>),
+}
+
+impl WriteNote {
+    fn root(&self) -> &str {
+        match self {
+            WriteNote::Whole(n) | WriteNote::Field(n, _) | WriteNote::Index(n, _) => n,
+        }
+    }
+}
+
 #[derive(Clone)]
 enum OnKind {
+    /// `on every(x)`: `base` is the value after the last write, used only
+    /// when an element write cannot say which element it hit.
+    EveryChange { target: Arc<Expr>, root: String, base: Value },
+    /// `on every <cond>`: the variables the condition reads.
+    EveryCond { cond: Arc<Expr>, names: Vec<String> },
     // `Arc`: taken out on every check, which runs after every statement.
     Change { target: Arc<Expr>, base: Value },
     /// `deps`: what the condition reads; `None` means it may read something
@@ -167,6 +199,100 @@ fn collect_reads(ex: &Expr, out: &mut Vec<String>, user_fn: &dyn Fn(&str) -> boo
 }
 
 impl Interp {
+    /// A module-level variable was written (`var_put`).
+    pub(crate) fn note_write(&mut self, name: &str) {
+        if self.partial_write.as_deref() == Some(name) {
+            return;
+        }
+        if matches!(self.write_notes.last(), Some(WriteNote::Whole(n)) if n == name) {
+            return;
+        }
+        self.write_notes.push(WriteNote::Whole(name.to_string()));
+    }
+
+    /// `name[i] = x` while an `on every` handler exists: note which element.
+    pub(crate) fn exec_index_assign_noted(
+        &mut self,
+        name: &str,
+        indices: &[Idx],
+        op: &str,
+        rhs: &Expr,
+        suffix: Option<Sigil>,
+    ) -> R<()> {
+        let global = self.writes_to_global(name) && !self.frames.last().is_some_and(|f| f.contains_key(name));
+        if !global {
+            return self.exec_index_assign_plain(name, indices, op, rhs, suffix);
+        }
+        let idx: Vec<Option<f64>> = indices
+            .iter()
+            .map(|i| match i {
+                Idx::Expr(ex) => match self.eval(ex) {
+                    Ok(Value::Num(n)) => Some(n),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        let before = self.partial_write.replace(name.to_string());
+        let r = self.exec_index_assign_plain(name, indices, op, rhs, suffix);
+        self.partial_write = before;
+        if r.is_ok() {
+            self.write_notes.push(WriteNote::Index(name.to_string(), idx));
+        }
+        r
+    }
+
+    /// Whether any of `notes` is a write to what `target` (`x`, `r.a`,
+    /// `v[2]`) names. `None` when an element write cannot say (a slice or
+    /// mask): the caller then falls back to "did the value change".
+    fn target_written(&mut self, target: &Expr, root: &str, notes: &[WriteNote]) -> R<Option<bool>> {
+        // the step directly above the variable
+        fn first_step<'a>(ex: &'a Expr) -> Option<&'a Expr> {
+            match ex {
+                Expr::Field { value, .. } | Expr::Index { value, .. } => match value.as_ref() {
+                    Expr::Name(_) => Some(ex),
+                    inner => first_step(inner),
+                },
+                _ => None,
+            }
+        }
+        let step = first_step(target);
+        let mut unsure = false;
+        for note in notes.iter().filter(|n| n.root() == root) {
+            match (note, step) {
+                (WriteNote::Whole(_), _) | (_, None) => return Ok(Some(true)),
+                (WriteNote::Field(_, f), Some(Expr::Field { name: field, .. })) => {
+                    if f == field {
+                        return Ok(Some(true));
+                    }
+                }
+                (WriteNote::Index(_, idx), Some(Expr::Index { indices, .. })) => {
+                    let mut want = Vec::new();
+                    for i in indices {
+                        match i {
+                            Idx::Expr(ex) => match self.eval_trigger(ex)? {
+                                Value::Num(n) => want.push(Some(n)),
+                                _ => want.push(None),
+                            },
+                            _ => want.push(None),
+                        }
+                    }
+                    let known = want.len() == idx.len() && want.iter().chain(idx.iter()).all(|k| k.is_some());
+                    if known {
+                        if want == *idx {
+                            return Ok(Some(true));
+                        }
+                    } else {
+                        unsure = true;
+                    }
+                }
+                // an element write is not a write to a field, and the reverse
+                _ => {}
+            }
+        }
+        Ok(if unsure { None } else { Some(false) })
+    }
+
     /// Whether the innermost frame is a handler's: it holds only the
     /// handler's parameter, and every other write goes to module scope.
     pub(crate) fn in_handler_frame(&self) -> bool {
@@ -272,6 +398,8 @@ impl Interp {
     ) -> R<()> {
         let label = match trigger {
             OnTrigger::Change(t) => format!("on change({})", diagram::expr_label(t)),
+            OnTrigger::EveryChange(t) => format!("on every({})", diagram::expr_label(t)),
+            OnTrigger::EveryCondition(c) => format!("on every {}", diagram::expr_label(c)),
             OnTrigger::Condition(c) => format!("on {}", diagram::expr_label(c)),
             OnTrigger::Error(param) => format!("on error {param}"),
             OnTrigger::Source(call) => format!("on {}", diagram::expr_label(call)),
@@ -317,7 +445,7 @@ impl Interp {
         let mut initial = None;
         let kind = match trigger {
             OnTrigger::Error(_) | OnTrigger::Source(_) => unreachable!("registered above"),
-            OnTrigger::Change(target) => {
+            OnTrigger::Change(target) | OnTrigger::EveryChange(target) => {
                 fn root(e: &Expr) -> Option<&str> {
                     match e {
                         Expr::Name(n) => Some(n),
@@ -341,9 +469,14 @@ impl Interp {
                 if fire_now {
                     initial = Some(base.clone());
                 }
-                OnKind::Change { target: Arc::new(target.clone()), base }
+                if matches!(trigger, OnTrigger::EveryChange(_)) {
+                    self.every_on = true;
+                    OnKind::EveryChange { target: Arc::new(target.clone()), root: var.to_string(), base }
+                } else {
+                    OnKind::Change { target: Arc::new(target.clone()), base }
+                }
             }
-            OnTrigger::Condition(cond) => {
+            OnTrigger::Condition(cond) | OnTrigger::EveryCondition(cond) => {
                 let mut names = Vec::new();
                 let user_fn = |f: &str| self.has_user_fn(f);
                 let complete = collect_reads(cond, &mut names, &user_fn);
@@ -354,6 +487,26 @@ impl Interp {
                     }
                 }
                 let was = self.condition_value(&label, cond)?;
+                if matches!(trigger, OnTrigger::EveryCondition(_)) {
+                    if !complete {
+                        return e(format!(
+                            "`{label}`: the condition calls something that may read state it does not name, so the writes it depends on cannot be told; use only variables, comparisons and plain functions of them (abs, max, sum, length, ...), or write `on every(x)` for the variable that matters"
+                        ));
+                    }
+                    for n in &names {
+                        match self.env.get(n) {
+                            None => {
+                                return e(format!("`{label}`: `{n}` is not defined yet; give it its first value before the handler"))
+                            }
+                            Some(v) => Self::refuse_handle(&label, v)?,
+                        }
+                    }
+                    if fire_now && was {
+                        initial = Some(Value::Bool(true));
+                    }
+                    self.every_on = true;
+                    OnKind::EveryCond { cond: Arc::new(cond.clone()), names }
+                } else {
                 let deps = complete
                     .then(|| {
                         names
@@ -366,6 +519,7 @@ impl Interp {
                     initial = Some(Value::Bool(true));
                 }
                 OnKind::Condition { cond: Arc::new(cond.clone()), was, deps }
+                }
             }
         };
 
@@ -392,12 +546,38 @@ impl Interp {
 
     /// Did handler `i`'s event happen since the last look? Updates the
     /// baseline either way, so what happens while paused is not replayed.
-    fn check_handler(&mut self, i: usize) -> R<Option<Value>> {
+    fn check_handler(&mut self, i: usize, notes: &[WriteNote]) -> R<Option<Value>> {
         // Borrowed apart from `env`, so the common "nothing changed" answer
         // allocates nothing.
         let env = &self.env;
         let h = &mut self.on_handlers[i];
         let (target, cond, was) = match &mut h.kind {
+            OnKind::EveryChange { target, root, .. } => {
+                if !notes.iter().any(|n| n.root() == root.as_str()) {
+                    return Ok(None);
+                }
+                let (target, root) = (target.clone(), root.clone());
+                let label = h.label.clone();
+                let hit = self.target_written(&target, &root, notes)?;
+                let now = self.eval_trigger(&target).map_err(|err| EvalError {
+                    msg: format!("`{label}`: the watched value can no longer be read: {}", err.msg),
+                })?;
+                let OnKind::EveryChange { base, .. } = &mut self.on_handlers[i].kind else { return Ok(None) };
+                let hit = hit.unwrap_or_else(|| !same_value(base, &now));
+                *base = now.clone();
+                if hit {
+                    Self::refuse_handle(&label, &now)?;
+                }
+                return Ok(hit.then_some(now));
+            }
+            OnKind::EveryCond { cond, names } => {
+                if !notes.iter().any(|n| names.iter().any(|x| x == n.root())) {
+                    return Ok(None);
+                }
+                let (cond, label) = (cond.clone(), h.label.clone());
+                let is = self.condition_value(&label, &cond)?;
+                return Ok(is.then_some(Value::Bool(true)));
+            }
             OnKind::Change { target, base } => match target.as_ref() {
                 Expr::Name(n) => {
                     let Some(now) = env.get(n) else { return Ok(None) };
@@ -455,13 +635,14 @@ impl Interp {
     pub(crate) fn rebaseline_handlers(&mut self) {
         for i in 0..self.on_handlers.len() {
             let (target, cond) = match &self.on_handlers[i].kind {
-                OnKind::Change { target, .. } => (Some(target.clone()), None),
+                OnKind::Change { target, .. } | OnKind::EveryChange { target, .. } => (Some(target.clone()), None),
+                OnKind::EveryCond { .. } => continue,
                 OnKind::Condition { cond, .. } => (None, Some(cond.clone())),
             };
             // a trigger that cannot be read now will say so at the next check
             if let Some(target) = target {
                 if let Ok(now) = self.eval_trigger(&target) {
-                    if let OnKind::Change { base, .. } = &mut self.on_handlers[i].kind {
+                    if let OnKind::Change { base, .. } | OnKind::EveryChange { base, .. } = &mut self.on_handlers[i].kind {
                         *base = now;
                     }
                 }
@@ -485,6 +666,8 @@ impl Interp {
         if self.on_polling {
             return Ok(());
         }
+        // Taken now: a handler's own writes are noted for the polls inside it.
+        let notes = std::mem::take(&mut self.write_notes);
         // Indices must stay put while a handler is running.
         if self.on_depth == 0 {
             self.on_handlers.retain(|h| !h.control.lock().unwrap().removed);
@@ -498,7 +681,7 @@ impl Interp {
                 (st.removed, st.running && !st.used_up())
             };
             if !removed {
-                if let Some(v) = self.check_handler(i)? {
+                if let Some(v) = self.check_handler(i, &notes)? {
                     if enabled {
                         let h = &self.on_handlers[i];
                         if !h.busy {

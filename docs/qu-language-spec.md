@@ -4886,7 +4886,7 @@ on key "space" do pause end
 every 1 s do tick() end                        # timer form (§47.1)
 ```
 
-> **Status (v0.4.27).** What runs: `on change(x) [do] [v]`, `on <condition>` (fires on false to true), `on elapsed(t)`/`on elapsedOnce(t)` and `every`/`after`/`at` (inside `run_for`). Since v0.4.28 an `on` handler also takes `once`, `repeat=n` and `as h`, `rearm(h)` allows a used-up one to fire once more, and the block may close with `end`, `end on` or `end do`; there is no `on every` form. There is no cooperative scheduler: change and condition handlers run between statements. Not implemented: `flag()`, `set`, `clear` and `on key`. See the Concurrency chapter, "Events".
+> **Status (v0.4.27).** What runs: `on change(x) [do] [v]`, `on <condition>` (fires on false to true), `on every <condition>` and `on every(x)` (fire on every write; since v0.4.45), `on elapsed(t)`/`on elapsedOnce(t)` and `every`/`after`/`at` (inside `run_for`). Since v0.4.28 an `on` handler also takes `once`, `repeat=n` and `as h`, `rearm(h)` allows a used-up one to fire once more, and the block may close with `end`, `end on` or `end do`. There is no cooperative scheduler: change and condition handlers run between statements. Not implemented: `flag()`, `set`, `clear` and `on key`. See the Concurrency chapter, "Events".
 
 `on EVENT do … end` registers a handler on the cooperative scheduler (§47.9);
 handlers are ordinary code and may themselves `await`. `flag()` plus `set`/`clear`

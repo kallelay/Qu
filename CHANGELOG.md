@@ -10,6 +10,12 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.45]
+
+### Added
+
+- **`on every`**: the member of the `on` family that fires on every write, not only on a flip or a different value. `on every <condition> [do] ... end` runs after each assignment to anything the condition reads, for as long as the condition is true (`x = 5; on every x < 3 do ... end; x = 2; x = 1; x = 0` runs three times); `on every(x) [do] [v] ... end` runs on every write to a variable, field or element, the same value included, `v` being the new value. Both take `once`, `repeat=n`, `as h` / `name=h`, `reentry=`, `now=` and `pause`/`start`/`remove`/`rearm`/`handler_stats` on the handle; the handle prints as `handler(on every x < 3, enabled)`. A bare variable called `every` in a condition (`on every == 1`, `on every do`, `on every once`) still parses as before. A condition that calls a user function, or reads a handle, is refused because the writes it depends on cannot be told. (*Added in v0.4.45*)
+
 ## [0.4.44]
 
 ### Added
