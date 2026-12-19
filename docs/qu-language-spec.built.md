@@ -785,8 +785,8 @@ Precedence, high to low:
 | 6 | `<<`, `>>` | shift the bits of a whole number (*Added in v0.4.28*) |
 | 7 | `&` | bit and / elementwise logical and (*Added in v0.4.28*) |
 | 8 | `\|` | bit or / elementwise logical or (*Added in v0.4.28*) |
-| 9 | `<`, `<=`, `>`, `>=` | order comparison |
-| 10 | `==`, `!=` | equality |
+| 9 | `<`, `<=`, `>`, `>=`, `==`, `!=` | comparison; two or more in a row form a chain, `a < b <= c` is `a < b and b <= c` (*Changed in v0.4.48*; `==`/`!=` used to bind looser than the order comparisons) |
+| 10 | | (was `==`, `!=`; merged into level 9) |
 | 11 | `and`, `&&` | logical and (`&&`: single values only) |
 | 12 | `xor` | bit xor / elementwise logical xor (*Added in v0.4.28*) |
 | 13 | `or`, `\|\|` | logical or (`\|\|`: single values only) |
@@ -3322,7 +3322,9 @@ Semantics.
 3. Arithmetic propagates units; comparison and addition require equal dimensions;
    multiplication/division combine them; transcendental functions require a
    dimensionless argument (so `sin(2·π·f·t)` is checked: `f·t` must be
-   dimensionless).
+   dimensionless). *Implemented in v0.4.48*: `sin(1 V)` is an error, angles
+   (`deg`, `rad`) are plain numbers and still work, and `[1 V, 2]` (a quantity
+   beside a bare number in a literal) is an error.
 4. A shape/type contract may fix a unit: `Fs as float64 [Hz]`, `Z as vector(K,
    complex128) [Ohm]`.
 5. `in` converts within a dimension: `t in ms`, `Z.re in mOhm`. Display uses the
@@ -3408,12 +3410,32 @@ thing.
 
 ### 42.5 Chained comparisons and set-builder
 
-**Chained comparison** reads as in mathematics and evaluates each neighbor once:
+**Chained comparison** reads as in mathematics and evaluates each neighbor once
+(*Added in v0.4.48*):
 
 ```qu
-if 0 ≤ i < N then ...                   # 0 <= i and i < N
-valid = a < b ≤ c
+x = 3
+print(0 <= x < 5)               # true: 0 <= x and x < 5
+print(0 <= 7 < 5)               # false
+v = [-1, 2, 4, 9]
+print(0 <= v < 5)               # [F, T, T, F]: the elementwise AND of the links
 ```
+
+Two or more comparisons in a row are one chain: `a < b <= c` is
+`a < b and b <= c`, and every operand is evaluated once, left to right. All six
+operators `<` `<=` `>` `>=` `==` `!=` chain in any mix (`a == b == c`,
+`a < b > c`, `a < b != c`), as in Python. Single values short-circuit like `and`:
+once a link is false, the operands after it are not evaluated, so a
+later operand that would fail (`xs[10]`) is never run once an earlier link is false. On vectors each link is the
+usual elementwise comparison and the links are combined as `&` does, so
+`0 <= x < 5` equals `(0 <= x) & (x < 5)`; a length mismatch is the same error a
+single comparison gives. Units follow the single-comparison rules link by link.
+A parenthesised comparison is an operand, not a link: `(0 <= x) < 5` still
+compares the true/false of `0 <= x` with 5. Mixing `&` or `|` into an
+unparenthesised chain is an error (put each comparison in parentheses).
+Before v0.4.48 the order comparisons folded to the left, so `0 <= x < 5` was
+true for every `x`. The Unicode spellings `≤ ≥ ≠` are not accepted by the lexer;
+write `<=` `>=` `!=`.
 
 **Set/array-builder** notation constructs a collection from a rule and a filter:
 

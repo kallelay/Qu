@@ -173,6 +173,9 @@ fn collect_reads(ex: &Expr, out: &mut Vec<String>, user_fn: &dyn Fn(&str) -> boo
         Expr::Binary { lhs, rhs, .. } | Expr::Coalesce { lhs, rhs } => {
             collect_reads(lhs, out, user_fn) && collect_reads(rhs, out, user_fn)
         }
+        Expr::Chain { first, links } => {
+            collect_reads(first, out, user_fn) && links.iter().all(|(_, r)| collect_reads(r, out, user_fn))
+        }
         Expr::InUnit { value, .. }
         | Expr::Field { value, .. }
         | Expr::Transpose { value, .. }

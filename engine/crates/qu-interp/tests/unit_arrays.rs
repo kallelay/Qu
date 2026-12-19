@@ -99,7 +99,7 @@ fn reductions() {
     is(&format!("{x}y = argmax(x)"), "y", "2");
     is("y = var([1 V, 3 V]) / (1 V * 1 V)", "y", "2");
     fails(&format!("{x}y = max(x, 0)"), "no unit");
-    fails(&format!("{x}y = sin(x)"), "could not keep the unit");
+    fails(&format!("{x}y = sin(x)"), "sin needs a dimensionless or angle value");
     fails(&format!("{x}y = sqrt(x)"), "x / (1 V)");
     fails(&format!("{x}y = fft(x)"), "could not keep the unit");
 }

@@ -436,7 +436,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.026 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.604 ms, max 25.418 ms; 7 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -518,7 +518,7 @@ duty = <span class="n">1.7</span>              <span class="c"># duty is 1 after
 </div>
 <h3>Counting firings: <code>once</code>, <code>repeat=</code>, <code>rearm</code></h3>
 <p><em>Added in v0.4.28.</em> Without <code>once</code> or <code>repeat=</code> a handler fires every time.</p>
-<div class="example hasout"><pre class="hl"><code>level = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
 on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
 <span class="k">end</span>
@@ -532,9 +532,7 @@ level = <span class="n">8</span>               <span class="c"># nothing: it was
 level = <span class="n">0</span>
 level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>alarm at 6
-handler(on level &gt; 5, used up)
-alarm at 9</pre></div></div>
+</div>
 <p><code>rearm(h)</code> gives a used-up handler one more firing, from outside or from its own body:</p>
 <div class="tablewrap"><table>
 <tr><td><code>rearm(h)</code> on</td><td>Result</td></tr>
@@ -801,7 +799,7 @@ left over: 0 bytes
 </code></pre>
 <h3>One worker per instrument</h3>
 <p>Two instruments, one of them dead. Each has its own worker; results come back over a channel. The dead one costs its own timeouts and nobody else's.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -837,12 +835,12 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div>
+</div>
 <pre><code>A answered 10 of 10, B answered 0 of 3
 </code></pre>
 <h3>Waiting on several sources</h3>
 <p><code>wait_any</code> (since v0.4.37) waits for the first of several ports and channels, with a timeout. It reports which one; a byte source is then read with the ordinary readers. Before it, this took a polling loop over <code>available</code>.</p>
-<div class="example hasout"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 ch = <span class="f">channel</span>()
 r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
@@ -856,11 +854,7 @@ r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class=
 <span class="f">print</span>(r.index)                          <span class="c"># 2</span>
 <span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>true
-1
-[9]
-2
-done</pre></div></div>
+</div>
 <pre><code>true
 1
 [9]
@@ -949,7 +943,7 @@ data = <span class="f">read_bytes</span>(rx, <span class="n">480</span>)
 </code></pre>
 <h3>Framed acquisition with <code>read_frame</code></h3>
 <p>The frame reader above (about 35 lines) is one call since v0.4.37. Same frame, with a <code>crc16-ccitt</code> check; <code>crc_value</code> builds the frames to send. Line noise, a stray sync byte and a frame damaged by a bit error are skipped, the good frames behind them are found, and <code>frame_stats</code> says what happened. A <code>ring</code> keeps the newest samples and counts what fell off the end. The file is <code>example_codes/serial/framed_acquisition.qu</code>.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
     n = <span class="f">length</span>(samples)
     body = [<span class="n">170</span>, <span class="f">pack</span>([n], <span class="s">"u16"</span>), <span class="f">pack</span>(samples, <span class="s">"{n}i16"</span>)]
     <span class="k">return</span> [body, <span class="f">pack</span>([<span class="f">crc_value</span>(body, <span class="s">"crc16-ccitt"</span>)], <span class="s">"u16"</span>)]
@@ -983,11 +977,7 @@ st = <span class="f">frame_stats</span>(rx)
 <span class="f">print</span>(<span class="s">"newest 4 samples: {read(latest)}, overwritten: {ring_overflow(latest)}"</span>)
 <span class="f">print</span>(<span class="f">read_frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>, <span class="a">timeout</span>=<span class="n">0.05</span>))
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>frame: [1, 2, 3, 4]
-frame: [-5, 6]
-good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
-newest 4 samples: [3, 4, -5, 6], overwritten: 2
-none</pre></div></div>
+</div>
 <pre><code>frame: [1, 2, 3, 4]
 frame: [-5, 6]
 good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
@@ -1090,7 +1080,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.47 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.48 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

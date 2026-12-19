@@ -5840,6 +5840,12 @@ fn collect_fast_cond_names(ex: &Expr, names: &mut Vec<String>) {
             collect_fast_cond_names(lhs, names);
             collect_fast_cond_names(rhs, names);
         }
+        Expr::Chain { first, links } => {
+            collect_fast_cond_names(first, names);
+            for (_, r) in links {
+                collect_fast_cond_names(r, names);
+            }
+        }
         Expr::Call { args, .. } => {
             for a in args {
                 if let Arg::Pos(e) = a {
@@ -5962,6 +5968,9 @@ fn expr_reads_name(ex: &Expr, name: &str) -> bool {
         Expr::Name(n) => n == name,
         Expr::Unary { rhs, .. } => expr_reads_name(rhs, name),
         Expr::Binary { lhs, rhs, .. } => expr_reads_name(lhs, name) || expr_reads_name(rhs, name),
+        Expr::Chain { first, links } => {
+            expr_reads_name(first, name) || links.iter().any(|(_, r)| expr_reads_name(r, name))
+        }
         Expr::Call { args, .. } => args.iter().any(|a| matches!(a, Arg::Pos(e) if expr_reads_name(e, name))),
         Expr::Index { value, indices } => {
             expr_reads_name(value, name)
@@ -10659,41 +10668,7 @@ impl Interp {
                     let _dp = dprof::region(dprof::p::BIN_OPERANDS);
                     self.eval(rhs)
                 }?;
-                // Two plain numbers: the answer `binop` reaches after its
-                // string / unit / complex / matrix / signal tests all say
-                // no. `map2` on two `Num`s is `Num(g(x, y))` and `compare`
-                // on two `Num`s is `Bool(cmp_pred(..))`, so this is the
-                // same value computed without moving both operands through
-                // that cascade. Every other operator and type pair takes the
-                // general path below.
-                if let (Value::Num(x), Value::Num(y)) = (&a, &b) {
-                    let (x, y) = (*x, *y);
-                    match op.as_str() {
-                        "+" => return Ok(Value::Num(x + y)),
-                        "-" => return Ok(Value::Num(x - y)),
-                        "*" => return Ok(Value::Num(x * y)),
-                        "/" => return Ok(Value::Num(x / y)),
-                        "<" | ">" | "<=" | ">=" | "==" | "!=" => {
-                            return Ok(Value::Bool(cmp_pred(op, x, y)))
-                        }
-                        _ => {}
-                    }
-                }
-                if (matches!(a, Value::Tensor(_)) || matches!(b, Value::Tensor(_)))
-                    // Bit operators are not differentiable: `binop` reads the
-                    // plain values and the tape is left alone.
-                    && !matches!(op.as_str(), "|" | "&" | "xor" | "<<" | ">>")
-                {
-                    self.tensor_binop(op, a, b)
-                } else if is_operator_overload_candidate(&a) || is_operator_overload_candidate(&b) {
-                    // § multiple dispatch phase 3 (design doc §5): same
-                    // fallback as the unary case above, for `+ - * / == < >
-                    // ...` between two values where at least one operand's
-                    // type has no hardcoded arm in `binop` at all.
-                    self.binop_or_user_method(op, a, b)
-                } else {
-                    self.binop(op, a, b)
-                }
+                self.apply_binary(op, a, b)
             }
             Expr::Range { .. } => {
                 let xs = self.eval_range_to_vec(ex)?;
@@ -10716,6 +10691,7 @@ impl Interp {
                 let a = self.eval(lhs)?;
                 if matches!(a, Value::Nothing) { self.eval(rhs) } else { Ok(a) }
             }
+            Expr::Chain { first, links } => self.eval_chain(first, links),
             Expr::Call { callee, args } => {
                 let _dp = dprof::region(dprof::p::CALL_OTHER);
                 self.eval_call(callee, args)
@@ -11038,14 +11014,26 @@ impl Interp {
             other => matrix_literal_cell_is_numeric(other),
         });
         let tagged = raw.iter().flatten().any(|v| matches!(v, Value::Quantity(..)));
+        let any_unit = raw.iter().flatten().any(|v| matches!(v, Value::Unit(..) | Value::Quantity(..)));
+        let raw_first_tag = raw.iter().flatten().find_map(|v| match v {
+            Value::Unit(_, t) | Value::Quantity(_, t) => Some(*t),
+            _ => None,
+        });
         for row in raw {
             let mut r = Vec::with_capacity(row.len());
             for mut v in row {
-                // Plain numbers are allowed beside tagged cells and take the
-                // literal's unit (`[1 V, 2]`). A plain ARRAY beside them is
-                // not: those numbers came from somewhere else. Two
-                // dimensions is the `1 A + 1 V` error.
+                // v0.4.48: a bare number beside a tagged cell is an error
+                // (`[1 V, 2]` used to quietly become `[1, 2] V`), exactly as
+                // `1 V + 2` is. A plain ARRAY beside them is refused too:
+                // those numbers came from somewhere else. Two dimensions is
+                // the `1 A + 1 V` error. An empty `[]` takes no side.
                 if numeric {
+                    if any_unit && matches!(v, Value::Num(_) | Value::Bool(_) | Value::Complex(_)) {
+                        let seen = raw_first_tag.map(|t| unit_tag_name(&t)).unwrap_or_default();
+                        return e(format!(
+                            "this literal mixes a value in {seen} with a bare number -- a vector has one unit. Put the unit on every element (`[1 {seen}, 2 {seen}]`), or attach it once to the whole vector (`[1, 2] * (1 {seen})`)"
+                        ));
+                    }
                     if matches!(v, Value::Quantity(..) | Value::Unit(..)) {
                         let (mut plain, tag) = unit_ops::split(v);
                         let tag = tag.expect("matched a tagged value");
@@ -14042,6 +14030,98 @@ impl Interp {
         Ok(Value::Bool(truthy(&right)))
     }
 
+    /// What a binary operator does once both operands are values: the part of
+    /// `eval`'s `Expr::Binary` arm after the operands are evaluated. Shared
+    /// with `Expr::Chain`, so a link of `a < b <= c` is exactly the
+    /// comparison `a < b` would be on its own (units, masks, overloads).
+    fn apply_binary(&mut self, op: &str, a: Value, b: Value) -> R<Value> {
+        // Two plain numbers: the answer `binop` reaches after its
+        // string / unit / complex / matrix / signal tests all say
+        // no. `map2` on two `Num`s is `Num(g(x, y))` and `compare`
+        // on two `Num`s is `Bool(cmp_pred(..))`, so this is the
+        // same value computed without moving both operands through
+        // that cascade. Every other operator and type pair takes the
+        // general path below.
+        if let (Value::Num(x), Value::Num(y)) = (&a, &b) {
+            let (x, y) = (*x, *y);
+            match op {
+                "+" => return Ok(Value::Num(x + y)),
+                "-" => return Ok(Value::Num(x - y)),
+                "*" => return Ok(Value::Num(x * y)),
+                "/" => return Ok(Value::Num(x / y)),
+                "<" | ">" | "<=" | ">=" | "==" | "!=" => {
+                    return Ok(Value::Bool(cmp_pred(op, x, y)))
+                }
+                _ => {}
+            }
+        }
+        if (matches!(a, Value::Tensor(_)) || matches!(b, Value::Tensor(_)))
+            // Bit operators are not differentiable: `binop` reads the
+            // plain values and the tape is left alone.
+            && !matches!(op, "|" | "&" | "xor" | "<<" | ">>")
+        {
+            self.tensor_binop(op, a, b)
+        } else if is_operator_overload_candidate(&a) || is_operator_overload_candidate(&b) {
+            // § multiple dispatch phase 3 (design doc §5): same
+            // fallback as the unary case above, for `+ - * / == < >
+            // ...` between two values where at least one operand's
+            // type has no hardcoded arm in `binop` at all.
+            self.binop_or_user_method(op, a, b)
+        } else {
+            self.binop(op, a, b)
+        }
+    }
+
+    /// `a < b <= c` (v0.4.48): `a < b and b <= c`, every operand evaluated
+    /// once, left to right.
+    ///
+    /// Each link is computed by `apply_binary`, so it is the very comparison
+    /// that link would be on its own (unit rules, mask results, length
+    /// mismatch errors, overloads). Links are joined like `and`:
+    /// single true/false values SHORT-CIRCUIT -- once a link is false, the
+    /// operands after it are not evaluated -- and arrays/masks are combined
+    /// element by element with `logic_ops::logic`, which is what
+    /// `(0 <= x) and (x < 5)` does. A false scalar link followed by an
+    /// operand that only reads an array still answers with an all-false mask
+    /// of that shape, as `false and mask` does; an error in that unevaluated
+    /// tail is swallowed, as it is for `and`.
+    fn eval_chain(&mut self, first: &Expr, links: &[(String, Expr)]) -> R<Value> {
+        let mut left = self.eval(first)?;
+        let mut acc: Option<Value> = None;
+        let mut decided_false = false;
+        for (k, (op, rhs)) in links.iter().enumerate() {
+            if let Some(a) = &acc {
+                if !decided_false && !logic_ops::is_array(a) && !truthy(a) {
+                    let tail_reads_array = links[k..].iter().any(|(_, r)| self.side_effect_free(r) == Some(true));
+                    if !tail_reads_array {
+                        return Ok(Value::Bool(false));
+                    }
+                    decided_false = true;
+                }
+            }
+            let right = if decided_false { quiet_broadcast(|| self.eval(rhs)) } else { self.eval(rhs) };
+            let right = match right {
+                Ok(v) => v,
+                Err(_) if decided_false => return Ok(Value::Bool(false)),
+                Err(er) => return Err(er),
+            };
+            let link = match self.apply_binary(op, left, right.clone()) {
+                Ok(v) => v,
+                Err(_) if decided_false => return Ok(Value::Bool(false)),
+                Err(er) => return Err(er),
+            };
+            acc = Some(match acc {
+                None => link,
+                Some(a) if !logic_ops::is_array(&a) && !logic_ops::is_array(&link) => {
+                    Value::Bool(truthy(&a) && truthy(&link))
+                }
+                Some(a) => logic_ops::logic("and", &a, &link)?,
+            });
+            left = right;
+        }
+        Ok(acc.expect("a chain has at least two comparisons"))
+    }
+
     /// `None` when evaluating `ex` could do something (call a function, index,
     /// reach a user-defined operator); otherwise `Some(reads an array)`.
     fn side_effect_free(&self, ex: &Expr) -> Option<bool> {
@@ -14057,6 +14137,13 @@ impl Interp {
                 let a = self.side_effect_free(lhs)?;
                 let b = self.side_effect_free(rhs)?;
                 Some(a || b)
+            }
+            Expr::Chain { first, links } => {
+                let mut any = self.side_effect_free(first)?;
+                for (_, r) in links {
+                    any |= self.side_effect_free(r)?;
+                }
+                Some(any)
             }
             _ => None,
         }
@@ -98522,7 +98609,9 @@ a = map(names, upper)"#);
     /// applied to a literal: there is no honest single tag for it.
     #[test]
     fn a_literal_may_mix_tagged_and_plain_but_not_two_families() {
-        let it = run("x = [1 V, 2]");
+        let err = run_err("x = [1 V, 2]");
+        assert!(err.msg.contains("bare number"), "got: {}", err.msg);
+        let it = run("x = [1 V, 2 V]");
         assert_eq!(display_value(it.get("x").unwrap()), "[1, 2] V");
         let err = run_err("x = [1 A, 2 V]");
         assert!(err.msg.contains("mixes A and V"), "got: {}", err.msg);

@@ -446,6 +446,16 @@ const DRAWING: &[&str] = &[
     "text", "annotate", "xticks", "yticks", "plot3", "scatter3", "nyquist",
 ];
 
+/// Functions whose argument must be a pure number (v0.4.48): `sin` of volts
+/// has no meaning, and until now it quietly took the number and dropped the
+/// unit. Angles are already plain numbers here (`30 deg` is 0.5236, `1 rad`
+/// is 1), so they pass; a quantity with a physical dimension does not.
+const DIMENSIONLESS_ONLY: &[&str] = &[
+    "sin", "cos", "tan", "sec", "csc", "cot", "asin", "acos", "atan", "sinh", "cosh", "tanh", "coth", "sech",
+    "csch", "asinh", "acosh", "atanh", "exp", "exp2", "expm1", "log", "ln", "log2", "log10", "log1p", "gamma",
+    "lgamma", "erf", "erfc",
+];
+
 /// Takes the value as it is, unit and all.
 const AWARE: &[&str] = &[
     "print", "println", "disp", "display", "str", "string", "repr", "info", "debug", "warn", "warning",
@@ -531,6 +541,51 @@ impl Interp {
         seed: Option<u64>,
         style: Vec<(String, Value)>,
     ) -> R<Value> {
+        if DIMENSIONLESS_ONLY.contains(&f) {
+            for a in &args {
+                if let Value::Unit(_, t) | Value::Quantity(_, t) = a {
+                    if !matches!(t, UnitTag::Dim(d, _) if d.is_dimensionless()) {
+                        return e(dimensionless_refusal(f, a, t));
+                    }
+                }
+            }
+        }
+        if f == "atan2" && args.iter().any(|a| matches!(a, Value::Unit(..) | Value::Quantity(..))) {
+            let tag_of = |a: &Value| match a {
+                Value::Unit(_, t) | Value::Quantity(_, t) => Some(*t),
+                _ => None,
+            };
+            let same = match (args.first().and_then(tag_of), args.get(1).and_then(tag_of)) {
+                (Some(x), Some(y)) => x == y,
+                _ => false,
+            };
+            if !same {
+                let shown: Vec<String> = args.iter().map(display_value).collect();
+                return e(format!(
+                    "atan2 needs both arguments in the same unit (or both plain numbers), got {} -- divide both by a reference in the same unit, e.g. `atan2(y / (1 V), x / (1 V))`",
+                    shown.join(" and ")
+                ));
+            }
+        }
+        // `sqrt` of a single value keeps the unit when the result has one:
+        // `sqrt(4 V*V)` is `2 V`. An odd exponent would need a half-power
+        // unit, which the integer dimension system cannot hold; that case
+        // stays what it always was (the plain number, see physical-units.md).
+        if f == "sqrt" && args.len() == 1 {
+            if let Value::Unit(n, tag @ UnitTag::Dim(..)) = &args[0] {
+                let (si, tag) = self.to_si(Value::Num(*n), *tag);
+                if let (Value::Num(x), UnitTag::Dim(d, _)) = (si, tag) {
+                    if d.0.iter().all(|k| k % 2 == 0) {
+                        let mut half = d.0;
+                        for k in half.iter_mut() {
+                            *k /= 2;
+                        }
+                        let h = Dim(half);
+                        return Ok(Value::Unit(x.sqrt(), UnitTag::Dim(h, name_for_dim(h))));
+                    }
+                }
+            }
+        }
         let has_array = args.iter().any(|a| matches!(a, Value::Quantity(..)));
         if !has_array {
             // Unit scalars: only the few reductions and selections change
@@ -653,6 +708,15 @@ impl Interp {
             v => wrap(v, tag),
         })
     }
+}
+
+fn dimensionless_refusal(f: &str, v: &Value, tag: &UnitTag) -> String {
+    let unit = unit_tag_name(tag);
+    let fix = match tag {
+        UnitTag::Temp(_) => format!("subtract a reference, e.g. `x - 0 {unit}`"),
+        _ => format!("divide by a reference, e.g. `x / (1 {unit})`"),
+    };
+    format!("{f} needs a dimensionless or angle value, got {}; {fix}", display_value(v))
 }
 
 fn refusal(f: &str, tag: &UnitTag) -> String {

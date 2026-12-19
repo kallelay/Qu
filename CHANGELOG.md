@@ -10,6 +10,15 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.48]
+
+### Changed
+
+- **Chained comparisons**: `0 <= x < 5` is now `0 <= x and x < 5`, with `x` evaluated once, as in Python. Before, `<` `<=` `>` `>=` folded to the left, so `0 <= x < 5` compared the true/false of `0 <= x` with 5 and was `true` for every `x` (`0 <= 7 < 5` printed `true`; on a vector `0 <= [-1, 2, 4, 9] < 5` gave `[T, T, T, T]`). All six comparisons (`< <= > >= == !=`) now share one precedence level and chain in any mix (`a == b == c`, `a < b > c`). Single values short-circuit once a link is false; vectors give the elementwise AND of the links, equal to `(0 <= x) & (x < 5)`; a length mismatch is the usual comparison error; units follow the single-comparison rules link by link. A parenthesised comparison is an operand, so `(0 <= x) < 5` keeps its old meaning. Behaviour change to know about: `a < b == c` used to mean `(a < b) == c` and `a == b < c` used to mean `a == (b < c)`; both are now chains, so write the parentheses if the old reading was meant. Works in `if`/`while`/ternary, `assert`, comprehension filters and `on every` (which reads all variables of the chain). (*Changed in v0.4.48*)
+- **Units on single values**: `sin`, `cos`, `tan`, `sec`, `csc`, `cot`, the inverse and hyperbolic trig functions, `exp`, `exp2`, `expm1`, `log`, `ln`, `log2`, `log10`, `log1p`, `gamma`, `lgamma`, `erf` and `erfc` given a quantity with a physical unit (or a temperature) are now an error that names the function, the value and the fix (`sin needs a dimensionless or angle value, got 1 V; divide by a reference, e.g. x / (1 V)`); before, `sin(1 V)` quietly returned `sin(1)`. Angles are plain numbers and still work (`sin(30 deg)` is `0.5`); quantities that cancel (`2*pi*(50 Hz)*(0.01 s)`) are plain numbers and still work. Arrays in a unit give the same message. `atan2` needs both arguments in the same unit. `sqrt` of a quantity keeps the unit when the result has one (`sqrt((2 V) * (2 V))` is `2 V`; before it was `2`); a half-power result (`sqrt(4 V)`) still returns the plain number, because the dimension system holds whole exponents only. A vector literal that mixes a quantity with a bare number (`[1 V, 2]`, `[0, 1 V]`, `[1 V, true]`) is now an error instead of `[1, 2] V`, as `1 V + 2` already was. (*Changed in v0.4.48*)
+
+Single-quantity gaps found while probing and deliberately NOT changed: `round(1.5 V)` is `2` (unit dropped; `floor`/`ceil` also return bare numbers), `hypot(3 V, 4 V)` is `5`, `cbrt(8 V)` is `2`, `sign(-2 V)` is `-1`, `sqrt(4 V in mV)` is `63.2455` (the odd-dimension plain-number fallback reads the stored 4000, not the SI value), `sqrt(-4 V*1 V)` prints `NaN mV`, `x = []` then `x = append(x, 1 V)` gives the plain `[1]` while `append([], 1 V)` gives `[1] V`, `sqrt` of an array in a unit is an error, `(2 V) ^ 2` is an error ("`^` is not defined between a V quantity and a plain number") so squares are written `(2 V) * (2 V)`.
+
 ## [0.4.47]
 
 ### Added

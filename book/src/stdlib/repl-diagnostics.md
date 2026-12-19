@@ -319,10 +319,36 @@ print(mean(v / (1 V)))   # plain numbers: divide by the unit
 - A function that cannot give a correct unit (`sin`, `sqrt`, `fft`, ...)
   is an error. Divide by the unit first if you want the numbers alone; for
   temperatures subtract `0 degC`.
-- A literal may mix quantities and bare numbers: `[1 V, 2]` is two volts.
-- A **single** quantity passed to a function such as `sqrt` is still read
-  as its number, as before. A range or `linspace` built from quantities
-  gives plain numbers.
+- A literal with a quantity and a bare number is an error (*Changed in
+  v0.4.48*; `[1 V, 2]` used to become `[1, 2] V`): write the unit on every
+  element, `[1 V, 2 V]`, or attach it once, `[1, 2] * (1 V)`. Mixed scales
+  of one unit are fine: `[1 V, 500 mV]` is `[1, 0.5] V`.
+- A range or `linspace` built from quantities gives plain numbers.
+
+#### What is refused, and why
+
+Added in v0.4.48. Each of these used to hand back a plausible number with
+the unit quietly dropped; each is now an error that says what to do.
+
+| Written | Result | Why |
+|---|---|---|
+| `sin(1 V)`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh` | error: `sin needs a dimensionless or angle value, got 1 V; divide by a reference, e.g. x / (1 V)` | the sine of a voltage has no meaning |
+| `exp(2 V)`, `exp2`, `expm1`, `log`, `ln`, `log2`, `log10`, `log1p`, `gamma`, `lgamma`, `erf`, `erfc` | the same error | a transcendental function needs a pure number |
+| `sin(1 degC)` | error, suggesting `x - 0 degC` | a temperature is not a pure number either |
+| `atan2(1 V, 1 A)`, `atan2(1 V, 1)` | error: both arguments need the same unit | the ratio would have no meaning |
+| `[1 V, 2]`, `[0, 1 V]`, `[1 V, true]` | error naming the two spellings above | a vector has one unit; a bare number has none |
+
+What still works: angles (`sin(30 deg)` is `0.5`, `sin(1 rad)` is
+`0.841471`; angle units are plain numbers), any quantity divided by a
+reference (`exp(3 V / (1 V))`), quantities whose units cancel
+(`sin(2 * pi * (50 Hz) * (0.01 s))`), and plain numbers and arrays as before.
+
+`sqrt` of a single quantity keeps the unit when the result has one:
+`sqrt((2 V) * (2 V))` is `2 V`. When the result would need a half power
+(`sqrt(4 V)`, `sqrt(4 W)`), the dimension system, which holds whole-number
+exponents only, cannot name it and the plain number comes back, as before
+(`sqrt(4 V)` is `2`). Other single-quantity gaps are listed in the
+changelog for v0.4.48 and are not changed here.
 
 ### User-defined units
 

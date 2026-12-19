@@ -140,6 +140,13 @@ pub(crate) fn expr_label(ex: &Expr) -> String {
         Expr::Name(n) => n.clone(),
         Expr::Unary { op, rhs } => format!("{op}{}", expr_label(rhs)),
         Expr::Binary { op, lhs, rhs } => format!("{} {op} {}", expr_label(lhs), expr_label(rhs)),
+        Expr::Chain { first, links } => {
+            let mut s = expr_label(first);
+            for (op, r) in links {
+                s.push_str(&format!(" {op} {}", expr_label(r)));
+            }
+            s
+        }
         Expr::Range { start, end, step: None } => format!("{} to {}", expr_label(start), expr_label(end)),
         Expr::Range { start, end, step: Some(s) } => {
             format!("{} to {} step {}", expr_label(start), expr_label(end), expr_label(s))

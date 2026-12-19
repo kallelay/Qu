@@ -1079,6 +1079,13 @@ pub enum Expr {
         then: Box<Expr>,
         else_: Box<Expr>,
     },
+    /// `a < b <= c` (v0.4.48): two or more comparisons in a row, read as
+    /// `a < b and b <= c`. Every operand is evaluated once, left to right.
+    /// Any of `< <= > >= == !=` may be mixed.
+    Chain {
+        first: Box<Expr>,
+        links: Vec<(String, Expr)>,
+    },
     /// `a ?? b` — `a` unless it's `none`, else `b`. Short-circuits: `b` is
     /// only evaluated when `a` actually is `none`.
     Coalesce {
@@ -3898,45 +3905,42 @@ impl Parser {
         }
         self.eq_expr()
     }
+    // v0.4.48: all six comparisons share ONE level, and two or more in a row
+    // are a mathematical chain, as in Python: `0 <= x < 5` is
+    // `0 <= x and x < 5`, with `x` evaluated once. Before, `<` `<=` `>` `>=`
+    // bound tighter than `==` `!=` and each link folded to the left, so
+    // `0 <= x < 5` compared the TRUE/FALSE of `0 <= x` with 5 and was true
+    // for every x. A single comparison still builds a plain `Binary`; a
+    // parenthesised comparison is an operand, not a link, so `(0 <= x) < 5`
+    // keeps its old meaning.
     fn eq_expr(&mut self) -> PResult<Expr> {
-        let (mut e, mut compared, mut has_bits) = self.cmp_expr()?;
+        let (first, mut has_bits) = self.bit_or_expr()?;
+        let mut links: Vec<(String, Expr)> = Vec::new();
         loop {
             let op = match self.peek() {
-                Tok::Op(o @ ("==" | "!=")) => *o,
-                _ => break,
-            };
-            self.bump();
-            let (r, c, b) = self.cmp_expr()?;
-            e = bin(op, e, r);
-            compared += 1 + c;
-            has_bits |= b;
-        }
-        // `a > 1 & b < 3` would read as `a > (1 & b) < 3`: never what was
-        // meant, and not always an error at run time.
-        if compared >= 2 && has_bits {
-            return self.err(
-                "`&`, `|` bind tighter than comparisons, so this mixes them in a way that is almost never meant -- put each comparison in parentheses, `(a > 1) & (b < 3)`, or write `and` / `or`",
-            );
-        }
-        Ok(e)
-    }
-    /// The expression, how many comparisons it chains without parentheses,
-    /// and whether any operand used `|`/`&` without parentheses.
-    fn cmp_expr(&mut self) -> PResult<(Expr, usize, bool)> {
-        let (mut e, mut has_bits) = self.bit_or_expr()?;
-        let mut compared = 0;
-        loop {
-            let op = match self.peek() {
-                Tok::Op(o @ ("<" | "<=" | ">" | ">=")) => *o,
+                Tok::Op(o @ ("<" | "<=" | ">" | ">=" | "==" | "!=")) => *o,
                 _ => break,
             };
             self.bump();
             let (r, b) = self.bit_or_expr()?;
-            e = bin(op, e, r);
-            compared += 1;
+            links.push((op.to_string(), r));
             has_bits |= b;
         }
-        Ok((e, compared, has_bits))
+        // `a > 1 & b < 3` would read as `a > (1 & b) < 3`: never what was
+        // meant, and not always an error at run time.
+        if links.len() >= 2 && has_bits {
+            return self.err(
+                "`&`, `|` bind tighter than comparisons, so this mixes them in a way that is almost never meant -- put each comparison in parentheses, `(a > 1) & (b < 3)`, or write `and` / `or`",
+            );
+        }
+        Ok(match links.len() {
+            0 => first,
+            1 => {
+                let (op, r) = links.pop().expect("one link");
+                bin(&op, first, r)
+            }
+            _ => Expr::Chain { first: Box::new(first), links },
+        })
     }
     fn bit_or_expr(&mut self) -> PResult<(Expr, bool)> {
         let (mut e, mut used) = self.bit_and_expr()?;
