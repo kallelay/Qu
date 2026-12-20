@@ -436,7 +436,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.044 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.010 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -477,7 +477,7 @@ temperature = <span class="n">80</span>        <span class="c"># prints "now 80"
 <tr><td><code>x = 9</code> (condition false)</td><td>no</td><td>fires</td><td>no</td><td>fires</td></tr>
 <tr><td><code>x = 9</code> (same value, false)</td><td>no</td><td>no</td><td>no</td><td>fires</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code>x = <span class="n">5</span>
+<div class="example hasout"><pre class="hl"><code>x = <span class="n">5</span>
 on every x &lt; <span class="n">3</span> <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"low: {x}"</span>)
 <span class="k">end</span>
@@ -491,7 +491,10 @@ on <span class="f">every</span>(x) <span class="k">do</span> v
 <span class="k">end</span>
 x = <span class="n">8</span>                   <span class="c"># prints "wrote 8", although it did not change</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>low: 2
+low: 1
+low: 1
+wrote 8</pre></div></div>
 <p>What counts as a write: a plain, compound (<code>x += 1</code>), element (<code>v[2] = 5</code>), handle field (<code>h.color = "red"</code>) or <code>@</code> assignment, a <code>for</code> loop variable, and a <code>global</code> assignment inside a function. A function's own local of the same name is not the watched variable. Assigning a whole vector, matrix or record is a write to each of its elements and fields, so <code>on every(v[2])</code> also runs on <code>v = [0, 0, 0]</code>. An element write through a slice or a mask (<code>v[1:3] = 0</code>) cannot say whether it hit the one watched element; there <code>on every(v[2])</code> runs only if that element's value changed. A condition on a whole-array write is always one write.</p>
 <p><code>on every &lt;condition&gt;</code> has to know which variables to look at, so the condition may use variables, operators, indexing and the plain functions <code>abs</code>, <code>all</code>, <code>any</code>, <code>ceil</code>, <code>floor</code>, <code>isempty</code>, <code>isnan</code>, <code>length</code>, <code>max</code>, <code>mean</code>, <code>median</code>, <code>min</code>, <code>norm</code>, <code>numel</code>, <code>rms</code>, <code>round</code>, <code>sqrt</code>, <code>std</code> and <code>sum</code>. A condition that calls a function of your own, or reads a handle (a queue, a channel, a file), is an error at the <code>on</code> line; write <code>on every(x)</code> for the variable that matters, and test the rest in the body. It does not run at registration unless <code>now=true</code> (and then only if the condition is true).</p>
 <p><code>every</code> is also the timer word (<code>every 0.1 do ... end</code>). <code>on</code> followed directly by <code>every</code> and then something <code>every</code> can modify (a name, a number, <code>not</code>, a parenthesis) is the new form; a variable called <code>every</code> used as the whole condition (<code>on every == 1</code>, <code>on every do</code>, <code>on every once</code>, <code>on every as h</code>) is still a plain condition.</p>
@@ -609,7 +612,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 </table></div>
 <p>A port, real or virtual, takes the readers and writers of the <a href="file-io.html">File I/O</a> chapter: <code>read_line</code>, <code>read_until</code>, <code>read_bytes</code>, <code>read_float</code>, <code>read_int</code>, <code>read_struct</code>, <code>peek_line</code>, <code>write</code>, <code>write_line</code>, <code>write_float</code>, <code>write_int</code> and the rest, then <code>close</code>. <code>write(p, data)</code> takes text or a byte vector and adds nothing. A read waits at most <code>timeout_ms</code> for the next byte, or <code>timeout=</code> seconds for the whole call when you pass one (<code>read_line(p, timeout=0.2)</code>, since v0.4.37). <code>read_all</code>, <code>eof</code> and <code>seek</code> are errors on a port.</p>
 <h3>Without hardware</h3>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -623,7 +626,8 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
+none</pre></div></div>
 <p>A pair is two ends of one cable. Damage a bit and a CRC check fails:</p>
 <div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
 tx = ends[<span class="n">0</span>]
@@ -742,7 +746,7 @@ TUC,EIS-Mini,0001,1.0
 <p>A late reply to the first try is read as the answer to the next one. Before a retry, drop what is waiting: <code>read_bytes(port, available(port))</code>.</p>
 <h3>A frame reader that resynchronises</h3>
 <p>Frame: <code>0xAA</code>, a <code>u16</code> count <code>n</code>, <code>n</code> <code>u16</code> samples, then the <code>crc32</code> of all of that as a <code>u32</code>. Keep the bytes in a Qu vector, look for the header, check the length and the CRC, and on any failure move on by one byte. Since v0.4.33 <code>unpack(buf, spec, at=k)</code> costs the same on a 1 MB buffer as on a 1 kB one, so this stays linear.</p>
-<div class="example hasout"><pre class="hl"><code><span class="c"># frame: 0xAA | u16 n | n x u16 | u32 crc32 of everything before it</span>
+<div class="example"><pre class="hl"><code><span class="c"># frame: 0xAA | u16 n | n x u16 | u32 crc32 of everything before it</span>
 <span class="k">function</span> <span class="f">make_frame</span>(samples)
     n = <span class="f">length</span>(samples)
     body = [<span class="n">170</span>, <span class="f">pack</span>([n], <span class="s">"u16"</span>), <span class="f">pack</span>(samples, <span class="s">"{n}u16"</span>)]
@@ -793,14 +797,13 @@ r = <span class="f">parse</span>(<span class="f">read_bytes</span>(rx, <span cla
 <span class="f">print</span>(r.frames)
 <span class="f">print</span>(<span class="s">"left over: {length(r.rest)} bytes"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>([1, 2, 3, 4], [7, 8])
-left over: 0 bytes</pre></div></div>
+</div>
 <pre><code>([1, 2, 3, 4], [7, 8])
 left over: 0 bytes
 </code></pre>
 <h3>One worker per instrument</h3>
 <p>Two instruments, one of them dead. Each has its own worker; results come back over a channel. The dead one costs its own timeouts and nobody else's.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -836,12 +839,12 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div>
+</div>
 <pre><code>A answered 10 of 10, B answered 0 of 3
 </code></pre>
 <h3>Waiting on several sources</h3>
 <p><code>wait_any</code> (since v0.4.37) waits for the first of several ports and channels, with a timeout. It reports which one; a byte source is then read with the ordinary readers. Before it, this took a polling loop over <code>available</code>.</p>
-<div class="example hasout"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 ch = <span class="f">channel</span>()
 r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
@@ -855,11 +858,7 @@ r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class=
 <span class="f">print</span>(r.index)                          <span class="c"># 2</span>
 <span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>true
-1
-[9]
-2
-done</pre></div></div>
+</div>
 <pre><code>true
 1
 [9]
@@ -1030,7 +1029,7 @@ none</pre></div></div>
 <h2 id="s433">Event sources, worker timers and <code>wait until</code></h2>
 <p><em>Added in v0.4.43.</em> No <code>async</code>/<code>await</code>: the <code>on</code> handlers of Events gain sources, <code>every</code> gains a worker option, and a script can wait for a condition. Handlers still run one at a time on the main thread, so they cannot race the script. Events are served <strong>only while </strong><code>run_for</code> or <code>wait until</code> waits<strong>; nothing is read from a port anywhere else.</strong></p>
 <h3><code>on frame</code> and <code>on timeout</code></h3>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>()
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>()
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 on <span class="f">frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>) <span class="k">do</span> f
@@ -1041,21 +1040,7 @@ on <span class="f">timeout</span>(rx, <span class="n">0.5</span>) <span class="k
 <span class="k">end</span> on
 <span class="f">run_for</span>(<span class="n">10</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-    ... 1990 more lines</pre></div></div>
+</div>
 <p><code>on frame(port, layout, ...)</code> takes the options of <code>read_frame</code> and calls the handler once for each frame whose check passed. A damaged frame (bad check, impossible length, cut short) is counted in <code>frame_stats(port)</code> and <strong>never</strong> handed to the handler; <code>run_for</code> ends by printing, for each <code>on frame</code>, how many frames it delivered, how many damaged ones it counted and how many bytes it threw away. <code>on_bad="error"</code> makes a damaged frame a <code>FrameError</code> instead. <code>timeout=</code> here is how long a half-received frame may wait for its rest (default 1 s): then it is thrown away and counted as <code>truncated</code>, so the next good frame is not read through a stale half.</p>
 <p><code>on timeout(port, seconds) [do q]</code> fires when no byte has arrived for that long (<code>q</code> is the measured quiet time), and again only after new data has arrived. It starts counting when the run starts. Arrival is noticed while a run is waiting; data that came in between runs counts as arriving at the next one.</p>
 <p>Both take <code>once</code>, <code>as h</code> / <code>name=h</code> and <code>repeat=</code> like every <code>on</code>, and work on serial ports (real and virtual), TCP connections, streams and files; the port is a byte source. A handler that itself blocks on a read delays the others, so work on the frame it was given. A run with an event source is real time (as <code>realtime=true</code>): sources cannot be fast-forwarded. At most 64 frames per handler are served before the other handlers get a turn; the rest wait in the port. A handler registered but never pumped is reported when the script ends.</p>
