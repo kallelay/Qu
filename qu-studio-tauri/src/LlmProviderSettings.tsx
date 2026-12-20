@@ -11,6 +11,7 @@ import {
   buildModelOptions,
   modelStatusText,
 } from './llmModels';
+import { AiController, AiEnableSwitch, useAiStatus } from './aiGate';
 
 /**
  * Settings panel for QuStudio's "AI Assist" backend -- pick Local
@@ -48,6 +49,8 @@ export interface LlmProviderSettingsProps {
   onClose: () => void;
   theme?: 'light' | 'dark';
   invoke: <T,>(command: string, args?: Record<string, any>) => Promise<T>;
+  /** The shared master-switch controller (see `aiGate.tsx`). */
+  ai: AiController;
 }
 
 type TestState = { status: 'idle' } | { status: 'testing' } | { status: 'ok' } | { status: 'error'; message: string };
@@ -58,8 +61,11 @@ const PROVIDERS: { id: ProviderKind; label: string; blurb: string }[] = [
   { id: 'anthropic', label: 'Anthropic', blurb: 'Messages API -- needs an API key from console.anthropic.com.' },
 ];
 
-export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, onClose, theme = 'dark', invoke }) => {
+export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, onClose, theme = 'dark', invoke, ai }) => {
   const dark = theme === 'dark';
+  const aiStatus = useAiStatus(ai);
+  const enabled = aiStatus.enabled;
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderKind>('local');
@@ -134,11 +140,11 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
     provider === 'openai' ? hasOpenaiKey : provider === 'anthropic' ? hasAnthropicKey : false;
   const hostedStatus = provider === 'openai' || provider === 'anthropic' ? fetchState[provider].status : 'idle';
   useEffect(() => {
-    if (!open || !loaded || loadError) return;
+    if (!open || !loaded || loadError || !enabled) return;
     if ((provider === 'openai' || provider === 'anthropic') && hostedKey && hostedStatus === 'idle') {
       void refreshModels(provider);
     }
-  }, [open, loaded, loadError, provider, hostedKey, hostedStatus, refreshModels]);
+  }, [open, loaded, loadError, enabled, provider, hostedKey, hostedStatus, refreshModels]);
 
   if (!open) return null;
 
@@ -213,6 +219,7 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
       setOpenaiKeyInput('');
       setAnthropicKeyInput('');
       setSaveState('saved');
+      void ai.load(); // the status-bar chip follows the saved provider
     } catch (err: any) {
       setSaveError(err?.message ?? String(err));
       setSaveState('error');
@@ -282,6 +289,16 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
               </div>
             ) : (
               <>
+                <AiEnableSwitch
+                  enabled={enabled}
+                  error={switchError}
+                  onChange={(on) => {
+                    setSwitchError(null);
+                    ai.setEnabled(on).catch((err: any) => setSwitchError(err?.message ?? String(err)));
+                  }}
+                />
+                {enabled && (
+                <>
                 <div className="space-y-2">
                   {PROVIDERS.map((p) => (
                     <label
@@ -414,6 +431,8 @@ export const LlmProviderSettings: React.FC<LlmProviderSettingsProps> = ({ open, 
                   falls back to the local model instead of breaking AI Assist -- you'll see which backend actually
                   answered in the response.
                 </p>
+                </>
+                )}
               </>
             )}
           </div>

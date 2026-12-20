@@ -19596,6 +19596,13 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "process_is_running",
             "process_kill",
             "process_pid",
+            // § AI (2026-12-20): `llm_load` loads model weights from a
+            // bundled name or ANY local path, and for a bundled name may
+            // download them from the network (qu-llm's hf-hub). A sandbox
+            // that stops `http_get` but allows that is not one. Denied in
+            // every build; `generate` needs a handle from `llm_load`, so
+            // refusing the load covers it.
+            "llm_load",
         ];
         // `pdf.merge(..., out=)` is checked under the name `pdf::merge(out=)`:
         // the call writes a file exactly as `pdf::write_merge` does.
@@ -90761,6 +90768,24 @@ sb = size(b)");
             .run(&format!("p = shell(\"{cmd}\", \"sideways\")"))
             .unwrap_err();
         assert!(err.msg.contains("not a window style"), "got: {}", err.msg);
+    }
+
+    #[test]
+    fn llm_load_is_refused_in_a_sandbox_and_not_by_the_sandbox_when_unsandboxed() {
+        let mut it = Interp::new();
+        it.set_sandboxed(true);
+        let err = it.run("m = llm_load(\"tinyllama\")").unwrap_err();
+        assert!(
+            err.msg.contains("'llm_load' is disabled in sandboxed execution"),
+            "got: {}",
+            err.msg
+        );
+        // Control: without the sandbox the same call is NOT refused for that
+        // reason (it fails differently -- no `llm` feature, or no weights --
+        // which proves the assertion above can tell the two apart).
+        let mut open = Interp::new();
+        let err = open.run("m = llm_load(\"tinyllama\")").unwrap_err();
+        assert!(!err.msg.contains("sandbox"), "got: {}", err.msg);
     }
 
     #[test]

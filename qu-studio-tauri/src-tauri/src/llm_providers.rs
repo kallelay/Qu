@@ -159,6 +159,11 @@ fn default_anthropic_model() -> String {
 /// `get_llm_provider_config` actually returns.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderSettings {
+    /// Master switch for every AI feature. OFF by default, and a settings
+    /// file written before this field existed has no such key, which loads
+    /// as `false` (serde default) -- so an upgrade never turns AI on.
+    #[serde(default)]
+    pub enabled: bool,
     #[serde(default)]
     pub provider: ProviderKind,
     #[serde(default = "default_openai_model")]
@@ -178,6 +183,7 @@ pub struct ProviderSettings {
 impl Default for ProviderSettings {
     fn default() -> Self {
         ProviderSettings {
+            enabled: false,
             provider: ProviderKind::default(),
             openai_model: default_openai_model(),
             anthropic_model: default_anthropic_model(),
@@ -194,7 +200,11 @@ impl Default for ProviderSettings {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicProviderSettings {
+    pub enabled: bool,
     pub provider: ProviderKind,
+    /// Host the selected provider sends requests to (`None` for Local,
+    /// which sends nothing anywhere). Shown in the status-bar chip.
+    pub host: Option<String>,
     pub openai_model: String,
     pub anthropic_model: String,
     pub has_openai_key: bool,
@@ -204,13 +214,46 @@ pub struct PublicProviderSettings {
 impl From<&ProviderSettings> for PublicProviderSettings {
     fn from(s: &ProviderSettings) -> Self {
         PublicProviderSettings {
+            enabled: s.enabled,
             provider: s.provider,
+            host: provider_host(s.provider),
             openai_model: s.openai_model.clone(),
             anthropic_model: s.anthropic_model.clone(),
             has_openai_key: s.openai_api_key.as_deref().is_some_and(|k| !k.is_empty()),
             has_anthropic_key: s.anthropic_api_key.as_deref().is_some_and(|k| !k.is_empty()),
         }
     }
+}
+
+/// The message every AI entry point returns while the master switch is off.
+pub const AI_OFF_MESSAGE: &str = "AI is off - turn it on in Settings";
+
+/// The single gate: `Err(AI_OFF_MESSAGE)` unless the master switch is on.
+/// Called before any request is built, any key is read, any model is loaded.
+pub fn require_enabled(settings: &ProviderSettings) -> Result<(), String> {
+    if settings.enabled {
+        Ok(())
+    } else {
+        Err(AI_OFF_MESSAGE.to_string())
+    }
+}
+
+/// Host a provider talks to, taken from the endpoint constants themselves.
+pub fn provider_host(kind: ProviderKind) -> Option<String> {
+    let url = match kind {
+        ProviderKind::Local => return None,
+        ProviderKind::Openai => OPENAI_CHAT_URL,
+        ProviderKind::Anthropic => ANTHROPIC_MESSAGES_URL,
+    };
+    url.split("://").nth(1).and_then(|r| r.split('/').next()).map(str::to_string)
+}
+
+/// Persists the master switch only, leaving provider/models/keys untouched.
+pub fn set_enabled(config_dir: &Path, enabled: bool) -> Result<ProviderSettings, String> {
+    let mut settings = load_settings(config_dir);
+    settings.enabled = enabled;
+    save_settings(config_dir, &settings)?;
+    Ok(settings)
 }
 
 /// What the frontend sends `set_llm_provider_config`. `openai_api_key`/
@@ -464,6 +507,8 @@ fn openai_parse_response(body: &str) -> Result<String, String> {
 pub struct OpenAiProvider {
     pub api_key: String,
     pub model: String,
+    /// Chat endpoint; `OPENAI_CHAT_URL` unless a test points it at a mock.
+    pub url: String,
 }
 
 impl LlmProvider for OpenAiProvider {
@@ -471,7 +516,7 @@ impl LlmProvider for OpenAiProvider {
         let body = openai_request_body(&self.model, &req.system, &req.user, req.max_tokens);
         let auth = format!("Bearer {}", self.api_key);
         let text = http_post_json(
-            OPENAI_CHAT_URL,
+            &self.url,
             &[("Authorization", &auth), ("Content-Type", "application/json")],
             &body,
             "OpenAI",
@@ -492,7 +537,7 @@ pub fn openai_test_connection(api_key: &str, model: &str) -> Result<(), String> 
         max_tokens: 5,
         local_raw_prompt: None,
     };
-    let provider = OpenAiProvider { api_key: api_key.to_string(), model: model.to_string() };
+    let provider = OpenAiProvider { api_key: api_key.to_string(), model: model.to_string(), url: OPENAI_CHAT_URL.to_string() };
     provider.generate(&req).map(|_| ())
 }
 
@@ -570,13 +615,15 @@ fn anthropic_parse_response(body: &str) -> Result<String, String> {
 pub struct AnthropicProvider {
     pub api_key: String,
     pub model: String,
+    /// Messages endpoint; `ANTHROPIC_MESSAGES_URL` unless a test points it at a mock.
+    pub url: String,
 }
 
 impl LlmProvider for AnthropicProvider {
     fn generate(&self, req: &GenRequest) -> Result<String, String> {
         let body = anthropic_request_body(&self.model, &req.system, &req.user, req.max_tokens);
         let text = http_post_json(
-            ANTHROPIC_MESSAGES_URL,
+            &self.url,
             &[
                 ("x-api-key", self.api_key.as_str()),
                 ("anthropic-version", ANTHROPIC_VERSION),
@@ -597,7 +644,7 @@ pub fn anthropic_test_connection(api_key: &str, model: &str) -> Result<(), Strin
         max_tokens: 5,
         local_raw_prompt: None,
     };
-    let provider = AnthropicProvider { api_key: api_key.to_string(), model: model.to_string() };
+    let provider = AnthropicProvider { api_key: api_key.to_string(), model: model.to_string(), url: ANTHROPIC_MESSAGES_URL.to_string() };
     provider.generate(&req).map(|_| ())
 }
 
@@ -798,7 +845,7 @@ pub fn anthropic_list_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     // -- model discovery ---------------------------------------------------
@@ -917,7 +964,7 @@ mod tests {
 
     /// Serves one canned HTTP response per connection on 127.0.0.1 and
     /// records each raw request. Returns the base URL and the request log.
-    fn mock_server(
+    pub(crate) fn mock_server(
         responses: Vec<(u16, String)>,
     ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
         use std::io::{Read, Write};

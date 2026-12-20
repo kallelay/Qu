@@ -20,7 +20,7 @@ mod startup;
 use startup::{get_startup_file, open_in_system, StartupFile};
 use llm_bridge::{
     llm_chat, llm_complete, llm_fix_error, llm_transform_code, get_llm_provider_config,
-    set_llm_provider_config, test_llm_provider, list_llm_models,
+    set_llm_provider_config, test_llm_provider, list_llm_models, get_ai_enabled, set_ai_enabled,
 };
 
 #[cfg(windows)]
@@ -1416,6 +1416,8 @@ fn main() {
             set_llm_provider_config,
             test_llm_provider,
             list_llm_models,
+            get_ai_enabled,
+            set_ai_enabled,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

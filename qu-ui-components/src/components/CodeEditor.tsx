@@ -1145,6 +1145,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     // triggering turned off) -- the brief's "explicit-trigger keybinding"
     // fallback for when automatic-as-you-type latency is too disruptive.
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.Space, () => {
+      // No handler (the host turned its AI feature off) -> the binding does nothing.
+      if (!onInlineCompleteRef.current) return;
       editor.getAction('editor.action.inlineSuggest.trigger')?.run();
     });
 

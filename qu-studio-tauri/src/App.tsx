@@ -11,7 +11,6 @@ import { VariableExplorer } from '@qu/ui-components';
 import { Panel } from '@qu/ui-components';
 import { ThemeToggle } from '@qu/ui-components';
 import { useTheme } from '@qu/ui-components';
-import { Mascot } from '@qu/ui-components';
 import { AiDiffModal } from '@qu/ui-components';
 import { TabBar } from '@qu/ui-components';
 import { CommandPalette } from '@qu/ui-components';
@@ -81,6 +80,7 @@ import { LinAlgPanel } from './LinAlgPanel';
 import { MlLabPanel } from './MlLabPanel';
 import { signalVariables } from './filterDesign';
 import { LlmProviderSettings } from './LlmProviderSettings';
+import { AiController, AiStatusChip, AiAssistButton, AiAssistBar, FixWithAiButton, AiMascot, useAiStatus } from './aiGate';
 import { groupCatalog, catalogTitle, CATEGORY_ICON, type CatalogCategory } from './catalogMeta';
 // MathJax is vendored under `public/vendor/mathjax/` and served from the
 // app's own origin, never a CDN -- `report_builder`'s own MathJax option
@@ -1072,6 +1072,12 @@ function App() {
   // `LlmProviderSettings.tsx`. Opened from the command palette's
   // "AI Provider Settings" entry.
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false);
+  // Master switch for every AI feature (off by default; the Rust side also
+  // refuses every AI command while it is off). See `aiGate.tsx`.
+  const ai = useMemo(() => new AiController(invoke), []);
+  const aiStatus = useAiStatus(ai);
+  const aiOn = aiStatus.enabled;
+  useEffect(() => { void ai.load(); }, [ai]);
   // Last backend that actually answered an AI Assist request, and whether
   // it was a fallback (see `llm_bridge.rs`'s `LlmAnswer`) -- surfaced as a
   // toast so a hosted-provider failure is visible, not silent, even though
@@ -1097,6 +1103,16 @@ function App() {
     error: string | null;
     applyRange: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number } | null;
   } | null>(null);
+  // Turning AI off closes every AI surface that is open, including a pending
+  // review whose reply has not arrived (the reply itself is discarded by
+  // `ai.guard`), and drops the backend toast.
+  useEffect(() => {
+    if (!aiOn) {
+      setAiPromptOpen(false);
+      setAiReview(null);
+      setLastLlmBackendNote(null);
+    }
+  }, [aiOn]);
   const [replaceRangeRequest, setReplaceRangeRequest] = useState<{
     text: string;
     range: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number };
@@ -1499,13 +1515,13 @@ function App() {
 
   const llmChat = useCallback(
     async (question: string): Promise<string> => {
-      const answer = await invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_chat', {
+      const answer = await ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_chat', {
         request: { prompt: question, context: buildMascotContext() },
-      });
+      }));
       noteLlmAnswer(answer);
       return answer.text;
     },
-    [buildMascotContext, noteLlmAnswer]
+    [ai, buildMascotContext, noteLlmAnswer]
   );
 
   // Inline-completion bridge for CodeEditor's `onInlineComplete` (see that
@@ -1520,11 +1536,11 @@ function App() {
   // frequency, and each one is a deliberate user action) are where that
   // visibility actually matters.
   const llmComplete = useCallback(async (prefixCode: string): Promise<string> => {
-    const answer = await invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_complete', {
+    const answer = await ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_complete', {
       request: { prefix: prefixCode, max_tokens: 16 },
-    });
+    }));
     return answer.text;
-  }, []);
+  }, [ai]);
 
   // "Fix with AI" -- triggered from the inline error banner (rendered only
   // while `executionState.error` is set, see the JSX below). Deliberately
@@ -1550,9 +1566,9 @@ function App() {
       error: null,
       applyRange: null,
     });
-    invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_fix_error', {
+    ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_fix_error', {
       request: { code: originalCode, error: currentError },
-    })
+    }))
       .then((answer) => {
         noteLlmAnswer(answer);
         setAiReview((prev) =>
@@ -1568,7 +1584,7 @@ function App() {
             : prev
         );
       });
-  }, [code, executionState.error, noteLlmAnswer]);
+  }, [ai, code, executionState.error, noteLlmAnswer]);
 
   // "AI Assist" -- Task 3's generate/transform button. With a live
   // selection captured (see `onSelectionChange` below), this transforms
@@ -1592,13 +1608,13 @@ function App() {
       error: null,
       applyRange: activeSelection ? activeSelection.range : null,
     });
-    invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_transform_code', {
+    ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_transform_code', {
       request: {
         instruction,
         code: code.trim() ? code : null,
         selection: activeSelection ? activeSelection.text : null,
       },
-    })
+    }))
       .then((answer) => {
         noteLlmAnswer(answer);
         setAiReview((prev) =>
@@ -1612,7 +1628,7 @@ function App() {
             : prev
         );
       });
-  }, [aiInstruction, selection, code, noteLlmAnswer]);
+  }, [ai, aiInstruction, selection, code, noteLlmAnswer]);
 
   // Apply step, shared by both AI review flows. A fix or a from-scratch
   // generate has `applyRange === null`: a fix replaces the WHOLE buffer
@@ -2740,17 +2756,32 @@ function App() {
       },
     },
     { id: 'toggle-theme', label: 'Toggle Theme', description: `Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'}`, icon: <Sparkles size={16} />, category: 'View', action: toggleTheme },
-    { id: 'open-mascot', label: 'Open Mascot', description: 'Ask the Qu assistant about your code', icon: <Sparkles size={16} />, category: 'AI', action: () => setMascotOpenToken(Date.now()) },
-    {
-      id: 'ai-assist', label: selection ? 'Transform Selection with AI' : 'Generate Code with AI',
-      icon: <Wand2 size={16} />, category: 'AI', action: () => setAiPromptOpen(true),
-    },
-    {
-      id: 'ai-provider-settings', label: 'AI Provider Settings',
-      description: 'Pick Local/OpenAI/Anthropic for AI Assist and save an API key',
-      icon: <Settings size={16} />, category: 'AI', action: () => setLlmSettingsOpen(true),
-    },
-  ], [handleSave, activeFileId, closeTabWithGuard, cycleActiveFile, code, resolvedTheme, toggleTheme, selection]);
+    ...(aiOn
+      ? [
+          { id: 'open-mascot', label: 'Open Mascot', description: 'Ask the Qu assistant about your code', icon: <Sparkles size={16} />, category: 'AI', action: () => setMascotOpenToken(Date.now()) },
+          {
+            id: 'ai-assist', label: selection ? 'Transform Selection with AI' : 'Generate Code with AI',
+            icon: <Wand2 size={16} />, category: 'AI', action: () => setAiPromptOpen(true),
+          },
+          {
+            id: 'ai-provider-settings', label: 'AI Provider Settings',
+            description: 'Pick Local/OpenAI/Anthropic for AI Assist and save an API key',
+            icon: <Settings size={16} />, category: 'AI', action: () => setLlmSettingsOpen(true),
+          },
+          {
+            id: 'ai-turn-off', label: 'AI: Turn off',
+            description: 'Stop all AI features now; nothing more is sent anywhere',
+            icon: <Settings size={16} />, category: 'AI', action: () => { void ai.setEnabled(false); },
+          },
+        ]
+      : [
+          {
+            id: 'ai-turn-on', label: 'AI: Turn on',
+            description: 'Opens settings, where the AI assistant can be switched on (it is off by default)',
+            icon: <Settings size={16} />, category: 'AI', action: () => setLlmSettingsOpen(true),
+          },
+        ]),
+  ], [handleSave, activeFileId, closeTabWithGuard, cycleActiveFile, code, resolvedTheme, toggleTheme, selection, aiOn, ai]);
 
   return (
     <div
@@ -2827,15 +2858,7 @@ function App() {
               instruction bar below the top bar rather than a full modal --
               the actual review happens in AiDiffModal once a suggestion
               comes back. */}
-          <button
-            onClick={() => setAiPromptOpen((o) => !o)}
-            title={selection ? 'Transform selected code with AI' : 'Generate code with AI'}
-            aria-pressed={aiPromptOpen}
-            className="qu-bar-button"
-          >
-            <Wand2 size={16} />
-            <span className="qu-bar-label">{selection ? 'Transform' : 'AI Assist'}</span>
-          </button>
+          <AiAssistButton enabled={aiOn} hasSelection={!!selection} pressed={aiPromptOpen} onClick={() => setAiPromptOpen((o) => !o)} />
 
           {/* Run Button — hidden for the Designer tab, which owns its own
               Design/Code/Run workflow (`GuiDesignerPanel`'s own Run
@@ -2934,42 +2957,15 @@ function App() {
       {/* AI Assist instruction bar -- Task 3 (generate/transform). Shows
           whether there's a live selection (transform mode) or not (generate
           mode) so the user knows which behavior Enter/Submit will trigger. */}
-      {aiPromptOpen && (
-        <div
-          className="flex items-center gap-2.5 px-4 py-2 border-b flex-shrink-0"
-          style={{ background: 'var(--qu-shell-panel)', borderColor: 'var(--qu-border)' }}
-        >
-          <Sparkles size={14} style={{ color: 'var(--qu-accent)' }} />
-          <span className="text-xs whitespace-nowrap" style={{ color: 'var(--qu-muted)' }}>
-            {selection ? 'Transform selection:' : 'Generate code:'}
-          </span>
-          <input
-            autoFocus
-            value={aiInstruction}
-            onChange={(e) => setAiInstruction(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') submitAiInstruction();
-              if (e.key === 'Escape') setAiPromptOpen(false);
-            }}
-            placeholder={selection ? 'e.g. vectorize this loop' : 'e.g. plot a damped sine wave'}
-            className="qu-field flex-1 text-sm"
-          />
-          <button
-            onClick={submitAiInstruction}
-            disabled={!aiInstruction.trim()}
-            className="qu-bar-button is-primary"
-          >
-            Go
-          </button>
-          <button
-            onClick={() => setAiPromptOpen(false)}
-            className="qu-bar-icon"
-            aria-label="Close AI assist bar"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      <AiAssistBar
+        enabled={aiOn}
+        open={aiPromptOpen}
+        hasSelection={!!selection}
+        instruction={aiInstruction}
+        onInstruction={setAiInstruction}
+        onSubmit={submitAiInstruction}
+        onClose={() => setAiPromptOpen(false)}
+      />
 
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
@@ -3272,7 +3268,7 @@ function App() {
               setCursorPosition((p) => (p.line === line && p.column === column ? p : { line, column }))
             }
             theme={resolvedTheme as any}
-            onInlineComplete={llmComplete}
+            onInlineComplete={aiOn ? llmComplete : undefined}
             // Automatic (type-and-wait) triggering is OFF: measured
             // latency for even a short completion on this CPU-only 1.1B
             // model is multiple seconds (see IMPL.md's dated entry for the
@@ -3366,13 +3362,7 @@ function App() {
               <span className="text-xs truncate flex-1 font-mono" title={executionState.error}>
                 {executionState.error}
               </span>
-              <button
-                onClick={handleFixError}
-                className="qu-banner-action flex-shrink-0"
-              >
-                <Sparkles size={12} />
-                Fix with AI
-              </button>
+              <FixWithAiButton enabled={aiOn} onClick={handleFixError} />
             </div>
           )}
 
@@ -3509,17 +3499,19 @@ function App() {
           {executionState.elapsed_ms != null && !executionState.isRunning && (
             <span>{executionState.elapsed_ms.toFixed(2)} ms</span>
           )}
+          <AiStatusChip status={aiStatus} onTurnOff={() => { void ai.setEnabled(false); }} />
           <span>Qu Studio v{__APP_VERSION__}</span>
         </div>
       </div>
 
-      <Mascot onAsk={llmChat} theme={resolvedTheme as 'light' | 'dark'} openRequest={mascotOpenToken} />
+      <AiMascot enabled={aiOn} onAsk={llmChat} theme={resolvedTheme as 'light' | 'dark'} openRequest={mascotOpenToken} />
 
       <LlmProviderSettings
         open={llmSettingsOpen}
         onClose={() => setLlmSettingsOpen(false)}
         theme={resolvedTheme as 'light' | 'dark'}
         invoke={invoke}
+        ai={ai}
       />
 
       {/* Visible fallback indicator (brief: "make the fallback visible to

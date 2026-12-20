@@ -436,7 +436,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.023 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.044 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -576,7 +576,7 @@ on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
 <tr><td><code>watch url</code></td><td><code>watch url(url, [interval_seconds=]) [do] ... end</code></td><td><code>url</code> (string, must include the scheme). <code>interval_seconds</code> (optional number, default <code>5</code>, real wall-clock seconds) bounds how often this actually fetches over the network. Fires when a fresh <code>http_get</code>-equivalent fetch of <code>url</code>'s response body differs from the last fetch; a <code>pump_watches()</code> call landing before the interval has elapsed is a cheap no-op that doesn't touch the network. The baseline is one real fetch performed at registration time. A statement, no value.</td></tr>
 </table></div>
 <p><code>watch</code> is for noticing when something outside your script's own control flow changes — a config file another process might edit, a variable some other part of a larger script mutates, or a URL whose content might update — without polling it by hand on every loop iteration. Registering a <code>watch</code> costs nothing until you actually call <code>pump_watches()</code>, which checks every registered watch once against its current state. The example below watches a file for a modification-time change: the first <code>pump_watches()</code> call sees no change (the file hasn't been touched since registration) and fires nothing, then <code>touch</code> bumps the file's mtime and the second call detects that and runs the watch's body, incrementing <code>fires</code> — both counts are printed so the before/after difference is visible:</p>
-<div class="example hasout"><pre class="hl"><code>fires = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>fires = <span class="n">0</span>
 watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span class="k">do</span>
     fires = fires + <span class="n">1</span>
 <span class="k">end</span>
@@ -586,10 +586,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 <span class="f">pump_watches</span>()          <span class="c"># real mtime change -&gt; 1 fired</span>
 <span class="f">print</span>(fires)             <span class="c"># 1</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· pump_watches(): 0 watch firing(s) across 1 registered watch(es)
-0
-· pump_watches(): 1 watch firing(s) across 1 registered watch(es)
-1</pre></div></div>
+</div>
 <h2 id="s363">Serial Port I/O</h2>
 <p>Real UART/RS-232/USB-serial device I/O (§ real serial port I/O, 2026-09-01), via the <code>serialport</code> crate — placed in this same chapter as <code>http_get</code>/the TCP socket library above rather than a disconnected new chapter, for the same "nearest existing I/O-flavored home" reasoning. It follows <code>Value::File</code>/<code>Value::TcpConn</code>'s own opaque-handle convention: a constructor returns a live handle, and <code>handle.method(...)</code> sugar makes <code>.read_line()</code>-style calls work with no special-casing.</p>
 <div class="tablewrap"><table>
@@ -612,7 +609,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 </table></div>
 <p>A port, real or virtual, takes the readers and writers of the <a href="file-io.html">File I/O</a> chapter: <code>read_line</code>, <code>read_until</code>, <code>read_bytes</code>, <code>read_float</code>, <code>read_int</code>, <code>read_struct</code>, <code>peek_line</code>, <code>write</code>, <code>write_line</code>, <code>write_float</code>, <code>write_int</code> and the rest, then <code>close</code>. <code>write(p, data)</code> takes text or a byte vector and adds nothing. A read waits at most <code>timeout_ms</code> for the next byte, or <code>timeout=</code> seconds for the whole call when you pass one (<code>read_line(p, timeout=0.2)</code>, since v0.4.37). <code>read_all</code>, <code>eof</code> and <code>seek</code> are errors on a port.</p>
 <h3>Without hardware</h3>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -626,10 +623,9 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
-none</pre></div></div>
+</div>
 <p>A pair is two ends of one cable. Damage a bit and a CRC check fails:</p>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 body = [<span class="n">170</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">41</span>, <span class="n">9</span>]
@@ -645,10 +641,9 @@ frame = [body, <span class="f">pack</span>([<span class="f">crc32</span>(body)],
 <span class="f">write</span>(tx, frame)                     <span class="c"># send again: only one bit is damaged</span>
 <span class="f">print</span>(<span class="f">frame_ok</span>(<span class="f">read_bytes</span>(rx, <span class="n">9</span>)))   <span class="c"># true</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>false
-true</pre></div></div>
+</div>
 <p><code>serial_open</code> plus <code>.read_line()</code> is the everyday pattern for talking to a line-oriented device — a sensor board that streams one text reading per line, a modem, a microcontroller printing debug output. The example below lists whatever serial devices this machine's OS currently reports, opens the first one with a half-second read timeout, and prints whatever line (if any) arrived within that window — <code>line</code> comes back as <code>none</code>, not an error, if nothing showed up in time:</p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
+<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()                              <span class="c"># e.g. ["COM3"], or [] with no hardware attached</span>
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">500</span>)
 line = <span class="f">read_line</span>(conn)                              <span class="c"># blocks up to 500ms; `none` if nothing arrived</span>
 <span class="k">if</span> line != <span class="k">none</span>
@@ -658,9 +653,9 @@ line = <span class="f">read_line</span>(conn)                              <span
 <span class="k">end</span> <span class="k">if</span>
 <span class="f">close</span>(conn)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>no line arrived within the timeout</pre></div></div>
+</div>
 <p>For a binary protocol instead of line-oriented text, <code>.read_bytes(n)</code> is the one to reach for: it collects raw bytes rather than splitting on newlines, which matters when a device sends fixed-size frames or non-text payloads. <code>.available()</code> is the non-blocking companion check — how much has already arrived in the OS's input buffer right now, useful for deciding whether a read is even worth attempting before committing to <code>timeout_ms</code>'s wait. The example below checks availability, then attempts to read up to 4 bytes (an honest short read if <code>timeout_ms</code> elapses first), and prints both numbers so the non-blocking check and the actual read result are both visible — this one already guards the no-hardware case explicitly:</p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
     n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
@@ -671,7 +666,7 @@ line = <span class="f">read_line</span>(conn)                              <span
     <span class="f">print</span>(<span class="s">"no serial hardware attached"</span>)
 <span class="k">end</span> <span class="k">if</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>available=0, got 0 byte(s)</pre></div></div>
+</div>
 <p><strong>A genuine real-time capture-and-process demo</strong> — <code>catalog/qu_serial_realtime.qu</code> — opens a serial port, reads incoming lines in a bounded loop as they arrive, converts each to a number, and prints a running moving average/min/max after every reading, catching an open failure (no matching device attached) as a clean, expected error rather than a crash. There is no live GUI window to push points into mid-script; since v0.4.42 a script can instead rewrite a page that reloads itself (see <em>Following an acquisition</em> in the <a href="plotting.html">Plotting</a> chapter).</p>
 <h2 id="s398">Serial cookbook</h2>
 <p>Every example here runs on virtual ports (<code>serial_pair</code>, <code>serial_mock</code>), and its output below is what Qu printed. Nothing was run against a real OS port, because the machine had none: the <code>serial_open</code> behaviour is described from its documentation, not measured. A real instrument adds latency and noise a virtual wire does not have. (<em>Added in v0.4.33.</em>)</p>
@@ -747,7 +742,7 @@ TUC,EIS-Mini,0001,1.0
 <p>A late reply to the first try is read as the answer to the next one. Before a retry, drop what is waiting: <code>read_bytes(port, available(port))</code>.</p>
 <h3>A frame reader that resynchronises</h3>
 <p>Frame: <code>0xAA</code>, a <code>u16</code> count <code>n</code>, <code>n</code> <code>u16</code> samples, then the <code>crc32</code> of all of that as a <code>u32</code>. Keep the bytes in a Qu vector, look for the header, check the length and the CRC, and on any failure move on by one byte. Since v0.4.33 <code>unpack(buf, spec, at=k)</code> costs the same on a 1 MB buffer as on a 1 kB one, so this stays linear.</p>
-<div class="example"><pre class="hl"><code><span class="c"># frame: 0xAA | u16 n | n x u16 | u32 crc32 of everything before it</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># frame: 0xAA | u16 n | n x u16 | u32 crc32 of everything before it</span>
 <span class="k">function</span> <span class="f">make_frame</span>(samples)
     n = <span class="f">length</span>(samples)
     body = [<span class="n">170</span>, <span class="f">pack</span>([n], <span class="s">"u16"</span>), <span class="f">pack</span>(samples, <span class="s">"{n}u16"</span>)]
@@ -798,13 +793,14 @@ r = <span class="f">parse</span>(<span class="f">read_bytes</span>(rx, <span cla
 <span class="f">print</span>(r.frames)
 <span class="f">print</span>(<span class="s">"left over: {length(r.rest)} bytes"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>([1, 2, 3, 4], [7, 8])
+left over: 0 bytes</pre></div></div>
 <pre><code>([1, 2, 3, 4], [7, 8])
 left over: 0 bytes
 </code></pre>
 <h3>One worker per instrument</h3>
 <p>Two instruments, one of them dead. Each has its own worker; results come back over a channel. The dead one costs its own timeouts and nobody else's.</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -840,12 +836,12 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div>
 <pre><code>A answered 10 of 10, B answered 0 of 3
 </code></pre>
 <h3>Waiting on several sources</h3>
 <p><code>wait_any</code> (since v0.4.37) waits for the first of several ports and channels, with a timeout. It reports which one; a byte source is then read with the ordinary readers. Before it, this took a polling loop over <code>available</code>.</p>
-<div class="example"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example hasout"><pre class="hl"><code>p = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 q = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 ch = <span class="f">channel</span>()
 r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class="n">1</span>], ch], <span class="a">timeout</span>=<span class="n">0.05</span>)
@@ -859,7 +855,11 @@ r = <span class="f">wait_any</span>([p[<span class="n">1</span>], q[<span class=
 <span class="f">print</span>(r.index)                          <span class="c"># 2</span>
 <span class="f">print</span>(r.value)                          <span class="c"># done: a channel's message is taken for you</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>true
+1
+[9]
+2
+done</pre></div></div>
 <pre><code>true
 1
 [9]
@@ -868,7 +868,7 @@ done
 </code></pre>
 <h3>Ask, and do not read a stale answer</h3>
 <p><code>serial_flush(port)</code> drops input that arrived late, so a reply to an earlier, timed-out request is never read as the answer to the next one, and <code>read_line(port, timeout=)</code> bounds each wait:</p>
-<div class="example"><pre class="hl"><code>tries_seen = <span class="n">0</span>
+<div class="example hasout"><pre class="hl"><code>tries_seen = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">global</span> tries_seen
     tries_seen = tries_seen + <span class="n">1</span>
@@ -894,7 +894,9 @@ done
 port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">1000</span>)
 <span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>, <span class="n">0.05</span>, <span class="n">4</span>))
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>  attempt 1: no answer in 0.05 s
+  attempt 2: no answer in 0.05 s
+TUC,EIS-Mini,0001,1.0</pre></div></div>
 <pre><code>  attempt 1: no answer in 0.05 s
   attempt 2: no answer in 0.05 s
 TUC,EIS-Mini,0001,1.0
@@ -938,7 +940,7 @@ scpi: bad reply: "MEAS:CURR?" failed: "ERR" is not a number
 </code></pre>
 <h3>A virtual port with a real line speed</h3>
 <p>By default a virtual wire delivers at once. <code>baud=</code> or <code>rate=</code> delivers the bytes at that speed, so acquisition code can be run in real time with no hardware (<em>v0.4.42</em>):</p>
-<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">baud</span>=<span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)   <span class="c"># 960 bytes per second</span>
+<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">baud</span>=<span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)   <span class="c"># 960 bytes per second</span>
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 <span class="f">write</span>(tx, <span class="f">zeros</span>(<span class="n">480</span>))                           <span class="c"># returns at once</span>
@@ -946,12 +948,12 @@ rx = ends[<span class="n">1</span>]
 data = <span class="f">read_bytes</span>(rx, <span class="n">480</span>)
 <span class="f">print</span>(<span class="s">"{length(data)} bytes, at least half a second: {toc() &gt;= 0.5}"</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>480 bytes, at least half a second: true</pre></div></div>
 <pre><code>480 bytes, at least half a second: true
 </code></pre>
 <h3>Framed acquisition with <code>read_frame</code></h3>
 <p>The frame reader above (about 35 lines) is one call since v0.4.37. Same frame, with a <code>crc16-ccitt</code> check; <code>crc_value</code> builds the frames to send. Line noise, a stray sync byte and a frame damaged by a bit error are skipped, the good frames behind them are found, and <code>frame_stats</code> says what happened. A <code>ring</code> keeps the newest samples and counts what fell off the end. The file is <code>example_codes/serial/framed_acquisition.qu</code>.</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">make_frame</span>(samples)
     n = <span class="f">length</span>(samples)
     body = [<span class="n">170</span>, <span class="f">pack</span>([n], <span class="s">"u16"</span>), <span class="f">pack</span>(samples, <span class="s">"{n}i16"</span>)]
     <span class="k">return</span> [body, <span class="f">pack</span>([<span class="f">crc_value</span>(body, <span class="s">"crc16-ccitt"</span>)], <span class="s">"u16"</span>)]
@@ -985,7 +987,11 @@ st = <span class="f">frame_stats</span>(rx)
 <span class="f">print</span>(<span class="s">"newest 4 samples: {read(latest)}, overwritten: {ring_overflow(latest)}"</span>)
 <span class="f">print</span>(<span class="f">read_frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>, <span class="a">timeout</span>=<span class="n">0.05</span>))
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>frame: [1, 2, 3, 4]
+frame: [-5, 6]
+good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
+newest 4 samples: [3, 4, -5, 6], overwritten: 2
+none</pre></div></div>
 <pre><code>frame: [1, 2, 3, 4]
 frame: [-5, 6]
 good 2, bad check 1, cut short 1, resyncs 1, skipped bytes 17
@@ -994,7 +1000,7 @@ none
 </code></pre>
 <p>Limits: a frame is sync, optional length prefix, payload, optional check. Protocols that need more (a header with several fields before the samples, COBS or SLIP escaping) are not covered; read the bytes with <code>read_bytes</code> and <code>unpack</code> for those. Run only on virtual ports.</p>
 <h3>A worker feeding a channel</h3>
-<div class="example"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
+<div class="example hasout"><pre class="hl"><code><span class="c"># the worker feeds a channel; the main script waits with a timeout</span>
 <span class="k">function</span> <span class="f">pump</span>(port, out, n)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         v = <span class="f">read_line</span>(port)
@@ -1016,13 +1022,15 @@ w = <span class="f">spawn</span>(<span class="s">"pump"</span>, ends[<span class
 <span class="f">print</span>(<span class="f">channel_recv</span>(out, <span class="a">timeout</span>=<span class="n">0.1</span>))   <span class="c"># none: nothing more arrived</span>
 <span class="f">join</span>(w)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>a
+b
+none</pre></div></div>
 <pre><code>OUT7
 </code></pre>
 <h2 id="s433">Event sources, worker timers and <code>wait until</code></h2>
 <p><em>Added in v0.4.43.</em> No <code>async</code>/<code>await</code>: the <code>on</code> handlers of Events gain sources, <code>every</code> gains a worker option, and a script can wait for a condition. Handlers still run one at a time on the main thread, so they cannot race the script. Events are served <strong>only while </strong><code>run_for</code> or <code>wait until</code> waits<strong>; nothing is read from a port anywhere else.</strong></p>
 <h3><code>on frame</code> and <code>on timeout</code></h3>
-<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>()
+<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>()
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 on <span class="f">frame</span>(rx, <span class="s">"i16"</span>, <span class="a">sync</span>=<span class="n">0xAA</span>, <span class="a">count</span>=<span class="s">"u16"</span>, <span class="a">crc</span>=<span class="s">"crc16-ccitt"</span>) <span class="k">do</span> f
@@ -1033,7 +1041,21 @@ on <span class="f">timeout</span>(rx, <span class="n">0.5</span>) <span class="k
 <span class="k">end</span> on
 <span class="f">run_for</span>(<span class="n">10</span>)
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+    ... 1990 more lines</pre></div></div>
 <p><code>on frame(port, layout, ...)</code> takes the options of <code>read_frame</code> and calls the handler once for each frame whose check passed. A damaged frame (bad check, impossible length, cut short) is counted in <code>frame_stats(port)</code> and <strong>never</strong> handed to the handler; <code>run_for</code> ends by printing, for each <code>on frame</code>, how many frames it delivered, how many damaged ones it counted and how many bytes it threw away. <code>on_bad="error"</code> makes a damaged frame a <code>FrameError</code> instead. <code>timeout=</code> here is how long a half-received frame may wait for its rest (default 1 s): then it is thrown away and counted as <code>truncated</code>, so the next good frame is not read through a stale half.</p>
 <p><code>on timeout(port, seconds) [do q]</code> fires when no byte has arrived for that long (<code>q</code> is the measured quiet time), and again only after new data has arrived. It starts counting when the run starts. Arrival is noticed while a run is waiting; data that came in between runs counts as arriving at the next one.</p>
 <p>Both take <code>once</code>, <code>as h</code> / <code>name=h</code> and <code>repeat=</code> like every <code>on</code>, and work on serial ports (real and virtual), TCP connections, streams and files; the port is a byte source. A handler that itself blocks on a read delays the others, so work on the frame it was given. A run with an event source is real time (as <code>realtime=true</code>): sources cannot be fast-forwarded. At most 64 frames per handler are served before the other handlers get a turn; the rest wait in the port. A handler registered but never pumped is reported when the script ends.</p>
@@ -1088,7 +1110,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.48 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.49 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

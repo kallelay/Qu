@@ -13,6 +13,7 @@
 - [Book 3 - Specialized Domains](getting-started/book3-specialized.md)
 - [Qu Studio: the Fit tab](getting-started/studio-fit-tab.md)
 - [Qu Studio: the Loop tab, environments and plugins](getting-started/studio-loop-tab.md)
+- [Qu Studio: AI assistant (optional, off by default)](getting-started/studio-ai-assistant.md)
 - [Qu Studio: the Machine Learning lab](getting-started/ml-lab.md)
 - [Contributing examples](getting-started/contributing-examples.md)
 

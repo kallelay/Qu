@@ -194,6 +194,21 @@ fn dispatch_with_settings(
     settings: &llm_providers::ProviderSettings,
     req: GenRequest,
 ) -> Result<LlmAnswer, String> {
+    dispatch_with_endpoints(state, settings, req, llm_providers::OPENAI_CHAT_URL, llm_providers::ANTHROPIC_MESSAGES_URL)
+}
+
+/// `dispatch_with_settings` with the hosted endpoints made explicit so a test
+/// can aim them at a local mock. THE choke point for every AI generation
+/// command: the master switch is checked here, first, before the request is
+/// used, a key is read, a model is loaded or a socket is opened.
+fn dispatch_with_endpoints(
+    state: &LlmState,
+    settings: &llm_providers::ProviderSettings,
+    req: GenRequest,
+    openai_url: &str,
+    anthropic_url: &str,
+) -> Result<LlmAnswer, String> {
+    llm_providers::require_enabled(settings)?;
     let chosen = settings.provider;
 
     let primary: Result<String, String> = match chosen {
@@ -203,6 +218,7 @@ fn dispatch_with_settings(
                 let provider = llm_providers::OpenAiProvider {
                     api_key: key.to_string(),
                     model: settings.openai_model.clone(),
+                    url: openai_url.to_string(),
                 };
                 provider.generate(&req)
             }
@@ -213,6 +229,7 @@ fn dispatch_with_settings(
                 let provider = llm_providers::AnthropicProvider {
                     api_key: key.to_string(),
                     model: settings.anthropic_model.clone(),
+                    url: anthropic_url.to_string(),
                 };
                 provider.generate(&req)
             }
@@ -515,6 +532,22 @@ pub fn set_llm_provider_config(
     Ok((&settings).into())
 }
 
+/// `get_ai_enabled()` -- the master switch (default false).
+#[tauri::command]
+pub fn get_ai_enabled(app: tauri::AppHandle) -> Result<bool, String> {
+    Ok(llm_providers::load_settings(&config_dir(&app)?).enabled)
+}
+
+/// `set_ai_enabled(enabled)` -- flips the master switch and returns the
+/// redacted settings. Turning it off takes effect for every later call
+/// immediately (each command re-reads the file); the UI additionally
+/// discards any reply still in flight.
+#[tauri::command]
+pub fn set_ai_enabled(enabled: bool, app: tauri::AppHandle) -> Result<llm_providers::PublicProviderSettings, String> {
+    let settings = llm_providers::set_enabled(&config_dir(&app)?, enabled)?;
+    Ok((&settings).into())
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct TestLlmProviderRequest {
     pub provider: ProviderKind,
@@ -537,6 +570,7 @@ pub struct TestLlmProviderRequest {
 /// disabled/hidden case the frontend would need to special-case).
 #[tauri::command]
 pub fn test_llm_provider(request: TestLlmProviderRequest, app: tauri::AppHandle) -> Result<(), String> {
+    llm_providers::require_enabled(&llm_providers::load_settings(&config_dir(&app)?))?;
     match request.provider {
         ProviderKind::Local => Ok(()),
         ProviderKind::Openai => {
@@ -571,6 +605,7 @@ pub fn test_llm_provider(request: TestLlmProviderRequest, app: tauri::AppHandle)
 /// frontend falls back to its built-in suggestions on any error.
 #[tauri::command]
 pub fn list_llm_models(provider: ProviderKind, app: tauri::AppHandle) -> Result<Vec<llm_providers::ModelInfo>, String> {
+    llm_providers::require_enabled(&llm_providers::load_settings(&config_dir(&app)?))?;
     match provider {
         ProviderKind::Local => Ok(Vec::new()),
         ProviderKind::Openai => {
@@ -595,10 +630,101 @@ pub fn list_llm_models(provider: ProviderKind, app: tauri::AppHandle) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use llm_providers::tests::mock_server;
     use llm_providers::ProviderSettings;
 
     fn local_settings() -> ProviderSettings {
-        ProviderSettings::default()
+        // Tests of the non-gate paths run with the switch on.
+        ProviderSettings { enabled: true, ..ProviderSettings::default() }
+    }
+
+    const SECRET: &str = "sk-ant-SECRET-KEY-must-not-appear-1234567890";
+
+    fn tiny_req() -> GenRequest {
+        GenRequest { system: "s".into(), user: "hi".into(), max_tokens: 8, local_raw_prompt: None }
+    }
+
+    fn hosted_settings(enabled: bool) -> ProviderSettings {
+        ProviderSettings {
+            enabled,
+            provider: ProviderKind::Anthropic,
+            anthropic_api_key: Some(SECRET.to_string()),
+            ..ProviderSettings::default()
+        }
+    }
+
+    const OK_BODY: &str = r#"{"content":[{"type":"text","text":"hello"}]}"#;
+
+    #[test]
+    fn fresh_settings_have_ai_off() {
+        assert!(!ProviderSettings::default().enabled);
+        let dir = std::env::temp_dir().join(format!("qu-ai-fresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!llm_providers::load_settings(&dir).enabled, "no file at all -> off");
+    }
+
+    #[test]
+    fn settings_file_from_before_the_switch_existed_loads_as_off() {
+        let dir = std::env::temp_dir().join(format!("qu-ai-old-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Exactly the shape the previous version wrote: no `enabled` key.
+        std::fs::write(
+            dir.join(llm_providers::SETTINGS_FILE_NAME),
+            r#"{"provider":"anthropic","openai_model":"m","anthropic_model":"m2","openai_api_key":null,"anthropic_api_key":"k"}"#,
+        )
+        .unwrap();
+        let s = llm_providers::load_settings(&dir);
+        assert!(!s.enabled);
+        assert_eq!(s.provider, ProviderKind::Anthropic, "the rest of the file must still load");
+        assert_eq!(s.anthropic_api_key.as_deref(), Some("k"));
+        // And the switch persists once set, without disturbing the rest.
+        let s = llm_providers::set_enabled(&dir, true).unwrap();
+        assert!(s.enabled && llm_providers::load_settings(&dir).enabled);
+        assert_eq!(llm_providers::load_settings(&dir).anthropic_api_key.as_deref(), Some("k"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn host_comes_from_the_provider_endpoint() {
+        assert_eq!(llm_providers::provider_host(ProviderKind::Local), None);
+        assert_eq!(llm_providers::provider_host(ProviderKind::Anthropic).as_deref(), Some("api.anthropic.com"));
+        assert_eq!(llm_providers::provider_host(ProviderKind::Openai).as_deref(), Some("api.openai.com"));
+    }
+
+    /// Off: the dispatcher refuses and the mock sees ZERO connections.
+    /// The sibling test below runs the identical setup with the switch on
+    /// and must see exactly ONE -- that is what proves this can fail.
+    #[test]
+    fn ai_off_refuses_before_the_network_and_never_leaks_the_key() {
+        let (base, log) = mock_server(vec![(200, OK_BODY.to_string())]);
+        let url = format!("{base}/v1/messages");
+        let state = LlmState::default();
+        let err = dispatch_with_endpoints(&state, &hosted_settings(false), tiny_req(), &url, &url).unwrap_err();
+        assert_eq!(err, llm_providers::AI_OFF_MESSAGE);
+        assert!(!err.contains(SECRET));
+        // The mock accepts one connection at a time; give any (wrongly) sent request time to land.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(log.lock().unwrap().len(), 0, "AI off must open zero connections");
+    }
+
+    #[test]
+    fn ai_on_with_the_same_setup_makes_exactly_one_connection() {
+        let (base, log) = mock_server(vec![(200, OK_BODY.to_string())]);
+        let url = format!("{base}/v1/messages");
+        let state = LlmState::default();
+        let ans = dispatch_with_endpoints(&state, &hosted_settings(true), tiny_req(), &url, &url).unwrap();
+        assert_eq!(ans.text, "hello");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let log = log.lock().unwrap();
+        assert_eq!(log.len(), 1, "AI on must make exactly one request");
+        assert!(log[0].to_ascii_lowercase().contains("x-api-key"), "the key goes in the header, as before");
+    }
+
+    #[test]
+    fn ai_off_also_refuses_a_local_provider_before_loading_anything() {
+        let state = LlmState::default();
+        let s = ProviderSettings { enabled: false, ..ProviderSettings::default() };
+        assert_eq!(dispatch_with_settings(&state, &s, tiny_req()).unwrap_err(), llm_providers::AI_OFF_MESSAGE);
     }
 
     /// Exercises ONLY the local, `llm`-off error path -- no model, no

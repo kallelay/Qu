@@ -38,6 +38,10 @@ export default defineConfig({
       '@qu/ui-components': path.resolve(__dirname, '../qu-ui-components/src'),
     },
   },
+  // framer-motion is imported by qu-ui-components, whose own node_modules hold a
+  // second React; inlining it lets `resolve.dedupe` apply in tests too (a
+  // server-rendered Mascot otherwise fails with a null React dispatcher).
+  test: { server: { deps: { inline: [/framer-motion/] } } },
   build: {
     target: 'esnext',
     // Vite 8's own minifier (Oxc); `'esbuild'` would need esbuild installed

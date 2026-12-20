@@ -8,7 +8,17 @@ versions follow [semantic versioning](https://semver.org/) once 1.0 is
 reached; before that, minor versions may break things, and breaking
 changes are called out.
 
-## [Unreleased]
+## [Unreleased]
+
+## [0.4.49]
+
+### Added
+
+- **Qu Studio: the AI assistant is optional and off by default.** A new master switch (`Enable AI assistant (off by default)`, in the AI settings; palette: `AI: Turn on` / `AI: Turn off`) gates every AI feature. While it is off Studio shows no mascot chat, no "Fix with AI", no AI Assist bar, no AI palette entries and no Ctrl+Alt+Space completion, and the backend refuses every AI command (`llm_chat`, `llm_complete`, `llm_fix_error`, `llm_transform_code`, `test_llm_provider`, `list_llm_models`) with `AI is off - turn it on in Settings` before it builds a request, reads a key, loads a model or opens a connection. When on, a status-bar chip (`AI: Anthropic -> api.anthropic.com`, `AI: Local`) shows where requests go, and clicking it turns AI off at once, discarding any reply still in flight. A settings file from an earlier version loads as off. What each provider receives is documented in the Studio chapter ("AI assistant"), together with what is not delivered yet.
+
+### Changed
+
+- **`--sandbox` refuses `llm_load`.** Loading model weights (a bundled name, which may download them, or any local path) is now on the sandbox deny list, in every build.
 
 ## [0.4.48]
 
