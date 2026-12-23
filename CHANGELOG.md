@@ -10,6 +10,10 @@ changes are called out.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`serve`: a refused request now gets its whole error reply.** When a request was turned away before it had been read in full (headers too large, body over 1 MB), the server closed the connection over the unread bytes; on Windows a client could then see the reply cut off or not at all.
+
 ## [0.4.49]
 
 ### Added

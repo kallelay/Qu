@@ -141,21 +141,24 @@ pub fn call(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R
         while !accept_stop.load(Ordering::Relaxed) {
             match listener.accept() {
                 Ok((stream, _)) => {
+                    let mut stream = stream;
                     let _ = stream.set_nonblocking(false);
                     if active.load(Ordering::Relaxed) >= MAX_READERS {
-                        respond_simple(stream, 503, "Service Unavailable", "too many connections\n");
+                        respond_simple(&mut stream, 503, "Service Unavailable", "too many connections\n");
                         continue;
                     }
                     active.fetch_add(1, Ordering::Relaxed);
                     let tx = tx.clone();
                     let active = active.clone();
                     std::thread::spawn(move || {
-                        let mut stream = stream;
                         match read_request(&mut stream) {
                             Ok(req) => {
                                 let _ = tx.send((req, stream));
                             }
-                            Err((code, reason, msg)) => respond_simple(stream, code, reason, msg),
+                            Err((code, reason, msg)) => {
+                                respond_simple(&mut stream, code, reason, msg);
+                                discard_rest(&mut stream);
+                            }
                         }
                         active.fetch_sub(1, Ordering::Relaxed);
                     });
@@ -494,9 +497,25 @@ fn content_type(path: &Path) -> &'static str {
 
 // ------------------------------------------------------------------ writing
 
-fn respond_simple(mut stream: TcpStream, code: u16, reason: &str, msg: &str) {
+/// Read off what a refused client is still sending. Closing a socket with
+/// unread bytes resets the connection, and the client can then lose the reply
+/// it was just sent. Bounded, so a client that never stops cannot hold a
+/// reader; runs on the connection's own thread, never on the accept loop.
+fn discard_rest(stream: &mut TcpStream) {
+    let started = Instant::now();
+    stream.set_read_timeout(Some(Duration::from_millis(500))).ok();
+    let mut chunk = [0u8; 16 * 1024];
+    while started.elapsed() < Duration::from_secs(2) {
+        match stream.read(&mut chunk) {
+            Ok(n) if n > 0 => {}
+            _ => break,
+        }
+    }
+}
+
+fn respond_simple(stream: &mut TcpStream, code: u16, reason: &str, msg: &str) {
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
-    write_response(&mut stream, code, reason, "text/plain; charset=utf-8", msg.as_bytes(), msg.len(), false, &[]);
+    write_response(stream, code, reason, "text/plain; charset=utf-8", msg.as_bytes(), msg.len(), false, &[]);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -523,5 +542,6 @@ fn write_response(
         let _ = stream.write_all(body);
     }
     let _ = stream.flush();
-    let _ = stream.shutdown(std::net::Shutdown::Both);
+    // only our side: a refused request may still have bytes to read off
+    let _ = stream.shutdown(std::net::Shutdown::Write);
 }

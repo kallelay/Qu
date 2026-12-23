@@ -409,6 +409,37 @@ fn a_slow_or_oversized_client_does_not_block_the_server() {
     let _ = std::fs::remove_dir_all(base);
 }
 
+/// A refused request still has bytes on the way. Closing the socket over them
+/// resets the connection, and the client loses the end of the reply (or all of
+/// it), so the server has to read them off first.
+#[test]
+fn a_refused_request_still_gets_the_whole_reply() {
+    let (base, site) = fixture();
+    let port = free_port();
+    let h = start(format!("serve({port}, \"{}\", max_requests=1)", q(&site)));
+    let mut head = b"GET /t.txt HTTP/1.1\r\nX-Pad: ".to_vec();
+    head.extend(std::iter::repeat(b'a').take(3_000_000));
+    head.extend_from_slice(b"\r\n\r\n");
+    let mut post = b"POST /t.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 3000000\r\n\r\n".to_vec();
+    post.extend(std::iter::repeat(b'b').take(3_000_000));
+    // a client that reads a moment later, when a reset would already be there
+    let slow = |request: &[u8]| {
+        let mut s = connect(port);
+        s.write_all(request).unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        read_reply(s)
+    };
+    for _ in 0..5 {
+        let r = slow(&head);
+        assert_eq!((r.status, r.text()), (431, "request headers too large\n".into()));
+        let r = slow(&post);
+        assert_eq!((r.status, r.text()), (413, "request body larger than 1 MB\n".into()));
+    }
+    assert_eq!(get(port, "/t.txt").text(), "plain");
+    finish(h);
+    let _ = std::fs::remove_dir_all(base);
+}
+
 /// The machine's outward-facing IP (what a LAN peer would use), found without
 /// sending a packet. `None` on a machine with no network, where the
 /// loopback-only check cannot be made.
