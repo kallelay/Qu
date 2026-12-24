@@ -221,7 +221,7 @@ serialport = "4"
 # library, no build-time codegen, and no platform restriction (works on
 # wasm32 same as every other always-on dependency here), so there's no
 # "keep the default build free of this" reason to hide it behind a flag.
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 # JPEG read/write for `load_image`/`save_image` (2026-09-23). Before this
 # pass those two builtins handled exactly two formats -- PNG and BMP, both
@@ -315,7 +315,7 @@ llm = ["dep:qu-llm"]
 
 [dev-dependencies]
 # Interpreter tests for `import pdf` build tiny PDFs with the same library qu-pdf uses.
-lopdf = "0.47"
+lopdf = "0.48"
 # tests/archives.rs builds encrypted zips and deflate/gzip bombs with the
 # same libraries qu-archive reads them with.
 zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto"] }
