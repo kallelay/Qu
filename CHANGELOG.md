@@ -8,7 +8,46 @@ versions follow [semantic versioning](https://semver.org/) once 1.0 is
 reached; before that, minor versions may break things, and breaking
 changes are called out.
 
-## [Unreleased]
+## [Unreleased]
+
+## [0.4.51]
+
+### Added
+
+- **A list of strings can be compared with a string** and gives a mask, so `filter(T, T.site == "A")` picks rows by a text column. All six comparisons work. It was an error ("expected a number, found list").
+- **`value_counts(x)`** returns a table of values and how often each occurs, with `sort=`, `normalize=` and `missing=`.
+- **`unique` takes a list of strings.** It was an error.
+- **`filter(table, mask)` takes a list of true/false**, which is what `map` returns. It was refused.
+- **`T.col = values` writes a table column**: it replaces a column in place or adds one, takes one value for every row, and has `+=` and the other forms. It was an error. `T["col"] = v` stays an error and says what to write.
+- **`insert_column(..., replace=true)`** replaces an existing column.
+- **`d[key] = value` writes one entry of a dict or record**, with `+=` and the others, and `r.field = value` writes a record field. It was an error; you had to write `d = set(d, key, value)`.
+- **Whole-number powers of quantities.** `(3 m)^2` is `9 m^2` and `v.^2 / (50 Ohm)` is in watts. `**`, `.^` and `^=` work the same. Any power of a quantity was an error.
+
+### Changed
+
+- **A unit literal directly before a power is refused.** Write `(3 m)^2` for 9 m^2, or `3 * (1 m)^2` for 3 m^2. It was an error for every unit except bare `m` meaning milli, where `3 m^2` gave `0.000009`.
+- **`hypot` keeps the unit.** `hypot(3 V, 4 V)` is `5 V`; it was `5`. `hypot(3 V, 4 A)` and `hypot(3 V, 4)` are errors; they were `5`.
+- **A missing `end` names its block**, at the line that opened it. It was "expected `end`" at the end of the file. A wrong one, such as `end for` inside an open `if`, names both. An error in an imported file names that file; it named the importing script.
+- **`range(3)` says what to write** (`range(0, 2)`), and `range(5, 1)` suggests a negative step. Both only said the step points away from the stop.
+
+### Fixed
+
+- **The `as V` error points to `x in V`.** It said unit conversion was not implemented.
+- **`describe` leaves NaN out.** It counted NaN as a value, printed NaN for the mean and gave quartiles that disagreed with `median`.
+- **`insert_column` takes one value for every row**, as its documentation said. A number or a string was refused.
+- **The documentation no longer says `1` and `"1"` are different dict keys.** They are one key, and one overwrites the other.
+- **Zero and negative values no longer stretch a log axis to 1e-300.** The points are left out and a line says how many. `semilogx(y)` and `loglog(y)` number the samples from 1. `bode` refuses typed frequencies at or below zero and leaves out a model's DC point.
+- **`"{}"` and JSON text such as `'{"k": 1}'` stay as written.** `"{}"` was a parse error at line 1, and the JSON text printed as `k` with no warning. `'{"id":42}'` printed `id` padded to 42 columns; to pad a text, give the direction: `'{"id":<42}'`. An error inside braces now quotes the piece.
+- **`bar` takes a list of names**, as its help said: `bar(["a","b"], [1,3])`. It was an error.
+- **`interp1` takes `method=`**, as its help said. It was an unknown keyword.
+- **`stem`, `stair` and the bar plots refuse a marker string they cannot draw.** It was dropped. `stem` uses `ms=`; it ignored it.
+- **`errorbar(marker=...)` draws the marker instead of the centre dot.** It drew both.
+- **`print` inside a spawned function is shown** by the `join` that collects the worker. It was discarded.
+- **`serve`: the 503 "too many connections" reply arrives whole.** On Windows a client could see it cut off.
+- **`semilogy` after `yyaxis right` changes the right axis only**, and `semilogx` after `xxaxis top` the top axis only. They made the left and bottom axis logarithmic too.
+- **A logarithmic top axis (`xxaxis top`, `xscale("log")`) is labelled with the values.** It was labelled with their logarithms, 0 to 2 for 1 to 100.
+- **`zoom_inset` from zero on a log axis starts where the axis does.** It squeezed all points into one spot.
+- **`errorbar` keeps a point whose error is NaN inside the axes.** It could lie outside them.
 
 ## [0.4.50]
 

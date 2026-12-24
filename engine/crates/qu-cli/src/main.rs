@@ -2537,7 +2537,12 @@ fn run_traced(it: &mut qu_interp::Interp, src: &str, file: &str) -> Result<(), S
                     return Err(format!("parse error at {at}: {what}"));
                 }
             }
-            let msg = e.to_string();
+            // One in an imported file already names it; the trace adds the
+            // line of the `import`.
+            let msg = match e.msg.strip_prefix("parse error in ") {
+                Some(rest) => format!("parse error at {rest}"),
+                None => e.to_string(),
+            };
             Err(match it.error_trace(&e.msg, file) {
                 Some(trace) => format!("{msg}\n{trace}"),
                 None => msg,

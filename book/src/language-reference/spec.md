@@ -421,7 +421,8 @@ print("freqs: {f} -> df={df}")
 print("Sine {k}")
 ```
 
-Interpolation uses `{expr}` inside double-quoted strings. Single-quoted strings do not interpolate.
+Interpolation uses `{expr}` inside double-quoted and single-quoted strings.
+`r"..."` strings do not interpolate.
 
 Format specifiers follow the expression after a colon, `{expr:spec}`, using a
 printf/Python-style mini-grammar (`0.3f`, `4.0f`, `e`, `g`, `d`, `x`):
@@ -461,6 +462,15 @@ repeat count (digits, digits and a comma, or two numbers: `{3}`, `{2,}`,
 `regex_match("123", "^\d{3}$")` works. This is a behaviour change: `"{3}"`
 used to print `3` (interpolating a bare number literal), it now prints `{3}`.
 `"{x}"` and `"{3 + 1}"` still interpolate; `r"..."` strings never interpolate.
+
+*Changed in v0.4.51:* empty braces (`"{}"`, `"{ }"`) and the body of a JSON
+object (`'{"k": 1}'`, `'{"id":42}'`, `'{"a":"x", "b": [1,2]}'`) are kept as
+written. A quoted text with a format spec that is not JSON (`{"ab":>4}`) still
+interpolates, so give the direction to pad a text (`{"ab":<10}`, not
+`{"ab":10}`); an empty text needs none (`{"":10}` is ten spaces). A brace group
+whose strings hold a `{` interpolates too: to fill a value into JSON write
+`'{{"a": {x}}}'`. JSON with escaped quotes (`"{\"id\": 42}"`) is an error: put
+single quotes around it. An error inside braces quotes the piece.
 
 **Printing very large and very small numbers (v0.4.21).** Whole numbers below
 `1e16` print as digits (`print(1000000)` is `1000000`). From `1e16` up, and

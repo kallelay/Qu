@@ -435,14 +435,23 @@ place — Qu values are immutable by convention everywhere else.
 ` yourself), like C. Returns nothing. |
 | `contains` | `contains(collection, value)` | `collection` is a `Vec` or `List`; `value` is any comparable element. Returns a `bool`: membership test via structural equality. |
 | `indexof` | `indexof(collection, value)` | `collection` is a `Vec` or `List`; `value` is any comparable element. Returns a `number` (0-based index of the first match) or `Nothing` if absent (composes with `??`: `indexof(xs, v) ?? -1`). |
-| `unique` | `unique(x)` | `x` is a numeric `Vec`. Returns a `Vec`: a sorted, de-duplicated copy. |
+| `unique` | `unique(x)` | `x` is a numeric `Vec` or a `List` of `Str`. Returns a sorted, de-duplicated copy: a `Vec` for numbers, a `List` for strings (*Changed in v0.4.51*: strings were an error). For a list that mixes kinds use `distinct`. |
+| `value_counts` <br> *Added in v0.4.51* | `value_counts(x, [sort="count"], [normalize=false], [missing=false])` | `x` is a `List` of `Str`, a numeric `Vec` or a mask. Returns a `Table` with columns `value` and `count`, one row per distinct value. `sort="count"` (default) is largest first, ties in first-seen order; `"value"` is ascending; `"first"` is first-seen order. `normalize=true` gives the column `share`, which sums to 1. `NaN` is left out; `missing=true` adds a `NaN` row at the end when there is one. An empty `x` gives no rows. Arrays with units are refused. |
 | `sort` | `sort(x, [descending])` | `x` is a numeric `Vec` or `List` of `Str`; the optional direction is `true`/`false`, `"desc"`/`"descending"` or `"asc"`/`"ascending"`, also as `descending=`; default ascending. Anything else is an error (*Fixed in v0.4.40*; before, it silently meant ascending). Returns the same type as `x`, ascending by default; uses a proper total order (`f64::total_cmp`) so a stray `NaN` cannot corrupt the ordering of the other elements around it. |
 | `argsort` | `argsort(x, [descending])` | `x` is a numeric `Vec`; the optional direction is as for `sort`. Returns a `Vec` of `number` (0-based indices): the permutation that would sort `x` — the index-returning sibling of `sort`, same convention as `argmin`/`argmax`. |
 | `sortperm` <br> *Added in v0.4.15* | `sortperm(x, [desc])` | The 0-based indices that sort `x`, so `x[sortperm(x)]` is sorted. `x` is a numeric vector or a list of strings (byte order); `desc` is `true` or `false` (default `false`). The sort is **stable in both directions**: equal elements keep their original order, so `sortperm([3, 1, 2, 1], true)` is `[0, 2, 1, 3]`. `NaN` counts as the largest value (last ascending, first descending) and `0` equals `-0`. This differs from `argsort(x, true)`, which reverses the ascending order and so reverses ties as well (`[0, 2, 3, 1]` for the same input). Errors: a non-vector matrix, `desc` that is not a boolean. |
 | `cumsum` | `cumsum(x)` | `x` is a numeric `Vec` or `Signal`; a boolean mask counts as 0/1, so `cumsum(x > c)` is a running count. Returns the running sum, same type/length as `x`; a `Signal` input stays a `Signal` with the same `Fs`. |
 | `diff` | `diff(x)` | `x` is a numeric `Vec` or `Signal` of length N. Returns the first difference (`x[i+1] - x[i]`), length N-1, same base type as `x`; a `Signal` input stays a `Signal` with the same `Fs`. |
 
-`contains`/`indexof` compare elements via structural equality (`values_equal`), which does handle `Str`. The `==`/`!=` operators themselves are narrower today: they fall back to numeric coercion for anything that isn't two `Vec`s or two same-type `EnumVal`s, so `"a" == "b"` currently errors rather than returning `false` — a pre-existing gap, not a documentation omission. Prefer `contains`/`indexof` (or `starts_with`/`ends_with`/`replace` for substring checks) over `==` when comparing strings.
+`contains`/`indexof` compare elements via structural equality, which handles `Str`.
+
+*Changed in v0.4.51:* a list of strings compared with one string compares every
+element and returns a mask, for `==`, `!=`, `<`, `>`, `<=` and `>=` (byte order,
+case-sensitive, as between two strings). This is how rows are picked by a text
+column: `filter(T, T.site == "A")`, `filter(T, T.date >= "2026-03-01")` (ISO
+dates sort as text). Before, it was an error. A list against a list is still one
+true/false for the whole value. An empty list, or `[]`, gives an empty mask. A
+list that holds anything but strings is an error that names the position.
 
 The functions below are the everyday toolkit for a numeric vector once it
 has been collected: sort it, get a de-duplicated set of its values, or find
@@ -543,9 +552,8 @@ end for
 A `Table` (constructed via `table(...)`/`DataFrame(...)`) is Qu's DataFrame
 primitive — see `engine/crates/qu-interp/src/table.rs` for the underlying
 column-oriented representation (`Column::Num`/`Column::Str`). A numeric
-column of a table is read with `df.colname` (returns a plain `Vec`); a text
-column has no vector-of-strings Qu value to become yet, so it can only be
-used inside table operations (`filter`/`sort_by`/`group_by_agg`).
+column of a table is read with `df.colname` (returns a plain `Vec`), and a text
+column the same way (returns a `List` of `Str`).
 
 `read_csv`/`write_csv` also produce/consume `Table` values, but are
 documented in [File I/O](file-io.md) since they are fundamentally file
@@ -559,10 +567,10 @@ operations — see that chapter's CSV section.
 | `ncol` | `ncol(df)` | `df` is a `Table`. Returns a `number`: the column count. `df.ncols` is property-style sugar for this — see below. |
 | `head` | `head(df, [n=5])` | `df` is a `Table`; optional `n` (number of rows, default 5). Returns a `Table`: the first `n` rows. |
 | `select` | `select(df, "col", ...)` | `df` is a `Table`; each remaining argument is a `Str` column name. Returns a `Table` containing only the named columns, in the order given. |
-| `filter` | `filter(df, mask)` | `df` is a `Table`; `mask` is a boolean `Vec`/`Mask` the same length as `df`'s rows (typically built from a comparison, e.g. `df.x > 0`). Returns a `Table` containing only the rows where `mask` is `true`. |
+| `filter` | `filter(df, mask)` | `df` is a `Table`; `mask` is a mask the same length as `df`'s rows (typically built from a comparison, e.g. `df.x > 0` or `df.site == "A"`), or a `List` of true/false such as `map` returns (*Changed in v0.4.51*). Returns a `Table` containing only the rows where `mask` is `true`. |
 | `sort_by` | `sort_by(df, "col", [descending])` | `df` is a `Table`; `"col"` is a `Str` column name; the optional direction is as for `sort`. Returns a `Table` sorted by that one column. |
 | `group_by_agg` | `group_by_agg(df, "group_col", "value_col", "agg")` | `df` is a `Table`; `"group_col"`/`"value_col"` are `Str` column names; `agg` is a `Str` naming the aggregate (`"mean"` by default, plus `"sum"`, `"min"`, `"max"`, `"count"`, etc.). Returns a `Table`: one row per distinct value of `group_col`, with `value_col` aggregated. |
-| `describe` | `describe(df)` | `df` is a `Table`. Pandas-style `describe()`: returns a `Table` with one row per summary statistic (`count`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`) and one column per NUMERIC column of `df` (text columns are skipped). Returns a `Table`, 8 rows by however many numeric columns `df` has. |
+| `describe` | `describe(df)` | `df` is a `Table`. Pandas-style `describe()`: returns a `Table` with one row per summary statistic (`count`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`) and one column per NUMERIC column of `df` (text columns are skipped). `NaN` is left out and `count` is the number of values left; a column with nothing but `NaN` gives count 0 and `NaN` elsewhere (*Changed in v0.4.51*: `NaN` used to be counted and to make the other numbers wrong). Returns a `Table`, 8 rows by however many numeric columns `df` has. |
 
 A `Table` is where several parallel columns of data live together as one
 value — the shape almost every real dataset actually arrives in. The
@@ -580,6 +588,36 @@ xy = select(tall, "x", "y")
 print(xy)
 print(describe(df))
 ```
+
+### Writing a column: `df.col = values`
+
+*Added in v0.4.51.*
+
+```qu
+T = table(site=("a ", "b"), temp=[10, 20])
+T.temp = T.temp * 9/5 + 32      # replaced; the column keeps its place
+T.hot = T.temp > 60             # new column, added at the end (stored as 0/1)
+T.site = map(T.site, trim)      # a text column
+T.run = 7                       # one value for every row
+T.temp += 1                     # also -= *= /= .*= ./= ^=
+print(T)
+```
+
+The values are a numeric `Vec`, a mask, a `List` (all strings, or all numbers),
+or one number, true/false or string that is repeated for every row. The new
+values may be of another type than the old ones. A table without columns takes
+its row count from the first column.
+
+The variable gets a new table: after `U = T`, writing `T.x` leaves `U` alone.
+Inside a function it changes the local copy unless `global T` is declared, as
+`v[i] = x` does, and a `const` table is refused. The row index is kept.
+
+`op=` needs a column of numbers that already exists. A name that is not an
+identifier (`"max temp"`) is written with
+`insert_column(T, "max temp", v, replace=true)`. `T["temp"]` is not a column:
+brackets on a table pick rows, so `T["temp"] = v` is an error that says so.
+A wrong number of values is an error and leaves the table as it was. Arrays
+with units are refused, as in `insert_column`.
 
 ### `df.nrows` / `df.ncols` — property-style row/column count
 
@@ -913,14 +951,15 @@ print(neighbors(h, "X"))       # ("Y")
 | `fold`, `reduce` | `fold(xs, f, initial)` | `xs` is a `Vec`/`List`; `f` is a two-argument function — the function itself, or a `Str` naming one you defined; `initial` is the starting accumulator value (`fold` only — `reduce` has no `initial` and instead starts from `xs`'s first element). Returns the final accumulated value (whatever type `f` produces). |
 | `map`, `pmap` | `map(xs, f)` | `xs` is a `Vec`/`List`; `f` is a one-argument function — the function itself (`double`, `sqrt`, `(x) := x * 2`), or a `Str` naming one you defined. Returns a `List`: `f` applied to every element. The **collection comes first**, like every other higher-order builtin, which is what makes `xs.map(f)` and `xs |> map(f)` work; `map` took the function first until 2026-09-09 and that order still runs, with a notice once per run. `pmap(xs, f)` is the parallel form, same signature, and carries a lambda to its workers along with everything else it snapshots. |
 | `zip` | `zip(a, b, ...)` | Each of `a`, `b`, ... is a `Vec`/`List`. Returns a `List` of tuples, pairing up the collections element by element, stopping at the shortest. |
-| `dict` | `dict()` or `dict(k, v, ...)` | With no arguments: an empty store. Otherwise `k`/`v` are parallel `Vec`/`List` of keys and values (`Str` or `number` keys). Returns a `Dict`, insertion-ordered. Keys are compared as given, so a number and the string of that number are different keys. `d[key]` reads one value (*since v0.4.5*); a missing key is an error that lists the keys there are, while `get(d, key)` returns `none` instead. |
+| `dict` | `dict()` or `dict(k, v, ...)` | With no arguments: an empty store. Otherwise `k`/`v` are parallel `Vec`/`List` of keys and values (`Str` or `number` keys). Returns a `Dict`, insertion-ordered. A number key is stored as its printed text, so `1` and `"1"` are one key. `d[key]` reads one value (*since v0.4.5*); a missing key is an error that lists the keys there are, while `get(d, key)` returns `none` instead. |
 | `get`, `set` | `get(d, key, [default])` / `set(d, key, value)` | `d` is a `Dict`; `key` is a `Str`/`number`; `value` (for `set`) is any value. `get` returns the stored value (any type) or `default` (`none` when you give none) if `key` is absent -- the optional third argument is new in v0.4.7; before it was accepted and ignored. `set` returns a **new** `Dict` with that entry written — it does not modify `d` in place, so assign the result. Returns the stored value (any type) or `none` from `get`, and a new `Dict` from `set`. |
+| `d[key] = value` <br> *Added in v0.4.51* | `d[key] = value`, `d[key] += value`, `r.field = value` | Writes one entry of a `Dict` or `Record`, the same as `d = set(d, key, value)`: an existing key keeps its place and a new one goes last; copies are not affected. `op=` (`+=`, `-=`, `*=`, `/=` and the others) needs the key to exist; a missing one is an error, not 0. A record takes both `r.field = v` and `r["field"] = v`; a dict has no fields, so write `d["a"] = 1`. One key only, a string or a number; a slice or two indices is an error. `d[key][0] = v` is not supported. Inside a function it changes the local copy unless `global d` is declared, and a `const` is refused. |
 | `keys`, `values`, `items` | `keys(d)` | `d` is a `Dict`. Returns a `List`: its keys (`keys`), its values (`values`), or `(key, value)` tuples (`items`) — insertion order, not sorted. `keys` also takes a table and then returns its column names, the same list `colnames` returns. *`keys(table)` added in v0.4.44* |
 | `colnames` | `colnames(t)` | `t` is a table. Returns a `List` of its column names, in column order: `colnames(table(a=[1,2], b=[3,4]))` is `("a", "b")`. A non-table is an error. *Added in v0.4.44* |
 | `has_key` | `has_key(d, key)` | `d` is a `Dict`; `key` is a `Str`/`number`. Returns a `bool`: whether the dict has that key, without reading it. |
 | `at` | `at(t, i)` or `t.at(i)` | `t` is a `Table`; `i` is a number (0-based row position). Returns a `Record`: one row of the table by position, always positional even when the table carries a string index. |
 | `index` | `index(t, "col")` | `t` is a `Table`; `"col"` is a `Str` column name. Returns a `Table`: `t` with its row index set to that column, so rows can afterwards be looked up by label. |
-| `insert_column` | `insert_column(t, name, values, [pos=])` | `t` is a `Table`; `name` is a `Str`; `values` is a numeric `Vec`/`List` of `Str` (or a scalar to broadcast) the same length as `t`'s rows; optional named `pos` (number, default: append at the end) sets the column's position. Returns a NEW `Table`; the original is untouched. |
+| `insert_column` | `insert_column(t, name, values, [pos=], [replace=false])` | `t` is a `Table`; `name` is a `Str`; `values` is a numeric `Vec`, a mask or a `List` (all strings, or all numbers) as long as the table has rows, or one number, true/false or string repeated for every row (*Changed in v0.4.51*: one value was refused); optional `pos` (number, default: at the end) sets the column's position. A name that already exists is an error unless `replace=true` (*Added in v0.4.51*), which keeps the column's place, or moves it when `pos=` is given. Returns a NEW `Table`; the original is untouched. |
 | `drop_row` | `drop_row(t, i)` or `drop_row(t, [i, j])` | `t` is a `Table`; `i`/`j` are numbers (0-based row positions), or a `Vec` of them. Returns a `Table` without those rows, by position. |
 | `insert_row` | `insert_row(t, i, record)` | Inserts one row into a table at a chosen position. `t` is a `Table`; `i` is a number (0-based row position, `i` equal to the row count appends); `record` is a `Record` supplying one value per existing column, matched by field name. Returns a NEW `Table`. |
 | `swap`, `read` | `swap(b)` / `read(b)` | `b` is a `double_buffer` handle. `swap` atomically exchanges front and back (returns `Nothing`); `read` returns the stable front value. Writers fill the spare half and `swap` when the frame is whole; a reader never sees a partly-written frame. Returns the stable front value from `read` — whatever type was written into the buffer; `swap` hands back no value. |

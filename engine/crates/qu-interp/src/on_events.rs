@@ -226,6 +226,20 @@ impl Interp {
         if !global {
             return self.exec_index_assign_plain(name, indices, op, rhs, suffix);
         }
+        // A dict or record entry is named by its key, evaluated once.
+        if let Some(Value::Dict(_) | Value::Record(_)) = self.var_get(name) {
+            let is_record = matches!(self.var_get(name), Some(Value::Record(_)));
+            let before = self.partial_write.replace(name.to_string());
+            let r = self.exec_entry_assign(name, indices, op, rhs);
+            self.partial_write = before;
+            let key = r?;
+            self.write_notes.push(if is_record {
+                WriteNote::Field(name.to_string(), key)
+            } else {
+                WriteNote::Index(name.to_string(), vec![key.parse().ok()])
+            });
+            return Ok(());
+        }
         let idx: Vec<Option<f64>> = indices
             .iter()
             .map(|i| match i {
@@ -759,6 +773,7 @@ impl Interp {
             || self.exit_code.is_some()
             || interrupted
             || err.msg.starts_with("parse error at ")
+            || err.msg.starts_with("parse error in ")
         {
             return err;
         }

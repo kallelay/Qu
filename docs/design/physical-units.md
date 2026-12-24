@@ -447,6 +447,11 @@ fires the first time two temperatures are wrongly combined, at low risk
 and is the natural place to stop and reassess before committing to
 phase 2's materially larger "track every EE unit" scope.
 
+**Powers (v0.4.51).** `x^n` on a tagged quantity multiplies the exponent
+vector by `n` (`unit_ops.rs`, `unit_power`); a result that is not whole is an
+error, never rounded. The parser refuses a unit literal directly before `^`,
+`**` or `.^`, because `3 m^2` can mean `(3 m)^2` or 3 square metres.
+
 ## 9. Unit domains (v0.4.19)
 
 Phases 1-4 above are the one units mechanism. Domains add no second one: a

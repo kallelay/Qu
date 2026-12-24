@@ -175,6 +175,91 @@ impl Interp {
         })
     }
 
+    /// `base ^ n` where `base` carries a unit: the unit's exponents are
+    /// multiplied by `n`, which must therefore be one number and leave them
+    /// whole. The base goes to SI first, as for `*`, so the spelling after
+    /// `in` does not change the answer.
+    pub(crate) fn unit_power(&self, op: &str, base: Value, exponent: Value) -> R<Value> {
+        let Value::Num(n) = exponent else {
+            return e("the exponent of a quantity must be one number, because the unit depends on it");
+        };
+        let (plain, tag) = split(base);
+        let Some(tag @ UnitTag::Dim(d, _)) = tag else {
+            return e(format!("operator `{op}` needs a number raised to the power of a number"));
+        };
+        let unit = unit_tag_name(&tag);
+        if !n.is_finite() {
+            return e(format!("the exponent of a quantity in {unit} must be a finite number, got {n}"));
+        }
+        let mut raised = [0i8; 7];
+        for (out, &k) in raised.iter_mut().zip(d.0.iter()) {
+            if k == 0 {
+                continue;
+            }
+            let x = k as f64 * n;
+            if (x - x.round()).abs() > 1e-9 {
+                // A unit with a name can be divided away by a literal; a
+                // composed one (`kg m s^-2`) cannot be written as one.
+                let fix = match name_for_dim(d) {
+                    Some(name) => format!("divide first: (x / (1 {name}))^{n}"),
+                    None => "divide by a reference value in the same unit first".to_string(),
+                };
+                let shown = if unit.contains(' ') || unit.contains('^') { format!("({unit})") } else { unit };
+                return e(format!(
+                    "x^{n} would need the unit {shown}^{n}, and units have whole powers only -- {fix}"
+                ));
+            }
+            let x = x.round();
+            if x < i8::MIN as f64 || x > i8::MAX as f64 {
+                return e(format!(
+                    "operator `{op}` cannot raise a {unit} quantity to the power {n} -- the derived \
+                     dimension's exponent overflows i8. See docs/design/physical-units.md §8."
+                ));
+            }
+            *out = x as i8;
+        }
+        let (si, _) = self.to_si(plain, tag);
+        let out = self.binop(op, si, Value::Num(n))?;
+        let dim = Dim(raised);
+        Ok(if dim.is_dimensionless() { out } else { wrap(out, UnitTag::Dim(dim, name_for_dim(dim))) })
+    }
+
+    /// `hypot(x, y)`: both in the same dimension, and the answer in it.
+    fn hypot_with_units(
+        &mut self,
+        args: Vec<Value>,
+        seed: Option<u64>,
+        style: Vec<(String, Value)>,
+    ) -> R<Value> {
+        let tag_of = |a: &Value| match a {
+            Value::Unit(_, t) | Value::Quantity(_, t) => Some(*t),
+            _ => None,
+        };
+        let dim = match (tag_of(&args[0]), tag_of(&args[1])) {
+            (Some(UnitTag::Dim(x, _)), Some(UnitTag::Dim(y, _))) if x == y => x,
+            (Some(UnitTag::Temp(_)), _) | (_, Some(UnitTag::Temp(_))) => {
+                return e("hypot: not defined on temperatures");
+            }
+            _ => {
+                let shown: Vec<String> = args.iter().map(display_value).collect();
+                return e(format!(
+                    "hypot needs both arguments in the same unit (or both plain numbers), got {} -- \
+                     write the unit on both, or divide each by a reference, e.g. `hypot(x / (1 V), y / (1 V))`",
+                    shown.join(" and ")
+                ));
+            }
+        };
+        let args = args
+            .into_iter()
+            .map(|a| match split(a) {
+                (v, Some(t)) => self.to_si(v, t).0,
+                (v, None) => v,
+            })
+            .collect();
+        let out = self.call_builtin("hypot", args, seed, style)?;
+        Ok(wrap(out, UnitTag::Dim(dim, name_for_dim(dim))))
+    }
+
     fn array_temp_binop(
         &self,
         op: &str,
@@ -567,6 +652,9 @@ impl Interp {
                 ));
             }
         }
+        if f == "hypot" && args.len() == 2 && args.iter().any(|a| matches!(a, Value::Unit(..) | Value::Quantity(..))) {
+            return self.hypot_with_units(args, seed, style);
+        }
         // `sqrt` of a single value keeps the unit when the result has one:
         // `sqrt(4 V*V)` is `2 V`. An odd exponent would need a half-power
         // unit, which the integer dimension system cannot hold; that case
@@ -719,7 +807,7 @@ fn dimensionless_refusal(f: &str, v: &Value, tag: &UnitTag) -> String {
     format!("{f} needs a dimensionless or angle value, got {}; {fix}", display_value(v))
 }
 
-fn refusal(f: &str, tag: &UnitTag) -> String {
+pub(crate) fn refusal(f: &str, tag: &UnitTag) -> String {
     let unit = unit_tag_name(tag);
     let fix = match tag {
         UnitTag::Temp(_) => "`x - 0 degC` gives plain numbers".to_string(),

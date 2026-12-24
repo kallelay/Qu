@@ -148,7 +148,7 @@
 <tr><td><code>run_for</code></td><td><code>run_for(duration, [realtime=false], [pace=], [overrun="run"], [tolerance=1 ms])</code></td><td>Drives every registered <code>every</code>/<code>after</code>/<code>at</code> timer across a <strong>simulated</strong> virtual timeline, not a real wall-clock sleep. <code>duration</code> (number — seconds, same convention as <code>every</code>/<code>after</code>/<code>at</code>'s own interval arguments) is how far along that virtual timeline to advance. Timers interleave by scheduled fire time, the way a real event loop would. Requires at least one timer to already be registered, or it errors. Returns an integer: the total number of timer firings that occurred while advancing. <strong>Paced mode</strong> (<em>added in v0.4.14</em>): with <code>pace=</code> the same timeline is run against the wall clock. <code>pace</code> is the real-time factor (<code>1</code> real time, <code>2</code> twice as fast, <code>0.5</code> half speed): a firing scheduled at virtual time <code>t</code> is held back until <code>t / pace</code> seconds after the call started, and the call returns once <code>duration / pace</code> seconds have passed. Deadlines are anchored to the start, so one late step does not delay the rest; nothing is skipped to catch up. A step that starts more than <code>tolerance</code> (seconds, default 1 ms) after its deadline is counted as an overrun; read the counts with <code>run_for_stats()</code>. This is soft real time on a desktop operating system: no deadline is guaranteed, the wait spins for the last millisecond (one busy core), and an interpreted timer body costs a few microseconds per statement, so loops up to a few kHz are realistic and tens of kHz are not. Without <code>pace=</code> nothing waits and the behaviour is exactly as before. <code>realtime=true</code> and <code>overrun=</code> (<em>v0.4.27</em>) are described under Timers and real time.</td></tr>
 <tr><td><code>run_for_stats</code> <br> <em>Added in v0.4.14</em></td><td><code>run_for_stats()</code></td><td>Reports how the most recent <code>run_for</code> went against the wall clock, as a record <code>{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms, missed, skipped, skipped_per_timer, skipped_times, overrun}</code> (the last five <em>added in v0.4.27</em>: <code>skipped</code> firings dropped by <code>overrun="skip"</code>, <code>skipped_per_timer</code> in registration order, <code>skipped_times</code> their scheduled times in seconds, <code>missed</code> = <code>overruns + skipped</code>). <code>steps</code> is the number of timer firings; lateness is how long after its wall-clock deadline a step started (0 or more, in milliseconds), given as the maximum, the mean and the full per-step <code>Vec</code> <code>lateness_ms</code>; <code>overruns</code> counts the steps later than the run's <code>tolerance=</code>; <code>wall_ms</code> is the wall-clock length of the whole call; <code>pace</code> is the factor asked for. After an unpaced <code>run_for</code>, <code>paced</code> is false, <code>pace</code> and the lateness figures are 0 and <code>lateness_ms</code> is empty. An error if no <code>run_for</code> has run yet.</td></tr>
 <tr><td><code>pump_watches</code></td><td><code>pump_watches()</code></td><td>Takes no arguments. Checks every registered <code>watch ... end</code> (§ Watches, below) exactly ONCE, right now, against its real current external state, firing the body of any whose state has genuinely changed since the last check. Unlike <code>run_for</code>, this is real-time, not simulated — a file's mtime, a variable's value, and an HTTP response body have no "virtual" equivalent to fast-forward through. Requires at least one <code>watch</code> to already be registered, or it errors. Returns an integer: the number of watches that fired on this call.</td></tr>
-<tr><td><code>spawn</code></td><td><code>spawn("fnName", arg1, arg2, ...)</code></td><td>Runs an already-defined user function on <code>rayon</code>'s global thread pool (the <code>Worker</code> abstraction). <code>"fnName"</code> (string) names a function already defined in this script; <code>arg1, arg2, ...</code> (any number of values of any type, zero or more) are forwarded to it positionally, exactly as if calling it directly. The worker gets an ISOLATED snapshot of the current globals and function table plus a freshly-drawn RNG seed — never the live shared environment — so nothing a worker does can race with the caller or another worker. Only a user-defined function can be spawned, never a builtin (builtins like <code>plot</code>/<code>savefig</code> mutate state with no meaning off the main thread). Returns a <code>Worker</code> handle (a lightweight opaque token, <code>type(w) == "worker"</code>) immediately, before the function has necessarily finished; <code>join</code>/<code>worker_done</code> observe completion via a <code>Mutex</code>+<code>Condvar</code> under the hood, since the pool's own dispatch is fire-and-forget.</td></tr>
+<tr><td><code>spawn</code></td><td><code>spawn("fnName", arg1, arg2, ...)</code></td><td>Runs an already-defined user function on <code>rayon</code>'s global thread pool (the <code>Worker</code> abstraction). <code>"fnName"</code> (string) names a function already defined in this script; <code>arg1, arg2, ...</code> (any number of values of any type, zero or more) are forwarded to it positionally, exactly as if calling it directly. The worker gets an ISOLATED snapshot of the current globals and function table plus a freshly-drawn RNG seed — never the live shared environment — so nothing a worker does can race with the caller or another worker. Only a user-defined function can be spawned, never a builtin (builtins like <code>plot</code>/<code>savefig</code> mutate state with no meaning off the main thread). Returns a <code>Worker</code> handle (a lightweight opaque token, <code>type(w) == "worker"</code>) immediately, before the function has necessarily finished; <code>join</code>/<code>worker_done</code> observe completion via a <code>Mutex</code>+<code>Condvar</code> under the hood, since the pool's own dispatch is fire-and-forget. <em>Changed in v0.4.51:</em> what the worker prints comes out at the <code>join</code> that collects it, before the result or the error; it was discarded. A worker that is never joined prints nothing.</td></tr>
 <tr><td><code>join</code></td><td><code>join(w)</code> or <code>join(list[, delimiter])</code></td><td>Two unrelated forms selected by the argument's type. On a <code>Worker</code> handle <code>w</code> (from <code>spawn</code>): blocks the calling thread until that worker finishes, then returns its function's return value (whatever type that function produces), or re-raises whatever error the worker's body raised as an ordinary runtime error here on the caller. Consumes the handle — joining the same worker twice is an error. On a <code>List</code> of strings <code>list</code> (with an optional string <code>delimiter</code>, default <code>""</code>): the unrelated collection form, concatenating every element into one string with <code>delimiter</code> inserted between each pair — the inverse of <code>split</code>. Returns a string in this form.</td></tr>
 <tr><td><code>worker_done</code></td><td><code>worker_done(w)</code></td><td>Non-blocking check of whether worker <code>w</code> (a <code>Worker</code> handle from <code>spawn</code>) has finished. Returns a boolean (<code>true</code>/<code>false</code>). The handle stays valid either way — still needs a later <code>join(w)</code> to actually retrieve the result or error.</td></tr>
 <tr><td><code>pmap</code></td><td><code>pmap(xs, f)</code></td><td>Applies a named user function to every element of <code>xs</code> (a <code>List</code>/vector of any length, elements of any type) across a work-stealing thread pool (<code>rayon</code>), same share-nothing isolation model as <code>spawn</code>/<code>parallel for</code> (each element gets its own env/funcs snapshot and an RNG stream drawn up front from the parent's stream, for reproducibility). <code>f</code> is a one-argument function applied to each element — the function itself (including a lambda, which is carried to the workers), or a <code>Str</code> naming one you defined; a builtin is accepted as a value but refused as a quoted name. Returns a new <code>List</code>/vector of the same length, holding each call's return value in the original order. <code>xs</code> comes first so <code></code></td><td>&gt;<code> composes naturally: </code>signals</td><td>&gt; pmap("extract_features")<code>. A panic in one element surfaces as an ordinary error rather than poisoning the whole pipeline.</code></td></tr>
@@ -436,7 +436,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.030 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -447,7 +447,7 @@ stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max l
 <p><strong>This is soft real time.</strong> Windows and Linux can delay any firing by milliseconds or more; nothing here is a guarantee, and the report is a measurement of one run on one machine. For scale, on one Windows 11 desktop, three 5 s runs each of a trivial body at 100 Hz and at 1 kHz started a mean of under 0.001 ms late, with a worst firing between 0.0003 and 0.17 ms and none over 1 ms. A loaded machine, or a slower body, will do worse.</p>
 <h2 id="s271">Events (<code>on</code>)</h2>
 <p><em>Added in v0.4.27.</em> A handler that runs when a value changes or a condition becomes true. No <code>run_for</code>, no pump: it runs right after the statement that caused it.</p>
-<div class="example"><pre class="hl"><code>temperature = <span class="n">20</span>
+<div class="example hasout"><pre class="hl"><code>temperature = <span class="n">20</span>
 on <span class="f">change</span>(temperature) <span class="k">do</span> t
     <span class="f">print</span>(<span class="s">"now {t}"</span>)
 <span class="k">end</span>
@@ -459,7 +459,9 @@ temperature = <span class="n">70</span>        <span class="c"># prints "now 70"
 temperature = <span class="n">70</span>        <span class="c"># same value: nothing</span>
 temperature = <span class="n">80</span>        <span class="c"># prints "now 80"; the condition is still true</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>now 70
+overtemperature
+now 80</pre></div></div>
 <div class="tablewrap"><table>
 <tr><td>Form</td><td>Runs when</td></tr>
 <tr><td><code>on change(x) [do] [v] ... end</code></td><td><code>x</code> gets a different value. <code>x</code> may be a variable, a field (<code>r.a</code>) or an element (<code>v[2]</code>). The optional <code>v</code>, on the same line, is the new value.</td></tr>
@@ -477,7 +479,7 @@ temperature = <span class="n">80</span>        <span class="c"># prints "now 80"
 <tr><td><code>x = 9</code> (condition false)</td><td>no</td><td>fires</td><td>no</td><td>fires</td></tr>
 <tr><td><code>x = 9</code> (same value, false)</td><td>no</td><td>no</td><td>no</td><td>fires</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code>x = <span class="n">5</span>
+<div class="example hasout"><pre class="hl"><code>x = <span class="n">5</span>
 on every x &lt; <span class="n">3</span> <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"low: {x}"</span>)
 <span class="k">end</span>
@@ -491,7 +493,10 @@ on <span class="f">every</span>(x) <span class="k">do</span> v
 <span class="k">end</span>
 x = <span class="n">8</span>                   <span class="c"># prints "wrote 8", although it did not change</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>low: 2
+low: 1
+low: 1
+wrote 8</pre></div></div>
 <p>What counts as a write: a plain, compound (<code>x += 1</code>), element (<code>v[2] = 5</code>), handle field (<code>h.color = "red"</code>) or <code>@</code> assignment, a <code>for</code> loop variable, and a <code>global</code> assignment inside a function. A function's own local of the same name is not the watched variable. Assigning a whole vector, matrix or record is a write to each of its elements and fields, so <code>on every(v[2])</code> also runs on <code>v = [0, 0, 0]</code>. An element write through a slice or a mask (<code>v[1:3] = 0</code>) cannot say whether it hit the one watched element; there <code>on every(v[2])</code> runs only if that element's value changed. A condition on a whole-array write is always one write.</p>
 <p><code>on every &lt;condition&gt;</code> has to know which variables to look at, so the condition may use variables, operators, indexing and the plain functions <code>abs</code>, <code>all</code>, <code>any</code>, <code>ceil</code>, <code>floor</code>, <code>isempty</code>, <code>isnan</code>, <code>length</code>, <code>max</code>, <code>mean</code>, <code>median</code>, <code>min</code>, <code>norm</code>, <code>numel</code>, <code>rms</code>, <code>round</code>, <code>sqrt</code>, <code>std</code> and <code>sum</code>. A condition that calls a function of your own, or reads a handle (a queue, a channel, a file), is an error at the <code>on</code> line; write <code>on every(x)</code> for the variable that matters, and test the rest in the body. It does not run at registration unless <code>now=true</code> (and then only if the condition is true).</p>
 <p><code>every</code> is also the timer word (<code>every 0.1 do ... end</code>). <code>on</code> followed directly by <code>every</code> and then something <code>every</code> can modify (a name, a number, <code>not</code>, a parenthesis) is the new form; a variable called <code>every</code> used as the whole condition (<code>on every == 1</code>, <code>on every do</code>, <code>on every once</code>, <code>on every as h</code>) is still a plain condition.</p>
@@ -518,7 +523,7 @@ duty = <span class="n">1.7</span>              <span class="c"># duty is 1 after
 </div>
 <h3>Counting firings: <code>once</code>, <code>repeat=</code>, <code>rearm</code></h3>
 <p><em>Added in v0.4.28.</em> Without <code>once</code> or <code>repeat=</code> a handler fires every time.</p>
-<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
+<div class="example hasout"><pre class="hl"><code>level = <span class="n">0</span>
 on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
 <span class="k">end</span>
@@ -532,7 +537,9 @@ level = <span class="n">8</span>               <span class="c"># nothing: it was
 level = <span class="n">0</span>
 level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>alarm at 6
+handler(on level &gt; 5, used up)
+alarm at 9</pre></div></div>
 <p><code>rearm(h)</code> gives a used-up handler one more firing, from outside or from its own body:</p>
 <div class="tablewrap"><table>
 <tr><td><code>rearm(h)</code> on</td><td>Result</td></tr>
@@ -543,7 +550,7 @@ level = <span class="n">9</span>               <span class="c"># prints "alarm a
 </table></div>
 <p><code>start(h)</code> and <code>restart(h)</code> do not change the count: only <code>rearm</code> does. Events that happen while a handler is disabled are not counted. A used-up handler cannot recurse, so a <code>once</code> handler may write what it watches without <code>reentry=</code>. <code>restart(h)</code> on a removed handler is an error since v0.4.28 (it used to do nothing).</p>
 <p>On a timer the count is for the handler, across every <code>run_for</code>. That is the difference from <code>on elapsedOnce(t)</code>, which fires once in <strong>each</strong> <code>run_for</code> (and so takes no <code>once</code>, <code>repeat=</code> or <code>rearm</code>).</p>
-<div class="example"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
 <span class="f">start</span>(t)
 on <span class="f">elapsed</span>(t) once <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"warmed up"</span>)
@@ -554,7 +561,21 @@ on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints both</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints "run started" only</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+low: 0.841471
+wrote 0.841471
+    ... 1191 more lines</pre></div></div>
 <p>A used-up timer handler stays registered, so <code>run_for</code> still runs its full duration, reporting 0 firings if nothing else is live. With <code>overrun="skip"</code>, a handler with one firing left is never dropped. Calling <code>rearm</code> on a timer handler after the last <code>run_for</code> is reported at the end of a script, like a timer that was never run.</p>
 <p>Rules:</p>
 <ul>
@@ -799,7 +820,7 @@ left over: 0 bytes
 </code></pre>
 <h3>One worker per instrument</h3>
 <p>Two instruments, one of them dead. Each has its own worker; results come back over a channel. The dead one costs its own timeouts and nobody else's.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">poll_loop</span>(port, cmd, period_ms, n, tag, out)
     <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> n
         <span class="f">write_line</span>(port, cmd)
         <span class="f">channel_send</span>(out, [tag, k, <span class="f">read_line</span>(port)])
@@ -835,7 +856,7 @@ nb = <span class="n">0</span>
 <span class="k">end</span> <span class="k">while</span>
 <span class="f">print</span>(<span class="s">"A answered {na} of 10, B answered {nb} of 3"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>A answered 10 of 10, B answered 0 of 3</pre></div></div>
+</div>
 <pre><code>A answered 10 of 10, B answered 0 of 3
 </code></pre>
 <h3>Waiting on several sources</h3>
@@ -1080,7 +1101,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

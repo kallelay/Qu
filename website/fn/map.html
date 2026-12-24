@@ -83,6 +83,18 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>T = <span class="f">table</span>(<span class="a">site</span>=(<span class="s">"a "</span>, <span class="s">"b"</span>), <span class="a">temp</span>=[<span class="n">10</span>, <span class="n">20</span>])
+T.temp = T.temp * <span class="n">9</span>/<span class="n">5</span> + <span class="n">32</span>      <span class="c"># replaced; the column keeps its place</span>
+T.hot = T.temp &gt; <span class="n">60</span>             <span class="c"># new column, added at the end (stored as 0/1)</span>
+T.site = <span class="f">map</span>(T.site, trim)      <span class="c"># a text column</span>
+T.run = <span class="n">7</span>                       <span class="c"># one value for every row</span>
+T.temp += <span class="n">1</span>                     <span class="c"># also -= *= /= .*= ./= ^=</span>
+<span class="f">print</span>(T)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>site  temp  hot  run
+----  ----  ---  ---
+a       51    0    7
+b       69    1    7</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">is_even</span>(x)
     <span class="k">return</span> x <span class="k">mod</span> <span class="n">2</span> == <span class="n">0</span>
 <span class="k">end</span> <span class="k">function</span>
@@ -138,7 +150,7 @@ true
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

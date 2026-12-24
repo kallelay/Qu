@@ -371,6 +371,10 @@ pub enum Shape {
     /// matplotlib's `capsize=0` is the usual setting on this kind of
     /// figure.
     ErrorBar {
+        /// `marker=` was given: the marker series draws the point, so the
+        /// whisker leaves out its own dot.
+        #[serde(default)]
+        no_dot: bool,
         #[serde(with = "crate::qufig::nf")]
         x: f64,
         #[serde(with = "crate::qufig::nf")]
@@ -3080,6 +3084,24 @@ fn stacked_bar_totals(panel: &Panel) -> Vec<f64> {
     totals
 }
 
+/// The range of one axis, in the axis' own space (log10 on a log axis):
+/// the explicit limits where they were given, the data's otherwise. A limit
+/// at zero or below cannot be placed on a log axis, so the data decides that
+/// end. Data that lies wholly past the other limit cannot (the axis would run
+/// backwards); the axis is one decade long then.
+fn axis_range(lim: Option<(f64, f64)>, log: bool, auto: (f64, f64)) -> (f64, f64) {
+    match lim {
+        Some((a, b)) if log => match (a > 0.0, b > 0.0) {
+            (true, true) => (a.log10(), b.log10()),
+            (true, false) => (a.log10(), if auto.1 > a.log10() { auto.1 } else { a.log10() + 1.0 }),
+            (false, true) => (if auto.0 < b.log10() { auto.0 } else { b.log10() - 1.0 }, b.log10()),
+            (false, false) => auto,
+        },
+        Some(l) => l,
+        None => auto,
+    }
+}
+
 /// `pad`: add a 5% margin on each side (matplotlib/MATLAB's default —
 /// points sit inside the axes, not exactly on the border) unless the panel
 /// asked for `axis tight` (exact fit to data, no margin).
@@ -3087,7 +3109,12 @@ fn data_extent(values: impl Iterator<Item = f64>, log: bool, pad: bool) -> (f64,
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
     for v in values {
-        let v = if log { v.max(1e-300).log10() } else { v };
+        // Zero and below are not on a log axis. They used to be floored at
+        // 1e-300, which stretched the axis three hundred decades.
+        if log && !(v > 0.0) {
+            continue;
+        }
+        let v = if log { v.log10() } else { v };
         if v.is_finite() {
             lo = lo.min(v);
             hi = hi.max(v);
@@ -5937,17 +5964,22 @@ pub fn build_draw_ops_with_geometry(
         let stack_totals = stacked_bar_totals(panel);
         let has_bars = panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"));
         let box_extent = panel.boxplots.iter().flat_map(|b| {
-            [b.whisker_lo, b.whisker_hi].into_iter().chain(b.outliers.iter().copied())
+            // The box as well as the whiskers: on a log axis a whisker that
+            // ends at zero is left out, and the box must still fit.
+            [b.whisker_lo, b.q1, b.median, b.q3, b.whisker_hi].into_iter().chain(b.outliers.iter().copied())
         });
         let rain_extent = panel.raincloud.iter().flat_map(|g| {
             g.density_x.iter().copied()
-                .chain([g.box_stats.whisker_lo, g.box_stats.whisker_hi])
+                .chain([g.box_stats.whisker_lo, g.box_stats.q1, g.box_stats.q3, g.box_stats.whisker_hi])
                 .chain(g.box_stats.outliers.iter().copied())
                 .chain(g.jitter.iter().map(|(_, v)| *v))
         });
         let shape_x = panel.shapes.iter().flat_map(|s| match s {
+            // The point itself too: on a log axis the end of a whisker that
+            // reaches zero is left out, and without a finite error there is
+            // no whisker at all.
             Shape::ErrorBar { x, xerr, .. } => match xerr {
-                Some(e) => vec![x - e, x + e],
+                Some(e) => vec![x - e, *x, x + e],
                 None => vec![*x],
             },
             Shape::FillBetween { x, .. } => x.clone(),
@@ -5979,7 +6011,7 @@ pub fn build_draw_ops_with_geometry(
             _ => Vec::new(),
         });
         let shape_y = panel.shapes.iter().flat_map(|s| match s {
-            Shape::ErrorBar { y, err, .. } => vec![y - err, y + err],
+            Shape::ErrorBar { y, err, .. } => vec![y - err, *y, y + err],
             Shape::FillBetween { y_lo, y_hi, .. } => y_lo.iter().chain(y_hi).copied().collect(),
             Shape::Bubble { y, .. } => y.clone(),
             Shape::Contour { y, .. } => y.clone(),
@@ -6082,14 +6114,8 @@ pub fn build_draw_ops_with_geometry(
         let log_y = panel.yscale == Scale::Log;
         let log_x2 = panel.xscale2.map_or(log_x, |s| s == Scale::Log);
         let log_y2 = panel.yscale2.map_or(log_y, |s| s == Scale::Log);
-        let (mut xmin, mut xmax) = panel
-            .xlim
-            .map(|(a, b)| if log_x { (a.max(1e-300).log10(), b.max(1e-300).log10()) } else { (a, b) })
-            .unwrap_or_else(|| data_extent(all_x, log_x, !panel.tight));
-        let (mut ymin, mut ymax) = panel
-            .ylim
-            .map(|(a, b)| if log_y { (a.max(1e-300).log10(), b.max(1e-300).log10()) } else { (a, b) })
-            .unwrap_or_else(|| data_extent(all_y, log_y, !panel.tight));
+        let (mut xmin, mut xmax) = axis_range(panel.xlim, log_x, data_extent(all_x, log_x, !panel.tight));
+        let (mut ymin, mut ymax) = axis_range(panel.ylim, log_y, data_extent(all_y, log_y, !panel.tight));
         if panel.axis_equal {
             // Equal SCALES, not equal ranges.
             //
@@ -6182,8 +6208,8 @@ pub fn build_draw_ops_with_geometry(
         // Same log transform the primary limits get: the axis machinery
         // works in log space when `log_y` is on, and handing it data-space
         // numbers put the right axis on a range of 10^0..10^1.25.
-        let (ymin2, ymax2) = if let Some((a, b)) = panel.ylim2 {
-            if log_y2 { (a.max(1e-300).log10(), b.max(1e-300).log10()) } else { (a, b) }
+        let (ymin2, ymax2) = if panel.ylim2.is_some() {
+            axis_range(panel.ylim2, log_y2, data_extent(all_y_right.into_iter(), log_y2, !panel.tight))
         } else if has_right_axis {
             data_extent(all_y_right.into_iter(), log_y2, !panel.tight)
         } else if panel.ytick2_positions.is_some() {
@@ -6205,8 +6231,8 @@ pub fn build_draw_ops_with_geometry(
             .filter(|(i, _)| panel.is_top_axis(*i))
             .flat_map(|(_, s)| s.x.iter().copied())
             .collect();
-        let (xmin2, xmax2) = if let Some((a, b)) = panel.xlim2 {
-            if log_x2 { (a.max(1e-300).log10(), b.max(1e-300).log10()) } else { (a, b) }
+        let (xmin2, xmax2) = if panel.xlim2.is_some() {
+            axis_range(panel.xlim2, log_x2, data_extent(all_x_top.into_iter(), log_x2, !panel.tight))
         } else if has_top_axis {
             data_extent(all_x_top.into_iter(), log_x2, !panel.tight)
         } else {
@@ -6243,8 +6269,13 @@ pub fn build_draw_ops_with_geometry(
         let to_px_for = |i: usize, x: f64, y: f64| -> (f64, f64) {
             let lx = if panel.is_top_axis(i) { log_x2 } else { log_x };
             let ly = if panel.is_right_axis(i) { log_y2 } else { log_y };
-            let xv = if lx { x.max(1e-300).log10() } else { x };
-            let yv = if ly { y.max(1e-300).log10() } else { y };
+            // A point at zero or below has no place on a log axis: it is
+            // missing, like a NaN, so a line breaks there. A bar keeps its
+            // clamped foot and so draws nothing.
+            let bar = panel.series.get(i).is_some_and(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"));
+            let on_log = |v: f64| if v > 0.0 { v.log10() } else if bar { -300.0 } else { f64::NAN };
+            let xv = if lx { on_log(x) } else { x };
+            let yv = if ly { on_log(y) } else { y };
             let (xlo, xhi) = if panel.is_top_axis(i) { (xmin2, xmax2) } else { (xmin, xmax) };
             let (ylo, yhi) = if panel.is_right_axis(i) { (ymin2, ymax2) } else { (ymin, ymax) };
             // `x_break`/`y_break` only reshape the *main* (bottom/left) axis
@@ -6575,7 +6606,7 @@ pub fn build_draw_ops_with_geometry(
         if has_top_axis {
             for rawx in nice_ticks(xmin2, xmax2, GRID_TICK_TARGET) {
                 let x = left + (rawx - xmin2) / (xmax2 - xmin2).max(1e-300) * (right - left);
-                let valuex = if log_x { 10f64.powf(rawx) } else { rawx };
+                let valuex = if log_x2 { 10f64.powf(rawx) } else { rawx };
                 ops.push(DrawOp::Text { italic: false, x, y: top - 10.0, text: format_tick(valuex), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: top_tick_color.clone() });
             }
         }
@@ -6754,7 +6785,7 @@ pub fn build_draw_ops_with_geometry(
                         opacity: alpha.unwrap_or(0.15), radius: 0.0,
                     });
                 }
-                Shape::ErrorBar { x, y, err, xerr, color, cap, width } => {
+                Shape::ErrorBar { x, y, err, xerr, color, cap, width, no_dot } => {
                     let resolved = color.clone().unwrap_or_else(|| "#4c72b0".into());
                     let (px, py) = to_px(*x, *y);
                     let cap = cap.unwrap_or(4.0);
@@ -6777,7 +6808,9 @@ pub fn build_draw_ops_with_geometry(
                             ops.push(DrawOp::Line { x1: px_hi, y1: py - cap, x2: px_hi, y2: py + cap, color: resolved.clone(), width: w });
                         }
                     }
-                    ops.push(DrawOp::Circle { cx: px, cy: py, r: (w * 2.3).max(1.2), fill: Some(resolved), stroke: None });
+                    if !no_dot {
+                        ops.push(DrawOp::Circle { cx: px, cy: py, r: (w * 2.3).max(1.2), fill: Some(resolved), stroke: None });
+                    }
                 }
                 Shape::FillBetween { x, y_lo, y_hi, color, alpha } => {
                     if x.len() >= 2 && x.len() == y_lo.len() && x.len() == y_hi.len() {
@@ -7307,7 +7340,7 @@ pub fn build_draw_ops_with_geometry(
                     let (_, zero_y) = to_px(0.0, 0.0);
                     for &(px, py) in &points {
                         ops.push(DrawOp::Line { x1: px, y1: zero_y.clamp(top, bottom), x2: px, y2: py, color: color.clone(), width: 1.2 });
-                        ops.push(DrawOp::Circle { cx: px, cy: py, r: 2.6, fill: Some(color.clone()), stroke: None });
+                        ops.push(DrawOp::Circle { cx: px, cy: py, r: series.marker_size.unwrap_or(2.6), fill: Some(color.clone()), stroke: None });
                     }
                 }
                 "bar" => {
@@ -7447,6 +7480,11 @@ pub fn build_draw_ops_with_geometry(
         if let Some(inset) = &panel.inset {
             let (ix0, ix1) = (inset.x0.min(inset.x1), inset.x0.max(inset.x1));
             let (iy0, iy1) = (inset.y0.min(inset.y1), inset.y0.max(inset.y1));
+            // A lower limit at zero or below is not on a log axis: the inset
+            // starts where the axis does, instead of three hundred decades
+            // further down.
+            let ix0 = if log_x && ix0 <= 0.0 { 10f64.powf(xmin) } else { ix0 };
+            let iy0 = if log_y && iy0 <= 0.0 { 10f64.powf(ymin) } else { iy0 };
             let (inset_left, inset_top, inset_w, inset_h, side) = if inset.outside {
                 // Guaranteed clear of every plotted point by construction —
                 // margin for this was already reserved before `left/right/
@@ -8702,14 +8740,8 @@ fn legend_overlaps_inside(panel: &Panel, plot_w: f64, plot_h: f64, box_w: f64, b
     let log_y = panel.yscale == Scale::Log;
     // `data_extent` takes raw values and returns limits already in log
     // space when asked, so the points have to be transformed to match.
-    let (xmin, xmax) = panel
-        .xlim
-        .map(|(a, b)| if log_x { (a.max(1e-300).log10(), b.max(1e-300).log10()) } else { (a, b) })
-        .unwrap_or_else(|| data_extent(raw.iter().map(|p| p.0), log_x, !panel.tight));
-    let (ymin, ymax) = panel
-        .ylim
-        .map(|(a, b)| if log_y { (a.max(1e-300).log10(), b.max(1e-300).log10()) } else { (a, b) })
-        .unwrap_or_else(|| data_extent(raw.iter().map(|p| p.1), log_y, !panel.tight));
+    let (xmin, xmax) = axis_range(panel.xlim, log_x, data_extent(raw.iter().map(|p| p.0), log_x, !panel.tight));
+    let (ymin, ymax) = axis_range(panel.ylim, log_y, data_extent(raw.iter().map(|p| p.1), log_y, !panel.tight));
     if !(xmax > xmin && ymax > ymin) {
         return false;
     }
@@ -15719,7 +15751,7 @@ mod tests {
     fn errorbar_shape_renders_whisker_caps_and_marker() {
         let mut fig = Figure::new();
         fig.current_panel_mut().show_grid = Some(false); // isolate the errorbar's own lines from tick gridlines
-        fig.current_panel_mut().shapes.push(Shape::ErrorBar { x: 1.0, y: 5.0, err: 1.0, xerr: None, color: None, cap: None, width: None });
+        fig.current_panel_mut().shapes.push(Shape::ErrorBar { no_dot: false, x: 1.0, y: 5.0, err: 1.0, xerr: None, color: None, cap: None, width: None });
         let ops = build_draw_ops(&fig, 300.0, 200.0);
         // Counted by the errorbar's own colour rather than by "every line
         // on the canvas": the frame and the axis tick marks are lines too,

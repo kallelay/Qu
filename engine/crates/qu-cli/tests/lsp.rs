@@ -368,3 +368,16 @@ fn an_unknown_request_is_an_error_reply_and_garbage_json_does_not_kill_the_serve
     assert_eq!(c.diagnostics()["diagnostics"], json!([]));
     assert_eq!(c.finish(), 0);
 }
+
+#[test]
+fn an_unclosed_block_is_underlined_where_it_opens() {
+    let mut c = Client::start();
+    c.initialize();
+    c.open("x = 1\nfor i in [1]\n  x = i\n");
+    let d = c.diagnostics();
+    let diag = &d["diagnostics"][0];
+    assert!(diag["message"].as_str().unwrap().contains("this `for` is never closed"), "{d}");
+    assert_eq!(diag["range"]["start"], json!({"line": 1, "character": 0}), "{d}");
+    assert_eq!(diag["range"]["end"], json!({"line": 1, "character": 3}), "{d}");
+    assert_eq!(c.finish(), 0);
+}

@@ -292,7 +292,7 @@ fn stmt_label(s: &Stmt) -> Option<String> {
         Stmt::Redo => "redo".to_string(),
         Stmt::Expr(ex) => expr_label(ex),
         Stmt::Assign { name, op, rhs, .. } => format!("{name} {op}= {}", expr_label(rhs)),
-        Stmt::FieldAssign { name, field, rhs } => format!("{name}.{field} = {}", expr_label(rhs)),
+        Stmt::FieldAssign { name, field, op, rhs } => format!("{name}.{field} {op}= {}", expr_label(rhs)),
         Stmt::IndexAssign { name, op, rhs, .. } => format!("{name}[…] {op}= {}", expr_label(rhs)),
         Stmt::Deferred { name, rhs } => format!("{name} := {}", expr_label(rhs)),
         Stmt::LazyAssign { name, rhs } => format!("lazy {name} = {}", expr_label(rhs)),

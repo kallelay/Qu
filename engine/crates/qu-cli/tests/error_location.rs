@@ -155,3 +155,12 @@ fn a_syntax_error_is_labelled_a_parse_error_and_names_the_file() {
     assert!(text.contains("parse error at") && text.contains("bad.qu:"), "{text}");
     assert!(!text.contains("runtime error: parse error"), "{text}");
 }
+
+#[test]
+fn a_syntax_error_in_an_imported_file_names_that_file_and_the_import() {
+    run_script("rv_broken_mod.qu", "function a()\n  if true\n    return 1\nend function\n");
+    let (code, text) = run_script("rv_importer.qu", "x = 1\nimport \"rv_broken_mod.qu\"\n");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("qu: parse error at rv_broken_mod.qu:4:1: `end function` cannot close"), "{text}");
+    assert!(text.contains("rv_importer.qu:2"), "{text}");
+}

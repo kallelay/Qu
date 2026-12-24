@@ -71,17 +71,29 @@
 <pre class="fnsig"><code>hypot(x, y)</code></pre>
 <p class="fnnote">Input: x, y &middot; Output: no output</p>
 <h2>What it is</h2>
-<p><code>sqrt(x² + y²)</code> without overflow/underflow in the intermediate squares: <code>hypot(3, 4)</code> is <code>5</code>, <code>hypot(1e200, 1e200)</code> is <code>1.414…e200</code> where <code>sqrt(x^2 + y^2)</code> gives <code>inf</code>. Same broadcasting as <code>atan2</code>.</p>
+<p><code>sqrt(x² + y²)</code> without overflow/underflow in the intermediate squares: <code>hypot(3, 4)</code> is <code>5</code>, <code>hypot(1e200, 1e200)</code> is <code>1.414…e200</code> where <code>sqrt(x^2 + y^2)</code> gives <code>inf</code>. Same broadcasting as <code>atan2</code>. Changed in v0.4.51: with units both arguments must be in the same unit and the answer is in it (<code>hypot(3 V, 4 V)</code> is <code>5 V</code>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>hypot(x, y)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Same broadcasting as <code>atan2</code>.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Same broadcasting as <code>atan2</code>. Changed in v0.4.51: with units both arguments must be in the same unit and the answer is in it (<code>hypot(3 V, 4 V)</code> is <code>5 V</code>).</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/core-math.html">Core maths</a> chapter is where one belongs.</p>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>m means meter
+r = <span class="n">3</span> m
+<span class="f">print</span>(r^<span class="n">2</span>)                  <span class="c"># 9 m^2</span>
+v = [<span class="n">1</span> V, <span class="n">2</span> V]
+<span class="f">print</span>(v.^<span class="n">2</span> / (<span class="n">50</span> Ohm))      <span class="c"># [0.02, 0.08] W</span>
+<span class="f">print</span>((r*r)^<span class="n">0.5</span>)            <span class="c"># 3 m</span>
+<span class="f">print</span>(<span class="f">hypot</span>(<span class="n">3</span> V, <span class="n">4</span> V))      <span class="c"># 5 V</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>9 m^2
+[0.02, 0.08] W
+3 m
+5 V</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -93,7 +105,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

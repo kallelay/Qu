@@ -384,6 +384,30 @@ v[<span class="n">0</span>] = <span class="n">1500</span> mV
 </table></div>
 <p>What still works: angles (<code>sin(30 deg)</code> is <code>0.5</code>, <code>sin(1 rad)</code> is <code>0.841471</code>; angle units are plain numbers), any quantity divided by a reference (<code>exp(3 V / (1 V))</code>), quantities whose units cancel (<code>sin(2 * pi * (50 Hz) * (0.01 s))</code>), and plain numbers and arrays as before.</p>
 <p><code>sqrt</code> of a single quantity keeps the unit when the result has one: <code>sqrt((2 V) * (2 V))</code> is <code>2 V</code>. When the result would need a half power (<code>sqrt(4 V)</code>, <code>sqrt(4 W)</code>), the dimension system, which holds whole-number exponents only, cannot name it and the plain number comes back, as before (<code>sqrt(4 V)</code> is <code>2</code>). Other single-quantity gaps are listed in the changelog for v0.4.48 and are not changed here.</p>
+<h4>Powers of a quantity</h4>
+<p>Added in v0.4.51. <code>x^n</code> (also <code>**</code>, <code>.^</code> and <code>^=</code>) multiplies every exponent of the unit by <code>n</code>.</p>
+<div class="example hasout"><pre class="hl"><code>m means meter
+r = <span class="n">3</span> m
+<span class="f">print</span>(r^<span class="n">2</span>)                  <span class="c"># 9 m^2</span>
+v = [<span class="n">1</span> V, <span class="n">2</span> V]
+<span class="f">print</span>(v.^<span class="n">2</span> / (<span class="n">50</span> Ohm))      <span class="c"># [0.02, 0.08] W</span>
+<span class="f">print</span>((r*r)^<span class="n">0.5</span>)            <span class="c"># 3 m</span>
+<span class="f">print</span>(<span class="f">hypot</span>(<span class="n">3</span> V, <span class="n">4</span> V))      <span class="c"># 5 V</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>9 m^2
+[0.02, 0.08] W
+3 m
+5 V</pre></div></div>
+<p>The value goes to SI first, so <code>(4 V in mV)^2</code> equals <code>(4 V)^2</code>. When every exponent becomes 0 the result is a plain number (<code>x^0</code> is <code>1</code>). The exponent must be one number, and a fraction is allowed only where the unit stays whole.</p>
+<div class="tablewrap"><table>
+<tr><td>Written</td><td>Result</td></tr>
+<tr><td><code>3 m^2</code>, <code>2 V**2</code></td><td>parse error: <code></code> <code>3 m^2</code> is unclear: write (3 m)^2 for 9 m^2, or 3 * (1 m)^2 for 3 m^2 <code></code></td></tr>
+<tr><td><code>x^0.5</code> with <code>x = 2 V</code></td><td>error: <code>x^0.5 would need the unit V^0.5, and units have whole powers only -- divide first: (x / (1 V))^0.5</code></td></tr>
+<tr><td><code>x^[1, 2]</code> with a quantity <code>x</code></td><td>error: the exponent of a quantity must be one number</td></tr>
+<tr><td><code>(5 degC)^2</code></td><td>error: a temperature cannot be scaled</td></tr>
+</table></div>
+<p>Unit words that are plain numbers have one reading and are not refused (<code>2k^2</code> is <code>4000000</code>). <code>9.81 m/s^2</code> is not refused either: there <code>s</code> is read as a variable, as before.</p>
+<p><code>hypot(x, y)</code> needs both arguments in the same unit, or both plain numbers, and answers in that unit. Changed in v0.4.51: it returned a plain number, also for <code>hypot(3 V, 4 A)</code>.</p>
 <h3>User-defined units</h3>
 <p><code>unit &lt;name&gt; = &lt;expr&gt;</code> declares a named scale factor, for a physical unit this table doesn't already cover (<code>ppm</code>, a lab-specific calibration constant, ...). <code>unit</code> is contextual, not a reserved word — a plain identifier everywhere else, only parsed as this declaration when it's immediately followed by another bare identifier and then <code>=</code>.</p>
 <div class="example hasout"><pre class="hl"><code>unit ppm = <span class="n">1e-6</span>
@@ -447,7 +471,7 @@ y = <span class="n">5</span> ppm               <span class="c"># 5e-6 -- literal
 elapsed_s = <span class="f">toc</span>()
 <span class="f">print</span>(<span class="s">"took {elapsed_s:.4f}s"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>took 0.0091s</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>took 0.0079s</pre></div></div>
 <p><code>track</code> and <code>grad</code> are the entry points to Qu's reverse-mode autodiff tape: wrap the inputs you want a derivative with respect to in <code>track</code> (or its alias <code>param</code>), build an ordinary arithmetic expression from them, and then call <code>grad</code> on the result to walk the tape backwards. Here <code>x</code> is tracked, <code>y = x^2 + 2x</code> is computed from it, and <code>grad</code> returns <code>dy/dx</code> evaluated at <code>x = 3</code> (analytically <code>2x + 2 = 8</code>), which is then printed:</p>
 <div class="example"><pre class="hl"><code>x = <span class="f">track</span>(<span class="n">3.0</span>)
 y = x * x + <span class="n">2</span> * x
@@ -614,7 +638,7 @@ p = <span class="f">gpu_probe_info</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

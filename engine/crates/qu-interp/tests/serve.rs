@@ -440,6 +440,34 @@ fn a_refused_request_still_gets_the_whole_reply() {
     let _ = std::fs::remove_dir_all(base);
 }
 
+/// With every reader busy the server answers 503. That request has bytes on
+/// the way too, so its reply must arrive whole.
+#[test]
+fn the_busy_reply_arrives_whole() {
+    let (base, site) = fixture();
+    let port = free_port();
+    let h = start(format!("serve({port}, \"{}\", max_requests=1)", q(&site)));
+    let idle: Vec<TcpStream> = (0..64).map(|_| connect(port)).collect();
+    std::thread::sleep(Duration::from_millis(200));
+    let mut post = b"POST /t.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 200000\r\n\r\n".to_vec();
+    post.extend(std::iter::repeat(b'b').take(200_000));
+    let empty = b"POST /t.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n".to_vec();
+    for request in [&post, &empty].into_iter().cycle().take(24) {
+        let mut s = connect(port);
+        // the server has answered before the request is on its way
+        std::thread::sleep(Duration::from_millis(50));
+        let _ = s.write_all(request);
+        std::thread::sleep(Duration::from_millis(50));
+        let r = read_reply(s);
+        assert_eq!((r.status, r.text()), (503, "too many connections\n".into()));
+    }
+    drop(idle);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(get(port, "/t.txt").text(), "plain");
+    finish(h);
+    let _ = std::fs::remove_dir_all(base);
+}
+
 /// The machine's outward-facing IP (what a LAN peer would use), found without
 /// sending a packet. `None` on a machine with no network, where the
 /// loopback-only check cannot be made.

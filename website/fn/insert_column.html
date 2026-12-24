@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>insert_column — Qu function reference</title>
-<meta name="description" content="insert_column(t, name, values, [pos=]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec / List of Str (or a scalar to…">
+<meta name="description" content="insert_column(t, name, values, [pos=], [replace=false]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec, a mask or a…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/insert_column.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="insert_column — Qu function reference">
-<meta property="og:description" content="insert_column(t, name, values, [pos=]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec / List of Str (or a scalar to…">
+<meta property="og:description" content="insert_column(t, name, values, [pos=], [replace=false]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec, a mask or a…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/insert_column.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="insert_column — Qu function reference">
-<meta name="twitter:description" content="insert_column(t, name, values, [pos=]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec / List of Str (or a scalar to…">
+<meta name="twitter:description" content="insert_column(t, name, values, [pos=], [replace=false]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec, a mask or a…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"insert_column","item":"https://qu.kallelay.com/fn/insert_column.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"insert_column","description":"insert_column(t, name, values, [pos=]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec / List of Str (or a scalar to…","url":"https://qu.kallelay.com/fn/insert_column.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"insert_column","description":"insert_column(t, name, values, [pos=], [replace=false]) in the Qu programming language. t is a Table; name is a Str; values is a numeric Vec, a mask or a…","url":"https://qu.kallelay.com/fn/insert_column.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,18 +68,19 @@
 <h1>insert_column</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/collections-strings.html">Collections & strings</a></p>
-<pre class="fnsig">result = <code>insert_column(t, name, values, [pos=])</code></pre>
-<p class="fnnote">Input: t, name, values, pos &middot; Output: result</p>
+<pre class="fnsig">result = <code>insert_column(t, name, values, [pos=], [replace=false])</code></pre>
+<p class="fnnote">Input: t, name, values, pos, replace &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>t</code> is a <code>Table</code>; <code>name</code> is a <code>Str</code>; <code>values</code> is a numeric <code>Vec</code>/<code>List</code> of <code>Str</code> (or a scalar to broadcast) the same length as <code>t</code>'s rows; optional named <code>pos</code> (number, default: append at the end) sets the column's position.</p>
+<p><code>t</code> is a <code>Table</code>; <code>name</code> is a <code>Str</code>; <code>values</code> is a numeric <code>Vec</code>, a mask or a <code>List</code> (all strings, or all numbers) as long as the table has rows, or one number, true/false or string repeated for every row (<em>Changed in v0.4.51</em>: one value was refused); optional <code>pos</code> (number, default: at the end) sets the column's position. A name that already exists is an error unless <code>replace=true</code> (<em>Added in v0.4.51</em>), which keeps the column's place, or moves it when <code>pos=</code> is given.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = insert_column(t, name, values, [pos=])</code></td><td><div class="ioitem"><code>t</code> <span class="iotype">Table</span><span class="iodesc"><code>t</code> is a <code>Table</code>.</span></div>
+<tr><td class="iocode"><code>result = insert_column(t, name, values, [pos=], [replace=false])</code></td><td><div class="ioitem"><code>t</code> <span class="iotype">Table</span><span class="iodesc"><code>t</code> is a <code>Table</code>.</span></div>
 <div class="ioitem"><code>name</code> <span class="iotype">Str</span><span class="iodesc"><code>name</code> is a <code>Str</code>.</span></div>
-<div class="ioitem"><code>values</code> <span class="iotype">Vec, List, Str, or scalar</span><span class="iodesc"><code>values</code> is a numeric <code>Vec</code>/<code>List</code> of <code>Str</code> (or a scalar to broadcast) the same length as <code>t</code>'s rows.</span></div>
-<div class="ioitem"><code>pos</code> <span class="iotype">number, optional</span><span class="iodesc">optional named <code>pos</code> (number, default: append at the end) sets the column's position.</span></div>
+<div class="ioitem"><code>values</code> <span class="iotype">Vec, List, string, or number</span><span class="iodesc"><code>values</code> is a numeric <code>Vec</code>, a mask or a <code>List</code> (all strings, or all numbers) as long as the table has rows, or one number, true/false or string repeated for every row (<em>Changed in v0.4.51</em>: one value was refused).</span></div>
+<div class="ioitem"><code>pos</code> <span class="iotype">number, optional</span><span class="iodesc">optional <code>pos</code> (number, default: at the end) sets the column's position.</span></div>
+<div class="ioitem"><code>replace</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc">A name that already exists is an error unless <code>replace=true</code> (<em>Added in v0.4.51</em>), which keeps the column's place, or moves it when <code>pos=</code> is given.</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
 </td><td>Returns a NEW <code>Table</code>; the original is untouched.</td></tr>
 </table></div>
@@ -112,7 +113,7 @@ runs = <span class="f">insert_column</span>(runs, <span class="s">"reduction"</s
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

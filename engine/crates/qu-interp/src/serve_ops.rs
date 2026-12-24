@@ -44,6 +44,8 @@ const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 1024 * 1024;
 const READ_DEADLINE: Duration = Duration::from_secs(10);
 const MAX_READERS: usize = 64;
+/// Threads that send the 503 and then read off the refused request.
+const MAX_REFUSERS: usize = 8;
 
 struct Request {
     method: String,
@@ -137,6 +139,7 @@ pub fn call(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R
     let active = Arc::new(AtomicUsize::new(0));
     let (tx, rx) = mpsc::channel::<(Request, TcpStream)>();
     let accept_stop = stop.clone();
+    let refusing = Arc::new(AtomicUsize::new(0));
     let accept = std::thread::spawn(move || {
         while !accept_stop.load(Ordering::Relaxed) {
             match listener.accept() {
@@ -144,7 +147,22 @@ pub fn call(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R
                     let mut stream = stream;
                     let _ = stream.set_nonblocking(false);
                     if active.load(Ordering::Relaxed) >= MAX_READERS {
-                        respond_simple(&mut stream, 503, "Service Unavailable", "too many connections\n");
+                        let busy = |s: &mut TcpStream| {
+                            respond_simple(s, 503, "Service Unavailable", "too many connections\n")
+                        };
+                        if refusing.load(Ordering::Relaxed) >= MAX_REFUSERS {
+                            // Never hold up the accept loop: past the cap the
+                            // reply is sent and the connection closed.
+                            busy(&mut stream);
+                            continue;
+                        }
+                        refusing.fetch_add(1, Ordering::Relaxed);
+                        let refusing = refusing.clone();
+                        std::thread::spawn(move || {
+                            busy(&mut stream);
+                            discard_rest(&mut stream);
+                            refusing.fetch_sub(1, Ordering::Relaxed);
+                        });
                         continue;
                     }
                     active.fetch_add(1, Ordering::Relaxed);

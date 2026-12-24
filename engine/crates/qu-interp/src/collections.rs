@@ -11,6 +11,8 @@
 //! builtin exposes to Qu source.
 
 use crate::{arg0, collection_elems, e, fmt_num, text_arg, EvalError, Interp, Value, BUILTIN_NAMES, R};
+use crate::table::{Column, Table};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Read the "which function" argument of a higher-order builtin.
@@ -567,6 +569,110 @@ pub fn seq_distinct(args: &[Value]) -> R<Value> {
         }
     }
     Ok(Value::List(Arc::new(out)))
+}
+
+/// `unique` on a list of strings: the distinct ones, sorted.
+pub fn unique_strings(items: &[Value]) -> R<Value> {
+    let mut names = Vec::with_capacity(items.len());
+    for v in items {
+        match v {
+            Value::Str(s) => names.push(s.clone()),
+            other => {
+                return e(format!(
+                    "unique: the list mixes text and {} -- distinct(x) keeps each value of a mixed list once",
+                    other.type_name()
+                ))
+            }
+        }
+    }
+    names.sort_by(|a, b| str::cmp(a, b));
+    names.dedup_by(|a, b| str::cmp(a, b).is_eq());
+    Ok(Value::List(Arc::new(names.into_iter().map(Value::Str).collect())))
+}
+
+/// `value_counts(x, [sort=], [normalize=], [missing=])`: a table of the
+/// distinct values of `x` and how often each occurs. Counting goes through a
+/// hash map, so it stays linear.
+pub fn value_counts(x: &Value, sort: &str, normalize: bool, missing: bool) -> R<Value> {
+    if !matches!(sort, "count" | "value" | "first") {
+        return e(format!(
+            "value_counts: unknown sort \"{sort}\" -- use \"count\", \"value\" or \"first\""
+        ));
+    }
+    let numbers: Option<Vec<f64>> = match x {
+        Value::Mask(m) => Some(m.iter().map(|&b| b as u8 as f64).collect()),
+        Value::List(items) if items.iter().any(|v| matches!(v, Value::Str(_))) => None,
+        // An empty list counts as text: `split` and a text column give lists.
+        Value::List(items) if items.is_empty() => None,
+        other => Some(crate::to_vec(other).map_err(|err| EvalError { msg: format!("value_counts: {}", err.msg) })?),
+    };
+    let (values, counts) = match numbers {
+        Some(xs) => {
+            let mut seen: HashMap<u64, usize> = HashMap::new();
+            let mut found: Vec<(f64, usize)> = Vec::new();
+            let mut nans = 0usize;
+            for v in xs {
+                if v.is_nan() {
+                    nans += 1;
+                    continue;
+                }
+                // `+ 0.0` makes -0.0 and 0.0 one value.
+                let slot = *seen.entry((v + 0.0).to_bits()).or_insert(found.len());
+                if slot == found.len() {
+                    found.push((v + 0.0, 0));
+                }
+                found[slot].1 += 1;
+            }
+            match sort {
+                "count" => found.sort_by(|a, b| b.1.cmp(&a.1)),
+                "value" => found.sort_by(|a, b| a.0.total_cmp(&b.0)),
+                _ => {}
+            }
+            if missing && nans > 0 {
+                found.push((f64::NAN, nans));
+            }
+            let (values, counts): (Vec<f64>, Vec<usize>) = found.into_iter().unzip();
+            (Column::Num(values), counts)
+        }
+        None => {
+            let Value::List(items) = x else { unreachable!("only a list has no numbers") };
+            let mut seen: HashMap<&str, usize> = HashMap::new();
+            let mut found: Vec<(&str, usize)> = Vec::new();
+            for (i, item) in items.iter().enumerate() {
+                let Value::Str(s) = item else {
+                    return e(format!(
+                        "value_counts: element {i} of the list is a {}, and the others are text -- count one kind at a time",
+                        item.type_name()
+                    ));
+                };
+                let s: &str = s;
+                let slot = *seen.entry(s).or_insert(found.len());
+                if slot == found.len() {
+                    found.push((s, 0));
+                }
+                found[slot].1 += 1;
+            }
+            match sort {
+                "count" => found.sort_by(|a, b| b.1.cmp(&a.1)),
+                "value" => found.sort_by(|a, b| a.0.cmp(b.0)),
+                _ => {}
+            }
+            let (values, counts): (Vec<&str>, Vec<usize>) = found.into_iter().unzip();
+            (Column::Str(values.into_iter().map(str::to_string).collect()), counts)
+        }
+    };
+    let total: usize = counts.iter().sum();
+    let second = if normalize {
+        ("share", counts.iter().map(|&c| c as f64 / total as f64).collect())
+    } else {
+        ("count", counts.iter().map(|&c| c as f64).collect())
+    };
+    let table = Table::from_columns(vec![
+        ("value".to_string(), values),
+        (second.0.to_string(), Column::Num(second.1)),
+    ])
+    .map_err(|msg| EvalError { msg })?;
+    Ok(Value::Table(Arc::new(table)))
 }
 
 /// `flatten(xs)` — one level of nesting removed, which is the level `zip`

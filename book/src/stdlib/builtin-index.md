@@ -581,7 +581,7 @@ program, and a misspelled call suggests the nearest match.
 | [`hygepdf`](../fn/hygepdf.html) | Probability mass of the hypergeometric distribution at `k` (a number, vector or matrix, elementwise); zero at a non-integer or out-of-support `k` | [Statistics & ML](statistics-ml.md) |
 | [`hygernd`](../fn/hygernd.html) | Random draws from the hypergeometric distribution | [Statistics & ML](statistics-ml.md) |
 | [`hygestat`](../fn/hygestat.html) | Mean and variance of the hypergeometric distribution with these parameters, as a result with fields `.mean` and `.var` | [Statistics & ML](statistics-ml.md) |
-| [`hypot`](../fn/hypot.html) | `sqrt(x² + y²)` without overflow/underflow in the intermediate squares: `hypot(3, 4)` is `5`, `hypot(1e200, 1e200)` is `1.414…e200` where `sqrt(x^2 + y^2)` gives `inf` | [Core maths](core-math.md) |
+| [`hypot`](../fn/hypot.html) | `sqrt(x² + y²)` without overflow in the squares: `hypot(3, 4)` is `5`, and `hypot(3 V, 4 V)` is `5 V` (both arguments in one unit) | [Core maths](core-math.md) |
 
 ## I
 

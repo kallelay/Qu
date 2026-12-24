@@ -29,6 +29,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
 mod channel;
+mod assign_ops;
 mod const_ops;
 mod acq_ops;
 mod assert_ops;
@@ -1630,6 +1631,8 @@ struct WorkerHandle {
     state: Arc<(StdMutex<Option<R<Value>>>, Condvar)>,
     /// `cancel(w)` (v0.4.43); `None` for the workers that cannot be cancelled.
     cancel: Option<Arc<cancel::CancelToken>>,
+    /// What a `spawn` worker printed, shown by the `join` that collects it.
+    printed: Arc<StdMutex<String>>,
 }
 
 impl WorkerHandle {
@@ -1669,7 +1672,7 @@ impl WorkerHandle {
             *lock.lock().unwrap() = Some(result);
             cvar.notify_all();
         });
-        WorkerHandle { state, cancel: token }
+        WorkerHandle { state, cancel: token, printed: Arc::default() }
     }
 
     fn cancel_token(&self) -> Option<Arc<cancel::CancelToken>> {
@@ -7689,7 +7692,12 @@ impl Interp {
         self.source.push_str(src);
 
         let prog: Program = qu_syntax::parse_tagged(src, tag).map_err(|pe| EvalError {
-            msg: pe.to_string(),
+            msg: match tag.checked_sub(1).and_then(|i| self.file_tags.get(i as usize)) {
+                // An imported file names itself: a bare position would be
+                // read as one in the importing script.
+                Some(file) => format!("parse error in {file}:{}:{}: {}", pe.span.line, pe.span.col, pe.msg),
+                None => pe.to_string(),
+            },
         })?;
         self.exec_block(&prog.stmts)
     }
@@ -8910,23 +8918,17 @@ impl Interp {
                 }
                 Ok(())
             }
-            Stmt::FieldAssign { name, field, rhs } => {
-                if self.every_on && self.writes_to_global(name) && !self.frames.last().is_some_and(|f| f.contains_key(name.as_str())) {
-                    self.write_notes.push(on_events::WriteNote::Field(name.clone(), field.clone()));
+            Stmt::FieldAssign { name, field, op, rhs } => {
+                if !self.every_on || !self.writes_to_global(name) || self.frames.last().is_some_and(|f| f.contains_key(name.as_str())) {
+                    return self.exec_field_assign(name, field, op, rhs);
                 }
-                let target = self
-                    .var_get(name)
-                    .cloned()
-                    .ok_or_else(|| EvalError { msg: format!("`{name}` is not defined") })?;
-                let v = self.eval(rhs)?;
-                match target {
-                    Value::Artist(a) => artist_set(&mut self.figure, a, field, v),
-                    Value::Report(r) => self.report_set(r, field, v),
-                    other => e(format!(
-                        "cannot set `{field}` on `{name}` ({}): field assignment is for plot handles (what `text`, `annotate`, `vline` and `hline` return) and report element handles (what `span` and `element_at` return)",
-                        other.type_name()
-                    )),
-                }
+                // Only the field was written: the store of the whole table or
+                // record must not be noted as a write to all of it.
+                self.write_notes.push(on_events::WriteNote::Field(name.clone(), field.clone()));
+                let before = self.partial_write.replace(name.clone());
+                let r = self.exec_field_assign(name, field, op, rhs);
+                self.partial_write = before;
+                r
             }
             Stmt::Backend(name) => {
                 self.backend = name.clone();
@@ -11336,6 +11338,9 @@ impl Interp {
             // `5 km as m` reads like a conversion, and until now both were
             // accepted and ignored.
             other => {
+                let is_unit = apply_unit(1.0, other).is_some()
+                    || matches!(other, "degC" | "degF")
+                    || qu_lexer::is_domain_unit(other);
                 let hint = if matches!(
                     other,
                     "int" | "integer" | "number" | "num" | "float" | "float64"
@@ -11344,16 +11349,12 @@ impl Interp {
                     " Type conversion is not implemented -- this position accepted \
                      `as int` and friends silently and did nothing."
                 } else {
-                    // Was: "... so `5 km` is `5000 m` with or without the
-                    // `as`." That stopped being true once display started
-                    // autoscaling to a readable prefix (2026-09-16, Ahmed's
-                    // ruling) -- `5 km` now prints `5 km` again. The point
-                    // survives without a concrete before/after pair that can
-                    // go stale a second time.
-                    " Unit conversion (`as m`, `as kHz`) is not implemented either; \
-                     a unit literal already normalises to its base unit and \
-                     displays in whatever unit reads best on its own, with or \
-                     without the `as`."
+                    ""
+                };
+                let hint = if is_unit {
+                    format!(" To convert to a unit write `x in {other}`.")
+                } else {
+                    hint.to_string()
                 };
                 e(format!(
                     "`as {other}` is not a shape contract. Known: `vector`, `vector(n)`, \
@@ -12430,6 +12431,15 @@ impl Interp {
             Some(Value::CVec(_)) => return self.exec_cvec_index_assign(name, indices, op, rhs),
             Some(Value::CMat(_)) => return self.exec_cmatrix_index_assign(name, indices, op, rhs),
             Some(Value::List(_)) => return self.exec_list_index_assign(name, indices, op, rhs, typed),
+            Some(Value::Dict(_) | Value::Record(_)) => {
+                return self.exec_entry_assign(name, indices, op, rhs).map(drop)
+            }
+            Some(Value::Table(_)) => {
+                return e(format!(
+                    "{name}[...] picks rows; to write a column use {name}.temp = values, or \
+                     insert_column({name}, \"name\", values, replace=true)"
+                ))
+            }
             Some(other) => {
                 return e(format!(
                     "cannot index-assign into `{name}` ({})",
@@ -14203,6 +14213,15 @@ impl Interp {
         let array = |v: &Value| {
             matches!(v, Value::Vec(_) | Value::Mat(_) | Value::Mask(_) | Value::Complex(_) | Value::CVec(_) | Value::CMat(_))
         };
+        // `x^n` with a quantity on the left multiplies the unit's exponents,
+        // which the unit rules below cannot express (they never see `n`).
+        // A unit on the right, a temperature and `none` keep their errors.
+        if matches!(op, "^" | "**" | ".^")
+            && matches!(a, Value::Unit(_, UnitTag::Dim(..)) | Value::Quantity(_, UnitTag::Dim(..)))
+            && !matches!(b, Value::Unit(..) | Value::Quantity(..) | Value::Nothing | Value::Str(_))
+        {
+            return self.unit_power(op, a, b);
+        }
         if matches!(a, Value::Quantity(..)) || matches!(b, Value::Quantity(..))
             || (matches!(a, Value::Unit(..)) && array(&b))
             || (matches!(b, Value::Unit(..)) && array(&a))
@@ -24840,6 +24859,20 @@ self.eval_grad(loss, wrt)
             // no surface at all -- see the module's own "sequences" note.
             "take" => collections::seq_take(arg_all(&args)),
             "distinct" => collections::seq_distinct(arg_all(&args)),
+            "value_counts" => {
+                let sort = match style_entry(&style, "sort") {
+                    None => "count".to_string(),
+                    Some((_, Value::Str(s))) => s.to_string(),
+                    Some((_, other)) => display_value(other),
+                };
+                let flag = |key: &str| match style_entry(&style, key) {
+                    None => Ok(false),
+                    Some((_, Value::Bool(b))) => Ok(*b),
+                    Some((_, other)) => e(format!("value_counts: {key}= takes true or false, found {}", other.type_name())),
+                };
+                let (normalize, missing) = (flag("normalize")?, flag("missing")?);
+                collections::value_counts(arg0(&args)?, &sort, normalize, missing)
+            }
             "flatten" => collections::seq_flatten(arg_all(&args)),
             "any" => collections::seq_any(self, arg_all(&args)),
             "all" => collections::seq_all(self, arg_all(&args)),
@@ -25084,7 +25117,9 @@ self.eval_grad(loss, wrt)
                 let types_snapshot = self.visible_types();
                 let token = cancel::CancelToken::new();
                 let worker_token = token.clone();
-                let handle = WorkerHandle::spawn_cancellable(token, move || {
+                let printed: Arc<StdMutex<String>> = Arc::default();
+                let worker_printed = printed.clone();
+                let mut handle = WorkerHandle::spawn_cancellable(token, move || {
                     let _scope = cancel::enter(worker_token.clone());
                     let mut worker = Interp::new();
                     worker.env = env_snapshot;
@@ -25095,8 +25130,11 @@ self.eval_grad(loss, wrt)
                     worker.rng = Rng::new(worker_seed);
                     worker.interrupt = Some(worker_token.flag.clone());
                     worker.cancel_token = Some(worker_token.clone());
-                    worker.apply(&name, call_args, Vec::new())
+                    let result = worker.apply(&name, call_args, Vec::new());
+                    *worker_printed.lock().unwrap() = std::mem::take(&mut worker.out);
+                    result
                 });
+                handle.printed = printed;
                 let id = self.next_worker_id;
                 self.next_worker_id += 1;
                 self.workers.insert(id, handle);
@@ -25118,7 +25156,17 @@ self.eval_grad(loss, wrt)
                     let handle = self.workers.remove(id).ok_or_else(|| EvalError {
                         msg: "join: unknown or already-joined worker".into(),
                     })?;
-                    handle.join()
+                    let result = handle.join();
+                    // The worker's output comes out here, before its result
+                    // or its error.
+                    let printed = std::mem::take(&mut *handle.printed.lock().unwrap());
+                    if !printed.is_empty() {
+                        self.out.push_str(&printed);
+                        if let Some(cb) = self.on_print.as_mut() {
+                            cb(&printed);
+                        }
+                    }
+                    result
                 }
                 Value::List(items) => {
                     let delim = match arg_get(&args, 1) {
@@ -30274,10 +30322,33 @@ self.eval_grad(loss, wrt)
                 let a = num(0, "the start", 0.0)?;
                 let b = num(1, "the stop", 0.0)?;
                 let step = num(2, "the step", 1.0)?;
+                let one_arg = args.len() == 1;
+                let no_step = arg_get(&args, 2).is_none();
                 numeric::inclusive_range(a, b, step, numeric::DEFAULT_ELEMENT_LIMIT)
                     .map(|v| Value::Vec(Arc::new(v)))
                     .map_err(|ne| EvalError {
-                        msg: ne.to_string(),
+                        msg: match ne {
+                            // `range(3)` from a language whose range counts.
+                            numeric::NumericError::RangeDirection if one_arg => {
+                                let example = if a >= 1.0 && a.fract() == 0.0 {
+                                    let last = a - 1.0;
+                                    let listed = match last as u64 {
+                                        0 => "0".to_string(),
+                                        1 => "0, 1".to_string(),
+                                        2 => "0, 1, 2".to_string(),
+                                        _ => format!("0, 1, ..., {last}"),
+                                    };
+                                    format!("range(0, {last}) for {listed}")
+                                } else {
+                                    format!("range(0, {a})")
+                                };
+                                format!("range({a}): range needs a start and a stop, and includes the stop -- write {example}")
+                            }
+                            numeric::NumericError::RangeDirection if no_step && a > b => {
+                                format!("{ne} -- give a negative step: range({a}, {b}, -1)")
+                            }
+                            _ => ne.to_string(),
+                        },
                     })
             }
 
@@ -37767,6 +37838,29 @@ self.eval_grad(loss, wrt)
                         freqs.len()
                     ));
                 }
+                let (mut z, mut freqs) = (z.to_vec(), freqs);
+                // Frequencies typed into the call must all be on the log
+                // axis. A handle's own axis normally starts at DC, so there
+                // the point is left out and named.
+                if arg_get(&args, 1).is_some() && !is_filter {
+                    if let Some(i) = freqs.iter().position(|&v| v <= 0.0) {
+                        return e(format!(
+                            "bode: frequencies must be positive, got {} at position {i} -- \
+                             the call is bode(Z, freqs); leave out DC with bode(Z[1:], freqs[1:])",
+                            freqs[i]
+                        ));
+                    }
+                } else {
+                    let keep: Vec<bool> = freqs.iter().map(|&v| !(v <= 0.0)).collect();
+                    let dropped = keep.iter().filter(|&&k| !k).count();
+                    if dropped > 0 {
+                        let mut it = keep.iter();
+                        z.retain(|_| *it.next().unwrap());
+                        freqs.retain(|&v| !(v <= 0.0));
+                        let s = if dropped == 1 { "point" } else { "points" };
+                        self.note(&format!("bode: {dropped} {s} at f <= 0 left out, a log axis cannot show them"));
+                    }
+                }
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
                 let marker = checked_marker(f, apply_line_style(
@@ -37835,6 +37929,11 @@ self.eval_grad(loss, wrt)
                 )))
             }
             "unique" => {
+                if let Value::List(items) = arg0(&args)? {
+                    if items.iter().any(|v| matches!(v, Value::Str(_))) {
+                        return collections::unique_strings(items);
+                    }
+                }
                 let mut xs = to_vec(arg0(&args)?)?;
                 sort_f64_total(&mut xs);
                 xs.dedup();
@@ -38650,7 +38749,54 @@ self.eval_grad(loss, wrt)
                         }
                     }
                 }
-                let (mut x, mut y) = plot_xy(&args)?;
+                // `bar(names, heights)`: the bars stand at 0, 1, 2, ... and
+                // the names label them.
+                let names = match f {
+                    "bar" | "stackbar" | "groupbar" if args.len() >= 2 => string_list(&args[0]),
+                    _ => None,
+                };
+                // These take no marker string; one used to be read and
+                // dropped. The spellings that describe what is drawn stay.
+                if matches!(f, "stem" | "stair" | "bar" | "stackbar" | "groupbar") {
+                    let drawn: &[&str] = match f {
+                        "stem" => &["o", "circle", "o-", "-o"],
+                        "stair" => &["-", "line"],
+                        _ => &[],
+                    };
+                    // Not the first argument: `bar("a", 3)` is a name where a
+                    // list of names belongs.
+                    let extra = args.iter().skip(1).find_map(|v| match v {
+                        Value::Str(s) if !drawn.contains(&s.as_str()) => Some(s.to_string()),
+                        _ => None,
+                    });
+                    if let Some(s) = extra {
+                        let how = if f == "stair" { "set the line with color=, lw= or style=" } else { "set the color with color=" };
+                        return e(format!("{f}: takes no marker, got \"{s}\" -- {how}"));
+                    }
+                }
+                let (mut x, mut y) = match &names {
+                    Some(names) => {
+                        let y = to_vec(&args[1])?;
+                        if y.len() != names.len() {
+                            return e(format!("{f}: {} names but {} heights", names.len(), y.len()));
+                        }
+                        mark_all_args_read();
+                        let panel = self.figure.current_panel_mut();
+                        let has_bars = panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"));
+                        if has_bars && panel.xtick_labels.as_ref().is_some_and(|have| have != names) {
+                            return e(format!(
+                                "{f}: these axes already have bars named {:?}; give the same names in the same order, or start new axes",
+                                panel.xtick_labels.as_deref().unwrap_or_default()
+                            ));
+                        }
+                        ((0..y.len()).map(|i| i as f64).collect(), y)
+                    }
+                    None => plot_xy(&args)?,
+                };
+                // Sample numbers on a log x axis start at 1: 0 is not on it.
+                if matches!(f, "loglog" | "semilogx") && x_is_index(&args) {
+                    x.iter_mut().for_each(|v| *v += 1.0);
+                }
                 let npts = y.len();
                 // `decimate=` is for lines; on the others it stays an unread,
                 // refused keyword.
@@ -38718,11 +38864,16 @@ self.eval_grad(loss, wrt)
                     marker_shadow: style_entry(&style, "shadow").is_some_and(|(_, v)| truthy(v)),
                 });
                 let k = panel.series.len() - 1;
-                if x_is_index(&args) {
+                if let Some(names) = names {
+                    panel.xtick_positions = Some((0..names.len()).map(|i| i as f64).collect());
+                    panel.xtick_labels = Some(names);
+                } else if x_is_index(&args) {
                     panel.index_x.push(k);
                 }
-                if matches!(f, "loglog" | "semilogx") { panel.xscale = Scale::Log; }
-                if matches!(f, "loglog" | "semilogy") { panel.yscale = Scale::Log; }
+                // Whichever side is active: `semilogy` after `yyaxis right`
+                // makes the right axis logarithmic, not both.
+                if matches!(f, "loglog" | "semilogx") { set_axis_scale(panel, true, Scale::Log); }
+                if matches!(f, "loglog" | "semilogy") { set_axis_scale(panel, false, Scale::Log); }
                 if log_plot {
                     if thinned {
                         panel.thinned.push(k);
@@ -38734,6 +38885,7 @@ self.eval_grad(loss, wrt)
                 } else {
                     let _ = writeln!(self.out, "· {f}: figure {} ({npts} points)", self.figures);
                 }
+                self.note_off_log_axis(f, k, usize::MAX);
                 Ok(Value::Nothing)
             }
             // `update_plot([x,] y, [series=0, decimate=])` (v0.4.42): new data
@@ -38774,6 +38926,10 @@ self.eval_grad(loss, wrt)
                         ));
                     }
                     x = panel.series[k].x.clone();
+                }
+                // `semilogx(y)` numbers its samples from 1; keep doing so.
+                if only_y && was_index && panel.series.get(k).is_some_and(|s| s.x.first() == Some(&1.0)) {
+                    x.iter_mut().for_each(|v| *v += 1.0);
                 }
                 let thinned = decimate_series("update_plot", &style, &mut x, &mut y)?;
                 if k == n {
@@ -39923,8 +40079,26 @@ self.eval_grad(loss, wrt)
                 let Value::Table(t) = arg0(&args)? else {
                     return e("filter(table, mask) needs a table as its first argument");
                 };
-                let Some(Value::Mask(mask)) = arg_get(&args, 1) else {
-                    return e("filter(table, mask) needs a logical mask as its second argument, e.g. filter(df, df.x > 0)");
+                // A list of true/false is what `map` returns, so it is a mask
+                // here too.
+                let kept: Vec<bool>;
+                let mask: &[bool] = match arg_get(&args, 1) {
+                    Some(Value::Mask(mask)) => mask,
+                    Some(Value::List(items)) => {
+                        let mut out = Vec::with_capacity(items.len());
+                        for (i, item) in items.iter().enumerate() {
+                            let Value::Bool(b) = item else {
+                                return e(format!(
+                                    "filter(table, mask): element {i} of the list is a {}, not true/false",
+                                    item.type_name()
+                                ));
+                            };
+                            out.push(*b);
+                        }
+                        kept = out;
+                        &kept
+                    }
+                    _ => return e("filter(table, mask) needs a logical mask as its second argument, e.g. filter(df, df.x > 0)"),
                 };
                 Ok(Value::Table(Arc::new(t.filter_mask(mask).map_err(|msg| EvalError { msg })?)))
             }
@@ -40098,33 +40272,34 @@ self.eval_grad(loss, wrt)
                     return e("insert_column(table, \"name\", values, [pos=]) needs a table as its first argument");
                 };
                 let name = text_arg(&args, 1)?;
-                let col = match arg_get(&args, 2) {
-                    Some(Value::Vec(v)) => Column::Num(v.to_vec()),
-                    Some(Value::List(items)) => {
-                        let mut strs = Vec::with_capacity(items.len());
-                        for it in items.iter() {
-                            match it {
-                                Value::Str(s) => strs.push(s.to_string()),
-                                other => {
-                                    return e(format!(
-                                        "insert_column: list values must all be strings, found {}",
-                                        other.type_name()
-                                    ))
-                                }
-                            }
-                        }
-                        Column::Str(strs)
+                let Some(values) = arg_get(&args, 2) else {
+                    return e("insert_column(table, \"name\", values, [pos=]) needs a values argument");
+                };
+                let rows = (t.ncols() > 0).then(|| t.nrows());
+                let col = assign_ops::value_to_column("insert_column", values, rows)?;
+                let replace = match style_entry(&style, "replace") {
+                    None => false,
+                    Some((_, Value::Bool(b))) => *b,
+                    Some((_, other)) => {
+                        return e(format!("insert_column: replace= takes true or false, found {}", other.type_name()))
                     }
-                    Some(other) => {
-                        return e(format!(
-                            "insert_column: values must be a vector (numeric column) or a list of \
-                             strings (text column), found {}",
-                            other.type_name()
-                        ))
-                    }
-                    None => return e("insert_column(table, \"name\", values, [pos=]) needs a values argument"),
                 };
                 let pos = style_num(&style, "pos").map(|n| n as usize);
+                if replace && t.col(&name).is_some() {
+                    if col.len() != t.nrows() {
+                        return e(format!(
+                            "insert_column: `{name}` has {} rows, table has {}",
+                            col.len(),
+                            t.nrows()
+                        ));
+                    }
+                    let mut out = (**t).clone();
+                    out.set_column(&name, col);
+                    if let Some(pos) = pos {
+                        out.move_column(&name, pos);
+                    }
+                    return Ok(Value::Table(Arc::new(out)));
+                }
                 Ok(Value::Table(Arc::new(t.insert_column(&name, col, pos).map_err(|msg| EvalError { msg })?)))
             }
             // `insert_row(t, i, record)` (§ table row index, 2026-08-26) —
@@ -40243,7 +40418,15 @@ self.eval_grad(loss, wrt)
                 let mut columns: Vec<(String, Column)> =
                     vec![("stat".to_string(), Column::Str(stat_names.iter().map(|s| s.to_string()).collect()))];
                 for name in &names {
-                    let xs = t.col_num(name).unwrap();
+                    // NaN is a missing value: left out, and not counted.
+                    let kept: Vec<f64> = t.col_num(name).unwrap().iter().copied().filter(|x| !x.is_nan()).collect();
+                    let xs = kept.as_slice();
+                    if xs.is_empty() {
+                        let mut stats = vec![f64::NAN; stat_names.len()];
+                        stats[0] = 0.0;
+                        columns.push((name.clone(), Column::Num(stats)));
+                        continue;
+                    }
                     let stats = vec![
                         xs.len() as f64,
                         xs.iter().sum::<f64>() / xs.len().max(1) as f64,
@@ -40363,7 +40546,12 @@ self.eval_grad(loss, wrt)
                 let xq_val = arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: "interp1(x, y, xq, [method]) needs at least 3 arguments".into(),
                 })?;
-                let method = arg_get(&args, 3).map(display_value).unwrap_or_else(|| "linear".to_string());
+                let positional = arg_get(&args, 3).map(display_value);
+                let named = style_str(&style, "method");
+                if positional.is_some() && named.is_some() {
+                    return e("interp1: the method is given twice -- write it once, as method=\"spline\"");
+                }
+                let method = named.or(positional).unwrap_or_else(|| "linear".to_string());
                 interp1_eval(&x, &y, xq_val, &method, "interp1")
             }
             // `interp2(x, y, Z, xq, yq, [method])` — 2D grid interpolation
@@ -40807,19 +40995,8 @@ self.eval_grad(loss, wrt)
                     }
                 };
                 let panel = self.figure.current_panel_mut();
-                // Whichever side is active, like `ylim` -- a twin axis is
-                // usually twinned because the two sides do NOT share a
-                // scale. `None` on a side means "follow the primary", so
-                // the single-axis case is unchanged.
-                if f == "xscale" && panel.current_x_top {
-                    panel.xscale2 = Some(scale);
-                } else if f == "yscale" && panel.current_y_right {
-                    panel.yscale2 = Some(scale);
-                } else if f == "xscale" {
-                    panel.xscale = scale;
-                } else {
-                    panel.yscale = scale;
-                }
+                set_axis_scale(panel, f == "xscale", scale);
+                self.note_off_log_axis(f, 0, 0);
                 Ok(Value::Nothing)
             }
             // `heatmap(matrix, [colormap=])` — a grid of colored cells,
@@ -43023,7 +43200,9 @@ self.eval_grad(loss, wrt)
                 let label = style_str(&style, "label");
                 let ms = style_num(&style, "ms").or_else(|| style_num(&style, "markersize"));
                 let fill = style_entry(&style, "fill").map(|(_, v)| truthy(v));
+                let no_dot = marker.is_some();
                 let panel = self.figure.panel_for_new_series();
+                let (first_series, first_shape) = (panel.series.len(), panel.shapes.len());
                 if marker.is_some() || label.is_some() {
                     panel.series.push(plotting::Series {
                         x: x.clone(),
@@ -43042,6 +43221,7 @@ self.eval_grad(loss, wrt)
                 }
                 for (i, ((&xi, &yi), &ei)) in x.iter().zip(&y).zip(&yerr).enumerate() {
                     panel.shapes.push(plotting::Shape::ErrorBar {
+                        no_dot,
                         x: xi,
                         y: yi,
                         err: ei,
@@ -43052,6 +43232,7 @@ self.eval_grad(loss, wrt)
                     });
                 }
                 self.figures += 1;
+                self.note_off_log_axis(f, first_series, first_shape);
                 Ok(Value::Nothing)
             }
             // `fill_between(x, y_lo, y_hi)` — a filled band, e.g. a
@@ -43760,6 +43941,15 @@ self.eval_grad(loss, wrt)
                     ("xlim", _, false) => panel.xlim = lim,
                     (_, true, _) => panel.ylim2 = lim,
                     (_, false, _) => panel.ylim = lim,
+                }
+                if let Some((lo, hi)) = lim {
+                    let is_x = f == "xlim";
+                    let second = if is_x { panel.current_x_top } else { panel.current_y_right };
+                    let (first, other) = if is_x { (panel.xscale, panel.xscale2) } else { (panel.yscale, panel.yscale2) };
+                    let scale = if second { other.unwrap_or(first) } else { first };
+                    if scale == Scale::Log && (lo <= 0.0 || hi <= 0.0) {
+                        self.note(&format!("{f}: a limit at or below 0 is not on a log axis, the data decides that end"));
+                    }
                 }
                 Ok(Value::Nothing)
             }
@@ -45338,6 +45528,57 @@ self.eval_grad(loss, wrt)
         false
     }
 
+    /// One line naming the points of the current axes' series (from series
+    /// `from` on) and error bars (from shape `from_shape` on) that a log axis
+    /// cannot show.
+    fn note_off_log_axis(&mut self, who: &str, from: usize, from_shape: usize) {
+        let panel = self.figure.current_panel_mut();
+        let (mut at_x, mut at_y) = (0usize, 0usize);
+        let (bar_log_x, bar_log_y) = (panel.xscale == Scale::Log, panel.yscale == Scale::Log);
+        let mut bars: Vec<(f64, f64)> = panel
+            .shapes
+            .iter()
+            .skip(from_shape)
+            .filter_map(|s| match s {
+                plotting::Shape::ErrorBar { x, y, no_dot: false, .. } => Some((*x, *y)),
+                _ => None,
+            })
+            .filter(|&(x, y)| (bar_log_x && x <= 0.0) || (bar_log_y && y <= 0.0))
+            .collect();
+        // `errorbar(label=)` also has a series at the same points, which is
+        // counted below.
+        if !bars.is_empty() {
+            for s in panel.series.iter().filter(|s| s.width == Some(0.0)) {
+                bars.retain(|b| !s.x.iter().zip(&s.y).any(|(x, y)| (*x, *y) == *b));
+            }
+        }
+        for (x, _) in bars {
+            if bar_log_x && x <= 0.0 {
+                at_x += 1;
+            } else {
+                at_y += 1;
+            }
+        }
+        for (i, s) in panel.series.iter().enumerate().skip(from) {
+            let log_x = if panel.is_top_axis(i) { panel.xscale2.unwrap_or(panel.xscale) } else { panel.xscale };
+            let log_y = if panel.is_right_axis(i) { panel.yscale2.unwrap_or(panel.yscale) } else { panel.yscale };
+            let bar = matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar");
+            for (&x, &y) in s.x.iter().zip(&s.y) {
+                if log_x == Scale::Log && x <= 0.0 {
+                    at_x += 1;
+                } else if log_y == Scale::Log && y <= 0.0 && !bar {
+                    at_y += 1;
+                }
+            }
+        }
+        for (n, axis) in [(at_x, "x"), (at_y, "y")] {
+            if n > 0 {
+                let (s, was) = if n == 1 { ("point", "was") } else { ("points", "were") };
+                self.note(&format!("{who}: {n} {s} at {axis} <= 0 {was} not on a log axis and left out"));
+            }
+        }
+    }
+
     fn interpolate(&mut self, raw: &str) -> R<String> {
         // Nothing below changes a string that has no backslash, no `$` and no
         // brace: every character is copied through. That is almost every
@@ -45597,7 +45838,13 @@ self.eval_grad(loss, wrt)
                 // position; `{x}` and `{3 + 1}` still interpolate.
                 // v0.4.32: so is a binary layout (`{f: f32, re: f32}`, for
                 // `pack`/`unpack`): `f32` and friends are not format specs.
-                if is_regex_quantifier(&inner) || bytes_ops::is_layout_body(&inner) {
+                // v0.4.51: so are empty braces and the body of a JSON object
+                // (`"{}"`, `'{"k": 1}'`), which are text, not expressions.
+                if inner.trim().is_empty()
+                    || is_json_object_body(&inner)
+                    || is_regex_quantifier(&inner)
+                    || bytes_ops::is_layout_body(&inner)
+                {
                     out.push('{');
                     out.push_str(&inner);
                     out.push('}');
@@ -45626,8 +45873,11 @@ self.eval_grad(loss, wrt)
         let ex = match self.interp_cache.get(key) {
             Some(ex) => Arc::clone(ex),
             None => {
+                // The parser's position is inside the braces, not in the
+                // script, so the piece is quoted instead; the error is then
+                // reported at the line that holds the string.
                 let parsed = Arc::new(parse_expr(key).map_err(|pe| EvalError {
-                    msg: pe.to_string(),
+                    msg: format!("parse error in the string's `{{{inner}}}`: {} (write `{{{{` and `}}}}` for literal braces)", pe.msg),
                 })?);
                 if self.interp_cache.len() >= 4096 {
                     self.interp_cache.clear();
@@ -45637,7 +45887,14 @@ self.eval_grad(loss, wrt)
             }
         };
         let v = self.eval(&ex)?;
-        format_spec(&v, spec.as_deref())
+        format_spec(&v, spec.as_deref()).map_err(|mut err| {
+            // `'{"a": {x}}'` is JSON with a value to fill in, not a string
+            // with a format.
+            if key.starts_with('"') {
+                err.msg.push_str(" -- for literal braces, as in JSON, write `{{` and `}}`");
+            }
+            err
+        })
     }
 }
 
@@ -48188,6 +48445,34 @@ fn plot_xy(args: &[Value]) -> R<(Vec<f64>, Vec<f64>)> {
     Ok((x, y))
 }
 
+/// A non-empty list holding only strings, e.g. category names.
+fn string_list(v: &Value) -> Option<Vec<String>> {
+    let Value::List(items) = v else { return None };
+    if items.is_empty() {
+        return None;
+    }
+    items
+        .iter()
+        .map(|v| match v {
+            Value::Str(s) => Some(s.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Set the scale of the side new series are drawn against, like `ylim` -- a
+/// twin axis is usually twinned because the two sides do NOT share a scale.
+/// `None` on the second side means "follow the primary", so the single-axis
+/// case is unchanged.
+fn set_axis_scale(panel: &mut plotting::Panel, is_x: bool, scale: Scale) {
+    match (is_x, panel.current_x_top, panel.current_y_right) {
+        (true, true, _) => panel.xscale2 = Some(scale),
+        (false, _, true) => panel.yscale2 = Some(scale),
+        (true, false, _) => panel.xscale = scale,
+        (false, _, false) => panel.yscale = scale,
+    }
+}
+
 /// Was the x axis left to `plot_xy`, i.e. the sample number?
 fn x_is_index(args: &[Value]) -> bool {
     !matches!((args.first(), args.get(1)), (Some(a), Some(b)) if to_vec(a).is_ok() && to_vec(b).is_ok())
@@ -49885,7 +50170,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
     "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "update_plot", "upper", "upsample", "val",
-    "value_and_grad", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
+    "value_and_grad", "value_counts", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "wait_any", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
     "where", "wigner_ville", "window", "windows", "word_wrap", "worker_done", "wrap", "write", "write_array", "write_atomic",
@@ -65770,6 +66055,42 @@ fn cmp_pred(op: &str, x: f64, y: f64) -> bool {
 
 /// Element-wise comparison. Scalar vs scalar yields a `Bool`; any vector
 /// operand yields a `Mask` (the input to `where` and logical indexing).
+/// Whether two strings in order `ord` (byte order, case-sensitive) satisfy
+/// `op`; `None` for an operator that is not a comparison.
+fn string_order_holds(op: &str, ord: std::cmp::Ordering) -> Option<bool> {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    Some(match op {
+        "==" => ord == Equal,
+        "!=" => ord != Equal,
+        "<" => ord == Less,
+        ">" => ord == Greater,
+        "<=" => ord != Greater,
+        ">=" => ord != Less,
+        _ => return None,
+    })
+}
+
+/// `xs == "a"` and the other five, element by element. `string_first` is
+/// `"a" < xs`, which must not turn the comparison round.
+fn compare_list_with_string(op: &str, items: &[Value], s: &str, string_first: bool) -> R<Value> {
+    let mut mask = Vec::with_capacity(items.len());
+    for (i, item) in items.iter().enumerate() {
+        let Value::Str(x) = item else {
+            return e(format!(
+                "cannot compare element {i} of the list ({}) with a string",
+                item.type_name()
+            ));
+        };
+        let x: &str = x;
+        let ord = if string_first { s.cmp(x) } else { x.cmp(s) };
+        match string_order_holds(op, ord) {
+            Some(hit) => mask.push(hit),
+            None => return e(format!("operator `{op}` is not supported in M2")),
+        }
+    }
+    Ok(Value::Mask(mask))
+}
+
 fn compare(op: &str, a: Value, b: Value) -> R<Value> {
     match (&a, &b) {
         // `x == none` / `x != none` (2026-09-04), for EITHER operand being
@@ -65841,18 +66162,20 @@ fn compare(op: &str, a: Value, b: Value) -> R<Value> {
                  `series(...)` or `parallel(...)`"
             )),
         },
-        (Value::Str(x), Value::Str(y)) => {
-            let ord = x.cmp(y);
-            let result = match op {
-                "==" => ord == std::cmp::Ordering::Equal,
-                "!=" => ord != std::cmp::Ordering::Equal,
-                "<" => ord == std::cmp::Ordering::Less,
-                ">" => ord == std::cmp::Ordering::Greater,
-                "<=" => ord != std::cmp::Ordering::Greater,
-                ">=" => ord != std::cmp::Ordering::Less,
-                _ => return e(format!("operator `{op}` is not supported in M2")),
-            };
-            Ok(Value::Bool(result))
+        (Value::Str(x), Value::Str(y)) => match string_order_holds(op, x.cmp(y)) {
+            Some(result) => Ok(Value::Bool(result)),
+            None => e(format!("operator `{op}` is not supported in M2")),
+        },
+        // A list of strings against one string compares every element and
+        // gives a mask, which is how rows are picked by a text column
+        // (`filter(T, T.site == "A")`). List against list stays one
+        // true/false for the whole value (below).
+        (Value::List(items), Value::Str(s)) => compare_list_with_string(op, items, s, false),
+        (Value::Str(s), Value::List(items)) => compare_list_with_string(op, items, s, true),
+        // `[]` is an empty vector, and so is a column of a CSV file that has
+        // only its header: no elements, so an empty mask.
+        (Value::Vec(v), Value::Str(_)) | (Value::Str(_), Value::Vec(v)) if v.is_empty() => {
+            Ok(Value::Mask(Vec::new()))
         }
         // `List`/`List` and `Record`/`Record` equality (same audit): a
         // `List`/`Record` holding strings (e.g. `("a", "b") == ("a", "b")`)
@@ -66518,6 +66841,27 @@ fn unit_family(u: &str) -> Option<&'static str> {
         "C" | "As" => Some("C"),
         _ => None,
     }
+}
+
+/// `"k": 1, "l": [2]` or `"k":1`: `inner` is what JSON writes between braces.
+/// An empty name (`{"":10}`, ten spaces) stays an interpolation, and so does a
+/// string holding `{`, which may be meant to substitute.
+fn is_json_object_body(inner: &str) -> bool {
+    fn has_brace(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::String(s) => s.contains('{'),
+            serde_json::Value::Array(a) => a.iter().any(has_brace),
+            serde_json::Value::Object(o) => o.iter().any(|(k, v)| k.contains('{') || has_brace(v)),
+            _ => false,
+        }
+    }
+    if !inner.trim_start().starts_with('"') {
+        return false;
+    }
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&format!("{{{inner}}}")) else {
+        return false;
+    };
+    json.get("").is_none() && !has_brace(&json)
 }
 
 /// `3`, `2,` or `2,5`: the inside of a regex `{n}`, `{n,}` or `{n,m}`.
@@ -75251,12 +75595,11 @@ c = rgba(255, 0, 0, 128)");
             "expected the error to name the offending `%` token, got: {}",
             err.msg
         );
-        // Confirm this matches the SAME error family (a `qu_syntax`
-        // `ParseError`, "parse error at LINE:COL: ..."), not some other
-        // fallback error type/message.
+        // Still a parse error. It quotes the piece: a position inside the
+        // braces would read as a position in the script.
         assert!(
-            err.msg.starts_with("parse error at"),
-            "expected a `parse error at LINE:COL: ...` message, got: {}",
+            err.msg.starts_with("parse error in the string's `{n % 2"),
+            "expected a `parse error in the string's ...` message, got: {}",
             err.msg
         );
     }

@@ -350,6 +350,40 @@ exponents only, cannot name it and the plain number comes back, as before
 (`sqrt(4 V)` is `2`). Other single-quantity gaps are listed in the
 changelog for v0.4.48 and are not changed here.
 
+#### Powers of a quantity
+
+Added in v0.4.51. `x^n` (also `**`, `.^` and `^=`) multiplies every exponent
+of the unit by `n`.
+
+```qu
+m means meter
+r = 3 m
+print(r^2)                  # 9 m^2
+v = [1 V, 2 V]
+print(v.^2 / (50 Ohm))      # [0.02, 0.08] W
+print((r*r)^0.5)            # 3 m
+print(hypot(3 V, 4 V))      # 5 V
+```
+
+The value goes to SI first, so `(4 V in mV)^2` equals `(4 V)^2`. When every
+exponent becomes 0 the result is a plain number (`x^0` is `1`). The exponent
+must be one number, and a fraction is allowed only where the unit stays whole.
+
+| Written | Result |
+|---|---|
+| `3 m^2`, `2 V**2` | parse error: `` `3 m^2` is unclear: write (3 m)^2 for 9 m^2, or 3 * (1 m)^2 for 3 m^2 `` |
+| `x^0.5` with `x = 2 V` | error: `x^0.5 would need the unit V^0.5, and units have whole powers only -- divide first: (x / (1 V))^0.5` |
+| `x^[1, 2]` with a quantity `x` | error: the exponent of a quantity must be one number |
+| `(5 degC)^2` | error: a temperature cannot be scaled |
+
+Unit words that are plain numbers have one reading and are not refused
+(`2k^2` is `4000000`). `9.81 m/s^2` is not refused either: there `s` is read
+as a variable, as before.
+
+`hypot(x, y)` needs both arguments in the same unit, or both plain numbers,
+and answers in that unit. Changed in v0.4.51: it returned a plain number,
+also for `hypot(3 V, 4 A)`.
+
 ### User-defined units
 
 `unit <name> = <expr>` declares a named scale factor, for a physical unit

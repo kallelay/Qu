@@ -340,7 +340,10 @@ pub enum Stmt {
     /// Qu had no field assignment at all: `a.b = v` did not parse. It is
     /// added for plot artists, where the alternative is restating a colour
     /// at two call sites and hoping they stay equal.
-    FieldAssign { name: String, field: String, rhs: Expr },
+    ///
+    /// The same shape writes a table column and a record field. `op` is `""`
+    /// for `=`, otherwise the arithmetic of `+=` and the others.
+    FieldAssign { name: String, field: String, op: String, rhs: Expr },
     /// `name[indices] <op>= rhs` — indexed / logical-mask assignment
     IndexAssign {
         name: String,
@@ -1206,7 +1209,23 @@ pub struct Parser {
     /// The source text being parsed (empty for `parse_expr`), so a statement
     /// can quote itself in a message (`assert`).
     src: String,
+    /// The block statements being parsed, outermost first, with the span of
+    /// the word that opened each: a missing or mismatched `end` names them.
+    open: Vec<(&'static str, Span)>,
+    /// The last unit literal read: the token index just past it, its number
+    /// and its unit (see `refuse_unit_literal_power`).
+    unit_literal: Option<(usize, f64, String)>,
 }
+
+/// Words that may follow `end` to say which block it closes.
+const BLOCK_TAILS: &[&str] =
+    &["for", "if", "while", "function", "try", "select", "with", "parallel", "pool", "enum"];
+
+/// Unit words whose literal is a plain number (a prefix, an angle, a count),
+/// so that `2k^2` can only mean one thing.
+const PLAIN_NUMBER_UNITS: &[&str] = &[
+    "k", "M", "G", "u", "p", "a", "deg", "rad", "dB", "dBm", "cycles", "samples", "KiB", "MiB", "GiB",
+];
 
 /// Number of low bits of a `Stmt::SourceLine` value that hold the line
 /// number; the bits above hold a file tag (see `parse_tagged`).
@@ -1220,7 +1239,7 @@ pub fn parse_tagged(src: &str, file_tag: u32) -> PResult<Program> {
     if let Some(e) = errs.into_iter().next() {
         return Err(ParseError { msg: e.msg, span: e.span });
     }
-    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS, header_as: None, src: src.to_string() };
+    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS, header_as: None, src: src.to_string(), open: Vec::new(), unit_literal: None };
     p.program()
 }
 
@@ -1243,7 +1262,7 @@ pub fn parse(src: &str) -> PResult<Program> {
 /// the interpolation bug write-up in IMPL.md for the full repro.
 pub fn parse_expr(src: &str) -> PResult<Expr> {
     let toks = lex(src);
-    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0, header_as: None, src: String::new() };
+    let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0, header_as: None, src: String::new(), open: Vec::new(), unit_literal: None };
     p.skip_terms();
     let e = p.range_expr()?;
     p.skip_terms();
@@ -1527,7 +1546,22 @@ impl Parser {
         Ok(out)
     }
 
+    /// Record that the block `word` opens at the current token.
+    fn open_block(&mut self, word: &'static str) {
+        let span = self.span();
+        self.open.push((word, span));
+    }
+
+    /// One statement. A statement that parsed leaves no block open; one that
+    /// failed leaves them in place, so the error knows the innermost one.
     fn statement(&mut self) -> PResult<Stmt> {
+        let depth = self.open.len();
+        let stmt = self.statement_inner()?;
+        self.open.truncate(depth);
+        Ok(stmt)
+    }
+
+    fn statement_inner(&mut self) -> PResult<Stmt> {
         // A backtick-escaped name (v0.4.46) opens no contextual statement
         // (`on`, `after`, `print`, `break` ...): it is a plain name, so only
         // the assignment shapes and the expression fallback apply.
@@ -2111,21 +2145,29 @@ impl Parser {
                 return Ok(Some(Stmt::IndexAssign { name, indices, op, rhs, suffix: None }));
             }
         }
-        // `name.field = value`. Guarded on the `=` three tokens along,
-        // so `obj.method(...)` -- which has `(` there -- is untouched.
-        if matches!(self.peek_at(1), Tok::Op("."))
-            && matches!(self.peek_at(3), Tok::Op("="))
-        {
-            if let Tok::Suffixed(field, s) = self.peek_at(2).clone() {
-                return self.suffix_refused(&field, s, "a suffix cannot be used when assigning a field");
-            }
-            if let Tok::Ident(field) = self.peek_at(2).clone() {
-                self.bump(); // name
-                self.bump(); // .
-                self.bump(); // field
-                self.bump(); // =
-                let rhs = self.assign_rhs()?;
-                return Ok(Some(Stmt::FieldAssign { name, field, rhs }));
+        // `name.field = value` and `name.field op= value`. Guarded on the
+        // assignment three tokens along, so `obj.method(...)` -- which has
+        // `(` there -- is untouched.
+        if matches!(self.peek_at(1), Tok::Op(".")) {
+            let op = match self.peek_at(3) {
+                Tok::Op("=") => Some(String::new()),
+                Tok::Op(o @ ("+=" | "-=" | "*=" | "/=" | ".*=" | "./=" | "^=")) => {
+                    Some(o.trim_end_matches('=').to_string())
+                }
+                _ => None,
+            };
+            if let Some(op) = op {
+                if let Tok::Suffixed(field, s) = self.peek_at(2).clone() {
+                    return self.suffix_refused(&field, s, "a suffix cannot be used when assigning a field");
+                }
+                if let Tok::Ident(field) = self.peek_at(2).clone() {
+                    self.bump(); // name
+                    self.bump(); // .
+                    self.bump(); // field
+                    self.bump(); // = or op=
+                    let rhs = self.assign_rhs()?;
+                    return Ok(Some(Stmt::FieldAssign { name, field, op, rhs }));
+                }
             }
         }
         match self.peek_at(1) {
@@ -2474,6 +2516,7 @@ impl Parser {
     /// Phase 3 (§5): `name` may also be an operator spelling (`function
     /// +(a: record, b: record) ... end function`), via `expect_fn_name`.
     fn function_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("function");
         self.bump(); // function
         let name = self.expect_fn_name()?;
         let params = self.param_list()?;
@@ -2509,15 +2552,13 @@ impl Parser {
     /// the same block are rejected here, at parse time, rather than left
     /// for the interpreter to catch later.
     fn enum_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("enum");
         self.bump(); // enum
         let name = self.expect_name()?;
         self.skip_terms();
         let mut variants: Vec<String> = Vec::new();
         loop {
-            if matches!(self.peek(), Tok::Eof) {
-                return self.err("expected `end` to close `enum` block");
-            }
-            if self.at_kw("end") {
+            if self.at_kw("end") || matches!(self.peek(), Tok::Eof) {
                 break;
             }
             loop {
@@ -2558,6 +2599,7 @@ impl Parser {
     /// (`for x = 1 to 10` and `for x in 1 to 10` are the same loop), kept
     /// that way for consistency rather than restricting `in` to lists only.
     fn for_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("for");
         self.bump(); // for
         let (var, suffix) = self.expect_binding_name()?;
         if !self.eat_kw("in") {
@@ -2614,6 +2656,7 @@ impl Parser {
     /// `select case <subject>` / `case <v>[, <v>…]` / `case else` /
     /// `end select`.
     fn select_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("select");
         self.bump(); // select
         self.bump(); // case
         let subject = self.expression()?;
@@ -2622,10 +2665,7 @@ impl Parser {
         let mut seen_else = false;
         loop {
             self.skip_terms();
-            if matches!(self.peek(), Tok::Eof) {
-                return self.err("`select case` reached the end of the file without `end select`");
-            }
-            if self.at_kw("end") {
+            if self.at_kw("end") || matches!(self.peek(), Tok::Eof) {
                 break;
             }
             if !matches!(self.peek(), Tok::Ident(c) if c == "case") {
@@ -2665,6 +2705,7 @@ impl Parser {
     /// kept only so far as `until` inverting the test.
     fn do_loop_stmt(&mut self) -> PResult<Stmt> {
         let repeat = self.at_kw("repeat");
+        self.open_block(if repeat { "repeat" } else { "do" });
         self.bump(); // do | repeat
         // `do while <cond>` / `do until <cond>` -- the PRE-test spellings.
         // Accepted and turned into the ordinary pre-test loops rather than
@@ -2713,6 +2754,14 @@ impl Parser {
                 return self.err("`do … loop` needs `while` or `until` and a condition");
             }
         } else {
+            self.check_end_word(&[])?;
+            if matches!(self.peek(), Tok::Eof) {
+                return Err(self.never_closed(if repeat {
+                    "`repeat` needs a closing `until <condition>`"
+                } else {
+                    "`do` needs a closing `loop while <condition>` or `loop until <condition>`"
+                }));
+            }
             return self.err(if repeat {
                 "`repeat` needs a closing `until <condition>`"
             } else {
@@ -2724,6 +2773,7 @@ impl Parser {
     }
 
     fn while_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("while");
         self.bump(); // while
         let cond = self.expression()?;
         let _ = self.eat_kw("do");
@@ -2740,6 +2790,7 @@ impl Parser {
     /// any precedence question entirely — it wraps the whole parsed
     /// expression regardless of what operators are inside it.
     fn wait_until_stmt(&mut self) -> PResult<Stmt> {
+        let opened = self.span();
         self.bump(); // wait
         self.bump(); // until
         let cond = self.expression()?;
@@ -2759,10 +2810,13 @@ impl Parser {
         // with `do`). Anything else is the bodiless wait: try the body, and
         // if it does not close that way, read the line as the bodiless one.
         let save = self.i;
+        let depth = self.open.len();
+        self.open.push(("wait until", opened));
         let had_do = self.at_kw("do");
         let attempt = (|| -> PResult<(Vec<Stmt>, bool)> {
             let _ = self.eat_kw("do");
             let body = self.block(&["end"])?;
+            self.check_end_word(&["until"])?;
             if !self.eat_kw("end") {
                 return self.err("expected `end`");
             }
@@ -2774,15 +2828,21 @@ impl Parser {
                 cond: Expr::Unary { op: "not".to_string(), rhs: Box::new(cond) },
                 body,
             }),
-            Err(err) if had_do => Err(err),
+            Err(err) if had_do => Err(if matches!(self.peek(), Tok::Eof) && err.msg == "expected `end`" {
+                self.never_closed("expected `end` (or `end until`)")
+            } else {
+                err
+            }),
             _ => {
                 self.i = save;
+                self.open.truncate(depth);
                 Ok(Stmt::WaitUntil { cond, timeout: None })
             }
         }
     }
 
     fn if_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("if");
         self.bump(); // if
         let cond = self.expression()?;
         let _ = self.eat_kw("then");
@@ -2854,6 +2914,7 @@ impl Parser {
     // `try` closes with bare `end` (no `end try`) — the one deliberate
     // exception to §16's `end <introducer>` rule, matching MATLAB.
     fn try_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("try");
         self.bump(); // try
         let body = self.block(&["catch", "finally", "else", "end"])?;
         let mut catch_var = None;
@@ -2898,6 +2959,7 @@ impl Parser {
 
     // `unsafe [as name] ... end` — like `try`, closes with bare `end`.
     fn unsafe_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("unsafe");
         self.bump(); // unsafe
         let mut report_var = None;
         if self.eat_kw("as") {
@@ -2921,6 +2983,7 @@ impl Parser {
     // leading `.` after the inner `end` but still inside the outer block
     // resolves against `image` again.
     fn with_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("with");
         self.bump(); // with
         let module = self.expect_name()?;
         self.with_module_stack.push(module.clone());
@@ -2937,6 +3000,7 @@ impl Parser {
     // the unit-conversion `in` (`x in kHz`), which only ever appears
     // mid-expression, never right after a bare loop-variable name.
     fn parallel_for_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("parallel for");
         self.bump(); // parallel
         self.bump(); // for
         let var = self.expect_name()?;
@@ -3025,6 +3089,7 @@ impl Parser {
     // full` are optional config lines in the body, one per line, in any
     // order, defaulting to `round_robin`/`queue` if omitted.
     fn pool_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("pool");
         self.bump(); // pool
         let name = self.expect_name()?;
         if !self.eat_kw("with") {
@@ -3069,11 +3134,8 @@ impl Parser {
         let mut policy = "round_robin".to_string();
         let mut on_full = "queue".to_string();
         loop {
-            if self.at_kw("end") {
+            if self.at_kw("end") || matches!(self.peek(), Tok::Eof) {
                 break;
-            }
-            if matches!(self.peek(), Tok::Eof) {
-                return self.err("expected `end` to close `pool` block");
             }
             let key = self.expect_name()?;
             if key == "policy" {
@@ -3110,6 +3172,11 @@ impl Parser {
     // `do` is eaten-if-present, not required, matching `while`'s convention
     // (§16's block-introducer keywords are consistently optional here).
     fn timer_stmt(&mut self, kind: &str) -> PResult<Stmt> {
+        self.open_block(match kind {
+            "every" => "every",
+            "after" => "after",
+            _ => "at",
+        });
         self.bump(); // every/after/at
         let interval = self.on_header_expr()?;
         let (mut worker, mut name) = (None, None);
@@ -3149,6 +3216,7 @@ impl Parser {
     }
 
     fn on_elapsed_stmt(&mut self, once: bool) -> PResult<Stmt> {
+        self.open_block("on");
         self.bump(); // on
         self.bump(); // elapsed/elapsedOnce
         self.expect_op("(")?;
@@ -3309,6 +3377,7 @@ impl Parser {
 
     // `on change(x) [, opts] [do] [v] ... end` / `on <cond> [, opts] [do] ... end`
     fn on_event_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("on");
         if let Some(form) = self.unimplemented_on_form() {
             return self.err(format!(
                 "`{form}` is described in the specification but is not implemented; the `on` forms that run are `on change(x)`, `on <condition>`, `on elapsed(t)` and `on elapsedOnce(t)`"
@@ -3463,6 +3532,7 @@ impl Parser {
 
     // `watch file(path) [do] ... end` — see `Stmt::Watch`'s doc comment.
     fn watch_file_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("watch");
         self.bump(); // watch
         self.bump(); // file
         let args = self.call_args()?;
@@ -3489,6 +3559,7 @@ impl Parser {
     // (`watch url(u, 10)`) or as `interval_seconds=10` — either lands in the
     // same `Option<Expr>` slot.
     fn watch_url_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("watch");
         self.bump(); // watch
         self.bump(); // url
         let args = self.call_args()?;
@@ -3520,6 +3591,7 @@ impl Parser {
     // `watch <name> [do] ... end` — bare variable-value watch. See
     // `Stmt::Watch`'s doc comment.
     fn watch_var_stmt(&mut self) -> PResult<Stmt> {
+        self.open_block("watch");
         self.bump(); // watch
         let name = self.expect_name()?;
         let _ = self.eat_kw("do");
@@ -3530,9 +3602,19 @@ impl Parser {
 
     /// consume `end` and an optional matching tail keyword (e.g. `end for`).
     fn expect_end(&mut self, tails: &[&str]) -> PResult<()> {
+        if matches!(self.peek(), Tok::Eof) {
+            let closer = match tails.first() {
+                Some(t) => format!("expected `end` (or `end {t}`)"),
+                None => "expected `end`".to_string(),
+            };
+            return Err(self.never_closed(&closer));
+        }
+        let end_span = self.span();
         if !self.eat_kw("end") {
             return self.err("expected `end`");
         }
+        self.check_end_word_at(tails, end_span)?;
+        self.open.pop();
         if let Tok::Keyword(k) = self.peek() {
             if tails.contains(k) {
                 self.bump();
@@ -3543,6 +3625,74 @@ impl Parser {
             }
         }
         Ok(())
+    }
+
+    /// ` (also open: ...)` for the blocks around the innermost one.
+    fn also_open(&self) -> String {
+        let outer: Vec<String> = self
+            .open
+            .iter()
+            .rev()
+            .skip(1)
+            .map(|(word, span)| format!("`{word}` at line {}", span.line))
+            .collect();
+        if outer.is_empty() {
+            String::new()
+        } else {
+            format!(" (also open: {})", outer.join(", "))
+        }
+    }
+
+    /// The input ended inside a block: report it where the block opened.
+    fn never_closed(&self, closer: &str) -> ParseError {
+        let (word, span) = self.open.last().copied().unwrap_or(("block", self.span()));
+        ParseError {
+            msg: format!("this `{word}` is never closed: {closer} before the end of the file{}", self.also_open()),
+            span,
+        }
+    }
+
+    /// At an `end`: refuse `end for` where the innermost block is not a `for`.
+    fn check_end_word(&mut self, tails: &[&str]) -> PResult<()> {
+        if !self.at_kw("end") {
+            return Ok(());
+        }
+        let save = self.i;
+        let span = self.span();
+        self.bump();
+        let checked = self.check_end_word_at(tails, span);
+        self.i = save;
+        checked
+    }
+
+    /// The same, after `end` (at `span`) has been read. Only a word that ends
+    /// the statement counts: `[function() ... end for x in xs]` is not one.
+    fn check_end_word_at(&self, tails: &[&str], span: Span) -> PResult<()> {
+        let word = match self.peek() {
+            Tok::Keyword(k) => *k,
+            Tok::Ident(w) => w.as_str(),
+            _ => return Ok(()),
+        };
+        let ends = matches!(self.peek_at(1), Tok::Newline | Tok::Eof | Tok::Op(";"));
+        if !ends || tails.contains(&word) || !BLOCK_TAILS.contains(&word) {
+            return Ok(());
+        }
+        let Some(&(opened, at)) = self.open.last() else {
+            return Ok(());
+        };
+        let closer = match tails.first() {
+            Some(t) => format!("`end {t}`"),
+            None if matches!(opened, "do" | "repeat") => "its `loop` or `until` line".to_string(),
+            None => "`end`".to_string(),
+        };
+        Err(ParseError {
+            msg: format!(
+                "`end {word}` cannot close the `{opened}` opened at line {}: expected {closer} first{}",
+                at.line,
+                self.also_open()
+            ),
+            span,
+        })
     }
 
     /// A name that may carry a suffix: a parameter or a loop variable.
@@ -4025,6 +4175,41 @@ impl Parser {
     // `.T`/`.H` (field-style, unambiguous — `.` never means "raise to a
     // power") and `'`/`.'` (postfix, also unambiguous) already cover the same
     // conjugate/plain distinction without that trap; use those instead.
+    /// `3 m^2` reads as `(3 m)^2` but is meant as 3 square metres about as
+    /// often, so a unit literal directly before a power is refused. The test
+    /// is on where the literal ended: `(3 m)^2` builds the same expression
+    /// and is fine.
+    fn refuse_unit_literal_power(&self, op: &str) -> PResult<()> {
+        let Some((end, v, u)) = &self.unit_literal else {
+            return Ok(());
+        };
+        if *end != self.i {
+            return Ok(());
+        }
+        let dimensioned = (qu_lexer::is_unit(u) && !PLAIN_NUMBER_UNITS.contains(&u.as_str()))
+            || qu_lexer::is_domain_unit(u);
+        // A temperature has no powers at all, so neither spelling below would
+        // work; the operator itself says why.
+        if !dimensioned || matches!(u.as_str(), "degC" | "degF") {
+            return Ok(());
+        }
+        let n = match (self.peek_at(1), self.peek_at(2)) {
+            (Tok::Int(n), _) => Some(*n as i64),
+            (Tok::Op("-"), Tok::Int(n)) => Some(-(*n as i64)),
+            _ => None,
+        };
+        let shown = n.map_or("n".to_string(), |n| n.to_string());
+        // The number `(v u)^n` holds, to 12 figures so `0.1^2` reads `0.01`.
+        let whole = n.map_or_else(
+            || format!("{v}^n"),
+            |n| format!("{:.11e}", v.powf(n as f64)).parse::<f64>().map_or_else(|_| "...".into(), |x| x.to_string()),
+        );
+        self.err(format!(
+            "`{v} {u}{op}{shown}` is unclear: write ({v} {u}){op}{shown} for {whole} {u}^{shown}, \
+             or {v} * (1 {u}){op}{shown} for {v} {u}^{shown}"
+        ))
+    }
+
     fn power(&mut self) -> PResult<Expr> {
         let base = self.postfix()?;
         if self.at_op("^") || self.at_op("**") || self.at_op(".^") {
@@ -4035,6 +4220,7 @@ impl Parser {
             } else {
                 "^"
             };
+            self.refuse_unit_literal_power(op)?;
             self.bump();
             let exp = self.unary()?; // right-assoc
             return Ok(bin(op, base, exp));
@@ -4331,6 +4517,7 @@ impl Parser {
             Tok::Int(n) => {
                 self.bump();
                 if let Some(u) = self.unit_suffix() {
+                    self.unit_literal = Some((self.i, n as f64, u.clone()));
                     Ok(Expr::Unit(n as f64, u))
                 } else {
                     Ok(Expr::Int(n))
@@ -4339,6 +4526,7 @@ impl Parser {
             Tok::Float(f) => {
                 self.bump();
                 if let Some(u) = self.unit_suffix() {
+                    self.unit_literal = Some((self.i, f, u.clone()));
                     Ok(Expr::Unit(f, u))
                 } else {
                     Ok(Expr::Float(f))
@@ -4358,6 +4546,7 @@ impl Parser {
             }
             Tok::UnitLit(v, u) => {
                 self.bump();
+                self.unit_literal = Some((self.i, v, u.clone()));
                 Ok(Expr::Unit(v, u))
             }
             Tok::Keyword("true") => {
@@ -4408,6 +4597,7 @@ impl Parser {
             // name left out. Distinguished from a named definition by the
             // `(` where the name would be, so nothing else had to move.
             Tok::Keyword("function") if matches!(self.peek_at(1), Tok::Op("(")) => {
+                self.open_block("function");
                 self.bump();
                 let params = self.param_list()?;
                 let body = self.block(&["end"])?;

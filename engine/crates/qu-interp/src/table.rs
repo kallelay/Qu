@@ -400,6 +400,25 @@ impl Table {
         Ok(Table { columns, index_col: self.index_col.clone() })
     }
 
+    /// Write one column: an existing name keeps its place, a new one goes
+    /// last. The caller has checked the length.
+    pub fn set_column(&mut self, name: &str, values: Column) {
+        debug_assert!(self.columns.is_empty() || values.len() == self.nrows());
+        match self.columns.iter_mut().find(|(n, _)| n == name) {
+            Some(slot) => slot.1 = values,
+            None => self.columns.push((name.to_string(), values)),
+        }
+    }
+
+    /// Move an existing column to position `pos`, or to the end if `pos` is
+    /// past it.
+    pub fn move_column(&mut self, name: &str, pos: usize) {
+        if let Some(i) = self.columns.iter().position(|(n, _)| n == name) {
+            let column = self.columns.remove(i);
+            self.columns.insert(pos.min(self.columns.len()), column);
+        }
+    }
+
     /// `insert_row(t, i, record)` — a new `Table` with a new row inserted at
     /// position `i` (`0..=nrows()`; `i == nrows()` appends). `values` must
     /// supply exactly one cell per existing column (matched by name, order

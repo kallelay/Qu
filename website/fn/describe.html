@@ -71,12 +71,12 @@
 <pre class="fnsig">result = <code>describe(df)</code></pre>
 <p class="fnnote">Input: df &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>df</code> is a <code>Table</code>. Pandas-style <code>describe()</code>: returns a <code>Table</code> with one row per summary statistic (<code>count</code>, <code>mean</code>, <code>std</code>, <code>min</code>, <code>25%</code>, <code>50%</code>, <code>75%</code>, <code>max</code>) and one column per NUMERIC column of <code>df</code> (text columns are skipped).</p>
+<p><code>df</code> is a <code>Table</code>. Pandas-style <code>describe()</code>: returns a <code>Table</code> with one row per summary statistic (<code>count</code>, <code>mean</code>, <code>std</code>, <code>min</code>, <code>25%</code>, <code>50%</code>, <code>75%</code>, <code>max</code>) and one column per NUMERIC column of <code>df</code> (text columns are skipped). <code>NaN</code> is left out and <code>count</code> is the number of values left; a column with nothing but <code>NaN</code> gives count 0 and <code>NaN</code> elsewhere (<em>Changed in v0.4.51</em>: <code>NaN</code> used to be counted and to make the other numbers wrong).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = describe(df)</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = describe(df)</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table or number</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
 </td><td>Returns a <code>Table</code>, 8 rows by however many numeric columns <code>df</code> has.</td></tr>
 </table></div>
@@ -146,7 +146,7 @@ x,sensor
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

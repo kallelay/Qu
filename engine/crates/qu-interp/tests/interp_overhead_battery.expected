@@ -28,7 +28,7 @@ loop var: 9,109,209
 interp: k1:2:a1b2,k2:4:a2b3,k3:6:a3b4
 braces: {literal} 2 	| tab
 same text: n=11 n=22 n=11
-bad interp: 2 parse error at 1:4: unexpected Eof in expression
+bad interp: 2 parse error in the string's `{1 +}`: unexpected Eof in expression (write `{{` and `}}` for literal braces)
 plain: no braces here and\more
 rec: 1 two 2
 rec frame: 100 1

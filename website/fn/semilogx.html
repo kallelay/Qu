@@ -71,14 +71,14 @@
 <pre class="fnsig"><code>semilogx(x, y)</code></pre>
 <p class="fnnote">Input: x, y &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the x-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing.</p>
+<p>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the x-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. Without <code>x</code>, the samples are numbered from 1.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>semilogx(x, y)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -147,7 +147,7 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
