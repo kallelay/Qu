@@ -115,7 +115,7 @@ hello file</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnos
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example hasout"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
+<div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">30</span>)
 tx = ends[<span class="n">0</span>]
 rx = ends[<span class="n">1</span>]
 <span class="f">print</span>(<span class="f">available</span>(rx))            <span class="c"># 0</span>
@@ -124,10 +124,7 @@ rx = ends[<span class="n">1</span>]
 <span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># [1, 2, 3, 4, 5]</span>
 <span class="f">print</span>(<span class="f">read_bytes</span>(rx, <span class="n">5</span>))        <span class="c"># none, after 30 ms</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>0
-5
-[1, 2, 3, 4, 5]
-none</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
+</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="f">write</span>(<span class="s">"a"</span>, <span class="n">1</span>, <span class="s">"b"</span>)
 <span class="f">print</span>(<span class="s">""</span>)
 f = <span class="f">fopen</span>(<span class="s">"scratch_write_demo.txt"</span>, <span class="s">"w"</span>)
