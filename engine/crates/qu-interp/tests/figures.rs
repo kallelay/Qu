@@ -758,3 +758,152 @@ fn the_type_scale_keeps_its_hierarchy_and_its_floor() {
         "publication runs {gap:.2}x screen; they converged to 1.31x deliberately"
     );
 }
+
+/// `(label, x)` of every tick label on the bottom axis.
+fn bottom_ticks(svg: &str) -> Vec<(String, f64)> {
+    let mut v: Vec<(String, f64, f64)> = svg
+        .split("<text ")
+        .skip(1)
+        .filter_map(|c| {
+            let at = |k: &str| -> Option<f64> {
+                let c = &c[c.find(k)? + k.len()..];
+                c[..c.find('"')?].parse().ok()
+            };
+            let text = &c[c.find('>')? + 1..];
+            Some((text[..text.find('<')?].to_string(), at("x=\"")?, at(" y=\"")?))
+        })
+        .collect();
+    let low = v.iter().map(|t| t.2).fold(f64::MIN, f64::max);
+    v.retain(|t| (t.2 - low).abs() < 0.01);
+    v.into_iter().map(|(s, x, _)| (s, x)).collect()
+}
+
+/// XUR paper report, 2026-12-23: adding labels moved the ticks, because the
+/// labelled branch read data values as exponents.
+#[test]
+fn log_x_ticks_are_data_values_with_and_without_labels() {
+    let base = "plot([0.001, 0.1, 10], [1, 2, 3], \"o\")\nxscale(\"log\")\nxlim(0.001, 10)\nxticks([0.001, 0.1, 10])\n";
+    let plain = bottom_ticks(&render(base));
+    let named = bottom_ticks(&render(&format!("{base}xticklabels(\"a\", \"b\", \"c\")\n")));
+    assert_eq!(named.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+    assert_eq!(plain.len(), 3, "{plain:?}");
+    for (p, n) in plain.iter().zip(&named) {
+        assert!((p.1 - n.1).abs() < 0.01, "labels moved the ticks: {plain:?} vs {named:?}");
+    }
+    assert!((named[1].1 * 2.0 - named[0].1 - named[2].1).abs() < 0.1, "0.1 is halfway from 0.001 to 10: {named:?}");
+}
+
+#[test]
+fn xticks_alone_are_used_and_stay_inside_the_axis() {
+    let at = |ticks: &str| bottom_ticks(&render(&format!("plot([0, 5, 10], [1, 2, 3])\nxticks({ticks})\n")));
+    let names = |ticks: &str| at(ticks).into_iter().map(|t| t.0).collect::<Vec<_>>();
+    assert_eq!(names("[1, 7]"), ["1", "7"]);
+    assert_eq!(names("[1, 7, 500]"), ["1", "7"]);
+}
+
+/// The labels said 2, 2, 4: decimals came from the gap between the ticks.
+#[test]
+fn named_ticks_are_labelled_with_their_own_value() {
+    let x = |hi: &str, ticks: &str| {
+        let ops = render(&format!("plot([0, {hi}], [0, 1])\nxticks({ticks})\n"));
+        bottom_ticks(&ops).into_iter().map(|t| t.0).collect::<Vec<_>>()
+    };
+    assert_eq!(x("10", "[1.5, 2.5, 3.5]"), ["1.5", "2.5", "3.5"]);
+    assert_eq!(x("4", "[0, 1.25, 2.5, 3.75]"), ["0", "1.25", "2.50", "3.75"]);
+    assert_eq!(x("10", "[2.5]"), ["2.5"]);
+    assert_eq!(x("4", "[pi / 2, pi]"), ["1.571", "3.142"]);
+    assert_eq!(x("4", "[1, 2, 3]"), ["1", "2", "3"]);
+    // A tick off the axis is not drawn and does not change the others.
+    let svg = render("plot([1, 2, 3], [1.2, 1.5, 1.7])\nyticks([1.25, 1.5, 100000000])\n");
+    for label in [">1.25<", ">1.50<"] {
+        assert!(svg.contains(label), "{label} missing");
+    }
+    let svg = render("plot([1, 1000000], [0, 1])\nxticks([125000, 250000, 875000])\n");
+    for label in [">1.25<", ">2.50<", ">8.75<"] {
+        assert!(svg.contains(label), "{label} missing");
+    }
+    let log = render("plot([0.001, 0.1, 10], [1, 2, 3])\nxscale(\"log\")\nxticks([0.001, 0.1, 2.5])\n");
+    for label in [">0.001<", ">0.1<", ">2.5<"] {
+        assert!(log.contains(label), "{label} missing");
+    }
+}
+
+#[test]
+fn a_missing_sample_leaves_a_gap_in_a_band_not_an_empty_plot() {
+    let bands = |src: &str| render(src).matches("<polygon").count();
+    assert_eq!(bands("fill_between([1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 7], [2, 3, 4, 5, 6, 7, 8])"), 1);
+    assert_eq!(bands("fill_between([1, 2, 3, 4, 5, 6, 7], [1, 2, 3, nan, 5, 6, 7], [2, 3, 4, 5, 6, 7, 8])"), 2);
+    assert_eq!(bands("area([1, 2, 3, 4, 5, 6, 7], [1, 2, 3, inf, 5, 6, 7])"), 2);
+}
+
+#[test]
+fn a_zoom_inset_repeats_every_marker() {
+    let red = |marker: &str, zoom: &str| {
+        render(&format!("plot([1, 2, 3, 4], [1, 2, 4, 5], marker=\"{marker}\", color=\"#d62728\")\n{zoom}"))
+            .matches("#d62728")
+            .count()
+    };
+    for marker in ["_", "|", "d", "^", "o-", ".-", "s--", "o", "line"] {
+        let (plain, zoomed) = (red(marker, ""), red(marker, "zoom_inset(1, 4, 0, 6)"));
+        assert!(zoomed > plain, "{marker}: {plain} marks, {zoomed} with an inset");
+    }
+}
+
+#[test]
+fn line_style_before_the_marker_is_matlab_order() {
+    let y = "[1, 2, 3], [1, 3, 2]";
+    for (matlab, qu) in [("-o", "o-"), ("--s", "s--"), (":x", "x:"), ("-.d", "d-.")] {
+        let same = render(&format!("plot({y}, \"{matlab}\")")) == render(&format!("plot({y}, \"{qu}\")"));
+        assert!(same, "{matlab} is {qu}");
+    }
+    assert!(render(&format!("plot({y}, marker=\"bar\")")).matches("<rect").count() >= 3);
+}
+
+#[test]
+fn a_missing_or_infinite_point_is_not_drawn() {
+    for bad in ["nan", "inf"] {
+        for marker in ["o", "x", "s", ".", "o-", "line"] {
+            let ops = |y: &str| render(&format!("plot([1, 2, 3, 4, 5], [1, 2, {y}, 4, 5], \"{marker}\")\n"));
+            let svg = ops(bad);
+            assert!(!svg.contains("NaN") && !svg.contains("inf\"") && !svg.contains("inf,"), "{bad} {marker}");
+        }
+    }
+    let rings = |src: &str| render(src).matches("<circle").count();
+    assert_eq!(rings("plot([1, 2, nan, 4], [1, 2, nan, 4], \"o\")"), 3);
+}
+
+#[test]
+fn dot_is_a_small_filled_mark_and_unknown_markers_are_refused() {
+    let svg = render("plot([1, 2, 3, 4], [1, 3, 2, 4], \".\")");
+    assert_eq!(svg.matches("<circle").count(), 4);
+    assert!(!svg.split("<circle").skip(1).any(|c| c[..c.find('>').unwrap()].contains("fill=\"none\"")));
+    for call in ["plot", "scatter", "semilogx", "loglog"] {
+        let src = format!("{call}([1, 2], [1, 2], \"banana\")");
+        let err = Interp::new().run(&src);
+        let msg = match err {
+            Ok(_) => panic!("{call} accepted a marker that does not exist"),
+            Err(e) => format!("{e:?}"),
+        };
+        assert!(msg.contains("banana") && msg.contains("unknown marker"), "{msg}");
+    }
+}
+
+#[test]
+fn level_and_upright_stroke_markers_draw_a_mark_per_point() {
+    // `lw = 0` leaves only the marks; an unknown marker there drew nothing.
+    let marks = |marker: &str| {
+        let src = |m: &str| format!("plot([1, 2, 3, 4], [1, 3, 2, 4], marker=\"{m}\", lw=0, color=\"#d62728\")");
+        render(&src(marker)).matches("#d62728").count() as i64 - render(&src("none")).matches("#d62728").count() as i64
+    };
+    for marker in ["_", "|"] {
+        assert!(marks(marker) >= 3, "{marker}: {}", marks(marker));
+    }
+}
+
+#[test]
+fn log_plots_take_the_marker_options_of_plot() {
+    for call in ["semilogx", "semilogy", "loglog"] {
+        let svg = render(&format!("{call}([1, 10, 100], [1, 2, 3], \"o\", ms=9, fill=true)"));
+        assert_eq!(svg.matches("r=\"9\" fill=\"#").count(), 3, "{call}");
+    }
+}

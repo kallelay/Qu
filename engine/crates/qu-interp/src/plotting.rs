@@ -1363,6 +1363,9 @@ pub fn marker_polygon(glyph: &str, r: f64) -> Option<Vec<(f64, f64)>> {
 pub fn marker_overlay(glyph: &str, r: f64) -> Option<Vec<((f64, f64), (f64, f64))>> {
     let d = r * 0.886; // the square's half-side, from `marker_polygon`
     Some(match glyph {
+        // A single stroke: the level mark and its upright twin.
+        "_" => vec![((-r, 0.0), (r, 0.0))],
+        "|" => vec![((0.0, -r), (0.0, r))],
         "boxplus" | "\u{229E}" => {
             vec![((-d, 0.0), (d, 0.0)), ((0.0, -d), (0.0, d))]
         }
@@ -1764,6 +1767,47 @@ pub fn split_marker(spec: &str) -> (&str, Option<Option<Dash>>) {
         }
     }
     (spec, None)
+}
+
+/// Radius of the "." marker before tick scaling: about half of "o"'s 3.2.
+const DOT_R: f64 = 1.7;
+
+fn is_dot(glyph: &str) -> bool {
+    matches!(glyph, "." | "point")
+}
+
+/// Can a `zoom_inset` repeat this series? The bar family and `step` have no
+/// zoomed form.
+fn zooms(marker: &str) -> bool {
+    let (glyph, _) = split_marker(marker);
+    matches!(glyph, "line" | "o" | "circle" | "." | "point" | "x" | "+" | "stem")
+        || marker_polygon(glyph, 1.0).is_some()
+        || marker_overlay(glyph, 1.0).is_some()
+}
+
+/// `"-o"` and `"--s"` are MATLAB's order for what Qu writes `"o-"`, `"s--"`.
+pub fn marker_first(spec: &str) -> Option<String> {
+    ["--", "-.", ":", "-"].iter().find_map(|line| {
+        let glyph = spec.strip_prefix(line).filter(|g| !g.is_empty())?;
+        let swapped = format!("{glyph}{line}");
+        is_known_marker(&swapped).then_some(swapped)
+    })
+}
+
+/// The marker names an error message lists; `is_known_marker` accepts these
+/// and their aliases, with or without a line style after them.
+pub const MARKER_NAMES: &str = "\".\", \"o\", \"x\", \"+\", \"s\", \"d\", \"^\", \"v\", \"<\", \">\", \"*\", \"p\", \"h\", \"8\", \"P\", \"X\", \"_\", \"|\"";
+
+/// Does the renderer have a mark for this spec? One it does not know falls
+/// through to a plain line, which shows a figure nobody asked for.
+pub fn is_known_marker(spec: &str) -> bool {
+    let (glyph, _) = split_marker(spec);
+    matches!(
+        glyph,
+        "" | "none" | "line" | "stem" | "step" | "stair" | "bar" | "stackbar" | "groupbar" | "." | "point" | "o" | "circle"
+            | "\u{25CF}" | "\u{2B24}" | "\u{25CB}" | "x" | "+" | "\u{00D7}" | "\u{2715}"
+    ) || marker_polygon(glyph, 1.0).is_some()
+        || marker_overlay(glyph, 1.0).is_some()
 }
 
 /// The line sample a legend row draws, and the gap between it and the
@@ -4687,6 +4731,55 @@ pub fn axis_tick_formatter_unscaled(values: &[f64], is_log: bool) -> Box<dyn Fn(
     if is_log {
         return Box::new(format_tick_scientific);
     }
+    tick_formatter(values, false)
+}
+
+/// Fewest decimals at which every value still reads as itself.
+///
+/// Automatic ticks are round numbers, so the gap between them is enough to
+/// pick the decimals. Positions a script names are not: `[1.5, 2.5, 3.5]`
+/// is one apart, asks for no decimals by the gap, and was labelled 2, 2, 4.
+/// A value with no short decimal form (`pi / 2`) is shown to about four
+/// significant digits.
+fn decimals_to_show(values: &[f64]) -> usize {
+    let reads_as_itself = |d: i32, tolerance: f64| {
+        let p = 10f64.powi(d);
+        values
+            .iter()
+            .filter(|v| v.is_finite())
+            .all(|&v| ((v * p).round() / p - v).abs() <= tolerance * v.abs())
+    };
+    (0..=6)
+        .find(|&d| reads_as_itself(d, 1e-9))
+        .or_else(|| (0..=6).find(|&d| reads_as_itself(d, 5e-4)))
+        .unwrap_or(6) as usize
+}
+
+/// Labels for tick positions the script named (`xticks`, `yticks`, a
+/// colorbar's `ticks=`): each label says the number that was given.
+fn given_tick_formatter(values: &[f64], is_log: bool) -> (Box<dyn Fn(f64) -> String>, Option<i32>) {
+    if axis_multiplier(values, is_log).is_some() {
+        return scaled_tick_formatter(values, is_log, true);
+    }
+    let fmt = tick_formatter(values, true);
+    if !is_log {
+        return (fmt, None);
+    }
+    // Decades share no useful decimal count: 0.001, 0.1, 10 and not
+    // 0.001, 0.100, 10.000.
+    let trimmed = move |v: f64| {
+        let s = fmt(v);
+        if s.contains('.') && !s.contains('$') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s
+        }
+    };
+    (Box::new(trimmed), None)
+}
+
+/// `given`: the positions were named by the script, see `decimals_to_show`.
+fn tick_formatter(values: &[f64], given: bool) -> Box<dyn Fn(f64) -> String> {
     let finite: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
     let max_abs = finite.iter().fold(0.0f64, |m, v| m.max(v.abs()));
 
@@ -4735,14 +4828,26 @@ pub fn axis_tick_formatter_unscaled(values: &[f64], is_log: bool) -> Box<dyn Fn(
     let decimals_needed = from_step.max(from_smallest);
 
     // Scientific when the magnitudes are extreme, or when staying decimal
-    // would need more digits than anyone reads off an axis.
+    // would need more digits than anyone reads off an axis. A named value
+    // like 1.23456 is the exception: its digits are what was asked for.
+    let digits_limit = if given { from_smallest } else { decimals_needed };
     let scientific =
-        max_abs >= 1e5 || (max_abs > 0.0 && max_abs < 1e-3) || decimals_needed > 4;
+        max_abs >= 1e5 || (max_abs > 0.0 && max_abs < 1e-3) || digits_limit > 4;
 
     if scientific {
+        if given {
+            let mantissas: Vec<f64> = finite
+                .iter()
+                .filter(|v| v.abs() >= 1e-300)
+                .map(|v| v / 10f64.powf(v.abs().log10().floor()))
+                .collect();
+            let digits = decimals_to_show(&mantissas).max(1);
+            return Box::new(move |v: f64| format_tick_scientific_digits(v, digits));
+        }
         return Box::new(format_tick_scientific);
     }
-    let decimals = decimals_needed.min(6);
+    let shown = if given { decimals_to_show(&finite) } else { 0 };
+    let decimals = decimals_needed.max(shown).min(6);
     Box::new(move |v: f64| {
         if v.abs() < 1e-12 {
             return "0".to_string();
@@ -4821,6 +4926,14 @@ pub fn axis_tick_formatter_scaled(
     values: &[f64],
     is_log: bool,
 ) -> (Box<dyn Fn(f64) -> String>, Option<i32>) {
+    scaled_tick_formatter(values, is_log, false)
+}
+
+fn scaled_tick_formatter(
+    values: &[f64],
+    is_log: bool,
+    given: bool,
+) -> (Box<dyn Fn(f64) -> String>, Option<i32>) {
     let Some(exp) = axis_multiplier(values, is_log) else {
         return (axis_tick_formatter(values), None);
     };
@@ -4861,6 +4974,7 @@ pub fn axis_tick_formatter_scaled(
     } else {
         0
     };
+    let decimals = if given { decimals.max(decimals_to_show(&sorted)) } else { decimals };
     (
         Box::new(move |v: f64| {
             let m = v / scale;
@@ -4883,6 +4997,12 @@ pub fn axis_tick_formatter_scaled(
 /// a `<tspan>`, TikZ hands it to LaTeX -- so this changes the notation, not
 /// the typesetting machinery.
 pub fn format_tick_scientific(v: f64) -> String {
+    format_tick_scientific_digits(v, 1)
+}
+
+/// The same with up to `digits` decimals in the mantissa.
+fn format_tick_scientific_digits(v: f64, digits: usize) -> String {
+    let unit = 10f64.powi(digits as i32);
     if !v.is_finite() {
         return "-".to_string();
     }
@@ -4893,13 +5013,13 @@ pub fn format_tick_scientific(v: f64) -> String {
     let mantissa = v / 10f64.powf(exp);
     // Rounding can push a mantissa to exactly 10 (9.99e5 at one decimal),
     // which should read as the next decade, not "10 times ten to the fifth".
-    let (mantissa, exp) = if (mantissa.abs() * 10.0).round() / 10.0 >= 10.0 {
+    let (mantissa, exp) = if (mantissa.abs() * unit).round() / unit >= 10.0 {
         (mantissa / 10.0, exp + 1.0)
     } else {
         (mantissa, exp)
     };
     let e = exp as i64;
-    let m = (mantissa * 10.0).round() / 10.0;
+    let m = (mantissa * unit).round() / unit;
     if (m - 1.0).abs() < 1e-9 {
         // A bare power of ten needs no "1 x" in front of it.
         format!("$10^{{{e}}}$")
@@ -5413,6 +5533,58 @@ pub struct PanelGeom {
     /// would report confidently wrong values inside the break.
     pub x_break: Option<(f64, f64)>,
     pub y_break: Option<(f64, f64)>,
+}
+
+/// A tick position the script gave, in data units, as the axis stores it:
+/// the exponent on a log axis.
+fn tick_at(v: f64, log: bool) -> f64 {
+    if log { v.log10() } else { v }
+}
+
+/// Is a tick the script asked for inside the axis range? One outside it (or
+/// at a value a log axis does not have) has nowhere to be drawn.
+fn on_axis(v: f64, lo: f64, hi: f64) -> bool {
+    let (lo, hi) = (lo.min(hi), lo.max(hi));
+    let slack = (hi - lo) * 1e-9;
+    v >= lo - slack && v <= hi + slack
+}
+
+/// Drop marks placed at NaN or infinity, and break lines there.
+///
+/// A missing sample has no position. SVG viewers ignore the bad attribute,
+/// but in a PDF content stream the bare token `NaN` is an unknown operator:
+/// the file is invalid. Done once here so every backend agrees.
+fn drop_non_finite(ops: Vec<DrawOp>) -> Vec<DrawOp> {
+    let ok = |v: &[f64]| v.iter().all(|a| a.is_finite());
+    let mut out = Vec::with_capacity(ops.len());
+    for op in ops {
+        let keep = match &op {
+            DrawOp::Line { x1, y1, x2, y2, .. } | DrawOp::DottedLine { x1, y1, x2, y2, .. } => ok(&[*x1, *y1, *x2, *y2]),
+            DrawOp::Rect { x, y, w, h, .. }
+            | DrawOp::TitledRect { x, y, w, h, .. }
+            | DrawOp::Image { x, y, w, h, .. } => ok(&[*x, *y, *w, *h]),
+            DrawOp::Circle { cx, cy, r, .. }
+            | DrawOp::TitledCircle { cx, cy, r, .. }
+            | DrawOp::Cross { cx, cy, r, .. } => ok(&[*cx, *cy, *r]),
+            DrawOp::Text { x, y, .. } => ok(&[*x, *y]),
+            DrawOp::Polygon { points, .. } => points.iter().all(|&(x, y)| ok(&[x, y])),
+            DrawOp::Polyline { points, color, width, dash } => {
+                let whole = points.iter().all(|&(x, y)| ok(&[x, y]));
+                if !whole {
+                    for run in points.split(|&(x, y)| !ok(&[x, y])).filter(|r| r.len() >= 2) {
+                        out.push(DrawOp::Polyline { points: run.to_vec(), color: color.clone(), width: *width, dash: dash.clone() });
+                    }
+                }
+                whole
+            }
+            // Clip pairs stay whatever they hold: dropping one unbalances them.
+            DrawOp::ClipStart { .. } | DrawOp::ClipEnd => true,
+        };
+        if keep {
+            out.push(op);
+        }
+    }
+    out
 }
 
 pub fn build_draw_ops(fig: &Figure, width: f64, height: f64) -> Vec<DrawOp> {
@@ -6167,7 +6339,7 @@ pub fn build_draw_ops_with_geometry(
         // caller who named five positions meant those five; dropping one
         // for spacing would silently change what the axis says.
         let y_major_ticks = match &panel.ytick_positions {
-            Some(at) => at.iter().map(|v| if log_y { v.log10() } else { *v }).collect(),
+            Some(at) => at.iter().map(|&v| tick_at(v, log_y)).collect(),
             None => thin_ticks(
                 if log_y {
                     let t = log_ticks(ymin, ymax, GRID_TICK_TARGET);
@@ -6183,13 +6355,19 @@ pub fn build_draw_ops_with_geometry(
         // at once -- see `axis_tick_formatter`. Formatting each tick alone
         // is what let an axis print `0.002` twice and mix `0.001` with
         // `5x10^-4` on the same scale.
-        let (fmt_y, y_multiplier) = axis_tick_formatter_scaled(
-            &y_major_ticks
-                .iter()
-                .map(|&r| if log_y { 10f64.powf(r) } else { r })
-                .collect::<Vec<f64>>(),
-            log_y,
-        );
+        let y_given = panel.ytick_positions.is_some();
+        let y_values: Vec<f64> = y_major_ticks
+            .iter()
+            // A named tick outside the range is not drawn, so it has no
+            // say in how the drawn ones are written.
+            .filter(|&&r| !y_given || on_axis(r, ymin, ymax))
+            .map(|&r| if log_y { 10f64.powf(r) } else { r })
+            .collect();
+        let (fmt_y, y_multiplier) = if y_given {
+            given_tick_formatter(&y_values, log_y)
+        } else {
+            axis_tick_formatter_scaled(&y_values, log_y)
+        };
         // How far the y tick numbers actually reach to the left. The y
         // axis label used to be pinned to the figure's left edge instead,
         // so the gap between it and the numbers was whatever the fixed
@@ -6224,6 +6402,7 @@ pub fn build_draw_ops_with_geometry(
         let mut widest_y_tick = 0.0f64;
         for (idx, &raw) in y_major_ticks.iter().enumerate() {
             if let Some((blo, bhi)) = ybrk { if raw > blo && raw < bhi { continue; } }
+            if panel.ytick_positions.is_some() && !on_axis(raw, ymin, ymax) { continue; }
             let y = bottom - axis_frac(raw, ymin, ymax, ybrk) * (bottom - top);
             if show_grid {
                 ops.push(DrawOp::Line { x1: left, y1: y, x2: right, y2: y, color: grid_color.into(), width: grid_w });
@@ -6265,14 +6444,26 @@ pub fn build_draw_ops_with_geometry(
         // loop, positioned past the (already margin-reserved) right edge.
         if has_right_axis || panel.ytick2_positions.is_some() {
             let right_ticks: Vec<f64> = match &panel.ytick2_positions {
-                Some(at) => at.clone(),
+                Some(at) => at.iter().map(|&v| tick_at(v, log_y2)).collect(),
                 None => thin_ticks(
                     nice_ticks(ymin2, ymax2, GRID_TICK_TARGET),
                     bottom - top,
                     tick_size * MIN_TICK_GAP_Y,
                 ),
             };
+            // No shared exponent on this side, so each label is written in full.
+            let fmt_right: Box<dyn Fn(f64) -> String> = if panel.ytick2_positions.is_some() {
+                let drawn: Vec<f64> = right_ticks
+                    .iter()
+                    .filter(|&&r| on_axis(r, ymin2, ymax2))
+                    .map(|&r| if log_y2 { 10f64.powf(r) } else { r })
+                    .collect();
+                tick_formatter(&drawn, true)
+            } else {
+                Box::new(format_tick)
+            };
             for (idx, raw) in right_ticks.into_iter().enumerate() {
+                if panel.ytick2_positions.is_some() && !on_axis(raw, ymin2, ymax2) { continue; }
                 let t = (ymax2 - raw) / (ymax2 - ymin2).max(1e-300);
                 let y = top + (bottom - top) * t;
                 let value = if log_y2 { 10f64.powf(raw) } else { raw };
@@ -6280,7 +6471,7 @@ pub fn build_draw_ops_with_geometry(
                     .ytick2_labels
                     .as_ref()
                     .and_then(|l| l.get(idx).cloned())
-                    .unwrap_or_else(|| format_tick(value));
+                    .unwrap_or_else(|| fmt_right(value));
                 ops.push(DrawOp::Text { italic: false, x: right + 6.0, y: y + tick_size * BASELINE_CENTER, text: label, size: tick_size, anchor: Anchor::Start, rotate: 0.0, color: right_tick_color.clone() });
             }
         }
@@ -6288,7 +6479,7 @@ pub fn build_draw_ops_with_geometry(
         // entirely when set; otherwise the same nice-number treatment as y.
         if let Some(labels) = &panel.xtick_labels {
             let positions: Vec<f64> = match &panel.xtick_positions {
-                Some(pos) => pos.iter().copied().take(labels.len()).collect(),
+                Some(pos) => pos.iter().take(labels.len()).map(|&v| tick_at(v, log_x)).collect(),
                 // A bar chart's labels name its BARS, so they belong at the
                 // bar centres. Spreading them evenly across the range was
                 // indistinguishable from correct only while the range
@@ -6304,6 +6495,7 @@ pub fn build_draw_ops_with_geometry(
                 None => vec![(xmin + xmax) / 2.0],
             };
             for (label, &rawx) in labels.iter().zip(positions.iter()) {
+                if panel.xtick_positions.is_some() && !on_axis(rawx, xmin, xmax) { continue; }
                 let x = left + (rawx - xmin) / (xmax - xmin).max(1e-300) * (right - left);
                 if show_grid {
                     ops.push(DrawOp::Line { x1: x, y1: top, x2: x, y2: bottom, color: grid_color.into(), width: grid_w });
@@ -6325,23 +6517,27 @@ pub fn build_draw_ops_with_geometry(
             // skipped range are dropped rather than drawn on top of the
             // "//" jag — see the matching `y_break`/`ybrk` treatment above.
             let xbrk = if log_x { None } else { panel.x_break };
-            let x_major_ticks = thin_ticks(
-                if log_x {
-                    let t = log_ticks(xmin, xmax, GRID_TICK_TARGET);
-                    if t.is_empty() { nice_ticks(xmin, xmax, GRID_TICK_TARGET) } else { t }
-                } else {
-                    nice_ticks(xmin, xmax, GRID_TICK_TARGET)
-                },
-                right - left,
-                tick_size * MIN_TICK_GAP_X,
-            );
-            let (fmt_x, x_multiplier) = axis_tick_formatter_scaled(
-                &x_major_ticks
-                    .iter()
-                    .map(|&r| if log_x { 10f64.powf(r) } else { r })
-                    .collect::<Vec<f64>>(),
-                log_x,
-            );
+            // Explicit `xticks(...)` are taken as given, like `yticks`.
+            let x_major_ticks: Vec<f64> = match &panel.xtick_positions {
+                Some(at) => at.iter().map(|&v| tick_at(v, log_x)).filter(|&v| on_axis(v, xmin, xmax)).collect(),
+                None => thin_ticks(
+                    if log_x {
+                        let t = log_ticks(xmin, xmax, GRID_TICK_TARGET);
+                        if t.is_empty() { nice_ticks(xmin, xmax, GRID_TICK_TARGET) } else { t }
+                    } else {
+                        nice_ticks(xmin, xmax, GRID_TICK_TARGET)
+                    },
+                    right - left,
+                    tick_size * MIN_TICK_GAP_X,
+                ),
+            };
+            let x_values: Vec<f64> =
+                x_major_ticks.iter().map(|&r| if log_x { 10f64.powf(r) } else { r }).collect();
+            let (fmt_x, x_multiplier) = if panel.xtick_positions.is_some() {
+                given_tick_formatter(&x_values, log_x)
+            } else {
+                axis_tick_formatter_scaled(&x_values, log_x)
+            };
             for &rawx in &x_major_ticks {
                 if let Some((blo, bhi)) = xbrk { if rawx > blo && rawx < bhi { continue; } }
                 let x = left + axis_frac(rawx, xmin, xmax, xbrk) * (right - left);
@@ -6585,12 +6781,19 @@ pub fn build_draw_ops_with_geometry(
                 }
                 Shape::FillBetween { x, y_lo, y_hi, color, alpha } => {
                     if x.len() >= 2 && x.len() == y_lo.len() && x.len() == y_hi.len() {
-                        let mut points: Vec<(f64, f64)> = x.iter().zip(y_hi).map(|(&xv, &yv)| to_px(xv, yv)).collect();
-                        points.extend(x.iter().zip(y_lo).rev().map(|(&xv, &yv)| to_px(xv, yv)));
-                        ops.push(DrawOp::Polygon { width: MARKER_EDGE_W,
-                            points, fill: Some(color.clone().unwrap_or_else(|| "#4c72b0".into())), stroke: None,
-                            opacity: alpha.unwrap_or(0.3),
-                        });
+                        // A missing sample leaves a gap in the band, as it
+                        // does in a line; the rest is still drawn.
+                        let rows: Vec<(f64, f64, f64)> =
+                            x.iter().zip(y_lo).zip(y_hi).map(|((&xv, &lo), &hi)| (xv, lo, hi)).collect();
+                        let missing = |r: &(f64, f64, f64)| !(r.0.is_finite() && r.1.is_finite() && r.2.is_finite());
+                        for run in rows.split(missing).filter(|r| r.len() >= 2) {
+                            let mut points: Vec<(f64, f64)> = run.iter().map(|r| to_px(r.0, r.2)).collect();
+                            points.extend(run.iter().rev().map(|r| to_px(r.0, r.1)));
+                            ops.push(DrawOp::Polygon { width: MARKER_EDGE_W,
+                                points, fill: Some(color.clone().unwrap_or_else(|| "#4c72b0".into())), stroke: None,
+                                opacity: alpha.unwrap_or(0.3),
+                            });
+                        }
                     }
                 }
                 Shape::Bubble { x, y, sizes, color } => {
@@ -7008,16 +7211,15 @@ pub fn build_draw_ops_with_geometry(
             // from whatever they turn out to be and spliced in UNDER them.
             let mark_start = ops.len();
             match glyph {
-                "o" | "circle" | "\u{25CF}" | "\u{2B24}" | "\u{25CB}" => {
+                "o" | "circle" | "\u{25CF}" | "\u{2B24}" | "\u{25CB}" | "." | "point" => {
                     // `o` is the one glyph that is not a polygon, so it
                     // has to repeat the size/fill/edge rules rather than
                     // read them off `marker_polygon` -- kept in the same
                     // shape as that arm so the two cannot drift.
-                    let r = series.marker_size.unwrap_or(3.2 * tick_scale);
-                    let fill = match series.marker_filled {
-                        Some(true) => Some(color.clone()),
-                        _ => None,
-                    };
+                    // "." is the same mark, small and solid.
+                    let dot = is_dot(glyph);
+                    let r = series.marker_size.unwrap_or(if dot { DOT_R } else { 3.2 } * tick_scale);
+                    let fill = series.marker_filled.unwrap_or(dot).then(|| color.clone());
                     let edge = series
                         .marker_edge
                         .as_ref()
@@ -7275,7 +7477,7 @@ pub fn build_draw_ops_with_geometry(
                         .series
                         .iter()
                         .enumerate()
-                        .filter(|(_, s)| matches!(s.marker.as_str(), "line" | "o" | "circle" | "x" | "+" | "s" | "square" | "stem"))
+                        .filter(|(_, s)| zooms(&s.marker))
                         .flat_map(|(i, s)| s.x.iter().zip(s.y.iter()).map(move |(&x, &y)| to_px_for(i, x, y)))
                         .collect();
                     const CANDIDATES: [LegendPosition; 8] = [
@@ -7337,9 +7539,11 @@ pub fn build_draw_ops_with_geometry(
             // established "zoomed" rendering, and this panel already
             // `continue`d above if it was one of those.
             for (i, series) in panel.series.iter().enumerate() {
-                if !matches!(series.marker.as_str(), "line" | "o" | "circle" | "x" | "+" | "s" | "square" | "stem") {
+                if !zooms(&series.marker) {
                     continue;
                 }
+                let (glyph, joined) = split_marker(&series.marker);
+                let line_dash = joined.clone().flatten();
                 let color = series_color(&series.color, i, palette);
                 let kept: Vec<(f64, f64)> = series
                     .x
@@ -7348,7 +7552,8 @@ pub fn build_draw_ops_with_geometry(
                     .filter(|&(&x, &y)| x >= ix0 && x <= ix1 && y >= iy0 && y <= iy1)
                     .map(|(&x, &y)| to_px_inset(x, y))
                     .collect();
-                if inset.clip && series.marker == "line" {
+                let dash = || line_dash.as_ref().map(|d| scaled_dash(d, 1.4));
+                if inset.clip && (glyph == "line" || joined.is_some()) {
                     // `zoom_inset(..., clip=true)`'s whole reason to exist:
                     // hard-clip the actual line geometry to the box border
                     // (Liang-Barsky, in data space) instead of filtering to
@@ -7359,12 +7564,21 @@ pub fn build_draw_ops_with_geometry(
                     let data_points: Vec<(f64, f64)> = series.x.iter().zip(series.y.iter()).map(|(&x, &y)| (x, y)).collect();
                     for strip in clip_polyline_to_rect(&data_points, ix0, ix1, iy0, iy1) {
                         let px_strip: Vec<(f64, f64)> = strip.into_iter().map(|(x, y)| to_px_inset(x, y)).collect();
-                        ops.push(DrawOp::Polyline { points: px_strip, color: color.clone(), width: 1.4, dash: None });
+                        ops.push(DrawOp::Polyline { points: px_strip, color: color.clone(), width: 1.4, dash: dash() });
                     }
-                    continue;
+                    if glyph == "line" {
+                        continue;
+                    }
+                } else if joined.is_some() && glyph != "line" {
+                    ops.push(DrawOp::Polyline { points: kept.clone(), color: color.clone(), width: 1.4, dash: dash() });
                 }
-                match series.marker.as_str() {
-                    "o" => {
+                match glyph {
+                    "." | "point" => {
+                        for &(px, py) in &kept {
+                            ops.push(DrawOp::Circle { cx: px, cy: py, r: 1.4, fill: Some(color.clone()), stroke: None });
+                        }
+                    }
+                    "o" | "circle" => {
                         for &(px, py) in &kept {
                             ops.push(DrawOp::Circle { cx: px, cy: py, r: 2.4, fill: None, stroke: Some(color.clone()) });
                         }
@@ -7394,7 +7608,26 @@ pub fn build_draw_ops_with_geometry(
                             ops.push(DrawOp::Circle { cx: px, cy: py, r: 2.0, fill: Some(color.clone()), stroke: None });
                         }
                     }
-                    _ => ops.push(DrawOp::Polyline { points: kept, color: color.clone(), width: 1.4, dash: None }),
+                    g if marker_polygon(g, 1.0).is_some() || marker_overlay(g, 1.0).is_some() => {
+                        const R: f64 = 3.0; // the panel's 4.2, in the same ratio as "o"
+                        let outline = marker_polygon(g, R).unwrap_or_default();
+                        let strokes = marker_overlay(g, R).unwrap_or_default();
+                        for &(px, py) in &kept {
+                            if outline.len() >= 3 {
+                                ops.push(DrawOp::Polygon {
+                                    width: MARKER_EDGE_W,
+                                    points: outline.iter().map(|&(dx, dy)| (px + dx, py + dy)).collect(),
+                                    fill: None,
+                                    stroke: Some(color.clone()),
+                                    opacity: 1.0,
+                                });
+                            }
+                            for &((ax, ay), (bx, by)) in &strokes {
+                                ops.push(DrawOp::Line { x1: px + ax, y1: py + ay, x2: px + bx, y2: py + by, color: color.clone(), width: MARKER_EDGE_W });
+                            }
+                        }
+                    }
+                    _ => ops.push(DrawOp::Polyline { points: kept, color: color.clone(), width: 1.4, dash: dash() }),
                 }
             }
             ops.push(DrawOp::Rect { x: inset_left, y: inset_top, w: inset_w, h: inset_h, fill: None, stroke: Some(box_color.into()), opacity: 1.0, radius: INSET_RADIUS });
@@ -7699,7 +7932,7 @@ pub fn build_draw_ops_with_geometry(
                 } else {
                     cb.ticks.clone()
                 };
-                let fmt = axis_tick_formatter(&ticks);
+                let fmt = tick_formatter(&ticks, !cb.ticks.is_empty());
                 let span = (vhi - vlo).abs().max(1e-300);
                 for &tv in &ticks {
                     if tv < vlo - 1e-9 || tv > vhi + 1e-9 {
@@ -7793,7 +8026,7 @@ pub fn build_draw_ops_with_geometry(
             ));
         }
     }
-    (ops, geometry)
+    (drop_non_finite(ops), geometry)
 }
 
 /// Renders the legend box. `LegendPosition::Best` scores each of the four
@@ -8250,11 +8483,11 @@ fn legend_ops(
             // the figure does not contain. Every other glyph already
             // honoured `fill=`; the plain circle, the most common marker
             // of all, was the exception.
-            "o" | "circle" => ops.push(DrawOp::Circle {
+            "o" | "circle" | "." | "point" => ops.push(DrawOp::Circle {
                 cx,
                 cy: y,
-                r: 3.5 * tick_scale,
-                fill: series.marker_filled.unwrap_or(false).then(|| color.clone()),
+                r: if is_dot(glyph) { DOT_R } else { 3.5 } * tick_scale,
+                fill: series.marker_filled.unwrap_or(is_dot(glyph)).then(|| color.clone()),
                 stroke: Some(color),
             }),
             "x" | "+" => ops.push(DrawOp::Cross { cx, cy: y, r: 4.0 * tick_scale, color }),

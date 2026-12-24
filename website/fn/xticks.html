@@ -71,13 +71,13 @@
 <pre class="fnsig"><code>xticks(positions)</code></pre>
 <p class="fnnote">Input: positions &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Sets explicit x tick positions from <code>positions</code> (Vec of numbers, data units), paired in order with <code>xticklabels(...)</code> when both are set. <code>xticks(())</code> (empty) removes ticks entirely.</p>
+<p>Sets explicit x tick positions from <code>positions</code> (Vec of numbers, data units), paired in order with <code>xticklabels(...)</code> when both are set. On a log axis they are data values too (<code>0.001</code>, not <code>-3</code>); positions outside the axis range are not drawn. <code>xticks(())</code> (empty) removes ticks entirely. *Before v0.4.50, <code>xticks</code> without <code>xticklabels</code> had no effect, and with labels on a log axis it read positions as exponents.* Returns nothing.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>xticks(positions)</code></td><td><div class="ioitem"><code>positions</code> <span class="iotype">Vec or number</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">no output</span></td><td><code>xticks(())</code> (empty) removes ticks entirely.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td><code>xticks(())</code> (empty) removes ticks entirely.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -293,7 +293,7 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.49 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

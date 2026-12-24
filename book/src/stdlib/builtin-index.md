@@ -469,7 +469,7 @@ program, and a misspelled call suggests the nearest match.
 | [`fminbnd`](../fn/fminbnd.html) | Minimises a function of one number on a closed interval | [Signal processing](signal-processing.md) |
 | [`fold`](../fn/fold.html) | Returns the final accumulated value (whatever type `f` produces) | [Collections & strings](collections-strings.md) |
 | [`fontfamily`](../fn/fontfamily.html) | Sets the figure-wide font (string `name`, inherited by every title/label/tick/legend) | [Plotting](plotting.md) |
-| [`fontsize`](../fn/fontsize.html) | A bare number `n` scales tick/label/title text together (in points); named arguments `tick=`, `label=`, `title=` (each a number, points) override each independently (and win over the.. | [Plotting](plotting.md) |
+| [`fontsize`](../fn/fontsize.html) | Sets tick, label and title text to one size `n`; named arguments `tick=`, `label=`, `title=` set each on its own (and win over `n`) | [Plotting](plotting.md) |
 | [`fopen`](../fn/fopen.html) | Opens a file for reading, writing, or appending | [File I/O](file-io.md) |
 | [`foreground_mask`](../fn/foreground_mask.html) | Thresholds `img` at `level`, then applies `imopen(radius)` to remove noise specks | [Images](images.md) |
 | [`format`](../fn/format.html) | Interpolation (`{x:.2f}`) reads better inline; `format` is for a pattern held in a variable | [Collections & strings](collections-strings.md) |

@@ -1099,7 +1099,7 @@ window.QU_SEARCH=[
 ["fn","fn/fminbnd.html","fminbnd","Minimises a function of one number on a closed interval."],
 ["fn","fn/fold.html","fold","xs is a Vec / List; f is a two-argument function — the function itself, or a Str naming one you defined…"],
 ["fn","fn/fontfamily.html","fontfamily","Sets the figure-wide font (string name, inherited by every title/label/tick/legend)."],
-["fn","fn/fontsize.html","fontsize","A bare number n scales tick/label/title text together (in points); named arguments tick=, label=, title=…"],
+["fn","fn/fontsize.html","fontsize","Sets tick, label and title text to one size n; named arguments tick=, label=, title= set each on its own (and…"],
 ["fn","fn/fopen.html","fopen","Opens a file for reading, writing, or appending."],
 ["fn","fn/foreground_mask.html","foreground_mask","img is an Image, color or grayscale (BT.601 luma either way); level is a required number, the threshold…"],
 ["fn","fn/format.html","format","x is a number; pattern is a Str picture: \"0.00\", \"#,##0.0\", \"0.0%\", \"0.00e0\"."],

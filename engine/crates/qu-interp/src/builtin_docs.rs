@@ -500,7 +500,7 @@ pub static BUILTIN_DOCS: &[BuiltinDoc] = &[
     BuiltinDoc { name: "fminbnd", signature: "fminbnd(f, a, b, [tol=1e-8], [max_iter=500])", summary: "Minimises a function of one number on a closed interval", chapter: "signal-processing" },
     BuiltinDoc { name: "fold", signature: "fold(xs, f, initial)", summary: "Returns the final accumulated value (whatever type `f` produces)", chapter: "collections-strings" },
     BuiltinDoc { name: "fontfamily", signature: "fontfamily(name)", summary: "Sets the figure-wide font (string `name`, inherited by every title/label/tick/legend)", chapter: "plotting" },
-    BuiltinDoc { name: "fontsize", signature: "fontsize(n) / fontsize(tick=, label=, title=)", summary: "A bare number `n` scales tick/label/title text together (in points); named arguments `tick=`, `label=`, `title=` (each a number, points) override each independently (and win over the..", chapter: "plotting" },
+    BuiltinDoc { name: "fontsize", signature: "fontsize(n) / fontsize(tick=, label=, title=)", summary: "Sets tick, label and title text to one size `n`; named arguments `tick=`, `label=`, `title=` set each on its own (and win over `n`)", chapter: "plotting" },
     BuiltinDoc { name: "fopen", signature: "fopen(path, mode)", summary: "Opens a file for reading, writing, or appending", chapter: "file-io" },
     BuiltinDoc { name: "foreground_mask", signature: "foreground_mask(img, level, [radius=1])", summary: "Thresholds `img` at `level`, then applies `imopen(radius)` to remove noise specks", chapter: "images" },
     BuiltinDoc { name: "format", signature: "format(x, pattern)", summary: "Interpolation (`{x:.2f}`) reads better inline; `format` is for a pattern held in a variable", chapter: "collections-strings" },

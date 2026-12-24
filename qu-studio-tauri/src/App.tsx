@@ -569,7 +569,7 @@ scatter(X, y)
 hold on
 X_plot = min(X) to max(X) step 0.1
 y_plot = theta[0] + theta[1] * X_plot
-plot(X_plot, y_plot, 'r-', linewidth=2)
+plot(X_plot, y_plot, color="red", linewidth=2)
 legend('Data', 'Linear Fit')`
   },
   {

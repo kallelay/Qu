@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>plot(y)</code> / <code>plot(x, y)</code> / <code>plot(x, y, "o")</code></pre>
 <p class="fnnote">Input: y &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>. <code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting <code>x</code> uses <code>0, 1, 2, ...</code>. <code>decimate=n</code> (or <code>true</code> for 2000) draws about <code>n</code> points of a long line: the first, the last, and the smallest and largest <code>y</code> of each run of samples, so a one-sample spike stays visible; the figure then holds only those points, <code>x</code> must be increasing, and a line saying so is printed. Also on <code>stair</code>, <code>semilogx</code>, <code>semilogy</code> and <code>loglog</code>. *<code>decimate=</code> added in v0.4.42.* Returns nothing; adds one series to the current panel.</p>
+<p>Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>. Markers: <code>"."</code> (a small dot, <em>added in v0.4.50</em>), <code>"o"</code>, <code>"x"</code>, <code>"+"</code>, <code>"s"</code>, <code>"d"</code>, <code>"^"</code>, <code>"v"</code>, <code>"&lt;"</code>, <code>"&gt;"</code>, <code>"*"</code>, <code>"p"</code>, <code>"h"</code>, <code>"8"</code>, <code>"P"</code>, <code>"X"</code>, <code>"_"</code> and <code>"</code></p>
 <h2>Overloads</h2>
 <p><code>plot</code>'s three call shapes are the most common overload in this chapter, and the marker-string form genuinely changes what gets drawn — a connected line versus discrete, unconnected points — not just its color or width.</p>
 <p class="ioacross"><code>y</code> can be Vec or string; <code>x</code> can be Vec or string.</p>
@@ -166,8 +166,8 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>plot(x, y)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iodesc"><code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iodesc">Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>.</span></div>
+<tr><td class="iocode"><code>plot(x, y)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>With two equal-length Vecs it draws the default connected line. Look for a smooth curve with no dots at the sample points.</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -254,8 +254,8 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>plot(x, y, "o")</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">string</span><span class="iodesc"><code>x</code> and <code>y</code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">string</span><span class="iodesc">Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>.</span></div>
+<tr><td class="iocode"><code>plot(x, y, "o")</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">string</span><span class="iodesc">Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">string</span><span class="iodesc">as for <code>x</code> above</span></div>
 <div class="ioitem"><code>"o"</code> <span class="iotype">string</span><span class="iodesc">A third positional string like <code>"o"</code> (or <code>marker="o"</code>) switches the exact same call to unconnected dots instead of a line.</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>Look for discrete points with no line joining them.</td></tr>
 </table></div>
@@ -352,7 +352,7 @@
 </div>
 </div>
 <h2>How it works</h2>
-<p><code>stair</code> is the only callable spelling: <code>step</code> is already a reserved keyword (<code>to ... step ...</code> ranges), so <code>step(...)</code> can't be a function call — it lexes as a keyword, not an identifier. The rendered marker is internally still "step".</p>
+<p><code>stair</code> is the only callable spelling: <code>step</code> is already a reserved keyword (<code>to ... step ...</code> ranges), so <code>step(...)</code> can't be a function call — it lexes as a keyword, not an identifier. The rendered marker is internally still "step". The log plots are <code>plot</code> with one or both axes set to log, so they take every option <code>plot</code> takes.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
@@ -365,7 +365,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.49 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.50 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

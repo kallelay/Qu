@@ -37636,7 +37636,7 @@ self.eval_grad(loss, wrt)
                 let y: Vec<f64> = z.iter().map(|c| -c.im).collect();
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
-                let marker = style_str(&style, "marker").unwrap_or_else(|| "o".into());
+                let marker = checked_marker(f, style_str(&style, "marker").unwrap_or_else(|| "o".into()))?;
                 // A Nyquist plot is READ AS A SHAPE -- the semicircle and
                 // how far it departs from one is the measurement. Drawn on
                 // unequal axes that arc is squashed or stretched into a
@@ -37689,7 +37689,7 @@ self.eval_grad(loss, wrt)
                 };
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
-                let marker = apply_line_style(style_str(&style, "marker").unwrap_or_else(|| "line".into()), &style);
+                let marker = checked_marker(f, apply_line_style(style_str(&style, "marker").unwrap_or_else(|| "line".into()), &style))?;
                 let panel = self.figure.panel_for_new_series();
                 panel.series.push(plotting::Series { x: freqs, y, label, marker, color, ..Default::default() });
                 panel.xscale = Scale::Log;
@@ -37769,10 +37769,10 @@ self.eval_grad(loss, wrt)
                 }
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
-                let marker = apply_line_style(
+                let marker = checked_marker(f, apply_line_style(
                     style_str(&style, "marker").unwrap_or_else(|| "line".into()),
                     &style,
-                );
+                ))?;
                 // Floored before the log so an exactly-zero bin plots at the
                 // bottom of the axis instead of taking the whole panel to
                 // -inf and rendering every real point as a flat line.
@@ -38627,7 +38627,10 @@ self.eval_grad(loss, wrt)
             // reserved keyword (`to ... step ...` ranges), so `step(...)`
             // can't be a function call — it lexes as a keyword, not an
             // identifier. The rendered marker is internally still "step".
-            "plot" | "stem" | "scatter" | "bar" | "stackbar" | "groupbar" | "stair" => {
+            // The log plots are `plot` with one or both axes set to log, so
+            // they take every option `plot` takes.
+            "plot" | "stem" | "scatter" | "bar" | "stackbar" | "groupbar" | "stair" | "loglog" | "semilogx" | "semilogy" => {
+                let log_plot = matches!(f, "loglog" | "semilogx" | "semilogy");
                 // `data.drop("target").corrmat().plot()` — a `corrmat()`
                 // result (`Value::Model`, kind="corrmat") renders as a
                 // labeled heatmap instead of falling through to the
@@ -38652,7 +38655,7 @@ self.eval_grad(loss, wrt)
                 // `decimate=` is for lines; on the others it stays an unread,
                 // refused keyword.
                 let thinned = match f {
-                    "plot" | "stair" => decimate_series(f, &style, &mut x, &mut y)?,
+                    "plot" | "stair" | "loglog" | "semilogx" | "semilogy" => decimate_series(f, &style, &mut x, &mut y)?,
                     _ => false,
                 };
                 let drawn = y.len();
@@ -38663,8 +38666,8 @@ self.eval_grad(loss, wrt)
                     "stackbar" => "stackbar".to_string(),
                     "groupbar" => "groupbar".to_string(),
                     "stair" => "step".to_string(),
-                    "scatter" => apply_line_style(style_str(&style, "marker").or_else(|| plot_marker_hint(&args)).unwrap_or_else(|| "o".into()), &style),
-                    _ => apply_line_style(style_str(&style, "marker").or_else(|| plot_marker_hint(&args)).unwrap_or_else(|| "line".into()), &style),
+                    "scatter" => checked_marker(f, apply_line_style(style_str(&style, "marker").or_else(|| plot_marker_hint(&args)).unwrap_or_else(|| "o".into()), &style))?,
+                    _ => checked_marker(f, apply_line_style(style_str(&style, "marker").or_else(|| plot_marker_hint(&args)).unwrap_or_else(|| "line".into()), &style))?,
                 };
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
@@ -38718,7 +38721,14 @@ self.eval_grad(loss, wrt)
                 if x_is_index(&args) {
                     panel.index_x.push(k);
                 }
-                if thinned {
+                if matches!(f, "loglog" | "semilogx") { panel.xscale = Scale::Log; }
+                if matches!(f, "loglog" | "semilogy") { panel.yscale = Scale::Log; }
+                if log_plot {
+                    if thinned {
+                        panel.thinned.push(k);
+                        let _ = writeln!(self.out, "· {f}: {npts} points drawn as {drawn}: the min and max of each run of samples");
+                    }
+                } else if thinned {
                     panel.thinned.push(k);
                     let _ = writeln!(self.out, "· {f}: figure {} ({npts} points, drawn as {drawn}: the min and max of each run of samples)", self.figures);
                 } else {
@@ -39007,7 +39017,7 @@ self.eval_grad(loss, wrt)
                 let want_grid = style_entry(&style, "grid").map(|(_, v)| truthy(v)).unwrap_or(true);
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
-                let marker = style_str(&style, "marker").unwrap_or_else(|| "line".into());
+                let marker = checked_marker(f, style_str(&style, "marker").unwrap_or_else(|| "line".into()))?;
                 let lw = style_num(&style, "lw").or_else(|| style_num(&style, "width"));
                 let ms = style_num(&style, "ms").or_else(|| style_num(&style, "markersize"));
                 let grid_ink = "#c9c9c9";
@@ -39125,7 +39135,7 @@ self.eval_grad(loss, wrt)
                 let y: Vec<f64> = theta.iter().zip(r.iter()).map(|(&t, &rv)| rv * t.sin()).collect();
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
-                let marker = apply_line_style(style_str(&style, "marker").unwrap_or_else(|| "line".into()), &style);
+                let marker = checked_marker(f, apply_line_style(style_str(&style, "marker").unwrap_or_else(|| "line".into()), &style))?;
                 // Polar AXES, not just a polar-shaped curve.
                 //
                 // The conversion above has always been right and the frame
@@ -39337,7 +39347,7 @@ self.eval_grad(loss, wrt)
                 }
                 let color = style_str(&style, "color");
                 let label = style_str(&style, "label");
-                let marker = style_str(&style, "marker").unwrap_or_else(|| "o".into());
+                let marker = checked_marker(f, style_str(&style, "marker").unwrap_or_else(|| "o".into()))?;
                 let ms = style_num(&style, "ms").or_else(|| style_num(&style, "markersize"));
                 let fill = style_entry(&style, "fill").map(|(_, v)| truthy(v)).unwrap_or(true);
                 // How wide the swarm may grow, in category units. The
@@ -40810,25 +40820,6 @@ self.eval_grad(loss, wrt)
                 } else {
                     panel.yscale = scale;
                 }
-                Ok(Value::Nothing)
-            }
-            "loglog" | "semilogx" | "semilogy" => {
-                let (mut x, mut y) = plot_xy(&args)?;
-                let npts = y.len();
-                let thinned = decimate_series(f, &style, &mut x, &mut y)?;
-                let drawn = y.len();
-                let color = style_str(&style, "color");
-                let label = style_str(&style, "label");
-                let marker = apply_line_style(style_str(&style, "marker").or_else(|| plot_marker_hint(&args)).unwrap_or_else(|| "line".into()), &style);
-                let panel = self.figure.panel_for_new_series();
-                panel.series.push(plotting::Series { x, y, label, marker, color, ..Default::default() });
-                if thinned {
-                    panel.thinned.push(panel.series.len() - 1);
-                    let _ = writeln!(self.out, "· {f}: {npts} points drawn as {drawn}: the min and max of each run of samples");
-                }
-                if f != "semilogy" { panel.xscale = Scale::Log; }
-                if f != "semilogx" { panel.yscale = Scale::Log; }
-                self.figures += 1;
                 Ok(Value::Nothing)
             }
             // `heatmap(matrix, [colormap=])` — a grid of colored cells,
@@ -43028,7 +43019,7 @@ self.eval_grad(loss, wrt)
                 // named, so a figure whose only content was error bars had
                 // no way to key them. Emitted as an ordinary marker series
                 // over the bars, which is what matplotlib draws too.
-                let marker = style_str(&style, "marker");
+                let marker = style_str(&style, "marker").map(|m| checked_marker(f, m)).transpose()?;
                 let label = style_str(&style, "label");
                 let ms = style_num(&style, "ms").or_else(|| style_num(&style, "markersize"));
                 let fill = style_entry(&style, "fill").map(|(_, v)| truthy(v));
@@ -48252,6 +48243,21 @@ fn histogram_bins(samples: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
     }
     let centers: Vec<f64> = (0..bins).map(|i| lo + width * (i as f64 + 0.5)).collect();
     (centers, counts)
+}
+
+/// Refuse a marker the renderer has no glyph for: it would draw a line.
+fn checked_marker(who: &str, marker: String) -> R<String> {
+    if plotting::is_known_marker(&marker) {
+        return Ok(marker);
+    }
+    if let Some(swapped) = plotting::marker_first(&marker) {
+        return Ok(swapped);
+    }
+    e(format!(
+        "{who}: unknown marker \"{marker}\" -- use one of {}, on its own or with a line style after it (\"o-\", \"s--\", \".:\"); \
+         a colour goes in color=",
+        plotting::MARKER_NAMES
+    ))
 }
 
 /// MATLAB-style positional marker shorthand, e.g. `plot(x, y, "o")` --

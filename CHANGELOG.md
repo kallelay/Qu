@@ -10,8 +10,28 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.50]
+
+### Changed
+
+- **`xticks` on a log axis takes data values, with labels too.** `xticks([0.001, 0.01, 0.1])` plus `xticklabels(...)` read the positions as exponents and put the labels at the wrong places, without a warning. A script that passed exponents (`xticks([-3, -2, -1])`) to get around this must now pass the values. The same applies to `yticks` on a log right-hand axis.
+- **An unknown marker is an error** that lists the valid ones. `plot(x, y, "banana")` drew a line.
+- **`semilogx`, `semilogy` and `loglog` take every option `plot` takes**, such as `ms=`, `fill=`, `lw=` and `alpha=`.
+
+### Added
+
+- **Marker `"."`**: a small filled dot. It used to draw a line.
+- **The line style may come first**, as in MATLAB: `"-o"` is `"o-"`.
+- **Markers `"_"` and `"|"`**: a level and an upright stroke. They used to draw a line, or nothing at all with `lw = 0`.
+
 ### Fixed
 
+- **`xticks` without `xticklabels` works.** It had no effect on any x axis.
+- **Ticks set outside the axis range are left out** instead of being drawn beside the plot.
+- **Tick labels show the numbers you gave.** `xticks([1.5, 2.5, 3.5])` and `yticks([1.25, 1.5])` were labelled `2, 2, 4` and `1.2, 1.5`; a colorbar's `ticks=` too. A tick outside the axis no longer changes how the others are written.
+- **`zoom_inset` repeats every marker and joined line** (`"d"`, `"^"`, `"o-"`, ...). It used to leave most of them out.
+- **Missing points no longer damage PDF files.** A `NaN` or infinite value in a marker plot was written into the PDF as the word `NaN`, which is not valid PDF.
+- **The `fontsize` documentation named the wrong unit.** A bare number is in canvas units (0.1 mm), not points; `fontsize(pt(10))` gives points. The behaviour is unchanged.
 - **`serve`: a refused request now gets its whole error reply.** When a request was turned away before it had been read in full (headers too large, body over 1 MB), the server closed the connection over the unread bytes; on Windows a client could then see the reply cut off or not at all.
 
 ## [0.4.49]
