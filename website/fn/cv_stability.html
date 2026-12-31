@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>cv_stability — Qu function reference</title>
-<meta name="description" content="cv_stability(X, y, [n_repeats=10], [cv_folds=5]) in the Qu programming language. Repeats cross-validation n_repeats times (integer, default 10) with cv_folds…">
+<meta name="description" content="cv_stability(X, y, [n_repeats=10], [kind=], [cv_folds=5], [max_depth=3], [seed=0]) in the Qu programming language. Repeats cross-validation n_repeats times…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/cv_stability.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="cv_stability — Qu function reference">
-<meta property="og:description" content="cv_stability(X, y, [n_repeats=10], [cv_folds=5]) in the Qu programming language. Repeats cross-validation n_repeats times (integer, default 10) with cv_folds…">
+<meta property="og:description" content="cv_stability(X, y, [n_repeats=10], [kind=], [cv_folds=5], [max_depth=3], [seed=0]) in the Qu programming language. Repeats cross-validation n_repeats times…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/cv_stability.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="cv_stability — Qu function reference">
-<meta name="twitter:description" content="cv_stability(X, y, [n_repeats=10], [cv_folds=5]) in the Qu programming language. Repeats cross-validation n_repeats times (integer, default 10) with cv_folds…">
+<meta name="twitter:description" content="cv_stability(X, y, [n_repeats=10], [kind=], [cv_folds=5], [max_depth=3], [seed=0]) in the Qu programming language. Repeats cross-validation n_repeats times…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"cv_stability","item":"https://qu.kallelay.com/fn/cv_stability.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"cv_stability","description":"cv_stability(X, y, [n_repeats=10], [cv_folds=5]) in the Qu programming language. Repeats cross-validation n_repeats times (integer, default 10) with cv_folds…","url":"https://qu.kallelay.com/fn/cv_stability.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"cv_stability","description":"cv_stability(X, y, [n_repeats=10], [kind=], [cv_folds=5], [max_depth=3], [seed=0]) in the Qu programming language. Repeats cross-validation n_repeats times…","url":"https://qu.kallelay.com/fn/cv_stability.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,69 +68,78 @@
 <h1>cv_stability</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>cv_stability(X, y, [n_repeats=10], [cv_folds=5])</code></pre>
-<p class="fnnote">Input: X, y, n_repeats, cv_folds &middot; Output: result</p>
+<pre class="fnsig">result = <code>cv_stability(X, y, [n_repeats=10], [kind=], [cv_folds=5], [max_depth=3], [seed=0])</code></pre>
+<p class="fnnote">Input: X, y, n_repeats, kind, cv_folds, max_depth, seed &middot; Output: result</p>
 <h2>What it is</h2>
 <p>Repeats cross-validation <code>n_repeats</code> times (integer, default 10) with <code>cv_folds</code> folds each (integer, default 5) on an <code>N</code>-row <code>X</code> and length-<code>N</code> <code>y</code>, reshuffling between repeats.</p>
 <h2>Overloads</h2>
-<p class="fnnote">2 forms. Each carries its own inputs, outputs and worked example &mdash; pick the tab for the one you are calling.</p>
-<div class="typetabs">
-<input type="radio" name="typetab" id="tt-cv_stability-0" checked>
-<input type="radio" name="typetab" id="tt-cv_stability-1">
-<div class="tabbar">
-<label for="tt-cv_stability-0">classification (the default)</label>
-<label for="tt-cv_stability-1">regression</label>
-</div>
-<div class="panels">
-<div class="panel">
+<p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = cv_stability(X, y, [n_repeats=10], [cv_folds=5])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>n_repeats</code> <span class="iotype">optional (default <code>10</code>)</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>cv_folds</code> <span class="iotype">optional (default <code>5</code>)</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">vector or number</span></div>
-</td><td>Same default as <code>ablation_study</code>: with no <code>kind=</code>, <code>cv_stability</code> repeats classifier cross-validation and reports accuracy scores.</td></tr>
-</table></div>
-<h3>Examples</h3>
-<p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
-<div class="example hasout"><pre class="hl"><code>Xcs = <span class="f">randn</span>(<span class="n">60</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">91</span>)
-ycs = <span class="f">zeros</span>(<span class="n">60</span>)
-<span class="k">for</span> i <span class="k">in</span> <span class="n">0</span> <span class="k">to</span> <span class="n">59</span>
-    <span class="k">if</span> Xcs[i, <span class="n">0</span>] + Xcs[i, <span class="n">1</span>] &gt; <span class="n">0</span>
-        ycs[i] = <span class="n">1</span>
-    <span class="k">end</span> <span class="k">if</span>
-<span class="k">end</span> <span class="k">for</span>
-<span class="f">print</span>(<span class="s">"cv_stability, default kind (classification): {round(cv_stability(Xcs, ycs, n_repeats = 3, cv_folds = 3), 4)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>cv_stability, default kind (classification): [0.8333, 0.7667, 0.85]</pre></div></div>
-
-</div>
-<div class="panel">
-<div class="tablewrap"><table class="iotable">
-<tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = cv_stability(X, y, [n_repeats=10], [cv_folds=5])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Repeats cross-validation <code>n_repeats</code> times (integer, default 10) with <code>cv_folds</code> folds each (integer, default 5) on an <code>N</code>-row <code>X</code> and length-<code>N</code> <code>y</code>, reshuffling between repeats.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">On a continuous <code>y</code>, the same default silently returns all zeros.</span></div>
+<tr><td class="iocode"><code>result = cv_stability(X, y, [n_repeats=10], [kind=], [cv_folds=5], [max_depth=3], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Repeats cross-validation <code>n_repeats</code> times (integer, default 10) with <code>cv_folds</code> folds each (integer, default 5) on an <code>N</code>-row <code>X</code> and length-<code>N</code> <code>y</code>, reshuffling between repeats.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>n_repeats</code> <span class="iotype">optional (default <code>10</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>cv_folds</code> <span class="iotype">optional (default <code>5</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>max_depth</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector or number</span></div>
-</td><td>&mdash;</td></tr>
+</td><td>Returns a length-<code>n_repeats</code> vector of the raw per-repeat scores (not just their average): <code>mean</code> and <code>std</code> of the result give the usual score-plus-variability summary, and a wide spread means the single number you were about to quote was luck.</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
-<div class="example hasout"><pre class="hl"><code>Xrs = <span class="f">randn</span>(<span class="n">60</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">94</span>)
-betas = [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>]
-yrs = Xrs * betas + <span class="n">0.05</span> * <span class="f">randn</span>(<span class="n">60</span>, <span class="a">seed</span> = <span class="n">95</span>)
-rk2 = <span class="s">"regression"</span>
-<span class="f">print</span>(<span class="s">"default kind on a continuous target: {round(cv_stability(Xrs, yrs, n_repeats = 3, cv_folds = 3), 4)}"</span>)   <span class="c"># wrong! all zero</span>
-<span class="f">print</span>(<span class="s">"kind=regression on the same target:  {round(cv_stability(Xrs, yrs, n_repeats = 3, cv_folds = 3, kind = rk2), 4)}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>default kind on a continuous target: [0, 0, 0]
-kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>Xs = <span class="f">randn</span>(<span class="n">60</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">94</span>)
+ys = Xs * [<span class="n">2.0</span>, -<span class="n">1.0</span>, <span class="n">0.5</span>] + <span class="n">0.05</span> * <span class="f">randn</span>(<span class="n">60</span>, <span class="a">seed</span> = <span class="n">95</span>)
+side = <span class="f">zeros</span>(<span class="n">60</span>)
+side[<span class="f">find</span>(ys &gt; <span class="n">0</span>)] = <span class="n">1</span>
 
-</div>
-</div>
-</div>
+<span class="f">print</span>(<span class="s">"which side of 0:  {round(ablation_study(Xs, side), 3)}"</span>)
+<span class="f">print</span>(<span class="s">"the value itself: {round(ablation_study(Xs, ys), 3)}"</span>)
+<span class="f">print</span>(<span class="s">"accuracy in 3 repeats: {round(cv_stability(Xs, side, n_repeats = 3), 3)}"</span>)
+<span class="f">print</span>(<span class="s">"R² in 3 repeats:       {round(cv_stability(Xs, ys, n_repeats = 3), 3)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>which side of 0:  [0.35, 0.033, 0]
+the value itself: [2.062, 0.225, -0.056]
+accuracy in 3 repeats: [0.867, 0.833, 0.883]
+R² in 3 repeats:       [0.187, 0.5, 0.378]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(<span class="s">"corrcoef matrix:\n{round(corrcoef(X), 3)}"</span>)
+
+m = <span class="f">ols_model</span>(X, y)
+yhat = m.<span class="f">predict</span>(X)
+<span class="f">print</span>(<span class="s">"mae: {round(mae(y, yhat), 4)}, mse: {round(mse(y, yhat), 4)}"</span>)
+
+cm = <span class="f">knn_model</span>(Xc, yc, <span class="n">5</span>, <span class="a">kind</span> = <span class="s">"classification"</span>)
+predc = cm.<span class="f">predict</span>(Xc)
+<span class="f">print</span>(<span class="s">"precision: {round(precision(yc, predc), 3)}"</span>)
+<span class="f">print</span>(<span class="s">"recall:    {round(recall(yc, predc), 3)}"</span>)
+<span class="f">print</span>(<span class="s">"f1:        {round(f1(yc, predc), 3)}"</span>)
+
+folds = <span class="f">k_fold</span>(X, y, <span class="n">4</span>)
+<span class="f">print</span>(<span class="s">"k_fold: {len(folds)} folds, first fold trains on {rows(folds[0].X_train)} rows"</span>)
+
+stab = <span class="f">cv_stability</span>(Xc, yc, <span class="a">n_repeats</span> = <span class="n">5</span>, <span class="a">cv_folds</span> = <span class="n">3</span>)
+<span class="f">print</span>(<span class="s">"cv_stability: {round(mean(stab), 3)} +/- {round(std(stab), 3)}"</span>)
+
+ab = <span class="f">ablation_study</span>(Xc, yc, <span class="a">cv_folds</span> = <span class="n">3</span>)
+<span class="f">print</span>(<span class="s">"ablation_study scores: {round(ab, 4)}"</span>)
+<span class="f">print</span>(<span class="s">"rfe keeps:             {rfe(Xc, yc, 1)}"</span>)
+<span class="f">print</span>(<span class="s">"mutual_info_classif:   {round(mutual_info_classif(Xc, yc, k = 3), 4)}"</span>)
+<span class="f">print</span>(<span class="s">"astar_mrmr keeps:      {astar_mrmr(Xc, yc, 1)}"</span>)
+<span class="f">print</span>(<span class="s">"permutation_importance: {round(permutation_importance(m, X, y, n_repeats = 5), 4)}"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>corrcoef matrix:
+matrix(16x16)
+mae: 0.0207, mse: 0.0007
+precision: 0.995
+recall:    0.995
+f1:        0.995
+k_fold: 4 folds, first fold trains on 30 rows
+cv_stability: 0.908 +/- 0.012
+ablation_study scores: [0.2401, 0.1301]
+rfe keeps:             [0]
+mutual_info_classif:   [0.2398, 0.1939]
+astar_mrmr keeps:      [0]
+permutation_importance: [0.0017, 0.0003, 0.0362, 0.0346, 0.0001, 0.0007, 0.0763, 0.0369, ... (16 elements)]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>cv_stability(X, y, [n_repeats=10], [cv_folds=5], [max_depth=3], [seed=], [kind="classification"])</code> — see <code>cv_stability_scores</code>'s own doc comment. Returns the raw per-repeat CV scores; <code>mean(...)</code>/<code>std(...)</code> on the result gives the usual "performance +- variability" summary.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -145,7 +154,7 @@ kind=regression on the same target:  [0.293, 0.5255, 0.3916]</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

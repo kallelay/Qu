@@ -8,10 +8,10 @@ stopped without freezing the editor.
 
 The initial retained API uses existing syntax: `t = Frame("Title")`,
 `panel = t.add("panel", layout="row")`, `button.on("click", "handler")`,
-and `widget.set(text="Updated")`. A handler is a previously declared named
-function receiving `{target, type, value}`. Anonymous functions and `Frame t`
-declarations are not introduced as incidental parser changes. Property updates
-use `.set(...)` to validate related changes atomically.
+and `widget.set(text="Updated")`. A handler is a function, or the name of one,
+and takes the event `{target, type, value}` or nothing. Property updates use
+`.set(...)` to validate related changes atomically; `widget.text = "Updated"` is
+the same for one property, and `widget.value` reads one.
 
 Frames, panels, labels, buttons, sliders, number and text inputs, checkboxes, and
 plots share an interpreter-owned tree. Events execute serially in that same
@@ -29,9 +29,15 @@ JSON event per stdin line and emits an updated snapshot. It does not itself
 open an operating-system window. Script output is carried inside packets.
 Hosts serialize events, render text as text, and terminate the child on Stop.
 
-This first implementation is a code-defined GUI runtime. Timers, asynchronous
-callbacks, and standalone window packaging still require additional work. Long
-serial reads should remain on the native acquisition worker, rather than
+Since v0.4.52 a form also opens a window without any host: `qu file.qu`, or a
+program made with `qu build`, shows every visible frame at the end of the script
+(`Interp::show_forms`, `form_window.rs`) in the browser window that `open_app`
+uses (`app_window.rs`). The page asks for the tree and gets every change of it,
+sends events, and shows plots as the SVG that Qu itself draws. `every` and
+`after` timers run while a window is open. The handbook chapter is
+`book/src/stdlib/windows-forms.md`.
+
+Long serial reads should remain on the native acquisition worker, rather than
 inside a GUI callback.
 
 **A drag-and-drop editor now exists** (QuStudio's "Designer" tab,

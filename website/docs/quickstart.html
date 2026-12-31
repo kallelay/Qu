@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -237,6 +238,31 @@ qu fmt --stdin          # read source on stdin, write the formatted text to stdo
 <li>one space after each comma, and one space around <code>== != &lt;= &gt;= := += -= *= /= ^= |&gt;</code> and around a statement-level <code>=</code>. Nothing else is respaced: <code>f(x=1)</code>, <code>a-b</code>, <code>x'</code> stay as written.</li>
 </ul>
 <p>Line endings are kept per line (a <code>\r\n</code> file stays <code>\r\n</code>). Lines inside a multi-line string literal are never touched. <code>qu fmt</code> is idempotent and checks its own output (same tokens, only whitespace changed) before it writes a file, refusing with exit status 2 if that ever fails.</p>
+<h3><code>qu check</code> -- find mistakes without running (<em>new in v0.4.52</em>)</h3>
+<pre><code>qu check analysis.qu        # one or more files; exit 1 if something was found
+qu check analysis.qu --json # the same as one JSON document, for other programs
+</code></pre>
+<pre><code>analysis.qu:7:5: unknown function `foo` -- `apropos("word")` searches the builtin names, `builtins()` lists them all
+analysis.qu:8:19: `plot` has no option `colr=`
+analysis.qu:9:7: `zz` is not defined
+</code></pre>
+<p>It names functions, options and variables that do not exist, and the first syntax error. It stays silent where it cannot be sure: a variable counts as defined when the script sets it anywhere, and when an imported file cannot be read, names are not judged. It does not look at values, units or sizes. The language server and Qu Studio's editor show the same findings while you type.</p>
+<h3><code>qu compare</code> -- same results, and which is faster? (<em>new in v0.4.52</em>)</h3>
+<pre><code>qu compare old.qu new.qu             # runs both in turn, three times each
+qu compare old.qu new.qu --dry-run   # neither of them writes a file
+</code></pre>
+<pre><code>same results: 4 variables, 1 line of output, 0 figures
+  only in old.qu: i
+  only in new.qu: c
+old.qu    31.5 ms
+new.qu   0.676 ms   47 times faster
+</code></pre>
+<p>It compares the printed text, the figures, the data that goes into files and the variables that both scripts have at the end. Each run has a fresh start. Numbers may differ by rounding: <code>--rtol</code> (default <code>1e-9</code>) is the allowed difference of a number, relative to its size. Beside a much larger number of the same array or matrix column, a ten-thousandth of that applies to the larger one. Whole numbers have to be the same, unless you allow more than the default. A printed number has only its printed digits: with six or more of them the last may differ by one, with fewer it has to be the same, because Qu prints 0.5 only for a number that is 0.5.</p>
+<p>What changes from one run of the old script to the next, such as a time or the clock, says nothing about the new one; it is left out and named, and the rest of the same record, list or output is still compared. A function whose code has changed is named too: only what the script does with it is compared. A different result is shown with both values, and the exit code is then 1:</p>
+<pre><code>different results
+  m: 1.832537, was 1.831621
+</code></pre>
+<p>"Faster" is said only when the slowest run of one script beats the fastest of the other; otherwise it is "about as fast". <code>--runs 5</code> runs each more often, <code>--ignore a,b</code> leaves variables out, <code>--max-time</code> and <code>--max-memory</code> work as for <code>qu run</code>, <code>--folder</code> says where imports are looked for, and <code>--json</code> gives the result to another program. With <code>--sandbox</code> the new script may moreover read only the files that the old one reads. Without <code>--dry-run</code> both scripts really write their files, and a file that is written line by line with <code>fopen</code> is not compared.</p>
 <h3>Editor plugins -- <code>qu editors</code> (<em>new in v0.4.9</em>)</h3>
 <p>Highlighting, "run this file" and live syntax errors for Qu are available for VS Code, VSCodium, Cursor, Windsurf, Notepad++, Sublime Text, Vim and Neovim, and the Qu kernel for Jupyter. The <code>qu</code> binary carries the plugin files and installs them itself; nothing else is needed.</p>
 <pre><code>qu editors detect                 # which editors qu finds, how, and where each plugin goes
@@ -251,9 +277,9 @@ qu editors uninstall              # remove exactly what install wrote
 <h3>Language server -- <code>qu lsp</code> (<em>new in v0.4.12</em>)</h3>
 <p><code>qu lsp</code> is a Language Server Protocol server. An editor starts it, sends it the text you are editing, and gets back what it needs to show:</p>
 <ul>
-<li>syntax errors as you type, from the same parser <code>qu run</code> uses;</li>
+<li>syntax errors as you type, from the same parser <code>qu run</code> uses, and as warnings what <code>qu check</code> finds (since v0.4.52);</li>
 <li>on hover, a builtin's signature and one-line summary (<code>butter(order, kind, cutoff, fs)</code>), or the header line of a function you wrote;</li>
-<li>completion of builtins, of the functions and variables in the file, and of keywords; after <code>xlsx.</code>, that module's members;</li>
+<li>completion of builtins, of the functions and variables in the file, and of keywords; after <code>xlsx.</code>, that module's members; inside a call, the options of that function (since v0.4.52);</li>
 <li>the parameter list while you type a call, with the current parameter marked;</li>
 <li>an outline of the file: functions, <code>#%%</code> cells and <code># --- title</code> sections;</li>
 <li>go to definition, for a function or variable defined in the same file.</li>
@@ -284,12 +310,16 @@ qu editors uninstall              # remove exactly what install wrote
 </code></pre>
 <p>Enforcement is a background thread polling wall-clock time and process memory every 25ms, not a hard allocator-level ceiling or a cooperative check inside the interpreter's own loop — chosen specifically because it also catches a single slow <em>native</em> operation (a huge matrix op, say), not just a runaway Qu-level loop. That polling interval is the real precision bound: a run can overshoot either limit by up to ~25ms (and, for memory, by however much one single large allocation adds between two polls) before getting killed.</p>
 <ul>
-<li><strong></strong><code>--sandbox</code><strong> — denies a fixed list of capability-bearing builtins at call time instead of running them: </strong><code>http_get</code>, the <code>tcp_*</code> family, <code>listen_pool</code>, <code>python_exec</code>, and file-*write* operations specifically (<code>write_csv</code>, <code>touch</code>, <code>fopen</code>/<code>StreamFile</code> opened in a write mode). File <em>reads</em> stay allowed — a sandboxed script can still load input data with <code>read_csv</code>/<code>fopen(path, "r")</code>/etc., it just can't reach the network, spawn external processes, or write to disk. A denied call fails with a clear error (<code>qu: ... sandbox: 'http_get' is disabled in sandboxed execution</code>) rather than silently doing nothing. <strong>This is a capability restriction, not a full security sandbox</strong> — it does nothing about CPU/memory exhaustion on its own. Pair it with <code>--max-time</code>/<code>--max-memory</code> for that: <code>--sandbox --max-time 10 --max-memory 256</code> together is the realistic "run this untrusted script" recipe; neither flag alone is a complete answer. It is a list of what is denied, and the serial port and environment builtins are not on it: a sandboxed script can still use <code>serial_open</code>, <code>serial_ports</code> and <code>getenv</code>.</li>
-<li><strong></strong><code>--profile</code><strong> (optionally with </strong><code>--profile-output &lt;path&gt;</code>) — reports, to stderr by default or to the given file, per-function call count/total wall time/time% (aggregated across every call to that function name, sorted hottest-first) plus the run's peak resident memory:</li>
+<li><strong></strong><code>--sandbox</code><strong> — denies a fixed list of capability-bearing builtins at call time instead of running them: </strong><code>http_get</code>, the <code>tcp_*</code> family, <code>listen_pool</code>, <code>serial_open</code>, <code>python_exec</code>, and file-*write* operations specifically (<code>write_csv</code>, <code>touch</code>, <code>fopen</code>/<code>StreamFile</code> opened in a write mode). File <em>reads</em> stay allowed — a sandboxed script can still load input data with <code>read_csv</code>/<code>fopen(path, "r")</code>/etc., it just can't reach the network, spawn external processes, or write to disk. A denied call fails with a clear error (<code>qu: ... sandbox: 'http_get' is disabled in sandboxed execution</code>) rather than silently doing nothing. <strong>This is a capability restriction, not a full security sandbox</strong> — it does nothing about CPU/memory exhaustion on its own. Pair it with <code>--max-time</code>/<code>--max-memory</code> for that: <code>--sandbox --max-time 10 --max-memory 256</code> together is the realistic "run this untrusted script" recipe; neither flag alone is a complete answer. The script cannot switch it off, and its workers (<code>spawn</code>, <code>pmap</code>, <code>parallel for</code>) are covered too (<em>since v0.4.52</em>), and it cannot open a serial port (<em>since v0.4.52</em>). <em>Since v0.4.52</em> every connection is also refused where it is made, so <code>StreamURL</code>, which was missing in the list, is closed too, and on Windows a path that begins with two slashes, which can lead to another computer, is not opened. A sandboxed script can still use <code>getenv</code> and <code>serial_ports</code>.</li>
+<li><strong></strong><code>--profile</code><strong> (optionally with </strong><code>--profile-output &lt;path&gt;</code>) — reports, to stderr by default or to the given file, the lines and the functions of the script that took most time, slowest first, plus the run's peak resident memory. The time of a line includes what it calls, that of a loop its body. The lines are <em>new in v0.4.52</em>, and so is JSON for another program, which a path that ends in <code>.json</code> gives:</li>
 </ul>
 <pre><code>  qu profile
     wall-clock time : 0.842s
     peak RSS        : 61 MB
+
+    line      times   total time   time %
+    12            1      0.812s    96.4%  for epoch in 1 to 50
+    13           50      0.701s    83.3%  loss = train_epoch(data)
 
     function                       calls   total time   time %
     train_epoch                       50      0.701s     83.3%
@@ -380,7 +410,7 @@ r = [0, 2, 4, 6, 8, 10]
 <ul>
 <li>Variables are implicitly typed — no declarations. <code>for</code>/<code>while</code>/<code>if</code> all close with an explicit <code>end</code> (or <code>end for</code>/<code>end while</code>/<code>end if</code>).</li>
 <li><code>:=</code> defines a one-line, non-recursive, <em>elemental</em> function (call it on a vector and it maps automatically); <code>function ... end function</code> is the multi-statement form with explicit <code>return</code>.</li>
-<li><strong>Qu has no closures.</strong> A function (nested, or an anonymous lambda) cannot see the local variables of the function that encloses it; it can read top-level (global) variables, and anything it needs from its caller must be passed as an argument. A function definition nested inside another function is not private to it: running the outer function defines the inner one in the <strong>global</strong> function namespace, where it can clash with (and replace) a function of the same name.</li>
+<li><strong>A named function does not see the variables of a function around it.</strong> It can read top-level (global) variables, and anything else it needs must be passed as an argument. A short function (<code>x =&gt; x * k</code>) made in a function keeps the values that its variables had then; made at the top level, it reads the variables as they are when it is called. A function definition nested inside another function is not private to it: running the outer function defines the inner one in the <strong>global</strong> function namespace, where it can clash with (and replace) a function of the same name.</li>
 <li><code>start to stop [step delta]</code> is a range, <strong>inclusive at both ends</strong> — unlike Python's <code>range</code>.</li>
 <li><code>"{expr}"</code> interpolates directly in a double-quoted string, with an optional <code>:spec</code> (<code>.4f</code>, <code>.2e</code>, <code>d</code>, ...) for formatting.</li>
 </ul>
@@ -766,7 +796,7 @@ result = <span class="f">join</span>(w)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

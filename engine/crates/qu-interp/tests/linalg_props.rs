@@ -251,7 +251,8 @@ fn norm_with_p() {
     assert!(err("norm([1, 2, 3], [1, 2])").contains("p must be"));
     assert!(err("norm([1, nan], 2)").contains("NaN"));
     assert!(err("norm([1, 2; 3, 4], 1, 2)").contains("norm"));
-    assert!(err("norm([1, 2], p=1)").contains("p"));
+    assert_eq!(num(&run("a = norm([1, 2], p=1)"), "a"), 3.0);
+    assert!(err("norm([1, 2], q=1)").contains("q"));
 }
 
 #[test]

@@ -43,11 +43,25 @@ pub enum ShapeError {
     },
     /// An axis argument other than 0 (columns) or 1 (rows).
     Axis(usize),
+    /// A result that the memory has no room for.
+    Memory { rows: usize, cols: usize },
+}
+
+/// Is there room for a result of `rows` x `cols` numbers? A column of a
+/// million values minus a row of a million would else end the program.
+pub(crate) fn room_for<T>(rows: usize, cols: usize) -> Result<(), ShapeError> {
+    let n = rows.checked_mul(cols).unwrap_or(usize::MAX);
+    // Small results are not asked about.
+    if n > 1 << 24 && Vec::<T>::new().try_reserve_exact(n).is_err() {
+        return Err(ShapeError::Memory { rows, cols });
+    }
+    Ok(())
 }
 
 impl Display for ShapeError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Memory { rows, cols } => write!(f, "not enough memory for a result of {rows} x {cols} numbers"),
             Self::Broadcast { left, right } => write!(
                 f,
                 "shapes ({}x{}) and ({}x{}) do not broadcast (each axis must match or be 1)",
@@ -404,6 +418,7 @@ impl Matrix {
             left: self.shape(),
             right: other.shape(),
         })?;
+        room_for::<f64>(rows, cols)?;
         let mut data = vec![0.0; rows * cols];
         let compute_column = |c: usize, col: &mut [f64]| {
             let lc = if self.cols == 1 { 0 } else { c };
@@ -533,6 +548,7 @@ impl Matrix {
             });
         }
         let (m, k, n) = (self.rows, self.cols, other.cols);
+        room_for::<f64>(m, n)?;
 
         #[cfg(feature = "fast-matmul")]
         {
@@ -1131,6 +1147,15 @@ mod tests {
         assert_eq!(r.shape(), (2, 3));
         assert_eq!(r.get(0, 2).unwrap(), 13.0);
         assert_eq!(r.get(1, 0).unwrap(), 24.0);
+    }
+
+    #[test]
+    fn a_result_beyond_the_memory_is_an_error() {
+        let (column, row) = (Matrix::zeros(10_000_000, 1), Matrix::zeros(1, 10_000_000));
+        let full = ShapeError::Memory { rows: 10_000_000, cols: 10_000_000 };
+        assert_eq!(column.broadcast(&row, |a, b| a - b).unwrap_err(), full);
+        assert_eq!(column.matmul(&row).unwrap_err(), full);
+        assert!(full.to_string().contains("not enough memory"));
     }
 
     #[test]

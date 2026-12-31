@@ -2060,57 +2060,14 @@ fn crc32(data: &[u8]) -> u32 {
     crc ^ 0xFFFF_FFFF
 }
 
-/// Adler-32 (RFC 1950's own checksum, wrapped around every zlib stream —
-/// distinct from, and simpler than, PNG's per-chunk CRC-32 above). Verified
-/// below against the standard worked example (`adler32("Wikipedia") ==
-/// 0x11E60398`).
-fn adler32(data: &[u8]) -> u32 {
-    const MOD_ADLER: u32 = 65521;
-    let mut a: u32 = 1;
-    let mut b: u32 = 0;
-    for &byte in data {
-        a = (a + byte as u32) % MOD_ADLER;
-        b = (b + a) % MOD_ADLER;
-    }
-    (b << 16) | a
-}
-
-/// Wraps raw bytes in a minimal zlib stream (RFC 1950 header + RFC 1951
-/// DEFLATE data + Adler-32 trailer) using only DEFLATE's uncompressed
-/// "stored block" mode — see the module doc above for why that's enough for
-/// a spec-correct (if uncompressed) PNG `IDAT` payload.
-///
-/// zlib header: `CMF=0x78` (compression method 8 = deflate, window size
-/// 32K), `FLG=0x01` chosen so `(0x78 << 8 | FLG) % 31 == 0` as RFC 1950
-/// requires (`0x7801 == 30721 == 31 * 991`) with `FDICT=0` (no preset
-/// dictionary) and `FLEVEL=0` (fastest/no compression — accurate, since
-/// there isn't any).
-///
-/// Each stored block's own header is one byte (`BFINAL` in bit 0, `BTYPE=00`
-/// in bits 1-2, rest zero-padding) because a stored block always starts
-/// byte-aligned; DEFLATE's 16-bit length field caps each block at 65535
-/// bytes, so longer input is split across multiple blocks with `BFINAL=1`
-/// only on the last one.
-fn zlib_stored(data: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(data.len() + data.len() / 65535 * 5 + 16);
-    out.push(0x78);
-    out.push(0x01);
-    let mut i = 0;
-    loop {
-        let remaining = data.len() - i;
-        let block_len = remaining.min(65535);
-        let is_final = i + block_len >= data.len();
-        out.push(if is_final { 1 } else { 0 });
-        out.extend_from_slice(&(block_len as u16).to_le_bytes());
-        out.extend_from_slice(&(!(block_len as u16)).to_le_bytes());
-        out.extend_from_slice(&data[i..i + block_len]);
-        i += block_len;
-        if is_final {
-            break;
-        }
-    }
-    out.extend_from_slice(&adler32(data).to_be_bytes());
-    out
+/// Compresses `data` as a zlib stream (RFC 1950), a PNG's `IDAT` payload.
+/// Written uncompressed until v0.4.52, when `savefig` learned PNG: a figure is
+/// mostly empty paper, and 7 MB of it.
+fn zlib(data: &[u8]) -> Vec<u8> {
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    // writing to a `Vec` cannot fail
+    let _ = std::io::Write::write_all(&mut z, data);
+    z.finish().unwrap_or_default()
 }
 
 /// Writes one length-prefixed, CRC-32-checked PNG chunk (`length | type |
@@ -2133,15 +2090,36 @@ fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 /// interlacing, filter type `0` (None) on every scanline since there's no
 /// compression pass that would benefit from a smarter filter here.
 pub fn encode_png(width: usize, height: usize, rgb: &[u8]) -> Vec<u8> {
+    encode_png_at(width, height, rgb, None)
+}
+
+/// [`encode_png`] with the resolution written into the file, so a program that
+/// places the picture knows its size on paper.
+pub fn encode_png_at(width: usize, height: usize, rgb: &[u8], dpi: Option<f64>) -> Vec<u8> {
     debug_assert_eq!(rgb.len(), width * height * 3);
-    // Raw (pre-zlib) scanline data: one filter-type byte (0 = None) followed
-    // by that row's raw RGB bytes, repeated per row — exactly what PNG's
-    // `IDAT` payload decompresses to for a non-interlaced truecolor image.
-    let mut raw = Vec::with_capacity(height * (1 + width * 3));
+    // Each row is stored as its difference to a neighbour, whichever of the
+    // five ways of the PNG standard gives the smallest numbers (the rule the
+    // standard itself recommends), because small numbers compress well.
+    let stride = width * 3;
+    let mut raw = Vec::with_capacity(height * (1 + stride));
+    let empty = vec![0u8; stride];
+    let mut tries = vec![vec![0u8; stride]; 5];
     for y in 0..height {
-        raw.push(0u8);
-        let row_start = y * width * 3;
-        raw.extend_from_slice(&rgb[row_start..row_start + width * 3]);
+        let row = &rgb[y * stride..(y + 1) * stride];
+        let above = if y == 0 { &empty[..] } else { &rgb[(y - 1) * stride..y * stride] };
+        for i in 0..stride {
+            let (x, b) = (row[i], above[i]);
+            let (a, c) = if i < 3 { (0, 0) } else { (row[i - 3], above[i - 3]) };
+            tries[0][i] = x;
+            tries[1][i] = x.wrapping_sub(a);
+            tries[2][i] = x.wrapping_sub(b);
+            tries[3][i] = x.wrapping_sub(((u16::from(a) + u16::from(b)) / 2) as u8);
+            tries[4][i] = x.wrapping_sub(paeth(a, b, c));
+        }
+        let cost = |t: &Vec<u8>| t.iter().map(|v| u64::from((*v as i8).unsigned_abs())).sum::<u64>();
+        let best = (0..5).min_by_key(|k| cost(&tries[*k])).unwrap_or(0);
+        raw.push(best as u8);
+        raw.extend_from_slice(&tries[best]);
     }
 
     let mut out = Vec::new();
@@ -2157,7 +2135,15 @@ pub fn encode_png(width: usize, height: usize, rgb: &[u8]) -> Vec<u8> {
     ihdr.push(0); // interlace method: none
     write_png_chunk(&mut out, b"IHDR", &ihdr);
 
-    write_png_chunk(&mut out, b"IDAT", &zlib_stored(&raw));
+    if let Some(dpi) = dpi {
+        let per_metre = (dpi / 0.0254).round() as u32;
+        let mut phys = Vec::with_capacity(9);
+        phys.extend_from_slice(&per_metre.to_be_bytes());
+        phys.extend_from_slice(&per_metre.to_be_bytes());
+        phys.push(1);
+        write_png_chunk(&mut out, b"pHYs", &phys);
+    }
+    write_png_chunk(&mut out, b"IDAT", &zlib(&raw));
     write_png_chunk(&mut out, b"IEND", &[]);
     out
 }
@@ -3505,23 +3491,9 @@ mod tests {
         assert_eq!(crc32(b""), 0);
     }
 
-    #[test]
-    fn adler32_matches_the_standard_worked_example() {
-        // The standard "Wikipedia" worked example from RFC 1950's own
-        // checksum (independently verifiable by hand: a=1+sum(bytes) mod
-        // 65521, b=running sum of a's mod 65521, result = b<<16 | a).
-        assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
-    }
-
-    #[test]
-    fn adler32_of_empty_input_is_one() {
-        assert_eq!(adler32(b""), 1);
-    }
-
     /// A minimal, test-only PNG *decoder* — deliberately narrow (only
-    /// understands what `encode_png` above actually emits: one IHDR, IDAT
-    /// chunks holding nothing but stored deflate blocks, filter type 0 on
-    /// every row, no interlacing). This is NOT a general PNG decoder (that
+    /// understands what `encode_png` above actually emits: 8-bit truecolour,
+    /// no interlacing). This is NOT a general PNG decoder (that
     /// remains the explicitly out-of-scope item this module's own doc
     /// comment calls out) — it exists purely so the round-trip test below
     /// verifies real pixel-exact decoding, not just "the bytes look
@@ -3550,38 +3522,31 @@ mod tests {
                 }
                 b"IDAT" => idat.extend_from_slice(data),
                 b"IEND" => break,
+                b"pHYs" => {}
                 other => panic!("unexpected chunk {:?}", std::str::from_utf8(other)),
             }
             pos += 12 + len;
         }
-        // zlib header.
-        assert_eq!(idat[0], 0x78);
-        assert_eq!(idat[1], 0x01);
-        // Walk the stored deflate blocks, reassembling the raw bytes.
         let mut raw = Vec::new();
-        let mut p = 2;
-        loop {
-            let bfinal = idat[p] & 1;
-            let btype = (idat[p] >> 1) & 0b11;
-            assert_eq!(btype, 0, "test_decode_png only understands stored (uncompressed) blocks");
-            let block_len = u16::from_le_bytes(idat[p + 1..p + 3].try_into().unwrap()) as usize;
-            let nlen = u16::from_le_bytes(idat[p + 3..p + 5].try_into().unwrap());
-            assert_eq!(nlen, !(block_len as u16), "LEN/NLEN one's-complement mismatch");
-            raw.extend_from_slice(&idat[p + 5..p + 5 + block_len]);
-            p += 5 + block_len;
-            if bfinal == 1 {
-                break;
+        std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(&idat[..]), &mut raw).unwrap();
+        let stride = width * 3;
+        assert_eq!(raw.len(), height * (1 + stride));
+        let mut pixels: Vec<u8> = Vec::with_capacity(height * stride);
+        for (y, row) in raw.chunks_exact(1 + stride).enumerate() {
+            for i in 0..stride {
+                let up = |k: usize| if y == 0 { 0 } else { pixels[(y - 1) * stride + k] };
+                let a = if i < 3 { 0 } else { pixels[y * stride + i - 3] };
+                let (b, c) = (up(i), if i < 3 { 0 } else { up(i - 3) });
+                let guess = match row[0] {
+                    0 => 0,
+                    1 => a,
+                    2 => b,
+                    3 => ((u16::from(a) + u16::from(b)) / 2) as u8,
+                    4 => paeth(a, b, c),
+                    k => panic!("filter {k}"),
+                };
+                pixels.push(row[1 + i].wrapping_add(guess));
             }
-        }
-        let adler_stored = u32::from_be_bytes(idat[p..p + 4].try_into().unwrap());
-        assert_eq!(adler32(&raw), adler_stored, "Adler-32 trailer mismatch");
-        // Un-filter: every row in `encode_png`'s output uses filter type 0
-        // (None), so this is just stripping the leading filter-type byte.
-        let mut pixels = Vec::with_capacity(width * height * 3);
-        let row_bytes = width * 3;
-        for row in raw.chunks_exact(1 + row_bytes) {
-            assert_eq!(row[0], 0, "test_decode_png only understands filter type 0 (None)");
-            pixels.extend_from_slice(&row[1..]);
         }
         (width, height, pixels)
     }
@@ -3604,13 +3569,19 @@ mod tests {
     }
 
     #[test]
-    fn png_round_trip_survives_a_stored_block_boundary() {
-        // DEFLATE's stored-block length field caps a block at 65535 bytes,
-        // so an image whose raw (filter-byte-included) scanline data
-        // exceeds that must split across multiple blocks -- exercise that
-        // path specifically, not just the single-block common case.
+    fn png_round_trip_of_a_gradient_and_of_noise_and_its_size() {
+        let white = vec![255u8; 600 * 400 * 3];
+        assert!(encode_png(600, 400, &white).len() < 4000);
+        let mut state = 7u32;
+        let noise: Vec<u8> = (0..90 * 70 * 3)
+            .map(|_| {
+                state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                (state >> 16) as u8
+            })
+            .collect();
+        assert_eq!(test_decode_png(&encode_png(90, 70, &noise)).2, noise);
         let width = 200;
-        let height = 200; // raw size = 200*(1+600) = 120200 bytes > 65535
+        let height = 200;
         let mut pixels = Vec::with_capacity(width * height * 3);
         for y in 0..height {
             for x in 0..width {

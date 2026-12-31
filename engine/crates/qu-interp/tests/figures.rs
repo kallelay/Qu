@@ -907,3 +907,10 @@ fn log_plots_take_the_marker_options_of_plot() {
         assert_eq!(svg.matches("r=\"9\" fill=\"#").count(), 3, "{call}");
     }
 }
+
+#[test]
+fn figure_data_gives_the_second_axes_and_the_names_of_the_ticks() {
+    let mut it = Interp::new();
+    it.run("x = [1, 2]\nplot(x, x)\nyyaxis right\nplot(x, 100*x)\np = figure_data().panels[0]\nprint(p.ylim2[1] > 100, p.ylim[1] < 3, p.xlim2)\nfigure()\nbar([\"low\", \"high\"], [1, 2])\np = figure_data().panels[0]\nprint(p.xticklabels[1], p.ylim2)").unwrap();
+    assert!(it.out.contains("true true none\n") && it.out.ends_with("high none\n"), "{}", it.out);
+}

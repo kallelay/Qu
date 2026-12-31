@@ -198,6 +198,7 @@ impl CMatrix {
             .ok_or(ShapeError::Broadcast { left: self.shape(), right: other.shape() })?;
         let cols = broadcast_dim(self.cols, other.cols)
             .ok_or(ShapeError::Broadcast { left: self.shape(), right: other.shape() })?;
+        crate::matrix::room_for::<Complex64>(rows, cols)?;
         let mut data = vec![Complex64::new(0.0, 0.0); rows * cols];
         for c in 0..cols {
             let lc = if self.cols == 1 { 0 } else { c };
@@ -219,6 +220,7 @@ impl CMatrix {
             return Err(ShapeError::MatMul { left: self.shape(), right: other.shape() });
         }
         let (m, k, n) = (self.rows, self.cols, other.cols);
+        crate::matrix::room_for::<Complex64>(m, n)?;
         let mut out = CMatrix::zeros(m, n);
         for c in 0..n {
             for p in 0..k {
@@ -271,6 +273,9 @@ pub enum CLinalgError {
     /// assumed: a Hermitian solver handed a general matrix returns real
     /// numbers that mean nothing, which is worse than an error.
     NotHermitian,
+    /// A NaN or an infinity in the input of an SVD, whose iteration would
+    /// never end on it.
+    NonFinite,
 }
 
 impl Display for CLinalgError {
@@ -285,6 +290,7 @@ impl Display for CLinalgError {
                 write!(f, "matrix is not Hermitian positive-definite")
             }
             Self::NotHermitian => write!(f, "matrix is not Hermitian"),
+            Self::NonFinite => write!(f, "matrix contains NaN or infinity"),
         }
     }
 }
@@ -496,14 +502,37 @@ pub struct CSvd {
     pub rank: usize,
 }
 
+/// The real matrix `[[X, -Y], [Y, X]]` that acts like `X + iY`, column-major,
+/// `2 rows x 2 cols`. It has every singular value of the complex matrix twice,
+/// and its pseudo-inverse is that of the complex matrix in the same form, so
+/// the real SVD serves both.
+fn real_form(m: &CMatrix) -> Result<Vec<f64>, CLinalgError> {
+    let (rows, cols) = m.shape();
+    let z = m.as_slice();
+    if z.iter().any(|v| !v.re.is_finite() || !v.im.is_finite()) {
+        return Err(CLinalgError::NonFinite);
+    }
+    let mut a = vec![0.0; 4 * rows * cols];
+    let ld = 2 * rows;
+    for c in 0..cols {
+        for r in 0..rows {
+            let v = z[r + c * rows];
+            a[r + c * ld] = v.re;
+            a[rows + r + c * ld] = v.im;
+            a[r + (cols + c) * ld] = -v.im;
+            a[rows + r + (cols + c) * ld] = v.re;
+        }
+    }
+    Ok(a)
+}
+
 pub fn svd(m: &CMatrix) -> Result<CSvd, CLinalgError> {
     if m.is_empty() {
         return Err(CLinalgError::Empty);
     }
-    let na = to_na(m);
-    let (rows, cols) = (na.nrows(), na.ncols());
-    let mut values: Vec<f64> = na.singular_values().iter().copied().collect();
-    values.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+    let (rows, cols) = m.shape();
+    let doubled = crate::dense_svd::svd(&real_form(m)?, 2 * rows, 2 * cols).s;
+    let values: Vec<f64> = doubled.chunks_exact(2).map(|p| 0.5 * (p[0] + p[1])).collect();
     let hi = values.first().copied().unwrap_or(0.0);
     let lo = values.last().copied().unwrap_or(0.0);
     // The same rank tolerance the real path uses: a singular value counts
@@ -568,13 +597,23 @@ pub fn pseudo_inverse(m: &CMatrix) -> Result<CMatrix, CLinalgError> {
     if m.is_empty() {
         return Err(CLinalgError::Empty);
     }
-    let na = to_na(m);
-    let hi = na.singular_values().iter().copied().fold(0.0f64, f64::max);
-    let tol = f64::EPSILON * (na.nrows().max(na.ncols()) as f64) * hi;
-    na.svd(true, true)
-        .pseudo_inverse(tol)
-        .map(|p| from_na(&p))
-        .map_err(|_| CLinalgError::Singular)
+    let (rows, cols) = m.shape();
+    let k = 2 * rows.min(cols);
+    let r = crate::dense_svd::svd(&real_form(m)?, 2 * rows, 2 * cols);
+    let tol = f64::EPSILON * (rows.max(cols) as f64) * r.s[0];
+    // P = V diag(1/s) U^T of the real form; its left half holds the real and
+    // the imaginary part of the answer.
+    let mut out = vec![Complex64::new(0.0, 0.0); rows * cols];
+    for (i, &s) in r.s.iter().enumerate().filter(|(_, &s)| s > tol) {
+        for c in 0..rows {
+            let f = r.u[c + i * 2 * rows] / s;
+            for q in 0..cols {
+                out[q + c * cols].re += r.vt[i + q * k] * f;
+                out[q + c * cols].im += r.vt[i + (cols + q) * k] * f;
+            }
+        }
+    }
+    Ok(CMatrix::from_col_major(cols, rows, out))
 }
 
 /// Least-squares solution of `A x = b` for complex `A`.
@@ -682,6 +721,51 @@ mod tests {
                 assert!(v.im.abs() < 1e-9, "im mismatch at {r},{col}: {v:?}");
             }
         }
+    }
+
+    /// `A P A = A` and `P A P = P` for tones, a tall, a wide and a
+    /// rank-deficient matrix.
+    #[test]
+    fn pseudo_inverse_and_singular_values_keep_every_digit() {
+        let tone = |rows: usize, bins: &[f64]| {
+            let mut data = Vec::new();
+            for &b in bins {
+                for k in 0..rows {
+                    let phase = 2.0 * std::f64::consts::PI * b * k as f64 / 640.0;
+                    data.push(c(phase.cos(), phase.sin()));
+                }
+            }
+            CMatrix::from_col_major(rows, bins.len(), data)
+        };
+        let bins = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 13.0, 16.0, 20.0, 25.0, 32.0, 40.0, 50.0, 63.0];
+        for (a, rank) in [
+            (tone(480, &bins), 15),
+            (tone(7, &bins), 7),
+            (tone(480, &[2.0, 3.0, 2.0, 9.0]), 3),
+            (tone(1, &[5.0]), 1),
+        ] {
+            let p = pseudo_inverse(&a).unwrap();
+            let s = svd(&a).unwrap();
+            assert_eq!(s.rank, rank, "{:?}", s.singular_values);
+            // Rounding error grows with the condition number (8e6 for the 7 x 15
+            // case, where NumPy's pinv is off by 8e-11 as well).
+            let limit = 100.0 * f64::EPSILON * s.singular_values[0] / s.singular_values[rank - 1];
+            let largest = |m: &CMatrix| m.as_slice().iter().fold(0.0f64, |x, z| x.max(z.re.hypot(z.im)));
+            for (got, want) in [(a.matmul(&p).unwrap().matmul(&a).unwrap(), &a), (p.matmul(&a).unwrap().matmul(&p).unwrap(), &p)] {
+                let scale = largest(want);
+                for (g, w) in got.as_slice().iter().zip(want.as_slice()) {
+                    let e = (g.re - w.re).hypot(g.im - w.im);
+                    assert!(e < limit * scale, "{:?}: {e:e}, limit {limit:e}", a.shape());
+                }
+            }
+            assert_eq!(s.singular_values.len(), a.rows().min(a.cols()));
+            let sum: f64 = s.singular_values.iter().map(|v| v * v).sum();
+            let power: f64 = a.as_slice().iter().map(|z| z.re * z.re + z.im * z.im).sum();
+            assert!((sum - power).abs() < 1e-12 * power);
+        }
+        let bad = CMatrix::from_row(&[c(1.0, 0.0), c(f64::NAN, 0.0)]);
+        assert!(matches!(svd(&bad), Err(CLinalgError::NonFinite)));
+        assert!(matches!(pseudo_inverse(&bad), Err(CLinalgError::NonFinite)));
     }
 
     #[test]

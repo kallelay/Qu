@@ -165,3 +165,33 @@ fn emit_vars_marks_untouched_builtin_constants_as_system() {
     assert_eq!(system("QuCr"), Some(true));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn words_after_the_script_are_its_arguments() {
+    let dir = std::env::temp_dir().join(format!("qu_script_args_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("args.qu");
+    std::fs::write(&script, "print(argv())\n").unwrap();
+    let s = script.to_str().unwrap();
+
+    // `qu x.qu a b` dropped a and b; -5 is a number, not an option.
+    for (args, want) in [
+        (vec![s, "data.csv", "-5"], "(\"data.csv\", \"-5\")"),
+        (vec!["run", s, "a", "--", "--fast", "b"], "(\"a\", \"--fast\", \"b\")"),
+        (vec!["--live", s, "a"], "\"a\""),
+        (vec![s], "()"),
+    ] {
+        let (code, text) = run(&args);
+        assert_eq!(code, 0, "{args:?}: {text}");
+        assert!(text.contains(want), "{args:?}: {text}");
+    }
+
+    // A mistyped --sandbox must not run the script without the sandbox.
+    for args in [vec![s, "--sandbx"], vec!["run", "--sandbx", s]] {
+        let (code, text) = run(&args);
+        assert_ne!(code, 0, "{args:?}: {text}");
+        assert!(text.contains("unknown option `--sandbx`") && text.contains(" -- --sandbx"), "{args:?}: {text}");
+        assert!(!text.contains("()"), "the script ran: {text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

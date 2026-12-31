@@ -1,0 +1,29 @@
+# A program with its own window: draw a curve, Qu smooths it.
+#   qu signal_pad.qu
+function handler(req)
+    if req.name == "smooth"
+        n = len(req.body.y)
+        width = 2 * floor(n / 20) + 3
+        y = rolling_mean(req.body.y, width)
+        return {x = req.body.x, y = y, text = "{n} points, smoothed over {width}"}
+    elseif req.name == "csv"
+        lines = "x,y"
+        for p in req.body.points
+            lines = "{lines}\n{p[0]},{p[1]}"
+        end
+        return http_reply(lines, type="text/csv")
+    elseif req.name == "quit"
+        stop_server()
+        return none
+    end if
+    return http_reply("no function {req.name}", status=404)
+end function
+
+seconds = 0
+every 1 do
+    seconds = seconds + 1
+    page_send("time", "open for {seconds} s")
+end
+
+open_app("app", api=handler, width=760, height=470)
+print("window closed")

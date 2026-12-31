@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { CodeEditor, PlotViewer } from '@qu/ui-components';
+import { usePersistentText } from './persistedText';
 import type { PlotData } from '@qu/ui-components';
 import { cn, assignedNamesInOrder, evalConstExpr } from '@qu/ui-components';
 import { Play, AlertCircle, Box, ScatterChart, LineChart, Grid3x3, Lock, Crosshair, RefreshCw } from 'lucide-react';
@@ -27,7 +28,11 @@ interface ExecuteResponseShape {
 export interface InteractiveModePanelProps {
   theme: 'light' | 'dark';
   invoke: <T,>(command: string, args?: Record<string, any>) => Promise<T>;
+  /** Puts the script into an editor tab, from where it can be saved. */
+  onOpenInEditor?: (code: string, name: string) => void;
 }
+
+export const INTERACTIVE_SCRIPT_KEY = 'qu-studio.panel.interactive-script';
 
 // ============ Slider annotation parsing ============
 //
@@ -162,9 +167,9 @@ function matrixToRows(v: PlotVar): (number | null)[][] {
 
 // ============ Component ============
 
-export const InteractiveModePanel: React.FC<InteractiveModePanelProps> = ({ theme, invoke }) => {
-  const [script, setScript] = useState(DEFAULT_SCRIPT);
-  const [sliders, setSliders] = useState<SliderDef[]>(() => parseSliders(DEFAULT_SCRIPT, []));
+export const InteractiveModePanel: React.FC<InteractiveModePanelProps> = ({ theme, invoke, onOpenInEditor }) => {
+  const [script, setScript] = usePersistentText(INTERACTIVE_SCRIPT_KEY, DEFAULT_SCRIPT);
+  const [sliders, setSliders] = useState<SliderDef[]>(() => parseSliders(script, []));
   // 'heatmap' is a third mode rather than a 2D sub-kind: it plots a
   // MATRIX, like the 3D surface does, and shares none of the 2D line
   // mode's x/y-vector machinery. A spectrogram is the case that asked for
@@ -705,6 +710,17 @@ export const InteractiveModePanel: React.FC<InteractiveModePanelProps> = ({ them
                 short demo did not fit without scrolling. */}
             <div className="h-80 rounded-lg overflow-hidden border" style={{ borderColor: theme === 'dark' ? '#2c2c2a' : '#e1e0d9' }}>
               <CodeEditor value={script} onChange={setScript} language="qu" theme={theme} showMinimap={false} />
+            </div>
+            <div className="flex gap-2 mt-2">
+              {onOpenInEditor && (
+                <button className="qu-bar-button" onClick={() => onOpenInEditor(script, 'interactive_script.qu')}>
+                  Open in editor
+                </button>
+              )}
+              {/* Undo (Ctrl+Z) in the script brings the old text back. */}
+              <button className="qu-bar-button" disabled={script === DEFAULT_SCRIPT} onClick={() => setScript(DEFAULT_SCRIPT)}>
+                Show example
+              </button>
             </div>
             <p className={cn('text-[11px] mt-2', theme === 'dark' ? 'text-[#898781]' : 'text-[#898781]')}>
               Mark a sweepable number with a comment: <code>{'# @slider name min max step'}</code> on the line

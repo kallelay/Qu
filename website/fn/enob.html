@@ -114,8 +114,6 @@ ideal 12-bit ADC: SINAD = 74 dB, ENOB = 12 bits</pre></div></div><p class="fnfro
 <h2>How it works</h2>
 <p>Real-optimized half-spectrum FFT (NumPy/MATLAB <code>rfft</code>/<code>irfft</code> convention: a real signal's spectrum is Hermitian-symmetric, so only the non-negative-frequency half is returned/needed). <code>sinad(x)</code> / <code>sinad(x, fs=, tones=, bins=, leak=)</code> -- signal-to-noise-and-distortion of a sampled record, plus the SNR, THD, SFDR and ENOB that come with it. With no excitation named, the largest non-DC bin is taken as the fundamental: the single-tone case. Name the tones for a multisine, in Hz via <code>tones=</code> (with <code>fs=</code>) or directly as bin indices via <code>bins=</code> -- treating a multisine as one tone counts every other tone as noise and reads tens of dB low, which is the whole reason the excitation set is a parameter. <code>leak=</code> widens each tone by that many bins either side, for a record that is not exactly coherent. It defaults to 0 because widening hides close-in noise inside the signal and flatters the answer; that has to be the caller's decision.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
-<h2>See also</h2>
-<p><a href="enob_estimate.html"><code>enob_estimate</code></a> &mdash; documented in the same entry.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -127,7 +125,7 @@ ideal 12-bit ADC: SINAD = 74 dB, ENOB = 12 bits</pre></div></div><p class="fnfro
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

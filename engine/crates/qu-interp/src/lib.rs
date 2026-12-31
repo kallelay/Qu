@@ -21,7 +21,7 @@ const LINE_MASK: u32 = (1u32 << LINE_BITS) - 1;
 use qu_syntax::{parse,parse_expr, Arg, Expr, Idx, FnBody, ImportSource, Param, Program, ReduceOp, Reduction, Stmt, TypeTag, TYPE_TAGS};
 use rayon::prelude::*;
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::io::Read as _;
 use std::io::Write as _;
@@ -29,6 +29,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
 mod channel;
+mod clusters;
+pub mod check;
+pub mod common;
+pub mod console;
+pub mod param_names;
+mod quick;
 mod assign_ops;
 mod const_ops;
 mod acq_ops;
@@ -70,6 +76,7 @@ mod signal_flow_tests;
 mod async2_tests;
 #[cfg(test)]
 mod on_error_tests;
+pub mod compare;
 pub mod plotting;
 /// `.qufig`: the editable figure file `savefig` writes and `load_figure` reads.
 pub mod qufig;
@@ -218,6 +225,7 @@ pub mod bytes_ops;
 pub mod ml_honesty;
 pub mod regions_ops;
 pub mod distributions;
+mod everyday;
 pub(crate) mod fit_stats;
 pub mod multivariate;
 pub mod native_ops;
@@ -271,6 +279,16 @@ pub mod net_ops;
 
 /// `serve(port)` — static folder + optional JSON API server (v0.4.47).
 pub mod serve_ops;
+/// The window of `open_app(folder, api=handler)` (v0.4.52).
+pub mod app_window;
+mod figure_ops;
+pub mod script_ops;
+mod form_window;
+mod pick_ops;
+#[cfg(feature = "pdf")]
+mod web_print;
+#[cfg(windows)]
+mod web_view;
 
 /// `serial_open`/`serial_ports`/`.read_line()`/`.read_bytes(n)`/`.write(data)`/
 /// `.available()`/`.close()` (§ real serial port I/O, 2026-09-01) — genuine
@@ -2442,6 +2460,7 @@ impl Value {
                 1,
                 vec![if *b { 1.0 } else { 0.0 }],
             )),
+            Value::Table(t) => t.to_matrix(),
             other => Err(format!("cannot use {} as a matrix", other.type_name())),
         }
     }
@@ -3845,7 +3864,7 @@ impl Rng {
     }
     /// Discrete uniform integer on `[lo, hi]` (inclusive both ends). Uses a
     /// plain `% span` reduction — the same accepted-bias tradeoff
-    /// `kmeans_fit`'s Fisher-Yates init already makes, negligible for the
+    /// `clusters::random_rows` already makes, negligible for the
     /// range sizes a script actually asks for.
     fn randi(&mut self, lo: i64, hi: i64) -> i64 {
         if hi <= lo {
@@ -4213,7 +4232,7 @@ pub const MODULE_EXPORTS: &[(&str, &[&str])] = &[
     ("xlsx", &["add_chart", "add_comment", "add_image", "add_nyquist_chart", "add_sheet", "add_validation", "autofilter", "clear", "color_scale", "column_width", "conditional_format", "copy_sheet", "create_table", "define_name", "delete_columns", "delete_rows", "delete_sheet", "discard", "fill_formula", "format_cells", "formula", "freeze_panes", "get_cell", "get_range", "hide_sheet", "insert_columns", "insert_rows", "merge", "move_range", "new", "open", "read", "rename_sheet", "row_height", "save_as", "set_cell", "set_formula", "set_range", "sheets", "sort_range", "to_pdf", "used_range", "write"]),
     ("pptx", &["new", "open", "save_as", "discard", "info", "set_info", "slide_count", "slides", "slide_text", "slide_title", "notes", "find_text", "replace_text", "layouts", "add_slide", "delete_slide", "move_slide", "duplicate_slide", "hide_slide", "unhide_slide", "add_text", "add_image", "add_table", "to_markdown", "to_pdf", "set_notes", "shapes", "set_shape_text", "delete_shape", "move_shape", "resize_shape", "set_slide_title", "bring_to_front", "send_to_back", "set_link", "links", "theme_colors", "theme_fonts", "set_theme_colors", "set_theme_fonts", "add_chart", "add_nyquist_chart", "add_shape", "align_shapes", "rotate_shape"]),
     ("docx", &["new", "open", "save_as", "discard", "full_text", "paragraphs", "headings", "find_text", "replace_text", "set_paragraph", "insert_paragraph", "remove_paragraph", "add_heading", "add_paragraph", "add_page_break", "add_table", "add_image", "tables", "set_cell", "comments", "footnotes", "endnotes", "info", "set_info", "accept_changes", "reject_changes", "to_markdown", "to_latex", "to_pdf", "links", "add_link", "add_comment", "bookmarks", "add_bookmark", "add_cross_ref", "fields", "add_field", "add_toc", "sections", "page_setup", "add_section_break", "header_text", "footer_text", "set_header", "set_footer", "add_list_item", "set_list", "add_column", "add_footnote", "add_row", "format_text", "line_spacing", "merge_cells", "move_paragraph", "split_cell", "track_delete", "track_insert"]),
-    ("pdf", &["add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "annotations", "attachments", "compress", "content_box", "crop_box", "crop_page", "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_attachment", "extract_image", "extract_pages", "extract_text", "fill_form", "find_text", "fix_field_names", "fonts", "form_fields", "from_images", "images", "info", "media_box", "merge", "move_page", "objects", "outlines", "page_count", "page_size", "remove_annotation", "render", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "split_at", "split_every", "strip_metadata", "structural_diff", "text_diff", "to_html", "watermark", "write_merge", "write_pages"]),
+    ("pdf", &["add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "annotations", "attachments", "compress", "content_box", "crop_box", "crop_page", "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_attachment", "extract_image", "extract_pages", "extract_text", "fill_form", "find_text", "fix_field_names", "fonts", "form_fields", "from_html", "from_images", "images", "info", "media_box", "merge", "move_page", "objects", "outlines", "page_count", "page_size", "remove_annotation", "render", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "split_at", "split_every", "strip_metadata", "structural_diff", "text_diff", "to_html", "watermark", "write_merge", "write_pages"]),
     ("image", &["load", "luma", "regions", "blur", "canny", "bilateral", "distance_transform", "skeleton", "fill_holes", "contours", "autocrop", "sobel", "scharr", "laplacian", "gradient_magnitude", "rgb2hsv", "hsv2rgb", "rgb2lab", "lab2rgb", "watershed"]),
     ("svg", &["rect", "circle", "line", "path", "text"]),
     ("sparse", &["from_triplets", "from_dense", "eye", "diag", "random", "size", "nnz", "density", "to_dense", "get", "triplets", "transpose", "add", "sub", "scale", "mul", "hadamard", "solve", "cg", "gmres", "bicgstab", "diffmat", "laplacian"]),
@@ -4367,6 +4386,9 @@ pub struct Interp {
     /// Files already brought in by `import`, canonicalised. A file runs
     /// once per session -- see `exec_import`.
     imported: std::collections::HashSet<String>,
+    /// Names of the functions defined since the file `import` now being run
+    /// began, for its alias; `None` outside an import.
+    defined: Option<Vec<String>>,
     /// Sources bundled INTO a binary built by `qu build`, keyed by path
     /// relative to `bundle_root`, forward-slash separated.
     ///
@@ -4561,6 +4583,9 @@ pub struct Interp {
     /// neither a `runtime error:` prefix nor a stray message for the
     /// ordinary, successful case (`exit()` with no arguments).
     pub exit_code: Option<i32>,
+    /// The `serve`/`open_app` that is running, for `stop_server` and
+    /// `page_send` in its handlers.
+    pub(crate) server: Option<serve_ops::Live>,
     pub figures: usize,
     /// the current figure's panel/axes/legend/annotation state (Â§ plotting) --
     /// built up by `plot`/`xlabel`/`legend`/â€¦ and exported by `savefig`.
@@ -4590,6 +4615,9 @@ pub struct Interp {
     /// this, I don't want it kept," a deliberately different intent from
     /// `figure()`'s "start a new one, keep the old one around."
     pub figure_history: Vec<Figure>,
+    /// Report files (`write_report`, `flush(r, ...)`) written since the host
+    /// last emptied this, so it can offer to open them.
+    pub written_reports: Vec<String>,
     /// Set by the interactive REPL only: makes the `show` command write the
     /// figures finished since the last `show` to a temp HTML page and queue
     /// its path in `shown_pages` for the host to open.
@@ -4697,7 +4725,8 @@ pub struct Interp {
     /// (never observably wrong: a `try` catching an error necessarily
     /// means at least one statement executed).
     current_line: u32,
-    /// Display names of imported source files; `SourceLine` values carry
+    /// Display names of imported source files and of those given to
+    /// `run_file`; `SourceLine` values carry
     /// `index + 1` above `LINE_BITS` (0 = the main script). See
     /// `parse_tagged`.
     file_tags: Vec<String>,
@@ -4756,8 +4785,14 @@ pub struct Interp {
     /// `check_sandbox`'s own doc comment for the exact v1 deny list and why
     /// it lives there rather than scattered across individual match arms.
     sandboxed: bool,
+    /// `--sandbox` was given from outside: `sandbox_mode(false)` cannot undo it.
+    sandbox_fixed: bool,
     /// `qu run --dry-run`: file-writing builtins are reported and skipped.
     dry_run: bool,
+    /// For `qu compare`: what the calls that write a file were given.
+    writes: Option<Writes>,
+    /// For `qu compare`: the files that are read.
+    watch: Option<Arc<compare::Watch>>,
     /// `file_versioning(true)` / `QU_FILE_HISTORY=1`: keep a version of
     /// every file a builtin is about to overwrite -- see `file_history.rs`.
     file_history: bool,
@@ -4767,6 +4802,11 @@ pub struct Interp {
     /// call inside a loop warns once rather than ten thousand times and
     /// buries the output it is trying to draw attention to.
     warned_deprecated: std::collections::HashSet<String>,
+    /// `v.append` whose lost result was mentioned already: once is enough,
+    /// also in a loop.
+    noted_lost: std::collections::HashSet<String>,
+    /// While set, a new warning is not printed but noted here (`quick.rs`).
+    hushed: Option<bool>,
     /// Directory of the file currently being imported, innermost last.
     /// An `import` inside a module resolves against its own directory, so
     /// a module can name its sibling without knowing where the process was
@@ -4790,6 +4830,14 @@ pub struct Interp {
     /// `apply`/`pmap`/`spawn` soft-compiled fast path bypass
     /// `call_tracked` entirely and are not counted here).
     profile_stats: HashMap<String, (u64, std::time::Duration)>,
+    /// The same per line, by its (tagged) number: how often a statement ran
+    /// that begins there, and for how long, with everything it calls. The body
+    /// of a loop on a fast path is not run statement by statement; its time
+    /// belongs to the line of the loop.
+    line_stats: HashMap<u32, (u64, std::time::Duration)>,
+    /// The lines and functions whose time is being taken right now.
+    timed_lines: HashSet<u32>,
+    timed_calls: HashSet<String>,
     /// § in-program report snapshot (2026-09-01) — every source string
     /// ever handed to `run()`, concatenated in call order (separated by a
     /// newline if the previous chunk didn't already end in one). For the
@@ -5084,6 +5132,16 @@ enum EvaluatedIdx {
     },
 }
 
+/// One position in an array.
+fn position(v: &Value) -> R<usize> {
+    v.as_index().map_err(|m| EvalError {
+        msg: match v.as_num() {
+            Ok(n) if n < 0.0 => format!("{m} -- the last element is `x[end]`, the one before it `x[end-1]`"),
+            _ => m,
+        },
+    })
+}
+
 fn boolean_index_message(b: bool) -> String {
     format!(
         "`{b}` is not a position, so it cannot be an index -- to select elements by a condition use a mask of the same length (`x[x > 0]`); to pick by a flag, write `x[{b} ? 1 : 0]`"
@@ -5111,19 +5169,19 @@ fn sel_from_values(idx: EvaluatedIdx, len: usize) -> R<Sel> {
                 }
                 Ok(Sel::Many(numeric::selection::where_indices(&mask)))
             }
-            Value::Vec(sel) => Ok(Sel::Many(sel.iter().map(|x| *x as usize).collect())),
+            // Each one checked like a single position: until v0.4.52
+            // `x[[-1]]` was the first element, and `x[[-1]] = 5` changed it.
+            Value::Vec(sel) => sel.iter().map(|x| position(&Value::Num(*x))).collect::<R<_>>().map(Sel::Many),
             // v0.4.40: `true` used to read as position 1 and `false` as 0.
             Value::Bool(b) => e(boolean_index_message(b)),
-            other => Ok(Sel::Scalar(
-                other.as_index().map_err(|m| EvalError { msg: m })?,
-            )),
+            other => Ok(Sel::Scalar(position(&other)?)),
         },
         EvaluatedIdx::Slice { lo, hi, step } => {
             if let Some(Value::Bool(b)) = [&lo, &hi, &step].into_iter().flatten().find(|v| matches!(v, Value::Bool(_))) {
                 return e(boolean_index_message(*b));
             }
             let lo = match lo {
-                Some(v) => v.as_index().map_err(|m| EvalError { msg: m })?,
+                Some(v) => position(&v)?,
                 None => 0,
             };
             // Both ends are INCLUSIVE, like every other range in the
@@ -5143,8 +5201,8 @@ fn sel_from_values(idx: EvaluatedIdx, len: usize) -> R<Sel> {
             let st = match step {
                 Some(v) => {
                     let s = v.as_num().map_err(|m| EvalError { msg: m })?;
-                    if s <= 0.0 {
-                        return e("slice step must be positive in M2");
+                    if s < 1.0 || s.fract() != 0.0 {
+                        return e(format!("the step of a slice is a whole number from 1 on, found {s} (for the reverse order write `reverse(x)`)"));
                     }
                     s as usize
                 }
@@ -6893,12 +6951,15 @@ impl Interp {
             argv_pool: Vec::new(),
             interp_cache: FastMap::default(),
             imported: std::collections::HashSet::new(),
+            defined: None,
             bundled_sources: HashMap::new(),
             bundle_root: None,
             open_modules: Vec::new(),
             meter_mode: None,
             unit_domain: None,
             warned_deprecated: std::collections::HashSet::new(),
+            noted_lost: std::collections::HashSet::new(),
+            hushed: None,
             import_dirs: Vec::new(),
             frame_refs: Vec::new(),
             frame_globals: Vec::new(),
@@ -6946,6 +7007,7 @@ impl Interp {
             nobody_to_ask: false,
             interrupt: None,
             exit_code: None,
+            server: None,
             screen_export_warned: false,
             legend_fit_warned: false,
             script_args: Vec::new(),
@@ -6955,6 +7017,7 @@ impl Interp {
             figures: 0,
             figure: Figure::new(),
             figure_history: Vec::new(),
+            written_reports: Vec::new(),
             show_display: false,
             show_shown_upto: 0,
             show_page_counter: 0,
@@ -6992,11 +7055,17 @@ impl Interp {
             next_llm_id: 0,
             index_len_stack: Vec::new(),
             sandboxed: false,
+            sandbox_fixed: false,
             dry_run: false,
+            writes: None,
+            watch: None,
             file_history: file_history::enabled_from_env(),
             archive_defaults: archive_ops::Defaults::default(),
             profiling: false,
             profile_stats: HashMap::new(),
+            line_stats: HashMap::new(),
+            timed_lines: HashSet::new(),
+            timed_calls: HashSet::new(),
             source: String::new(),
         }
     }
@@ -7026,6 +7095,35 @@ impl Interp {
         }
     }
 
+    /// Open a window for every form the script has shown and call its
+    /// functions until the last one is closed; at once back without one.
+    /// For a host that has no window of its own, after `run`.
+    pub fn show_forms(&mut self) -> R<()> {
+        form_window::show(self)
+    }
+
+    /// Every figure of this run, oldest first, the open one last.
+    pub(crate) fn figures(&self) -> Vec<&Figure> {
+        let open = (!self.figure.is_pristine()).then_some(&self.figure);
+        self.figure_history.iter().chain(open).collect()
+    }
+
+    /// `figures` as the text of `.qufig` files, for another process.
+    pub fn figure_texts(&self) -> Result<Vec<String>, String> {
+        self.figures().into_iter().map(qufig::to_string).collect()
+    }
+
+    /// Does a `spawn`ed function still run? It would after this interpreter
+    /// is gone, as long as the process lives.
+    pub fn has_running_workers(&self) -> bool {
+        self.workers.values().any(|w| !w.is_done())
+    }
+
+    /// The folder of the script that runs, if it is a file.
+    pub(crate) fn script_folder(&self) -> Option<&std::path::Path> {
+        (!self.script_name.is_empty()).then(|| self.import_dirs.first().map(|p| p.as_path())).flatten()
+    }
+
     /// Install the sources `qu build` bundled into this binary, keyed by
     /// path relative to `root` with forward slashes. Call after
     /// `set_script_path` (whose directory `root` should match); see
@@ -7044,8 +7142,40 @@ impl Interp {
         self.dry_run = on;
     }
 
+    /// For the program that runs the script: the script cannot undo it.
     pub fn set_sandboxed(&mut self, on: bool) {
         self.sandboxed = on;
+        self.sandbox_fixed = on;
+    }
+
+    /// From here on, note what every call that writes a file is given.
+    pub fn note_writes(&mut self) -> Writes {
+        self.writes.get_or_insert_with(Writes::default).clone()
+    }
+
+    /// From here on, tell `by` which files are read and which errors the script raises.
+    pub fn watch(&mut self, by: Arc<compare::Watch>) {
+        self.watch = Some(by);
+    }
+
+    /// What holds for the whole run, on whichever thread a part of it is.
+    pub(crate) fn limits(&self) -> Limits {
+        Limits {
+            sandboxed: self.sandboxed,
+            sandbox_fixed: self.sandbox_fixed,
+            dry_run: self.dry_run,
+            file_history: self.file_history,
+            archive_defaults: self.archive_defaults.clone(),
+            writes: self.writes.clone(),
+            watch: self.watch.clone(),
+        }
+    }
+
+    /// Say that a file is not written, unless the calls are noted anyway.
+    pub(crate) fn say_skipped(&self, what: std::fmt::Arguments) {
+        if self.writes.is_none() {
+            eprintln!("dry-run: skipped {what}");
+        }
     }
 
     /// `qu run --profile`: from this point on, `call_tracked` times every
@@ -7065,6 +7195,23 @@ impl Interp {
         self.profile_stats
             .iter()
             .map(|(name, (calls, dur))| (name.as_str(), *calls, *dur))
+            .collect()
+    }
+
+    /// The text of everything that was run so far.
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// `(file, line, how often, time)` for every line that ran while profiling
+    /// was on. `file` is empty for the script itself.
+    pub fn line_stats(&self) -> Vec<(String, u32, u64, std::time::Duration)> {
+        self.line_stats
+            .iter()
+            .map(|(at, (n, t))| {
+                let file = if at >> LINE_BITS == 0 { String::new() } else { self.file_of(*at) };
+                (file, at & LINE_MASK, *n, *t)
+            })
             .collect()
     }
 
@@ -7673,6 +7820,30 @@ impl Interp {
         self.run_tagged(src, 0).map_err(|err| self.run_error_handlers(err))
     }
 
+    /// `run` for a host that runs several files in one interpreter: a trace
+    /// names `file` for whatever `src` defines, also when another file or a
+    /// prompt line calls it later.
+    pub fn run_file(&mut self, src: &str, file: &str) -> R<()> {
+        // The file being run reports a parse error as `run` does; the text
+        // `run_tagged` gives a tagged file is that of an imported one.
+        if file.is_empty() || parse(src).is_err() {
+            return self.run(src);
+        }
+        let tag = self.file_tag(file);
+        self.run_tagged(src, tag).map_err(|err| self.run_error_handlers(err))
+    }
+
+    /// The tag for `parse_tagged` that makes a trace name `file`. One per
+    /// name, because a session may run the same files thousands of times and
+    /// a tag has only the bits above `LINE_BITS`.
+    fn file_tag(&mut self, file: &str) -> u32 {
+        let at = self.file_tags.iter().position(|f| f == file).unwrap_or_else(|| {
+            self.file_tags.push(file.to_string());
+            self.file_tags.len() - 1
+        });
+        at as u32 + 1
+    }
+
     /// `run` for an imported file: its `SourceLine` markers carry `tag`.
     fn run_tagged(&mut self, src: &str, tag: u32) -> R<()> {
         // A run re-declares its UI from scratch (see `ui_widgets`): the
@@ -7715,8 +7886,8 @@ impl Interp {
     /// `;`/newline-separated ones assembled by the REPL's own multi-line
     /// block-continuation buffering (see `qu-cli`'s `cmd_repl`) — and report
     /// what the REPL should echo, MATLAB-style. This is REPL-only ergonomics
-    /// layered on top of `run`, not a change to its semantics: scripts,
-    /// `eval`, and `diary` all still call `run` and are completely
+    /// layered on top of `run`, not a change to its semantics: scripts and
+    /// `diary` still call `run` and are completely
     /// unaffected by anything below.
     ///
     /// **Suppression convention.** Qu's grammar already gives `;` a meaning
@@ -7743,6 +7914,8 @@ impl Interp {
     /// they've written their own text into `self.out`) is never echoed, so
     /// existing output-producing calls never get double-printed.
     pub fn run_repl_line(&mut self, src: &str) -> R<Option<(String, Value)>> {
+        // As in `run`: a trace must not name the frames of an earlier line.
+        self.last_error_site = None;
         let prog: Program = parse(src).map_err(|pe| EvalError {
             msg: pe.to_string(),
         })?;
@@ -7798,6 +7971,74 @@ impl Interp {
         Ok(echo)
     }
 
+    /// Forget every figure, as a fresh interpreter would, keeping variables:
+    /// a host that runs a whole script file again must not draw over the
+    /// last run's curves.
+    pub fn clear_figures(&mut self) {
+        self.figure = Figure::new();
+        self.figure_history.clear();
+        self.figures = 0;
+        self.show_shown_upto = 0;
+    }
+
+    /// Close the current figure but keep it, so that what is drawn next goes
+    /// into a new one.
+    pub fn finish_figure(&mut self) {
+        if !self.figure.is_pristine() {
+            self.figure_history.push(std::mem::replace(&mut self.figure, Figure::new()));
+        } else {
+            self.figure = Figure::new();
+        }
+        self.figures = 0;
+    }
+
+    /// Keep the figure among those of the run, for reports and exports. While
+    /// a window or a server is open its functions draw again and again, so of
+    /// theirs only the newest 100 stay.
+    fn keep_figure(&mut self) {
+        if self.figure.is_pristine() {
+            return;
+        }
+        self.figure_history.push(self.figure.clone());
+        if let Some(first) = self.server.as_ref().map(|live| live.figures) {
+            if self.figure_history.len() > first + 100 {
+                self.figure_history.remove(first);
+                if self.show_shown_upto > first {
+                    self.show_shown_upto -= 1;
+                }
+            }
+        }
+    }
+
+    /// The position, counted from 1, of the figure being drawn into among all
+    /// the figures held -- the number a host's figure list shows for it.
+    fn figure_number(&self) -> usize {
+        self.figure_history.len() + 1
+    }
+
+    /// Forget what `import` did, so a whole script file starts as in a fresh
+    /// interpreter: it does not trip over names an earlier run opened, and a
+    /// module file that was edited since is read again. What the modules
+    /// defined stays, like any other variable or function.
+    pub fn clear_imports(&mut self) {
+        self.open_modules.clear();
+        self.imported.clear();
+    }
+
+    /// Print a pending note about how a vector was broadcast (`run_repl_line`
+    /// leaves it pending).
+    pub fn flush_notes(&mut self) {
+        self.drain_broadcast_note();
+    }
+
+    fn note_report(&mut self, path: &str) {
+        let full = std::env::current_dir()
+            .map(|d| d.join(path).to_string_lossy().into_owned())
+            .unwrap_or_else(|_| path.to_string());
+        self.written_reports.retain(|p| p != &full);
+        self.written_reports.push(full);
+    }
+
     fn exec_block(&mut self, stmts: &[Stmt]) -> R<()> {
         for s in stmts {
             if let Some(flag) = &self.interrupt {
@@ -7811,7 +8052,17 @@ impl Interp {
             match s {
                 Stmt::SourceLine(n) => self.current_line = *n,
                 _ => {
+                    // A line that calls its own function again is timed once.
+                    let timed = self.profiling.then(|| (self.current_line, self.timed_lines.insert(self.current_line), std::time::Instant::now()));
                     let r = self.exec(s);
+                    if let Some((line, outermost, start)) = timed {
+                        let of = self.line_stats.entry(line).or_default();
+                        of.0 += 1;
+                        if outermost {
+                            of.1 += start.elapsed();
+                            self.timed_lines.remove(&line);
+                        }
+                    }
                     // v0.4.22: an elementwise matrix op may have left a
                     // `broadcast` note (see `BroadcastNote`); say it now, even
                     // if the statement went on to fail.
@@ -7973,12 +8224,13 @@ impl Interp {
         // chunks fell. See the fold further down.
         let lanes = rayon::current_num_threads().max(1);
         let chunk_size = seq.len().div_ceil(lanes * 4).max(1);
+        let limits = self.limits();
         let order: Vec<usize> = (0..seq.len()).collect();
 
         let results: Vec<R<(usize, usize, VarMap, Vec<Vec<Value>>)>> = order
             .par_chunks(chunk_size)
             .map(|idxs| -> R<(usize, usize, VarMap, Vec<Vec<Value>>)> {
-                let mut worker = Interp::new();
+                let mut worker = limits.worker();
                 worker.env = pre_loop_env.clone();
                 worker.typed_any = typed_any;
                 worker.global_types = types_snapshot.clone();
@@ -9007,9 +9259,9 @@ impl Interp {
                          (found `{callee:?}`)"
                     ));
                 };
-                let (mut argv, seed, axis, style) = self.eval_call_args(args)?;
+                let (mut argv, style) = self.eval_call_args(args)?;
                 argv.insert(0, cur);
-                let v = self.call_named(fname, argv, seed, axis, style)?;
+                let v = self.call_named(fname, argv, None, None, style)?;
                 self.assign_updated(name, v, *suffix)
             }
             Stmt::Assign { name, op, rhs, in_place, suffix } => {
@@ -9248,6 +9500,9 @@ impl Interp {
                         Some(m) => Some(display_value(&self.eval(m)?)),
                         None => None,
                     };
+                    if let (Some(w), Some(m)) = (&self.watch, &m) {
+                        w.says(m);
+                    }
                     e(assert_ops::failure(text, m))
                 }
             }
@@ -9768,7 +10023,19 @@ impl Interp {
         if matches!(value, Value::Nothing) {
             return;
         }
-        let Expr::Call { callee, .. } = ex else { return };
+        let Expr::Call { callee, args } = ex else { return };
+        // `append(v, 3)`, the same mistake as a function call. Here a name
+        // list is needed: `write_table(t, path)` works on the disk.
+        if let (Expr::Name(f), Some(qu_syntax::Arg::Pos(Expr::Name(v)))) = (callee.as_ref(), args.first()) {
+            let plain = matches!(
+                self.var_get(v),
+                Some(Value::Vec(_) | Value::CVec(_) | Value::Mask(_) | Value::Mat(_) | Value::CMat(_) | Value::List(_) | Value::Str(_) | Value::Table(_) | Value::Dict(_) | Value::Record(_))
+            );
+            if plain && check::GIVES_A_COPY.contains(&f.as_str()) && !self.has_user_fn(f) && self.noted_lost.insert(format!("{f} {v}")) {
+                let _ = writeln!(self.out, "  note: {}", check::lost_result(f, v, false));
+            }
+            return;
+        }
         let Expr::Field { value: recv, name: method } = callee.as_ref() else {
             return;
         };
@@ -9793,7 +10060,8 @@ impl Interp {
         // future builder gets it for free, and `v.append(3)` -- which
         // returns a NEW vector, not `v` -- still warns.
         if let Some(current) = self.var_get(recv_name) {
-            if value_unchanged(current, value) {
+            // `form.add("button", ...)` works on the form, not on a copy.
+            if value_unchanged(current, value) || gui::handle_id(current).is_some() {
                 return;
             }
             // `docx.replace_text(doc, ...)`: the receiver is a MODULE, so
@@ -9804,12 +10072,9 @@ impl Interp {
                 return;
             }
         }
-        let _ = writeln!(
-            self.out,
-            "  note: `{recv_name}.{method}(...)` computes a new value and discards it -- \
-             did you mean `@{recv_name}.{method}(...)` to update `{recv_name}` in place, \
-             or `{recv_name} = {recv_name}.{method}(...)`?"
-        );
+        if self.noted_lost.insert(format!("{recv_name}.{method}")) {
+            let _ = writeln!(self.out, "  note: {}", check::lost_result(method, recv_name, true));
+        }
     }
 
     /// Bare figure/axes commands (`grid`, `box`, `hold`, `show`, `close`,
@@ -10019,7 +10284,7 @@ impl Interp {
                 // uses, and pristine-guarded for the same reason: a bare
                 // `show` with nothing drawn should not push a blank figure.
                 if !self.figure.is_pristine() {
-                    self.figure_history.push(self.figure.clone());
+                    self.keep_figure();
                     self.figure.start_next();
                 }
                 let _ = writeln!(self.out, "· show {}", words.join(" "));
@@ -10214,8 +10479,8 @@ impl Interp {
 
     /// `savefig(path)` -- dispatches by extension. SVG/HTML/TikZ share one
     /// draw-command list (`plotting::build_draw_ops`) so they never visually
-    /// disagree; PNG/PDF need their own encoders and are tracked in IMPL.md.
-    fn save_figure(&mut self, path: &str, embed_fonts: bool, refresh: Option<f64>) -> R<()> {
+    /// disagree; a PNG (v0.4.52) is the PDF drawn by PDFium, as `pdf.render` does.
+    fn save_figure(&mut self, path: &str, embed_fonts: bool, refresh: Option<f64>, dpi: Option<f64>) -> R<()> {
         let ext = std::path::Path::new(path)
             .extension()
             .and_then(|e| e.to_str())
@@ -10229,13 +10494,10 @@ impl Interp {
         let height = self.figure.height;
         // PDF is a real third backend now (see `plotting::render_pdf`,
         // BACKLOG.md item [25]), sharing `build_draw_ops` with SVG/TikZ so
-        // all three agree on the figure's content. Full-figure PNG export
-        // still needs a real 2D rasterizer (scanline polygon fill,
-        // anti-aliased lines, bitmap font rendering) that this pass
-        // deliberately does not attempt -- kept as a clear error rather than
-        // a silently blank/broken file. PNG export for actual raster content
-        // (`Value::Image`) IS supported, via `save_image(path, img)` -- see
-        // `image::encode_png`.
+        // all three agree on the figure's content.
+        if dpi.is_some() && ext != "png" {
+            return e(format!("savefig: dpi= is for .png, the other formats have no pixels; got `{path}`"));
+        }
         let is_html = matches!(ext.as_str(), "html" | "htm");
         if refresh.is_some() && !is_html {
             return e(format!("savefig: refresh= makes a page that reloads itself, so the file must end in .html, not `{path}`"));
@@ -10249,15 +10511,11 @@ impl Interp {
             "qufig" => qufig::to_string(&self.figure)
                 .map_err(|err| EvalError { msg: format!("savefig: {err}") })?
                 .into_bytes(),
-            "png" => {
-                return e(
-                    "savefig: `.png` full-figure export isn't supported (needs a real 2D rasterizer -- polygon fill, anti-aliased lines, bitmap font rendering -- tracked as a separate, larger future item, not this pass's PDF backend) -- use .svg, .html, .tikz, .pdf or .qufig for a full figure; `.png` IS supported for raster `Value::Image` content via save_image(path, img)"
-                )
-            }
-            "" => return e("savefig needs a file extension: .svg, .html, .tikz, .pdf or .qufig"),
+            "png" => figure_png(&plotting::render_pdf(&self.figure, width, height), dpi.unwrap_or(200.0))?,
+            "" => return e("savefig needs a file extension: .png, .svg, .html, .tikz, .pdf or .qufig"),
             other => {
                 return e(format!(
-                    "savefig: unsupported format `.{other}` -- use .svg, .html, .tikz, .pdf or .qufig"
+                    "savefig: unsupported format `.{other}` -- use .png, .svg, .html, .tikz, .pdf or .qufig"
                 ))
             }
         };
@@ -10619,7 +10877,7 @@ impl Interp {
                             "`{n}` is a module and is not imported -- write `import {n}` first"
                         ))
                     } else {
-                        e(format!("`{n}` is not defined"))
+                        e(check::unknown_name(n, self.env.keys().map(|k| -> &str { k })))
                     }
                 }
             },
@@ -10843,6 +11101,13 @@ impl Interp {
         let seeds: Vec<u64> = (0..jobs.len()).map(|_| self.rng.next_u64()).collect();
         let env_snapshot = self.visible_env_snapshot();
         let methods_snapshot = self.methods.clone();
+        let limits = self.limits();
+        let near = |p: &queue_pool::PoolHandle| -> R<()> {
+            if limits.sandboxed && !p.spec.remote.is_empty() {
+                return e("sandbox: jobs for another computer are disabled in sandboxed execution");
+            }
+            Ok(())
+        };
 
         if let Expr::Name(name) = pool {
             if name == "any" && !self.var_contains(name) {
@@ -10854,12 +11119,14 @@ impl Interp {
                          `pool <name> with cpu = ... end pool`) — none exist yet",
                     );
                 }
+                pools.iter().try_for_each(|p| near(p))?;
                 let results = queue_pool::run_jobs_auto(
                     jobs,
                     pools,
                     env_snapshot,
                     methods_snapshot,
                     seeds,
+                    &limits,
                 )?;
                 return Ok(Value::List(Arc::new(results)));
             }
@@ -10872,12 +11139,14 @@ impl Interp {
                 pool_val.type_name()
             ));
         };
+        near(&pool_handle)?;
         let results = queue_pool::run_jobs_on_pool(
             jobs,
             &pool_handle,
             env_snapshot,
             methods_snapshot,
             seeds,
+            &limits,
         )?;
         Ok(Value::List(Arc::new(results)))
     }
@@ -11325,6 +11594,10 @@ impl Interp {
                 }
                 other => e(format!("cannot convert a {} to a vector", other.type_name())),
             },
+            // A table has its shape already.
+            "matrix" if matches!(v, Value::Table(_) | Value::Mat(_)) => {
+                Ok(Value::Mat(Arc::new(v.to_matrix().map_err(|msg| EvalError { msg })?)))
+            }
             // Shape contracts that cannot mean anything without dimensions.
             // Naming the full form is the entire fix the reader needs.
             "matrix" | "matrix_rows" | "reshape" => e(format!(
@@ -11366,6 +11639,10 @@ impl Interp {
     }
 
     fn eval_field(&mut self, v: Value, name: &str) -> R<Value> {
+        // `amplitude.value`: a widget of a form, as it is now
+        if let Some(id) = gui::handle_id(&v) {
+            return self.gui_get(id, name);
+        }
         // method-call sugar `x.f` is handled in eval_call; a bare field on a
         // vector supports a few readable accessors.
         if let Value::Quantity(inner, tag) = v {
@@ -11521,6 +11798,13 @@ impl Interp {
             // named `T`/`H`" and would silently prefer the transpose reading.
             (_, "T") => self.transpose_value(v, false),
             (_, "H") => self.transpose_value(v, true),
+            // `x.shape`, as in NumPy
+            _ if BUILTIN_NAMES.contains(&name) => e(format!("no field `{name}` on {} -- it is a function: `{name}(x)`", v.type_name())),
+            (Value::Spectrum(..), _) => e(format!("no field `{name}` on spectrum -- it has mag, phase, freq, df, Fs, N, nyquist, bins, norm")),
+            (Value::Signal(..), _) => e(format!("no field `{name}` on signal -- it has Fs, N, t, t0, duration, unit, calibrated")),
+            (Value::Vec(_), "labels" | "centers" | "inertia") => e(format!(
+                "no field `{name}` on vector -- `kmeans(X, k)` gives the labels themselves; `kmeans_model(X, k)` has labels, centers and inertia"
+            )),
             _ => e(format!("no field `{name}` on {}", v.type_name())),
         }
     }
@@ -11599,19 +11883,19 @@ impl Interp {
             // `input(...) |> dense(...) |> compile(optimizer=..., loss=...)`
             // pipeline API, which depends on keyword args surviving a pipe
             // stage the same way they survive a normal call. Fixed by
-            // reusing `eval_call_args`' own `Pos`/`Named` split (including
-            // its `seed=`/`axis=` carve-out, for consistency with every
-            // other call form) instead of flattening everything to `argv`.
+            // reusing `eval_call_args`' own `Pos`/`Named` split instead of
+            // flattening everything to `argv`. The call itself is the one
+            // of `f(x, ...)`, so `M |> sum(axis=1)` means what it says.
             Expr::Call { callee, args } => {
                 if let Expr::Name(f) = &**callee {
-                    let (mut argv, seed, _axis, style) = self.eval_call_args(args)?;
+                    let (mut argv, style) = self.eval_call_args(args)?;
                     argv.insert(0, v);
-                    self.apply_seeded(f, argv, seed, style)
+                    if style.is_empty() { self.apply_seeded(f, argv, None, style) } else { self.call_named(f, argv, None, None, style) }
                 } else if let Expr::Field { value: recv_expr, name } = &**callee {
                     if let Some(real) = self.namespace_alias(recv_expr, name) {
-                        let (mut argv, seed, _axis, style) = self.eval_call_args(args)?;
+                        let (mut argv, style) = self.eval_call_args(args)?;
                         argv.insert(0, v);
-                        return self.apply_seeded(real, argv, seed, style);
+                        return self.call_named(real, argv, None, None, style);
                     }
                     // `x |> image.blur(2, ...)` — same module carve-out as
                     // the bare-Field arm above, with explicit args: the
@@ -11621,12 +11905,9 @@ impl Interp {
                     let recv = self.eval(recv_expr)?;
                     if let Value::Module(ns) = &recv {
                         let qualified = format!("{ns}::{name}");
-                        let (mut argv, seed, _axis, style) = self.eval_call_args(args)?;
+                        let (mut argv, style) = self.eval_call_args(args)?;
                         argv.insert(0, v);
-                        if self.has_user_fn(&qualified) {
-                            return self.apply(&qualified, argv, style);
-                        }
-                        return self.call_named(&qualified, argv, seed, None, style);
+                        return self.call_named(&qualified, argv, None, None, style);
                     }
                     e("pipe stage must be a function")
                 } else {
@@ -11689,11 +11970,20 @@ impl Interp {
                 return self.eval_call(&Expr::Name(real.to_string()), args);
             }
             let recv = self.eval(value)?;
-            let (mut argv, seed, axis, style) = self.eval_call_args(args)?;
             if gui::handle_id(&recv).is_some() {
-                argv.insert(0, recv);
+                // A widget holds the function it is given. `eval_call_args`
+                // would keep it in `lambdas` as well, for as long as the
+                // program runs, and a canvas may be drawn again all day.
+                let (mut argv, mut style) = (vec![recv], Vec::new());
+                for a in args {
+                    match a {
+                        Arg::Pos(ex) => argv.push(self.eval(ex)?),
+                        Arg::Named(k, ex) => style.push((k.clone(), self.eval(ex)?)),
+                    }
+                }
                 return self.gui_call(name, argv, style);
             }
+            let (mut argv, style) = self.eval_call_args(args)?;
             // `xlsx.read(path)` — a module namespace is NOT a receiver.
             //
             // Every other `recv.method(...)` means `method(recv, ...)`, but
@@ -11704,10 +11994,7 @@ impl Interp {
             // `xlsx::read`, and nothing anywhere is called plain `read`.
             if let Value::Module(ns) = &recv {
                 let qualified = format!("{ns}::{name}");
-                if self.has_user_fn(&qualified) {
-                    return self.apply(&qualified, argv, style);
-                }
-                return self.call_named(&qualified, argv, seed, axis, style);
+                return self.call_named(&qualified, argv, None, None, style);
             }
             // A record field holding a function is called, not passed:
             // `ops.scale(3)` where `ops.scale` IS the function means what
@@ -11718,11 +12005,13 @@ impl Interp {
             if let Value::Record(fields) = &recv {
                 if let Some((_, Value::Func(fv))) = fields.iter().find(|(k, _)| k == name) {
                     let fv = Arc::clone(fv);
-                    return self.call_func_value_kw(&fv, argv, seed, axis, style);
+                    return self.call_func_value_kw(&fv, argv, style);
                 }
             }
+            // `t.write("a.csv")` writes the table; `write(t)` prints it.
+            let name = if name == "write" && matches!(recv, Value::Table(_)) && !self.has_user_fn(name) { "write_csv" } else { name };
             argv.insert(0, recv);
-            return self.call_named(name, argv, seed, axis, style);
+            return self.call_named(name, argv, None, None, style);
         }
         if let Expr::Name(f) = callee {
             // A variable holding a function is callable through the name it
@@ -11736,24 +12025,24 @@ impl Interp {
                 _ => None,
             };
             if let Some(fv) = held {
-                let (argv, seed, axis, style) = self.eval_call_args(args)?;
-                return self.call_func_value_kw(&fv, argv, seed, axis, style);
+                let (argv, style) = self.eval_call_args(args)?;
+                return self.call_func_value_kw(&fv, argv, style);
             }
             // `save(path, x)` needs the NAME `x`, not its value.
             if f == "save" && !self.has_user_fn(f) {
                 return self.eval_save(args);
             }
-            let (argv, seed, axis, style) = self.eval_call_args(args)?;
+            let (argv, style) = self.eval_call_args(args)?;
             if f == "Frame" { return self.gui_call(f, argv, style); }
-            return self.call_named(f, argv, seed, axis, style);
+            return self.call_named(f, argv, None, None, style);
         }
         // Any other callee -- an element of a list, a field of a record, a
         // call that returns a function -- is callable if it evaluates to
         // one: `(fs[1])(3)`, `make_adder(3)(4)`.
         let v = self.eval(callee)?;
         if let Value::Func(fv) = v {
-            let (argv, seed, axis, style) = self.eval_call_args(args)?;
-            return self.call_func_value_kw(&fv, argv, seed, axis, style);
+            let (argv, style) = self.eval_call_args(args)?;
+            return self.call_func_value_kw(&fv, argv, style);
         }
         e(format!(
             "a {} is not callable -- only functions and methods are",
@@ -11761,16 +12050,17 @@ impl Interp {
         ))
     }
 
-    /// Evaluates a call's argument list into positional values plus
-    /// `seed=`/`axis=`/`style`, shared by both call forms `eval_call`
-    /// handles (`f(args)` and `recv.f(args)`). `seed=`/`axis=` steer
-    /// builtin computation directly; everything else named (`color=`,
-    /// `label=`, `marker=`, `jac=`, `method=`, …) is a builtin-specific
-    /// keyword and goes to `style` for whichever builtin wants to read it.
+    /// Evaluates a call's argument list into positional and named values,
+    /// for every call form (`f(args)`, `recv.f(args)`, `x |> f(args)`).
     /// Kept as an ordered `Vec`, not a `HashMap`: `table(...)` builds
     /// columns straight from this list, and column order must be
     /// deterministic (a `HashMap`'s iteration order isn't).
-    fn eval_call_args(&mut self, args: &[Arg]) -> R<(Vec<Value>, Option<u64>, Option<usize>, Vec<(String, Value)>)> {
+    ///
+    /// `seed=` and `axis=` are names like any other here. Which of them
+    /// steer a builtin is decided when it is known that a builtin is called
+    /// (`steering`): up to 0.4.51 they were taken out at this point, and a
+    /// user's own `f(1, axis="rows")` got a 0, `table(dim=[1, 2])` no column.
+    fn eval_call_args(&mut self, args: &[Arg]) -> R<(Vec<Value>, Vec<(String, Value)>)> {
         let _dp = dprof::region(dprof::p::CALL_ARGS);
         let mut argv = match self.argv_pool.pop() {
             Some(mut v) => {
@@ -11779,8 +12069,6 @@ impl Interp {
             }
             None => Vec::with_capacity(args.len()),
         };
-        let mut seed: Option<u64> = None;
-        let mut axis: Option<usize> = None;
         let mut style: Vec<(String, Value)> = Vec::new();
         for a in args {
             match a {
@@ -11799,17 +12087,62 @@ impl Interp {
                 }
                 Arg::Named(k, ex) => {
                     let v = self.eval(ex)?;
-                    if k == "seed" {
-                        seed = Some(v.as_num().unwrap_or(0.0) as u64);
-                    } else if k == "axis" || k == "dim" {
-                        axis = Some(v.as_num().unwrap_or(0.0) as usize);
-                    } else {
-                        style.push((k.clone(), v));
-                    }
+                    style.push((k.clone(), v));
                 }
             }
         }
-        Ok((argv, seed, axis, style))
+        Ok((argv, style))
+    }
+
+    /// Takes `seed=` and `axis=`/`dim=` out of the named arguments of the
+    /// builtin `f`. Anything but a whole number is a mistake: `sum(M, axis=-1)`
+    /// used to count as `axis=0`.
+    fn steering(f: &str, style: &mut Vec<(String, Value)>) -> R<(Option<u64>, Option<usize>)> {
+        let (mut seed, mut axis) = (None, None);
+        if style.is_empty() || param_names::own_names(f) {
+            return Ok((seed, axis));
+        }
+        let mut i = 0;
+        while i < style.len() {
+            let key = style[i].0.as_str();
+            if !matches!(key, "seed" | "axis" | "dim") || (f != "flip" && param_names::placed_axis(f) == Some(key)) {
+                i += 1;
+                continue;
+            }
+            let whole = match &style[i].1 {
+                Value::Num(x) if *x >= 0.0 && x.fract() == 0.0 && *x < 1e19 => Some(*x),
+                _ => None,
+            };
+            if whole.is_none() && !param_names::known(f) {
+                i += 1; // no builtin of this name, most likely; it is told so later
+                continue;
+            }
+            let (key, v) = style.remove(i);
+            if key == "seed" {
+                if whole.is_none() && param_names::mentions(f, "seed") {
+                    return e(format!("{f}: `seed=` must be a whole number of 0 or more, found {}", display_value(&v)));
+                }
+                seed = Some(whole.unwrap_or(0.0) as u64);
+            } else {
+                if whole.is_none() && (param_names::mentions(f, "axis") || param_names::mentions(f, "dim")) {
+                    return e(format!("{f}: `{key}=` must be 0 (down each column) or 1 (along each row), found {}", display_value(&v)));
+                }
+                if axis.is_some() {
+                    return e(format!("{f}: `axis=` and `dim=` mean the same; give one of them, once"));
+                }
+                let mut at = whole.unwrap_or(0.0) as usize;
+                // `flip(A, dim=1)` counts from 1 as in MATLAB; `axis=` counts
+                // from 0, here as everywhere.
+                if f == "flip" && key == "axis" {
+                    if whole.is_none() || at > 1 {
+                        return e(format!("flip: `axis=` is 0 (the rows change places) or 1 (the columns do), found {}", display_value(&v)));
+                    }
+                    at += 1;
+                }
+                axis = Some(at);
+            }
+        }
+        Ok((seed, axis))
     }
 
     /// `@`-triggered in-place fast path (§ in-place mutation for
@@ -12048,21 +12381,16 @@ impl Interp {
         let Expr::Call { callee, args } = rhs else {
             return Ok(None);
         };
-        let Expr::Name(fname) = callee.as_ref() else {
-            return Ok(None);
+        let itself = |x: &Expr| matches!(x, Expr::Name(n) if n == name);
+        // `x = append(x, v)`, `x = x.append(v)` and `@x.append(v)`
+        let value_expr = match (callee.as_ref(), args.as_slice()) {
+            (Expr::Name(f), [Arg::Pos(x), Arg::Pos(v)]) if f == "append" && itself(x) => v,
+            (Expr::Field { value: x, name: f }, [Arg::Pos(v)]) if f == "append" && itself(x) => v,
+            _ => return Ok(None),
         };
-        if fname != "append" || args.len() != 2 {
+        if self.has_user_fn("append") {
             return Ok(None);
         }
-        let Arg::Pos(first) = &args[0] else {
-            return Ok(None);
-        };
-        if !matches!(first, Expr::Name(n) if n == name) {
-            return Ok(None);
-        }
-        let Arg::Pos(value_expr) = &args[1] else {
-            return Ok(None);
-        };
         // Read-only check so the common "wrong shape for this fast path"
         // case falls through to the ordinary call having evaluated
         // nothing yet -- `value_expr` is only evaluated once, either here
@@ -12093,10 +12421,7 @@ impl Interp {
         let result = match cur {
             // v0.4.38: `[]` has no type yet, so the first true/false makes
             // it a mask, exactly as `[true]` already was.
-            Value::Vec(arc) if arc.is_empty() && matches!(value, Value::Bool(_)) => {
-                let Value::Bool(b) = value else { unreachable!() };
-                Value::Mask(vec![b])
-            }
+            Value::Vec(arc) if arc.is_empty() && value.as_num().is_err() | matches!(value, Value::Bool(_)) => first_element(value),
             Value::Vec(mut arc) => {
                 let num = match value.as_num() {
                     Ok(n) => n,
@@ -12104,8 +12429,7 @@ impl Interp {
                         self.var_put(name, Value::Vec(arc));
                         return Err(EvalError {
                             msg: format!(
-                                "append: {m} -- `[]` and `[1, 2]` are vectors of numbers; \
-                                 to build a list of strings or mixed values start from `lines(\"\")`"
+                                "append: {m} -- this is a vector of numbers; a list starts from `[]` with a first value that is no number"
                             ),
                         });
                     }
@@ -12143,10 +12467,11 @@ impl Interp {
         // but that's a weaker guarantee than "IS `name`, directly" — falling
         // back to the generic path for anything looser is always correct,
         // just not optimized.
-        if !matches!(value.as_ref(), Expr::Name(recv) if recv == name) {
+        if !matches!(value.as_ref(), Expr::Name(recv) if recv == name) || self.has_user_fn(method) {
             return Ok(None);
         }
         match method.as_str() {
+            "append" => self.try_selfrebind_append(name, rhs),
             "sort" if matches!(self.var_get(name), Some(Value::Vec(_))) => {
                 self.try_inplace_sort(name, args)
             }
@@ -12172,7 +12497,14 @@ impl Interp {
         // args half, and required so a side-effecting arg expression that
         // happens to read `name` still sees the real value, never a
         // `var_take` placeholder.
-        let (argv, _seed, _axis, _style) = self.eval_call_args(args)?;
+        let (mut argv, style) = self.eval_call_args(args)?;
+        // `@x.sort(descending=true)`: the ordinary call knows its names.
+        if !style.is_empty() || argv.len() > 1 {
+            argv.insert(0, self.var_get(name).cloned().unwrap_or(Value::Nothing));
+            let sorted = self.call_named("sort", argv, None, None, style)?;
+            self.var_put(name, sorted);
+            return Ok(Some(()));
+        }
         let descending = matches!(argv.first(), Some(Value::Bool(true)));
         match self.var_take(name) {
             Some(Value::Vec(mut arc)) => {
@@ -12207,7 +12539,8 @@ impl Interp {
     /// it into the existing `ModelHandle` (via `Arc::make_mut`) instead of
     /// building a whole new one.
     fn try_inplace_particle_tracker_move(&mut self, name: &str, args: &[Arg]) -> R<Option<()>> {
-        let (argv, _seed, _axis, _style) = self.eval_call_args(args)?;
+        let (argv, style) = self.eval_call_args(args)?;
+        reject_unread_kwargs("move", &style.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), &[])?;
         let Some(dt) = argv.first().and_then(|v| v.as_num().ok()) else {
             return Ok(None);
         };
@@ -12262,7 +12595,7 @@ impl Interp {
     /// to re-wrap it unchanged (`(**particles).clone()`) — this path simply
     /// leaves the existing field alone.
     fn try_inplace_particle_tracker_update(&mut self, name: &str, args: &[Arg]) -> R<Option<()>> {
-        let (argv, _seed, _axis, style) = self.eval_call_args(args)?;
+        let (argv, style) = self.eval_call_args(args)?;
         let Some(obs) = argv.first() else {
             return Ok(None);
         };
@@ -12658,7 +12991,7 @@ impl Interp {
                 if pos >= arc.len() {
                     let n = arc.len();
                     self.var_put(name, Value::List(arc));
-                    return e(format!("index {pos} is outside 0..{} for a list of {n} elements", n.saturating_sub(1)));
+                    return e(format!("index {pos} is outside 0..{} for a list of {n} elements -- `append(x, v)` adds one at the end", n.saturating_sub(1)));
                 }
                 Arc::make_mut(&mut arc)[pos] = v;
                 self.var_put(name, Value::List(arc));
@@ -14204,6 +14537,10 @@ impl Interp {
                 return Ok(Value::Str(s.repeat(n).into()));
             }
         }
+        // `a \ b` solves `a * x = b`: for a single number that is `b / a`.
+        if op == ".\\" || (op == "\\" && matches!(a, Value::Num(_) | Value::Complex(_) | Value::Unit(..))) {
+            return self.binop(if op == "\\" { "/" } else { "./" }, b, a);
+        }
         // Unit-tracked quantities (design doc `docs/design/physical-units.md`
         // §2/§4) take priority over everything below — a `Value::Unit` is
         // never complex/matrix/`Signal`, so ordering relative to those
@@ -14308,7 +14645,7 @@ impl Interp {
             "^" | "**" | ".^" => map2(a, b, |x, y| x.powf(y)),
             "mod" => map2(a, b, |x, y| x.rem_euclid(y)),
             "==" | "!=" | "<" | ">" | "<=" | ">=" => compare(op, a, b),
-            _ => e(format!("operator `{op}` is not supported in M2")),
+            _ => e(format!("operator `{op}` does not work between a {} and a {}", a.type_name(), b.type_name())),
         }
     }
 
@@ -15867,6 +16204,7 @@ impl Interp {
                 msg: format!("{name}: the transform length must be a whole number >= 0, found {}", describe_arg(v)),
             })?),
         };
+        room_for(name, length.unwrap_or(0), 2)?;
         if inverse {
             reject_scaled_spectrum("ifft", src)?;
         }
@@ -16056,6 +16394,16 @@ impl Interp {
     /// purpose: these call sites only ever want to know "does ANY body
     /// exist under this name," not which overload would actually be
     /// picked for particular arguments.
+    /// Does every definition of `name` take `n` arguments, no more and no
+    /// less?
+    fn takes_exactly(&self, name: &str, n: usize) -> bool {
+        match (self.lambdas.get(name), self.methods.get(name)) {
+            (Some(f), _) => f.params.len() == n,
+            (None, Some(all)) => !all.is_empty() && all.iter().all(|m| m.params.len() == n),
+            _ => false,
+        }
+    }
+
     fn has_user_fn(&self, name: &str) -> bool {
         self.methods.get(name).is_some_and(|v| !v.is_empty())
             || self.lambdas.contains_key(name)
@@ -17622,7 +17970,7 @@ impl Interp {
             }
             "image::blur" => {
                 let radius = style_num(style, "radius")
-                    .or_else(|| arg_get(args, 1).and_then(|v| v.as_num().ok()))
+                    .or_else(|| num_at(args, 1))
                     .unwrap_or(1.0) as usize;
                 // The spec's §1 default: filter in linear light unless the
                 // caller explicitly asks for `space="srgb"` -- see
@@ -17951,6 +18299,8 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
 }
 
     fn exec_import(&mut self, source: &ImportSource, alias: Option<&str>) -> R<()> {
+        let _offline = self.sandboxed.then(qfs::stay_here);
+        let _watched = self.watch.clone().map(qfs::watched);
         match source {
             // A module written in Qu and shipped inside the binary
             // (`engine/crates/qu-interp/stdlib/*.qu`): `import sim`. Run
@@ -17963,8 +18313,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 let key = format!("stdlib:{name}");
                 if !self.imported.contains(&key) {
                     self.imported.insert(key);
-                    self.file_tags.push(format!("stdlib/{name}.qu"));
-                    let tag = self.file_tags.len() as u32;
+                    let tag = self.file_tag(&format!("stdlib/{name}.qu"));
                     self.import_dirs.push(std::path::PathBuf::from("."));
                     let ran = self.run_tagged(&src, tag);
                     self.import_dirs.pop();
@@ -18005,6 +18354,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     .as_deref()
                     .and_then(|root| Self::bundle_key(root, full))
                     .filter(|k| self.bundled_sources.contains_key(k));
+                if bundled.is_none() {
+                    // Before anything is asked of the system about this name.
+                    crate::qfs::may_open(full).map_err(|err| EvalError { msg: format!("import \"{path}\": {err}") })?;
+                }
                 let key = match &bundled {
                     // Not a filesystem path at all, so `canonicalize`'s
                     // fallback (the *written* path) would collide across
@@ -18029,13 +18382,13 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                             ),
                         })?,
                     };
-                    self.imported.insert(key);
+                    self.imported.insert(key.clone());
                     // Functions defined by the file land in `methods` the
                     // same way the importing script's own do; running it
                     // here rather than in a sandbox is what makes that
                     // work, and is why a module's top level should define
                     // things rather than do things.
-                    let before: Vec<String> = self.methods.keys().cloned().collect();
+                    let outer = self.defined.replace(Vec::new());
                     // The module's own imports resolve against its
                     // directory, not the importer's, so a chain of modules
                     // in one folder all name each other plainly. Popped on
@@ -18058,8 +18411,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                             rel.to_string_lossy().replace('\\', "/")
                         }
                     };
-                    self.file_tags.push(display);
-                    let tag = self.file_tags.len() as u32;
+                    let tag = self.file_tag(&display);
                     self.import_dirs.push(dir);
                     // A module that calls `units("...")` must not change what
                     // the importer's `5 m` means behind its back (the
@@ -18071,20 +18423,28 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     let domain_before = (self.unit_domain, self.meter_mode);
                     let ran = self.run_tagged(&src, tag);
                     self.import_dirs.pop();
+                    // What the file defined, not what is new: on a second
+                    // run of the importer every name is there already.
+                    let added = self.defined.take().unwrap_or_default();
+                    self.defined = outer.map(|mut names| {
+                        names.extend(added.iter().cloned());
+                        names
+                    });
                     if self.unit_domain != domain_before.0 {
                         self.set_unit_domain(domain_before.0, domain_before.1);
                     }
+                    if ran.is_err() {
+                        // So the next `import` tries again instead of
+                        // passing over a file that never finished.
+                        self.imported.remove(&key);
+                    }
                     ran?;
                     if let Some(ns) = alias {
-                        let added: Vec<String> = self
-                            .methods
-                            .keys()
-                            .filter(|k| !before.contains(k) && !k.contains("::"))
-                            .cloned()
-                            .collect();
                         for name in added {
                             if let Some(entries) = self.methods.get(&name).cloned() {
-                                self.methods.insert(format!("{ns}::{name}"), entries);
+                                let full = format!("{ns}::{name}");
+                                self.forget_compiled(&full);
+                                self.methods.insert(full, entries);
                             }
                         }
                     }
@@ -18137,6 +18497,14 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             Some(slot) => *slot = entry,
             None => list.push(entry),
         }
+        if let Some(names) = self.defined.as_mut() {
+            names.push(name.to_string());
+        }
+        self.forget_compiled(name);
+    }
+
+    /// Drops everything worked out from an earlier definition of `name`.
+    fn forget_compiled(&mut self, name: &str) {
         self.dispatch_cache.remove(name);
         self.compiled_funcs.remove(name);
         // § function memoization (2026-08-31): a redefinition (bugfix,
@@ -18401,10 +18769,14 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         self.call_depth += 1;
         let call_site_line = self.current_line;
         self.call_lines.push(call_site_line);
-        let start = self.profiling.then(std::time::Instant::now);
+        // Of a function that calls itself, only the first call: it has the others in it.
+        let start = self.profiling.then(|| (self.timed_calls.insert(f.to_string()), std::time::Instant::now()));
         let result = run(self);
-        if let Some(start) = start {
-            let elapsed = start.elapsed();
+        if let Some((outermost, start)) = start {
+            let elapsed = if outermost { start.elapsed() } else { std::time::Duration::ZERO };
+            if outermost {
+                self.timed_calls.remove(f);
+            }
             let entry = self
                 .profile_stats
                 .entry(f.to_string())
@@ -18614,23 +18986,21 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         &mut self,
         f: &FuncValue,
         argv: Vec<Value>,
-        seed: Option<u64>,
-        axis: Option<usize>,
         style: Vec<(String, Value)>,
     ) -> R<Value> {
-        if style.is_empty() && seed.is_none() && axis.is_none() {
+        if style.is_empty() {
             return self.call_func_value(f, argv);
         }
         // A registered lambda carries its parameters in the lambda table.
         if let Some(name) = &f.name {
             if let Some(lam) = self.lambdas.get(name).cloned() {
-                let (argv, ..) = self.bind_named_params(name, &lam.params, argv, seed, axis, style)?;
+                let (argv, ..) = self.bind_named_params(name, &lam.params, argv, None, None, style)?;
                 return self.run_lambda(&lam, argv);
             }
-            return self.call_named(name, argv, seed, axis, style);
+            return self.call_named(name, argv, None, None, style);
         }
         let label = f.describe();
-        let (argv, ..) = self.bind_named_params(&label, &f.params, argv, seed, axis, style)?;
+        let (argv, ..) = self.bind_named_params(&label, &f.params, argv, None, None, style)?;
         self.call_func_value(f, argv)
     }
 
@@ -19122,7 +19492,6 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         axis: Option<usize>,
         style: Vec<(String, Value)>,
     ) -> R<Value> {
-        reject_unknown_kwargs(f, &style)?;
         let (args, seed, axis, style) = self.bind_named_user_args(f, args, seed, axis, style)?;
         // user functions win over builtins (but not over the seeded RNG names).
         // `resolve_method` does one `methods.get(f)` hash (§ multiple
@@ -19159,6 +19528,21 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             Some(Err(err)) => return Err(err),
             None => {}
         }
+        // `axis=` and `dim=` travel apart from the other names. Where the
+        // handbook gives such an argument a place (`cat(dim, a, b)`), it is
+        // an argument like any other. (`flip` has its own arm below.)
+        let (mut axis, mut style) = (axis, style);
+        let steered = Self::steering(f, &mut style)?;
+        let seed = seed.or(steered.0);
+        axis = axis.or(steered.1);
+        if let (Some(at), Some(name)) = (axis, param_names::placed_axis(f)) {
+            if f != "flip" {
+                style.push((name.to_string(), Value::Num(at as f64)));
+                axis = None;
+            }
+        }
+        let (args, style) = self.place_named_args(f, args, style)?;
+        reject_unknown_kwargs(f, &style)?;
         // `length(x)` / `str(x)` are called in the hot position of loops, and
         // the general builtin path (unit unwrapping, the keyword/argument
         // read trackers, the sandbox and file-history checks) is most of
@@ -19180,7 +19564,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             && !args.iter().any(|a| matches!(a, Value::Quantity(_, _) | Value::Tensor(_)))
         {
             match (f, args.len()) {
-                ("length" | "numel" | "len", 1) => return Ok(Value::Num(value_len(&args[0]) as f64)),
+                ("length" | "numel" | "len", 1) if !matches!(args[0], Value::Model(_)) => return Ok(Value::Num(value_len(&args[0]) as f64)),
                 ("str", 1) => return Ok(Value::Str(display_value(&args[0]).into())),
                 // These two read their arguments through `arg0`, which
                 // records the read in the innermost argument tracker -- so
@@ -19209,11 +19593,12 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // `rand`/`randn` draw `rows*cols` samples. An explicit `seed=` gives
             // a fresh reproducible local stream; otherwise the persistent stream
             // advances so successive draws differ.
+            "randn" | "rand" | "seed" | "make_optimizer" if axis.is_some() => e(format!("{f} has no `axis=` or `dim=`")),
             "randn" | "rand" => {
-                reject_nd_shape(f, &args)?;
-                let (rows, cols) = shape_args(&args);
-                let rows = rows.max(1);
-                let cols = cols.unwrap_or(1).max(1);
+                // They never reach the check behind `call_builtin`:
+                // `rand(3, colums=2)` was one column without a word.
+                reject_unread_kwargs(f, &style.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), &[])?;
+                let (rows, cols) = random_shape(f, &args, 0)?;
                 let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
@@ -19228,7 +19613,12 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             }
             // `seed(n)` reseeds the persistent random stream.
             "seed" => {
-                let s = args.first().and_then(|v| v.as_num().ok()).unwrap_or(0.0) as u64;
+                reject_unread_kwargs(f, &style.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), &[])?;
+                let s = match args.first() {
+                    None => 0,
+                    Some(Value::Num(x)) if *x >= 0.0 && x.fract() == 0.0 && *x < 1e19 => *x as u64,
+                    Some(v) => return e(format!("seed(n): n is a whole number of 0 or more, found {}", found(v))),
+                };
                 self.rng = Rng::new(s);
                 Ok(Value::Nothing)
             }
@@ -19271,6 +19661,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     let kw = StyleFrame::push();
                     let out = reduce_axis(f, &m, axis.unwrap(), args.get(1), &style);
                     let read = kw.keys_read();
+                    if let Some(msg) = wrong_argument(f, &kw, u64::MAX) {
+                        return e(msg);
+                    }
                     drop(kw);
                     if out.is_ok() && !keys.is_empty() {
                         reject_unread_kwargs(f, &keys, &read)?;
@@ -19348,6 +19741,13 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // `sum` or `mean`, plus `flip`/`argmax`/`argmin` in tests -- is
             // already honoured, so nothing that works today starts erroring.
             f if axis.is_some() && args.first().and_then(unit_ops::matrix_and_unit).is_none() => {
+                // `upper("a", dim=3)` and `linspace(0, 1, 3, axis=1)` ran as
+                // if the axis were not there. `axis=0` of a vector is what
+                // every function does with one.
+                let whole = axis == Some(0) && args.first().is_some_and(|v| value_len(v) > 1);
+                if !whole && !(param_names::mentions(f, "axis") || param_names::mentions(f, "dim")) {
+                    return e(format!("{f} has no `axis=` or `dim=`"));
+                }
                 self.call_builtin_unwrapping_units(f, args, seed, style)
             }
             f if axis.is_some() => e(format!(
@@ -19500,11 +19900,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     /// `--sandbox --max-time 10 --max-memory 256` together is the real
     /// "run this untrusted" recipe, neither flag alone is a complete
     /// answer), nor does it audit every conceivable way to reach the
-    /// filesystem or network (e.g. `StreamURL(url)` performs the exact
-    /// same HTTP fetch as `http_get` via `net_ops::call` and is currently
-    /// NOT on this list — a known v1 gap, not an oversight to be silently
-    /// papered over). Denies exactly:
-    ///   - network: `http_get`, `tcp_listen`, `tcp_accept`, `tcp_connect`,
+    /// filesystem or network. What reaches another computer or opens a window
+    /// also asks `qfs::may_connect` where it does so, for the name that is
+    /// missing here (`StreamURL` was, until v0.4.52). Denies:
+    ///   - network: `http_get`, `StreamURL`, `tcp_listen`, `tcp_accept`, `tcp_connect`,
     ///     `tcp_send`, `tcp_recv`, `tcp_close`, `listen_pool`
     ///   - external process execution: `python_exec`, `js_exec`,
     ///     `matlab_exec`, `exec`, `shell`
@@ -19521,6 +19920,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     fn check_sandbox(&self, f: &str, args: &[Value]) -> R<()> {
         const DENY_ALWAYS: &[&str] = &[
             "http_get",
+            "StreamURL",
             "tcp_listen",
             "tcp_accept",
             "tcp_connect",
@@ -19529,6 +19929,14 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "tcp_close",
             "listen_pool",
             "serve",
+            "open_app",
+            // a device can move, heat or switch something
+            "serial_open",
+            // starts a browser that can load any page or file
+            "pdf::from_html",
+            // stop for an answer of the person at this computer
+            "pick_file",
+            "pick_folder",
             "python_exec",
             // `js_exec`/`matlab_exec` run a guest interpreter on the same
             // contract `python_exec` does and were simply missed when this
@@ -19615,6 +20023,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "process_is_running",
             "process_kill",
             "process_pid",
+            "process_write",
+            "process_read_line",
+            "run_script",
             // § AI (2026-12-20): `llm_load` loads model weights from a
             // bundled name or ANY local path, and for a bundled name may
             // download them from the network (qu-llm's hf-hub). A sandbox
@@ -19711,6 +20122,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     /// same way and shares the same once-per-run set. `key` is not shown;
     /// it only has to be unique per distinct warning.
     pub(crate) fn warn_once(&mut self, key: &str, msg: &str) {
+        if let Some(hushed) = &mut self.hushed {
+            *hushed |= !self.warned_deprecated.contains(key);
+            return;
+        }
         if !self.warned_deprecated.insert(key.to_string()) {
             return;
         }
@@ -20073,7 +20488,47 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         "zeros", "ones", "rand", "randn",
     ];
 
+    /// `linspace(0, 1, n=5)`: an argument that the handbook names and the
+    /// builtin takes by place goes to its place (`param_names`).
+    fn place_named_args(&mut self, f: &str, mut args: Vec<Value>, mut style: Vec<(String, Value)>) -> R<(Vec<Value>, Vec<(String, Value)>)> {
+        let kind_at = filter_kind_first(f, &mut args, &mut style);
+        // NumPy's `trapz(y, x=x)`.
+        if matches!(f, "trapz" | "cumtrapz" | "simpson") && args.len() == 1 {
+            if let Some(i) = style.iter().position(|(k, _)| k == "x") {
+                args.insert(0, style.remove(i).1);
+            }
+        }
+        if !style.is_empty() {
+            let given = args.len();
+            let module = self.open_module_name(f).map_err(|msg| EvalError { msg })?;
+            param_names::place(module.as_deref().unwrap_or(f), &mut args, &mut style).map_err(|msg| EvalError { msg })?;
+            // What `eval_call_args` does for a function given by place.
+            for v in args.iter_mut().skip(given) {
+                if let Value::Func(g) = v {
+                    let g = Arc::clone(g);
+                    *v = Value::Func(self.register_callable(&g));
+                }
+            }
+        }
+        param_names::target_in_a_row(f, &mut args);
+        if TABLE_AS_MATRIX.contains(&f) {
+            for v in args.iter_mut() {
+                if let Value::Table(t) = v {
+                    *v = Value::Mat(Arc::new(t.to_matrix().map_err(|m| EvalError { msg: format!("{f}: {m}") })?));
+                }
+            }
+        }
+        if let Some(msg) = param_names::scrambled_target(f, &args) {
+            return e(msg);
+        }
+        if let Some(at) = kind_at {
+            default_filter_rate(f, at, &mut args)?;
+        }
+        Ok((args, style))
+    }
+
     fn call_builtin(&mut self, f: &str, args: Vec<Value>, seed: Option<u64>, style: Vec<(String, Value)>) -> R<Value> {
+        let (args, style) = self.place_named_args(f, args, style)?;
         // A named option holding true/false (`desc=[true, false]`) is read as
         // a number vector: option readers have no mask arm and would take the
         // whole mask for one flag.
@@ -20111,6 +20566,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         if let Some(q) = self.open_module_name(f).map_err(|msg| EvalError { msg })? {
             return self.call_builtin(&q, args, seed, style);
         }
+        // A seed that nothing reads makes a result look repeatable.
+        if seed.is_some() && !param_names::mentions(f, "seed") {
+            return e(format!("{f} has no `seed=` -- `seed(n)` before the call sets the start of all random numbers"));
+        }
         let dp_pro = dprof::region(dprof::p::CALL_PROLOGUE);
         self.warn_deprecated(f);
         let n_pos = args.len();
@@ -20123,7 +20582,16 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             let _dp = dprof::region(dprof::p::CALL_DISPATCH);
             self.dispatch_builtin(f, args, seed, style)
         };
+        #[cfg(debug_assertions)]
+        param_names::note_reads(f, &kw.keys_read(), pos.reads(), out.is_ok());
+        #[cfg(debug_assertions)]
+        if let Some(msg) = param_names::out_of_date(f, &kw.keys_read()) {
+            return e(msg);
+        }
         let _dp_epi = dprof::region(dprof::p::CALL_EPILOGUE);
+        if let Some(msg) = wrong_argument(f, &kw, pos.reads().seen) {
+            return e(msg);
+        }
         if out.is_ok() {
             let read = kw.keys_read();
             let reads = pos.reads();
@@ -20153,33 +20621,45 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         // files are reported on stderr and skipped, so a script that
         // publishes to a share can be rehearsed. Returns `none`. Reads, and
         // everything that does not touch the filesystem, run normally.
-        if self.dry_run && (f == "fopen" || f == "StreamFile") {
+        if (self.dry_run || self.writes.is_some()) && (f == "fopen" || f == "StreamFile") {
             let mode = args.get(1).map(display_value).unwrap_or_else(|| "r".to_string());
-            if matches!(mode.as_str(), "w" | "a" | "wb" | "ab") {
+            let writing = matches!(mode.as_str(), "w" | "a" | "wb" | "ab");
+            if let Some(noted) = self.writes.as_ref().filter(|_| writing) {
+                noted.opened(f, args.first().map(display_value).unwrap_or_default());
+            }
+            if self.dry_run && writing {
                 return e(format!(
                     "--dry-run: '{f}' in write mode (\"{mode}\") cannot be rehearsed: a file handle cannot be faked"
                 ));
             }
         }
-        if self.dry_run && is_file_writer(f) {
-            // Name the PATH being written: for `docx::save_as(doc, path)` it
-            // is the second argument, and the first is a document handle.
-            let path_at = file_history::WRITERS.iter().find(|(n, _)| *n == f).map(|(_, i)| *i).unwrap_or(0);
-            eprintln!(
-                "dry-run: skipped {f}({})",
-                args.get(path_at).map(display_value).unwrap_or_default()
-            );
-            // The skipped call never reads its arguments; without this the
-            // "N arguments given but F reads 0" check would fire.
-            mark_all_args_read();
-            return Ok(Value::Nothing);
+        let written = (self.dry_run || self.sandboxed || self.writes.is_some()).then(|| written_path(f, &args, &style)).flatten();
+        if let (Some((path, at)), Some(noted)) = (&written, &self.writes) {
+            noted.add(f, path, *at, &args, &style);
+        }
+        if self.dry_run {
+            // These still have an answer without the file; they leave it out themselves.
+            let answers = f.starts_with("pdf::") && !is_file_writer(f) || matches!(f, "algorigram" | "diagram_pipeline");
+            if let Some((path, _)) = written.as_ref().filter(|_| !answers) {
+                self.say_skipped(format_args!("{f}({path})"));
+                // The skipped call never reads its arguments; without this the
+                // "N arguments given but F reads 0" check would fire, and the one
+                // for options likewise.
+                mark_all_args_read();
+                style.iter().for_each(|(name, _)| { style_entry(&style, name); });
+                return Ok(Value::Nothing);
+            }
         }
         if self.sandboxed {
             self.check_sandbox(f, &args)?;
-            if pdf_out_value(f, &style).is_some() {
-                self.check_sandbox(&format!("{f}(out=)"), &args)?;
+            if let Some((path, _)) = &written {
+                return e(format!("sandbox: '{f}' writing `{path}` is disabled in sandboxed execution"));
             }
         }
+        // What is on none of the lists above still does not write.
+        let _closed = (self.dry_run || self.sandboxed).then(qfs::write_nothing);
+        let _offline = self.sandboxed.then(qfs::stay_here);
+        let _watched = self.watch.clone().map(qfs::watched);
         // § file history: keep the current version of a file this call is
         // about to overwrite. A version that cannot be kept stops the
         // write -- history was asked for, so losing it silently is worse.
@@ -20251,6 +20731,12 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // long as no earlier arm could also match its name -- which holds
             // because every pattern is a distinct literal (a test pins the
             // behaviour of each).
+            // `dict(a=1, b=2)`: the names are the keys.
+            "dict" if args.is_empty() && !style.is_empty() => {
+                let keys: Vec<Value> = style.iter().map(|(k, _)| Value::Str(k.as_str().into())).collect();
+                let values = style.iter().filter_map(|(k, _)| style_entry(&style, k)).map(|(_, v)| v.clone()).collect();
+                collections::dict_new(&[Value::List(Arc::new(keys)), Value::List(Arc::new(values))])
+            }
             "dict" => collections::dict_new(arg_all(&args)),
             "get" => collections::dict_get(arg_all(&args)),
             "set" => collections::dict_set(arg_all(&args)),
@@ -20274,7 +20760,15 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     collections::seq_last(arg_all(&args))
                 }
             }
-            "length" | "numel" | "len" => Ok(Value::Num(value_len(arg0(&args)?) as f64)),
+            "length" | "numel" | "len" => match arg0(&args)? {
+                // It said 0: `length(findpeaks(y))` read as "no peaks".
+                Value::Model(m) => {
+                    let names: Vec<&str> = m.fields.iter().map(|(n, _)| n.as_str()).collect();
+                    let one = names.first().copied().unwrap_or("field");
+                    e(format!("{f}: the result of `{}` has no length of its own -- it has the fields {}; write for example `{f}(r.{one})`", m.kind, names.join(", ")))
+                }
+                v => Ok(Value::Num(value_len(v) as f64)),
+            },
             "abs" | "magnitude" => match arg0(&args)? {
                 v @ Value::Signal(..) => map1_keep_unit(v.clone(), f64::abs),
                 v => complex_map_to_real(v, |c| c.magnitude(), f64::abs),
@@ -20288,8 +20782,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             "tan" => map1_complex(arg0(&args)?.clone(), f64::tan, Complex64::tan),
             "exp" => map1_complex(arg0(&args)?.clone(), f64::exp, Complex64::exp),
             "ones" => {
-                reject_nd_shape("ones", &args)?;
-                Ok(make_filled(&args, 1.0))
+                make_filled("ones", &args, 1.0)
             }
             "upper" | "ucase" | "toupper" => Ok(Value::Str(str_arg(&args, 0)?.to_uppercase().into())),
             "lower" | "lcase" | "tolower" => Ok(Value::Str(str_arg(&args, 0)?.to_lowercase().into())),
@@ -22022,7 +22515,7 @@ self.eval_grad(loss, wrt)
                     ("out_dim".to_string(), Value::Num(out_dim as f64)),
                     ("activation".to_string(), Value::Str(activation.into())),
                     ("alpha".to_string(), Value::Num(alpha)),
-                    ("per_step".to_string(), Value::Bool(matches!(style_entry(&style, "per_step"), Some((_, Value::Bool(true)))))),
+                    ("per_step".to_string(), Value::Bool(serve_ops::flag(f, &style, "per_step")?)),
                 ]));
                 match chain {
                     Some(mut layers) => {
@@ -23057,8 +23550,7 @@ self.eval_grad(loss, wrt)
                 let beta = arg_get(&args, 2).cloned().ok_or_else(|| EvalError {
                     msg: "layer_norm: expected (x, gamma, beta, [eps=1e-5])".into(),
                 })?;
-                let eps = arg_get(&args, 3)
-                    .and_then(|v| v.as_num().ok())
+                let eps = num_at(&args, 3)
                     .or_else(|| style_num(&style, "eps"))
                     .unwrap_or(1e-5);
                 let mu = self.trr("row_mean", x.clone())?;
@@ -23349,6 +23841,8 @@ self.eval_grad(loss, wrt)
                 };
                 let name = match topic {
                     Value::Str(s) => s.clone(),
+                    // `help(sin)` asks about sin, not about functions.
+                    Value::Func(f) if f.name.is_some() => f.name.clone().unwrap_or_default().into(),
                     other => other.type_name().to_string().into(),
                 };
                 // A verb first, because a name can be BOTH -- `split`,
@@ -23731,6 +24225,14 @@ self.eval_grad(loss, wrt)
             // terminal), the default below reads real stdin directly, so
             // this works out of the box with zero wiring for the common
             // case.
+            "calculate" => {
+                let instead = style_entry(&style, "default").map(|(_, v)| v.clone());
+                let sum = text_arg(&args, 0)?;
+                match (self.calculate(&sum), instead) {
+                    (Err(_), Some(v)) => Ok(v),
+                    (r, _) => r,
+                }
+            }
             "read_input" => {
                 let prompt = if args.is_empty() { String::new() } else { text_arg(&args, 0)? };
                 // Whatever was printed before the question must be on
@@ -23738,6 +24240,10 @@ self.eval_grad(loss, wrt)
                 self.drain_out(true);
                 if let Some(cb) = self.on_input.as_mut() {
                     Ok(Value::Str(cb(&prompt).into()))
+                } else if INPUT_IS_TAKEN.load(AtomicOrdering::Relaxed) {
+                    // The line that comes next is a message of the host. Taking
+                    // it, or waiting for the lock the host holds on it, hangs.
+                    e("read_input: there is no console to type into here; run the script with `qu file.qu`, or ask with a form or pick_file()")
                 } else {
                     if !prompt.is_empty() {
                         print!("{prompt}");
@@ -23758,7 +24264,13 @@ self.eval_grad(loss, wrt)
             }
             // `error(msg)` raises — an ordinary `EvalError`, catchable by an
             // enclosing `try`/`catch` (§18.B). `warn(msg)` is non-fatal.
-            "error" => e(text_arg(&args, 0)?),
+            "error" => {
+                let msg = text_arg(&args, 0)?;
+                if let Some(w) = &self.watch {
+                    w.says(&msg);
+                }
+                e(msg)
+            }
             "warn" => {
                 let _ = writeln!(self.out, "warning: {}", text_arg(&args, 0)?);
                 Ok(Value::Nothing)
@@ -23991,7 +24503,11 @@ self.eval_grad(loss, wrt)
             // `qu-cli`'s external report string.
             "sandbox_mode" => {
                 let on = arg_get(&args, 0).map(truthy).unwrap_or(true);
-                self.set_sandboxed(on);
+                if self.sandbox_fixed && !on {
+                    self.warn_once("sandbox_fixed", "sandbox_mode(false) has no effect: this run was started with --sandbox");
+                } else {
+                    self.sandboxed = on;
+                }
                 Ok(Value::Nothing)
             }
             "profiling_mode" => {
@@ -24187,6 +24703,9 @@ self.eval_grad(loss, wrt)
                 };
                 crate::qfs::write(&path, text)
                     .map_err(|err| EvalError { msg: format!("flush: could not write `{path}`: {err}") })?;
+                if lower.ends_with(".html") || lower.ends_with(".htm") {
+                    self.note_report(&path);
+                }
                 Ok(Value::Nothing)
             }
             // (see `report.rs`'s module doc comment for the full
@@ -24217,6 +24736,7 @@ self.eval_grad(loss, wrt)
                 );
                 crate::qfs::write(&path, html)
                     .map_err(|e| EvalError { msg: format!("write_report: cannot write `{path}`: {e}") })?;
+                self.note_report(&path);
                 Ok(Value::Nothing)
             }
             // `sleep(ms)` (§ wait until / sleep, scoped 2026-08-26) — a
@@ -24287,7 +24807,7 @@ self.eval_grad(loss, wrt)
             // forward compatibility, stated here plainly rather than
             // quietly implied.
             "timer" | "preciseTimer" => {
-                let interval_s = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
+                let interval_s = num_at(&args, 0).unwrap_or(0.0);
                 Ok(Value::Timer(Arc::new(StdMutex::new(TimerState {
                     handler: None,
                     left: None,
@@ -24577,9 +25097,8 @@ self.eval_grad(loss, wrt)
                 // v0.4.38: `[]` has no element type yet, so the first
                 // true/false makes it a mask -- as `[true]` already is --
                 // instead of the number 1.
-                Value::Vec(xs) if xs.is_empty() && matches!(arg_get(&args, 1), Some(Value::Bool(_))) => {
-                    let Some(Value::Bool(b)) = arg_get(&args, 1) else { unreachable!() };
-                    Ok(Value::Mask(vec![*b]))
+                Value::Vec(xs) if xs.is_empty() && arg_get(&args, 1).is_some_and(|v| matches!(v, Value::Bool(_)) || v.as_num().is_err()) => {
+                    Ok(first_element(args[1].clone()))
                 }
                 Value::Vec(xs) => {
                     let v = arg_get(&args, 1).ok_or_else(|| EvalError {
@@ -24588,8 +25107,7 @@ self.eval_grad(loss, wrt)
                         // `[]` is a vector of numbers; a script that starts a
                         // list of strings from it needs to be told (feedback 1).
                         msg: format!(
-                            "append: {m} -- `[]` and `[1, 2]` are vectors of numbers; \
-                             to build a list of strings or mixed values start from `lines(\"\")`"
+                            "append: {m} -- this is a vector of numbers; a list starts from `[]` with a first value that is no number"
                         ),
                     })?;
                     let mut out = xs.as_ref().clone();
@@ -24638,6 +25156,14 @@ self.eval_grad(loss, wrt)
                         },
                         kind => search_regex(needle, kind, mode, f)?.is_match(hay),
                     }));
+                }
+                // A dict or a record is asked for its keys, as `has_key`.
+                match (arg0(&args)?, arg_get(&args, 1)) {
+                    (Value::Dict(_), Some(_)) => return collections::dict_has_key(arg_all(&args)),
+                    (Value::Record(fields), Some(Value::Str(k))) => {
+                        return Ok(Value::Bool(fields.iter().any(|(n, _)| n.as_str() == k.as_str())))
+                    }
+                    _ => {}
                 }
                 let elems = collection_elems(arg0(&args)?)?;
                 let needle = arg_get(&args, 1).ok_or_else(|| EvalError {
@@ -24808,6 +25334,8 @@ self.eval_grad(loss, wrt)
             | "pdf::fonts"
             | "pdf::compress"
             | "pdf::from_images"
+            // v0.4.52
+            | "pdf::from_html"
             | "pdf::watermark"
             | "pdf::form_fields"
             | "pdf::fill_form"
@@ -25119,9 +25647,10 @@ self.eval_grad(loss, wrt)
                 let worker_token = token.clone();
                 let printed: Arc<StdMutex<String>> = Arc::default();
                 let worker_printed = printed.clone();
+                let limits = self.limits();
                 let mut handle = WorkerHandle::spawn_cancellable(token, move || {
                     let _scope = cancel::enter(worker_token.clone());
-                    let mut worker = Interp::new();
+                    let mut worker = limits.worker();
                     worker.env = env_snapshot;
                     worker.typed_any = typed_any;
                     worker.global_types = types_snapshot;
@@ -25248,11 +25777,12 @@ self.eval_grad(loss, wrt)
                 // poisoning the whole `par_iter` pipeline.
                 let typed_any = self.typed_any;
                 let types_snapshot = self.visible_types();
+                let limits = self.limits();
                 let results: R<Vec<f64>> = xs
                     .par_iter()
                     .zip(seeds.par_iter())
                     .map(|(&x, &seed)| -> R<f64> {
-                        let mut worker = Interp::new();
+                        let mut worker = limits.worker();
                         worker.env = env_snapshot.clone();
                         worker.typed_any = typed_any;
                         worker.global_types = types_snapshot.clone();
@@ -25571,7 +26101,8 @@ self.eval_grad(loss, wrt)
                 if !(0..=65535).contains(&port) {
                     return e(format!("tcp_listen: port must be 0..=65535, got {port}"));
                 }
-                let listener = std::net::TcpListener::bind(("0.0.0.0", port as u16)).map_err(|err| EvalError {
+                qfs::may_connect("tcp_listen")?;
+                let listener = std::net::TcpListener::bind((qfs::every_address(), port as u16)).map_err(|err| EvalError {
                     msg: format!("tcp_listen: could not bind port {port}: {err}"),
                 })?;
                 Ok(Value::TcpListener(Arc::new(listener)))
@@ -25616,6 +26147,7 @@ self.eval_grad(loss, wrt)
                 if !(0..=65535).contains(&port) {
                     return e(format!("tcp_connect: port must be 0..=65535, got {port}"));
                 }
+                qfs::may_connect("tcp_connect")?;
                 let stream = std::net::TcpStream::connect((host.as_str(), port as u16)).map_err(|err| EvalError {
                     msg: format!("tcp_connect: could not connect to {host}:{port}: {err}"),
                 })?;
@@ -25658,7 +26190,7 @@ self.eval_grad(loss, wrt)
             // same "absent" marker `read_line` returns at file EOF.
             "tcp_recv" => {
                 let conn = as_tcp_conn(arg0(&args)?)?;
-                let max_bytes = style_num(&style, "max_bytes").map(|n| n as usize).unwrap_or(4096).max(1);
+                let max_bytes = style_count(&style, "max_bytes").unwrap_or(4096).max(1);
                 let mut st = conn.lock().unwrap();
                 if st.closed {
                     return e("tcp_recv: connection is closed");
@@ -26124,14 +26656,14 @@ self.eval_grad(loss, wrt)
             // "linear"`), `q` in `[0, 1]`.
             "quantile" => {
                 let xs = apply_on_invalid("quantile", to_cow(arg0(&args)?)?, &style)?;
-                let q = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.5);
+                let q = num_at(&args, 1).unwrap_or(0.5);
                 Ok(Value::Num(nan_or(&xs, |v| quantile_of(v, q))?))
             }
             // `percentile(x, p)` — `quantile` with `p` on a 0-100 scale
             // instead of 0-1, the more familiar spelling for the same thing.
             "percentile" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let p = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(50.0);
+                let p = num_at(&args, 1).unwrap_or(50.0);
                 if !(0.0..=100.0).contains(&p) {
                     return e("percentile: p must be between 0 and 100");
                 }
@@ -26160,7 +26692,7 @@ self.eval_grad(loss, wrt)
             // element, so it can't interpolate between two.
             "argquantile" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let q = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.5);
+                let q = num_at(&args, 1).unwrap_or(0.5);
                 arg_order_statistic(&xs, q, false).map(|i| Value::Num(i as f64))
             }
             // `argmean(x)` — the index of the element closest to `mean(x)`
@@ -27229,7 +27761,7 @@ self.eval_grad(loss, wrt)
                 }
                 let bits = style_num(&style, "adc_bits")
                     .or_else(|| style_num(&style, "bits"))
-                    .or_else(|| arg_get(&args, 1).and_then(|v| v.as_num().ok()))
+                    .or_else(|| num_at(&args, 1))
                     .ok_or_else(|| EvalError {
                         msg: "detect_saturation(x, adc_bits, [full_scale=]) needs the converter's \
                               word length -- there is no rail to check against without it"
@@ -27348,7 +27880,7 @@ self.eval_grad(loss, wrt)
             }
             "smoothmax" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let beta = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let beta = num_at(&args, 1).unwrap_or(1.0);
                 Ok(Value::Num(numeric::lse::smooth_max(&xs, beta)))
             }
             "softmax" => {
@@ -27417,19 +27949,58 @@ self.eval_grad(loss, wrt)
                     let repr = filter_repr_from_model(m)?;
                     Ok(Value::CVec(Arc::new(repr_zeros(&repr)?)))
                 }
-                _ => {
-                    reject_nd_shape("zeros", &args)?;
-                    Ok(make_filled(&args, 0.0))
-                }
+                _ => make_filled("zeros", &args, 0.0),
             },
             "eye" | "identity" => {
-                let n = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
-                Ok(Value::Mat(Arc::new(Matrix::eye(n))))
+                let size = |i: usize| -> R<Option<usize>> {
+                    let Some(v) = arg_get(&args, i) else { return Ok(None) };
+                    match v.as_num() {
+                        Ok(n) if n >= 0.0 && n.fract() == 0.0 => Ok(Some(n as usize)),
+                        _ => e(format!("{f}: a size is a whole number, found {}", display_value(v))),
+                    }
+                };
+                let rows = size(0)?.ok_or_else(|| EvalError { msg: format!("{f}(rows, [cols]) needs a size") })?;
+                let cols = size(1)?.unwrap_or(rows);
+                room_for(f, rows, cols)?;
+                if cols == rows {
+                    return Ok(Value::Mat(Arc::new(Matrix::eye(rows))));
+                }
+                let mut out = Matrix::zeros(rows, cols);
+                for i in 0..rows.min(cols) {
+                    out.set(i, i, 1.0);
+                }
+                Ok(Value::Mat(Arc::new(out)))
             }
             "reshape" => {
                 let src = arg0(&args)?.clone();
-                let r = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
-                let c = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
+                let sizes: Vec<Value> = match arg_all(&args)[1..].to_vec().as_slice() {
+                    [Value::Vec(v)] => v.iter().map(|x| Value::Num(*x)).collect(),
+                    [Value::List(v)] => v.to_vec(),
+                    more => more.to_vec(),
+                };
+                let [r, c] = sizes.as_slice() else {
+                    return e(format!("reshape(x, rows, cols) needs two sizes, found {}; one of them may be -1 (as many as fit)", sizes.len()));
+                };
+                // NumPy's -1 and MATLAB's [] stand for "as many as fit".
+                let open = |v: &Value| matches!(v, Value::Num(n) if *n == -1.0) || matches!(v, Value::Vec(v) if v.is_empty());
+                let n = value_len(&src);
+                let fit = |other: &Value| -> R<usize> {
+                    let k = size_of_axis("reshape", other)?;
+                    if k == 0 || n % k != 0 {
+                        return e(format!("reshape: {n} elements do not divide into {k}"));
+                    }
+                    Ok(n / k)
+                };
+                let (r, c) = match (open(r), open(c)) {
+                    (true, true) => return e("reshape: only one of the two sizes can be left open"),
+                    (true, false) => (fit(c)?, size_of_axis("reshape", c)?),
+                    (false, true) => (size_of_axis("reshape", r)?, fit(r)?),
+                    _ => (size_of_axis("reshape", r)?, size_of_axis("reshape", c)?),
+                };
+                if (r == 0 || c == 0) && n > 0 {
+                    return e(format!("reshape: {n} elements do not fit into {r} x {c}"));
+                }
+                room_for("reshape", r, c)?;
                 // COMPLEX GOES DOWN THE COMPLEX PATH, exactly as it does in
                 // `apply_shape_contract`. This called `reshape_to`
                 // unconditionally, and `reshape_to` has no complex arms --
@@ -27592,8 +28163,11 @@ self.eval_grad(loss, wrt)
             // clockwise rotation, and is taken mod 4).
             "rot90" => {
                 let m = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let k = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as i64;
-                let turns = k.rem_euclid(4);
+                let k = num_at(&args, 1).unwrap_or(1.0);
+                if k.fract() != 0.0 {
+                    return e(format!("rot90: k is a whole number of quarter turns, found {k}"));
+                }
+                let turns = k.rem_euclid(4.0) as i64;
                 let mut current = m;
                 let shape_err = |se: qu_core::matrix::ShapeError| EvalError { msg: se.to_string() };
                 for _ in 0..turns {
@@ -27707,7 +28281,7 @@ self.eval_grad(loss, wrt)
                         .map_err(|e| EvalError { msg: e.to_string() });
                 }
                 let matrix = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let tolerance = arg_get(&args, 1).and_then(|value| value.as_num().ok());
+                let tolerance = num_at(&args, 1);
                 numeric::linalg::pseudo_inverse(&matrix, tolerance)
                     .map(|result| mat_value(result.matrix))
                     .map_err(|error| EvalError {
@@ -27836,6 +28410,7 @@ self.eval_grad(loss, wrt)
                 other => {
                     let v = to_vec(other)?;
                     let n = v.len();
+                    room_for("diag", n, n)?;
                     let mut data = vec![0.0; n * n];
                     for (i, &x) in v.iter().enumerate() {
                         data[i * n + i] = x;
@@ -27862,12 +28437,12 @@ self.eval_grad(loss, wrt)
                     msg: "cs_recover(A, y, ...) needs the measurements".into(),
                 })?)?;
                 let method = style_str(&style, "method").unwrap_or_else(|| "omp".to_string());
-                let iters = style_num(&style, "iters").map(|v| v as usize).unwrap_or(200);
+                let iters = style_count(&style, "iters").unwrap_or(200);
                 let tol = style_num(&style, "tol").unwrap_or(1e-9);
                 // The greedy methods need a sparsity; the convex ones need a
                 // penalty. Asking for the one the chosen method does not use
                 // is a mistake worth naming rather than ignoring.
-                let k = style_num(&style, "sparsity").map(|v| v as usize);
+                let k = style_count(&style, "sparsity");
                 let lambda = style_num(&style, "lambda");
                 let step = style_num(&style, "step");
                 let rho = style_num(&style, "rho").unwrap_or(1.0);
@@ -27906,8 +28481,9 @@ self.eval_grad(loss, wrt)
                 // squares. The l1 penalty finds the support and shrinks the
                 // coefficients with the same term; once the support is
                 // known the shrinkage has no purpose.
+                let debias = serve_ops::flag(f, &style, "debias")?;
                 let out = match out {
-                    Ok(r) if matches!(style_entry(&style, "debias"), Some((_, Value::Bool(true)))) => {
+                    Ok(r) if debias => {
                         // The re-fit is one least-squares solve, but the
                         // caller wants to know what the SOLVER did, so the
                         // iteration count and convergence flag carry over
@@ -27995,7 +28571,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 2).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 2),
                     None,
                 )?;
                 if xs.is_empty() || ys.is_empty() {
@@ -28073,7 +28649,7 @@ self.eval_grad(loss, wrt)
             "adc" => {
                 let x = to_vec(arg0(&args)?)?;
                 let bits = style_num(&style, "bits")
-                    .or_else(|| arg_get(&args, 1).and_then(|v| v.as_num().ok()))
+                    .or_else(|| num_at(&args, 1))
                     .unwrap_or(12.0);
                 if bits < 1.0 || bits.fract() != 0.0 {
                     return e(format!(
@@ -28113,8 +28689,7 @@ self.eval_grad(loss, wrt)
                 }
                 let vmin = full_scale.map(|fs| -fs).or_else(|| style_num(&style, "vmin")).unwrap_or(-peak);
                 let vmax = full_scale.or_else(|| style_num(&style, "vmax")).unwrap_or(peak);
-                let dither = matches!(style_entry(&style, "dither"), Some((_, Value::Bool(true))));
-                mark_style_read("dither");
+                let dither = serve_ops::flag(f, &style, "dither")?;
                 let sd = style_num(&style, "seed").map(|v| v as u64).unwrap_or(seed.unwrap_or(1));
 
                 numeric::noise::adc(&x, bits as u32, vmin, vmax, dither, sd)
@@ -28176,7 +28751,7 @@ self.eval_grad(loss, wrt)
                     .as_num()
                     .map_err(|msg| EvalError { msg })?;
                 let freq = style_num(&style, "freq").unwrap_or(50.0);
-                let harmonics = style_num(&style, "harmonics").unwrap_or(3.0).max(1.0) as usize;
+                let harmonics = style_count(&style, "harmonics").unwrap_or(3).max(1);
                 let level = match style_num(&style, "amplitude") {
                     Some(a) => numeric::noise::Level::Amplitude(a),
                     None => numeric::noise::Level::SnrDb(style_num(&style, "snr").unwrap_or(20.0)),
@@ -28282,7 +28857,7 @@ self.eval_grad(loss, wrt)
                     None => 5,
                 };
                 let method = style_str(&style, "method").unwrap_or_else(|| "savgol".to_string());
-                let order = style_num(&style, "order").unwrap_or(2.0).max(0.0) as usize;
+                let order = style_count(&style, "order").unwrap_or(2);
                 let out = match method.as_str() {
                     "savgol" | "savitzky" | "poly" => numeric::noise::savgol(&x, window, order),
                     "moving" | "average" | "box" | "mean" => {
@@ -28609,7 +29184,7 @@ self.eval_grad(loss, wrt)
                 let b = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "nnls(A, b) needs two arguments".into(),
                 })?)?;
-                let iters = style_num(&style, "max_iter").map(|v| v as usize);
+                let iters = style_count(&style, "max_iter");
                 numeric::linalg::nnls(&a, &b, iters)
                     .map(|r| {
                         Value::Record(Arc::new(vec![
@@ -28641,7 +29216,7 @@ self.eval_grad(loss, wrt)
                         .map_err(|e| EvalError { msg: e.to_string() });
                 }
                 let matrix = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let tolerance = arg_get(&args, 1).and_then(|value| value.as_num().ok());
+                let tolerance = num_at(&args, 1);
                 numeric::linalg::pseudo_inverse(&matrix, tolerance)
                     .map(|result| Value::Num(result.rank as f64))
                     .map_err(|error| EvalError { msg: error.to_string() })
@@ -28772,8 +29347,8 @@ self.eval_grad(loss, wrt)
             // elementwise over `x`. `sigma` is the standard deviation, not
             // the variance (matches `normal`/`randn`'s own parameterization).
             "normpdf" => {
-                let mu = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let sigma = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let mu = num_at(&args, 1).unwrap_or(0.0);
+                let sigma = num_at(&args, 2).unwrap_or(1.0);
                 if sigma <= 0.0 {
                     return e("normpdf: sigma must be positive");
                 }
@@ -28869,7 +29444,7 @@ self.eval_grad(loss, wrt)
                 let y_arg = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "ridge(X, y, alpha) needs 3 arguments".into(),
                 })?;
-                let alpha = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
+                let alpha = num_at(&args, 2).unwrap_or(0.0);
                 if alpha < 0.0 {
                     return e("ridge: alpha must be non-negative");
                 }
@@ -28909,16 +29484,16 @@ self.eval_grad(loss, wrt)
                 let k = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "kmeans(X, k) needs a cluster count as the second argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let (labels, _) = kmeans_fit(&x, k, seed.unwrap_or(0))?;
-                Ok(Value::Vec(Arc::new(labels.into_iter().map(|l| l as f64).collect())))
+                let c = clusters::fit(clusters::Kind::Means, &x, k, &cluster_options(&style, seed)?)?;
+                Ok(Value::Vec(Arc::new(c.labels.into_iter().map(|l| l as f64).collect())))
             }
             "kmeans_centers" => {
                 let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
                 let k = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "kmeans_centers(X, k) needs a cluster count as the second argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let (_, centers) = kmeans_fit(&x, k, seed.unwrap_or(0))?;
-                Ok(Value::Mat(Arc::new(centers)))
+                let c = clusters::fit(clusters::Kind::Means, &x, k, &cluster_options(&style, seed)?)?;
+                Ok(Value::Mat(Arc::new(c.centers)))
             }
             // `markov_chain(P, [initial_state=0])` — a discrete-time,
             // discrete-state Markov chain over a row-stochastic transition
@@ -29181,10 +29756,10 @@ self.eval_grad(loss, wrt)
                 if n < 2 {
                     return e("tsne: X needs at least 2 rows");
                 }
-                let n_components = style_num(&style, "n_components").unwrap_or(2.0) as usize;
+                let n_components = style_count(&style, "n_components").unwrap_or(2);
                 let default_perplexity = ((n as f64 - 1.0) / 3.0).min(30.0).max(1.0);
                 let perplexity = style_num(&style, "perplexity").unwrap_or(default_perplexity);
-                let max_iter = style_num(&style, "max_iter").unwrap_or(300.0) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(300);
                 let method = style_str(&style, "method")
                     .unwrap_or_else(|| if n_components == 2 { "barnes_hut".to_string() } else { "exact".to_string() });
                 let angle = style_num(&style, "angle").unwrap_or(0.5);
@@ -29225,7 +29800,7 @@ self.eval_grad(loss, wrt)
                 let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "ridge_model(X, y, alpha) needs 3 arguments".into(),
                 })?)?;
-                let alpha = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
+                let alpha = num_at(&args, 2).unwrap_or(0.0);
                 if alpha < 0.0 {
                     return e("ridge_model: alpha must be non-negative");
                 }
@@ -29279,10 +29854,11 @@ self.eval_grad(loss, wrt)
                 let k = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "kmeans_model(X, k) needs a cluster count as the second argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let (labels, centers) = kmeans_fit(&x, k, seed.unwrap_or(0))?;
+                let c = clusters::fit(clusters::Kind::Means, &x, k, &cluster_options(&style, seed)?)?;
                 let fields = vec![
-                    ("centers".to_string(), Value::Mat(Arc::new(centers))),
-                    ("labels".to_string(), Value::Vec(Arc::new(labels.into_iter().map(|l| l as f64).collect()))),
+                    ("centers".to_string(), Value::Mat(Arc::new(c.centers))),
+                    ("labels".to_string(), Value::Vec(Arc::new(c.labels.into_iter().map(|l| l as f64).collect()))),
+                    ("inertia".to_string(), Value::Num(c.cost)),
                 ];
                 Ok(Value::Model(Arc::new(ModelHandle::new("kmeans", fields))))
             }
@@ -29306,7 +29882,7 @@ self.eval_grad(loss, wrt)
                 let k = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "gmm_model(X, k) needs a component count as the second argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let max_iter = style_num(&style, "max_iter").unwrap_or(100.0) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(100);
                 let (means, covariances, weights, log_likelihood) =
                     gmm_fit(&x, k, seed.unwrap_or(0), max_iter.max(1))?;
                 let fields = vec![
@@ -29345,8 +29921,8 @@ self.eval_grad(loss, wrt)
             // presenting a guess as a finding).
             "isolation_forest" => {
                 let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let n_trees = style_num_checked(&style, "n_trees", 100.0, "isolation_forest")? as usize;
-                let max_samples = style_num_checked(&style, "max_samples", 256.0, "isolation_forest")? as usize;
+                let n_trees = style_count(&style, "n_trees").unwrap_or(100);
+                let max_samples = style_count(&style, "max_samples").unwrap_or(256);
                 let contamination = match style_entry(&style, "contamination") {
                     None => None,
                     Some((_, v)) => Some(v.as_num().map_err(|_| EvalError {
@@ -29493,7 +30069,7 @@ self.eval_grad(loss, wrt)
                     None => n.min(d),
                     Some((_, v)) => v.as_index().map_err(|msg| EvalError { msg })?,
                 };
-                let max_iter = style_num_checked(&style, "max_iter", 200.0, "nmf")? as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(200);
                 let tol = style_num_checked(&style, "tol", 1e-4, "nmf")?;
                 let (w, h, errors) = nmf_fit(&x, k, max_iter, tol, seed.unwrap_or(0))?;
                 let final_err = errors.last().copied().unwrap_or(f64::NAN);
@@ -29523,9 +30099,9 @@ self.eval_grad(loss, wrt)
             // also difference and carry an MA part.
             "arima" => {
                 let x = to_vec(arg0(&args)?)?;
-                let p = style_num_checked(&style, "p", 1.0, "arima")? as usize;
-                let d = style_num_checked(&style, "d", 0.0, "arima")? as usize;
-                let q = style_num_checked(&style, "q", 0.0, "arima")? as usize;
+                let p = style_count(&style, "p").unwrap_or(1);
+                let d = style_count(&style, "d").unwrap_or(0);
+                let q = style_count(&style, "q").unwrap_or(0);
                 if x.len() <= d + p + q + 1 {
                     return e(format!(
                         "arima: series has {} point(s) — too few for p={p}, d={d}, q={q}",
@@ -29638,8 +30214,8 @@ self.eval_grad(loss, wrt)
                     return e(format!("tree_model: X has {} rows but y has {} elements", x.rows(), y.len()));
                 }
                 let classification = self.resolve_model_kind(f, &y, &style)?;
-                let max_depth = style_num(&style, "max_depth").unwrap_or(DEFAULT_MAX_DEPTH as f64) as usize;
-                let min_samples_split = style_num(&style, "min_samples_split").unwrap_or(2.0) as usize;
+                let max_depth = style_count(&style, "max_depth").unwrap_or(DEFAULT_MAX_DEPTH);
+                let min_samples_split = style_count(&style, "min_samples_split").unwrap_or(2);
                 if min_samples_split < 2 {
                     return e("tree_model: min_samples_split must be at least 2");
                 }
@@ -29683,7 +30259,7 @@ self.eval_grad(loss, wrt)
                     return e("random_forest_model: n_trees must be at least 1");
                 }
                 let classification = self.resolve_model_kind(f, &y, &style)?;
-                let max_depth = style_num(&style, "max_depth").unwrap_or(DEFAULT_MAX_DEPTH as f64) as usize;
+                let max_depth = style_count(&style, "max_depth").unwrap_or(DEFAULT_MAX_DEPTH);
                 let n = x.rows();
                 // sqrt(n_features) — the standard per-split decorrelation
                 // trick (see `TreeBuilder::max_features`'s own doc comment).
@@ -29782,7 +30358,7 @@ self.eval_grad(loss, wrt)
                 if learning_rate <= 0.0 {
                     return e("gradient_boosting_model: learning_rate must be positive");
                 }
-                let max_depth = style_num(&style, "max_depth").unwrap_or(3.0) as usize;
+                let max_depth = style_count(&style, "max_depth").unwrap_or(3);
                 let classification = self.resolve_model_kind(f, &y_raw, &style)?;
                 let n = x.rows();
                 let all_rows: Vec<usize> = (0..n).collect();
@@ -29927,7 +30503,7 @@ self.eval_grad(loss, wrt)
                 if !(lr > 0.0) {
                     return e("logistic_model: learning_rate must be positive");
                 }
-                let n_iter = style_num(&style, "n_iter").unwrap_or(1000.0) as usize;
+                let n_iter = style_count(&style, "n_iter").unwrap_or(1000);
                 if n_iter == 0 {
                     return e("logistic_model: n_iter must be at least 1");
                 }
@@ -29955,7 +30531,7 @@ self.eval_grad(loss, wrt)
                 if !(lr > 0.0) {
                     return e("svr_model: learning_rate must be positive");
                 }
-                let n_iter = style_num(&style, "n_iter").unwrap_or(1000.0) as usize;
+                let n_iter = style_count(&style, "n_iter").unwrap_or(1000);
                 if n_iter == 0 {
                     return e("svr_model: n_iter must be at least 1");
                 }
@@ -30058,9 +30634,13 @@ self.eval_grad(loss, wrt)
                 // variance); anything else falls through to the plain mean
                 // vector every other regressor returns.
                 if m.kind == "gaussian_process" {
-                    let xnew = arg_get(&args, 1).ok_or_else(|| EvalError {
+                    let mut xnew = arg_get(&args, 1).ok_or_else(|| EvalError {
                         msg: "predict(gp, Xnew) needs a model and an input".into(),
                     })?.to_matrix().map_err(|msg| EvalError { msg })?;
+                    // One point as a plain vector, as in `model_predict`.
+                    if matches!(arg_get(&args, 1), Some(Value::Vec(_))) && gp_predict_parts(&m, &xnew).is_err() {
+                        xnew = xnew.transpose();
+                    }
                     let want_var = matches!(style_entry(&style, "variance"), Some((_, v)) if truthy(v));
                     let (means, vars) = gp_predict_parts(&m, &xnew)?;
                     if !want_var {
@@ -30377,7 +30957,7 @@ self.eval_grad(loss, wrt)
             // the answer; that has to be the caller's decision.
             "sinad" | "enob" | "thd" | "thd_n" | "sfdr" | "snr" => {
                 let x = to_vec(arg0(&args)?)?;
-                let leak = style_num(&style, "leak").unwrap_or(0.0).max(0.0) as usize;
+                let leak = style_count(&style, "leak").unwrap_or(0);
                 let r = if let Some((_, tv)) = style_entry(&style, "tones").or_else(|| style_entry(&style, "freqs")) {
                     let fs = style_num(&style, "fs")
                         .or_else(|| style_num(&style, "rate"))
@@ -30520,8 +31100,7 @@ self.eval_grad(loss, wrt)
                 let half = arg0(&args)?
                     .as_complex_flat()
                     .map_err(|m| EvalError { msg: m })?;
-                let n = arg_get(&args, 1)
-                    .and_then(|v| v.as_num().ok())
+                let n = num_at(&args, 1)
                     .ok_or_else(|| EvalError {
                         msg: "irfft needs the real output length as a second argument".into(),
                     })? as usize;
@@ -30549,7 +31128,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     Some(1.0),
                 )?;
                 let half = numeric::rfft_real(&xs).map_err(|ne| EvalError { msg: ne.to_string() })?;
@@ -32124,7 +32703,7 @@ self.eval_grad(loss, wrt)
             "remove_noise" => {
                 let x = arg0(&args)?.clone();
                 let method = style_str(&style, "method").unwrap_or_else(|| "wiener".to_string());
-                let window = style_num(&style, "window").map(|v| v as usize).unwrap_or(5);
+                let window = style_count(&style, "window").unwrap_or(5);
                 if window == 0 {
                     return e("remove_noise: window must be at least 1");
                 }
@@ -33009,8 +33588,7 @@ self.eval_grad(loss, wrt)
                 let s = str_arg(&args, 0)?;
                 let re = compile_regex(&str_arg(&args, 1)?, "grep")?;
                 // `invert=true` is grep -v: the lines that do NOT match.
-                let invert = matches!(style_entry(&style, "invert"), Some((_, Value::Bool(true))));
-                mark_style_read("invert");
+                let invert = serve_ops::flag(f, &style, "invert")?;
                 Ok(Value::List(Arc::new(
                     s.lines()
                         .filter(|l| re.is_match(l) != invert)
@@ -33066,10 +33644,7 @@ self.eval_grad(loss, wrt)
                 // an error that says which part of the shape was missing.
                 // Default false: a non-match is ordinary when you are
                 // scanning a file where only some lines are headers.
-                let must_match = matches!(
-                    style_entry(&style, "must_match"),
-                    Some((_, Value::Bool(true)))
-                );
+                let must_match = serve_ops::flag(f, &style, "must_match")?;
                 let trimmed = s.trim();
                 let Some(caps) = re.captures(trimmed) else {
                     if must_match {
@@ -33360,8 +33935,8 @@ self.eval_grad(loss, wrt)
             // an EMG signal, or voiced/silent segments in speech).
             "ste" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let win = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(256.0) as usize;
-                let hop = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or((win / 2).max(1) as f64) as usize;
+                let win = count_at(&args, 1).unwrap_or(256);
+                let hop = count_at(&args, 2).unwrap_or((win / 2).max(1));
                 numeric::transforms::short_time_energy(&xs, win, hop)
                     .map(|v| Value::Vec(Arc::new(v)))
                     .map_err(|ne| EvalError { msg: ne.to_string() })
@@ -33376,7 +33951,7 @@ self.eval_grad(loss, wrt)
             // `sum(e.imfs, axis=0) + e.residual` reconstructs `x` exactly.
             "emd" => {
                 let x = to_vec(arg0(&args)?)?;
-                let max_imfs = style_num(&style, "max_imfs").map(|n| n.max(0.0) as usize);
+                let max_imfs = style_count(&style, "max_imfs");
                 let result = numeric::decompose::emd(&x, max_imfs).map_err(|ne| EvalError { msg: ne.to_string() })?;
                 let imfs = if result.imfs.is_empty() {
                     Value::Mat(Arc::new(Matrix::zeros(0, x.len())))
@@ -33613,6 +34188,7 @@ self.eval_grad(loss, wrt)
                         "fir1: unknown filter kind `{other}`, expected \"low\", \"high\", \"band\"/\"bandpass\", or \"stop\"/\"bandstop\"/\"notch\""
                     )),
                 };
+                one_cutoff("fir1", &kind_str, cutoff.len())?;
                 let window_name = style_str(&style, "window").unwrap_or_else(|| "hamming".to_string());
                 let taps = n + 1;
                 let window = design_window("fir1", &window_name, taps, true, &style)?;
@@ -34045,7 +34621,7 @@ self.eval_grad(loss, wrt)
             // no denominator at all.
             "freqz" => {
                 let repr = filter_repr_from_value(arg0(&args)?)?;
-                let n = arg_get(&args, 1).and_then(|v| v.as_index().ok()).unwrap_or(512).max(1);
+                let n = count_at(&args, 1).unwrap_or(512).max(1);
                 Ok(Value::CVec(Arc::new(repr_freqz(&repr, n))))
             }
             // `group_delay(filt, [n=512])` — `-dφ/dω` in samples, same `n`
@@ -34057,7 +34633,7 @@ self.eval_grad(loss, wrt)
             // FIR correctly.
             "group_delay" => {
                 let repr = filter_repr_from_value(arg0(&args)?)?;
-                let n = arg_get(&args, 1).and_then(|v| v.as_index().ok()).unwrap_or(512).max(1);
+                let n = count_at(&args, 1).unwrap_or(512).max(1);
                 Ok(Value::Vec(Arc::new(repr_group_delay(&repr, n))))
             }
             // `impz(filt, [n])` / `stepz(filt, [n])` -- the impulse and step
@@ -34105,7 +34681,7 @@ self.eval_grad(loss, wrt)
             "filter_info" => {
                 let filt_val = arg0(&args)?.clone();
                 let repr = filter_repr_from_value(&filt_val)?;
-                let n = arg_get(&args, 1).and_then(|v| v.as_index().ok()).unwrap_or(2048).max(8);
+                let n = count_at(&args, 1).unwrap_or(2048).max(8);
                 let fs = as_model(&filt_val)?.field("fs").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
                 let h_len = dsp_auto_len(&repr)?;
                 let mut x = vec![0.0; h_len];
@@ -34168,7 +34744,7 @@ self.eval_grad(loss, wrt)
             "fvtool" => {
                 let filt_val = arg0(&args)?.clone();
                 let repr = filter_repr_from_value(&filt_val)?;
-                let n = arg_get(&args, 1).and_then(|v| v.as_index().ok()).unwrap_or(512).max(1);
+                let n = count_at(&args, 1).unwrap_or(512).max(1);
                 let fs = as_model(&filt_val)?.field("fs").and_then(|v| v.as_num().ok()).unwrap_or(2.0);
                 let freqs: Vec<f64> = (0..n).map(|k| fs * 0.5 * k as f64 / (n - 1).max(1) as f64).collect();
                 let h = repr_freqz(&repr, n);
@@ -34835,7 +35411,7 @@ self.eval_grad(loss, wrt)
                 let b = arg_get(&args, 2).ok_or_else(|| EvalError { msg: "fzero(f, a, b) needs at least 3 arguments".into() })?
                     .as_num().map_err(|msg| EvalError { msg })?;
                 let tol = style_num(&style, "tol").unwrap_or(1e-10);
-                let max_iter = style_num(&style, "max_iter").unwrap_or(100.0) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(100);
                 let err_slot: std::rc::Rc<std::cell::RefCell<Option<String>>> = std::rc::Rc::new(std::cell::RefCell::new(None));
                 let root = numeric::optimize::brent_root(|x| self.call_scalar_of_scalar(&fn_name, x, &err_slot), a, b, tol, max_iter);
                 if let Some(msg) = err_slot.borrow_mut().take() {
@@ -34858,7 +35434,7 @@ self.eval_grad(loss, wrt)
                 let x0 = arg_get(&args, 2).ok_or_else(|| EvalError { msg: "newton(f, fprime, x0) needs at least 3 arguments".into() })?
                     .as_num().map_err(|msg| EvalError { msg })?;
                 let tol = style_num(&style, "tol").unwrap_or(1e-12);
-                let max_iter = style_num(&style, "max_iter").unwrap_or(100.0) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(100);
                 let err_slot: std::rc::Rc<std::cell::RefCell<Option<String>>> = std::rc::Rc::new(std::cell::RefCell::new(None));
                 // Both closures need `&mut self`; a `RefCell` lets them
                 // share it (never overlapping in time, since Newton's
@@ -34906,12 +35482,17 @@ self.eval_grad(loss, wrt)
                 if xdata.len() != ydata.len() {
                     return e(format!("curve_fit: xdata has {} point(s) but ydata has {}", xdata.len(), ydata.len()));
                 }
+                // An infinite x can be meant: a model may have a limit there.
+                let gap = |v: &[f64], y: bool| v.iter().position(|v| v.is_nan() || (y && v.is_infinite()));
+                if let Some((name, i, v)) = gap(&xdata, false).map(|i| ("xdata", i, xdata[i])).or_else(|| gap(&ydata, true).map(|i| ("ydata", i, ydata[i]))) {
+                    return e(format!("curve_fit: {name}[{i}] is {} -- leave such points out: `ok = isfinite(x) and isfinite(y)`, then `x[ok]` and `y[ok]`", fmt_num(v)));
+                }
                 let p0 = to_vec(arg_get(&args, 3).ok_or_else(|| EvalError {
                     msg: "curve_fit(model, xdata, ydata, p0) needs at least 4 arguments".into(),
                 })?)?;
                 let method = fit_stats::Method::parse("curve_fit", style_str(&style, "method"))?;
                 let default_iter = if method == fit_stats::Method::GradientDescent { 2000.0 } else { 200.0 };
-                let max_iter = style_num(&style, "max_iter").unwrap_or(default_iter) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(default_iter as usize);
                 let tol = style_num(&style, "tol").unwrap_or(1e-10);
                 let level = fit_stats::check_level("curve_fit", style_num_checked(&style, "level", 0.95, "curve_fit")?)?;
                 let n_boot = style_num_checked(&style, "bootstrap", 0.0, "curve_fit")?;
@@ -34953,14 +35534,22 @@ self.eval_grad(loss, wrt)
                 // with a scalar-only branch on `x`) falls back to the
                 // original one-call-per-point path, unchanged.
                 let vectorized: std::cell::Cell<Option<bool>> = std::cell::Cell::new(None);
+                // `(x, a, b) => ...`, SciPy's form, beside `(x, p) => ...`.
+                let spread = p0.len() > 1 && self.takes_exactly(&model_name, p0.len() + 1);
+                let model_args = |x: Value, params: &[f64]| -> Vec<Value> {
+                    if spread {
+                        std::iter::once(x).chain(params.iter().map(|p| Value::Num(*p))).collect()
+                    } else {
+                        vec![x, Value::Vec(Arc::new(params.to_vec()))]
+                    }
+                };
                 let mut resid = |params: &[f64]| -> Vec<f64> {
                         if err_slot.borrow().is_some() {
                             return vec![0.0; xdata.len()];
                         }
-                        let p = Value::Vec(Arc::new(params.to_vec()));
                         if vectorized.get() != Some(false) {
                             match self
-                                .apply(&model_name, vec![xdata_vec.clone(), p.clone()], Vec::new())
+                                .apply(&model_name, model_args(xdata_vec.clone(), params), Vec::new())
                                 .ok()
                                 .and_then(|v| to_vec(&v).ok())
                             {
@@ -34975,7 +35564,7 @@ self.eval_grad(loss, wrt)
                             if err_slot.borrow().is_some() {
                                 return 0.0;
                             }
-                            match self.apply(&model_name, vec![Value::Num(x), p.clone()], Vec::new()).and_then(|v| v.as_num().map_err(|msg| EvalError { msg })) {
+                            match self.apply(&model_name, model_args(Value::Num(x), params), Vec::new()).and_then(|v| v.as_num().map_err(|msg| EvalError { msg })) {
                                 Ok(v) => v - y,
                                 Err(err) => { *err_slot.borrow_mut() = Some(err.msg); 0.0 }
                             }
@@ -35052,7 +35641,7 @@ self.eval_grad(loss, wrt)
                         return e(format!("minimize: unknown method \"{other}\" -- use \"bfgs\" (the default) or \"nelder_mead\""));
                     }
                 }
-                let max_iter = style_num(&style, "max_iter").unwrap_or(200.0) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(200);
                 let tol = style_num(&style, "tol").unwrap_or(1e-8);
                 let grad_name = grad_name_arg(&style)?;
                 if let Some(name) = &grad_name {
@@ -35139,7 +35728,7 @@ self.eval_grad(loss, wrt)
                 }
                 let method = fit_stats::Method::parse("least_squares", style_str(&style, "method"))?;
                 let default_iter = if method == fit_stats::Method::GradientDescent { 2000.0 } else { 200.0 };
-                let max_iter = style_num(&style, "max_iter").unwrap_or(default_iter) as usize;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(default_iter as usize);
                 let tol = style_num(&style, "tol").unwrap_or(1e-10);
                 let level = fit_stats::check_level("least_squares", style_num_checked(&style, "level", 0.95, "least_squares")?)?;
                 let n_boot = style_num_checked(&style, "bootstrap", 0.0, "least_squares")?;
@@ -35241,7 +35830,7 @@ self.eval_grad(loss, wrt)
                 let x0 = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "basin_hopping(f, x0) needs at least 2 arguments".into(),
                 })?)?;
-                let n_iter = style_num(&style, "n_iter").unwrap_or(100.0) as usize;
+                let n_iter = style_count(&style, "n_iter").unwrap_or(100);
                 let step_size = style_num(&style, "step_size").unwrap_or(1.0);
                 let temperature = style_num(&style, "temperature").unwrap_or(1.0);
                 let seed_val = style_num(&style, "seed").map(|s| s as u64).unwrap_or_else(|| self.rng.next_u64());
@@ -35349,10 +35938,8 @@ self.eval_grad(loss, wrt)
             // spectrogram.
             "stft" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let nfft = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(256.0) as usize;
-                let hop = arg_get(&args, 2)
-                    .and_then(|v| v.as_num().ok())
-                    .unwrap_or((nfft / 2).max(1) as f64) as usize;
+                let nfft = count_at(&args, 1).unwrap_or(256);
+                let hop = count_at(&args, 2).unwrap_or((nfft / 2).max(1));
                 // Checked here, where both lengths are in hand. A window
                 // longer than the signal yields no frames at all, and the
                 // failure used to surface from inside the transform as
@@ -35395,7 +35982,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 // C1, the same musical default librosa uses -- a CQT's
@@ -35483,7 +36070,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 let n_mels = style_num_checked(&style, "n_mels", 40.0, f)?;
@@ -35556,7 +36143,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 let name = style_str(&style, "wavelet")
@@ -35623,7 +36210,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     Some(1.0),
                 )?;
                 let n = xs.len();
@@ -35671,10 +36258,8 @@ self.eval_grad(loss, wrt)
             // across many (broadband noise, or a complex/mixed signal).
             "spectral_entropy" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let nfft = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(256.0) as usize;
-                let hop = arg_get(&args, 2)
-                    .and_then(|v| v.as_num().ok())
-                    .unwrap_or((nfft / 2).max(1) as f64) as usize;
+                let nfft = count_at(&args, 1).unwrap_or(256);
+                let hop = count_at(&args, 2).unwrap_or((nfft / 2).max(1));
                 numeric::transforms::spectral_entropy(&xs, nfft, hop)
                     .map(|v| Value::Vec(Arc::new(v)))
                     .map_err(|ne| EvalError { msg: ne.to_string() })
@@ -35691,14 +36276,12 @@ self.eval_grad(loss, wrt)
             // usual spectrogram reading convention.
             "spectrogram" => {
                 let xs = to_cow(arg0(&args)?)?;
-                let nfft = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(256.0) as usize;
-                let hop = arg_get(&args, 2)
-                    .and_then(|v| v.as_num().ok())
-                    .unwrap_or((nfft / 2).max(1) as f64) as usize;
+                let nfft = count_at(&args, 1).unwrap_or(256);
+                let hop = count_at(&args, 2).unwrap_or((nfft / 2).max(1));
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 3).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 3),
                     Some(1.0),
                 )?;
                 let s = numeric::transforms::stft(&xs, nfft, hop)
@@ -35818,7 +36401,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 if xs.is_empty() {
@@ -35857,7 +36440,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 if xs.is_empty() {
@@ -35937,7 +36520,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 if xs.is_empty() {
@@ -36020,7 +36603,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 1).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 1),
                     None,
                 )?;
                 if xs.is_empty() {
@@ -36077,7 +36660,7 @@ self.eval_grad(loss, wrt)
                 let fs = resolve_fs(
                     f,
                     arg0(&args)?,
-                    arg_get(&args, 2).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 2),
                     None,
                 )?;
                 if xs.is_empty() || ys.is_empty() {
@@ -36146,7 +36729,7 @@ self.eval_grad(loss, wrt)
                     f,
                     arg0(&args)?,
                     arg_get(&args, 1).expect("output argument checked above"),
-                    arg_get(&args, 2).and_then(|v| v.as_num().ok()),
+                    num_at(&args, 2),
                 )?;
                 let (h, coh, freq, method, nperseg) = estimate_frf(f, &xs, &ys, fs, &style)?;
                 Ok(Value::Model(Arc::new(ModelHandle::new(
@@ -36622,9 +37205,9 @@ self.eval_grad(loss, wrt)
                 let sigma = circuit_fit_sigma(&style, &z, "circuit_fit")?;
                 let (lower, upper) = circuit_fit_bounds(&style, template.nparam(), &names)?;
                 let opts = qu_core::circuit_fit::FitOptions {
-                    max_iter: style_num(&style, "max_iter").unwrap_or(400.0) as usize,
+                    max_iter: style_count(&style, "max_iter").unwrap_or(400),
                     tol: style_num(&style, "tol").unwrap_or(1e-12),
-                    n_starts: style_num(&style, "n_starts").unwrap_or(8.0).max(1.0) as usize,
+                    n_starts: style_count(&style, "n_starts").unwrap_or(8).max(1),
                     seed: style_num(&style, "seed").unwrap_or(0x5eed_c1c1 as f64) as u64,
                     lower,
                     upper,
@@ -36667,9 +37250,9 @@ self.eval_grad(loss, wrt)
                 }
                 let sigma = circuit_fit_sigma(&style, &z, "sysid")?;
                 let opts = qu_core::circuit_fit::FitOptions {
-                    max_iter: style_num(&style, "max_iter").unwrap_or(400.0) as usize,
+                    max_iter: style_count(&style, "max_iter").unwrap_or(400),
                     tol: style_num(&style, "tol").unwrap_or(1e-12),
-                    n_starts: style_num(&style, "n_starts").unwrap_or(8.0).max(1.0) as usize,
+                    n_starts: style_count(&style, "n_starts").unwrap_or(8).max(1),
                     seed: style_num(&style, "seed").unwrap_or(0x5eed_c1c1 as f64) as u64,
                     lower: None,
                     upper: None,
@@ -36797,7 +37380,7 @@ self.eval_grad(loss, wrt)
                         f,
                         volts,
                         amps,
-                        arg_get(&args, 2).and_then(|v| v.as_num().ok()),
+                        num_at(&args, 2),
                     )?;
                     // `frequencies=` — the excitation frequencies are KNOWN
                     // (a multisine, a stepped sweep), so the impedance is
@@ -36976,11 +37559,10 @@ self.eval_grad(loss, wrt)
             // after, and an explicit `seed=` gives a fresh reproducible
             // local stream rather than advancing the persistent one.
             "uniform" => {
-                let a = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let b = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let rows = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let a = num_at(&args, 0).unwrap_or(0.0);
+                let b = num_at(&args, 1).unwrap_or(1.0);
+                let (rows, cols) = random_shape(f, &args, 2)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -36992,11 +37574,10 @@ self.eval_grad(loss, wrt)
             // `normal(mu, sigma, ...)` — `randn` is this distribution's
             // mu=0, sigma=1 special case.
             "normal" => {
-                let mu = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let sigma = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let rows = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let mu = num_at(&args, 0).unwrap_or(0.0);
+                let sigma = num_at(&args, 1).unwrap_or(1.0);
+                let (rows, cols) = random_shape(f, &args, 2)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -37008,11 +37589,14 @@ self.eval_grad(loss, wrt)
             // `randi(lo, hi, ...)` — inclusive both ends (MATLAB's `randi`
             // convention, not NumPy's half-open `randint`).
             "randi" => {
-                if arg_get(&args, 0).is_none() || arg_get(&args, 1).is_none() {
+                if args.len() < 2 {
                     return e("randi: needs lo and hi -- randi(1, 6) is one die roll, randi(1, 6, 10) is ten of them (MATLAB's randi(6) is randi(1, 6) here)");
                 }
-                let lo = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0) as i64;
-                let hi = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as i64;
+                let (lo, hi) = (num_at(&args, 0).unwrap_or(0.0), num_at(&args, 1).unwrap_or(1.0));
+                if let Some(bad) = [lo, hi].into_iter().find(|x| x.fract() != 0.0) {
+                    return e(format!("randi(lo, hi, ...): both ends are whole numbers, found {bad} -- `rand` and `uniform(lo, hi)` give any numbers"));
+                }
+                let (lo, hi) = (lo as i64, hi as i64);
                 // v0.4.21: a reversed range used to return `lo` silently, so
                 // MATLAB's `randi(10, 5)` ("five integers up to 10") gave the
                 // number 10 and nothing else.
@@ -37022,9 +37606,8 @@ self.eval_grad(loss, wrt)
                          {hi} integers up to {lo} would be randi(1, {lo}, {hi}), and a number between {hi} and {lo} is randi({hi}, {lo})"
                     ));
                 }
-                let rows = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let (rows, cols) = random_shape(f, &args, 2)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -37036,13 +37619,12 @@ self.eval_grad(loss, wrt)
             // `poisson(lambda, ...)` — see `Rng::poisson`'s doc comment for
             // the exact-vs-large-`lambda` tradeoff.
             "poisson" => {
-                let lambda = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let lambda = num_at(&args, 0).unwrap_or(1.0);
                 if lambda < 0.0 {
                     return e("poisson: lambda must be non-negative");
                 }
-                let rows = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let (rows, cols) = random_shape(f, &args, 1)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -37054,13 +37636,12 @@ self.eval_grad(loss, wrt)
             // `exponential(rate, ...)` — rate parameterization (mean =
             // `1/rate`); see `Rng::exponential`'s doc comment.
             "exponential" => {
-                let rate = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let rate = num_at(&args, 0).unwrap_or(1.0);
                 if rate <= 0.0 {
                     return e("exponential: rate must be positive");
                 }
-                let rows = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let (rows, cols) = random_shape(f, &args, 1)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -37072,14 +37653,13 @@ self.eval_grad(loss, wrt)
             // `binomial(n_trials, p, ...)` — see `Rng::binomial`'s doc
             // comment for the complexity caveat.
             "binomial" => {
-                let n_trials = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as u64;
-                let p = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(0.5);
+                let n_trials = count_at(&args, 0).unwrap_or(1) as u64;
+                let p = num_at(&args, 1).unwrap_or(0.5);
                 if !(0.0..=1.0).contains(&p) {
                     return e("binomial: p must be between 0 and 1");
                 }
-                let rows = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 3).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let (rows, cols) = random_shape(f, &args, 2)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -37092,13 +37672,12 @@ self.eval_grad(loss, wrt)
             // draws, the direct construction of chi-square with `k`
             // degrees of freedom; see `Rng::chi_square`'s doc comment.
             "chisquare" => {
-                let k = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let k = count_at(&args, 0).unwrap_or(1);
                 if k == 0 {
                     return e("chisquare: degrees of freedom k must be at least 1");
                 }
-                let rows = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let cols = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let n = rows.max(1) * cols.max(1);
+                let (rows, cols) = random_shape(f, &args, 1)?;
+                let n = rows * cols;
                 let mut local;
                 let rng: &mut Rng = match seed {
                     Some(s) => { local = Rng::new(s); &mut local }
@@ -37135,11 +37714,20 @@ self.eval_grad(loss, wrt)
                 let (out, rows, cols) = distributions::rnd(f, &args, &mut || rng.uniform())?;
                 Ok(shape_random_output(rows, cols, out))
             }
+            // isin/union/shuffle/roll/cummax/... -- `everyday.rs`
+            f if everyday::NAMES.contains(&f) => {
+                let mut local;
+                let rng: &mut Rng = match seed {
+                    Some(s) => { local = Rng::new(s); &mut local }
+                    None => &mut self.rng,
+                };
+                everyday::call(f, arg_all(&args), &style, &mut || rng.uniform())
+            }
             // `load_library(path)` / `native_call(lib, name, signature,
             // ...)` -- see `native_ops.rs`; refused under `--sandbox`.
             f if native_ops::NAMES.contains(&f) => native_ops::call(f, arg_all(&args)),
             "chi2pdf" => {
-                let k = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let k = num_at(&args, 1).unwrap_or(1.0);
                 if k <= 0.0 {
                     return e("chi2pdf: k must be positive");
                 }
@@ -37149,7 +37737,7 @@ self.eval_grad(loss, wrt)
             // of freedom: the regularized lower incomplete gamma
             // `P(k/2, x/2)`. Broadcasts over a vector `x`.
             "chi2cdf" => {
-                let k = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+                let k = num_at(&args, 1).unwrap_or(1.0);
                 if k <= 0.0 {
                     return e("chi2cdf: k must be positive");
                 }
@@ -37912,15 +38500,17 @@ self.eval_grad(loss, wrt)
                 Ok(Value::Nothing)
             }
             "linspace" => {
-                let a = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let b = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let n = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(50.0) as usize;
+                let a = num_at(&args, 0).unwrap_or(0.0);
+                let b = num_at(&args, 1).unwrap_or(1.0);
+                let n = count_at(&args, 2).unwrap_or(50);
+                room_for("linspace", n, 1)?;
                 Ok(Value::Vec(Arc::new(linspace(a, b, n))))
             }
             "logspace" => {
-                let a = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-                let b = arg_get(&args, 1).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let n = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(50.0) as usize;
+                let a = num_at(&args, 0).unwrap_or(0.0);
+                let b = num_at(&args, 1).unwrap_or(1.0);
+                let n = count_at(&args, 2).unwrap_or(50);
+                room_for("logspace", n, 1)?;
                 Ok(Value::Vec(Arc::new(
                     linspace(a, b, n)
                         .into_iter()
@@ -38016,6 +38606,10 @@ self.eval_grad(loss, wrt)
             f if special_ops::NAMES.contains(&f) => special_ops::call(f, &args),
             // atan2/hypot/fix/rem/maximum/minimum/isnan/isinf/isfinite/cumprod/repmat/kron/outer/
             // cross/tril/triu/nnz/lstsq/expm -- see `basics_ops.rs`.
+            // One argument: the largest value, as in Julia.
+            "maximum" | "minimum" if args.len() == 1 => {
+                self.call_builtin(if f == "maximum" { "max" } else { "min" }, arg_all(&args).to_vec(), None, Vec::new())
+            }
             "atan2" | "hypot" | "fix" | "rem" | "maximum" | "minimum" | "isnan" | "isinf" | "isfinite"
             | "cumprod" | "repmat" | "kron" | "outer" | "cross" | "tril" | "triu" | "nnz" | "lstsq"
             | "expm" => basics_ops::call(&*self, f, &args),
@@ -38158,7 +38752,7 @@ self.eval_grad(loss, wrt)
                         ));
                     }
                 };
-                let new_fs = arg_get(&args, 1).and_then(|v| v.as_num().ok()).ok_or_else(|| EvalError {
+                let new_fs = num_at(&args, 1).ok_or_else(|| EvalError {
                     msg: "resample_to(signal, new_fs) needs a new sample rate as the second argument".into(),
                 })?;
                 if !(new_fs > 0.0) {
@@ -38532,7 +39126,7 @@ self.eval_grad(loss, wrt)
                 }
                 let n = positional_or_named_num(&args, 0, &style, "n", f64::NAN, "impulse")?;
                 let n = sample_count(n, args.first().or_else(|| style_entry(&style, "n").map(|(_, v)| v)), "impulse")?;
-                let index = style_num_checked(&style, "index", 0.0, "impulse")? as usize;
+                let index = style_count(&style, "index").unwrap_or(0);
                 let amplitude = style_num_checked(&style, "amplitude", 1.0, "impulse")?;
                 if n == 0 {
                     return e("impulse: n must be at least 1");
@@ -38654,7 +39248,8 @@ self.eval_grad(loss, wrt)
             // "symmetric" is the more common default a user typing
             // `hann(n)` expects. `w[0] == w[n-1] == 0` exactly (cos(0)=1).
             "hann" => {
-                let n = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let n = count_at(&args, 0).unwrap_or(1);
+                room_for("hann", n, 1)?;
                 Ok(Value::Vec(Arc::new(raised_cosine_window(n, 0.5, 0.5, 0.0))))
             }
             // `hamming(n)` — same raised-cosine family as `hann`, but with
@@ -38664,7 +39259,8 @@ self.eval_grad(loss, wrt)
             // Same symmetric (`n-1`) convention as `hann`. Endpoints are
             // `0.54 - 0.46 = 0.08` exactly, not zero (unlike `hann`).
             "hamming" => {
-                let n = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let n = count_at(&args, 0).unwrap_or(1);
+                room_for("hamming", n, 1)?;
                 Ok(Value::Vec(Arc::new(raised_cosine_window(n, 0.54, 0.46, 0.0))))
             }
             // `blackman(n)` — the standard 3-term Blackman window,
@@ -38676,7 +39272,8 @@ self.eval_grad(loss, wrt)
             // `w[0] == w[n-1] == a0 - a1 + a2 == 0.42 - 0.5 + 0.08 == 0.0`
             // exactly.
             "blackman" => {
-                let n = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
+                let n = count_at(&args, 0).unwrap_or(1);
+                room_for("blackman", n, 1)?;
                 Ok(Value::Vec(Arc::new(raised_cosine_window(n, 0.42, 0.5, 0.08))))
             }
             // `kaiser(n, beta)` — `w[i] = I0(beta*sqrt(1-((2i/(n-1))-1)^2))
@@ -38690,11 +39287,12 @@ self.eval_grad(loss, wrt)
             // `(2i/(n-1))-1 == 0`, so its numerator is exactly `I0(beta)`,
             // giving `w[center] == 1.0` for any `beta`.
             "kaiser" => {
-                let n = arg_get(&args, 0).and_then(|v| v.as_num().ok()).unwrap_or(1.0) as usize;
-                let beta = match arg_get(&args, 1).and_then(|v| v.as_num().ok()) {
+                let n = count_at(&args, 0).unwrap_or(1);
+                let beta = match num_at(&args, 1) {
                     Some(b) => b,
                     None => return e("kaiser: beta is a required second argument"),
                 };
+                room_for("kaiser", n, 1)?;
                 Ok(Value::Vec(Arc::new(kaiser_window(n, beta))))
             }
             // `sigma_delta(x)` — a first-order (error-feedback) 1-bit
@@ -38834,11 +39432,9 @@ self.eval_grad(loss, wrt)
                     // Every alias is marked read, not just the one that
                     // matched: `lw=` and `linewidth=` are the same option,
                     // and whichever the script used is a real keyword.
-                    names.iter().for_each(|n| mark_style_read(n));
-                    style
-                        .iter()
-                        .find(|(k, _)| names.contains(&k.as_str()))
-                        .and_then(|(_, v)| v.as_num().ok())
+                    let given = style.iter().map(|(k, _)| k.as_str()).find(|k| names.contains(k));
+                    names.iter().filter(|n| Some(**n) != given).for_each(|n| mark_style_read(n));
+                    given.and_then(|k| style_num(&style, k))
                 };
                 // matplotlib's short names are accepted alongside the
                 // spelled-out ones, because a ported script is transcribed
@@ -38874,16 +39470,22 @@ self.eval_grad(loss, wrt)
                 // makes the right axis logarithmic, not both.
                 if matches!(f, "loglog" | "semilogx") { set_axis_scale(panel, true, Scale::Log); }
                 if matches!(f, "loglog" | "semilogy") { set_axis_scale(panel, false, Scale::Log); }
-                if log_plot {
+                // A window that draws 20 times a second does not say so each time.
+                let quiet = self.server.is_some();
+                if quiet {
+                    if thinned {
+                        panel.thinned.push(k);
+                    }
+                } else if log_plot {
                     if thinned {
                         panel.thinned.push(k);
                         let _ = writeln!(self.out, "· {f}: {npts} points drawn as {drawn}: the min and max of each run of samples");
                     }
                 } else if thinned {
                     panel.thinned.push(k);
-                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points, drawn as {drawn}: the min and max of each run of samples)", self.figures);
+                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points, drawn as {drawn}: the min and max of each run of samples)", self.figure_number());
                 } else {
-                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points)", self.figures);
+                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points)", self.figure_number());
                 }
                 self.note_off_log_axis(f, k, usize::MAX);
                 Ok(Value::Nothing)
@@ -38961,9 +39563,8 @@ self.eval_grad(loss, wrt)
             "hist" | "histogram" => {
                 self.figures += 1;
                 let samples = to_vec(arg0(&args)?)?;
-                let bins = arg_get(&args, 1)
-                    .and_then(|v| v.as_index().ok())
-                    .or_else(|| style_entry(&style, "bins").and_then(|(_, v)| v.as_num().ok()).map(|n| n as usize))
+                let bins = count_at(&args, 1)
+                    .or_else(|| style_count(&style, "bins"))
                     .unwrap_or_else(|| ((samples.len() as f64).sqrt().ceil() as usize).max(1));
                 let (centers, counts) = histogram_bins(&samples, bins);
                 let npts = samples.len();
@@ -38977,7 +39578,9 @@ self.eval_grad(loss, wrt)
                 let alpha = style_num(&style, "alpha");
                 let panel = self.figure.panel_for_new_series();
                 panel.series.push(plotting::Series { x: centers, y: counts, label, marker: "bar".into(), color, alpha, ..Default::default() });
-                let _ = writeln!(self.out, "· {f}: figure {} ({npts} points, {bins} bins)", self.figures);
+                if self.server.is_none() {
+                    let _ = writeln!(self.out, "· {f}: figure {} ({npts} points, {bins} bins)", self.figure_number());
+                }
                 Ok(Value::Nothing)
             }
             // `boxplot(data)` (one group) or `boxplot(data1, data2, ...)`
@@ -39046,7 +39649,7 @@ self.eval_grad(loss, wrt)
             // trend line (default degree 1) sampled over x's range.
             "scatterfit" => {
                 let (x, y) = plot_xy(&args)?;
-                let degree = arg_get(&args, 2).and_then(|v| v.as_index().ok()).unwrap_or(1);
+                let degree = count_at(&args, 2).unwrap_or(1);
                 let coeffs = polyfit(&x, &y, degree)?;
                 let (xlo, xhi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| (lo.min(v), hi.max(v)));
                 const N_FIT: usize = 100;
@@ -39084,7 +39687,7 @@ self.eval_grad(loss, wrt)
             // polyline through its own breakpoints (see `pwl_fit`).
             "pwl" => {
                 let (x, y) = plot_xy(&args)?;
-                let n_segments = arg_get(&args, 2).and_then(|v| v.as_index().ok()).unwrap_or(4).max(1);
+                let n_segments = count_at(&args, 2).unwrap_or(4).max(1);
                 let (xlo, xhi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| (lo.min(v), hi.max(v)));
                 let breakpoints: Vec<f64> = (0..=n_segments).map(|i| xlo + (xhi - xlo) * i as f64 / n_segments as f64).collect();
                 let width = (xhi - xlo) / n_segments as f64;
@@ -39310,8 +39913,8 @@ self.eval_grad(loss, wrt)
                 let rmax = style_num(&style, "rmax").unwrap_or_else(|| {
                     r.iter().copied().filter(|v| v.is_finite()).fold(0.0_f64, f64::max)
                 });
-                let rings = style_num(&style, "rings").unwrap_or(4.0).max(1.0) as usize;
-                let spokes = style_num(&style, "spokes").unwrap_or(12.0).max(2.0) as usize;
+                let rings = style_count(&style, "rings").unwrap_or(4).max(1);
+                let spokes = style_count(&style, "spokes").unwrap_or(12).max(2);
                 let grid_ink = "#c9c9c9";
                 if want_axes && rmax > 0.0 {
                     let panel = self.figure.panel_for_new_series();
@@ -39897,7 +40500,7 @@ self.eval_grad(loss, wrt)
             // v0.4.24: a UTF-8/UTF-16 BOM is honoured and removed, bad
             // bytes are an ERROR (not a silent U+FFFD), and `encoding=` /
             // `errors=` choose another reading -- see `text_file_ops`.
-            "read_all_text" => text_file_ops::read_text(&args, &style),
+            "read_all_text" | "read_text" => text_file_ops::read_text(f, &args, &style),
             // `read_csv(path, [headers=], [sep=], [decimal=])` — `headers`
             // (default `true`) treats the first line as data instead of
             // column names when `false` (columns auto-named `col1`, `col2`,
@@ -40063,6 +40666,31 @@ self.eval_grad(loss, wrt)
                 //
                 // `find(xs, "p")` remains the FIRST match; this is all of
                 // them.
+                // MATLAB and SciPy call the digital filter by this name, too:
+                // `filter(design, x)` and `filter(b, a, x)`.
+                if matches!(arg0(&args)?, Value::Model(m) if m.kind == "filter") {
+                    mark_all_args_read();
+                    return self.call_named("sosfilt", args, None, None, style);
+                }
+                if args.len() == 3 && args.iter().all(|a| matches!(a, Value::Num(_) | Value::Vec(_) | Value::Mat(_) | Value::Signal(..))) {
+                    mark_all_args_read();
+                    return self.call_named("lfilter", args, None, None, style);
+                }
+                if let [xs @ (Value::Vec(_) | Value::List(_) | Value::Mask(_)), Value::Mask(m)] = args.as_slice() {
+                    mark_arg_read(1);
+                    if m.len() != value_len(xs) {
+                        return e(format!("filter(xs, keep): `keep` has {} true/false values and `xs` has {} elements", m.len(), value_len(xs)));
+                    }
+                    fn kept<T: Clone>(xs: &[T], m: &[bool]) -> Vec<T> {
+                        xs.iter().zip(m).filter(|(_, k)| **k).map(|(x, _)| x.clone()).collect()
+                    }
+                    return Ok(match xs {
+                        Value::Vec(v) => Value::Vec(Arc::new(kept(v, m))),
+                        Value::List(v) => Value::List(Arc::new(kept(v, m))),
+                        Value::Mask(v) => Value::Mask(kept(v, m)),
+                        _ => unreachable!(),
+                    });
+                }
                 if !matches!(arg0(&args)?, Value::Table(_)) {
                     let Some(pred) = arg_get(&args, 1).cloned() else {
                         return e("filter(xs, predicate) needs a function -- a name you defined \
@@ -40284,7 +40912,7 @@ self.eval_grad(loss, wrt)
                         return e(format!("insert_column: replace= takes true or false, found {}", other.type_name()))
                     }
                 };
-                let pos = style_num(&style, "pos").map(|n| n as usize);
+                let pos = style_count(&style, "pos");
                 if replace && t.col(&name).is_some() {
                     if col.len() != t.nrows() {
                         return e(format!(
@@ -41699,7 +42327,7 @@ self.eval_grad(loss, wrt)
                 };
                 let n_bins = match arg_get(&args, 1) {
                     Some(v) => v.as_index().map_err(|msg| EvalError { msg })?,
-                    None => style_num(&style, "n_bins").map(|n| n as usize).unwrap_or(256),
+                    None => style_count(&style, "n_bins").unwrap_or(256),
                 };
                 if n_bins == 0 {
                     return e("imhist: n_bins must be positive");
@@ -42047,7 +42675,7 @@ self.eval_grad(loss, wrt)
                 let level = arg_get(&args, 1)
                     .ok_or_else(|| EvalError { msg: "foreground_mask(img, level) needs a threshold level as its second argument".into() })?
                     .as_num().map_err(|msg| EvalError { msg })?;
-                let radius = style_num(&style, "radius").unwrap_or(1.0) as usize;
+                let radius = style_count(&style, "radius").unwrap_or(1);
                 let gray = img.to_grayscale();
                 let mut pixels = vec![0u8; gray.pixels.len()];
                 for (px, chunk) in pixels.chunks_mut(3).zip(gray.pixels.chunks_exact(3)) {
@@ -42431,7 +43059,7 @@ self.eval_grad(loss, wrt)
                 if y.len() != x.rows() {
                     return e(format!("mutual_info_classif: X has {} rows but y has {} elements", x.rows(), y.len()));
                 }
-                let k = style_num(&style, "k").unwrap_or(3.0) as usize;
+                let k = style_count(&style, "k").unwrap_or(3);
                 if k == 0 {
                     return e("mutual_info_classif: k must be at least 1");
                 }
@@ -42466,18 +43094,18 @@ self.eval_grad(loss, wrt)
                 if k == 0 || k > x.cols() {
                     return e(format!("astar_mrmr: n_features={k} must be between 1 and X's column count ({})", x.cols()));
                 }
-                let beam_width = style_num(&style, "beam_width").unwrap_or(15.0) as usize;
+                let beam_width = style_count(&style, "beam_width").unwrap_or(15);
                 if beam_width == 0 {
                     return e("astar_mrmr: beam_width must be at least 1");
                 }
                 let redundancy_weight = style_num(&style, "redundancy_weight").unwrap_or(1.0);
-                let cv_folds = style_num(&style, "cv_folds").unwrap_or(3.0) as usize;
+                let cv_folds = style_count(&style, "cv_folds").unwrap_or(3);
                 if cv_folds < 2 {
                     return e("astar_mrmr: cv_folds must be at least 2");
                 }
-                let max_depth = style_num(&style, "max_depth").unwrap_or(3.0) as usize;
-                let classification = style_str(&style, "kind").as_deref() != Some("regression");
-                let mi_k = style_num(&style, "mi_k").unwrap_or(3.0) as usize;
+                let max_depth = style_count(&style, "max_depth").unwrap_or(3);
+                let classification = explain::is_classification("astar_mrmr", &y, &style)?;
+                let mi_k = style_count(&style, "mi_k").unwrap_or(3);
                 let seed_val = seed.unwrap_or(0);
                 // Relevance is mutual information with the target: the
                 // nearest-neighbour estimate against discrete labels, or
@@ -42507,12 +43135,12 @@ self.eval_grad(loss, wrt)
                 if k == 0 || k > x.cols() {
                     return e(format!("rfe: n_features={k} must be between 1 and X's column count ({})", x.cols()));
                 }
-                let cv_folds = style_num(&style, "cv_folds").unwrap_or(3.0) as usize;
+                let cv_folds = style_count(&style, "cv_folds").unwrap_or(3);
                 if cv_folds < 2 {
                     return e("rfe: cv_folds must be at least 2");
                 }
-                let max_depth = style_num(&style, "max_depth").unwrap_or(3.0) as usize;
-                let classification = style_str(&style, "kind").as_deref() != Some("regression");
+                let max_depth = style_count(&style, "max_depth").unwrap_or(3);
+                let classification = explain::is_classification("rfe", &y, &style)?;
                 let seed_val = seed.unwrap_or(0);
                 let selected = rfe_select(&x, &y, k, cv_folds, classification, max_depth, seed_val);
                 Ok(Value::Vec(Arc::new(selected.into_iter().map(|i| i as f64).collect())))
@@ -42531,12 +43159,12 @@ self.eval_grad(loss, wrt)
                 if y.len() != x.rows() {
                     return e(format!("ablation_study: X has {} rows but y has {} elements", x.rows(), y.len()));
                 }
-                let cv_folds = style_num(&style, "cv_folds").unwrap_or(3.0) as usize;
+                let cv_folds = style_count(&style, "cv_folds").unwrap_or(3);
                 if cv_folds < 2 {
                     return e("ablation_study: cv_folds must be at least 2");
                 }
-                let max_depth = style_num(&style, "max_depth").unwrap_or(3.0) as usize;
-                let classification = style_str(&style, "kind").as_deref() != Some("regression");
+                let max_depth = style_count(&style, "max_depth").unwrap_or(3);
+                let classification = explain::is_classification("ablation_study", &y, &style)?;
                 let seed_val = seed.unwrap_or(0);
                 let scores = ablation_study_scores(&x, &y, cv_folds, classification, max_depth, seed_val);
                 Ok(Value::Vec(Arc::new(scores)))
@@ -42554,16 +43182,16 @@ self.eval_grad(loss, wrt)
                 if y.len() != x.rows() {
                     return e(format!("cv_stability: X has {} rows but y has {} elements", x.rows(), y.len()));
                 }
-                let n_repeats = style_num(&style, "n_repeats").unwrap_or(10.0) as usize;
+                let n_repeats = style_count(&style, "n_repeats").unwrap_or(10);
                 if n_repeats == 0 {
                     return e("cv_stability: n_repeats must be at least 1");
                 }
-                let cv_folds = style_num(&style, "cv_folds").unwrap_or(5.0) as usize;
+                let cv_folds = style_count(&style, "cv_folds").unwrap_or(5);
                 if cv_folds < 2 {
                     return e("cv_stability: cv_folds must be at least 2");
                 }
-                let max_depth = style_num(&style, "max_depth").unwrap_or(3.0) as usize;
-                let classification = style_str(&style, "kind").as_deref() != Some("regression");
+                let max_depth = style_count(&style, "max_depth").unwrap_or(3);
+                let classification = explain::is_classification("cv_stability", &y, &style)?;
                 let seed_val = seed.unwrap_or(0);
                 let scores = cv_stability_scores(&x, &y, n_repeats, cv_folds, classification, max_depth, seed_val);
                 Ok(Value::Vec(Arc::new(scores)))
@@ -42594,7 +43222,7 @@ self.eval_grad(loss, wrt)
                 let y_val = arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: "permutation_importance(model, X, y) needs at least 3 arguments".into(),
                 })?.clone();
-                let n_repeats = style_num(&style, "n_repeats").unwrap_or(10.0) as usize;
+                let n_repeats = style_count(&style, "n_repeats").unwrap_or(10);
                 if n_repeats == 0 {
                     return e("permutation_importance: n_repeats must be at least 1");
                 }
@@ -42637,7 +43265,7 @@ self.eval_grad(loss, wrt)
                 if x.len() < 2 {
                     return e("acf: x needs at least 2 samples");
                 }
-                let max_lag = style_num(&style, "max_lag").map(|v| v as usize).unwrap_or_else(|| 40.min(x.len() - 1));
+                let max_lag = style_count(&style, "max_lag").unwrap_or_else(|| 40.min(x.len() - 1));
                 Ok(Value::Vec(Arc::new(acf(&x, max_lag))))
             }
             // `periodic_profile(x, fs, period_seconds, n_bins, [stat=
@@ -42753,7 +43381,7 @@ self.eval_grad(loss, wrt)
                 if actual.len() != predicted.len() {
                     return e("confusion_matrix: actual and predicted must have the same length");
                 }
-                let n = arg_get(&args, 2).and_then(|v| v.as_index().ok()).unwrap_or_else(|| {
+                let n = count_at(&args, 2).unwrap_or_else(|| {
                     actual.iter().chain(&predicted).fold(0.0_f64, |m, &v| m.max(v)) as usize + 1
                 });
                 let mut values = vec![0.0; n * n];
@@ -42802,7 +43430,7 @@ self.eval_grad(loss, wrt)
                 if y.len() != n {
                     return e(format!("cross_val: X has {n} rows but y has {} elements", y.len()));
                 }
-                let k = style_num(&style, "folds").map(|v| v as usize).unwrap_or(5);
+                let k = style_count(&style, "folds").unwrap_or(5);
                 if k < 2 || k > n {
                     return e(format!("cross_val: folds={k} must be between 2 and the number of rows ({n})"));
                 }
@@ -42853,7 +43481,7 @@ self.eval_grad(loss, wrt)
                 if total > 10_000 {
                     return e(format!("grid_search: {total} combinations is more than the 10000 allowed; narrow the grid"));
                 }
-                let k = style_num(&style, "folds").map(|v| v as usize).unwrap_or(5);
+                let k = style_count(&style, "folds").unwrap_or(5);
                 if k < 2 || k > n {
                     return e(format!("grid_search: folds={k} must be between 2 and the number of rows ({n})"));
                 }
@@ -43304,6 +43932,7 @@ self.eval_grad(loss, wrt)
                     msg: "meshgrid(x, y) needs two vectors".into(),
                 })?)?;
                 let (nx, ny) = (x.len(), y.len());
+                room_for("meshgrid", nx, ny)?;
                 // Built column-major, because that is how `Matrix` stores:
                 // element (j, i) sits at i * ny + j.
                 let mut xx = Vec::with_capacity(nx * ny);
@@ -43522,7 +44151,7 @@ self.eval_grad(loss, wrt)
             // (tick = 12, label = 14, title = 18)` sets each independently
             // (kwargs override the shared positional value, if both given).
             "fontsize" => {
-                if let Some(all) = arg_get(&args, 0).and_then(|v| v.as_num().ok()) {
+                if let Some(all) = num_at(&args, 0) {
                     self.figure.tick_size = all;
                     self.figure.label_size = all;
                     self.figure.title_size = all;
@@ -43585,8 +44214,8 @@ self.eval_grad(loss, wrt)
                 }
                 // Presentation controls, all optional and all independent
                 // of whether the labels came from here or from `plot`.
-                if let Some(v) = style_entry(&style, "fontsize").or_else(|| style_entry(&style, "size")) {
-                    panel.legend.font_size = v.1.as_num().ok();
+                if let Some(v) = style_num(&style, "fontsize").or_else(|| style_num(&style, "size")) {
+                    panel.legend.font_size = Some(v);
                 }
                 if let Some(v) = style_entry(&style, "title") {
                     panel.legend.title = Some(display_value(&v.1));
@@ -43597,8 +44226,8 @@ self.eval_grad(loss, wrt)
                 if let Some(v) = style_entry(&style, "frame") {
                     panel.legend.frame = Some(truthy(&v.1));
                 }
-                if let Some(v) = style_entry(&style, "padding").or_else(|| style_entry(&style, "pad")) {
-                    panel.legend.padding = v.1.as_num().ok();
+                if let Some(v) = style_num(&style, "padding").or_else(|| style_num(&style, "pad")) {
+                    panel.legend.padding = Some(v);
                 }
                 if let Some(v) = style_entry(&style, "alpha").or_else(|| style_entry(&style, "framealpha")) {
                     // `translucent` is the existing switch; a number below
@@ -43640,9 +44269,7 @@ self.eval_grad(loss, wrt)
             // still be recovered later for reports. See `figure_history`'s
             // field doc comment.
             "figure" => {
-                if !self.figure.is_pristine() {
-                    self.figure_history.push(self.figure.clone());
-                }
+                self.keep_figure();
                 // The look (theme, fonts, size, background) is stated once
                 // at the top of a script and means every figure it draws,
                 // exactly as it already does across `show`. Content is
@@ -43731,7 +44358,7 @@ self.eval_grad(loss, wrt)
                     // The height stays free, which is the whole point of the
                     // preset form.
                     self.figure.width_explicit = true;
-                    self.figure.height = match arg_get(&args, 1).and_then(|v| v.as_num().ok()) {
+                    self.figure.height = match num_at(&args, 1) {
                         Some(h) if h > 0.0 => h,
                         // Marked for the render pass, which is the only
                         // point at which the data is known -- `figure_size`
@@ -44047,7 +44674,7 @@ self.eval_grad(loss, wrt)
                 } else {
                     (0.0, 360.0, true)
                 };
-                let segments = style_num(&style, "segments").unwrap_or(128.0).max(3.0) as usize;
+                let segments = style_count(&style, "segments").unwrap_or(128).max(3);
                 let rot = style_num(&style, "rotate").unwrap_or(0.0).to_radians();
                 let (cr, sr) = (rot.cos(), rot.sin());
                 let span = (to - from).to_radians();
@@ -44068,9 +44695,8 @@ self.eval_grad(loss, wrt)
                     alpha: style_num(&style, "alpha"),
                     width: style_num(&style, "width"),
                     closed,
-                    dash: matches!(style_entry(&style, "dash"), Some((_, Value::Bool(true)))),
+                    dash: serve_ops::flag(f, &style, "dash")?,
                 });
-                mark_style_read("dash");
                 Ok(Value::Nothing)
             }
             // `polygon(xs, ys)` — a closed shape through the given points.
@@ -44139,9 +44765,8 @@ self.eval_grad(loss, wrt)
                     alpha: style_num(&style, "alpha"),
                     width: style_num(&style, "width"),
                     closed,
-                    dash: matches!(style_entry(&style, "dash"), Some((_, Value::Bool(true)))),
+                    dash: serve_ops::flag(f, &style, "dash")?,
                 });
-                mark_style_read("dash");
                 mark_style_read("stroke");
                 Ok(Value::Nothing)
             }
@@ -44699,7 +45324,11 @@ self.eval_grad(loss, wrt)
                 };
                 let svg = diagram::render_algorigram_svg(&name, &params, &body)?;
                 if let Some(path) = style_str(&style, "file") {
-                    diagram::write_diagram_file(&svg, &path)?;
+                    if self.dry_run {
+                        self.say_skipped(format_args!("writing {path} ({f}, file=)"));
+                    } else {
+                        diagram::write_diagram_file(&svg, &path)?;
+                    }
                 }
                 Ok(Value::Str(svg.into()))
             }
@@ -44759,7 +45388,11 @@ self.eval_grad(loss, wrt)
                 };
                 let svg = diagram::render_pipeline_svg(&pipe_expr, None)?;
                 if let Some(path) = style_str(&style, "file") {
-                    diagram::write_diagram_file(&svg, &path)?;
+                    if self.dry_run {
+                        self.say_skipped(format_args!("writing {path} ({f}, file=)"));
+                    } else {
+                        diagram::write_diagram_file(&svg, &path)?;
+                    }
                 }
                 Ok(Value::Str(svg.into()))
             }
@@ -44795,7 +45428,18 @@ self.eval_grad(loss, wrt)
                         Some(s)
                     }
                 };
-                self.save_figure(&path, embed_fonts, refresh)?;
+                // `dpi=` (v0.4.52): a .png only; 200 when it is not given.
+                let dpi = match style_entry(&style, "dpi") {
+                    None | Some((_, Value::Nothing)) => None,
+                    Some((_, v)) => {
+                        let d = v.as_num().map_err(|m| EvalError { msg: format!("savefig: dpi= {m}") })?;
+                        if !(10.0..=2400.0).contains(&d) {
+                            return e(format!("savefig: dpi= is the number of pixels per inch, 10 to 2400, got {d}"));
+                        }
+                        Some(d)
+                    }
+                };
+                self.save_figure(&path, embed_fonts, refresh, dpi)?;
                 Ok(Value::Nothing)
             }
 
@@ -44841,9 +45485,7 @@ self.eval_grad(loss, wrt)
                 let fig = qufig::from_str(&text).map_err(|err| EvalError {
                     msg: format!("load_figure: `{path}`: {err}"),
                 })?;
-                if !self.figure.is_pristine() {
-                    self.figure_history.push(self.figure.clone());
-                }
+                self.keep_figure();
                 self.figure = fig;
                 Ok(Value::Nothing)
             }
@@ -44989,7 +45631,7 @@ self.eval_grad(loss, wrt)
             "generate" => {
                 let model = as_model(arg0(&args)?)?;
                 let prompt = text_arg(&args, 1)?;
-                let max_tokens = arg_get(&args, 2).and_then(|v| v.as_num().ok()).unwrap_or(64.0).max(1.0) as usize;
+                let max_tokens = num_at(&args, 2).unwrap_or(64.0).max(1.0) as usize;
                 llm_bridge::generate(self, &model, &prompt, max_tokens)
             }
             #[cfg(not(feature = "llm"))]
@@ -45063,10 +45705,11 @@ self.eval_grad(loss, wrt)
                 let k = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "kmedians_model(X, k) needs a cluster count as the second argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let (labels, centers) = kmedians_fit(&x, k, seed.unwrap_or(0))?;
+                let c = clusters::fit(clusters::Kind::Medians, &x, k, &cluster_options(&style, seed)?)?;
                 let fields = vec![
-                    ("centers".to_string(), Value::Mat(Arc::new(centers))),
-                    ("labels".to_string(), Value::Vec(Arc::new(labels.into_iter().map(|l| l as f64).collect()))),
+                    ("centers".to_string(), Value::Mat(Arc::new(c.centers))),
+                    ("labels".to_string(), Value::Vec(Arc::new(c.labels.into_iter().map(|l| l as f64).collect()))),
+                    ("inertia".to_string(), Value::Num(c.cost)),
                 ];
                 Ok(Value::Model(Arc::new(ModelHandle::new("kmedians", fields))))
             }
@@ -45087,17 +45730,12 @@ self.eval_grad(loss, wrt)
                 let k = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "kmedoids_model(X, k) needs a cluster count as the second argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
-                let (labels, medoid_indices) = kmedoids_fit(&x, k, seed.unwrap_or(0))?;
-                let d = x.cols();
-                let center_rows: Vec<Vec<f64>> = medoid_indices
-                    .iter()
-                    .map(|&i| (0..d).map(|c| x.get(i, c).unwrap_or(0.0)).collect())
-                    .collect();
-                let centers = Matrix::from_rows(&center_rows).map_err(|se| EvalError { msg: se.to_string() })?;
+                let c = clusters::fit(clusters::Kind::Medoids, &x, k, &cluster_options(&style, seed)?)?;
                 let fields = vec![
-                    ("centers".to_string(), Value::Mat(Arc::new(centers))),
-                    ("labels".to_string(), Value::Vec(Arc::new(labels.into_iter().map(|l| l as f64).collect()))),
-                    ("medoid_indices".to_string(), Value::Vec(Arc::new(medoid_indices.into_iter().map(|i| i as f64).collect()))),
+                    ("centers".to_string(), Value::Mat(Arc::new(c.centers))),
+                    ("labels".to_string(), Value::Vec(Arc::new(c.labels.into_iter().map(|l| l as f64).collect()))),
+                    ("medoid_indices".to_string(), Value::Vec(Arc::new(c.medoids.into_iter().map(|i| i as f64).collect()))),
+                    ("inertia".to_string(), Value::Num(c.cost)),
                 ];
                 Ok(Value::Model(Arc::new(ModelHandle::new("kmedoids", fields))))
             }
@@ -45149,8 +45787,8 @@ self.eval_grad(loss, wrt)
                     return e("gridworld_env: n must be at least 2 (a 1x1 grid has no moves to learn)");
                 }
                 let n_states = n * n;
-                let start = style_num(&style, "start").unwrap_or(0.0) as usize;
-                let goal = style_num(&style, "goal").unwrap_or((n_states - 1) as f64) as usize;
+                let start = style_count(&style, "start").unwrap_or(0);
+                let goal = style_count(&style, "goal").unwrap_or(n_states - 1);
                 if start >= n_states || goal >= n_states {
                     return e(format!("gridworld_env: start/goal must be within 0..{} for a {n}x{n} grid", n_states - 1));
                 }
@@ -45251,7 +45889,7 @@ self.eval_grad(loss, wrt)
                 let epsilon = style_num(&style, "epsilon").unwrap_or(0.1);
                 let n_states = m.field("n_states").and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
                 let n_actions = env.actions;
-                let max_steps = style_num(&style, "max_steps").unwrap_or((4 * n_states) as f64) as usize;
+                let max_steps = style_count(&style, "max_steps").unwrap_or(4 * n_states);
                 let mut rng = Rng::new(seed.unwrap_or(0));
                 let index = |v: &Value| -> R<usize> {
                     match v.as_index() {
@@ -45412,7 +46050,8 @@ self.eval_grad(loss, wrt)
             // comment for why the guard lives only at the top of this
             // function.
             "process_spawn" | "process_poll" | "process_wait" | "process_read"
-            | "process_read_stderr" | "process_is_running" | "process_kill" | "process_pid" => {
+            | "process_read_stderr" | "process_is_running" | "process_kill" | "process_pid"
+            | "process_write" | "process_read_line" => {
                 proc_ops::call(f, arg_all(&args), &style)
             }
 
@@ -45434,6 +46073,22 @@ self.eval_grad(loss, wrt)
             "http_get" | "StreamURL" => net_ops::call(f, arg_all(&args)),
             // `serve(port, dir, api=handler, ...)` (v0.4.47, `serve_ops.rs`).
             "serve" => serve_ops::call(self, arg_all(&args), &style),
+            // v0.4.52: the same server behind a window of its own.
+            "open_app" => serve_ops::open_app(self, arg_all(&args), &style),
+            "Frame" => {
+                // `gui_call` checks every option itself
+                style.iter().for_each(|(k, _)| drop(style_entry(&style, k)));
+                self.gui_call("Frame", arg_all(&args).to_vec(), style.clone())
+            }
+            // v0.4.52, `script_ops.rs` and `figure_ops.rs`.
+            "run_script" => script_ops::run_script(self, arg_all(&args), &style),
+            "figure_data" => figure_ops::figure_data(self, arg_all(&args), &style),
+            "pick_file" => pick_ops::pick_file(self, arg_all(&args), &style),
+            "pick_folder" => pick_ops::pick_folder(self, arg_all(&args), &style),
+            "stop_server" => serve_ops::stop_server(self),
+            "page_send" => serve_ops::page_send(self, arg_all(&args)),
+            "http_reply" => serve_ops::http_reply(arg_all(&args), &style),
+            "http_file" => serve_ops::http_file(arg_all(&args), &style),
 
             // Serial ports (`serial_ops.rs`); reading and writing them is
             // `stream_ops.rs`.
@@ -45477,26 +46132,17 @@ self.eval_grad(loss, wrt)
                 graph::call(f, arg_all(&args), &style)
             }
 
-            other => {
-                // A SciPy / scikit-learn name gets the Qu equivalent and its
-                // call form, which beats any near-spelling guess (see
-                // `name_hints.rs`).
-                if let Some(h) = name_hints::hint_for(other) {
-                    return e(format!("unknown function `{}` -- in Qu: {}", h.name, h.text));
+            other => e(match self.var_get(other) {
+                Some(v) if matches!(v, Value::Vec(_) | Value::Mat(_) | Value::List(_) | Value::Mask(_) | Value::CVec(_) | Value::CMat(_) | Value::Signal(..) | Value::Table(_)) => {
+                    let two = args.len() == 2;
+                    format!(
+                        "`{other}` is a {}, not a function -- elements are taken with square brackets, counted from 0: `{other}[{}]`",
+                        v.type_name(),
+                        if two { "0, 0" } else { "0" }
+                    )
                 }
-                // The old message listed CATEGORIES ("math, sum/mean/…"),
-                // which never contains the answer and cannot be searched.
-                // A near-name can be: the reported case was reaching for
-                // `fit` when the answer was `curve_fit`.
-                let hints = similar_builtins(other);
-                let suggestion = if hints.is_empty() {
-                    " -- `apropos(\"word\")` searches the builtin names, `builtins()` lists them all"
-                        .to_string()
-                } else {
-                    format!(" -- did you mean {}?", hints.join(", "))
-                };
-                e(format!("unknown function `{other}`{suggestion}"))
-            }
+                _ => check::unknown_function(other),
+            }),
         }
     }
 
@@ -45877,7 +46523,7 @@ self.eval_grad(loss, wrt)
                 // script, so the piece is quoted instead; the error is then
                 // reported at the line that holds the string.
                 let parsed = Arc::new(parse_expr(key).map_err(|pe| EvalError {
-                    msg: format!("parse error in the string's `{{{inner}}}`: {} (write `{{{{` and `}}}}` for literal braces)", pe.msg),
+                    msg: format!("parse error in the string's `{{{inner}}}`: {} (write `{{{{` and `}}}}` for literal braces)", pe.msg.replace("the end of the file", "the closing `}`")),
                 })?);
                 if self.interp_cache.len() >= 4096 {
                     self.interp_cache.clear();
@@ -45948,7 +46594,7 @@ fn table_rows_value(t: &Table, rows: &[usize]) -> Value {
 pub(crate) const PDF_OUT_FUNCTIONS: &[&str] = &[
     "add_annotation", "add_attachment", "add_bookmark", "add_link", "add_page", "add_text", "compress", "crop_page",
     "crop_to_content", "decrypt", "delete_page", "duplicate_page", "encrypt", "extract_pages", "fill_form",
-    "fix_field_names", "from_images", "merge", "move_page",
+    "fix_field_names", "from_html", "from_images", "merge", "move_page",
     "remove_annotation", "replace_text", "reverse_pages", "rotate_page", "set_metadata", "strip_metadata", "watermark",
 ];
 
@@ -45961,6 +46607,108 @@ pub(crate) fn pdf_out_value<'a>(f: &str, style: &'a [(String, Value)]) -> Option
         return None;
     }
     style_entry(style, "out").map(|(_, v)| v)
+}
+
+/// A figure's PDF as a PNG (v0.4.52): the same drawing, so both agree.
+#[cfg(feature = "pdf")]
+fn figure_png(pdf: &[u8], dpi: f64) -> R<Vec<u8>> {
+    let r = qu_pdf::render(pdf, 1, dpi).map_err(|msg| EvalError {
+        msg: format!("savefig: a .png is drawn from the figure's PDF, and that failed: {}", msg.trim_start_matches("pdf.render: ")),
+    })?;
+    Ok(image::encode_png_at(r.width, r.height, &r.rgb, Some(dpi)))
+}
+
+#[cfg(not(feature = "pdf"))]
+fn figure_png(_pdf: &[u8], _dpi: f64) -> R<Vec<u8>> {
+    e("savefig: this build of Qu has no PDF support, which draws .png figures -- use .svg, .html, .tikz, .pdf or .qufig")
+}
+
+/// The file a call writes, and which of its arguments names it.
+fn written_path(f: &str, args: &[Value], style: &[(String, Value)]) -> Option<(String, Option<usize>)> {
+    if is_file_writer(f) || (f == "flush" && args.len() > 1) {
+        let at = file_history::WRITERS.iter().find(|(n, _)| *n == f).map_or(usize::from(f == "flush"), |(_, i)| *i);
+        return Some((args.get(at).map(display_value).unwrap_or_default(), Some(at)));
+    }
+    let named = |name: &str| style_entry(style, name).map(|(_, v)| (display_value(v), None));
+    match f {
+        "algorigram" | "diagram_pipeline" => named("file"),
+        "gzip" | "gunzip" => named("file").map(|file| named("out").unwrap_or(file)),
+        _ => pdf_out_value(f, style).map(|v| (display_value(v), None)),
+    }
+}
+
+/// What the calls that write a file were given: `write_csv("a.csv")` and the
+/// data. `None` for a file that is written piece by piece.
+#[derive(Clone, Default)]
+pub struct Writes(Arc<StdMutex<Vec<Write>>>);
+
+#[derive(Clone)]
+pub struct Write {
+    pub call: String,
+    pub data: Option<Value>,
+    /// The file, and the one it is copied or moved from.
+    files: Vec<String>,
+}
+
+impl Writes {
+    /// All calls, and for each file the calls that touch it, one after the other.
+    /// The first are in a fixed order: parallel workers note theirs as they come.
+    pub fn take(&self) -> (Vec<Write>, std::collections::BTreeMap<String, Vec<String>>) {
+        let mut all = std::mem::take(&mut *self.0.lock().unwrap());
+        let mut touched = std::collections::BTreeMap::<String, Vec<String>>::new();
+        for w in &all {
+            w.files.iter().for_each(|f| touched.entry(f.clone()).or_default().push(w.call.clone()));
+        }
+        all.sort_by(|a, b| a.call.cmp(&b.call));
+        (all, touched)
+    }
+
+    fn opened(&self, f: &str, path: String) {
+        self.0.lock().unwrap().push(Write { call: format!("{f}(\"{path}\")"), data: None, files: vec![path] });
+    }
+
+    fn add(&self, f: &str, path: &str, at: Option<usize>, args: &[Value], style: &[(String, Value)]) {
+        let mut data: Vec<Value> = args.iter().enumerate().filter(|(i, _)| Some(*i) != at).map(|(_, v)| v.clone()).collect();
+        if !style.is_empty() {
+            data.push(Value::Record(Arc::new(style.to_vec())));
+        }
+        let data = if data.len() == 1 { data.remove(0) } else { Value::List(Arc::new(data)) };
+        let mut files = vec![path.to_string()];
+        if matches!(f, "copy_file" | "move_file" | "rename_file") {
+            files.extend(args.first().map(display_value).filter(|from| from != path));
+        }
+        self.0.lock().unwrap().push(Write { call: format!("{}(\"{path}\")", f.replace("::", ".")), data: Some(data), files });
+    }
+}
+
+/// What a worker takes over from the script that starts it.
+#[derive(Clone, Default)]
+pub(crate) struct Limits {
+    pub(crate) sandboxed: bool,
+    sandbox_fixed: bool,
+    dry_run: bool,
+    file_history: bool,
+    archive_defaults: archive_ops::Defaults,
+    writes: Option<Writes>,
+    watch: Option<Arc<compare::Watch>>,
+}
+
+impl Limits {
+    /// The interpreter of a worker. All of them are made here: up to 0.4.51
+    /// each place made its own, and `spawn`, `pmap` and `parallel for`
+    /// could write files and start programs under `--sandbox`.
+    pub(crate) fn worker(&self) -> Interp {
+        let l = self.clone();
+        let mut w = Interp::new();
+        w.sandboxed = l.sandboxed;
+        w.sandbox_fixed = l.sandbox_fixed;
+        w.dry_run = l.dry_run;
+        w.file_history = l.file_history;
+        w.archive_defaults = l.archive_defaults;
+        w.writes = l.writes;
+        w.watch = l.watch;
+        w
+    }
 }
 
 fn is_file_writer(f: &str) -> bool {
@@ -48770,8 +49518,79 @@ fn apply_line_style(marker: String, style: &[(String, Value)]) -> String {
     format!("{marker}{suffix}")
 }
 
+///
+/// Something that is no number is an error once the call is done, unless
+/// the builtin also looked at the option in another way (`mark_wrong`).
 fn style_num(style: &[(String, Value)], key: &str) -> Option<f64> {
-    style_entry(&style, key).and_then(|(_, v)| v.as_num().ok())
+    match style.iter().find(|(k, _)| k == key) {
+        Some((_, v)) if !matches!(v, Value::Nothing) => match v.as_num() {
+            Ok(n) => {
+                mark_style_read(key);
+                Some(n)
+            }
+            Err(_) => {
+                mark_wrong(Place::Key(key.to_string()), "a number", found(v));
+                None
+            }
+        },
+        _ => {
+            mark_style_read(key);
+            None
+        }
+    }
+}
+
+/// `style_num` for a count or a length: `max_depth=-1` used to be 0, a
+/// tree without a single split.
+fn style_count(style: &[(String, Value)], key: &str) -> Option<usize> {
+    let n = style_num(style, key)?;
+    let whole = whole_number(n);
+    if whole.is_none() {
+        // `style_num` has noted the key as read; it is not, with this value.
+        STYLE_READS.with(|s| {
+            if let Some(top) = s.try_borrow_mut().ok().as_mut().and_then(|f| f.last_mut()) {
+                top.retain(|k| k != key);
+            }
+        });
+        mark_wrong(Place::Key(key.to_string()), "a whole number from 0 on", fmt_num(n));
+    }
+    whole
+}
+
+/// `n` as a count. `0.1 * 44100` may miss the whole number by a rounding
+/// error.
+fn whole_number(n: f64) -> Option<usize> {
+    (n >= 0.0 && n.is_finite() && (n - n.round()).abs() <= 1e-9 * n.max(1.0)).then(|| n.round() as usize)
+}
+
+/// Positional argument `idx` as a number; `none` counts as left out. See
+/// `mark_wrong` for anything else.
+pub(crate) fn num_at(args: &[Value], idx: usize) -> Option<f64> {
+    note_arg(idx);
+    let v = args.get(idx).filter(|v| !matches!(v, Value::Nothing))?;
+    let n = v.as_num().ok();
+    if n.is_none() {
+        mark_wrong(Place::At(idx), "a number", found(v));
+    }
+    n
+}
+
+/// `num_at` for a count or a length.
+pub(crate) fn count_at(args: &[Value], idx: usize) -> Option<usize> {
+    let n = num_at(args, idx)?;
+    let whole = whole_number(n);
+    if whole.is_none() {
+        mark_wrong(Place::At(idx), "a whole number from 0 on", fmt_num(n));
+    }
+    whole
+}
+
+/// What a message says about a value of the wrong kind.
+fn found(v: &Value) -> String {
+    match v {
+        Value::Str(s) if s.chars().count() <= 30 => format!("the text \"{s}\""),
+        v => v.type_name().to_string(),
+    }
 }
 
 /// Reads positional argument `idx` as a number, falling back to `default`
@@ -49126,15 +49945,21 @@ fn pdf_required_num(args: &[Value], idx: usize, short: &str, name: &str) -> R<f6
     }
 }
 
+/// `true`, `false`, 1 or 0; `invert=1` used to count as not given.
+pub(crate) fn yes_or_no(f: &str, name: &str, v: &Value) -> R<bool> {
+    match v {
+        Value::Bool(b) => Ok(*b),
+        Value::Num(n) if *n == 0.0 || *n == 1.0 => Ok(*n == 1.0),
+        Value::Num(n) => e(format!("{f}: {name}= is true or false, found {}", fmt_num(*n))),
+        other => e(format!("{f}: {name}= is true or false, found {}", found(other))),
+    }
+}
+
 /// A `true`/`false` keyword (default `false`); anything else is an error
 /// naming the function and the keyword, rather than being read as truthy.
 #[cfg(feature = "pdf")]
 fn pdf_bool_kw(style: &[(String, Value)], key: &str, short: &str) -> R<bool> {
-    match style_entry(style, key) {
-        None => Ok(false),
-        Some((_, Value::Bool(b))) => Ok(*b),
-        Some((_, other)) => e(format!("{short}: {key}= is true or false, found {}", other.type_name())),
-    }
+    style_entry(style, key).map_or(Ok(false), |(_, v)| yes_or_no(short, key, v))
 }
 
 /// A style-key value read as plain text, for the handful of new `pdf.*`
@@ -49208,6 +50033,14 @@ fn reject_nd_shape(f: &str, args: &[Value]) -> R<()> {
         ));
     }
     Ok(())
+}
+
+/// `append([], v)`: `[]` has no kind yet, the first value gives it one.
+fn first_element(v: Value) -> Value {
+    match v {
+        Value::Bool(b) => Value::Mask(vec![b]),
+        v => Value::List(Arc::new(vec![v])),
+    }
 }
 
 fn text_arg(args: &[Value], idx: usize) -> R<String> {
@@ -49428,6 +50261,8 @@ struct ArgReads {
     /// counting or iterating, and those are exactly the builtins for which
     /// "one argument too many" is not a meaningful idea.
     all: bool,
+    /// One bit for each argument read by `arg_get`, whatever its kind.
+    seen: u64,
 }
 
 thread_local! {
@@ -49440,9 +50275,67 @@ fn mark_arg_read(idx: usize) {
         if let Ok(mut frames) = s.try_borrow_mut() {
             if let Some(top) = frames.last_mut() {
                 top.high = top.high.max(idx + 1);
+                top.seen |= 1u64.checked_shl(idx as u32).unwrap_or(0);
             }
         }
     });
+}
+
+/// `mark_arg_read` for a reader that takes a number and nothing else.
+fn note_arg(idx: usize) {
+    ARG_READS.with(|s| {
+        if let Ok(mut frames) = s.try_borrow_mut() {
+            if let Some(top) = frames.last_mut() {
+                top.high = top.high.max(idx + 1);
+            }
+        }
+    });
+}
+
+/// An argument of a builtin call.
+#[derive(Clone, PartialEq)]
+enum Place {
+    At(usize),
+    Key(String),
+}
+
+thread_local! {
+    /// Arguments of the calls in flight that were no number where one was
+    /// looked for, with what was wanted and what was found.
+    static WRONG_ARGS: std::cell::RefCell<Vec<Vec<(Place, &'static str, String)>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Note an argument of the wrong kind. Its reader answers "not given", so
+/// the builtin goes on with its default -- until v0.4.52 without a word:
+/// `quantile(x, "0.9")` was the median. A reader cannot tell whether the
+/// builtin has another use for the value (`bins="auto"`), so the decision
+/// falls at the end of the call: `wrong_argument`.
+fn mark_wrong(place: Place, wanted: &'static str, found: String) {
+    WRONG_ARGS.with(|s| {
+        if let Ok(mut frames) = s.try_borrow_mut() {
+            if let Some(top) = frames.last_mut() {
+                if !top.iter().any(|(p, ..)| *p == place) {
+                    top.push((place, wanted, found));
+                }
+            }
+        }
+    });
+}
+
+/// The error for the first argument of the wrong kind that nothing else in
+/// the builtin looked at.
+fn wrong_argument(f: &str, kw: &StyleFrame, seen: u64) -> Option<String> {
+    let wrong = WRONG_ARGS.with(|s| s.try_borrow_mut().ok().and_then(|mut frames| frames.last_mut().map(std::mem::take)))?;
+    let (place, wanted, found) = wrong.into_iter().find(|(place, ..)| match place {
+        Place::At(idx) => seen & 1u64.checked_shl(*idx as u32).unwrap_or(0) == 0,
+        Place::Key(key) => !kw.looked_at(key),
+    })?;
+    let name = match place {
+        Place::At(idx) => param_names::name_at(f, idx).map(|n| format!("`{n}`")).unwrap_or_else(|| format!("argument {}", idx + 1)),
+        Place::Key(key) => format!("`{key}=`"),
+    };
+    Some(format!("{f}: {name} is {wanted}, found {found}"))
 }
 
 fn mark_all_args_read() {
@@ -49464,8 +50357,8 @@ fn sort_descending(f: &str, args: &[Value], pos: usize, style: &[(String, Value)
     let read = |what: &str, v: &Value| -> R<bool> {
         match v {
             Value::Bool(b) => Ok(*b),
-            Value::Str(t) if matches!(t.as_str(), "desc" | "descending") => Ok(true),
-            Value::Str(t) if matches!(t.as_str(), "asc" | "ascending") => Ok(false),
+            Value::Str(t) if matches!(t.as_str(), "desc" | "descend" | "descending") => Ok(true),
+            Value::Str(t) if matches!(t.as_str(), "asc" | "ascend" | "ascending") => Ok(false),
             other => e(format!(
                 "{f}: {what} must be true, false, \"desc\"/\"descending\" or \"asc\"/\"ascending\", found {}",
                 match other {
@@ -49546,7 +50439,7 @@ impl ArgFrame {
             .with(|s| s.try_borrow().ok().and_then(|f| f.last().copied()))
             // Nothing recorded means the tracking was not running; treat it
             // as "read everything" so the check cannot invent an error.
-            .unwrap_or(ArgReads { high: 0, all: true })
+            .unwrap_or(ArgReads { high: 0, all: true, seen: u64::MAX })
     }
 }
 
@@ -49610,18 +50503,43 @@ impl StyleFrame {
                 frames.push(Vec::new());
             }
         });
+        WRONG_ARGS.with(|s| {
+            if let Ok(mut frames) = s.try_borrow_mut() {
+                frames.push(Vec::new());
+            }
+        });
         StyleFrame
     }
 
+    /// Every key the builtin looked for.
     fn keys_read(&self) -> Vec<String> {
-        STYLE_READS.with(|s| {
-            s.try_borrow().ok().and_then(|f| f.last().cloned()).unwrap_or_default()
-        })
+        let mut keys = STYLE_READS.with(|s| s.try_borrow().ok().and_then(|f| f.last().cloned()).unwrap_or_default());
+        WRONG_ARGS.with(|s| {
+            for (place, ..) in s.try_borrow().ok().iter().filter_map(|f| f.last()).flatten() {
+                if let Place::Key(k) = place {
+                    if !keys.contains(k) {
+                        keys.push(k.clone());
+                    }
+                }
+            }
+        });
+        keys
+    }
+
+    /// Was `key` looked for by a reader that found something, or that takes
+    /// any kind of value?
+    fn looked_at(&self, key: &str) -> bool {
+        STYLE_READS.with(|s| s.try_borrow().ok().is_some_and(|f| f.last().is_some_and(|keys| keys.iter().any(|k| k == key))))
     }
 }
 
 impl Drop for StyleFrame {
     fn drop(&mut self) {
+        WRONG_ARGS.with(|s| {
+            if let Ok(mut frames) = s.try_borrow_mut() {
+                frames.pop();
+            }
+        });
         STYLE_READS.with(|s| {
             if let Ok(mut frames) = s.try_borrow_mut() {
                 frames.pop();
@@ -49673,7 +50591,7 @@ fn reject_unread_kwargs(f: &str, supplied: &[String], read: &[String]) -> R<()> 
     // it is close to something real; otherwise say what the builtin does
     // read, which is the question the reader has next.
     let hint = match unread.as_slice() {
-        [only] => match nearest_name(only, read.iter().map(String::as_str)) {
+        [only] => match nearest_name(only, read.iter().map(String::as_str).chain(param_names::names(f).filter(|n| n.len() > 2))) {
             Some(near) => format!(" -- did you mean `{near}=`?"),
             None => reads_list(f, read),
         },
@@ -49687,12 +50605,19 @@ fn reject_unread_kwargs(f: &str, supplied: &[String], read: &[String]) -> R<()> 
 /// the caller needs, and it is already implied by the message.
 fn reads_list(f: &str, read: &[String]) -> String {
     let mut names: Vec<&str> = read.iter().map(String::as_str).filter(|k| *k != "*").collect();
-    if names.is_empty() {
-        return format!(" -- {f} takes no keyword arguments");
-    }
     names.sort_unstable();
     names.dedup();
-    format!(" -- {f} reads {}", names.join(", "))
+    // The arguments that `param_names::place` puts in their places come first.
+    let mut all: Vec<&str> = Vec::new();
+    for n in param_names::names(f).filter(|n| param_names::by_place(f, n)).chain(names) {
+        if !all.contains(&n) {
+            all.push(n);
+        }
+    }
+    if all.is_empty() {
+        return format!(" -- {f} takes no keyword arguments");
+    }
+    format!(" -- {f} reads {}", all.join(", "))
 }
 
 /// Closest match to `key` among `candidates`, for the did-you-mean hint.
@@ -49739,20 +50664,13 @@ fn reject_unknown_kwargs(f: &str, style: &[(String, Value)]) -> R<()> {
         // Once the reader has been handed the actual fix, the rationale
         // is noise -- and "did you mean `axis=`?, and one it does not
         // read..." reads badly besides.
-        if let Some(near) = nearest_name(key, accepted.iter().copied()) {
+        if let Some(near) = nearest_name(key, accepted.iter().copied().chain(param_names::names(f).filter(|n| n.len() > 2))) {
             return e(format!(
                 "{f}: unknown keyword argument `{key}=` -- did you mean `{near}=`?"
             ));
         }
-        let hint = if accepted.is_empty() {
-            format!("{f} takes no keyword arguments")
-        } else {
-            format!("{f} reads {}", accepted.join(", "))
-        };
-        return e(format!(
-            "{f}: unknown keyword argument `{key}=` -- {hint}, \
-             and one it does not read would otherwise be silently ignored"
-        ));
+        let read: Vec<String> = accepted.iter().map(|k| k.to_string()).collect();
+        return e(format!("{f}: unknown keyword argument `{key}=`{}", reads_list(f, &read)));
     }
     Ok(())
 }
@@ -49993,8 +50911,16 @@ fn edit_distance(a: &str, b: &str, budget: usize) -> Option<usize> {
     (d <= budget).then_some(d)
 }
 
+/// The standard input carries messages, not what somebody types.
+static INPUT_IS_TAKEN: AtomicBool = AtomicBool::new(false);
+
+/// For a host that is spoken to through its standard input (`qu kernel`).
+pub fn input_is_taken() {
+    INPUT_IS_TAKEN.store(true, AtomicOrdering::Relaxed);
+}
+
 pub const BUILTIN_NAMES: &[&str] = &[
-    "DataFrame", "StreamFile", "StreamURL", "ablation_study", "abs", "accessed_at", "accuracy",
+    "DataFrame", "Frame", "StreamFile", "StreamURL", "ablation_study", "abs", "accessed_at", "accuracy",
     "acf", "acos", "acosh", "adabelief", "adadelta", "adagrad", "adam", "adamax", "adamw", "adaptive_threshold",
     "adc", "add", "add_edge", "add_marker", "add_node", "add_noise", "add_region",
     "ademamix", "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
@@ -50007,15 +50933,15 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "basin_hopping", "batchnorm_layer", "beamform", "beeswarm", "before", "before_last", "berncdf", "bernfit",
     "berninv", "bernpdf", "bernrnd", "bernstat", "bessel", "besseli", "besselj", "besselk",
     "bessely", "beta", "betacdf", "betafit", "betainc", "betainv",
-    "betapdf", "betarnd", "betastat", "bin2dec", "binary_dataset", "binocdf", "binofit", "binoinv", "binomial",
+    "betapdf", "betarnd", "betastat", "bin2dec", "binary_dataset", "bincount", "binocdf", "binofit", "binoinv", "binomial",
     "binopdf", "binornd", "binostat", "bitand", "bitcmp", "bitor", "bitshift", "bitxor", "blackman",
     "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
     "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
-    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calibrate", "cancel", "cancelled", "capacitor",
+    "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calculate", "calibrate", "cancel", "cancelled", "capacitor",
     "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
     "channel_dropped", "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
-    "chi2stat", "chirp", "chisquare", "chol", "chr", "circle", "circuit", "circuit_fit",
+    "chi2stat", "chirp", "chisquare", "choice", "chol", "chr", "circle", "circshift", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
     "coherence", "colnames", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
@@ -50023,9 +50949,9 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
     "crc_check", "crc_value", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
     "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
-    "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
+    "cummax", "cummin", "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
     "daily_profile", "dataset_batch", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
-    "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "decompress_bytes", "deconv", "dedent", "delay",
+    "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "decompress_bytes", "deconv", "dedent", "deg2rad", "delay",
     "delta_e", "denoise", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
     "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
@@ -50040,7 +50966,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "expcdf", "expfit", "expint", "expinv", "explain", "explore", "expm", "expm1", "exponential",
     "exppdf",
     "exprnd", "expstat", "extend", "extract", "eye", "f1", "factor", "factorial", "fall_time", "falling_edges",
-    "fcdf", "fft", "fftc", "fftr", "fftshift", "fifo", "figure", "figure_background", "figure_size",
+    "fcdf", "fft", "fftc", "fftr", "fftshift", "fifo", "figure", "figure_background", "figure_data", "figure_size",
     "file_exists", "file_history", "file_info", "file_size", "file_versioning", "fill_between",
     "fill_missing", "fillna", "filter", "filter_ba", "filter_from_sos", "filter_from_tf", "filter_from_zpk",
     "filter_info", "filter_init", "filter_next", "filtfilt", "find", "find_clipping", "find_edges",
@@ -50060,16 +50986,16 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "has_edge", "has_key", "havriliak_negami", "head", "heatmap", "help", "hessian", "hex2dec",
     "hex_decode", "hex_encode", "hexbin", "hexdump", "high_time", "hilb", "hilbert", "hist", "histeq",
     "histogram", "hit_miss", "hline", "hmm", "hourly_profile", "hsl", "hstack", "hsv", "html2md",
-    "http_get", "huffman_decode", "huffman_encode", "hum", "hurst_exponent", "hygecdf", "hygeinv",
+    "http_file", "http_get", "http_reply", "huffman_decode", "huffman_encode", "hum", "hurst_exponent", "hygecdf", "hygeinv",
     "hygepdf", "hygernd", "hygestat", "hypot", "ica", "ica_model", "idct", "identity", "idft",
     "idwt", "idx_dataset", "ifft", "ifftshift", "im", "imadjust", "imag", "image", "image_folder_dataset", "image_from_matrix", "image_new",
     "image_regions", "imagesc", "imbothat", "imclose", "imdilate", "imequalize", "imerode",
     "imfilter", "imhist", "imnoise", "imopen", "impedance", "impedance_from_reflection", "impulse",
     "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "indent",
     "index", "index_of", "indexof", "inductor", "input", "insert", "insert_column", "insert_row", "int_range", "integral2",
-    "interp1", "interp2", "interp_eval", "interpolate_at", "interpolate_nan", "inv", "inverse_transform", "invert",
+    "interp1", "interp2", "interp_eval", "interpolate_at", "interpolate_nan", "intersect", "inv", "inverse_transform", "invert",
     "invhilb", "iqr", "irfft", "is_clipped", "is_empty", "is_full", "is_readonly", "is_stable", "isbanded",
-    "isdiag", "isfinite", "isinf", "isnan", "isolation_forest", "isposdef", "isprime", "issymmetric",
+    "isdiag", "isfinite", "isin", "isinf", "isnan", "isolation_forest", "isposdef", "isprime", "issymmetric",
     "istft", "istril", "istriu", "items", "jacobian", "join", "js_exec",
     "json2csv", "json2xml", "json_delete", "json_get", "json_set", "jsonify", "k_fold", "kaiser",
     "kaiserord", "kalman_init", "kapur_threshold", "keys", "kfold", "kill", "kmeans",
@@ -50098,34 +51024,34 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "multithreshold", "muon", "mutex", "mutex_add", "mutex_get", "mutex_set", "mutex_update",
     "mutual_info_classif", "mutual_info_regression", "mvnpdf", "n_permutations", "nadam", "naive_bayes_model", "nand", "native_call", "nbincdf",
     "nbinfit", "nbininv", "nbinpdf", "nbinrnd", "nbinstat", "nbytes", "nchoosek", "ncol",
-    "neighbors", "nesterov_sgd", "net_evaluate", "newton", "nmf", "nnls", "nnz", "nor", "norm", "normal",
+    "neighbors", "nesterov_sgd", "net_evaluate", "newton", "nextpow2", "nmf", "nnls", "nnz", "nor", "norm", "normal",
     "normalize", "normcdf", "normfit", "norminv", "normpdf", "normrnd", "normstat", "notch", "now",
     "nrow", "null", "numel", "nyquist", "ode23", "ode45", "ode_stiff", "ols_model", "one_hot", "one_of", "ones",
-    "ones_like", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
-    "overshoot", "pack", "pad_bytes", "pad_left", "pad_right", "palette", "panel", "parallel",
+    "ones_like", "open_app", "optimizer_step", "or", "ord", "orth", "otsu", "otsu_threshold", "outer",
+    "overshoot", "pack", "pad_bytes", "pad_left", "pad_right", "page_send", "palette", "panel", "parallel",
     "param", "parse_as", "parse_csv", "parse_json", "parse_xml", "partial", "partial_dependence", "particle_filter",
     "particle_filter_init", "path_absolute", "path_extension", "path_is_absolute", "path_join", "path_name",
     "path_normalize", "path_parent", "path_relative_to", "path_split_ext", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
-    "permutation_importance", "permutations", "phase", "phase_delay", "pid_init", "pie", "pinv", "pipeline", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_lime", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_shap", "plot_tune", "pls_model",
+    "permutation_importance", "permutations", "phase", "phase_delay", "pick_file", "pick_folder", "pid_init", "pie", "pinv", "pipeline", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_lime", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_shap", "plot_tune", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
     "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "ppo", "pr_curve",
     "preciseTimer", "precision", "predict", "primes", "print", "printf", "printtex", "process",
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
-    "process_read_stderr", "process_spawn", "process_wait", "processor", "prod", "profile_end",
+    "process_read_line", "process_read_stderr", "process_spawn", "process_wait", "process_write", "processor", "prod", "profile_end",
     "profile_start", "profile_stats", "profiling_mode", "progress", "proper", "psd", "pt",
     "pulse_frequency", "pulse_period", "pulse_width", "pump_watches", "push", "push_all", "push_back",
     "push_front", "pwd", "pwl", "pwm", "python_exec", "pzplot", "q_learning", "qam_demodulate",
     "qam_modulate", "qda_model", "qr", "quad", "quad_info", "quadprog",
     "quantile", "quantile_normalize",
-    "queue", "quick_mlp", "qwen_layer", "r2", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
-    "random_walk", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
+    "queue", "quick_mlp", "qwen_layer", "r2", "rad2deg", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
+    "random_walk", "randperm", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
     "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_frame", "read_input",
     "read_int", "read_int16", "read_int32", "read_int64", "read_int8", "read_line", "read_mat", "read_npy",
-    "read_npz", "read_struct", "read_structs", "read_uint16", "read_uint32", "read_uint64", "read_uint8",
+    "read_npz", "read_struct", "read_structs", "read_text", "read_uint16", "read_uint32", "read_uint64", "read_uint8",
     "read_until", "read_values", "read_version", "real", "rearm", "recall", "rect", "rectangle", "reduce",
     "reflection_coefficient", "regex_count", "regex_find", "regex_find_all", "regex_groups",
     "regex_match", "regex_replace", "regex_split", "regionprops", "regions", "reinforce", "relu", "rem", "remez",
@@ -50135,18 +51061,18 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "residual_layer", "resistor", "resize", "resnet", "restart", "restore", "restore_version", "return_loss", "reverse", "reverse_bytes",
     "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "ring", "ring_overflow", "rise_time",
     "rising_edges", "rk4", "rl_env", "rl_evaluate", "rlkk_extrapolate", "rlkk_reconstruct", "rlkk_validate", "rms", "rmse",
-    "rmsnorm_layer", "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "rolling_max", "rolling_mean", "rolling_min",
+    "rmsnorm_layer", "rmsprop", "rnn_layer", "robust_scale", "roc_auc", "roc_curve", "roll", "rolling_max", "rolling_mean", "rolling_min",
     "rolling_rms", "rolling_std", "roots", "rot90", "round", "row_mean", "row_sum", "rows", "rtrim",
-    "run_for", "run_for_stats", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
+    "run_for", "run_for_stats", "run_script", "sample_to_time", "sandbox_mode", "sarsa", "sauvola_threshold",
     "save", "save_all", "save_image", "save_model", "save_sim", "save_svg", "save_weights", "savefig", "savgol", "sawtooth",
     "scaled_dot_product_attention", "scan", "scatter", "scatterfit", "schur", "sci", "score",
-    "score_classifier", "score_regressor", "scpi", "search_space", "sech", "seed",
+    "score_classifier", "score_regressor", "scpi", "search_space", "searchsorted", "sech", "seed",
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
     "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_flush", "serial_mock", "serial_open", "serial_pair", "serial_ports",
-    "series", "serve", "set", "set_bit", "set_metadata", "set_start_time", "setenv", "sfdr", "sgd", "sha256", "shap_values",
-    "shape", "sharpen", "shell", "shortest_path", "sigma_delta", "sigmoid", "sign", "signal",
+    "series", "serve", "set", "set_bit", "set_metadata", "set_start_time", "setdiff", "setenv", "sfdr", "sgd", "sha256", "shap_values",
+    "shape", "sharpen", "shell", "shortest_path", "shuffle", "sigma_delta", "sigmoid", "sign", "signal",
     "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
-    "simulate", "sin", "sinad", "sinad_estimate", "sine", "sinh", "size", "sizeof", "skewness",
+    "simulate", "sin", "sinad", "sinad_estimate", "sinc", "sine", "sinh", "size", "sizeof", "skewness",
     "sleep", "slice_at", "smc_init", "smith", "smooth", "smoothmax", "snr", "sns_bar", "sns_box",
     "sns_scatter", "softmax", "softmax_rows", "solve", "sort", "sort_by", "sortperm", "sosfilt", "spawn",
     "spectral_coherence", "spectral_entropy", "spectrogram", "spectrum", "spectrum_at",
@@ -50154,7 +51080,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "split", "split_time", "splitlines", "sprintf", "sqrt", "sqrtm", "square", "stackbar", "stair", "stamp",
     "standardize",
     "start", "start_time", "starts_with", "stationary", "std", "ste", "steer_delays", "stem",
-    "step", "step_info", "stepz", "stft", "stop", "stop_grad", "str", "stratified_split",
+    "step", "step_info", "stepz", "stft", "stop", "stop_grad", "stop_server", "str", "stratified_split",
     "strip_ansi", "subplot", "substr", "subtract", "sum", "summary", "svd", "svdvals", "svm_model",
     "svr_model", "swap", "swap_endian", "sweep", "sylvester", "sysid", "sysinfo", "table", "tail",
     "take", "tan",
@@ -50169,7 +51095,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "trnd", "tsne", "tstat", "tune", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
-    "unique", "unit_scale", "units", "unpack", "unsetenv", "update", "update_plot", "upper", "upsample", "val",
+    "union", "unique", "unit_scale", "units", "unpack", "unsetenv", "unwrap", "update", "update_plot", "upper", "upsample", "val",
     "value_and_grad", "value_counts", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "wait_any", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
@@ -50656,16 +51582,67 @@ fn shape_of(v: &Value) -> (usize, usize) {
 /// deliberately can't unwrap a multi-element vector — so before this helper,
 /// passing a shape vector straight to `.as_num().unwrap_or(...)` silently
 /// fell back to the 1x1 default instead of matching `x`'s actual shape.
-fn shape_args(args: &[Value]) -> (usize, Option<usize>) {
+///
+/// A pair in round brackets is read the same way (`zeros((2, 3))`, the
+/// NumPy spelling). A size that is no whole number is an error: until
+/// v0.4.52 `zeros((2, 3))` and `zeros("a")` were empty and `zeros(2.7)`
+/// had two elements, without a word.
+fn shape_args(f: &str, args: &[Value]) -> R<(usize, Option<usize>)> {
     mark_all_args_read();
-    if let [Value::Vec(v)] = args {
-        let r = v.first().copied().unwrap_or(0.0) as usize;
-        let c = v.get(1).copied().map(|c| c as usize);
-        return (r, c);
+    reject_nd_shape(f, args)?;
+    let pair: Vec<Value>;
+    let sizes: &[Value] = match args {
+        [Value::Vec(v)] => {
+            pair = v.iter().map(|x| Value::Num(*x)).collect();
+            &pair
+        }
+        [Value::List(v)] if v.len() == 2 || v.len() == 1 => v,
+        _ => args,
+    };
+    let r = sizes.first().map(|v| size_of_axis(f, v)).transpose()?.unwrap_or(0);
+    let c = sizes.get(1).map(|v| size_of_axis(f, v)).transpose()?;
+    Ok((r, c))
+}
+
+/// `rows, cols` from argument `start` on for the random functions: one
+/// number without a size, none at all for a size of 0.
+fn random_shape(f: &str, args: &[Value], start: usize) -> R<(usize, usize)> {
+    mark_all_args_read();
+    let sizes = args.get(start..).unwrap_or(&[]);
+    if sizes.is_empty() {
+        return Ok((1, 1));
     }
-    let r = args.first().and_then(|v| v.as_num().ok()).unwrap_or(0.0) as usize;
-    let c = args.get(1).and_then(|v| v.as_num().ok()).map(|c| c as usize);
-    (r, c)
+    let (rows, cols) = shape_args(f, sizes)?;
+    let cols = cols.unwrap_or(1);
+    room_for(f, rows, cols)?;
+    Ok((rows, cols))
+}
+
+/// A number of rows or columns. `0.1 * 44100` may miss the whole number by a
+/// rounding error; anything further away was not meant as a size.
+fn size_of_axis(f: &str, v: &Value) -> R<usize> {
+    match v.as_num() {
+        Ok(n) if whole_number(n).is_some() => Ok(n.round() as usize),
+        Ok(n) if n >= 0.0 && n.is_finite() => e(format!("{f}: a size is a whole number, found {n} -- `round(n)` or `floor(n)` makes it one")),
+        _ => e(format!("{f}: a size is a whole number from 0 on, found {}", display_value(v))),
+    }
+}
+
+/// Functions of a matrix with no way of their own to take a table of numbers.
+const TABLE_AS_MATRIX: &[&str] = &["diag", "expm", "fit_scaler", "inverse_transform", "quick_mlp", "transform", "transpose"];
+
+/// Is there room for `rows` x `cols` numbers? Without this question the whole
+/// program ends in the allocator, with everything in it.
+pub(crate) fn room_for(f: &str, rows: usize, cols: usize) -> R<()> {
+    let n = rows.checked_mul(cols).unwrap_or(usize::MAX);
+    if Vec::<f64>::new().try_reserve_exact(n).is_err() {
+        return e(if cols == 1 {
+            format!("{f}: not enough memory for {rows} numbers")
+        } else {
+            format!("{f}: not enough memory for {rows} x {cols} numbers")
+        });
+    }
+    Ok(())
 }
 
 /// Expand a real-input FFT's non-negative-frequency half (`rfft_real`'s
@@ -50693,10 +51670,10 @@ fn mirror_half_spectrum(half: &[Complex64], n: usize) -> Vec<Complex64> {
     full
 }
 
-fn make_filled(args: &[Value], value: f64) -> Value {
-    mark_all_args_read();
-    let (r, c_opt) = shape_args(args);
-    match c_opt {
+fn make_filled(f: &str, args: &[Value], value: f64) -> R<Value> {
+    let (r, c_opt) = shape_args(f, args)?;
+    room_for(f, r, c_opt.unwrap_or(1))?;
+    Ok(match c_opt {
         // One argument is the vector constructor and stays a vector.
         None => Value::Vec(Arc::new(vec![value; r])),
         // Two ARGUMENTS are a shape, and a shape with a 1 in it is still a
@@ -50722,7 +51699,7 @@ fn make_filled(args: &[Value], value: f64) -> Value {
                 Value::Mat(Arc::new(Matrix::filled(r, c, value)))
             }
         }
-    }
+    })
 }
 
 fn reduce_cmp(name: &str, args: &[Value], style: &[(String, Value)], f: fn(f64, f64) -> f64) -> R<Value> {
@@ -51143,7 +52120,8 @@ fn periodic_analysis_window(
 /// called, for the messages.
 fn design_window(who: &str, name: &str, n: usize, sym: bool, style: &[(String, Value)]) -> R<Vec<f64>> {
     use numeric::filter_design as fd;
-    let m = if sym { n } else { n + 1 };
+    let m = if sym { n } else { n.saturating_add(1) };
+    room_for(who, m, 1)?;
     let mut w = match name {
         "rect" | "rectangular" | "boxcar" | "none" => vec![1.0; m],
         "hann" | "hanning" => raised_cosine_window(m, 0.5, 0.5, 0.0),
@@ -51389,7 +52367,7 @@ fn std_dev(xs: &[f64]) -> f64 {
 // that isn't a real fitted estimator — the precedent this follows.
 
 /// Full Fisher–Yates shuffle of `0..n`, seeded — the same partial-shuffle
-/// construction `kmeans_fit`'s random centroid init already uses (see
+/// construction `clusters::random_rows` uses (see
 /// that function's own doc comment), just run to completion here since
 /// every row needs a place in the permutation, not just `k` of them.
 fn shuffled_row_order(rng: &mut Rng, n: usize) -> Vec<usize> {
@@ -52191,6 +53169,18 @@ fn matrix_binop(op: &str, a: Value, b: Value) -> R<Value> {
     }
 }
 
+/// `base^n` for `n >= 1` with about `2 log2(n)` products instead of `n`.
+fn power_by_squaring<T: Clone>(base: T, n: usize, times: impl Fn(&T, &T) -> R<T>) -> R<T> {
+    let mut out = base.clone();
+    for bit in (0..n.ilog2()).rev() {
+        out = times(&out, &out)?;
+        if n >> bit & 1 == 1 {
+            out = times(&out, &base)?;
+        }
+    }
+    Ok(out)
+}
+
 /// Matrix power `M^k` (Â§13: `^` behaves like `*`, a matrix-boundary operator).
 /// `k == -1` is the inverse; non-negative integers are repeated `matmul`;
 /// other negative integers are `inv(M)` raised to `|k|`. Non-integer exponents
@@ -52216,7 +53206,7 @@ fn matrix_pow(m: &Matrix, k: f64) -> R<Value> {
     }
     let n = k.abs() as usize;
     if r != c {
-        return e(format!("`M^{k}` needs a square matrix, got {r}x{c}"));
+        return e(format!("`M^{k}` needs a square matrix, got {r}x{c}; for the power of each element write `.^{k}`"));
     }
     let base = if k < 0.0 {
         match matrix_inverse(m)? {
@@ -52227,10 +53217,7 @@ fn matrix_pow(m: &Matrix, k: f64) -> R<Value> {
     } else {
         m.clone()
     };
-    let mut out = base.clone();
-    for _ in 1..n {
-        out = out.matmul(&base).map_err(|se| EvalError { msg: se.to_string() })?;
-    }
+    let out = power_by_squaring(base, n, |a, b| a.matmul(b).map_err(|se| EvalError { msg: se.to_string() }))?;
     Ok(mat_value(out))
 }
 
@@ -52707,70 +53694,24 @@ fn voronoi_diagram(points: &Matrix) -> R<Value> {
     Ok(Value::Model(Arc::new(ModelHandle::new("voronoi", fields))))
 }
 
-/// Lloyd's algorithm (`kmeans`/`kmeans_centers`) — random (not k-means++)
-/// initial centroids for a simple, fully deterministic-under-`seed` first
-/// cut. Runs to convergence (no assignment changes) or `MAX_ITERS`,
-/// whichever comes first. Returns `(label per row, (k, d) centroid matrix)`;
-/// a centroid that loses every point keeps its previous position rather
-/// than becoming NaN (a real risk with random init on small/clustered
-/// data), so a run never silently produces garbage centroids.
-fn kmeans_fit(x: &Matrix, k: usize, seed: u64) -> R<(Vec<usize>, Matrix)> {
-    const MAX_ITERS: usize = 100;
-    let (n, d) = x.shape();
-    if k == 0 || k > n {
-        return e(format!("kmeans: k={k} must be between 1 and the number of rows ({n})"));
-    }
-    let rows: Vec<Vec<f64>> = (0..n).map(|r| (0..d).map(|c| x.get(r, c).unwrap_or(0.0)).collect()).collect();
-
-    // random initial centroids: k distinct row indices, sampled without
-    // replacement via a partial Fisher-Yates shuffle.
-    let mut rng = Rng::new(seed);
-    let mut order: Vec<usize> = (0..n).collect();
-    for i in 0..k {
-        let j = i + (rng.next_u64() as usize) % (n - i);
-        order.swap(i, j);
-    }
-    let mut centers: Vec<Vec<f64>> = order[..k].iter().map(|&i| rows[i].clone()).collect();
-
-    let dist2 = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(u, v)| (u - v) * (u - v)).sum() };
-    let mut labels = vec![0usize; n];
-    for _ in 0..MAX_ITERS {
-        let mut changed = false;
-        for (i, row) in rows.iter().enumerate() {
-            let (best, _) = centers
-                .iter()
-                .enumerate()
-                .map(|(c, center)| (c, dist2(row, center)))
-                .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-                .unwrap();
-            if labels[i] != best {
-                labels[i] = best;
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-        let mut sums = vec![vec![0.0; d]; k];
-        let mut counts = vec![0usize; k];
-        for (i, row) in rows.iter().enumerate() {
-            counts[labels[i]] += 1;
-            for c in 0..d {
-                sums[labels[i]][c] += row[c];
-            }
-        }
-        for c in 0..k {
-            if counts[c] > 0 {
-                for col in 0..d {
-                    centers[c][col] = sums[c][col] / counts[c] as f64;
-                }
-            }
-            // else: no points assigned this round — keep the previous
-            // centroid rather than dividing by zero into NaN.
-        }
-    }
-    let center_matrix = Matrix::from_rows(&centers).map_err(|se| EvalError { msg: se.to_string() })?;
-    Ok((labels, center_matrix))
+/// `init=`, `n_init=` and `max_iter=` of `kmeans` and its relatives.
+fn cluster_options(style: &[(String, Value)], seed: Option<u64>) -> R<clusters::Options> {
+    let usual = clusters::Options::default();
+    let init = match style_entry(style, "init") {
+        None | Some((_, Value::Nothing)) => clusters::Init::PlusPlus,
+        Some((_, Value::Str(s))) => match s.to_lowercase().replace('-', "").as_str() {
+            "kmeans++" | "plus" => clusters::Init::PlusPlus,
+            "random" => clusters::Init::Random,
+            _ => return e(format!("init=\"{s}\" is unknown: \"kmeans++\", \"random\", or a matrix with one centre per row")),
+        },
+        Some((_, v)) => clusters::Init::At(v.to_matrix().map_err(|msg| EvalError { msg })?),
+    };
+    Ok(clusters::Options {
+        seed: seed.unwrap_or(0),
+        n_init: style_count(style, "n_init").unwrap_or(usual.n_init),
+        max_iter: style_count(style, "max_iter").unwrap_or(usual.max_iter),
+        init,
+    })
 }
 
 /// The standard median of a slice: sorts a scratch copy, then the middle
@@ -52800,151 +53741,6 @@ fn nearest_center_l1(row: &[f64], centers: &Matrix) -> usize {
         .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(c, _)| c)
         .unwrap_or(0)
-}
-
-/// k-medians: identical assign/update/repeat-to-convergence loop shape to
-/// `kmeans_fit` right above (same random-restart seeding, same "empty
-/// cluster keeps its previous center" guard), but with both pieces that
-/// actually make this k-medians instead of a relabeled k-means swapped
-/// out: cluster assignment uses L1 (Manhattan) distance instead of squared
-/// L2, and each cluster's center becomes the coordinate-wise MEDIAN of its
-/// assigned points (`median_of`) instead of their mean. The median is the
-/// whole reason this builtin exists — it moves far less than the mean
-/// does when a cluster contains one extreme outlier, which is exactly
-/// what `kmedians_model`'s own doc comment and this pass's tests check
-/// numerically against `kmeans_fit` on identical data.
-fn kmedians_fit(x: &Matrix, k: usize, seed: u64) -> R<(Vec<usize>, Matrix)> {
-    const MAX_ITERS: usize = 100;
-    let (n, d) = x.shape();
-    if k == 0 || k > n {
-        return e(format!("kmedians: k={k} must be between 1 and the number of rows ({n})"));
-    }
-    let rows: Vec<Vec<f64>> = (0..n).map(|r| (0..d).map(|c| x.get(r, c).unwrap_or(0.0)).collect()).collect();
-
-    let mut rng = Rng::new(seed);
-    let mut order: Vec<usize> = (0..n).collect();
-    for i in 0..k {
-        let j = i + (rng.next_u64() as usize) % (n - i);
-        order.swap(i, j);
-    }
-    let mut centers: Vec<Vec<f64>> = order[..k].iter().map(|&i| rows[i].clone()).collect();
-
-    let l1 = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(u, v)| (u - v).abs()).sum() };
-    let mut labels = vec![0usize; n];
-    for _ in 0..MAX_ITERS {
-        let mut changed = false;
-        for (i, row) in rows.iter().enumerate() {
-            let (best, _) = centers
-                .iter()
-                .enumerate()
-                .map(|(c, center)| (c, l1(row, center)))
-                .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-                .unwrap();
-            if labels[i] != best {
-                labels[i] = best;
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-        let mut members: Vec<Vec<usize>> = vec![Vec::new(); k];
-        for (i, &lbl) in labels.iter().enumerate() {
-            members[lbl].push(i);
-        }
-        for c in 0..k {
-            if !members[c].is_empty() {
-                for col in 0..d {
-                    let mut vals: Vec<f64> = members[c].iter().map(|&i| rows[i][col]).collect();
-                    centers[c][col] = median_of_mut(&mut vals);
-                }
-            }
-            // else: no points assigned this round — keep the previous
-            // center rather than leaving it undefined.
-        }
-    }
-    let center_matrix = Matrix::from_rows(&centers).map_err(|se| EvalError { msg: se.to_string() })?;
-    Ok((labels, center_matrix))
-}
-
-/// k-medoids via PAM (Partitioning Around Medoids), scoped down from full
-/// exhaustive PAM to keep the per-round swap evaluation at the `O(k*n)`
-/// the backlog asked for: after assigning every point to its nearest
-/// medoid (plain Euclidean distance), each cluster independently tries
-/// swapping ITS OWN medoid for each of its own non-medoid members and
-/// keeps the swap if it lowers that cluster's own total distance to its
-/// candidate medoid. This is the "standard algorithm" as specified —
-/// evaluate a swap by its effect on the cluster actually being
-/// reconsidered — rather than full PAM's pricier variant of
-/// recomputing the global assignment cost for every candidate swap across
-/// every cluster. Runs to convergence (no swap improves anything) or
-/// `MAX_ITERS`. Returns `(label per row, medoid row-index per cluster)` —
-/// deliberately indices into `x`, not a centroid matrix, since the actual
-/// row values are trivially recoverable from them and the caller
-/// (`kmedoids_model`) wants the indices too, to expose `medoid_indices`.
-fn kmedoids_fit(x: &Matrix, k: usize, seed: u64) -> R<(Vec<usize>, Vec<usize>)> {
-    const MAX_ITERS: usize = 100;
-    let (n, d) = x.shape();
-    if k == 0 || k > n {
-        return e(format!("kmedoids: k={k} must be between 1 and the number of rows ({n})"));
-    }
-    let rows: Vec<Vec<f64>> = (0..n).map(|r| (0..d).map(|c| x.get(r, c).unwrap_or(0.0)).collect()).collect();
-    let dist = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(u, v)| (u - v) * (u - v)).sum::<f64>().sqrt() };
-
-    let mut rng = Rng::new(seed);
-    let mut order: Vec<usize> = (0..n).collect();
-    for i in 0..k {
-        let j = i + (rng.next_u64() as usize) % (n - i);
-        order.swap(i, j);
-    }
-    let mut medoids: Vec<usize> = order[..k].to_vec();
-
-    let assign = |medoids: &[usize]| -> Vec<usize> {
-        (0..n)
-            .map(|i| {
-                medoids
-                    .iter()
-                    .enumerate()
-                    .map(|(c, &m)| (c, dist(&rows[i], &rows[m])))
-                    .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-                    .map(|(c, _)| c)
-                    .unwrap_or(0)
-            })
-            .collect()
-    };
-
-    let mut labels = assign(&medoids);
-    for _ in 0..MAX_ITERS {
-        let mut improved = false;
-        for c in 0..k {
-            let members: Vec<usize> = (0..n).filter(|&i| labels[i] == c).collect();
-            if members.len() < 2 {
-                continue; // no non-medoid member to try swapping in
-            }
-            let current_cost: f64 = members.iter().map(|&i| dist(&rows[i], &rows[medoids[c]])).sum();
-            let mut best_cost = current_cost;
-            let mut best_candidate = medoids[c];
-            for &cand in &members {
-                if cand == medoids[c] {
-                    continue;
-                }
-                let cost: f64 = members.iter().map(|&i| dist(&rows[i], &rows[cand])).sum();
-                if cost < best_cost {
-                    best_cost = cost;
-                    best_candidate = cand;
-                }
-            }
-            if best_candidate != medoids[c] {
-                medoids[c] = best_candidate;
-                improved = true;
-            }
-        }
-        if !improved {
-            break;
-        }
-        labels = assign(&medoids);
-    }
-    Ok((labels, medoids))
 }
 
 /// PCA via `qu_core::linalg::svd` of the column-mean-centered `X`. Returns
@@ -53166,7 +53962,9 @@ fn gmm_fit(x: &Matrix, k: usize, seed: u64, max_iter: usize) -> R<(Matrix, Matri
     }
     let rows: Vec<Vec<f64>> = (0..n).map(|r| matrix_row(x, r)).collect();
 
-    let (labels, centers) = kmeans_fit(x, k, seed)?;
+    let start = clusters::fit(clusters::Kind::Means, x, k, &clusters::Options { seed, ..Default::default() })
+        .map_err(|e| EvalError { msg: e.msg.replace("kmeans:", "gmm_model:") })?;
+    let (labels, centers) = (start.labels, start.centers);
     let mut means: Vec<Vec<f64>> = (0..k).map(|c| matrix_row(&centers, c)).collect();
 
     let global_mean: Vec<f64> = (0..d).map(|j| rows.iter().map(|r| r[j]).sum::<f64>() / n as f64).collect();
@@ -53276,8 +54074,7 @@ fn gmm_evaluate(x: &Matrix, means: &Matrix, covariances: &Matrix, weights: &[f64
     let d = means.cols();
     if x.cols() != d {
         return e(format!(
-            "gmm: model was fit on {d} feature(s), input has {} — a single new point needs an \
-             explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare vector defaults to a column",
+            "gmm: model was fit on {d} feature(s), input has {}",
             x.cols()
         ));
     }
@@ -56337,10 +57134,16 @@ fn apply_fitted_scaler(m: &ModelHandle, new_x: &Value, per_column: impl Fn(&Colu
             let p = scaler_column_params(m, 0)?;
             Ok(Value::Num(per_column(&p, std::slice::from_ref(n))?[0]))
         }
+        // One point.
+        Value::Vec(xs) if d > 1 && xs.len() == d => {
+            let row = Value::Mat(Arc::new(Matrix::from_col_major(1, d, xs.to_vec())));
+            Ok(Value::Vec(Arc::new(apply_fitted_scaler(m, &row, per_column)?.as_flat().map_err(|msg| EvalError { msg })?)))
+        }
         Value::Vec(xs) => {
             if d != 1 {
                 return e(format!(
-                    "scaler: fitted on {d} feature column(s), but got a plain vector (1 column) — pass a matrix with {d} columns instead"
+                    "scaler: fitted on {d} feature column(s), but got a plain vector of {} — pass a matrix with {d} columns instead",
+                    xs.len()
                 ));
             }
             let p = scaler_column_params(m, 0)?;
@@ -56408,6 +57211,68 @@ fn check_cutoff_below_nyquist(fn_name: &str, cutoff: &[f64], fs: f64) -> R<()> {
             ));
         }
     }
+    Ok(())
+}
+
+/// MATLAB and SciPy give the cutoff before the kind and may leave the kind
+/// out: `butter(4, 0.3)`, `butter(4, [0.2, 0.4], "stop")`. Brings the
+/// arguments into Qu's order and answers where the kind stands, for the
+/// functions this is about.
+fn filter_kind_first(f: &str, args: &mut Vec<Value>, style: &mut Vec<(String, Value)>) -> Option<usize> {
+    let at = match f {
+        "butter" | "bessel" => 1,
+        "cheby1" | "cheby2" => 2,
+        "ellip" => 3,
+        _ => return None,
+    };
+    // `butter(order=2, cutoff=0.3)`: the kind may be left out here, too.
+    if args.len() <= at && !style.iter().any(|(k, _)| k == "kind") {
+        if let Some((_, c)) = style.iter().find(|(k, _)| k == "cutoff") {
+            let pair = matches!(c, Value::Vec(v) if v.len() == 2) || matches!(c, Value::Quantity(v, _) if value_len(v) == 2);
+            style.push(("kind".into(), Value::Str(if pair { "band" } else { "low" }.into())));
+        }
+        return Some(at);
+    }
+    let pair = match args.get(at) {
+        Some(Value::Num(_) | Value::Unit(..)) => false,
+        Some(Value::Vec(v)) => v.len() == 2,
+        Some(Value::Quantity(v, _)) => value_len(v) == 2,
+        _ => return Some(at),
+    };
+    if matches!(args.get(at + 1), Some(Value::Str(_))) {
+        args.swap(at, at + 1);
+    } else if let Some(k) = style.iter().position(|(k, _)| k == "kind") {
+        args.insert(at, style.remove(k).1);
+    } else {
+        args.insert(at, Value::Str(if pair { "band" } else { "low" }.into()));
+    }
+    Some(at)
+}
+
+/// A low-pass or high-pass with two cutoffs would use the first and say nothing.
+fn one_cutoff(f: &str, kind: &str, given: usize) -> R<()> {
+    if given > 1 && matches!(kind, "low" | "lowpass" | "high" | "highpass") {
+        return e(format!("{f}: a \"{kind}\" filter has one cutoff, found {given} -- between two cutoffs \"band\" passes and \"stop\" blocks"));
+    }
+    Ok(())
+}
+
+/// Without a sample rate the cutoff is a fraction of the Nyquist frequency,
+/// as in `fir1` (and MATLAB and SciPy).
+fn default_filter_rate(f: &str, kind_at: usize, args: &mut Vec<Value>) -> R<()> {
+    if let (Some(Value::Str(kind)), Some(cutoff)) = (args.get(kind_at), args.get(kind_at + 1)) {
+        one_cutoff(f, kind, value_len(cutoff))?;
+    }
+    if args.len() != kind_at + 2 {
+        return Ok(());
+    }
+    let cutoff = to_vec(&args[kind_at + 1])?;
+    if cutoff.iter().any(|c| *c >= 1.0) {
+        return e(format!(
+            "{f}: the sample rate is missing, as in `{f}(..., cutoff, fs)` -- without it the cutoff is a fraction of fs/2, between 0 and 1"
+        ));
+    }
+    args.push(Value::Num(2.0));
     Ok(())
 }
 
@@ -58115,7 +58980,7 @@ fn iforest_scores(nodes: &Matrix, roots: &[f64], xnew: &Matrix, psi: f64) -> Vec
 /// `isolation_forest(X, ...)`'s fit — see the builtin arm's own doc comment
 /// for the argument contract. Each tree is grown on its own subsample of
 /// `psi = min(max_samples, N)` rows drawn WITHOUT replacement (a partial
-/// Fisher-Yates shuffle, the same draw `kmeans_fit`'s init uses), which is
+/// Fisher-Yates shuffle, the same draw as `clusters::random_rows`), which is
 /// the other half of what makes iForest cheap: no tree ever sees the whole
 /// dataset, and swamping/masking by dense regions is diluted rather than
 /// reinforced.
@@ -58375,9 +59240,7 @@ fn gp_predict_parts(m: &ModelHandle, xnew: &Matrix) -> R<(Vec<f64>, Vec<f64>)> {
     };
     if xnew.cols() != train.cols() {
         return e(format!(
-            "predict: model was fit on {} feature(s), input has {} — a single new point \
-             needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-             vector defaults to a column",
+            "predict: model was fit on {} feature(s), input has {}",
             train.cols(),
             xnew.cols()
         ));
@@ -59109,7 +59972,14 @@ fn sequential_predict(interp: &mut Interp, m: &ModelHandle, xnew: &Value) -> R<V
         _ => return e("predict: sequential model is missing its params field"),
     };
     let mut leaves = Vec::new();
-    let out = sequential_forward(interp, &layers, &params, xnew.clone(), false, &mut leaves)?;
+    let input = match (network_inputs(m).filter(|n| *n > 1), xnew) {
+        (Some(inputs), Value::Vec(point)) if point.len() == inputs => Value::Mat(Arc::new(Matrix::from_col_major(1, inputs, point.to_vec()))),
+        (Some(inputs), Value::Vec(point)) => {
+            return e(format!("predict: the network takes {inputs} values per point, found a vector of {}", point.len()))
+        }
+        _ => xnew.clone(),
+    };
+    let out = sequential_forward(interp, &layers, &params, input, false, &mut leaves)?;
     Ok(untensor(out).0)
 }
 
@@ -60058,7 +60928,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             msg: "fit(net, X, Y) needs a model, X, and Y".into(),
         })?.clone(),
     };
-    let epochs = style_num(style, "epochs").unwrap_or(100.0) as usize;
+    let epochs = style_count(style, "epochs").unwrap_or(100);
     if epochs == 0 {
         return e("fit: epochs must be at least 1");
     }
@@ -60325,7 +61195,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // and a learning-rate schedule.
     let validation = style_entry(style, "validation").map(|(_, v)| v.clone());
     let progress_bar = matches!(style_entry(style, "verbose"), Some((_, Value::Str(s))) if s.as_str() == "bar");
-    let verbose = progress_bar || matches!(style_entry(style, "verbose"), Some((_, Value::Bool(true))));
+    let verbose = progress_bar || serve_ops::flag("fit", style, "verbose")?;
     let patience = match style_num(style, "patience") {
         Some(p) if p >= 1.0 && p.fract() == 0.0 => Some(p as usize),
         Some(_) => return e("fit: patience must be a positive number of epochs"),
@@ -61319,7 +62189,7 @@ fn simple_cnn_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     if images.is_empty() {
         return e("fit: X is empty");
     }
-    let epochs = style_num(style, "epochs").unwrap_or(150.0) as usize;
+    let epochs = style_count(style, "epochs").unwrap_or(150);
     if epochs == 0 {
         return e("fit: epochs must be at least 1");
     }
@@ -61451,7 +62321,7 @@ fn simple_cnn_fit_torch(spec: &ModelHandle, args: &[Value], style: &[(String, Va
     if images.is_empty() {
         return e("fit: X is empty");
     }
-    let epochs = style_num(style, "epochs").unwrap_or(150.0) as usize;
+    let epochs = style_count(style, "epochs").unwrap_or(150);
     if epochs == 0 {
         return e("fit: epochs must be at least 1");
     }
@@ -61752,7 +62622,7 @@ fn simple_rnn_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     if sequences.is_empty() {
         return e("fit: X is empty");
     }
-    let epochs = style_num(style, "epochs").unwrap_or(150.0) as usize;
+    let epochs = style_count(style, "epochs").unwrap_or(150);
     if epochs == 0 {
         return e("fit: epochs must be at least 1");
     }
@@ -61899,7 +62769,7 @@ fn simple_rnn_fit_torch(spec: &ModelHandle, args: &[Value], style: &[(String, Va
     if sequences.is_empty() {
         return e("fit: X is empty");
     }
-    let epochs = style_num(style, "epochs").unwrap_or(150.0) as usize;
+    let epochs = style_count(style, "epochs").unwrap_or(150);
     if epochs == 0 {
         return e("fit: epochs must be at least 1");
     }
@@ -63503,7 +64373,34 @@ fn circuit_fit_model(
     Value::Model(Arc::new(ModelHandle::new("circuit_fit", fields)))
 }
 
+/// How many values a network of plain layers takes per point.
+fn network_inputs(m: &ModelHandle) -> Option<usize> {
+    if m.field("input_shape").is_some() {
+        return None;
+    }
+    let Some(Value::List(layers)) = m.field("layers") else { return None };
+    let first = layers.first()?;
+    let steps = matches!(seq_field(first, "per_step"), Ok(Value::Bool(true)));
+    if steps || !matches!(seq_field(first, "kind"), Ok(Value::Str(k)) if k.as_str() == "dense") {
+        return None;
+    }
+    seq_field(first, "in_dim").ok()?.as_index().ok()
+}
+
+/// `m.predict(Xnew)`. A plain vector is a column, one value per point; for a
+/// model of several features it can only be one point, so it is read as a row.
 fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Value> {
+    let out = predict_rows(interp, m, xnew_val);
+    match (&out, xnew_val) {
+        (Err(refused), Value::Vec(point)) if point.len() > 1 && refused.msg.contains("feature") => {
+            let row = Value::Mat(Arc::new(Matrix::from_col_major(1, point.len(), point.to_vec())));
+            predict_rows(interp, m, &row)
+        }
+        _ => out,
+    }
+}
+
+fn predict_rows(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Value> {
     // lda / qda / pls / ica -- see `multivariate.rs`.
     if let Some(result) = multivariate::predict(m, xnew_val) {
         return result;
@@ -63563,9 +64460,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let train_y = to_vec(m.field("y").expect("knn model always has y"))?;
             if xnew.cols() != train_x.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     train_x.cols(),
                     xnew.cols()
                 ));
@@ -63587,9 +64482,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             };
             if xnew.cols() != centers.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     centers.cols(),
                     xnew.cols()
                 ));
@@ -63609,9 +64502,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             };
             if xnew.cols() != centers.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     centers.cols(),
                     xnew.cols()
                 ));
@@ -63634,9 +64525,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             };
             if xnew.cols() != centers.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     centers.cols(),
                     xnew.cols()
                 ));
@@ -63655,9 +64544,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let mean = to_vec(m.field("mean").expect("pca model always has mean"))?;
             if xnew.cols() != components.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     components.cols(),
                     xnew.cols()
                 ));
@@ -63703,9 +64590,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let priors = to_vec(m.field("priors").expect("naive_bayes model always has priors"))?;
             if xnew.cols() != means.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     means.cols(),
                     xnew.cols()
                 ));
@@ -63742,9 +64627,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             };
             if xnew.cols() != sv.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     sv.cols(),
                     xnew.cols()
                 ));
@@ -63791,9 +64674,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
                 };
                 if xnew.cols() != sv.cols() {
                     return e(format!(
-                        "predict: model was fit on {} feature(s), input has {} — a single new point \
-                         needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                         vector defaults to a column",
+                        "predict: model was fit on {} feature(s), input has {}",
                         sv.cols(),
                         xnew.cols()
                     ));
@@ -63862,9 +64743,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let n_features = m.field("n_features").expect("tree model always has n_features").as_num().unwrap_or(0.0) as usize;
             if xnew.cols() != n_features {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     n_features,
                     xnew.cols()
                 ));
@@ -63888,9 +64767,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let n_features = m.field("n_features").expect("forest model always has n_features").as_num().unwrap_or(0.0) as usize;
             if xnew.cols() != n_features {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     n_features,
                     xnew.cols()
                 ));
@@ -63912,9 +64789,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let n_features = m.field("n_features").expect("gbm model always has n_features").as_num().unwrap_or(0.0) as usize;
             if xnew.cols() != n_features {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     n_features,
                     xnew.cols()
                 ));
@@ -63942,9 +64817,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let n_features = m.field("n_features").expect("gbm model always has n_features").as_num().unwrap_or(0.0) as usize;
             if xnew.cols() != n_features {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     n_features,
                     xnew.cols()
                 ));
@@ -63980,9 +64853,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             let n_features = m.field("n_features").expect("isolation_forest model always has n_features").as_num().unwrap_or(0.0) as usize;
             if xnew.cols() != n_features {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     n_features,
                     xnew.cols()
                 ));
@@ -64013,9 +64884,7 @@ fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Va
             };
             if xnew.cols() != h.cols() {
                 return e(format!(
-                    "predict: model was fit on {} feature(s), input has {} — a single new point \
-                     needs an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare \
-                     vector defaults to a column",
+                    "predict: model was fit on {} feature(s), input has {}",
                     h.cols(),
                     xnew.cols()
                 ));
@@ -65444,7 +66313,7 @@ fn cmatrix_pow(m: &CMatrix, k: f64) -> R<Value> {
     }
     let n = k.abs() as usize;
     if r != c {
-        return e(format!("`M^{k}` needs a square matrix, got {r}x{c}"));
+        return e(format!("`M^{k}` needs a square matrix, got {r}x{c}; for the power of each element write `.^{k}`"));
     }
     let base = if k < 0.0 {
         match complex_matrix_inverse(m)? {
@@ -65455,10 +66324,7 @@ fn cmatrix_pow(m: &CMatrix, k: f64) -> R<Value> {
     } else {
         m.clone()
     };
-    let mut out = base.clone();
-    for _ in 1..n {
-        out = out.matmul(&base).map_err(|se| EvalError { msg: se.to_string() })?;
-    }
+    let out = power_by_squaring(base, n, |a, b| a.matmul(b).map_err(|se| EvalError { msg: se.to_string() }))?;
     Ok(cmat_value(out))
 }
 
@@ -65816,7 +66682,7 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
             }
             "and" => Ok(Value::Bool(x != 0.0 && y != 0.0)),
             "or" => Ok(Value::Bool(x != 0.0 || y != 0.0)),
-            _ => e(format!("operator `{op}` is not supported in M2")),
+            _ => e(format!("operator `{op}` does not work on these values")),
         },
         (Value::Unit(x, tag @ UnitTag::Temp(_)), Value::Num(n)) => match op {
             "+" => Ok(Value::Unit(x + n, tag)),
@@ -65829,7 +66695,7 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
             "==" | "!=" | "<" | ">" | "<=" | ">=" => Ok(Value::Bool(cmp_pred(op, x, n))),
             "and" => Ok(Value::Bool(x != 0.0 && n != 0.0)),
             "or" => Ok(Value::Bool(x != 0.0 || n != 0.0)),
-            _ => e(format!("operator `{op}` is not supported in M2")),
+            _ => e(format!("operator `{op}` does not work on these values")),
         },
         (Value::Num(n), Value::Unit(y, tag @ UnitTag::Temp(_))) => match op {
             "+" => Ok(Value::Unit(y + n, tag)),
@@ -65848,7 +66714,7 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
             "==" | "!=" | "<" | ">" | "<=" | ">=" => Ok(Value::Bool(cmp_pred(op, n, y))),
             "and" => Ok(Value::Bool(n != 0.0 && y != 0.0)),
             "or" => Ok(Value::Bool(n != 0.0 || y != 0.0)),
-            _ => e(format!("operator `{op}` is not supported in M2")),
+            _ => e(format!("operator `{op}` does not work on these values")),
         },
         (Value::Unit(x, UnitTag::Dim(dx, spx)), Value::Unit(y, UnitTag::Dim(dy, spy))) => {
             let fx = unit_tag_name(&UnitTag::Dim(dx, spx));
@@ -65912,7 +66778,7 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
                     "operator `{op}` cannot combine two unit-tracked quantities \
                      ({fx} {op} {fy}). See docs/design/physical-units.md §8."
                 )),
-                _ => e(format!("operator `{op}` is not supported in M2")),
+                _ => e(format!("operator `{op}` does not work on these values")),
             }
         }
         (Value::Unit(x, tag @ UnitTag::Dim(_, _)), Value::Num(n)) => {
@@ -65958,7 +66824,7 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
             )),
             "and" => Ok(Value::Bool(x != 0.0 && n != 0.0)),
             "or" => Ok(Value::Bool(x != 0.0 || n != 0.0)),
-            _ => e(format!("operator `{op}` is not supported in M2")),
+            _ => e(format!("operator `{op}` does not work on these values")),
             }
         }
         (Value::Num(n), Value::Unit(y, tag @ UnitTag::Dim(_, _))) => {
@@ -66003,7 +66869,7 @@ fn unit_binop(op: &str, a: Value, b: Value) -> R<Value> {
             )),
             "and" => Ok(Value::Bool(n != 0.0 && y != 0.0)),
             "or" => Ok(Value::Bool(n != 0.0 || y != 0.0)),
-            _ => e(format!("operator `{op}` is not supported in M2")),
+            _ => e(format!("operator `{op}` does not work on these values")),
             }
         }
         // A temperature shifted by a kelvin DIFFERENCE (`20 degC + 5 K`,
@@ -66085,7 +66951,7 @@ fn compare_list_with_string(op: &str, items: &[Value], s: &str, string_first: bo
         let ord = if string_first { s.cmp(x) } else { x.cmp(s) };
         match string_order_holds(op, ord) {
             Some(hit) => mask.push(hit),
-            None => return e(format!("operator `{op}` is not supported in M2")),
+            None => return e(format!("operator `{op}` does not work on these values")),
         }
     }
     Ok(Value::Mask(mask))
@@ -66164,7 +67030,7 @@ fn compare(op: &str, a: Value, b: Value) -> R<Value> {
         },
         (Value::Str(x), Value::Str(y)) => match string_order_holds(op, x.cmp(y)) {
             Some(result) => Ok(Value::Bool(result)),
-            None => e(format!("operator `{op}` is not supported in M2")),
+            None => e(format!("operator `{op}` does not work on these values")),
         },
         // A list of strings against one string compares every element and
         // gives a mask, which is how rows are picked by a text column
@@ -66235,6 +67101,10 @@ fn as_mask(v: &Value) -> R<Vec<bool>> {
     match v {
         Value::Mask(m) => Ok(m.clone()),
         Value::Vec(xs) => Ok(xs.iter().map(|x| *x != 0.0).collect()),
+        // `X * weights > 0` is a matrix of one column.
+        Value::Mat(m) if m.rows() == 1 || m.cols() == 1 => {
+            Ok(m.as_slice().iter().map(|x| *x != 0.0).collect())
+        }
         other => e(format!("expected a mask, found {}", other.type_name())),
     }
 }
@@ -67344,6 +68214,13 @@ mod tests {
     /// under test. Panics if the source unexpectedly succeeds, so a test
     /// asserting on a message can never silently pass because the guard it
     /// was checking stopped firing.
+    /// What the script prints.
+    fn shown(src: &str) -> String {
+        let mut it = Interp::new();
+        it.run(src).unwrap_or_else(|e| panic!("{src}: {}", e));
+        it.out
+    }
+
     fn run_err(src: &str) -> EvalError {
         let mut it = Interp::new();
         match it.run(src) {
@@ -70420,22 +71297,14 @@ back16 = enob_estimate(16, cf)");
     /// asserting each against its own literal would let two of them drift
     /// apart while all three tests still passed.
     ///
-    /// The window argument is POSITIONAL. The doc row writes it
-    /// `medfilt2(x, [window=3])`, which is the same notation that means a
-    /// keyword elsewhere (`add_noise(x, kind, [snr=])` takes `snr = 20`),
-    /// but all three of these reject keywords outright:
-    ///
-    ///     medfilt(x, window = 3)
-    ///     -> medfilt takes no keyword arguments
-    ///
-    /// That mismatch is reported, not encoded here; this test uses the
-    /// spelling that works.
+    /// The builtins read the window by place; `window=3`, as their rows in
+    /// the handbook write it, is put there (`param_names`).
     #[test]
     fn the_median_filters_are_synonyms_and_clear_a_lone_spike() {
         let it = run("spike = [2, 2, 2, 9, 2, 2, 2]
 a = medfilt(spike, 3)
 b = medfilt2(spike, 3)
-c = median_filter(spike, 3)
+c = median_filter(spike, window=3)
 d = medfilt2(spike)");
         let vec_of = |n: &str| match it.get(n) {
             Some(Value::Vec(v)) => v.to_vec(),
@@ -75591,7 +76460,7 @@ c = rgba(255, 0, 0, 128)");
             Err(e) => e,
         };
         assert!(
-            err.msg.contains("Unknown('%')"),
+            err.msg.contains("`%`") && err.msg.contains("7 mod 3"),
             "expected the error to name the offending `%` token, got: {}",
             err.msg
         );
@@ -76301,17 +77170,34 @@ c = rgba(255, 0, 0, 128)");
         }
     }
 
+    /// PDFium is loaded when it is there; without it the error says so.
     #[test]
-    fn savefig_rejects_full_figure_png_with_a_clear_scoped_error() {
-        // `.png` for a whole FIGURE stays unsupported (needs a real
-        // rasterizer -- see BACKLOG.md item [25]/IMPL.md) even now that
-        // `.pdf` works; the error must say so, and must not be confused
-        // with `save_image`'s real PNG support for raster content.
+    #[cfg(feature = "pdf")]
+    fn savefig_writes_a_png_of_the_whole_figure() {
+        let dir = std::env::temp_dir();
+        let name = format!("{}/qu_savefig_{}.png", dir.display(), std::process::id()).replace('\\', "/");
         let mut it = Interp::new();
-        it.run("plot(0 to 3, 0 to 3)").unwrap();
-        let err = it.run("savefig(\"out.png\")").unwrap_err();
-        assert!(err.msg.contains("rasterizer"), "got: {}", err.msg);
-        assert!(err.msg.contains("save_image"), "got: {}", err.msg);
+        it.run("figure_size(100, 50)\nplot(0 to 3, 0 to 3)\ntitle(\"T\")").unwrap();
+        assert!(it.run("savefig(\"a.svg\", dpi=100)").unwrap_err().msg.contains("dpi= is for .png"));
+        assert!(it.run("savefig(\"a.png\", dpi=1)").unwrap_err().msg.contains("10 to 2400"));
+        match it.run(&format!("savefig(\"{name}\", dpi=254)\nim = load_image(\"{name}\")\n")) {
+            Err(err) => assert!(err.msg.contains("PDFium") || err.msg.contains("pdfium"), "{}", err.msg),
+            Ok(_) => {
+                let bytes = std::fs::read(&name).unwrap();
+                let Some(Value::Image(im)) = it.get("im") else { panic!("no image") };
+                // 254 dots per inch are 10 per mm; 10,000 per metre in the file
+                let pdf = plotting::render_pdf(&it.figure, it.figure.width, it.figure.height);
+                let text = String::from_utf8_lossy(&pdf);
+                let page = text.split("/MediaBox [0 0 ").nth(1).unwrap().split(']').next().unwrap().to_string();
+                let size: Vec<f64> = page.split(' ').map(|v| v.parse::<f64>().unwrap() / 72.0 * 254.0).collect();
+                assert!((im.width as f64 - size[0]).abs() <= 1.0 && (im.height as f64 - size[1]).abs() <= 1.0, "{}x{} {size:?}", im.width, im.height);
+                let at = bytes.windows(4).position(|w| w == b"pHYs").unwrap() + 4;
+                assert_eq!(&bytes[at..at + 9], &[0, 0, 39, 16, 0, 0, 39, 16, 1]);
+                assert!(im.pixels.chunks_exact(3).any(|p| p != [255, 255, 255]));
+                assert!(bytes.len() * 5 < im.pixels.len(), "{} bytes for {} pixels", bytes.len(), im.pixels.len() / 3);
+                let _ = std::fs::remove_file(&name);
+            }
+        }
     }
 
     /// Byte-string search helper for the PDF structural test below --
@@ -77552,6 +78438,18 @@ c = rgba(255, 0, 0, 128)");
         let path = vec_of(&it, "path");
         assert_eq!(path.len(), 21);
         assert!(path.iter().all(|&s| s == 0.0), "{path:?}");
+    }
+
+    #[test]
+    fn a_large_matrix_power_is_a_few_products() {
+        let mut it = Interp::new();
+        it.run("a = [1, 1; 0, 1]^1000000000\nb = [1, 1; 1, 0]^30\nc = [2, 0; 0, 4]^(-3)\nd = [0, 1i; 1i, 0]^1000000002\nf = [1, 2; 3, 4]^5").unwrap();
+        let at = |n: &str| display_value(it.get(n).unwrap());
+        assert_eq!(at("a"), "[1, 1000000000; 0, 1]");
+        assert_eq!(at("b"), "[1346269, 832040; 832040, 514229]");
+        assert_eq!(at("c"), "[0.125, 0; 0, 0.015625]");
+        assert_eq!(at("d"), "[-1, 0; 0, -1]");
+        assert_eq!(at("f"), "[1069, 1558; 2337, 3406]");
     }
 
     #[test]
@@ -83948,13 +84846,12 @@ end for");
 
         // A keyword that is not a near-miss still gets told what IS read.
         let msg = run_err("prod([1,2,3], colour=1)").msg;
-        assert!(msg.contains("prod reads axis"), "{msg}");
+        assert!(msg.contains("prod reads x, axis"), "{msg}");
         assert!(!msg.contains("takes no keyword arguments"), "{msg}");
 
-        // And a builtin that genuinely reads none still says so -- the
-        // fix must not turn a true message into a hedge.
+        // `abs(x=-1)` works, so `x` is what it reads.
         let msg = run_err("abs(-1, colour=1)").msg;
-        assert!(msg.contains("abs takes no keyword arguments"), "{msg}");
+        assert!(msg.contains("abs reads x"), "{msg}");
     }
 
     #[test]
@@ -91119,6 +92016,94 @@ sb = size(b)");
         assert!(err.msg.contains("not a window style"), "got: {}", err.msg);
     }
 
+    /// Every builtin that hands over to a module which starts programs,
+    /// opens connections or devices is refused, whatever its name.
+    #[test]
+    fn nothing_that_leaves_the_sandbox_is_missing_on_its_list() {
+        let src = include_str!("lib.rs");
+        let arm = regex::Regex::new(
+            r#"((?:"[A-Za-z_:0-9]+"\s*\|\s*)*"[A-Za-z_:0-9]+")\s*=>\s*\{?\s*(?:return )?(?:net_ops|proc_ops|py_exec|lang_exec|native_ops|pick_ops|script_ops|serve_ops::call|serve_ops::open_app|serial_ops)\b"#,
+        )
+        .unwrap();
+        let word = regex::Regex::new(r#""([A-Za-z_:0-9]+)""#).unwrap();
+        // They need a handle that only a refused function gives, or tell something about this computer.
+        let harmless = ["getpid", "getenv", "which", "serial_ports", "serial_pair", "process_list", "gethostname", "serial_flush"];
+        let (mut seen, mut open) = (0, Vec::new());
+        for c in arm.captures_iter(src) {
+            for w in word.captures_iter(&c[1]) {
+                let name = w[1].to_string();
+                if !BUILTIN_NAMES.contains(&name.as_str()) || harmless.contains(&name.as_str()) {
+                    continue;
+                }
+                seen += 1;
+                let mut it = Interp::new();
+                it.set_sandboxed(true);
+                let said = it.run(&format!("{}(\"http://127.0.0.1:9/x\")", name.replace("::", "."))).map(|_| ()).err().map(|e| e.msg).unwrap_or_default();
+                if !said.contains("disabled in sandboxed execution") {
+                    open.push(format!("{name}: {said}"));
+                }
+            }
+        }
+        assert!(seen > 15, "the arms are written in another way now: {seen}");
+        assert!(open.is_empty(), "open in the sandbox: {open:#?}");
+    }
+
+    #[test]
+    fn the_sandbox_holds_where_the_connection_is_made() {
+        let mut it = Interp::new();
+        it.set_sandboxed(true);
+        let err = it.run("map([\"http://127.0.0.1:9/x\"], StreamURL)").unwrap_err();
+        assert!(err.msg.contains("'StreamURL' is disabled in sandboxed execution"), "{}", err.msg);
+        // The same function without the list in front of it.
+        let _offline = qfs::stay_here();
+        let err = net_ops::call("StreamURL", &[Value::Str("http://127.0.0.1:9/x".into())]).unwrap_err();
+        assert!(err.msg.contains("disabled in sandboxed execution"), "{}", err.msg);
+    }
+
+    /// `\\\\?\\C:\\x` is a file of this computer in the spelling of another one, so
+    /// it shows which readers go past the check without a second computer.
+    #[cfg(windows)]
+    #[test]
+    fn no_reader_opens_a_path_of_another_computer_in_the_sandbox() {
+        let dir = std::env::temp_dir().join(format!("qu_unc_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, bytes: &[u8]| {
+            let p = dir.join(name);
+            std::fs::write(&p, bytes).unwrap();
+            format!("\\\\?\\{}", p.display())
+        };
+        let text = file("a.csv", b"a,b\n1,2\n");
+        let json = file("a.json", b"{\"a\": 1}");
+        let wav = file("a.wav", b"RIFF$\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0@\x1f\0\0\x80>\0\0\x02\0\x10\0data\0\0\0\0");
+        let folder = format!("\\\\?\\{}", dir.display());
+        let mut leaks = Vec::new();
+        let mut open = 0;
+        for (f, p) in [
+            ("read_all_text", &text), ("read_text", &text), ("read_csv", &text), ("read_lines", &text), ("read_bytes", &text), ("fopen", &text),
+            ("StreamFile", &text), ("file_size", &text), ("load", &text), ("file_info", &text), ("exists", &text), ("is_file", &text), ("list_dir", &folder),
+            ("is_dir", &folder), ("sha256_file", &text), ("read_data", &json), ("codec.read_wav", &wav), ("codec.wav_info", &wav), ("read_all_text", &json),
+            ("glob", &text), ("file_exists", &text), ("figure_data", &json), ("read_npy", &text), ("image.load", &text), ("read_mat", &text), ("pdf.read", &text),
+            ("xlsx.read", &text), ("docx.read", &text), ("list_archive", &text), ("read_archive", &text), ("load_weights", &text),
+        ] {
+            let call = format!("r = {f}({p:?})").replace("\\\\", "\\");
+            let run = |sandboxed: bool| {
+                let mut it = Interp::new();
+                it.set_sandboxed(sandboxed);
+                it.run(&call.replace('\\', "\\\\")).map(|_| display_value(it.get("r").unwrap())).map_err(|e| e.msg)
+            };
+            let (plain, boxed) = (run(false), run(true));
+            open += usize::from(plain.is_ok());
+            if let Ok(v) = boxed {
+                if v != "false" && v != "()" && v != "[]" {
+                    leaks.push(format!("{f}: {v}"));
+                }
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(open >= 8, "only {open} of them read the file without a sandbox");
+        assert!(leaks.is_empty(), "read in the sandbox: {leaks:#?}");
+    }
+
     #[test]
     fn llm_load_is_refused_in_a_sandbox_and_not_by_the_sandbox_when_unsandboxed() {
         let mut it = Interp::new();
@@ -91782,6 +92767,51 @@ sb = size(b)");
         assert_eq!(std::fs::read(&dst).unwrap(), b"copying");
         let _ = std::fs::remove_file(&src);
         let _ = std::fs::remove_file(&dst);
+    }
+
+    /// Up to 0.4.51 a worker knew nothing of `--sandbox` and `--dry-run`,
+    /// `sandbox_mode(false)` ended the one, and the last five wrote in both.
+    #[test]
+    fn no_way_leads_out_of_the_sandbox_or_the_dry_run() {
+        let dir = std::env::temp_dir().join(format!("qu_no_way_out_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str| qu_path_literal(&dir.join(name));
+        let own = format!("function w(k)\n touch(\"{}\")\n return k\nend\n", file("w.txt"));
+        let shape = "function h(a)\n if a > 1\n  a = 2\n end\n return a\nend\nfunction g(a)\n plot([1, a])\nend\n";
+        for (what, call) in [
+            ("spawn", format!("{own}r = join(spawn(\"w\", 1))")),
+            ("pmap", format!("{own}r = pmap([1, 2], \"w\")")),
+            ("parallel for", format!("parallel for k in 0 to 1\n touch(\"{}\")\nend", file("p.txt"))),
+            ("jobs", format!("{own}q = queue()\nq.push(\"w\", 1)\nr = run q on pool(2)")),
+            ("timer", format!("every 0.01, worker=true do\n touch(\"{}\")\nend\nrun_for(0.05)", file("t.txt"))),
+            ("sandbox_mode", format!("sandbox_mode(false)\ntouch(\"{}\")", file("s.txt"))),
+            ("animate", format!("{shape}animate(\"g\", 2, \"{}\")", file("a.svg"))),
+            ("explore", format!("{shape}explore(\"h\", \"{}\", names=(\"a\"), from=(0), to=(1), steps=(2))", file("e.html"))),
+            ("algorigram", format!("{shape}s = algorigram(\"h\", file=\"{}\")", file("d.svg"))),
+            ("diagram_pipeline", format!("s = diagram_pipeline(() := [1, 2] |> abs(), file=\"{}\")", file("l.svg"))),
+            ("flush", format!("r = report(\"T\")\nr.h1(\"a\")\nr.flush(\"{}\")", file("r.html"))),
+            ("t.write", format!("t = table(a=[1, 2])\nt.write(\"{}\")", file("t.csv"))),
+        ] {
+            let mut it = Interp::new();
+            it.set_sandboxed(true);
+            let err = it.run(&call).expect_err(what);
+            assert!(err.msg.contains("disabled in sandboxed execution"), "{what}: {}", err.msg);
+            let mut it = Interp::new();
+            it.set_dry_run(true);
+            let writes = it.note_writes();
+            it.run(&call).unwrap_or_else(|err| panic!("{what}: {err}"));
+            assert!(!writes.take().0.is_empty(), "{what} is not noted");
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "{what} wrote a file");
+        }
+        // the barrier behind the lists
+        let closed = crate::qfs::write_nothing();
+        let to = dir.join("x.txt");
+        assert!(crate::qfs::write(&to, "x").is_err() && crate::qfs::write_replacing(&to, b"x").is_err());
+        assert!(crate::qfs::file_create(&to).is_err() && crate::qfs::OpenOptions::new().append(true).create(true).open(&to).is_err());
+        drop(closed);
+        crate::qfs::write(&to, "x").unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -97040,6 +98070,93 @@ end tune");
     }
 
     #[test]
+    fn read_text_is_read_all_text() {
+        // `write_text` exists, so `read_text` is what one types.
+        let path = file_test_path("qu_read_text_test.txt");
+        let lit = qu_path_literal(&path);
+        let mut it = Interp::new();
+        it.run(&format!("write_text(\"{lit}\", \"a\")\ns = read_text(\"{lit}\")")).unwrap();
+        assert!(matches!(it.get("s"), Some(Value::Str(s)) if s.as_str() == "a"));
+        let _ = std::fs::remove_file(&path);
+        let err = it.run(&format!("read_text(\"{lit}\")")).unwrap_err();
+        assert!(err.msg.contains("read_text: could not read"), "{}", err.msg);
+    }
+
+    #[test]
+    fn axis_and_seed_arrive_wherever_a_call_can_be_written() {
+        let show = |src: &str| {
+            let mut it = Interp::new();
+            it.run(src).unwrap_or_else(|e| panic!("{e}\n{src}"));
+            it.out.trim().to_string()
+        };
+        let err = |src: &str| Interp::new().run(src).expect_err(src).to_string();
+        let g = "function g(x, axis=0, seed=9)\n    return \"{x} {axis} {seed}\"\nend\n";
+        // a user's own parameters of these names take any value
+        assert_eq!(show(&format!("{g}print(g(1, axis=\"rows\", seed=-1.5))")), "1 rows -1.5");
+        assert_eq!(show(&format!("{g}print(1 |> g(seed=3, axis=1))")), "1 1 3");
+        assert_eq!(show(&format!("{g}f = g\nprint(f(1, axis=[1, 2]))")), "1 [1, 2] 9");
+        assert_eq!(show("k = (axis, dim) => \"{axis} {dim}\"\nprint(k(dim=1, axis=2))"), "2 1");
+        assert!(err("function h(x)\n    return x\nend\nh(1, axis=1)").contains("axis"));
+        // a builtin after a pipe computes along the same axis as called directly
+        assert_eq!(show("M = [1, 2; 3, 4]\nprint(M |> sum(axis=1))\nprint(M |> sum(dim=0))"), "[3, 7]\n[4, 6]");
+        assert_eq!(show("print(rand(2, seed=3) == (2 |> rand(seed=3)))"), show("print([1, 1] == [1, 1])"));
+        // and takes nothing else for an axis
+        for bad in ["-1", "0.7", "\"rows\"", "[0, 1]"] {
+            assert!(err(&format!("sum([1, 2; 3, 4], axis={bad})")).contains("must be 0 (down each column) or 1"), "{bad}");
+        }
+        assert!(err("sum([1, 2; 3, 4], axis=0, dim=1)").contains("mean the same"));
+        assert!(err("rand(3, seed=\"x\")").contains("must be a whole number"));
+        assert!(err("rand(3, axis=1)").contains("has no `axis=`"));
+        assert!(err("upper(\"a\", axis=\"x\")").contains("has no `axis=`"));
+        // columns may have these names
+        assert_eq!(show("t = table(dim=[1, 2], seed=[3, 4], b=[5, 6])\nprint(t.dim)\nprint(t.seed)"), "[1, 2]\n[3, 4]");
+        // in place
+        assert_eq!(show("x = [1, 3, 2]\n@x.sort(descending=true)\nprint(x)\n@x.sort()\nprint(x)"), "[3, 2, 1]\n[1, 2, 3]");
+        assert!(err("x = [1, 3, 2]\n@x.sort(bogus=true)").contains("bogus"));
+    }
+
+    #[test]
+    fn feature_scores_tell_a_continuous_target_from_classes() {
+        let head = "seed(3)\nX = randn(60, 3)\ny = X * [2.0, -1.0, 0.5] + 0.05 * randn(60)\nc = zeros(60)\nc[find(y > 0)] = 1\n";
+        let same = |a: &str, b: &str| {
+            let it = run(&format!("{head}a = {a}\nb = {b}\n"));
+            assert_eq!(vec_of(&it, "a"), vec_of(&it, "b"), "{a}");
+        };
+        for f in ["ablation_study(X, @", "cv_stability(X, @, n_repeats=3", "rfe(X, @, 2", "astar_mrmr(X, @, 2", "mrmr(X, @, 2"] {
+            let (y, c) = (f.replace('@', "y"), f.replace('@', "c"));
+            same(&format!("{y})"), &format!("{y}, kind=\"regression\")"));
+            same(&format!("{c})"), &format!("{c}, kind=\"classification\")"));
+            same(&format!("{})", f.replace('@', "2 * c - 1")), &format!("{}, kind=\"classification\")", f.replace('@', "2 * c - 1")));
+            let msg = run_err(&format!("{head}{y}, kind=\"regresion\")\n")).msg;
+            assert!(msg.contains("regresion") && msg.contains("\"regression\""), "{msg}");
+        }
+        let it = run("a = find([1; -2; 3] > 0)\nb = find([1, -2, 3] > 0)\n");
+        assert_eq!(vec_of(&it, "a"), [0.0, 2.0]);
+        assert_eq!(vec_of(&it, "b"), [0.0, 2.0]);
+        assert!(run_err("find([1, 2; 3, 4] > 1)\n").msg.contains("mask"));
+        let it = run(&format!("{head}a = ablation_study(X, y)\n"));
+        assert!(vec_of(&it, "a")[0] > 0.5, "all zero before v0.4.52");
+    }
+
+    #[test]
+    fn eye_makes_a_rectangle_too_and_refuses_what_is_no_size() {
+        let mut it = Interp::new();
+        it.run("a = eye(2, 3)\nb = eye(rows=3, cols=2)\nc = eye(2)").unwrap();
+        let mat = |n: &str| display_value(it.get(n).unwrap());
+        assert_eq!(mat("a"), {
+            let mut o = Interp::new();
+            o.run("a = [1, 0, 0; 0, 1, 0]").unwrap();
+            display_value(o.get("a").unwrap())
+        });
+        assert_eq!(mat("b").matches('1').count(), 2);
+        assert_eq!(mat("c").matches('1').count(), 2);
+        // It was an empty matrix.
+        for bad in ["eye(\"a\")", "eye(-1)", "eye(2.5)", "eye()"] {
+            assert!(Interp::new().run(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn read_all_text_on_a_missing_file_errors_clearly() {
         // House convention: a file that isn't there is a clear error, never
         // a silently-empty string. The message names the builtin and the
@@ -97670,6 +98787,195 @@ a = map(names, upper)"#);
     }
 
     #[test]
+    fn appending_is_quick_in_every_spelling_and_never_seen_by_a_copy() {
+        for grow in ["v = append(v, k)", "v = v.append(k)", "@v.append(k)"] {
+            let t = std::time::Instant::now();
+            let out = shown(&format!("v = [0]\nw = v\nfor k in 1 to 60000\n    {grow}\nend\nprint(length(v), v[end], length(w))"));
+            assert_eq!(out.trim(), "60001 60000 1", "{grow}");
+            assert!(t.elapsed().as_secs() < 20, "{grow} takes {:?}: it copies the array in each step", t.elapsed());
+            // an own function of this name is the one that runs
+            let own = shown(&format!("ignore warning append\nfunction append(a, b)\n    return [99]\nend\nv = [1]\nk = 2\n{grow}\nprint(v)"));
+            assert_eq!(own.trim(), "[99]", "{grow}");
+        }
+        assert_eq!(shown("s = [\"a\"]\n@s.append(\"b\")\nm = []\n@m.append(true)\nprint(s, m)").trim(), "(\"a\", \"b\") [T]");
+    }
+
+    #[test]
+    fn filter_also_runs_a_digital_filter_and_takes_a_mask() {
+        let same = "x = [1, 0, 0, 2, 0, -1, 0, 0]\n";
+        assert_eq!(shown(&format!("{same}f = butter(2, \"low\", 0.3, 2)\nprint(max(abs(filter(f, x) - sosfilt(f, x))))")).trim(), "0");
+        assert_eq!(shown(&format!("{same}print(max(abs(filter([1, 1], [2, 0.5], x) - lfilter([1, 1], [2, 0.5], x))))")).trim(), "0");
+        assert_eq!(shown("x = [1, 5, 3]\nprint(filter(x, x > 2))\nprint(filter([\"a\", \"b\"], [true, false]))\nprint(filter(x, v => v < 4))").trim(), "[5, 3]\n(\"a\")\n(1, 3)");
+        assert!(run_err("filter([1, 2, 3], [true, false])").msg.contains("`keep` has 2 true/false values and `xs` has 3"));
+    }
+
+    #[test]
+    fn a_shape_is_a_pair_in_any_brackets_and_no_guess() {
+        for f in ["zeros", "ones", "rand", "randn"] {
+            assert_eq!(shown(&format!("print(shape({f}((2, 3))), shape({f}([2, 3])), shape({f}(2, 3)))")).trim(), "[2, 3] [2, 3] [2, 3]", "{f}");
+            for bad in ["2.7", "-1", "2, -1", "\"a\"", "nan", "(2, 3, 4)"] {
+                assert!(run_err(&format!("x = {f}({bad})")).msg.contains(f), "{f}({bad})");
+            }
+        }
+        // a rounding error is not a fraction
+        assert_eq!(shown("print(length(zeros(0.07 * 100)), 0.07 * 100 == 7)").trim(), "7 false");
+        assert!(run_err("x = zeros(1e14)").msg.contains("not enough memory"));
+        let m = "x = [1, 2, 3, 4, 5, 6]\n";
+        for form in ["(2, 3)", "[2, 3]", "2, 3", "2, -1", "-1, 3", "[], 3", "2, []"] {
+            assert_eq!(shown(&format!("{m}print(shape(reshape(x, {form})), sum(abs(reshape(x, {form}) - reshape(x, 2, 3))))")).trim(), "[2, 3] 0", "{form}");
+        }
+        for (form, says) in [("2", "two sizes"), ("4, -1", "do not divide"), ("-1, -1", "only one"), ("2.5, 2", "whole number")] {
+            let err = run_err(&format!("{m}reshape(x, {form})"));
+            assert!(err.msg.contains(says), "{form}: {}", err.msg);
+        }
+    }
+
+    #[test]
+    fn a_filter_design_is_called_as_in_matlab_and_scipy_too() {
+        let same = |a: &str, b: &str| assert_eq!(shown(&format!("a = {a}\nb = {b}\nprint(max(max(abs(a.sos - b.sos))), a.fs == b.fs)")).trim(), "0 true", "{a}");
+        same("butter(4, 0.3)", "butter(4, \"low\", 0.3, 2)");
+        same("butter(4, \"high\", 0.3)", "butter(4, \"high\", 0.3, 2)");
+        same("butter(4, 0.3, \"high\")", "butter(4, \"high\", 0.3, 2)");
+        same("butter(2, [0.2, 0.4])", "butter(2, \"band\", [0.2, 0.4], 2)");
+        same("butter(2, [0.2, 0.4], \"stop\")", "butter(2, \"stop\", [0.2, 0.4], 2)");
+        same("butter(4, 100, \"low\", 1000)", "butter(4, \"low\", 100, 1000)");
+        same("butter(4, 100, fs=1000)", "butter(4, \"low\", 100, 1000)");
+        same("butter(4, 100, \"high\", fs=1000)", "butter(4, \"high\", 100, 1000)");
+        same("butter(4, \"high\", 100, fs=1000)", "butter(4, \"high\", 100, 1000)");
+        same("butter(4, 100, kind=\"high\", fs=1000)", "butter(4, \"high\", 100, 1000)");
+        same("bessel(3, 0.3)", "bessel(3, \"low\", 0.3, 2)");
+        same("cheby1(3, 1, 0.3, \"high\")", "cheby1(3, 1, \"high\", 0.3, 2)");
+        same("cheby2(3, 40, 0.3)", "cheby2(3, 40, \"low\", 0.3, 2)");
+        same("ellip(3, 1, 40, 0.3)", "ellip(3, 1, 40, \"low\", 0.3, 2)");
+        for missing in ["butter(4, 100)", "butter(4, \"low\", 100)", "ellip(3, 1, 40, \"low\", 100)"] {
+            assert!(run_err(&format!("f = {missing}")).msg.contains("the sample rate is missing"), "{missing}");
+        }
+    }
+
+    #[test]
+    fn a_list_of_positions_is_checked_like_one_position() {
+        for x in ["x = [10, 20, 30, 40]", "x = [\"a\", \"b\", \"c\"]", "x = [1i, 2, 3]", "x = [true, false, true]", "x = [1, 2; 3, 4]"] {
+            for at in ["[-1]", "[0.7]", "[1, nan]", "[0, -2]"] {
+                let at = if x.contains(';') { format!("{at}, 0") } else { at.to_string() };
+                assert!(run_err(&format!("{x}\ny = x[{at}]")).msg.contains("index must be"), "{x}: x[{at}]");
+                assert!(run_err(&format!("{x}\nx[{at}] = x[0:0]")).msg.contains("index must be"), "{x}: x[{at}] =");
+            }
+        }
+        assert!(run_err("x = [1, 2]\ny = x[-1]").msg.contains("`x[end]`"));
+        assert_eq!(shown("x = [10, 20, 30]\nx[[0, 2]] = 5\nprint(x, x[[2, 0, 1]])").trim(), "[5, 20, 5] [5, 5, 20]");
+    }
+
+    #[test]
+    fn a_dict_from_names() {
+        assert_eq!(shown("d = dict(a=1, b=\"x\")\nprint(d[\"a\"], d[\"b\"], keys(d), dict([\"k\"], [2])[\"k\"])").trim(), "1 x (\"a\", \"b\") 2");
+        assert_eq!(shown("d = dict(seed=1, axis=2)\nprint(d[\"seed\"], d[\"axis\"])").trim(), "1 2");
+    }
+
+    #[test]
+    fn an_argument_of_the_wrong_kind_is_no_default() {
+        for (call, says) in [
+            ("linspace(0, \"a\", 5)", "linspace: `b` is a number, found the text \"a\""),
+            ("linspace(0, 1, \"5\")", "linspace: `n` is a number, found the text \"5\""),
+            ("linspace(0, 1, 2.5)", "`n` is a whole number from 0 on, found 2.5"),
+            ("quantile([1, 2, 3], \"0.9\")", "is a number, found the text \"0.9\""),
+            ("percentile([1, 2, 3], \"90\")", "is a number, found the text \"90\""),
+            ("uniform(0, \"b\")", "is a number"),
+            ("normal(0, 1, \"x\")", "a size is a whole number"),
+            ("randi(1, \"6\")", "is a number"),
+            ("poisson(\"a\")", "is a number"),
+            ("hann(\"a\")", "`n` is a number"),
+            ("hamming(2.5)", "`n` is a whole number"),
+            ("kaiser(8, \"a\")", "`beta` is a number"),
+            ("seed(\"a\")", "seed(n): n is a whole number"),
+            ("seed(2.5)", "seed(n): n is a whole number"),
+            ("fir1(20, 0.3, fs=\"a\")", "fir1: `fs=` is a number, found the text \"a\""),
+            ("nmf([1, 2; 3, 4], 1, max_iter=\"a\")", "`max_iter=` is a number"),
+            ("tree_model([1, 2, 3, 4], [0, 0, 1, 1], max_depth=-1)", "tree_model: `max_depth=` is a whole number from 0 on, found -1"),
+            ("nmf([1, 2; 3, 4], 1, max_iter=-1)", "`max_iter=` is a whole number from 0 on, found -1"),
+            ("plot([1, 2], [1, 2], linewidth=\"thick\")", "`linewidth=` is a number, found the text \"thick\""),
+        ] {
+            let msg = run_err(&format!("r = {call}")).msg;
+            assert!(msg.contains(says), "{call}: {msg}");
+        }
+        // left out, `none`, a true/false, a rounding error
+        assert_eq!(shown("print(length(linspace(0, 1)), length(linspace(0, 1, none)), length(linspace(0, 1, 0.1 * 30)), quantile([1, 2, 3], none))").trim(), "50 50 3 2");
+        assert_eq!(shown("print(length(rand(0)), length(randn(0, 3)), length(uniform(0, 1, 0)), length(uniform(0, 1, (2, 3))), length(rand()))").trim(), "0 0 0 6 1");
+    }
+
+    #[test]
+    fn curve_fit_takes_a_model_with_one_argument_per_parameter() {
+        let data = "x = 0 to 4\ny = 2 * exp(-0.5 * x) + 1\n";
+        let fit = |model: &str| shown(&format!("{data}m = curve_fit({model}, x, y, [1, 1, 0])\nprint(round(m.params, 5))"));
+        assert_eq!(fit("(x, a, k, c) => a * exp(-k * x) + c").trim(), "[2, 0.5, 1]");
+        assert_eq!(fit("(x, p) => p[0] * exp(-p[1] * x) + p[2]").trim(), "[2, 0.5, 1]");
+        // One that takes a single x at a time.
+        assert_eq!(
+            shown(&format!("function f(x, a, k, c)\n    if x < 0 then\n        return 0\n    end\n    return a * exp(-k * x) + c\nend\n{data}m = curve_fit(f, x, y, [1, 1, 0])\nprint(round(m.params, 5))")).trim(),
+            "[2, 0.5, 1]"
+        );
+        assert!(run_err(&format!("{data}m = curve_fit((x, a, b) => a * x + b, x, y, [1, 1, 0])")).msg.contains("takes 3 argument(s)"));
+        // Data in microamperes: the first step used to count as the last.
+        assert_eq!(
+            shown("x = linspace(0, 4, 50)\ny = 1e-6 * (2.5 * exp(-1.3 * x) + 0.5)\nm = curve_fit((x, a, k, c) => a * exp(-k * x) + c, x, y, [1e-6, 1, 1e-6])\nprint(round(m.params * [1e6, 1, 1e6], 5), m.converged)").trim(),
+            "[2.5, 1.3, 0.5] true"
+        );
+        for call in ["curve_fit((x, p) => p[0] * log(x - p[1]), [1, 2, 3], [1, 2, 3], [1, 2])", "least_squares(p => [log(p[0]), 1], [-1])"] {
+            assert!(run_err(&format!("m = {call}")).msg.contains("at the starting values"), "{call}");
+        }
+    }
+
+    #[test]
+    fn a_slice_step_is_a_whole_number() {
+        // 0.5 became 0 and the loop ran until the memory was full
+        for step in ["0.5", "1.5", "0", "-1"] {
+            let err = run_err(&format!("x = [1, 2, 3, 4]\ny = x[0:{step}:3]"));
+            assert!(err.msg.contains("whole number from 1 on"), "{step}: {}", err.msg);
+        }
+        assert_eq!(shown("x = [1, 2, 3, 4]\nprint(x[0 to 2], x[0 to end step 2], x[1 to end])").trim(), "[1, 2, 3] [1, 3] [2, 3, 4]");
+    }
+
+    #[test]
+    fn an_empty_array_takes_the_kind_of_its_first_value() {
+        for grow in ["c = append(c, {})", "@c.append({})", "c = c.append({})"] {
+            let two = |a: &str, b: &str| {
+                let src = format!("c = []\n{}\n{}\nprint(c, type(c))", grow.replace("{}", a), grow.replace("{}", b));
+                shown(&src).trim().to_string()
+            };
+            assert_eq!(two("\"x\"", "2"), "(\"x\", 2) list", "{grow}");
+            assert_eq!(two("[1, 2]", "[3]"), "([1, 2], [3]) list", "{grow}");
+            assert_eq!(two("1", "2"), "[1, 2] vector", "{grow}");
+            assert_eq!(two("true", "false"), "[T, F] mask", "{grow}");
+        }
+        assert!(run_err("c = [1]\nc = append(c, \"x\")").msg.contains("vector of numbers"));
+    }
+
+    #[test]
+    fn dividing_from_the_left_by_a_number() {
+        assert_eq!(shown("print(2 \\ 6, 2 \\ [2, 4], [1, 2] .\\ [2, 8], 2 \\ [2, 4; 6, 8])").trim(), "3 [1, 2] [2, 4] [1, 2; 3, 4]");
+    }
+
+    #[test]
+    fn a_name_that_does_not_exist_is_answered_with_the_one_that_does() {
+        for (src, says) in [
+            ("x = None", "`none`"),
+            ("x = True", "`true`"),
+            ("x = NaN", "`nan`"),
+            ("x = PI", "`pi`"),
+            ("signal_a = 1\nx = signl_a", "`signal_a`"),
+            ("x = np.zeros(3)", "without a prefix"),
+            ("plt.plot([1, 2])", "without a prefix"),
+            ("x = math.pi", "without a prefix"),
+            ("if true\n    pass\nend", "leave it empty"),
+            ("A = [1, 2; 3, 4]\nprint(A(0, 1))", "`A[0, 0]`"),
+            ("x = [1, 2]\nprint(x(1))", "`x[0]`"),
+        ] {
+            let err = run_err(src);
+            assert!(err.msg.contains(says), "{src}: {}", err.msg);
+        }
+        assert_eq!(run_err("x = zzqq").msg, "`zzqq` is not defined");
+    }
+
+    #[test]
     fn neither_argument_being_a_function_names_the_type_not_the_value() {
         let err = run_err("a = map([1, 2], [3, 4])");
         assert!(err.msg.contains("needs a function, found vector"), "got: {}", err.msg);
@@ -97697,6 +99003,25 @@ a = map(names, upper)"#);
                 "{name} gave {:?}",
                 it.get(name)
             );
+        }
+    }
+
+    #[test]
+    fn the_arrow_takes_several_parameters_or_none() {
+        let it = run(
+            "add = (a, b) => a + b\n\
+             c = add(40, 2)\n\
+             d = (() => 42)()\n\
+             e = ((x, times=2) => x * times)(21)\n\
+             r = ode45((t, y) => -2*y, [0, 2], 1)\n\
+             f = 42 + round(r.y[end] - exp(-4), 3)\n\
+             inner = ((a) => (b) => a - b)(50)\n\
+             g = inner(8)\n\
+             pair = (1, 2)\n\
+             h = 39 + length(pair) + ((a, b) => (a > b))(2, 1)",
+        );
+        for name in ["c", "d", "e", "f", "g", "h"] {
+            assert!(matches!(it.get(name), Some(Value::Num(n)) if (*n - 42.0).abs() < 1e-9), "{name} gave {:?}", it.get(name));
         }
     }
 
@@ -99493,6 +100818,15 @@ s = jsonify(Z)");
             "the generic line should not appear once a real doc entry exists: {}",
             it.out
         );
+    }
+
+    #[test]
+    fn help_of_a_function_value_names_the_function() {
+        let mut by_value = Interp::new();
+        by_value.run("help(sin)").unwrap();
+        let mut by_name = Interp::new();
+        by_name.run("help(\"sin\")").unwrap();
+        assert_eq!(by_value.out, by_name.out);
     }
 
     /// `acf`'s chapter cell opens with `x`'s own type before it ever says

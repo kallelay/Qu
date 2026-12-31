@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>rmse — Qu function reference</title>
-<meta name="description" content="rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N vector of true values actual and a length- N…">
+<meta name="description" content="mae(actual, predicted) / mse(actual, predicted) / rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/rmse.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="rmse — Qu function reference">
-<meta property="og:description" content="rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N vector of true values actual and a length- N…">
+<meta property="og:description" content="mae(actual, predicted) / mse(actual, predicted) / rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/rmse.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="rmse — Qu function reference">
-<meta name="twitter:description" content="rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N vector of true values actual and a length- N…">
+<meta name="twitter:description" content="mae(actual, predicted) / mse(actual, predicted) / rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"rmse","item":"https://qu.kallelay.com/fn/rmse.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"rmse","description":"rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N vector of true values actual and a length- N…","url":"https://qu.kallelay.com/fn/rmse.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"rmse","description":"mae(actual, predicted) / mse(actual, predicted) / rmse(actual, predicted) in the Qu programming language. The regression-error trio, each taking a length- N…","url":"https://qu.kallelay.com/fn/rmse.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,7 +68,7 @@
 <h1>rmse</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>rmse(actual, predicted)</code></pre>
+<pre class="fnsig">result = <code>mae(actual, predicted)</code> / <code>mse(actual, predicted)</code> / <code>rmse(actual, predicted)</code></pre>
 <p class="fnnote">Input: actual, predicted &middot; Output: result</p>
 <h2>What it is</h2>
 <p>The regression-error trio, each taking a length-<code>N</code> vector of true values <code>actual</code> and a length-<code>N</code> vector of predictions <code>predicted</code>, and returning a single number: <code>mae</code> the mean absolute error, <code>mse</code> the mean squared error, <code>rmse</code> its square root. <code>.score(X, y)</code> on a model already gives R-squared; these three give the plain error numbers instead, in the target's own units for <code>mae</code> and <code>rmse</code> (<code>mse</code> is in squared units).</p>
@@ -76,7 +76,7 @@
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = rmse(actual, predicted)</code></td><td><div class="ioitem"><code>actual</code> <span class="iotype">vector or number</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = mae(actual, predicted) / mse(actual, predicted) / rmse(actual, predicted)</code></td><td><div class="ioitem"><code>actual</code> <span class="iotype">vector or number</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>predicted</code> <span class="iotype">vector or number</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">scalar or Num</span></div>
 </td><td>Returns a scalar <code>Num</code>.</td></tr>
@@ -108,7 +108,7 @@ r = <span class="f">cs_recover</span>(A, y, <span class="a">method</span> = <spa
 support found:  [11, 27, 48, 76, 103, 140, 168, 191]
 recovery error: 0
 · plot: figure 1 (200 points)
-· scatter: figure 2 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· scatter: figure 1 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -421,9 +421,9 @@ est = <span class="f">zeros</span>(<span class="n">60</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>measurement error: 2.197
 filtered error:    1.193
-· scatter: figure 11 (60 points)
-· plot: figure 12 (60 points)
-· plot: figure 13 (60 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· scatter: figure 6 (60 points)
+· plot: figure 6 (60 points)
+· plot: figure 6 (60 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="496.67" x2="866.00" y2="496.67" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -561,7 +561,7 @@ filtered error:    1.193
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import Editor, { OnMount, BeforeMount, EditorProps, loader } from '@monaco-editor/react';
 import * as monacoEditor from 'monaco-editor';
 import editorWorker from 'monaco-editor/editor/editor.worker?worker';
@@ -8,8 +8,11 @@ import { glassStyle } from '../utils/glassStyle';
 import { parseCells, getPrefixSource, QuCell } from '../utils/cells';
 import { findUnclosedBracket } from '../utils/brackets';
 import { planSnippetInsert } from '../utils/snippetInsert';
+import { takeRequest } from '../utils/oneShot';
 import { columnSelectionRanges } from '../utils/columnSelect';
 import { nestOutline, scanOutline, QuSymbolNode } from '../utils/outline';
+import { foldableBlocks, registerEditorHelp, roomForSuggestion, type AskEditorHelp } from '../utils/editorHelp';
+import { oneLineEnd, sameText } from '../utils/lineEnds';
 
 // ---- Monaco is BUNDLED, not fetched ----
 // `@monaco-editor/react`'s default loader pulls Monaco from
@@ -83,6 +86,10 @@ export interface QuDiagnostic {
   message: string;
   line: number;
   column: number;
+  /** One past the last character; one character when it is missing. */
+  endColumn?: number;
+  /** A warning is not shown on the word that is being typed. */
+  severity?: 'error' | 'warning';
 }
 
 export interface CodeEditorProps extends Omit<EditorProps, 'language' | 'theme' | 'onChange'> {
@@ -118,15 +125,19 @@ export interface CodeEditorProps extends Omit<EditorProps, 'language' | 'theme' 
   /**
    * Enables LLM-backed inline (ghost-text) autocomplete via Monaco's own
    * `registerInlineCompletionsProvider` -- native ghost text, Tab accepts
-   * it, no hand-rolled rendering. Called with the plain-text code from the
-   * start of the buffer up to the cursor; whatever string it resolves to is
-   * shown as the suggestion. Omit this prop to leave inline completions
-   * off entirely. This component has no idea what's on the other end (a
-   * Tauri `invoke('llm_complete', ...)` call in QuStudio's own `App.tsx`,
-   * as of this writing) -- keeping that out of a shared component that
+   * it, no hand-rolled rendering. Called with the text before and after the
+   * cursor; whatever string it resolves to is shown as the suggestion. `stop`
+   * fires when the suggestion is not wanted any more (the user typed on). Omit this prop to leave inline completions
+   * off entirely. This component has no idea what's on the other end (the
+   * AI layer of Qu Studio, `ai.ts`) -- keeping that out of a shared component that
    * also has to work outside Tauri (e.g. Storybook).
    */
-  onInlineComplete?: (prefixCode: string) => Promise<string>;
+  onInlineComplete?: (before: string, after: string, stop: AbortSignal, automatic: boolean) => Promise<string>;
+  /**
+   * Completion, hover text and argument hints: asks Qu's language server.
+   * Omit it to have none of them.
+   */
+  onEditorHelp?: AskEditorHelp;
   /**
    * When `false`, inline completions only fire on an explicit trigger
    * (Ctrl+Alt+Space here, or Monaco's own "Trigger Inline Suggestion"
@@ -147,9 +158,12 @@ export interface CodeEditorProps extends Omit<EditorProps, 'language' | 'theme' 
    * the whole-buffer replace a "Catalog"/template picker does via `value`.
    * Bump `token` on every request (even for the same `text` twice in a
    * row) so the effect below fires each time; the previous `token`'s
-   * insert is not re-applied on unrelated re-renders.
+   * insert is not re-applied on unrelated re-renders, nor by an editor that
+   * is made again later (the object itself is remembered: make a new one for
+   * every request). `document`: the `modelKey` it is for; while another
+   * document is shown, the request is dropped.
    */
-  insertRequest?: { text: string; token: number } | null;
+  insertRequest?: { text: string; token: number; document?: string } | null;
   /**
    * A one-shot request to replace an explicit range with `text` -- the
    * "Apply" step of the AI transform/fix review flow (see `AiDiffModal` in
@@ -157,13 +171,14 @@ export interface CodeEditorProps extends Omit<EditorProps, 'language' | 'theme' 
    * position), `range` is captured by the caller at the moment it asked the
    * AI for a suggestion (from `onSelectionChange`'s own `range`), since the
    * user's live selection may have moved/collapsed by the time they click
-   * "Apply" on a review panel. Same one-shot `token`-bump contract as
-   * `insertRequest`.
+   * "Apply" on a review panel. Same one-shot contract as `insertRequest`,
+   * with `document` too.
    */
   replaceRangeRequest?: {
     text: string;
     range: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number };
     token: number;
+    document?: string;
   } | null;
   /**
    * One-shot "jump to this line" (the Studio sidebar's outline list). Same
@@ -212,6 +227,22 @@ export interface CodeEditorProps extends Omit<EditorProps, 'language' | 'theme' 
   readOnly?: boolean;
   className?: string;
   theme?: 'light' | 'dark' | 'system';
+  /**
+   * Which document `value` is, for a host that switches one editor between
+   * several (tabs). Each key gets its own Monaco model, so its own undo
+   * history, cursor, scroll position and markers; without it every document
+   * shares one model and Ctrl+Z in one brings back the text of another. Keys
+   * come from `newModelKey`; the host releases them with `disposeTabModels`.
+   */
+  modelKey?: string;
+}
+
+/** Releases the models of closed tabs. `keep` lists the keys still open. */
+export function disposeTabModels(keep: string[]): void {
+  const open = new Set(keep.map((k) => monacoEditor.Uri.parse(k).toString()));
+  for (const model of monacoEditor.editor.getModels()) {
+    if (model.uri.scheme === 'qu-tab' && !open.has(model.uri.toString())) model.dispose();
+  }
 }
 
 // How long an inline-completion request waits, after the provider is asked
@@ -223,9 +254,7 @@ export interface CodeEditorProps extends Omit<EditorProps, 'language' | 'theme' 
 // instead of firing it anyway. This is on top of, not instead of, Monaco's
 // own per-keystroke re-invocation of the provider -- without this delay,
 // EVERY keystroke would kick off a real LLM call, only most of them getting
-// cancelled a few ms later; not just wasted CPU, but a burst of requests
-// competing for the same single-threaded `Mutex<ModelWeights>` on the Rust
-// side (see `llm_bridge.rs`), each queued behind the last.
+// cancelled a few ms later.
 const INLINE_COMPLETE_DEBOUNCE_MS = 500;
 
 // How long inline diagnostics wait after the last keystroke before actually
@@ -426,6 +455,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   onRunSelection,
   onHelpRequest,
   onInlineComplete,
+  onEditorHelp,
   autoTriggerInlineComplete = true,
   insertRequest,
   replaceRangeRequest,
@@ -439,8 +469,20 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   readOnly = false,
   className,
   theme = 'system',
+  modelKey,
   ...props
 }) => {
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  // A model has one kind of line end; a file may mix them. Given the file's
+  // own text, the wrapper would see a difference on every tab switch and
+  // replace the whole document: the caret jumps to the end and undo fills
+  // with steps that change nothing.
+  const shownValue = useMemo(() => {
+    if (modelKey === undefined) return value;
+    const held = monacoEditor.editor.getModel(monacoEditor.Uri.parse(modelKey))?.getValue();
+    return held !== undefined && sameText(held, value) ? held : oneLineEnd(value);
+  }, [value, modelKey]);
   const [editorInstance, setEditorInstance] = useState<any>(null);
   const [monacoInstance, setMonacoInstance] = useState<any>(null);
   const editorRef = useRef<any>(null);
@@ -452,10 +494,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   const onRunRef = useRef(onRun);
   const onRunSelectionRef = useRef(onRunSelection);
   const onHelpRequestRef = useRef(onHelpRequest);
-  const cellDecorationIdsRef = useRef<string[]>([]);
+  // Per model: an id only means something on the model that issued it.
+  const cellDecorationIdsRef = useRef(new WeakMap<object, string[]>());
   const codeLensDisposableRef = useRef<{ dispose: () => void } | null>(null);
   const foldingDisposableRef = useRef<{ dispose: () => void } | null>(null);
   const symbolDisposableRef = useRef<{ dispose: () => void } | null>(null);
+  const helpDisposablesRef = useRef<Array<{ dispose: () => void }>>([]);
+  const onEditorHelpRef = useRef(onEditorHelp);
+  onEditorHelpRef.current = onEditorHelp;
   const inlineCompletionDisposableRef = useRef<{ dispose: () => void } | null>(null);
   const slashCommandDisposableRef = useRef<{ dispose: () => void } | null>(null);
   const onInlineCompleteRef = useRef(onInlineComplete);
@@ -711,8 +757,57 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     });
   };
 
+  /** Brings a model that was last shown with other text up to `value`, as an
+   *  undoable edit. */
+  const syncModel = (editor: any) => {
+    const model = editor.getModel();
+    if (!model || sameText(model.getValue(), valueRef.current)) return;
+    model.pushStackElement();
+    // Not the user typing: reporting it would mark a just-reloaded tab unsaved.
+    syncingRef.current = true;
+    editor.executeEdits('sync', [{ range: model.getFullModelRange(), text: valueRef.current }]);
+    syncingRef.current = false;
+    model.pushStackElement();
+  };
+  const syncingRef = useRef(false);
+
+  // Text replaced from outside (reload from disk, restoring a version) is its
+  // own undo step, not glued to the typing before it. A layout effect, so it
+  // runs before the wrapper's own effect applies the new text.
+  useLayoutEffect(() => {
+    const model = editorInstance?.getModel();
+    if (model && !sameText(model.getValue(), value)) model.pushStackElement();
+  }, [value, editorInstance]);
+
+  // After a tab switch: the wrapper only applies `value` when it differs from
+  // the previous prop, so a hidden model that fell behind stays behind if the
+  // two documents happen to hold the same text. Also refresh what the host
+  // knows about the caret and selection, which switching does not report.
+  useEffect(() => {
+    if (!editorInstance) return;
+    syncModel(editorInstance);
+    const position = editorInstance.getPosition();
+    if (position) onCursorPositionChangeRef.current?.(position.lineNumber, position.column);
+    const selection = editorInstance.getSelection();
+    const text = selection && !selection.isEmpty() ? editorInstance.getModel()?.getValueInRange(selection) : '';
+    onSelectionChangeRef.current?.(text
+      ? {
+        text,
+        range: {
+          startLineNumber: selection.startLineNumber,
+          startColumn: selection.startColumn,
+          endLineNumber: selection.endLineNumber,
+          endColumn: selection.endColumn,
+        },
+      }
+      : null);
+  }, [modelKey, editorInstance]);
+
   const handleEditorMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
+    // A model kept from before this editor was mounted may be out of date
+    // (the tab was reloaded while a viewer or another mode was in front).
+    syncModel(editor);
     setEditorInstance(editor);
     setMonacoInstance(monaco);
 
@@ -880,10 +975,13 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       // case (`startLine === endLine`, an empty or single-line cell) is
       // filtered out: Monaco has nothing meaningful to collapse there, and
       // a zero-height fold region is not useful.
+      // Having a provider switches off Monaco's own folding by indentation,
+      // so functions, loops and other blocks are given here too.
       foldingDisposableRef.current = monaco.languages.registerFoldingRangeProvider(languageId, {
         provideFoldingRanges: (foldModel: any) => {
           const modelCells = parseCells(foldModel.getValue());
-          return modelCells
+          const blocks = foldableBlocks(foldModel.getLinesContent());
+          const cellRanges = modelCells
             .filter(
               (c) =>
                 /^#%%/.test(foldModel.getLineContent(c.startLine) ?? '') &&
@@ -894,6 +992,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
               end: c.endLine,
               kind: monaco.languages.FoldingRangeKind.Region,
             }));
+          return [...cellRanges, ...blocks];
         },
       });
     }
@@ -939,6 +1038,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       // this provider.
     }
 
+    if (language === 'qu') {
+      helpDisposablesRef.current = registerEditorHelp(monaco, editor, () => onEditorHelpRef.current);
+    }
+
     // ---- LLM-backed inline (ghost-text) autocomplete ----
     // Registered unconditionally (cheap) so toggling `onInlineComplete` on
     // a later render doesn't need a re-mount -- the provider itself checks
@@ -955,6 +1058,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           const isAutomatic =
             context.triggerKind === monaco.languages.InlineCompletionTriggerKind.Automatic;
           if (isAutomatic && !autoTriggerInlineCompleteRef.current) {
+            return { items: [] };
+          }
+          // In the middle of a word or of a line a suggestion would only be in the way.
+          if (isAutomatic && !roomForSuggestion(model.getLineContent(position.lineNumber), position.column)) {
             return { items: [] };
           }
 
@@ -974,10 +1081,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             endColumn: position.column,
           });
           if (!prefixCode.trim()) return { items: [] };
+          const end = model.getFullModelRange().getEndPosition();
+          const suffixCode = model.getValueInRange({
+            startLineNumber: position.lineNumber,
+            startColumn: position.column,
+            endLineNumber: end.lineNumber,
+            endColumn: end.column,
+          });
+          const stop = new AbortController();
+          token.onCancellationRequested(() => stop.abort());
 
           let completion: string;
           try {
-            completion = await handler(prefixCode);
+            completion = await handler(prefixCode, suffixCode, stop.signal, isAutomatic);
           } catch {
             // A failed completion (model not loaded, `llm` feature off,
             // generation error) is silent ghost-text-wise -- surfacing it
@@ -985,7 +1101,13 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             // far noisier than just showing no suggestion this time.
             return { items: [] };
           }
-          if (token.isCancellationRequested || !completion || !completion.trim()) {
+          if (!completion || !completion.trim()) return { items: [] };
+          if (token.isCancellationRequested) {
+            // Asked for with the keys, and a question to the user came between:
+            // the text is here now, so it is shown if the caret is still there.
+            if (!isAutomatic && !model.isDisposed() && editor.getModel() === model && editor.hasTextFocus() && editor.getPosition()?.equals(position)) {
+              editor.getAction('editor.action.inlineSuggest.trigger')?.run();
+            }
             return { items: [] };
           }
 
@@ -1149,6 +1271,12 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       if (!onInlineCompleteRef.current) return;
       editor.getAction('editor.action.inlineSuggest.trigger')?.run();
     });
+    // Tab takes a whole suggestion, Ctrl+Right (Monaco's own) a word of it.
+    editor.addCommand(
+      monaco.KeyMod.CtrlCmd | monaco.KeyCode.DownArrow,
+      () => editor.trigger('keyboard', 'editor.action.inlineSuggest.acceptNextLine', null),
+      'inlineSuggestionVisible && !suggestWidgetVisible'
+    );
 
     // ---- Selection tracking, for the AI "transform selected code" feature ----
     // Reports the exact selected text + range on every real selection
@@ -1197,6 +1325,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       codeLensDisposableRef.current?.dispose();
       foldingDisposableRef.current?.dispose();
       symbolDisposableRef.current?.dispose();
+      helpDisposablesRef.current.forEach((d) => d.dispose());
       inlineCompletionDisposableRef.current?.dispose();
       slashCommandDisposableRef.current?.dispose();
       selectionDisposableRef.current?.dispose();
@@ -1216,6 +1345,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     if (!insertRequest || !editorInstance) return;
     if (lastInsertTokenRef.current === insertRequest.token) return;
     lastInsertTokenRef.current = insertRequest.token;
+    if (!takeRequest(insertRequest, modelKey)) return;
 
     const editor = editorInstance;
     editor.focus();
@@ -1232,7 +1362,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     // caret position while focus is in the sidebar, so clicking a snippet
     // from the picker hit this without the caret being anywhere the user
     // was looking. See `planSnippetInsert` for the rule and the trade.
-    const plan = planSnippetInsert(model.getLineContent(position.lineNumber), insertRequest.text);
+    const plan = planSnippetInsert(model.getLineContent(position.lineNumber), insertRequest.text, position.column);
     // Going to the line's end (rather than inserting a newline AT the
     // caret) is what stops a caret parked mid-expression from splitting
     // it: `plot(t, |y)` would otherwise become two broken lines.
@@ -1243,7 +1373,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       endLineNumber: position.lineNumber,
       endColumn: column,
     };
+    // A step of its own for Ctrl+Z: what was typed just before stays.
+    editor.pushUndoStop();
     editor.executeEdits('insert-snippet', [{ range, text: plan.text, forceMoveMarkers: true }]);
+    editor.pushUndoStop();
     editor.focus();
   }, [insertRequest, editorInstance]);
 
@@ -1258,12 +1391,15 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     if (!replaceRangeRequest || !editorInstance) return;
     if (lastReplaceTokenRef.current === replaceRangeRequest.token) return;
     lastReplaceTokenRef.current = replaceRangeRequest.token;
+    if (!takeRequest(replaceRangeRequest, modelKey)) return;
 
     const editor = editorInstance;
     editor.focus();
+    editor.pushUndoStop();
     editor.executeEdits('ai-replace-range', [
       { range: replaceRangeRequest.range, text: replaceRangeRequest.text, forceMoveMarkers: true },
     ]);
+    editor.pushUndoStop();
     editor.focus();
   }, [replaceRangeRequest, editorInstance]);
 
@@ -1273,6 +1409,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     if (!revealLineRequest || !editorInstance) return;
     if (lastRevealTokenRef.current === revealLineRequest.token) return;
     lastRevealTokenRef.current = revealLineRequest.token;
+    if (!takeRequest(revealLineRequest, modelKey)) return;
     const model = editorInstance.getModel();
     if (!model) return;
     const line = Math.min(Math.max(1, revealLineRequest.line), model.getLineCount());
@@ -1297,11 +1434,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           className: 'qu-cell-separator-line',
         },
       }));
-    cellDecorationIdsRef.current = editorInstance.deltaDecorations(
-      cellDecorationIdsRef.current,
-      decorations
-    );
-  }, [cells, editorInstance, monacoInstance]);
+    const ids = cellDecorationIdsRef.current;
+    ids.set(model, model.deltaDecorations(ids.get(model) ?? [], decorations));
+  }, [cells, editorInstance, monacoInstance, modelKey]);
 
   // ---- Inline diagnostics (parse errors as you type) ----
   // Debounced on `value` (see `DIAGNOSTICS_DEBOUNCE_MS`'s own comment for
@@ -1317,6 +1452,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     if (!onCheckSyntax || !editorInstance || !monacoInstance) return;
 
     const requestId = ++diagnosticsRequestIdRef.current;
+    let held: { dispose(): void } | undefined;
     const timer = setTimeout(() => {
       onCheckSyntax(value)
         .then((diagnostics) => {
@@ -1328,6 +1464,16 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           // later line); mark the bracket itself, which is where the fix is.
           const open = findUnclosedBracket(value);
           const markers = diagnostics.map((d) => {
+            if (d.severity === 'warning') {
+              return {
+                severity: monacoInstance.MarkerSeverity.Warning,
+                message: d.message,
+                startLineNumber: d.line,
+                startColumn: d.column,
+                endLineNumber: d.line,
+                endColumn: d.endColumn ?? d.column + 1,
+              };
+            }
             const wantsCloser = open !== null && /expected `[)\]}]`/.test(d.message);
             const line = wantsCloser ? open.line : d.line;
             const column = wantsCloser ? open.column : d.column;
@@ -1340,7 +1486,27 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
               endColumn: column + 1,
             };
           });
-          monacoInstance.editor.setModelMarkers(model, DIAGNOSTICS_MARKER_OWNER, markers);
+          // Half a word is not a mistake yet: a warning on the word at the
+          // cursor waits until the cursor has left it.
+          const show = () => {
+            const at = editorInstance.getPosition();
+            const typing = (m: any) =>
+              m.severity === monacoInstance.MarkerSeverity.Warning &&
+              at?.lineNumber === m.startLineNumber && at.column >= m.startColumn && at.column <= m.endColumn;
+            const shown = markers.filter((m) => !typing(m));
+            monacoInstance.editor.setModelMarkers(model, DIAGNOSTICS_MARKER_OWNER, shown);
+            return shown.length === markers.length;
+          };
+          held?.dispose();
+          held = undefined;
+          if (!show()) {
+            held = editorInstance.onDidChangeCursorPosition(() => {
+              if (show()) {
+                held?.dispose();
+                held = undefined;
+              }
+            });
+          }
         })
         .catch(() => {
           // A failed check (backend not wired, transient IPC error) should
@@ -1350,8 +1516,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         });
     }, DIAGNOSTICS_DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
-  }, [value, onCheckSyntax, editorInstance, monacoInstance]);
+    return () => {
+      clearTimeout(timer);
+      held?.dispose();
+    };
+  }, [value, onCheckSyntax, editorInstance, monacoInstance, modelKey]);
 
   // Clear this component's own markers on unmount / when `onCheckSyntax` is
   // removed, so a remount or a host toggling the feature off doesn't leave
@@ -1384,7 +1553,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         endColumn: Math.max(model.getLineMaxColumn(m.line), 2),
       }));
     monacoInstance.editor.setModelMarkers(model, RUNTIME_MARKER_OWNER, markers);
-  }, [runtimeMarkers, value, editorInstance, monacoInstance]);
+  }, [runtimeMarkers, value, editorInstance, monacoInstance, modelKey]);
 
   const resolvedTheme = theme === 'system' 
     ? window.matchMedia('(prefers-color-scheme: dark)').matches ? 'qu-dark' : 'qu-light'
@@ -1404,8 +1573,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         <Editor
           height="100%"
           language={language === 'qu' ? 'qu' : language}
-          value={value}
-          onChange={(val) => onChange?.(val || '')}
+          value={shownValue}
+          // Its own model per document, kept while another one is shown.
+          path={modelKey}
+          keepCurrentModel={modelKey !== undefined}
+          onChange={(val) => { if (!syncingRef.current) onChange?.(val || ''); }}
           beforeMount={handleBeforeMount}
           onMount={handleEditorMount}
           theme={resolvedTheme}
@@ -1441,6 +1613,13 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             // uses). `enabled: true` is Monaco's own default already, spelt
             // out here so it's not accidentally relying on that default.
             inlineSuggest: { enabled: true, mode: 'subwordSmart' },
+            // The list of names opens at once. Monaco's own setting makes it
+            // wait for a suggestion, up to 0.75 s, and then ends that request.
+            quickSuggestions: { other: 'on', comments: 'off', strings: 'off' },
+            // Enter ends the line when the word is already complete.
+            acceptSuggestionOnEnter: 'smart',
+            suggest: { showStatusBar: false, preview: false },
+            parameterHints: { enabled: true },
             ...props.options,
           }}
         />

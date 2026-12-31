@@ -20,6 +20,12 @@ pub enum LinalgError {
     /// A decomposition that requires a square input (`cholesky`) got a
     /// non-square one.
     NotSquare { rows: usize, cols: usize },
+    /// `nnls` used up its own limit of steps.
+    NoConvergence,
+    /// The solution does not fit into a number.
+    Overflow,
+    /// A fit whose residual is `nan` or infinite at the starting values.
+    BadStart(f64),
 }
 
 impl Display for LinalgError {
@@ -32,6 +38,9 @@ impl Display for LinalgError {
                 "SVD tolerance must be finite and non-negative, got {value}"
             ),
             Self::Decomposition(part) => write!(f, "{part} decomposition failed"),
+            Self::NoConvergence => write!(f, "nnls: no solution after 10 steps for each column; max_iter= allows more"),
+            Self::Overflow => write!(f, "nnls: the solution is too large for a number; scale A or b"),
+            Self::BadStart(found) => Display::fmt(&crate::NumericError::BadStart(*found), f),
             Self::Shape(error) => Display::fmt(error, f),
             Self::NotSquare { rows, cols } => {
                 write!(f, "expected a square matrix, got {rows}x{cols}")
@@ -75,7 +84,7 @@ pub fn pseudo_inverse(
         return Err(LinalgError::InvalidTolerance(relative));
     }
 
-    let (u, singular_values, v_t) = thin_svd(input)?;
+    let (u, singular_values, v_t) = thin_svd(input);
     let largest = singular_values.first().copied().unwrap_or(0.0);
     let tolerance = relative * largest;
     let rank = singular_values
@@ -113,35 +122,51 @@ pub fn pseudo_inverse(
 }
 
 /// Smallest `min(rows, cols)` for which the blocked, parallel kernels
-/// (`dense_qr`, `dense_svd`, `dense_eigsym`; new in 0.4.10) replace
-/// nalgebra's unblocked ones. Below it the nalgebra routines run exactly as
-/// before. Measured crossover points; see `docs/perf-0.4.9.md`.
+/// (`dense_qr`, `dense_eigsym`; new in 0.4.10) replace nalgebra's unblocked
+/// ones. Below it the nalgebra routines run exactly as before. Measured
+/// crossover points; see `docs/perf-0.4.9.md`. The SVD has no such limit
+/// since 0.4.52: `dense_svd` serves every size, because nalgebra's loses half
+/// the digits of the singular vectors for some well-conditioned matrices.
 pub const BLOCKED_QR_MIN: usize = 144;
-pub const BLOCKED_SVD_MIN: usize = 128;
 pub const BLOCKED_EIGSYM_MIN: usize = 128;
 /// Non-symmetric `eig` (eigenvalues only) uses the Schur-vector-free
 /// iteration from this order up.
 pub const BLOCKED_EIGGEN_MIN: usize = 32;
 
 /// Thin SVD factors `(U, singular values descending, V^T)` of a finite,
-/// non-empty matrix: blocked for large inputs, nalgebra's otherwise.
-fn thin_svd(input: &Matrix) -> Result<(DMatrix<f64>, Vec<f64>, DMatrix<f64>), LinalgError> {
+/// non-empty matrix.
+fn thin_svd(input: &Matrix) -> (DMatrix<f64>, Vec<f64>, DMatrix<f64>) {
     let (m, n) = input.shape();
-    if m.min(n) >= BLOCKED_SVD_MIN {
-        let r = crate::dense_svd::svd(input.as_slice(), m, n);
-        let k = m.min(n);
-        return Ok((
-            DMatrix::from_column_slice(m, k, &r.u),
-            r.s,
-            DMatrix::from_column_slice(k, n, &r.vt),
-        ));
+    let k = m.min(n);
+    let r = crate::dense_svd::svd(input.as_slice(), m, n);
+    (DMatrix::from_vec(m, k, r.u), r.s, DMatrix::from_vec(k, n, r.vt))
+}
+
+/// The left singular vectors of `a` whose singular value is above `eps`: an
+/// orthonormal basis of its columns.
+fn column_basis(a: &DMatrix<f64>, eps: f64) -> DMatrix<f64> {
+    let (m, n) = a.shape();
+    let r = crate::dense_svd::svd(a.as_slice(), m, n);
+    let rank = r.s.iter().filter(|s| **s > eps).count();
+    DMatrix::from_vec(m, m.min(n), r.u).columns(0, rank).into_owned()
+}
+
+/// Least-squares solution of `a x = b`, leaving out singular values up to
+/// `eps`. `None` when an entry is not finite: the QR iteration behind the SVD
+/// would never end on a NaN.
+fn svd_solve(a: &DMatrix<f64>, b: &DMatrix<f64>, eps: f64) -> Option<DMatrix<f64>> {
+    if a.iter().chain(b.iter()).any(|v| !v.is_finite()) {
+        return None;
     }
-    let source = DMatrix::from_column_slice(m, n, input.as_slice());
-    let result = source.svd(true, true);
-    let u = result.u.ok_or(LinalgError::Decomposition("U"))?;
-    let v_t = result.v_t.ok_or(LinalgError::Decomposition("V transpose"))?;
-    let singular_values: Vec<f64> = result.singular_values.iter().copied().collect();
-    Ok((u, singular_values, v_t))
+    let (m, n) = a.shape();
+    let k = m.min(n);
+    let r = crate::dense_svd::svd(a.as_slice(), m, n);
+    let mut y = DMatrix::from_vec(m, k, r.u).tr_mul(b);
+    for (i, &s) in r.s.iter().enumerate() {
+        let f = if s > eps { 1.0 / s } else { 0.0 };
+        y.row_mut(i).scale_mut(f);
+    }
+    Some(DMatrix::from_vec(k, n, r.vt).tr_mul(&y))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -167,7 +192,7 @@ pub fn svd(input: &Matrix) -> Result<SvdResult, LinalgError> {
     if input.as_slice().iter().any(|value| !value.is_finite()) {
         return Err(LinalgError::NonFiniteInput);
     }
-    let (u, singular_values, v_t) = thin_svd(input)?;
+    let (u, singular_values, v_t) = thin_svd(input);
     let (ur, uc) = u.shape();
     let (vr, vc) = v_t.shape();
     Ok(SvdResult {
@@ -177,10 +202,8 @@ pub fn svd(input: &Matrix) -> Result<SvdResult, LinalgError> {
     })
 }
 
-/// Singular values only, descending, of a finite non-empty matrix: the same
-/// backends as [`svd`] (blocked SVD from [`BLOCKED_SVD_MIN`], nalgebra's
-/// below) but nalgebra is asked for no vectors. The blocked backend has no
-/// values-only entry point, so there the vectors are computed and dropped.
+/// Singular values only, descending, of a finite non-empty matrix. The SVD has
+/// no values-only entry point, so the vectors are computed and dropped.
 pub fn singular_values(input: &Matrix) -> Result<Vec<f64>, LinalgError> {
     if input.is_empty() {
         return Err(LinalgError::EmptyMatrix);
@@ -189,14 +212,7 @@ pub fn singular_values(input: &Matrix) -> Result<Vec<f64>, LinalgError> {
         return Err(LinalgError::NonFiniteInput);
     }
     let (m, n) = input.shape();
-    let mut s: Vec<f64> = if m.min(n) >= BLOCKED_SVD_MIN {
-        crate::dense_svd::svd(input.as_slice(), m, n).s
-    } else {
-        let source = DMatrix::from_column_slice(m, n, input.as_slice());
-        source.svd(false, false).singular_values.iter().copied().collect()
-    };
-    s.sort_by(|a, b| b.total_cmp(a));
-    Ok(s)
+    Ok(crate::dense_svd::svd(input.as_slice(), m, n).s)
 }
 
 /// Fast path for [`least_squares`]: a direct LU solve for a square `A`,
@@ -533,6 +549,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn nnls_does_not_depend_on_the_units_of_the_data() {
+        // x = [2, 0, 3] fits exactly, whatever the size of the numbers
+        let a = [1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0];
+        let b = [2.0, 3.0, 5.0];
+        for scale in [1e-280, 1e-20, 1.0, 1e20, 1e280] {
+            let am = Matrix::from_col_major(3, 3, a.iter().map(|v| v * scale).collect());
+            let bs: Vec<f64> = b.iter().map(|v| v * scale).collect();
+            let r = nnls(&am, &bs, None).unwrap();
+            for (got, want) in r.x.as_slice().iter().zip([2.0, 0.0, 3.0]) {
+                assert!((got - want).abs() < 1e-12, "{scale:e}: {:?}", r.x.as_slice());
+            }
+            assert!(r.residual <= 1e-12 * scale, "{scale:e}: {}", r.residual);
+        }
+    }
+
+    #[test]
+    fn nnls_of_columns_that_are_nearly_alike() {
+        // a Hilbert matrix: condition 1e10, and all of x positive
+        let n = 8;
+        let a = Matrix::from_col_major(n, n, (0..n * n).map(|k| 1.0 / ((k % n + k / n + 1) as f64)).collect());
+        let b: Vec<f64> = (0..n).map(|i| (0..n).map(|j| 1.0 / ((i + j + 1) as f64)).sum()).collect();
+        let r = nnls(&a, &b, None).unwrap();
+        assert!(r.residual < 1e-13, "residual {}", r.residual);
+    }
+
+    #[test]
     fn rank_deficient_matrix_reports_rank() {
         let matrix = Matrix::from_rows(&[vec![1.0, 2.0, 3.0], vec![2.0, 4.0, 6.0]]).unwrap();
         let inverse = pseudo_inverse(&matrix, None).unwrap();
@@ -564,6 +606,15 @@ mod tests {
         for (a, b) in matrix.as_slice().iter().zip(reconstructed.as_slice()) {
             assert!((a - b).abs() < 1e-9, "{a} vs {b}");
         }
+    }
+
+    /// A NaN used to keep the SVD's iteration running for ever.
+    #[test]
+    fn a_fit_with_a_non_finite_start_ends() {
+        assert!(svd_solve(&DMatrix::from_element(3, 2, f64::NAN), &DMatrix::from_element(3, 1, 1.0), 1e-12).is_none());
+        let a = DMatrix::from_row_slice(3, 2, &[1.0, 0.0, 0.0, 2.0, 0.0, 0.0]);
+        let x = svd_solve(&a, &DMatrix::from_row_slice(3, 1, &[3.0, 4.0, 9.0]), 1e-12).unwrap();
+        assert!((x[(0, 0)] - 3.0).abs() < 1e-15 && (x[(1, 0)] - 2.0).abs() < 1e-15);
     }
 
     #[test]
@@ -875,74 +926,108 @@ pub fn nnls(
         return Err(LinalgError::NonFiniteInput);
     }
 
-    let a = DMatrix::from_iterator(m, n, coefficients.as_slice().iter().copied());
-    let b = DMatrix::from_column_slice(m, 1, observations);
+    // Solved for data of size 1 and scaled back. Without this a matrix of
+    // 1e-250 or 1e250 gave `x = 0`: the tolerance did not follow the data
+    // down, and the norm overflowed on the way up.
+    let largest = |v: &[f64]| v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    let (sa, sb) = (largest(coefficients.as_slice()), largest(observations));
+    let one_if_zero = |s: f64| if s == 0.0 { 1.0 } else { s };
+    let (sa, sb) = (one_if_zero(sa), one_if_zero(sb));
+    let a = DMatrix::from_iterator(m, n, coefficients.as_slice().iter().map(|v| v / sa));
+    let b = DMatrix::from_iterator(m, 1, observations.iter().map(|v| v / sb));
     let mut x = DMatrix::<f64>::zeros(n, 1);
     let mut active = vec![false; n]; // true = in P, free to be positive
+    // turned down since `x` last moved: it came out negative at once
+    let mut turned_down = vec![false; n];
 
-    // Scaled off the data, so the test means the same thing whatever the
-    // units are -- an absolute epsilon would stop early on milliohms and
-    // never stop on ohms.
-    let scale = a.norm().max(b.norm()).max(1.0);
-    let tol = 10.0 * f64::EPSILON * scale * (m.max(n) as f64);
-    let max_outer = max_iterations.unwrap_or(3 * n);
+    let round = f64::EPSILON * (m.max(n) as f64);
+    // an orthonormal basis of the columns in use
+    let mut basis = DMatrix::<f64>::zeros(m, 0);
+    let off_basis = |basis: &DMatrix<f64>, v: DMatrix<f64>| {
+        // twice: once leaves a part that rounding has made
+        let v = &v - basis * basis.tr_mul(&v);
+        &v - basis * basis.tr_mul(&v)
+    };
+    let max_outer = max_iterations.unwrap_or(10 * n + 10);
+    let mut finished = false;
 
     for _ in 0..max_outer {
-        let w = a.transpose() * (&b - &a * &x); // negative gradient
+        // The gradient, from what of `b` and of a column lies outside the
+        // columns in use. `A'(b - A x)` loses it in rounding when columns
+        // are nearly alike, and the search stopped far from the solution.
+        let left = off_basis(&basis, b.clone());
         // The most promising index not already free. Stop when no
         // excluded variable would improve the fit by moving off zero --
         // that is the KKT condition for this problem.
         let mut best = None;
-        let mut best_w = tol;
-        for j in 0..n {
-            if !active[j] && w[(j, 0)] > best_w {
-                best_w = w[(j, 0)];
+        let mut best_w = 0.0;
+        let exact = left.norm() <= round * b.norm();
+        for j in (0..n).filter(|&j| !exact && !active[j] && !turned_down[j]) {
+            let column = a.column(j).clone_owned();
+            let outside = off_basis(&basis, DMatrix::from_column_slice(m, 1, column.as_slice()));
+            let w = outside.dot(&left);
+            if w > best_w && w > round * outside.norm() * b.norm() {
+                best_w = w;
                 best = Some(j);
             }
         }
-        let Some(j_in) = best else { break };
+        let Some(j_in) = best else {
+            finished = true;
+            break;
+        };
         active[j_in] = true;
 
         // Inner loop: solve on P, and if that leaves any active variable
         // negative, move as far as feasible and release what hit zero.
-        for _ in 0..(3 * n) {
+        let mut first = true;
+        loop {
             let idx: Vec<usize> = (0..n).filter(|&j| active[j]).collect();
             if idx.is_empty() {
+                basis = DMatrix::zeros(m, 0);
                 break;
             }
             let ap = DMatrix::from_fn(m, idx.len(), |r, c| a[(r, idx[c])]);
             // Least squares on the free set. SVD rather than normal
             // equations: the sub-problem is routinely rank-deficient
             // right after an index is admitted.
-            let Some(zp) = ap.clone().svd(true, true).solve(&b, 1e-12).ok() else {
-                active[j_in] = false;
-                break;
+            let cut = f64::EPSILON * (m.max(idx.len()) as f64) * ap.norm();
+            let Some(zp) = svd_solve(&ap, &b, cut) else {
+                return Err(LinalgError::NonFiniteInput);
             };
-            if idx.iter().enumerate().all(|(c, _)| zp[(c, 0)] > tol) {
+            if first && idx.iter().enumerate().any(|(c, &j)| j == j_in && zp[(c, 0)] <= 0.0) {
+                active[j_in] = false;
+                turned_down[j_in] = true;
+                break;
+            }
+            first = false;
+            if idx.iter().enumerate().all(|(c, _)| zp[(c, 0)] > 0.0) {
                 for (c, &j) in idx.iter().enumerate() {
                     x[(j, 0)] = zp[(c, 0)];
                 }
+                turned_down.fill(false);
+                basis = column_basis(&ap, cut);
                 break;
             }
             // How far toward `z` we can go before an active variable
             // would cross zero.
             let mut alpha = f64::INFINITY;
+            let mut stops = idx[0];
             for (c, &j) in idx.iter().enumerate() {
-                if zp[(c, 0)] <= tol {
-                    let denom = x[(j, 0)] - zp[(c, 0)];
-                    if denom > 0.0 {
-                        alpha = alpha.min(x[(j, 0)] / denom);
+                if zp[(c, 0)] <= 0.0 {
+                    let step = x[(j, 0)] / (x[(j, 0)] - zp[(c, 0)]);
+                    let step = if step.is_finite() { step } else { 0.0 };
+                    if step < alpha {
+                        (alpha, stops) = (step, j);
                     }
                 }
-            }
-            if !alpha.is_finite() {
-                alpha = 0.0;
             }
             for (c, &j) in idx.iter().enumerate() {
                 x[(j, 0)] += alpha * (zp[(c, 0)] - x[(j, 0)]);
             }
+            // at least the one that set the step leaves, so this loop ends
+            x[(stops, 0)] = 0.0;
             for &j in &idx {
-                if x[(j, 0)] <= tol {
+                if x[(j, 0)] <= 0.0 {
                     x[(j, 0)] = 0.0;
                     active[j] = false;
                 }
@@ -950,9 +1035,16 @@ pub fn nnls(
         }
     }
 
-    let residual = (&b - &a * &x).norm();
+    if !finished && max_iterations.is_none() {
+        return Err(LinalgError::NoConvergence);
+    }
+    let residual = (&b - &a * &x).norm() * sb;
+    let x: Vec<f64> = x.iter().map(|v| v * (sb / sa)).collect();
+    if x.iter().any(|v| !v.is_finite()) {
+        return Err(LinalgError::Overflow);
+    }
     Ok(NnlsResult {
-        x: Matrix::from_col_major(n, 1, x.as_slice().to_vec()),
+        x: Matrix::from_col_major(n, 1, x),
         residual,
     })
 }
@@ -970,24 +1062,14 @@ pub struct NnlsResult {
 /// Named apart from the linear `least_squares` above, which solves
 /// `A x = b`: these are different problems with the same English name.
 ///
-/// Levenberg-Marquardt on a residual function the caller supplies, which
-/// is the contract `scipy.optimize.least_squares` has and `curve_fit`
-/// does not: a residual vector rather than a model evaluated against
-/// data, so anything expressible as "make these numbers small" fits --
-/// a circuit fit with a weighting, a Kramers-Kronig penalty, a
+/// Levenberg-Marquardt (see [`crate::trust_region`]) on a residual function
+/// the caller supplies: a residual vector rather than a model evaluated
+/// against data, so anything expressible as "make these numbers small" fits
+/// -- a circuit fit with a weighting, a Kramers-Kronig penalty, a
 /// regularization term appended to the residual.
 ///
-/// The Jacobian is finite-differenced with a step scaled to each
-/// parameter, because the parameters in an impedance fit differ by many
-/// orders of magnitude (an ohm and a farad in the same vector) and one
-/// absolute step cannot serve both.
-///
-/// Bounds are enforced by PROJECTION: each trial point is clamped into
-/// the box before it is evaluated. Not as sharp as a trust-region
-/// reflective method on a solution that sits exactly on a bound, but it
-/// never leaves the box, which is the property callers actually depend on
-/// -- a negative capacitance evaluated once can be enough to put NaN
-/// through the whole residual.
+/// No trial point ever leaves the box: a negative capacitance evaluated once
+/// can be enough to put NaN through the whole residual.
 pub fn nonlinear_least_squares<F>(
     residual: F,
     start: &[f64],
@@ -999,112 +1081,25 @@ pub fn nonlinear_least_squares<F>(
 where
     F: Fn(&[f64]) -> Vec<f64>,
 {
-    let n = start.len();
-    if n == 0 {
+    if start.is_empty() {
         return Err(LinalgError::EmptyMatrix);
     }
     if !tolerance.is_finite() || tolerance <= 0.0 {
         return Err(LinalgError::InvalidTolerance(tolerance));
     }
-    let clamp = |p: &mut Vec<f64>| {
-        for j in 0..n {
-            if let Some(lo) = lower {
-                if j < lo.len() && p[j] < lo[j] {
-                    p[j] = lo[j];
-                }
-            }
-            if let Some(hi) = upper {
-                if j < hi.len() && p[j] > hi[j] {
-                    p[j] = hi[j];
-                }
-            }
-        }
-    };
-
-    let mut p: Vec<f64> = start.to_vec();
-    clamp(&mut p);
-    let mut r = residual(&p);
-    let m = r.len();
-    if m == 0 {
-        return Err(LinalgError::EmptyMatrix);
-    }
-    let cost = |r: &[f64]| -> f64 { r.iter().map(|v| v * v).sum::<f64>() };
-    let mut c = cost(&r);
-    let mut lambda = 1e-3;
-    let mut iterations = 0usize;
-    let mut converged = false;
-
-    for _ in 0..max_iterations {
-        iterations += 1;
-        // Forward differences, step scaled to the parameter's own size.
-        let mut j = DMatrix::<f64>::zeros(m, n);
-        for k in 0..n {
-            let h = (1e-7 * p[k].abs()).max(1e-10);
-            let mut q = p.clone();
-            q[k] += h;
-            clamp(&mut q);
-            let step = q[k] - p[k];
-            if step == 0.0 {
-                continue; // pinned against a bound; column stays zero
-            }
-            let rq = residual(&q);
-            if rq.len() != m {
-                return Err(LinalgError::Decomposition("residual length changed"));
-            }
-            for i in 0..m {
-                j[(i, k)] = (rq[i] - r[i]) / step;
-            }
-        }
-
-        let jt = j.transpose();
-        let jtj = &jt * &j;
-        let jtr = &jt * DMatrix::from_column_slice(m, 1, &r);
-        let mut improved = false;
-        // Up to ten damping increases before giving up on this iteration:
-        // that is 10^10 on lambda, far past the point where the step is
-        // gradient descent with a tiny step and nothing more will come.
-        for _ in 0..10 {
-            let mut aug = jtj.clone();
-            for k in 0..n {
-                aug[(k, k)] += lambda * (1.0 + jtj[(k, k)]);
-            }
-            let Ok(delta) = aug.clone().svd(true, true).solve(&jtr, 1e-14) else {
-                lambda *= 10.0;
-                continue;
-            };
-            let mut trial = p.clone();
-            for k in 0..n {
-                trial[k] -= delta[(k, 0)];
-            }
-            clamp(&mut trial);
-            let rt = residual(&trial);
-            let ct = cost(&rt);
-            if ct.is_finite() && ct < c {
-                let rel = (c - ct) / c.max(f64::MIN_POSITIVE);
-                p = trial;
-                r = rt;
-                c = ct;
-                lambda = (lambda * 0.3).max(1e-12);
-                improved = true;
-                if rel < tolerance {
-                    converged = true;
-                }
-                break;
-            }
-            lambda *= 10.0;
-        }
-        if !improved || converged {
-            converged = true;
-            break;
-        }
-    }
-
+    let r = crate::trust_region::fit(&mut |p| residual(p), start, lower, upper, max_iterations, tolerance)
+        .map_err(|e| match e {
+            crate::NumericError::EmptyInput(_) => LinalgError::EmptyMatrix,
+            crate::NumericError::ShapeMismatch { .. } => LinalgError::Decomposition("residual length changed"),
+            crate::NumericError::BadStart(found) => LinalgError::BadStart(found),
+            _ => LinalgError::Decomposition("the Jacobian of the fit could not be decomposed"),
+        })?;
     Ok(LeastSquaresResult {
-        parameters: p,
-        residual: r,
-        cost: c,
-        iterations,
-        converged,
+        parameters: r.params,
+        residual: r.residual,
+        cost: r.cost,
+        iterations: r.iterations,
+        converged: r.converged,
     })
 }
 

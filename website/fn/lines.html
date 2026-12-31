@@ -91,6 +91,19 @@
   a -&gt; 1
   b -&gt; 4
   c -&gt; 9</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
+<div class="example"><pre class="hl"><code><span class="c"># upload.qu</span>
+<span class="k">function</span> <span class="f">handler</span>(req)
+    <span class="k">if</span> req.name == <span class="s">"upload"</span>
+        <span class="f">bytes_write</span>(<span class="s">"copy of {req.query.name}"</span>, req.body)
+        <span class="k">return</span> <span class="s">"{length(req.body)} bytes saved"</span>
+    <span class="k">elseif</span> req.name == <span class="s">"text"</span>
+        <span class="k">return</span> <span class="s">"{length(lines(req.body))} lines"</span>
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">open_app</span>(<span class="s">"upload"</span>, <span class="a">api</span>=handler)
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/windows-forms.html">windows-forms</a></p>
 <div class="example hasout"><pre class="hl"><code>text = <span class="s">"one\ntwo\nthree"</span>
 <span class="f">print</span>(<span class="f">lines</span>(text))                     <span class="c"># ("one", "two", "three")</span>
 <span class="f">print</span>(<span class="f">chars</span>(<span class="s">"abc"</span>))                    <span class="c"># ("a", "b", "c")</span>
@@ -167,7 +180,7 @@ r = <span class="f">parse</span>(<span class="f">read_bytes</span>(rx, <span cla
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

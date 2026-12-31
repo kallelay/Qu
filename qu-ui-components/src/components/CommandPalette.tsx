@@ -15,6 +15,8 @@ export interface Command {
 
 export interface CommandPaletteProps {
   commands?: Command[];
+  /** Entries made from the search text itself, listed first (a sum and its answer). */
+  answers?: (search: string) => Promise<Command[]>;
   isOpen: boolean;
   onClose: () => void;
   theme?: 'light' | 'dark' | 'system';
@@ -22,6 +24,7 @@ export interface CommandPaletteProps {
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   commands = [],
+  answers,
   isOpen,
   onClose,
   theme = 'system',
@@ -34,16 +37,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ? window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
     : theme;
 
-  const filteredCommands = commands.filter(cmd =>
-    cmd.label.toLowerCase().includes(search.toLowerCase()) ||
-    cmd.description?.toLowerCase().includes(search.toLowerCase()) ||
-    cmd.category?.toLowerCase().includes(search.toLowerCase())
-  );
-
+  const [answered, setAnswered] = useState<{ search: string; commands: Command[] }>({ search: '', commands: [] });
   useEffect(() => {
-    if (isOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
+    if (!isOpen || !answers || !search.trim()) return;
+    let wanted = true;
+    answers(search).then((found) => { if (wanted) setAnswered({ search, commands: found }); }, () => undefined);
+    return () => { wanted = false; };
+  }, [isOpen, answers, search]);
+
+  const filteredCommands = [
+    ...(answered.search === search ? answered.commands : []),
+    ...commands.filter(cmd =>
+      cmd.label.toLowerCase().includes(search.toLowerCase()) ||
+      cmd.description?.toLowerCase().includes(search.toLowerCase()) ||
+      cmd.category?.toLowerCase().includes(search.toLowerCase())
+    ),
+  ];
+
+  // Starts empty: with the last search still in it, the next one was typed
+  // behind it and found nothing.
+  useEffect(() => {
+    if (!isOpen) return;
+    setSearch('');
+    setSelectedIndex(0);
+    inputRef.current?.focus();
   }, [isOpen]);
 
   useEffect(() => {
@@ -94,7 +111,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
             transition={{ duration: 0.15 }}
-            className="fixed top-[18%] left-1/2 -translate-x-1/2 w-[600px] max-w-[92vw] max-h-[500px] rounded-xl overflow-hidden z-50 flex flex-col border"
+            className="fixed top-[18%] inset-x-0 mx-auto w-[600px] max-w-[92vw] max-h-[500px] rounded-xl overflow-hidden z-50 flex flex-col border"
             style={{
               background: 'var(--qu-bg)',
               borderColor: 'var(--qu-border)',
@@ -110,7 +127,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Type a command or search..."
+                placeholder={answers ? 'Type a command, or a sum like 0.93*43' : 'Type a command or search...'}
                 className="qu-palette-input flex-1 bg-transparent outline-none text-[15px]"
               />
               <button onClick={onClose} className="qu-file-action" aria-label="Close command palette">

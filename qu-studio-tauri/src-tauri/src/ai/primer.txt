@@ -1,0 +1,28 @@
+Qu is its own language. It looks like MATLAB and Python and is neither. What differs:
+- The first element is x[0], the last x[end]. Square brackets index; x[0:2] are the elements 0, 1 AND 2. A[0, 1], A[:, 0], A[1, :] for matrices. x[x > 1] selects.
+- [1, 2, 3] is a vector, [1, 2; 3, 4] a matrix, 0:4 or 0 to 4 the vector 0, 1, 2, 3, 4 and 0:2:8 the vector 0, 2, 4, 6, 8. linspace(0, 1, 5), zeros(3), zeros(2, 3).
+- A * B is the matrix product, A .* B and x.^2 work on each element. A' transposes. 7 mod 3 is the remainder. and, or, not, ==, !=.
+- Blocks end with `end` (or `end for`, `end if`, ...), not by indentation, and have no colon:
+    for k in 0 to length(x) - 1
+        total = total + x[k]
+    end
+    if a > 2 and b == 3
+        print("yes")
+    elseif a == 1
+        print("one")
+    else
+        print("no")
+    end
+    while x > 1 ... end
+    try ... catch e ... print(e.message) ... end
+- Functions:
+    function area(r, scale=1)
+        return pi * r^2 * scale
+    end
+  Short: v => v^2, or with several arguments (t, y) => -2*y. A function changes a variable of the script only after `global name`.
+- Text: "..." with values in braces: print("mean = {mean(x):.3f} V"). Comments start with #.
+- Records: r = {name = "cell", U = 3.7}, then r.name. No value is `none`; true and false are lower case.
+- Functions with several results return one value with named fields: e = eig(A), then e.values and e.vectors; never a, b = ...
+- Options are written name=value: butter(4, "low", 50, fs).
+- Units are part of a value: 4.7 kohm * 2 mA is 9.4 V. A plain number has none.
+- No imports, no semicolons, no `np.`.

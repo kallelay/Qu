@@ -1,0 +1,48 @@
+# smoothing.qu: how many points should a noisy measurement be smoothed over?
+#
+#   qu smoothing.qu
+#
+# A form: a slider, a list, a field and a plot in a window of their own. For a
+# surface written in HTML see signal_pad.qu.
+
+seed(3)
+t = linspace(0, 10, 400)
+u = sin(t) + 0.25 * randn(400)
+smooth = u
+
+f = Frame("Smoothing")
+row = f.add("panel", layout="row")
+points = row.add("slider", text="Points", min=1, max=61, step=2, value=15)
+method = row.add("select", text="Method", options=["mean", "median"], value="mean")
+heading = f.add("text", text="Title of the plot", value="Voltage of the sensor")
+curve = f.add("plot", x=t, y=u, xlabel="Time (s)", ylabel="$U$ (V)")
+state = f.add("label")
+save = f.add("button", text="Save the curve ...")
+
+# Called for every change of the slider, the list and the field.
+function draw()
+    global smooth
+    if method.value == "mean"
+        smooth = rolling_mean(u, points.value)
+    else
+        smooth = medfilt(u, points.value)
+    end if
+    curve.set(y=smooth, title=heading.value)
+    state.text = "{method.value} of {points.value} points, left after smoothing: {std(u - smooth):.3f} V"
+end function
+
+function store()
+    file = pick_file(save=true, types="csv", name="smooth")
+    if file == none
+        return
+    end if
+    write_csv(file, table(time=t, voltage=smooth))
+    state.text = "Saved as {file}"
+end function
+
+for w in (points, method, heading)
+    w.on("change", draw)
+end for
+save.on("click", store)
+draw()
+f.show()

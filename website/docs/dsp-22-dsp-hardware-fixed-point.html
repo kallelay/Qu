@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -174,7 +175,7 @@ xq = <span class="f">quantize</span>(x, <span class="n">3</span>)
 <span class="f">legend</span>()
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (200 points)
-· plot: figure 2 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· plot: figure 1 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="482.70" x2="866.00" y2="482.70" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -275,8 +276,8 @@ zoom = <span class="n">0</span> <span class="k">to</span> <span class="n">39</sp
 <span class="f">print</span>(<span class="s">"max abs error: {round(max(abs(tone - q15)), 6)}"</span>)
 <span class="f">print</span>(<span class="s">"theoretical step (2^-15): {round(2^-15, 6)}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (40 points)
-· plot: figure 4 (40 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 2 (40 points)
+· plot: figure 2 (40 points)
 max abs error: 1.5e-05
 theoretical step (2^-15): 3.1e-05</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -385,8 +386,8 @@ theory = <span class="f">zeros</span>(<span class="f">length</span>(bits))
 
 <span class="f">print</span>(<span class="s">"at n=15: measured {round(measured[length(measured)-1], 2)} dB, theory {round(theory[length(theory)-1], 2)} dB"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 5 (14 points)
-· plot: figure 6 (14 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (14 points)
+· plot: figure 3 (14 points)
 at n=15: measured 97.17 dB, theory 92.06 dB</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
@@ -502,7 +503,7 @@ saturating clamp: 32767
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

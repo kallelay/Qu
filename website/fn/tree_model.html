@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>tree_model — Qu function reference</title>
-<meta name="description" content="tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=]) in the Qu programming language. One CART decision tree on an N -row, D -column matrix X and…">
+<meta name="description" content="tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0]) in the Qu programming language. One CART decision tree on an N -row, D -column…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/tree_model.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="tree_model — Qu function reference">
-<meta property="og:description" content="tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=]) in the Qu programming language. One CART decision tree on an N -row, D -column matrix X and…">
+<meta property="og:description" content="tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0]) in the Qu programming language. One CART decision tree on an N -row, D -column…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/tree_model.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="tree_model — Qu function reference">
-<meta name="twitter:description" content="tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=]) in the Qu programming language. One CART decision tree on an N -row, D -column matrix X and…">
+<meta name="twitter:description" content="tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0]) in the Qu programming language. One CART decision tree on an N -row, D -column…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"tree_model","item":"https://qu.kallelay.com/fn/tree_model.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"tree_model","description":"tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=]) in the Qu programming language. One CART decision tree on an N -row, D -column matrix X and…","url":"https://qu.kallelay.com/fn/tree_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"tree_model","description":"tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0]) in the Qu programming language. One CART decision tree on an N -row, D -column…","url":"https://qu.kallelay.com/fn/tree_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,8 +68,8 @@
 <h1>tree_model</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=])</code></pre>
-<p class="fnnote">Input: X, y, max_depth, min_samples_split, kind &middot; Output: result</p>
+<pre class="fnsig">result = <code>tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></pre>
+<p class="fnnote">Input: X, y, max_depth, min_samples_split, kind, seed &middot; Output: result</p>
 <h2>What it is</h2>
 <p>One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters). Splits by variance reduction for regression, Gini impurity for classification.</p>
 <h2>Overloads</h2>
@@ -86,11 +86,12 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters).</span></div>
+<tr><td class="iocode"><code>result = tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters).</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>max_depth</code> <span class="iotype">number, optional (default <code>20</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>min_samples_split</code> <span class="iotype">number, optional (default <code>2</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>kind</code> <span class="iotype">number, optional</span><span class="iodesc"><code>kind = "regression"</code> splits each node by variance reduction and predicts the mean of a leaf's training targets -- a continuous number.</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -109,11 +110,12 @@ trm = <span class="f">tree_model</span>(Xtr, ytr, <span class="a">max_depth</spa
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix or string</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters).</span></div>
+<tr><td class="iocode"><code>result = tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix or string</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters).</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">matrix or string</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>max_depth</code> <span class="iotype">matrix or string, optional (default <code>20</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>min_samples_split</code> <span class="iotype">matrix or string, optional (default <code>2</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>kind</code> <span class="iotype">matrix or string, optional</span><span class="iodesc"><code>kind = "classification"</code> splits each node by Gini impurity instead and predicts the majority class among a leaf's training labels.</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
 </td><td>&mdash;</td></tr>
 </table></div>
@@ -156,7 +158,7 @@ tcm = <span class="f">tree_model</span>(Xtrc, ytrc, <span class="a">max_depth</s
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

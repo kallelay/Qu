@@ -93,6 +93,17 @@
 [1, 1, 2, 3, 4]
 [0.707107, 1, 1, 1, 0.707107]
 0.707107</pre></div></div><p class="fnfrom">from <a href="../docs/noise.html">noise</a></p>
+<div class="example"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">10</span>, <span class="n">400</span>)
+u = <span class="f">sin</span>(t) + <span class="n">0.25</span> * <span class="f">randn</span>(<span class="n">400</span>)
+
+f = <span class="f">Frame</span>(<span class="s">"Smoothing"</span>)
+n = f.<span class="f">add</span>(<span class="s">"slider"</span>, <span class="a">text</span>=<span class="s">"Points"</span>, <span class="a">min</span>=<span class="n">1</span>, <span class="a">max</span>=<span class="n">61</span>, <span class="k">step</span>=<span class="n">2</span>, <span class="a">value</span>=<span class="n">15</span>)
+p = f.<span class="f">add</span>(<span class="s">"plot"</span>, <span class="a">x</span>=t, <span class="a">y</span>=u, <span class="a">xlabel</span>=<span class="s">"Time (s)"</span>, <span class="a">ylabel</span>=<span class="s">"$U$ (V)"</span>)
+
+n.<span class="f">on</span>(<span class="s">"change"</span>, <span class="a">e</span> =&gt; p.<span class="f">set</span>(<span class="a">y</span>=<span class="f">rolling_mean</span>(u, n.value)))
+f.<span class="f">show</span>()
+</code></pre>
+</div><p class="fnfrom">from <a href="../docs/windows-forms.html">windows-forms</a></p>
 <h2>How it works</h2>
 <p><code>rolling_mean</code>/<code>rolling_rms</code>/<code>rolling_std</code>/<code>rolling_min</code>/ <code>rolling_max(x, [window=5])</code> — a statistic over a sliding window: drift removal before an FFT, a moving-RMS trigger level, a moving min/max envelope. Centred on each sample over an ODD window, same as every other windowed function in this engine (<code>medfilt</code>, <code>savgol</code>, <code>smooth</code>, <code>hampel</code>) and refusing an even one for the same reason -- an even window has no middle sample and which way it rounds changes the answer. The edges are where these deliberately DIVERGE from the smoothers above, and it is worth stating why rather than leaving it to be discovered. <code>medfilt</code>/<code>moving_average</code> pad (reflect/clamp) because a filter must emit a sample for every input sample and has to invent the neighbours it does not have. These are statistics, not filters: padding would answer "what was the spread of the data here" with fabricated data, and for <code>rolling_std</code> it does not just add edge error, it biases the answer toward zero (a clamped repeat has no variance), reporting the signal as quietest exactly where least is known about it. So the window SHRINKS at the edges instead -- MATLAB's <code>movmean</code>/<code>movstd</code> default and pandas' <code>min_periods=1</code> -- and every returned value is the statistic of real samples only. See <code>numeric::noise</code>'s own section comment for the full argument. A <code>Signal</code> comes back a <code>Signal</code> at the same <code>Fs</code>: the output is the same length and each sample still lines up with the input instant it was centred on, so the rate is still true.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -107,7 +118,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

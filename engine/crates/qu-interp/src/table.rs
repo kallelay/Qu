@@ -153,6 +153,27 @@ impl Table {
         }
     }
 
+    /// The columns side by side, for a function that needs a matrix. A column
+    /// of text has no number to give.
+    pub fn to_matrix(&self) -> Result<crate::Matrix, String> {
+        let mut data = Vec::with_capacity(self.nrows() * self.ncols());
+        for (name, col) in &self.columns {
+            match col {
+                Column::Num(v) => data.extend_from_slice(v),
+                Column::Str(_) => {
+                    let numbers: Vec<String> = self.columns.iter().filter(|(_, c)| matches!(c, Column::Num(_))).map(|(n, _)| format!("\"{n}\"")).collect();
+                    let way = match numbers.len() {
+                        0 => String::new(),
+                        1..=6 => format!(" -- take the columns with numbers: `t.select({})`", numbers.join(", ")),
+                        _ => format!(" -- leave it out: `t.drop(\"{name}\")`"),
+                    };
+                    return Err(format!("cannot use the table as a matrix: its column `{name}` holds text{way}"));
+                }
+            }
+        }
+        Ok(crate::Matrix::from_col_major(self.nrows(), self.ncols(), data))
+    }
+
     pub fn select(&self, names: &[String]) -> Result<Table, String> {
         let mut columns = Vec::with_capacity(names.len());
         for name in names {

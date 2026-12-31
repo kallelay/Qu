@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>numel(x)</code></pre>
 <p class="fnnote">Input: x &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Total element count of <code>x</code>: <code>1</code> for a scalar, its length for a <code>Vec</code>/<code>CVec</code>/<code>Signal</code>, <code>rows*cols</code> for a <code>Mat</code>, a Unicode-aware character count for a <code>Str</code>, and the element/node count for <code>List</code>/<code>Record</code>/<code>Dict</code>/<code>fifo</code>/<code>linked_list</code>/<code>graph</code>.</p>
+<p>Total element count of <code>x</code>: <code>1</code> for a scalar, its length for a <code>Vec</code>/<code>CVec</code>/<code>Signal</code>, <code>rows*cols</code> for a <code>Mat</code>, a Unicode-aware character count for a <code>Str</code>, and the element/node count for <code>List</code>/<code>Record</code>/<code>Dict</code>/<code>fifo</code>/<code>linked_list</code>/<code>graph</code>. A model or another result with fields has no length: an error that names the fields (<em>since v0.4.52</em>; it was <code>0</code>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -126,7 +126,7 @@ q = [<span class="n">3</span>, <span class="n">4</span>]
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -263,7 +264,7 @@ f   = <span class="f">linspace</span>(<span class="n">0</span>, fs / <span class
 <span class="f">print</span>(<span class="s">"FIR taps: {length(fir.b)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 2 (512 points)
-· plot: figure 3 (512 points)
+· plot: figure 2 (512 points)
 IIR sections: 2
 FIR taps: 5</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -368,8 +369,8 @@ f = <span class="f">linspace</span>(<span class="n">0</span>, fs / <span class="
 <span class="f">print</span>(<span class="s">"FIR taps: {length(fir_sharp.b)}"</span>)
 <span class="f">print</span>(<span class="s">"IIR sections: {shape(iir_sharp.sos)[0]} ({shape(iir_sharp.sos)[0] * 5} multiply-adds/sample)"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 4 (512 points)
-· plot: figure 5 (512 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (512 points)
+· plot: figure 3 (512 points)
 FIR taps: 224
 IIR sections: 28 (140 multiply-adds/sample)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -479,8 +480,8 @@ i80 = <span class="f">where</span>(<span class="f">abs</span>(f - <span class="n
 <span class="f">print</span>(<span class="s">"IIR group delay near 40 Hz: {gd_iir[i40]:.1f}"</span>)
 <span class="f">print</span>(<span class="s">"IIR group delay near 80 Hz: {gd_iir[i80]:.1f}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 6 (512 points)
-· plot: figure 7 (512 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 4 (512 points)
+· plot: figure 4 (512 points)
 FIR group delay near 40 Hz: 111.5
 FIR group delay near 80 Hz: 111.5
 IIR group delay near 40 Hz: 58.7
@@ -586,7 +587,7 @@ IIR group delay near 80 Hz: 78.6
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

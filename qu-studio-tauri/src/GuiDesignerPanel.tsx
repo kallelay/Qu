@@ -3,8 +3,15 @@ import { GuiDesigner, CodeEditor, mergeGenScript, reconcileCodeQu, requiredHandl
 import { PenTool, Code2, Play } from 'lucide-react';
 import type { LiveSerialPlotPanelProps } from './LiveSerialPlotPanel';
 import { GuiPanel } from './GuiPanel';
+import { storeText, storedText, usePersistentText } from './persistedText';
 
 const BASE_PATH_KEY = 'qu-gui-designer-base-path';
+/** The handler code, next to the design (GuiDesigner's "qu-gui-designer-tree"):
+ *  without it, code typed before the form had a file was lost on a panel change. */
+export const DESIGNER_CODE_KEY = 'qu-gui-designer-tree:code';
+/** "1" while that code is not in form.code.qu; otherwise the file is the newer
+ *  copy (it can be edited in the Code tab). */
+const DESIGNER_UNSAVED_KEY = 'qu-gui-designer-tree:code-unsaved';
 
 /** `base` is whatever the save dialog returned for the form (e.g.
  *  `.../form.qu`) -- the three real, on-disk files this panel owns are
@@ -45,11 +52,11 @@ async function pickBasePath(): Promise<string | null> {
  * `gui_start` caller in the app, not two. See
  * `docs/design/qu-gui-designer-spec.md` §5.
  */
-export const GuiDesignerPanel: React.FC<LiveSerialPlotPanelProps> = (props) => {
+export const GuiDesignerPanel: React.FC<LiveSerialPlotPanelProps & { initialMode?: 'design' | 'code' | 'run' }> = (props) => {
   const { invoke } = props;
-  const [mode, setMode] = useState<'design' | 'code' | 'run'>('design');
+  const [mode, setMode] = useState<'design' | 'code' | 'run'>(props.initialMode ?? 'design');
   const [designCode, setDesignCode] = useState('');
-  const [userCode, setUserCode] = useState('');
+  const [userCode, setUserCode] = usePersistentText(DESIGNER_CODE_KEY, '');
   const [basePath, setBasePath] = useState<string | null>(() => localStorage.getItem(BASE_PATH_KEY));
   const [status, setStatus] = useState('');
   const codeSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,11 +79,13 @@ export const GuiDesignerPanel: React.FC<LiveSerialPlotPanelProps> = (props) => {
   useEffect(() => {
     if (!basePath) return;
     const { codePath } = deriveThreeFiles(basePath);
+    const atMount = userCodeRef.current;
+    if (atMount.trim() && storedText(DESIGNER_UNSAVED_KEY, '') === '1') return;
     (async () => {
       try {
         const onDisk = await invoke<string>('open_file', { path: codePath });
         // Only if nothing has been typed or stubbed in meanwhile.
-        if (!userCodeRef.current.trim()) setUserCode(onDisk);
+        if (userCodeRef.current === atMount) setUserCode(onDisk);
       } catch { /* not written yet */ }
     })();
     // Only on mount / when a restored basePath first appears -- this
@@ -118,6 +127,7 @@ export const GuiDesignerPanel: React.FC<LiveSerialPlotPanelProps> = (props) => {
       await invoke('save_file', { path: designPath, content: design });
       await invoke('save_file', { path: codePath, content: reconciled });
       await invoke('save_file', { path: genPath, content: gen });
+      storeText(DESIGNER_UNSAVED_KEY, '');
       setStatus(`Saved ${[designPath, codePath, genPath].map(p => p.split(/[\\/]/).pop()).join(', ')}`);
     } catch (err) {
       setStatus(`Save failed: ${String(err)}`);
@@ -152,12 +162,17 @@ export const GuiDesignerPanel: React.FC<LiveSerialPlotPanelProps> = (props) => {
 
   function handleCodeChange(next: string) {
     setUserCode(next);
+    storeText(DESIGNER_UNSAVED_KEY, '1');
     if (codeSaveTimer.current) clearTimeout(codeSaveTimer.current);
     codeSaveTimer.current = setTimeout(async () => {
-      if (!basePath) return; // nothing to save to yet -- Design hasn't synced once
+      if (!basePath) { // nothing to save to yet -- Design hasn't synced once
+        setStatus('Kept in Studio. Press Run to save it to a file.');
+        return;
+      }
       const { codePath } = deriveThreeFiles(basePath);
       try {
         await invoke('save_file', { path: codePath, content: next });
+        if (storedText(DESIGNER_CODE_KEY, '') === next) storeText(DESIGNER_UNSAVED_KEY, '');
         setStatus(`Saved ${codePath.split(/[\\/]/).pop()}`);
       } catch (err) {
         setStatus(`Save failed: ${String(err)}`);

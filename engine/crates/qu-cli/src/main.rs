@@ -32,7 +32,8 @@
 //!                       check_sandbox`'s doc comment for the exact list
 //!                       and why this is NOT a full security boundary on
 //!                       its own (pair with --max-time/--max-memory)
-//!   qu run <file.qu> --profile [--profile-output <path>]
+//!   qu run <file.qu> --folder <folder>   imports are looked for there, not beside the file
+//!   qu run <file.qu> --profile [--profile-output <path>]   (a .json path: as JSON)
 //!                       reports per-function call count/total wall time/
 //!                       time% (aggregated across all calls to that
 //!                       function name) plus peak RSS for the run, to
@@ -56,6 +57,8 @@
 //!                       `qu_interp::report`'s module doc comment for how
 //!                       the two relate and where they differ).
 //!   qu parse <file.qu> [--json]
+//!   qu compare <old.qu> <new.qu>   run both: are the results the same, and which is faster?
+//!   qu check <file.qu ...> [--json]   syntax, and unknown functions, names and options
 //!                       parse only; report OK or the first error (acceptance).
 //!                       With --json, print a machine-readable
 //!                       `{"ok":..,"diagnostics":[{"message","line","column"}]}`
@@ -131,6 +134,7 @@
 //! Kept intentionally thin: everything real lives in the library crates so the
 //! same core can later be driven from a WASM/browser front-end.
 
+mod compare_cmd;
 mod diary;
 mod editors_assets;
 mod editors_check;
@@ -144,8 +148,10 @@ mod fmt_cmd;
 mod gui;
 mod lsp;
 mod mcp;
+mod prompt;
 mod report;
 mod resource;
+mod script_run;
 mod test_cmd;
 
 use std::io::{self, BufRead, Write};
@@ -191,7 +197,23 @@ fn run() -> ExitCode {
     // of the current executable on every ordinary `qu` invocation too (a
     // plain `qu` binary has no footer, so this is a fast negative), which is
     // cheap next to the process startup it already pays.
+    // Asked by `run_script` of another Qu, which may be a program that
+    // `qu build` made: this one is its `qu kernel` then. The programs that a
+    // script starts must not take the word as meant for them.
+    if std::env::var_os(qu_interp::script_ops::KERNEL_ENV).is_some() {
+        std::env::remove_var(qu_interp::script_ops::KERNEL_ENV);
+        script_run::end_with_parent();
+        // a script may run a script: with this program again
+        if let Ok(exe) = std::env::current_exe() {
+            qu_interp::script_ops::set_program(exe);
+        }
+        return match kernel() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        };
+    }
     if let Ok(exe_path) = std::env::current_exe() {
+        qu_interp::script_ops::set_program(exe_path.clone());
         // Bundle format first (what `qu build` writes today), then the
         // older single-script footer, so a binary built by an earlier `qu`
         // keeps running unchanged.
@@ -199,6 +221,7 @@ fn run() -> ExitCode {
             .map(Embedded::Bundle)
             .or_else(|| read_embedded_script(&exe_path).map(Embedded::Script));
         if let Some(embedded) = embedded {
+            qu_interp::console::use_terminal();
             let result = match embedded {
                 Embedded::Bundle(b) => run_embedded_bundle(&exe_path, b, args),
                 Embedded::Script(s) => run_embedded_script(&exe_path, s, args),
@@ -206,7 +229,8 @@ fn run() -> ExitCode {
             return match result {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(msg) => {
-                    eprintln!("qu: {msg}");
+                    let name = exe_path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    qu_interp::console::last_words(&name, &msg);
                     ExitCode::FAILURE
                 }
             };
@@ -214,13 +238,22 @@ fn run() -> ExitCode {
     }
 
     let args = normalize_args(args);
-    let cmd = args.first().map(String::as_str).unwrap_or("help");
+    // `qu` alone at a terminal is the prompt, as with other languages.
+    let cmd = args.first().map(String::as_str).unwrap_or_else(|| {
+        use io::IsTerminal;
+        if io::stdin().is_terminal() && io::stdout().is_terminal() { "repl" } else { "help" }
+    });
 
     let result = match cmd {
         "run" => cmd_run(&args[1..]),
         "build" => cmd_build(&args[1..]),
-        "gui" => return gui::run(&args[1..]),
+        "gui" => {
+            qu_interp::input_is_taken();
+            return gui::run(&args[1..]);
+        }
         "parse" => cmd_parse(&args[1..]),
+        "check" => cmd_check(&args[1..]),
+        "compare" => compare_cmd::cmd_compare(&args[1..]),
         "tokens" => cmd_tokens(arg(&args, 1)),
         "ast" => cmd_ast(arg(&args, 1)),
         "eval" => cmd_eval(eval_source(&args[1..]).as_deref()),
@@ -229,8 +262,8 @@ fn run() -> ExitCode {
         "test" => test_cmd::cmd_test(&args[1..]),
         "fmt" => fmt_cmd::cmd_fmt(&args[1..]),
         "editors" => editors_cmd::cmd_editors(&args[1..]),
-        "repl" => cmd_repl(&args[1..]),
-        "kernel" => cmd_kernel(),
+        "repl" => cmd_repl(args.get(1..).unwrap_or(&[])),
+        "kernel" => kernel(),
         "mcp" => mcp::cmd_mcp(&args[1..]),
         "lsp" => lsp::cmd_lsp(&args[1..]),
         "version" | "--version" | "-V" => {
@@ -243,6 +276,8 @@ fn run() -> ExitCode {
             print_help();
             Ok(())
         }
+        // `qu 0.93*43`: a sum needs no command.
+        first if starts_a_sum(first) && !std::path::Path::new(first).is_file() => cmd_eval(eval_source(&args).as_deref()),
         // Anything else is a MISTAKE, and used to be answered with the
         // banner and `Ok(())` -- exit 0. So `qu -e '...'`, `qu frobnicate`
         // and a bare `qu script.qu` (forgetting `run`) all passed green.
@@ -503,7 +538,7 @@ fn run_embedded_bundle(
     it.set_script_path(exe_path);
     it.set_bundled_sources(&root, files.into_iter().collect());
     stream_stdout(&mut it, false);
-    let result = it.run(&entry_src).map_err(|e| e.to_string());
+    let result = it.run(&entry_src).and_then(|_| it.show_forms()).map_err(|e| e.to_string());
     it.drain_out(true);
     warn_unrun_timers(&it, &result);
     result
@@ -531,7 +566,7 @@ fn warn_unrun_timers(it: &qu_interp::Interp, result: &Result<(), String>) {
 /// the end of the run push it out. Unbuffered, 300k `print`s into a pipe
 /// took 1.26s against 0.19s.
 const COMMANDS: &[&str] = &[
-    "run", "build", "gui", "parse", "tokens", "ast", "eval", "diary", "docs", "repl", "kernel", "mcp", "lsp", "test", "fmt", "editors",
+    "run", "build", "gui", "parse", "check", "tokens", "ast", "eval", "diary", "docs", "repl", "kernel", "mcp", "lsp", "test", "fmt", "editors",
     "version", "help",
 ];
 
@@ -548,7 +583,7 @@ const COMMANDS: &[&str] = &[
 /// value (`--max-time 5`) travels with its value.
 fn normalize_args(args: Vec<String>) -> Vec<String> {
     const TAKES_VALUE: &[&str] = &[
-        "--max-time", "--max-memory", "--report", "--profile-output", "--emit-figure", "--emit-vars",
+        "--max-time", "--max-memory", "--report", "--folder", "--profile-output", "--emit-figure", "--emit-vars",
         "--emit-data", "--emit-ui", "--ui-values", "-o",
     ];
     let is_script = |a: &str| a.ends_with(".qu") || std::path::Path::new(a).is_file();
@@ -601,7 +636,7 @@ fn run_embedded_script(exe_path: &std::path::Path, script_bytes: Vec<u8>, script
     it.script_args = script_args;
     it.set_script_path(exe_path);
     stream_stdout(&mut it, false);
-    let result = run_traced(&mut it, &src, "");
+    let result = run_traced(&mut it, &src, "").and_then(|_| it.show_forms().map_err(|e| e.to_string()));
     it.drain_out(true);
     warn_unrun_timers(&it, &result);
     result
@@ -617,6 +652,7 @@ fn run_embedded_script(exe_path: &std::path::Path, script_bytes: Vec<u8>, script
 fn cmd_build(args: &[String]) -> Result<(), String> {
     let mut path: Option<&str> = None;
     let mut output: Option<&str> = None;
+    let mut console: Option<bool> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -626,6 +662,11 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
                 if output.is_none() {
                     return Err("-o/--output expects a path argument".into());
                 }
+            }
+            "--console" => console = Some(true),
+            "--no-console" => console = Some(false),
+            flag if flag.starts_with('-') => {
+                return Err(format!("build has no option `{flag}` -- it has -o <output>, --console and --no-console"));
             }
             other => {
                 if path.is_none() {
@@ -658,6 +699,9 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
     let output_path = output.map(String::from).unwrap_or_else(|| default_build_output_path(path));
 
     let mut out_bytes = stub;
+    let asked = console.is_some();
+    let console = console.unwrap_or_else(|| !opens_a_window(&bundle));
+    let bare = !console && qu_interp::console::without_console(&mut out_bytes);
     out_bytes.extend_from_slice(&payload);
     out_bytes.extend_from_slice(BUNDLE_FOOTER_MAGIC);
     out_bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
@@ -692,6 +736,10 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
     // binary's optimisation level and compiled-in features -- two choices
     // the user never made here and cannot see by looking at the result.
     println!("  interpreter: {}", stub_profile());
+    if bare {
+        let why = if asked { "" } else { ": the program opens a window of its own (--console keeps it)" };
+        println!("  no console window{why}");
+    }
     if cfg!(debug_assertions) {
         // A warning rather than a note: the difference is large, it is
         // invisible in the artifact, and it is inherited from whichever
@@ -713,6 +761,25 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
         eprintln!("           release qu (bash tools/build_qu.sh) to avoid this.");
     }
     Ok(())
+}
+
+/// Whether a program shows a window of its own and asks nothing in the
+/// console, so that the console beside it is only in the way.
+fn opens_a_window(files: &[(String, String)]) -> bool {
+    use qu_lexer::Tok;
+    let mut window = false;
+    for (_, src) in files {
+        for w in qu_lexer::lex(src).windows(2) {
+            if let (Tok::Ident(name), Tok::Op("(")) = (&w[0].tok, &w[1].tok) {
+                match name.as_str() {
+                    "open_app" | "Frame" => window = true,
+                    "read_input" => return false,
+                    _ => {}
+                }
+            }
+        }
+    }
+    window
 }
 
 /// Human-readable description of the stub this `qu` would copy: its
@@ -854,11 +921,13 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     let mut dry_run = false;
     let mut profile = false;
     let mut profile_output: Option<&str> = None;
+    let mut folder: Option<&str> = None;
     let mut report_path: Option<&str> = None;
     let mut live = false;
     let mut emit_ui: Option<&str> = None;
     let mut ui_values: Option<&str> = None;
-    // Everything after a bare `--`, handed to the script as `argv()`.
+    // What follows the script's name, handed to the script as `argv()`: plain
+    // words as they are, anything that looks like an option after a bare `--`.
     let mut script_args: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -867,7 +936,7 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
         // safely be named `--emit-figure` or start with a dash at all,
         // which a positional-only scheme could not allow.
         if args[i] == "--" {
-            script_args = args[i + 1..].to_vec();
+            script_args.extend_from_slice(&args[i + 1..]);
             break;
         }
         match args[i].as_str() {
@@ -918,6 +987,10 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
                     return Err("--profile-output expects a path argument".into());
                 }
             }
+            "--folder" => {
+                i += 1;
+                folder = Some(args.get(i).ok_or("--folder expects a folder")?);
+            }
             "--report" => {
                 i += 1;
                 report_path = args.get(i).map(String::as_str);
@@ -952,8 +1025,17 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
                 }
             }
             other => {
-                if path.is_none() {
-                    path = Some(other);
+                // Ignoring `--sandbx` would run the script without the sandbox.
+                let letter = other.trim_start_matches('-').starts_with(|c: char| c.is_alphabetic());
+                if other.starts_with('-') && letter {
+                    return Err(format!(
+                        "unknown option `{other}` -- an option of the script itself goes after `--`: qu run {} -- {other}",
+                        path.unwrap_or("script.qu")
+                    ));
+                }
+                match path {
+                    None => path = Some(other),
+                    Some(_) => script_args.push(other.to_string()),
                 }
             }
         }
@@ -1019,7 +1101,7 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     // The script's own imports resolve beside the script, so a tool can be
     // run from any directory and still find the module next to it.
     if let Some(script) = path {
-        it.set_script_path(std::path::Path::new(script));
+        it.set_script_path(&script_place(script, folder));
     }
     let mut report_cells: Vec<qu_interp::report::ReportCell> = Vec::new();
     let run_result: Result<(), String> = if report_path.is_some() {
@@ -1029,6 +1111,8 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     } else {
         run_traced(&mut it, &src, path.unwrap_or(""))
     };
+    // A script that made a form is not over at its last line.
+    let run_result = run_result.and_then(|_| it.show_forms().map_err(|e| e.to_string()));
     let run_elapsed = run_start.elapsed();
     let peak_rss = monitor.stop_and_join();
 
@@ -1105,7 +1189,8 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     }
 
     if profile {
-        let report = render_profile_report(&it, run_elapsed, peak_rss);
+        let as_json = profile_output.is_some_and(|p| p.to_ascii_lowercase().ends_with(".json"));
+        let report = if as_json { profile_json(&it, run_elapsed, peak_rss) } else { render_profile_report(&it, run_elapsed, peak_rss) };
         match profile_output {
             Some(out_path) => {
                 if let Err(e) = std::fs::write(out_path, &report) {
@@ -1161,6 +1246,31 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
 /// `peak_rss` is `None` when `current_rss_bytes` isn't supported on this
 /// platform (see `resource.rs`) — reported honestly as "unavailable"
 /// rather than a fabricated `0 MB`.
+/// Where a script counts as lying: `--folder` is for a text that is not saved
+/// yet, or saved elsewhere for this run. Its imports are looked for there.
+fn script_place(script: &str, folder: Option<&str>) -> std::path::PathBuf {
+    let script = std::path::Path::new(script);
+    match (folder, script.file_name()) {
+        (Some(folder), Some(name)) => std::path::Path::new(folder).join(name),
+        _ => script.to_path_buf(),
+    }
+}
+
+/// The same for another program: `--profile-output profile.json`.
+fn profile_json(it: &qu_interp::Interp, total_elapsed: std::time::Duration, peak_rss: Option<u64>) -> String {
+    let text: Vec<&str> = it.source().lines().collect();
+    let mut lines: Vec<_> = it.line_stats().into_iter().filter(|l| l.0.is_empty()).collect();
+    lines.sort_by(|a, b| b.3.cmp(&a.3).then(a.1.cmp(&b.1)));
+    let lines: Vec<_> = lines
+        .iter()
+        .map(|(_, line, n, t)| serde_json::json!({ "line": line, "times": n, "seconds": t.as_secs_f64(), "text": text.get(*line as usize - 1).map_or("", |l| l.trim()) }))
+        .collect();
+    let mut functions = it.profile_stats();
+    functions.sort_by(|a, b| b.2.cmp(&a.2));
+    let functions: Vec<_> = functions.iter().map(|(name, n, t)| serde_json::json!({ "name": name, "calls": n, "seconds": t.as_secs_f64() })).collect();
+    serde_json::json!({ "seconds": total_elapsed.as_secs_f64(), "peak_memory": peak_rss, "lines": lines, "functions": functions }).to_string()
+}
+
 fn render_profile_report(it: &qu_interp::Interp, total_elapsed: std::time::Duration, peak_rss: Option<u64>) -> String {
     let mut stats = it.profile_stats();
     stats.sort_by(|a, b| b.2.cmp(&a.2));
@@ -1174,12 +1284,26 @@ fn render_profile_report(it: &qu_interp::Interp, total_elapsed: std::time::Durat
     }
     out.push('\n');
 
+    let total_secs = total_elapsed.as_secs_f64().max(1e-12);
+    // The script's own lines; the time of a line includes what it calls, and
+    // that of a loop its body.
+    let mut lines: Vec<_> = it.line_stats().into_iter().filter(|l| l.0.is_empty() && l.3.as_secs_f64() >= 0.01 * total_secs).collect();
+    lines.sort_by(|a, b| b.3.cmp(&a.3).then(a.1.cmp(&b.1)));
+    if !lines.is_empty() {
+        let text: Vec<&str> = it.source().lines().collect();
+        out.push_str(&format!("  {:<6} {:>8} {:>12} {:>8}\n", "line", "times", "total time", "time %"));
+        for (_, line, n, t) in lines.iter().take(12) {
+            let what: String = text.get(*line as usize - 1).map_or("", |l| l.trim()).chars().take(60).collect();
+            let secs = t.as_secs_f64();
+            out.push_str(&format!("  {:<6} {:>8} {:>11.3}s {:>7.1}%  {what}\n", line, n, secs, 100.0 * secs / total_secs));
+        }
+        out.push('\n');
+    }
+
     if stats.is_empty() {
         out.push_str("  (no user-function calls were tracked)\n");
         return out;
     }
-
-    let total_secs = total_elapsed.as_secs_f64().max(1e-12);
     out.push_str(&format!(
         "  {:<28} {:>8} {:>12} {:>8}\n",
         "function", "calls", "total time", "time %"
@@ -1512,6 +1636,49 @@ fn cmd_parse(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// `qu check`: what is wrong with a script that shows without running it.
+/// One `file:line:column: message` per finding; it fails when there is one.
+fn cmd_check(args: &[String]) -> Result<(), String> {
+    let json = args.iter().any(|a| a == "--json");
+    if let Some(bad) = args.iter().find(|a| a.starts_with("--") && *a != "--json") {
+        return Err(format!("qu check: unknown option `{bad}` (there is `--json`)"));
+    }
+    let files: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
+    if files.is_empty() {
+        return Err("qu check: which file? `qu check script.qu`".into());
+    }
+    let mut all = Vec::new();
+    for file in &files {
+        let src = read_file(Some(file))?;
+        for f in qu_interp::check::check(&src, std::path::Path::new(file.as_str()).parent()) {
+            all.push((file.as_str(), f));
+        }
+    }
+    if json {
+        let list: Vec<_> = all
+            .iter()
+            .map(|(file, f)| {
+                serde_json::json!({"file": file, "line": f.line, "column": f.col, "kind": f.kind.word(), "name": f.name, "message": f.message})
+            })
+            .collect();
+        println!("{}", serde_json::json!({"ok": all.is_empty(), "findings": list}));
+        if !all.is_empty() {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+    for (file, f) in &all {
+        println!("{file}:{}:{}: {}", f.line, f.col, f.message);
+    }
+    match all.len() {
+        0 => {
+            println!("nothing found in {} file{}", files.len(), if files.len() == 1 { "" } else { "s" });
+            Ok(())
+        }
+        _ => std::process::exit(1),
+    }
+}
+
 /// `qu parse --json`'s payload: `{"ok":bool,"diagnostics":[{"message","line","column"}]}`.
 ///
 /// Mirrors `qu-studio-tauri`'s own `check_syntax` Tauri command (`main.rs`,
@@ -1592,10 +1759,38 @@ fn cmd_eval(src: Option<&str>) -> Result<(), String> {
     // Streams like `qu run`, so a one-liner that errors half way still
     // shows what it printed before the error.
     stream_stdout(&mut it, false);
-    let result = run_traced(&mut it, src, "");
+    // The value of a last line like `0.93*43` is what was asked for.
+    let asks = qu_syntax::parse(src).is_ok_and(|p| {
+        let last = p.stmts.iter().rev().find(|s| !matches!(s, qu_syntax::Stmt::SourceLine(_)));
+        matches!(last, Some(qu_syntax::Stmt::Expr(_)))
+    });
+    let result = if asks {
+        let echo = it.run_repl_line(src);
+        it.flush_notes();
+        echo.map_err(|e| trace_text(&it, &e, "")).map(|echo| {
+            if let Some((_, v)) = echo {
+                it.out.push_str(&format!("{}\n", qu_interp::display_value(&v)));
+            }
+        })
+    } else {
+        run_traced(&mut it, src, "")
+    };
     it.drain_out(true);
     warn_unrun_timers(&it, &result);
     result
+}
+
+/// Whether `qu <first> ...` is a sum to work out rather than a mistyped
+/// command: it begins like a number or a bracket, or calls a function.
+fn starts_a_sum(first: &str) -> bool {
+    let number = first.trim_start_matches(['-', '+', '(', '[', ' ']);
+    let digit = number.strip_prefix('.').unwrap_or(number).starts_with(|c: char| c.is_ascii_digit());
+    // `sqrt(2)`, `-sqrt(4)`; `pi*2`, `e^2`: no command is written like that.
+    let after = number.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_');
+    let word = &number[..number.len() - after.len()];
+    let not_a_name = after.starts_with('.') || after.strip_prefix('-').is_some_and(|r| r.starts_with(char::is_alphabetic));
+    let constant = matches!(word, "pi" | "e" | "tau") && !not_a_name;
+    digit || first.starts_with(['(', '[']) || (constant && first != "-e") || (after.starts_with('(') && !word.is_empty())
 }
 
 /// `qu docs --json` — dumps the compiled-in `BUILTIN_DOCS` table (name,
@@ -1626,6 +1821,7 @@ fn builtin_docs_json() -> String {
                 "signature": d.signature,
                 "summary": d.summary,
                 "chapter": d.chapter,
+                "common": qu_interp::common::rank(d.name),
             })
         })
         .collect();
@@ -1691,15 +1887,15 @@ fn default_diary_path(input: &str) -> String {
 /// keeps working unqualified.
 use qu_interp::input_looks_complete;
 
-/// Built-in constants the interpreter seeds every session with. They are
-/// bindings like any other, but listing them under "your variables" is
-/// noise you scan past on every `:vars` in a long session.
-const BUILTIN_CONSTANTS: &[&str] = &["pi", "e", "tau", "inf", "nan", "none"];
-
 fn print_vars(it: &qu_interp::Interp) {
+    // What every session starts with (`pi`, `QuTab`, ...) is not "yours",
+    // unless it was given another value.
+    let start = qu_interp::Interp::new();
+    let given: std::collections::HashMap<&str, String> =
+        start.global_bindings().map(|(n, v)| (n, qu_interp::display_value(v))).collect();
     let mut bindings: Vec<(&str, &qu_interp::Value)> = it
         .global_bindings()
-        .filter(|(name, _)| !BUILTIN_CONSTANTS.contains(name))
+        .filter(|(name, v)| given.get(name) != Some(&qu_interp::display_value(v)))
         .collect();
     bindings.sort_by(|a, b| a.0.cmp(b.0));
     if bindings.is_empty() {
@@ -1750,6 +1946,10 @@ fn print_repl_help() {
          the last `show` to a temp HTML page, prints its path and opens it in\n\
          your default browser. `QU_NO_BROWSER=1` prints the path only.\n\n\
          `help` and `quit` also work without the colon.\n\n\
+         While you type, the answer of a sum stands beside it and an open call shows\n\
+         its arguments. Tab completes names, the up arrow brings back earlier lines\n\
+         (also those of the last session), Ctrl+C drops the line. A line that begins\n\
+         with a space is not remembered; `QU_HISTORY=0` remembers nothing.\n\n\
          A line not ending in `;` echoes its result (`ans = ...` for a bare\n\
          expression, `name = ...` for an assignment); end it with `;` to stay\n\
          quiet. An unfinished block (`for`/`while`/`if`/`function`/`try`/\n\
@@ -1771,14 +1971,22 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
             extra => return Err(format!("repl: takes one script, got a second one `{extra}`")),
         }
     }
-    let mut it = qu_interp::Interp::new();
-    it.show_display = true;
+    let session = std::rc::Rc::new(std::cell::RefCell::new(qu_interp::Interp::new()));
+    session.borrow_mut().show_display = true;
     // Output appears AS IT IS PRINTED -- a script's progress lines, a loop
     // with `sleep` -- not when the statement (or the startup script)
     // finishes, which is what `qu repl x.qu` did through 0.4.4.
-    stream_stdout(&mut it, true);
-    let stdin = io::stdin();
-    let mut lines = stdin.lock().lines();
+    stream_stdout(&mut session.borrow_mut(), true);
+    // Not a locked `lines()`: `read_input` in a typed line reads the same
+    // input, and would wait for ever for the lock this loop holds.
+    let mut lines = std::iter::from_fn(|| {
+        let mut line = String::new();
+        match io::stdin().read_line(&mut line) {
+            Ok(0) => None,
+            Ok(_) => Some(Ok(line.trim_end_matches(['\n', '\r']).to_string())),
+            Err(err) => Some(Err(err)),
+        }
+    });
     let mut buf = String::new();
     // A banner, because the meta-command system was previously reachable
     // only by typing something wrong and reading the error.
@@ -1794,6 +2002,7 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
     // starting point, not a useful one.
     if let Some(path) = file {
         let src = read_file(Some(path.as_str()))?;
+        let mut it = session.borrow_mut();
         it.set_script_path(std::path::Path::new(path));
         let r = it.run(&src);
         it.drain_out(true);
@@ -1801,10 +2010,35 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
         r.map_err(|e| e.to_string())?;
     }
 
-    print!("qu> ");
-    io::stdout().flush().ok();
-    while let Some(line) = lines.next() {
-        let line = line.map_err(|e| e.to_string())?;
+    // Somebody at a terminal gets answers while typing, Tab and the arrow keys.
+    let mut live = prompt::Prompt::new(session.clone());
+    // Ctrl+C then stops what runs, not the prompt with its variables.
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if live.is_some() {
+        prompt::ctrl_c_stops(stop.clone());
+        session.borrow_mut().interrupt = Some(stop.clone());
+    }
+    let mut ask = |live: &mut Option<prompt::Prompt>, first: bool| -> Result<Option<prompt::Line>, String> {
+        if let Some(p) = live {
+            return p.read(first).map(|l| (!matches!(l, prompt::Line::End)).then_some(l));
+        }
+        print!("{}", if first { "qu> " } else { "...> " });
+        io::stdout().flush().ok();
+        lines.next().map(|l| l.map(prompt::Line::Text).map_err(|e| e.to_string())).transpose()
+    };
+    while let Some(line) = ask(&mut live, buf.is_empty())? {
+        let line = match line {
+            prompt::Line::Text(line) => line,
+            _ => {
+                // What was begun can be brought back with the up arrow.
+                if let Some(p) = &mut live {
+                    p.remember(&buf);
+                }
+                buf.clear();
+                continue;
+            }
+        };
+        let mut it = session.borrow_mut();
 
         // REPL meta-commands. Recognized even INSIDE a pending multi-line
         // block: previously they were only read when the buffer was empty,
@@ -1833,9 +2067,10 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
             match rest {
                 "vars" | "whos" => print_vars(&it),
                 "clear" => {
-                    it = qu_interp::Interp::new();
+                    *it = qu_interp::Interp::new();
                     it.show_display = true;
                     stream_stdout(&mut it, true);
+                    it.interrupt = live.is_some().then(|| stop.clone());
                     buf.clear();
                     println!("  (session cleared)");
                 }
@@ -1855,8 +2090,6 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
             }
             // Informational commands leave a pending block alone; `:clear`
             // and `:cancel` have already emptied it.
-            print!("{}", if buf.is_empty() { "qu> " } else { "...> " });
-            io::stdout().flush().ok();
             continue;
         }
 
@@ -1866,12 +2099,14 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
         buf.push_str(&line);
 
         if !input_looks_complete(&buf) {
-            print!("...> ");
-            io::stdout().flush().ok();
             continue;
         }
 
         let src = std::mem::take(&mut buf);
+        if let Some(p) = &mut live {
+            p.remember(&src);
+        }
+        stop.store(false, std::sync::atomic::Ordering::SeqCst);
         let result = it.run_repl_line(&src);
         // whatever the line printed before it finished or failed
         it.drain_out(true);
@@ -1886,8 +2121,6 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
                 println!("  {e}");
             }
         }
-        print!("qu> ");
-        io::stdout().flush().ok();
     }
     println!();
     Ok(())
@@ -1920,6 +2153,24 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
 ///   touched at all — this is exactly the semantics `qu repl` already
 ///   relies on for a human typing line by line, just handed a whole
 ///   submission's source at once instead of one line.
+///
+///   Optional fields of "run", each off when absent (the behaviour above):
+///   `"file"` (name shown in an error trace, also when a later run calls
+///   what this one defined), `"stream"` and `"cwd"` (see the code), and
+///   `"figures":"clear"` — forget every figure first, keeping variables (a
+///   host running a whole script file again); `"figures":"new"` — keep them,
+///   but draw into a new figure;
+///   `"fresh_imports":true` — forget what earlier `import`s opened and read,
+///   so an edited module file is read again;
+///   `"echo":true` — show a value the way `qu repl` does (a line typed at a
+///   prompt).
+///   `code` that does not parse never ran, so it forgets nothing.
+///   `{"op":"export","format":"pdf"|"html"|"tikz"|"qufig"|"svg","path":".."}`
+///   writes the figures the session holds now, the first to `path` and the
+///   rest beside it as `<name>-02` with the same extension, ... (never over
+///   an existing file);
+///   `"count":n`, if given, refuses unless the session holds n figures.
+///   Answer: `{"op":"export","success":..,"written":[..],"error":..}`.
 ///   `{"op":"restart"}` — drops the live `Interp` and replaces it with a
 ///   fresh one, discarding all state. `{"op":"vars"}` reports the current
 ///   bindings without executing anything (e.g. for a panel refresh that
@@ -1928,7 +2179,9 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
 /// Response (stdout), one per request, in the same order:
 ///   `{"op":"run","success":bool,"output":"..","error":string|null,
 ///     "plots":["<svg>..",..],"variables":[{"name","type","preview"},..],
-///     "data":[{"name","type","shape","data"},..]}` — `output` is only the
+///     "data":[{"name","type","shape","data"},..],"reports":["<path>",..]}`
+///   — `reports` are the report files the last run that parsed wrote.
+///   `output` is only the
 ///   text `code` itself produced (the `it.out` growth since before this
 ///   call, matching `cmd_repl`'s own `before`/slice pattern), NOT the
 ///   whole session's output so far. `variables`/`data` ARE the whole
@@ -1945,6 +2198,11 @@ fn cmd_repl(args: &[String]) -> Result<(), String> {
 ///   `{"op":"error","success":false,"error":".."}` — the process itself
 ///   never exits over a bad request, since one malformed message shouldn't
 ///   kill a session the user has state in.
+fn kernel() -> Result<(), String> {
+    qu_interp::input_is_taken();
+    cmd_kernel()
+}
+
 fn cmd_kernel() -> Result<(), String> {
     let mut it = qu_interp::Interp::new();
     let stdin = io::stdin();
@@ -2008,8 +2266,31 @@ fn cmd_kernel() -> Result<(), String> {
                         write_kernel_response(&out, &serde_json::json!({"op": "out", "text": text}));
                     }));
                 }
+                // A typing error must not cost the user the figures of the
+                // last run: nothing is forgotten for code that cannot run.
+                if qu_syntax::parse(code).is_ok() {
+                    match req.get("figures").and_then(|v| v.as_str()) {
+                        Some("clear") => it.clear_figures(),
+                        Some("new") => it.finish_figure(),
+                        _ => {}
+                    }
+                    if req.get("fresh_imports").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        it.clear_imports();
+                    }
+                    it.written_reports.clear();
+                }
                 let before = it.out.len();
-                let run_result = it.run(code);
+                let run_result = if req.get("echo").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    let result = it.run_repl_line(code);
+                    it.flush_notes();
+                    result.map(|echo| {
+                        if let Some((name, v)) = echo {
+                            it.out.push_str(&format!("{name} = {}\n", qu_interp::display_value(&v)));
+                        }
+                    })
+                } else {
+                    it.run_file(code, file)
+                };
                 let output = if stream {
                     it.drain_out(true);
                     it.out_sink = None;
@@ -2027,7 +2308,9 @@ fn cmd_kernel() -> Result<(), String> {
                         let msg = e.to_string();
                         (
                             false,
-                            Some(match it.error_trace(&e.msg, file) {
+                            // No file name here: what came from a named
+                            // file says so itself (`run_file`).
+                            Some(match it.error_trace(&e.msg, "") {
                                 Some(trace) => format!("{msg}\n{trace}"),
                                 None => msg,
                             }),
@@ -2036,12 +2319,29 @@ fn cmd_kernel() -> Result<(), String> {
                 };
                 write_kernel_response(&stdout, &kernel_run_response(&it, success, output, error));
             }
+            "export" => {
+                let format = req.get("format").and_then(|v| v.as_str()).unwrap_or("");
+                let path = req.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                let count = req.get("count").and_then(|v| v.as_u64()).map(|n| n as usize);
+                let resp = match kernel_export(&it, format, path, count) {
+                    Ok(written) => serde_json::json!({"op": "export", "success": true, "written": written}),
+                    Err(e) => serde_json::json!({"op": "export", "success": false, "written": [], "error": e}),
+                };
+                write_kernel_response(&stdout, &resp);
+            }
             "var" => {
                 let name = req.get("name").and_then(|v| v.as_str()).unwrap_or("");
                 let start = req.get("start").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                 let count = req.get("count").and_then(|v| v.as_u64()).map(|c| c as usize).unwrap_or(KERNEL_VAR_MAX);
                 write_kernel_response(&stdout, &kernel_var_response(&it, name, start, count));
             }
+            // The value of a sum that is still being typed, or null.
+            "quick" => {
+                let v = it.quick_value(req.get("code").and_then(|v| v.as_str()).unwrap_or(""));
+                let v = v.map(|q| serde_json::json!({"text": q.text, "copy": q.copy}));
+                write_kernel_response(&stdout, &serde_json::json!({"op": "quick", "success": true, "value": v}));
+            }
+            "script" => write_kernel_response(&stdout, &script_run::answer(&req)),
             "restart" => {
                 it = qu_interp::Interp::new();
                 write_kernel_response(
@@ -2272,6 +2572,57 @@ fn kernel_figures_svg(it: &qu_interp::Interp) -> Vec<String> {
         .collect()
 }
 
+/// The "export" request: the session's figures as they are now, not as a
+/// second run of the script would draw them.
+fn kernel_export(
+    it: &qu_interp::Interp,
+    format: &str,
+    path: &str,
+    count: Option<usize>,
+) -> Result<Vec<String>, String> {
+    if !matches!(format, "svg" | "html" | "tikz" | "pdf" | "qufig") {
+        return Err(format!("cannot export as `{format}`: use svg, html, tikz, pdf or qufig"));
+    }
+    if path.is_empty() {
+        return Err("no file name to export to".to_string());
+    }
+    let mut figures: Vec<&qu_interp::plotting::Figure> = it.figure_history.iter().collect();
+    if !it.figure.is_pristine() {
+        figures.push(&it.figure);
+    }
+    if figures.is_empty() {
+        return Err("there is no figure to export: run a script with plot first".to_string());
+    }
+    if count.is_some_and(|n| n != figures.len()) {
+        return Err("the figures on screen are no longer the interpreter's: run the script again, then export".to_string());
+    }
+    let target = std::path::Path::new(path);
+    if let Some(dir) = target.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|e| format!("could not create `{}`: {e}", dir.display()))?;
+    }
+    let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("figure").to_string();
+    // The one the user chose (`.tex` for TikZ, say), so the files match.
+    let ext = target.extension().and_then(|s| s.to_str()).unwrap_or(format);
+    let mut written = Vec::new();
+    for (i, fig) in figures.iter().enumerate() {
+        let mut dest = target.to_path_buf();
+        if i > 0 {
+            // The save dialog asked about the first name only, so an extra
+            // file never replaces one that is there.
+            dest = target.with_file_name(format!("{stem}-{:02}.{ext}", i + 1));
+            let mut n = 2;
+            while dest.exists() {
+                dest = target.with_file_name(format!("{stem}-{:02}-{n}.{ext}", i + 1));
+                n += 1;
+            }
+        }
+        let bytes = render_emitted_figure(fig, &format!("figure.{format}"))?;
+        std::fs::write(&dest, bytes).map_err(|e| format!("could not write `{}`: {e}", dest.display()))?;
+        written.push(dest.display().to_string());
+    }
+    Ok(written)
+}
+
 fn kernel_run_response(
     it: &qu_interp::Interp,
     success: bool,
@@ -2286,6 +2637,7 @@ fn kernel_run_response(
         "plots": kernel_figures_svg(it),
         "variables": kernel_vars_value(it),
         "data": kernel_data_value(it),
+        "reports": it.written_reports,
     })
 }
 
@@ -2300,19 +2652,24 @@ fn print_help() {
          run <file.qu> --sandbox   deny network/process/file-write builtins at call time\n  \
          run <file.qu> --dry-run   run, but skip (and report) calls that write or delete files\n  \
          run <file.qu> --watch   run again every time the script file is saved\n  \
-         run <file.qu> --profile [--profile-output <path>]   per-function time + peak RSS report\n  \
+         run <file.qu> --profile [--profile-output <path>]   time per line and function, and peak RSS\n  \
+         run <file.qu> --folder <folder>   look for imports there, not beside the file\n  \
          run <file.qu> --report <path.html>   additive: also write a self-contained HTML report\n  \
                            (source + captured output + any figure, retro window-chrome styled)\n  \
-         build <file.qu> [-o <output>]   produce a standalone executable that runs the script\n  \
+         build <file.qu> [-o <output>] [--console | --no-console]   produce a standalone executable that runs the script\n  \
                            with no qu install needed -- see `qu build` in the file header comment\n  \
+         check <file.qu ...> [--json]   syntax, and unknown functions, names and options; runs nothing\n  \
+         compare <old.qu> <new.qu> [--runs <n>] [--rtol <x>] [--ignore <a,b>] [--json]   run both in turn:\n  \
+         are printed text, figures and variables the same, and which one is faster?\n  \
          parse <file.qu> [--json]   parse only (corpus acceptance); --json for structured diagnostics\n  \
          tokens <file.qu>  dump the token stream\n  \
          ast <file.qu>     dump the parsed AST\n  \
-         eval \"<src>\"      run a one-liner\n  \
+         eval \"<src>\"      run a one-liner; a last expression prints its value\n  \
+         <sum>             work it out: `qu 0.93*43`, `qu \"sqrt(2)*3 V\"`\n  \
          diary <file.qu> [-o out.html]   run + export a Jupyter-style HTML transcript\n  \
          docs --json       dump the builtin reference table (name/signature/summary/chapter) as JSON\n  \
-         repl [<file.qu>]  interactive read-eval-print loop; with a file, run it first and\n  \
-                           keep its bindings alive in the same session (like `python -i`)\n  \
+         repl [<file.qu>]  the prompt, also with `qu` alone: answers appear while you type,\n  \
+                           Tab completes; with a file, run it first and keep its variables\n  \
          kernel            persistent-interpreter JSON protocol on stdin/stdout, for a\n  \
                            programmatic host (e.g. QuStudio's Run button) -- not for humans\n  \
          mcp [--allow-write] [--timeout <s>] [--memory <MB>] [--root <dir>]\n  \
@@ -2334,10 +2691,31 @@ fn print_help() {
 
 #[cfg(test)]
 mod tests {
-    use super::{builtin_docs_json, eval_source, input_looks_complete, numbered_path, parse_diagnostics_json};
+    use super::{builtin_docs_json, eval_source, input_looks_complete, numbered_path, parse_diagnostics_json, starts_a_sum};
 
     fn strs(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_program_with_a_window_needs_no_console() {
+        let opens = |src: &str| super::opens_a_window(&[("a.qu".into(), src.into())]);
+        assert!(opens("f = Frame(\"x\")\nf.show()"));
+        assert!(opens("open_app(\"page\", api=h)"));
+        assert!(!opens("# open_app(\"page\")\nprint(\"Frame(1)\")"));
+        assert!(!opens("n = read_input(\"How many? \")\nf = Frame(\"x\")"));
+        assert!(super::opens_a_window(&[("a.qu".into(), "import \"b\"".into()), ("b.qu".into(), "Frame(\"x\")".into())]));
+        assert!(super::cmd_build(&["x.qu".to_string(), "--consol".to_string()]).unwrap_err().contains("--console"));
+    }
+
+    #[test]
+    fn a_sum_needs_no_command_and_a_typo_stays_one() {
+        for s in ["0.93*43", "-3+5", ".5*2", "(2+3)*4", "sqrt(2)", "-(2)", "log10(5)*2", "4.7", "[1,2]*2", "-sqrt(4)", "pi*2", "e^2", "-pi"] {
+            assert!(starts_a_sum(s), "{s}");
+        }
+        for s in ["rnu", "--fast", "-e", "x.txt", "", "run", "./x", "a-b", "pi.qu", "e-mail", "parse", "eval", "test"] {
+            assert!(!starts_a_sum(s), "{s}");
+        }
     }
 
     #[test]
@@ -2526,28 +2904,27 @@ mod tests {
 /// under the error message (feedback item 9). `file` is shown as
 /// `file:line`; empty means just `line N`.
 fn run_traced(it: &mut qu_interp::Interp, src: &str, file: &str) -> Result<(), String> {
-    match it.run(src) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            // A syntax error is not a runtime error and should name the file:
-            // `parse error at 3:1: ...` becomes `file.qu:3:1: parse error: ...`.
-            if let Some(rest) = e.msg.strip_prefix("parse error at ") {
-                if let Some((pos, what)) = rest.split_once(": ") {
-                    let at = if file.is_empty() { pos.to_string() } else { format!("{file}:{pos}") };
-                    return Err(format!("parse error at {at}: {what}"));
-                }
-            }
-            // One in an imported file already names it; the trace adds the
-            // line of the `import`.
-            let msg = match e.msg.strip_prefix("parse error in ") {
-                Some(rest) => format!("parse error at {rest}"),
-                None => e.to_string(),
-            };
-            Err(match it.error_trace(&e.msg, file) {
-                Some(trace) => format!("{msg}\n{trace}"),
-                None => msg,
-            })
+    it.run(src).map_err(|e| trace_text(it, &e, file))
+}
+
+fn trace_text(it: &qu_interp::Interp, e: &qu_interp::EvalError, file: &str) -> String {
+    // A syntax error is not a runtime error and should name the file:
+    // `parse error at 3:1: ...` becomes `file.qu:3:1: parse error: ...`.
+    if let Some(rest) = e.msg.strip_prefix("parse error at ") {
+        if let Some((pos, what)) = rest.split_once(": ") {
+            let at = if file.is_empty() { pos.to_string() } else { format!("{file}:{pos}") };
+            return format!("parse error at {at}: {what}");
         }
+    }
+    // One in an imported file already names it; the trace adds the
+    // line of the `import`.
+    let msg = match e.msg.strip_prefix("parse error in ") {
+        Some(rest) => format!("parse error at {rest}"),
+        None => e.to_string(),
+    };
+    match it.error_trace(&e.msg, file) {
+        Some(trace) => format!("{msg}\n{trace}"),
+        None => msg,
     }
 }
 
@@ -2564,7 +2941,7 @@ fn watch_run(args: &[String]) -> Result<(), String> {
     // the script is the first argument that is not a flag or a flag's value
     let value_flags = [
         "--emit-figure", "--emit-vars", "--emit-data", "--max-time", "--max-memory",
-        "--profile-output", "--report", "--emit-ui", "--ui-values",
+        "--profile-output", "--folder", "--report", "--emit-ui", "--ui-values",
     ];
     let mut script: Option<&String> = None;
     let mut skip = false;

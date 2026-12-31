@@ -10,6 +10,134 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.52]
+
+### Added
+
+- `contains(d, "key")` for a dict and a record, `maximum(x)` with one argument, `to_float` and `to_int` of a vector with one value; an unknown field of a spectrum or a signal names the ones that exist.
+- **One new point may be a plain vector**: `model.predict([2, 3])` for a model of two features, with every model.
+- **`init=`, `n_init=` and `max_iter=`** for `kmeans`, `kmedians_model` and `kmedoids_model`, and the field `inertia` to compare different `k`.
+- **A table of numbers goes where a matrix goes**: `kmeans(t, 3)`, `random_forest_model(t.drop("y"), t.y)`. `t as matrix` gives the matrix itself; a column of text is named in the error.
+- **18 functions you know from MATLAB and NumPy**: `isin`, `union`, `intersect`, `setdiff`, `shuffle`, `randperm`, `choice`, `roll` (`circshift`), `cummax`, `cummin`, `searchsorted`, `bincount`, `unwrap`, `sinc`, `deg2rad`, `rad2deg`, `nextpow2`. 46 more names (`prctile`, `movmax`, `lsqcurvefit`, `dblquad`, `isnumeric`, ...) are answered with the Qu form.
+- **`curve_fit` takes a model with one argument per parameter**, `(x, a, b) => a*x + b`, as SciPy does.
+- **An error in Python or MATLAB style shows how Qu writes it.** `for k in 1:3:`, `x++`, `y(1)`, `np.zeros(3)`, `num2str(3)`, `None` and about 150 other habits are answered with the Qu form.
+- **More of what you know from MATLAB and SciPy works as it is**: `butter(4, 0.3, "high")` and the other filter designs, `filter(b, a, x)`, `reshape(x, 2, -1)`, `zeros((2, 3))`, `sort(x, "descend")`, `2 \ x`. Also `x[1 to 3]`, `x[0 to end step 2]`, `dict(a=1, b=2)`, and a list that grows from `[]` with `append`.
+- **Every documented argument can be given by its name.** `linspace(0, 1, n=5)`, `zeros(rows=2, cols=3)`, `spectrogram(x, nfft=64, hop=32, fs=10)` and `normcdf(1, mu=0, sigma=2)` were errors for functions that take these arguments by place. A gap (`savgol(x, order=2)` without the window) is an error that shows the order.
+- **`trapz(y, x=t)`**, and the same for `cumtrapz` and `simpson`, as NumPy writes it.
+- **`read_text`** is `read_all_text`, to go with `write_text`; **`eye(2, 3)`** makes a rectangular matrix, and `eye("a")`, which gave an empty one, is an error.
+- **A sum has its answer while you type it.** At Qu Studio's `qu>` prompt, `0.93*43` shows `= 39.99` before Enter, with the variables of the session (`x*2`, `4.7 kohm * 2 mA`); a click copies it with all its digits. The same in the command palette (Ctrl+Shift+P), where Enter copies.
+- **`qu 0.93*43` in any terminal prints 39.99.** `qu eval "0.93*43"` does, too; it printed nothing.
+- **`qu` alone opens the prompt, and it answers while you type.** `0.93*43` has `= 39.99` beside it before Enter, an open call shows its arguments, Tab completes names, and the arrow keys bring back earlier lines, also those of the last session. `qu` alone printed the list of commands, which is `qu help`.
+- **QuFast, a small calculator that stays open beside your work**: `qu qufast.qu` in `engine/examples/window`. The answer appears while you type, Enter copies it, `*2` goes on with it, and earlier sums can be used again. It is 26 lines of Qu and one page.
+- **Qu Studio: Review** lists possible mistakes of a script with AI: the line, what goes wrong, and the correction where there is one. What Qu finds itself is in the list and marked. A finding about lines that are not in the file is left out.
+- **Qu Studio: Make faster** looks with AI for a quicker way to the same results. Qu measures each line, the model rewrites, and Qu runs both versions. A version with other results is never offered.
+- **`qu compare old.qu new.qu`** runs two versions of a script and says whether results, figures and written files are the same, and which one is faster.
+- **`qu run --profile` shows the time of each line**, next to that of each function.
+- **`t.write("data.csv")`** writes a table. It printed the table and the file name.
+- **`calculate(text)`** works out a sum given as text, with units and the variables in sight, and runs nothing else: no files, no programs, no own functions. `default=` is the answer for a text that is no sum.
+- **`qu check file.qu`** finds mistakes without running the script: unknown functions, options that a function does not have, variables that are never set. `--json` gives the list to other programs.
+- **`(t, y) => -2*y`**: a function written in place can have several parameters, or none. Only `x => ...` and `(t, y) := ...` worked.
+- **A program with its own window has no console window beside it.** `qu build` sees `open_app` or `Frame` in the script; `--console` keeps the console, `--no-console` takes it from any other program. An error at the end is shown in a message window. (Windows)
+- **`open_app(..., single=true)`**: starting the program again brings its open window to the front instead of opening another one. (Windows)
+- **AI in Qu Studio works with models on your own PC.** Ollama and LM Studio are found on their own; Anthropic, OpenAI and any server with an OpenAI-style address can be added. Answers appear while they are written and can be stopped, Qu-bot remembers the conversation, and there is a daily limit. AI stays off until you switch it on.
+- **Suggestions while typing in Qu Studio**: grey text behind the cursor when you pause, Tab accepts it. Qu checks each one first and drops those with a function or option that does not exist.
+- **Qu checks the code that an AI writes.** What does not exist goes back to the model, which corrects it up to twice; what is still wrong is shown above the suggestion. The model is also told the call forms of the Qu functions that fit your request.
+- **AI Assist (Ctrl+I) explains code, adds comments and writes tests**, for the selection or for the file. Add comments refuses an answer that changes the code itself.
+- **Qu Studio helps while you type**: completion with your own names and the most used functions first, the arguments of the open call, the description of a function under the mouse, and wavy lines under functions, options and names that do not exist.
+- **`open_app(folder, api=handler)` gives a Qu program a window of its own.** The folder's `index.html` is the surface, a Qu function does the work, and the script goes on when the window is closed. The page calls Qu with `await qu.call("name", data)`; `page_send("event", value)` reaches it with `qu.on(...)`. No port, no server to stop, nothing to install; only that window can use the program. On Windows the window is the web view that is part of the system (WebView2), so no browser is started; on macOS and Linux an installed Edge, Chrome, Chromium or Brave shows it.
+- **`Frame(...)` opens a window by itself.** A script with sliders, buttons, fields and plots runs with `qu file.qu` and in a program made with `qu build`; only Qu Studio showed such a form. `w.value` reads what the user has entered, `w.text = value` changes a property, `on(...)` takes a function, and `every` timers run while the window is open. The new chapter Windows & Forms describes both kinds of window.
+- **A handler can answer anything**: `http_file(path)`, `http_reply(body, type=, status=, headers=)`. It was JSON with status 200 or 500 only.
+- **`stop_server()`** ends a running `serve` or `open_app` after the current answer, and `exit()` in a handler ends the program. `exit()` was answered as an error and the server ran on.
+- **`every` and `after` timers run while `serve` waits.** They did nothing.
+- **`serve(max_body=n)`** changes the 1 MB limit of a request.
+- **`pick_file()` and `pick_folder()`** ask for a file or folder with the dialog of the system. `types=`, `save=true`, `many=true`, `name=`, `folder=`, `title=`.
+- **`pdf.from_html(page, width=, height=)`** prints a web page, a file or HTML text as a PDF of exactly that size. On Windows the web view of the system draws it, on macOS and Linux an installed browser.
+- **`savefig("figure.png", dpi=200)`** writes a figure as PNG, with its real size in the file. It was an error.
+- **A form can have a canvas**: `c = f.add("canvas")`, then lines, rectangles, circles, text, pictures and outlines with `c.add(...)`. Each is moved and changed like a widget, and `on("drag", ...)`, `"down"`, `"move"`, `"up"`, `"double"`, `"wheel"` and `"key"` say what the mouse does. `w.remove()` and `c.clear()` take things out.
+- **`p.draw()` shows any figure in a form**: whatever `plot`, `semilogx`, `legend` and the others have drawn. `p.on("click", ...)` gives the place in the units of the axes.
+- **`run_script("plot.qu")`** runs another Qu script, or text with `code=`, and returns its output, its error and its figures. Nothing is shared between the two. The second Qu stays open, so running a small script again takes milliseconds.
+- **`figure_data()`** returns the curves of a figure as data: values, names, colours, line styles, limits. It also reads a `.qufig` file.
+- **`process_write` and `process_read_line`** talk to a running program line by line; start it with `process_spawn(..., stdin=true)`.
+
+### Changed
+
+- **An argument of the wrong kind is an error, never the default.** `quantile(x, "0.9")` was the median, `linspace(0, "a", 5)` ended at 1, and `seed("a")` was `seed(0)`. A count is a whole number from 0 on: `max_depth=-1` was a tree without a single split.
+- **A position in a list of positions is checked like a single one.** `x[[-1]]` was the first element, and `x[[-1]] = 5` changed it. In `x[::2]` the step seemed to be read and was not; it is an error that names `x[0:2:end]`.
+- **`rand(0)` is empty**, and so are `randn`, `uniform`, `normal`, `randi`, `poisson`, `exponential`, `binomial` and `chisquare` with a size of 0. They gave one number.
+- **`flip(M, axis=1)` reverses the columns**, as `axis=` counts from 0 in every other function. It reversed the rows, like `axis=0`. `dim=1` and `flip(M, 1)` still mean the rows.
+- **Two cutoffs for a low-pass or high-pass filter are an error.** `butter(2, "low", [0.1, 0.3], 2)` used the first and dropped the second.
+- **`reshape([1, 2, 3], 0, 3)` and `rot90(M, 1.5)` are errors.** The first threw the values away, the second turned once.
+- **`rand(rows=3, cols=2)` gives a 3 by 2 matrix.** It gave a single number: `rand` and `randn` ignored named arguments without a word.
+- **An option that a function does not use is an error, also `seed=`, `axis=` and `dim=`.** `fft(x, seed=3)`, `upper("a", dim=3)` and `linspace(0, 1, 3, axis=1)` ran as if it were not there.
+- **`ablation_study`, `cv_stability`, `rfe`, `mrmr` and `astar_mrmr` tell a continuous target from classes.** Without `kind=` every target was taken as classes, and a continuous one scored zero for each feature. A misspelt `kind=` is an error.
+- **`qu script.qu data.csv` gives `data.csv` to the script** (`argv()`); it was dropped unless a `--` stood before it. An option that `qu` does not know is an error: `qu x.qu --sandbx` ran the script without the sandbox.
+- **Before anything goes to an AI service that is not on your PC, Qu Studio shows the exact text and asks.** The AI settings list every request of the session with its full text. The cloud models of Ollama count as such a service.
+- **API keys are kept in the key store of the system**, no longer in a plain file. Keys from an older version are moved there. The built-in small model, which never worked in a released Studio, is gone.
+- **`nnls` gives the solution for data of any size.** Very small or very large numbers (1e-250, 1e200) gave `x = 0` without a word, and columns that are nearly alike stopped the search early. When its own limit of steps is used up it now says so.
+- **`read_input` typed into `qu repl` reads the next line.** The REPL hung.
+- **`process_kill` also gets through while a `process_write` waits** for a program that does not read.
+- **`stdin=none` sends nothing.** It sent the word `none`; a list sent its printed form and is now an error.
+- **`process_poll` and `process_wait` no longer wait for a program that the started one left running.** They came back only when that program ended too.
+- **`process_kill` from another worker works while a `read_line` waits for the program.** Both waited for ever.
+- **`process_read` keeps a character whose bytes arrive in two parts.** It came out as two replacement characters.
+- **`exec(..., [args], shell=true)` is an error.** The arguments were dropped. A `timeout=` that is no number is an error too; it meant no time limit.
+- **A binary upload to `serve` arrives as bytes** (a vector of 0-255). It arrived as damaged text.
+- **`serve` refuses handler requests made by another web site** (403). Any page open in the browser could send them.
+- **PNG files are compressed.** `save_image` wrote them uncompressed.
+- **A form refuses a value with the name of the property that is wrong**, and plots in it also take a matrix of one row or column.
+- **A form refuses a property that the widget does not have**, and names those it has. `title=` on a label did nothing.
+- **A list in a form without `value=` stands at its first option** for the program, too. Its `value` was `""`, while Studio showed the first option.
+- **The plot of a form takes NaN as a gap** in `x=` and `y=`. It was refused.
+- **A server or window keeps the newest 100 figures of its functions.** Each `figure()` in a handler stayed in memory until the program ended.
+
+### Fixed
+
+- **`length()` of a result with fields was 0**: `length(findpeaks(y))` read as "no peaks". It is an error now that names the fields.
+- **`--profile` counted a function that calls itself once for every level.** `fib(20)` took 1292 % of the time of the script.
+- **Points that are `nan` are named by `curve_fit`**, with the way to leave them out.
+- **`append(r, x)` on its own line did nothing without a word**, the most frequent mistake of people who come from Python. A note says so once and shows `r = append(r, x)` and `@r.append(x)`; `qu check` and the editor mark it before the script runs. The same for `sort`, `reverse`, `insert`, `replace` and their relatives.
+- **A model trained on scrambled labels without a word** when `y` was written `[zeros(60); ones(60)]`: that is a matrix of two rows, and it was read as 0, 1, 0, 1, ... Every function that takes `X, y` now says so and shows `[a, b]`.
+- **`kmeans` often found wrong groups.** It started from random rows and tried once: on 200 data sets with three clearly separate groups, 182 came out wrong. `kmeans`, `kmeans_centers`, `kmeans_model`, `kmedians_model`, `kmedoids_model` and the start of `gmm_model` now begin with k-means++ and keep the best of 10 starts; on 18 data sets the sum of squares is that of scikit-learn 1.8 with 10 starts, or within 0.6 %. For `k = 1` the centre is the mean (it was a random row), and a row with nan is an error (it went to group 0). Labels can differ from before: they are numbered in the order of the first row of each group.
+- **`curve_fit` said "converged" far from the minimum when the data were small numbers**, such as a current in microamperes or the curve of a diode; `least_squares` also missed fits with badly scaled parameters. Both now use the trust-region method of MINPACK. Of 192 test fits they find the minimum in 171, SciPy in 170; it was 137 and 153. `circuit_fit` uses the same solver.
+- **A model that gives `nan` at the starting values is an error.** The starting values came back, from `least_squares` even as `converged = true`.
+- **A slice with a fractional step ended the program.** `x[0:0.5:3]` ran until the memory was full, and `x[0:1.5:3]` took a step of 1. `zeros(1e12)` ended it, too, and so did other sizes beyond the memory, in `hann`, `linspace`, `eye`, `fft` or a product of matrices. All of these are errors that a script can catch.
+- **`append` in a loop keeps a function of your own named `append`.** The fast path used the one that is built in.
+- **Nothing leads out of `--sandbox` any more.** `StreamURL` was missing in the list of refused functions: a script in the sandbox could read a file and send it to a web address. Every connection is now also refused at the place where it is made. Paths of another computer (`\\server\share`) are not opened in the sandbox, because the name alone can carry data out. A script could end it with `sandbox_mode(false)`, and `spawn`, `pmap`, `parallel for`, `run ... on` and worker timers did not know of it: a function in them could write files and start programs. `animate`, `explore`, `algorigram`, `diagram_pipeline` and `flush` wrote their file in the sandbox. **`--dry-run`** had the same gaps, and a script started with `run_script` really wrote its files. If you use `--sandbox` for scripts of other people, update.
+- **`axis=`, `dim=` and `seed=` arrive in every form of call.** `M |> sum(axis=1)` and calls through a module ignored them, a function of your own with a parameter `axis` got 0 for `axis="rows"`, and `table(dim=[1, 2])` lost the column.
+- **A wrong `axis=` or `seed=` is an error.** `sum(M, axis=-1)` and `axis="rows"` summed down the columns, `seed="abc"` was seed 0.
+- **`@x.sort(descending=true)`** sorts downwards. It ignored the option.
+- **`find(X * w > 0)` works.** A mask of one column or one row was refused.
+- **The handbook shows every option of `rfe`, `cv_stability`, `ablation_study`, `astar_mrmr`, `k_fold`, `compile`, `tree_model` and `svm_model`**, the digits of `round(x, 2)`, the base of `log(8, 2)` and `hop=` of `stft`. They worked, but were not described.
+- **Ctrl+C at the `qu` prompt stops the running code** at its next statement and keeps the variables. It ended the prompt and lost the session.
+- **`:vars`** lists only your variables, and `NO_COLOR` turns the colours of the prompt off.
+- **Functions that share a line in the handbook show their own call form** in `help`, the editor and the prompt. `ylim(` showed `xlim(lo, hi)`, and 100 others were like it. The handbook also had wrong defaults for `adagrad`, `nadam`, `adamax`, `adabelief` and others.
+- **"Fix with AI" could delete most of a long script.** Only the last 2000 characters were sent, but the answer replaced the whole file when it was applied. The whole file is sent now, and only the lines that change come back.
+- **"Fix with AI" is offered only while the script that failed is open.** With another file in front it sent that file, with an error that was not in it.
+- **Studio showed "Asking the model" for ever when an AI request had failed.** It shows the reason now.
+- **A snippet could go into a script twice in Qu Studio**, when you came back to the editor from another view, or into another script when a picture was open. It goes in once, at the cursor of the open script, and all its lines get the indentation of that place.
+- **The command palette starts empty.** It kept the last search, so the next one found nothing.
+- **`base64_decode` refuses `=` in the middle of its input.** It was read as a zero.
+- **`svd`, `pinv`, `cond` and least squares keep every digit.** For some well-conditioned matrices, up to half the digits were lost: an error of 3e-10 for a 480 x 44 matrix with condition number 47, now 1e-14. Complex matrices, `nnls` and the curve fits used the same step.
+- **`svd` and `pinv` of a complex matrix with NaN are an error.** They never returned.
+- **`x = request.by` ends at the end of its line.** After a dot, `by`, `to`, `in`, `step` and the other joining words are the name of a field; the next line was taken as part of the expression.
+- **`exec(..., timeout=)` returns a long output.** With more than 64 KB, the program was stopped at the time limit and the output was empty. What a program printed before it was stopped is returned, too.
+- **`shell` and `exec(shell=true)` pass quotes on under Windows.** `echo "a b"` arrived as `\"a b\"`, and `> "my file.txt"` failed.
+- **`exec(program, [])` works.** The empty list was refused.
+- **`read_input` in Studio, Jupyter and other kernels is an error that says what to do.** It hung for ever.
+
+### Qu Studio: run, figures, output and export
+
+- **Running a file starts with no figures.** Figures of earlier runs are no longer drawn over, and names opened by an earlier `import` are forgotten. Cells, selections and prompt lines still add to what is there. **Keep** now works: the earlier figures stay beside the new ones. A file with a typing error leaves everything as it was. The number in the `plot:` line is the figure's number, not the count of plot calls.
+- **An edited module file is read again.** After a change in `helper.qu`, running the script that imports it still used the old functions until a restart.
+- **Export writes the figures on screen.** PDF, HTML, LaTeX and `.qufig` no longer run the script again. PNG is in the list. The terminal names each file written.
+- **Long output arrives whole.** Lines in the middle of long output were lost. The terminal says when earlier lines are not shown and offers "Save full output of the last run". Blank lines are kept.
+- **Run during a run is refused.** Ctrl+Enter while a script was running started a second interpreter without the variables. Pressing Stop twice no longer reports an error.
+- The prompt shows results, as `qu repl` does. `help(sin)` is the same as `help("sin")`.
+- An error shows every call with its function, file and line. The file is the one that defines the function, also when another file or the prompt calls it. An error in a selection names the line in the file.
+- A report written by a run is listed in the Figures panel with Open and Print. Printing one no longer changes the layout of the window afterwards. A short one no longer ends with an empty sheet.
+- With one session per file, a running script keeps printing, and Stop still stops it, after another tab is chosen. Saving an untitled script keeps its variables and figures. Refresh in the right-click menu ends a running script and the interpreters of the tabs; the shared one keeps its variables.
+- DSP Spectrum shows what the script prints. Changing the figure look says to press Run.
+
 ## [0.4.51]
 
 ### Added
@@ -32,6 +160,15 @@ changes are called out.
 
 ### Fixed
 
+- **Qu Studio: each tab has its own undo history.** Ctrl+Z could put another file's text into the tab, and Save then wrote it to disk.
+- **Qu Studio: closing the window asks about unsaved tabs** (Save all, Discard or Cancel), and closing a changed tab now offers Save. It dropped them without asking.
+- **Qu Studio: the recovery copy covers every unsaved tab** and stays until you answer the restore question. It held one tab and was deleted while the question was still open. Each window has its own copy, so a second window no longer offers or deletes the work of the first. A file too large for a copy (about 5 MB in all) is named.
+- **Qu Studio: Ctrl+R asks before replacing unsaved edits,** and Ctrl+Z undoes a reload.
+- **Qu Studio: scripts typed in SeriPlot, Interactive and the GUI designer are kept** when you switch panels. SeriPlot and Interactive have "Open in editor".
+- **Qu Studio: a catalog demo opens as a copy.** Save asks where to put it, and its files go to your open folder or Documents, not the installation. The two demos that failed on `savefig` run.
+- **Qu Studio: a newly saved file appears in the file tree,** which also updates when you come back to the window.
+- **Qu Studio: typing on after a save no longer warns "Changed on disk".** It took your own save for a change by another program.
+- **Qu Studio: text typed with every tab closed starts a new tab.** It could not be saved.
 - **The `as V` error points to `x in V`.** It said unit conversion was not implemented.
 - **`describe` leaves NaN out.** It counted NaN as a value, printed NaN for the mean and gave quartiles that disagreed with `median`.
 - **`insert_column` takes one value for every row**, as its documentation said. A number or a string was refused.
@@ -73,8 +210,8 @@ changes are called out.
 - **The `fontsize` documentation named the wrong unit.** A bare number is in canvas units (0.1 mm), not points; `fontsize(pt(10))` gives points. The behaviour is unchanged.
 - **`serve`: a refused request now gets its whole error reply.** When a request was turned away before it had been read in full (headers too large, body over 1 MB), the server closed the connection over the unread bytes; on Windows a client could then see the reply cut off or not at all.
 
-## [0.4.49]
-
+## [0.4.49]
+
 ### Added
 
 - **Qu Studio: the AI assistant is optional and off by default.** A new master switch (`Enable AI assistant (off by default)`, in the AI settings; palette: `AI: Turn on` / `AI: Turn off`) gates every AI feature. While it is off Studio shows no mascot chat, no "Fix with AI", no AI Assist bar, no AI palette entries and no Ctrl+Alt+Space completion, and the backend refuses every AI command (`llm_chat`, `llm_complete`, `llm_fix_error`, `llm_transform_code`, `test_llm_provider`, `list_llm_models`) with `AI is off - turn it on in Settings` before it builds a request, reads a key, loads a model or opens a connection. When on, a status-bar chip (`AI: Anthropic -> api.anthropic.com`, `AI: Local`) shows where requests go, and clicking it turns AI off at once, discarding any reply still in flight. A settings file from an earlier version loads as off. What each provider receives is documented in the Studio chapter ("AI assistant"), together with what is not delivered yet.

@@ -81,7 +81,7 @@ xlabel("Student-to-teacher ratio (synthetic data)")
 title("The evolution of a beeswarm", align = "left")
 grid off
 
-savefig("catalog/qu_beeswarm_continents.svg")
-print("wrote catalog/qu_beeswarm_continents.svg, worldwide average = {round(overall_avg, 1)}")
+savefig("qu_beeswarm_continents.svg")
+print("wrote qu_beeswarm_continents.svg, worldwide average = {round(overall_avg, 1)}")
 
 show plot

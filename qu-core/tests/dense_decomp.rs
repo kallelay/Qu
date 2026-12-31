@@ -9,8 +9,11 @@
 //! inputs.
 
 use nalgebra::DMatrix;
-use qu_core::linalg::{self, LinalgError, BLOCKED_EIGGEN_MIN, BLOCKED_EIGSYM_MIN, BLOCKED_QR_MIN, BLOCKED_SVD_MIN};
+use qu_core::linalg::{self, LinalgError, BLOCKED_EIGGEN_MIN, BLOCKED_EIGSYM_MIN, BLOCKED_QR_MIN};
 use qu_core::matrix::Matrix;
+
+/// Where the SVD used to change its method; the sizes around it stay tested.
+const BLOCKED_SVD_MIN: usize = 128;
 
 fn pseudo(n: usize, seed: u64) -> Vec<f64> {
     let mut s = seed;

@@ -499,6 +499,19 @@ fn binds_loopback_only_by_default_and_all_interfaces_with_open_true() {
             assert_eq!(get(port, "/t.txt").status, 200);
             finish(h);
 
+            // Set by .cargo/config.toml, so that Windows does not ask about the
+            // firewall for every build; the release check runs this with 0.
+            if std::env::var("QU_LISTEN_LOCAL").is_ok_and(|v| v != "0" && !v.is_empty()) {
+                let port = free_port();
+                let h = start(format!("serve({port}, \"{}\", open=true, max_requests=1)", q(&site)));
+                assert_eq!(get(port, "/t.txt").status, 200);
+                let it = finish(h);
+                assert!(it.out.contains("QU_LISTEN_LOCAL is set"), "{}", it.out);
+                eprintln!("QU_LISTEN_LOCAL is set: open=true is not checked from the LAN address");
+                let _ = std::fs::remove_dir_all(base);
+                return;
+            }
+
             let port = free_port();
             let h = start(format!("serve({port}, \"{}\", open=true, max_requests=1)", q(&site)));
             let _ = connect(port);
@@ -538,7 +551,7 @@ fn bad_arguments_and_unknown_options_are_errors_not_hangs() {
     assert!(err(format!("function h(r)\n return 1\nend function\nserve(0, \"{s}\", api=h, prefix=\"api\")")).contains("must start with"));
     assert!(err(format!("function h(r)\n return 1\nend function\nserve(0, \"{s}\", api=h, prefix=\"/\")")).contains("prefix"));
     assert!(err(format!("serve(0, \"{s}\", max_requests=0)")).contains("max_requests"));
-    assert!(err(format!("serve(0, \"{s}\", open=1)")).contains("open="));
+    assert!(err(format!("serve(0, \"{s}\", open=2)")).contains("open="));
     let _ = std::fs::remove_dir_all(base);
 }
 

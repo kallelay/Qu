@@ -29,16 +29,17 @@ chapters = ("book/src/stdlib/core-math.md",
             "book/src/stdlib/collections-strings.md",
             "book/src/stdlib/file-io.md",
             "book/src/stdlib/concurrency.md",
+            "book/src/stdlib/windows-forms.md",
             "book/src/stdlib/repl-diagnostics.md")
 
 chapter_names = ("Core maths", "Signal processing", "Compressed sensing",
                  "Noise", "Statistics & ML", "Plotting", "Images",
-                 "Collections & strings", "File I/O", "Concurrency",
+                 "Collections & strings", "File I/O", "Concurrency", "Windows & forms",
                  "REPL & diagnostics")
 
 chapter_pages = ("core-math", "signal-processing", "compressed-sensing",
                  "noise", "statistics-ml", "plotting", "images",
-                 "collections-strings", "file-io", "concurrency",
+                 "collections-strings", "file-io", "concurrency", "windows-forms",
                  "repl-diagnostics")
 
 # `split_cells` and the other shared text helpers come from the module
@@ -704,7 +705,7 @@ doc_pages = ("start-here", "from-zero", "quickstart", "fundamentals",
              "numerics-dsp", "specialized", "stdlib-overview",
              "core-math", "signal-processing", "compressed-sensing", "noise",
              "statistics-ml", "plotting", "images", "collections-strings",
-             "file-io", "concurrency", "repl-diagnostics", "agent-guide",
+             "file-io", "concurrency", "windows-forms", "repl-diagnostics", "agent-guide",
              "tour")
 
 function strip_tags(s)

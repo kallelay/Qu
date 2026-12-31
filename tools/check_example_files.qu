@@ -41,6 +41,7 @@ CHAPTERS = ("book/src/stdlib/core-math.md",
             "book/src/stdlib/collections-strings.md",
             "book/src/stdlib/file-io.md",
             "book/src/stdlib/concurrency.md",
+            "book/src/stdlib/windows-forms.md",
             "book/src/stdlib/repl-diagnostics.md")
 
 # Opening a file for reading. A path here must already exist.

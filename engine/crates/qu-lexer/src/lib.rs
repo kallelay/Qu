@@ -75,6 +75,31 @@ pub enum Tok {
     Unknown(char),
 }
 
+impl Tok {
+    /// The token as a reader would name it, for "expected ..., found ...".
+    pub fn describe(&self) -> String {
+        match self {
+            Tok::Int(n) => format!("`{n}`"),
+            Tok::Float(x) => format!("`{x}`"),
+            Tok::Imag(x) => format!("`{x}i`"),
+            Tok::UnitLit(x, unit) => format!("`{x} {unit}`"),
+            Tok::Str(s) | Tok::RawStr(s) => {
+                let line = s.lines().next().unwrap_or("");
+                let short: String = line.chars().take(30).collect();
+                let more = if short.len() < s.len() { "..." } else { "" };
+                format!("the text \"{short}{more}\"")
+            }
+            Tok::Ident(s) => format!("`{s}`"),
+            Tok::Suffixed(s, sigil) => format!("`{s}{}`", sigil.symbol()),
+            Tok::Keyword(k) => format!("`{k}`"),
+            Tok::Op(o) => format!("`{o}`"),
+            Tok::Newline => "the end of the line".into(),
+            Tok::Eof => "the end of the file".into(),
+            Tok::Unknown(c) => format!("`{c}`"),
+        }
+    }
+}
+
 /// The type a suffix on a name asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sigil {
@@ -302,6 +327,11 @@ fn ends_in_end_do(out: &[Token]) -> bool {
     matches!(out, [.., a, b] if a.tok == Tok::Keyword("end") && b.tok == Tok::Keyword("do"))
 }
 
+/// `request.by` ends its line: after a dot, a keyword is the name of a field.
+fn ends_in_field(out: &[Token]) -> bool {
+    matches!(out, [.., a, b] if a.tok == Tok::Op(".") && matches!(b.tok, Tok::Keyword(_)))
+}
+
 /// Should a newline be suppressed (treated as continuation) given the last
 /// significant token emitted?
 fn suppress_newline_after(t: &Tok) -> bool {
@@ -365,6 +395,7 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
                 .map(suppress_newline_after)
                 .unwrap_or(true) // suppress leading blank lines
                 && !ends_in_end_do(&out)
+                && !ends_in_field(&out)
                 || ends_in_infix_xor(&out);
             if !suppress {
                 out.push(Token {
@@ -577,6 +608,26 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
         }
 
         // operator (longest match)
+        // `x .< 2`, `x .== y` as in Julia: every comparison of Qu already goes
+        // element by element. Say so, and read on as if the dot were not there.
+        if c == '.' {
+            let op = match (lx.peek2(), lx.peek3()) {
+                (Some('<'), Some('=')) => "<=",
+                (Some('>'), Some('=')) => ">=",
+                (Some('<'), _) => "<",
+                (Some('>'), _) => ">",
+                (Some('='), Some('=')) => "==",
+                (Some('!' | '~'), Some('=')) => "!=",
+                _ => "",
+            };
+            if !op.is_empty() {
+                lx.bump();
+                let msg = format!("write `{op}` without the dot: comparisons work element by element");
+                errors.push(LexError { msg, span: lx.span(sb, sl, sc) });
+                continue;
+            }
+        }
+
         if let Some(op) = match_operator(&lx) {
             for _ in 0..op.chars().count() {
                 lx.bump();
@@ -912,6 +963,10 @@ mod tests {
         // a complete statement keeps its newline
         let k2 = kinds("a = 1\nb = 2");
         assert!(k2.contains(&Tok::Newline));
+        // a keyword continues its line, a field named like one does not
+        assert!(!kinds("for i in 1 to 9 by\n2").contains(&Tok::Newline));
+        assert!(kinds("a = r.by\nb = 2").contains(&Tok::Newline));
+        assert!(kinds("a = r.to\nb = 2").contains(&Tok::Newline));
     }
 
     #[test]
@@ -985,6 +1040,18 @@ mod triple_raw_tests {
         let (toks, errs) = lex_checked("r\"\"\"say \"hi\"\"\"\"");
         assert!(errs.is_empty(), "{errs:?}");
         assert_eq!(toks[0].tok, Tok::RawStr("say \"hi\"".into()));
+    }
+
+    #[test]
+    fn a_dot_before_a_comparison_is_explained() {
+        for (src, op) in [("x .< 2", "<"), ("x .>= 2", ">="), ("x .== y", "=="), ("x .!= y", "!="), ("x.~=y", "!=")] {
+            let (_, errs) = lex_checked(src);
+            assert_eq!(errs.len(), 1, "{src}: {errs:?}");
+            assert!(errs[0].msg.contains(&format!("write `{op}` without the dot")), "{src}: {errs:?}");
+        }
+        for src in ["1.<2", "x .* y", "x.^2", "x.a > 2", "x .= 3", "x.' * y"] {
+            assert!(lex_checked(src).1.is_empty(), "{src}");
+        }
     }
 
     #[test]

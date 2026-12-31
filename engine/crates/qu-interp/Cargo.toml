@@ -23,6 +23,8 @@ qu-archive = { path = "../qu-archive" }
 # `atanh` do NOT need this crate: `std::f64` already provides correct,
 # accurate implementations of all seven directly as inherent methods.
 libm = "0.2"
+# compresses the PNGs Qu writes; already in the tree through qu-archive
+flate2 = "1"
 # `load_library`/`native_call` (see `native_ops.rs`): dlopen/LoadLibrary
 # behind one API. Pure Rust over the OS loader, no C build step, so the
 # Windows build needs nothing new -- which is why the fixed-signature
@@ -300,6 +302,24 @@ qu-ooxml = { path = "../qu-ooxml", optional = true }
 qu-docx = { path = "../qu-docx", optional = true }
 qu-pptx = { path = "../qu-pptx", optional = true }
 
+# The window of `open_app` and `Frame`, and `pdf.from_html` (v0.4.52): the
+# web view that is part of Windows. The same versions as in Qu Studio, which
+# shows its own window with them. The loader is linked in, so there is no DLL
+# to ship; a PC without the WebView2 runtime uses an installed browser.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.19.1"
+windows = { version = "0.39", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [features]
 xlsx = ["dep:qu-xlsx", "dep:qu-ooxml"]
 docx = ["dep:qu-docx", "dep:qu-ooxml"]
@@ -319,4 +339,3 @@ lopdf = "0.47"
 # tests/archives.rs builds encrypted zips and deflate/gzip bombs with the
 # same libraries qu-archive reads them with.
 zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto"] }
-flate2 = "1"

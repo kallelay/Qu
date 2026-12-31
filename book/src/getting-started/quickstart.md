@@ -204,6 +204,70 @@ a multi-line string literal are never touched. `qu fmt` is idempotent and
 checks its own output (same tokens, only whitespace changed) before it
 writes a file, refusing with exit status 2 if that ever fails.
 
+### `qu check` -- find mistakes without running (*new in v0.4.52*)
+
+```bash
+qu check analysis.qu        # one or more files; exit 1 if something was found
+qu check analysis.qu --json # the same as one JSON document, for other programs
+```
+
+```text
+analysis.qu:7:5: unknown function `foo` -- `apropos("word")` searches the builtin names, `builtins()` lists them all
+analysis.qu:8:19: `plot` has no option `colr=`
+analysis.qu:9:7: `zz` is not defined
+```
+
+It names functions, options and variables that do not exist, and the first
+syntax error. It stays silent where it cannot be sure: a variable counts as
+defined when the script sets it anywhere, and when an imported file cannot be
+read, names are not judged. It does not look at values, units or sizes. The
+language server and Qu Studio's editor show the same findings while you type.
+
+### `qu compare` -- same results, and which is faster? (*new in v0.4.52*)
+
+```bash
+qu compare old.qu new.qu             # runs both in turn, three times each
+qu compare old.qu new.qu --dry-run   # neither of them writes a file
+```
+
+```text
+same results: 4 variables, 1 line of output, 0 figures
+  only in old.qu: i
+  only in new.qu: c
+old.qu    31.5 ms
+new.qu   0.676 ms   47 times faster
+```
+
+It compares the printed text, the figures, the data that goes into files and
+the variables that both scripts have at the end. Each run has a fresh start.
+Numbers may differ by rounding: `--rtol` (default `1e-9`) is the allowed
+difference of a number, relative to its size. Beside a much larger number of the
+same array or matrix column, a ten-thousandth of that applies to the larger one.
+Whole numbers have to be the same, unless you allow more than the default. A
+printed number has only its printed digits: with six or more of them the last
+may differ by one, with fewer it has to be the same, because Qu prints 0.5 only
+for a number that is 0.5.
+
+What changes from one run of the old script to the next, such as a time or the
+clock, says nothing about the new one; it is left out and named, and the rest of
+the same record, list or output is still compared. A function whose code has
+changed is named too: only what the script does with it is compared.
+A different result is shown with both values, and the exit code is then 1:
+
+```text
+different results
+  m: 1.832537, was 1.831621
+```
+
+"Faster" is said only when the slowest run of one script beats the fastest of
+the other; otherwise it is "about as fast". `--runs 5` runs each more often,
+`--ignore a,b` leaves variables out, `--max-time` and `--max-memory` work as
+for `qu run`, `--folder` says where imports are looked for, and `--json` gives
+the result to another program. With `--sandbox` the new script may moreover read
+only the files that the old one reads. Without `--dry-run` both scripts really
+write their files, and a file that is written line by line with `fopen` is not
+compared.
+
 ### Editor plugins -- `qu editors` (*new in v0.4.9*)
 
 Highlighting, "run this file" and live syntax errors for Qu are available for
@@ -246,11 +310,13 @@ the language server described next.
 `qu lsp` is a Language Server Protocol server. An editor starts it, sends it
 the text you are editing, and gets back what it needs to show:
 
-- syntax errors as you type, from the same parser `qu run` uses;
+- syntax errors as you type, from the same parser `qu run` uses, and as warnings
+  what `qu check` finds (since v0.4.52);
 - on hover, a builtin's signature and one-line summary (`butter(order, kind,
   cutoff, fs)`), or the header line of a function you wrote;
 - completion of builtins, of the functions and variables in the file, and of
-  keywords; after `xlsx.`, that module's members;
+  keywords; after `xlsx.`, that module's members; inside a call, the options of
+  that function (since v0.4.52);
 - the parameter list while you type a call, with the current parameter marked;
 - an outline of the file: functions, `#%%` cells and `# --- title` sections;
 - go to definition, for a function or variable defined in the same file.
@@ -310,7 +376,7 @@ CI job, or anything you want a hard ceiling on:
   polls) before getting killed.
 - **`--sandbox`** — denies a fixed list of capability-bearing builtins at
   call time instead of running them: `http_get`, the `tcp_*` family,
-  `listen_pool`, `python_exec`, and file-*write* operations specifically
+  `listen_pool`, `serial_open`, `python_exec`, and file-*write* operations specifically
   (`write_csv`, `touch`, `fopen`/`StreamFile` opened in a write mode).
   File *reads* stay allowed — a sandboxed script can still load input data
   with `read_csv`/`fopen(path, "r")`/etc., it just can't reach the
@@ -321,17 +387,27 @@ CI job, or anything you want a hard ceiling on:
   does nothing about CPU/memory exhaustion on its own. Pair it with
   `--max-time`/`--max-memory` for that: `--sandbox --max-time 10
   --max-memory 256` together is the realistic "run this untrusted script"
-  recipe; neither flag alone is a complete answer. It is a list of what is
-  denied, and the serial port and environment builtins are not on it: a
-  sandboxed script can still use `serial_open`, `serial_ports` and `getenv`.
+  recipe; neither flag alone is a complete answer. The script cannot switch
+  it off, and its workers (`spawn`, `pmap`, `parallel for`) are covered too
+  (*since v0.4.52*), and it cannot open a serial port (*since v0.4.52*).
+  *Since v0.4.52* every connection is also refused where it is made, so
+  `StreamURL`, which was missing in the list, is closed too, and on Windows a
+  path that begins with two slashes, which can lead to another computer, is not
+  opened. A sandboxed script can still use `getenv` and `serial_ports`.
 - **`--profile`** (optionally with `--profile-output <path>`) — reports,
-  to stderr by default or to the given file, per-function call count/total
-  wall time/time% (aggregated across every call to that function name,
-  sorted hottest-first) plus the run's peak resident memory:
+  to stderr by default or to the given file, the lines and the functions of
+  the script that took most time, slowest first, plus the run's peak
+  resident memory. The time of a line includes what it calls, that of a
+  loop its body. The lines are *new in v0.4.52*, and so is JSON for another
+  program, which a path that ends in `.json` gives:
   ```
   qu profile
     wall-clock time : 0.842s
     peak RSS        : 61 MB
+
+    line      times   total time   time %
+    12            1      0.812s    96.4%  for epoch in 1 to 50
+    13           50      0.701s    83.3%  loss = train_epoch(data)
 
     function                       calls   total time   time %
     train_epoch                       50      0.701s     83.3%
@@ -433,13 +509,14 @@ Notes on what just happened:
 - `:=` defines a one-line, non-recursive, *elemental* function (call it on a
   vector and it maps automatically); `function ... end function` is the
   multi-statement form with explicit `return`.
-- **Qu has no closures.** A function (nested, or an anonymous lambda) cannot
-  see the local variables of the function that encloses it; it can read
-  top-level (global) variables, and anything it needs from its caller must be
-  passed as an argument. A function definition nested inside another function
-  is not private to it: running the outer function defines the inner one in
-  the **global** function namespace, where it can clash with (and replace) a
-  function of the same name.
+- **A named function does not see the variables of a function around it.** It
+  can read top-level (global) variables, and anything else it needs must be
+  passed as an argument. A short function (`x => x * k`) made in a function
+  keeps the values that its variables had then; made at the top level, it reads
+  the variables as they are when it is called. A function definition nested
+  inside another function is not private to it: running the outer function
+  defines the inner one in the **global** function namespace, where it can
+  clash with (and replace) a function of the same name.
 - `start to stop [step delta]` is a range, **inclusive at both ends** —
   unlike Python's `range`.
 - `"{expr}"` interpolates directly in a double-quoted string, with an

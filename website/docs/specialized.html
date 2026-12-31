@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -159,7 +160,7 @@ k = <span class="f">kmeans_model</span>(X, <span class="n">2</span>, <span class
 p = <span class="f">pca_model</span>(X, <span class="n">1</span>)                  <span class="c"># .predict projects onto the fitted components</span>
 <span class="f">print</span>(<span class="s">"cluster of row 0: {k.predict(X)[0]}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>cluster of row 0: 1</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>cluster of row 0: 0</pre></div></div>
 <p>The plain <code>ridge</code>, <code>kmeans</code>, <code>pca</code> builtins are still there and are the simpler choice when you do not need <code>.predict</code> on new data later. The <code>_model</code> versions exist for when you do.</p>
 <h3>Pipelines</h3>
 <p>A pipeline composes named stages into one fit/predict/score object. Every stage but the last is a plain transform; the last is an estimator <code>(X, y) -&gt; model</code>. Stages are named by string, the same convention <code>pmap</code> and <code>spawn</code> use, because a stage has to be re-runnable inside the pipeline.</p>
@@ -405,7 +406,7 @@ port = <span class="f">serial_mock</span>(device)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

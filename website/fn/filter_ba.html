@@ -80,7 +80,7 @@
 <div class="ioitem"><code>a</code> <span class="iotype">vector or Signal</span><span class="iodesc"><code>x</code>: a length-N vector or <code>Signal</code>.</span></div>
 <div class="ioitem"><code>x</code> <span class="iotype">vector or Signal</span><span class="iodesc">as for <code>a</code> above</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">vector or Signal</span></div>
-</td><td>Returns a same-length vector or <code>Signal</code>. Apply a transfer function given as raw numerator and denominator coefficients, direct form II transposed. For a function you derived yourself, or a script ported from MATLAB (<code>filter(b, a, x)</code>) or scipy (<code>lfilter</code>) — <code>filter</code> itself is the higher-order predicate filter here, so the name is taken. Warns above order 8, where a direct form loses accuracy and second-order sections do not.</td></tr>
+</td><td>Returns a same-length vector or <code>Signal</code>. Apply a transfer function given as raw numerator and denominator coefficients, direct form II transposed. For a function you derived yourself, or a script ported from MATLAB (<code>filter(b, a, x)</code>) or scipy (<code>lfilter</code>). The same as <code>filter(b, a, x)</code>. Warns above order 8, where a direct form loses accuracy and second-order sections do not.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -424,7 +424,7 @@ ellip filter has 4 poles</pre></div><figure class="fig"><svg xmlns="http://www.w
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

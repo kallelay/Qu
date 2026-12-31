@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -174,9 +175,9 @@ f  = <span class="f">linspace</span>(<span class="n">0</span>, fs / <span class=
 <span class="f">title</span>(<span class="s">"The four basic filter shapes"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (512 points)
-· plot: figure 2 (512 points)
-· plot: figure 3 (512 points)
-· plot: figure 4 (512 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· plot: figure 1 (512 points)
+· plot: figure 1 (512 points)
+· plot: figure 1 (512 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -291,8 +292,8 @@ f  = (<span class="n">0</span> <span class="k">to</span> <span class="f">length<
 <span class="f">print</span>(<span class="s">"magnitude at 60 Hz after:  {Yf[60]:.2f}"</span>)
 <span class="f">print</span>(<span class="s">"attenuation: {mag2db(Yf[60] / Xf[60]):.1f} dB"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 5 (501 points)
-· plot: figure 6 (501 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 2 (501 points)
+· plot: figure 2 (501 points)
 magnitude at 60 Hz before: 299.07
 magnitude at 60 Hz after:  0.87
 attenuation: -50.8 dB</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
@@ -398,7 +399,7 @@ faxis = <span class="f">linspace</span>(<span class="n">0</span>, fs / <span cla
 idx60 = <span class="f">where</span>(<span class="f">abs</span>(faxis - <span class="n">60</span>) &lt; <span class="n">0.5</span>)
 <span class="f">print</span>(<span class="s">"notch depth at 60 Hz: {fresp[idx60[0]]:.1f} dB"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 7 (512 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (512 points)
 notch depth at 60 Hz: -68.1 dB</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
@@ -486,7 +487,7 @@ notch depth at 60 Hz: -68.1 dB</pre></div><figure class="fig"><svg xmlns="http:/
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

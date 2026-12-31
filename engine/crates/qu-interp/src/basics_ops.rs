@@ -276,6 +276,7 @@ fn kron(a: &Value, b: &Value) -> R<Value> {
         return e("kron: empty argument");
     }
     let (orows, ocols) = (ar * br, ac * bc);
+    super::room_for("kron", orows, ocols)?;
     let mut out = vec![0.0; orows * ocols];
     for j in 0..ac {
         for i in 0..ar {
@@ -312,6 +313,7 @@ fn outer(a: &Value, b: &Value) -> R<Value> {
     if u.is_empty() || v.is_empty() {
         return e("outer: empty argument");
     }
+    super::room_for("outer", u.len(), v.len())?;
     let mut out = Vec::with_capacity(u.len() * v.len());
     for vj in &v {
         for ui in &u {

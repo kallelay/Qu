@@ -161,4 +161,4 @@ text(28200, n - 2.55, "linetype", size = 12, align = "left")
 box_(28300, n - 2.95, 29300, n - 2.75, 0.8)
 text(29600, n - 2.85, "GC-content", size = 10, align = "left")
 
-savefig("catalog/qu_genome_synteny.svg")
+savefig("qu_genome_synteny.svg")

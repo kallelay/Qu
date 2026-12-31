@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -590,7 +591,7 @@ axis equal
 <div class="example hasout"><pre class="hl"><code><span class="f">plot</span>([-<span class="n">2</span>, -<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">2</span>], [-<span class="n">1</span>, <span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>, -<span class="n">1</span>])
 axis origin
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (5 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 2 (5 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#ffffff"/>
 <line x1="71.55" y1="487.46" x2="526.00" y2="487.46" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
@@ -665,7 +666,7 @@ axis origin
 <span class="f">plot</span>(x, <span class="f">exp</span>(<span class="n">0.1</span> * x))
 axis scale y log
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 2 (50 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (50 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#ffffff"/>
 <line x1="71.55" y1="508.93" x2="526.00" y2="508.93" stroke="#e6e6e6" stroke-width="0.509090909090909"/>
@@ -727,7 +728,7 @@ axis scale y log
 <span class="f">plot</span>(t, <span class="f">cos</span>(t))
 <span class="f">legend</span>(<span class="s">"sin(x)"</span>, <span class="s">"cos(x)"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (50 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 4 (50 points)
 · plot: figure 4 (50 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#ffffff"/>
@@ -1058,9 +1059,9 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <p>Unless noted otherwise, each of these draws into the figure's <em>current panel</em> (<code>self.figure.panel_for_new_series()</code>), increments the figure/point counter, and accepts the common <code>color=</code>/<code>label=</code>/<code>marker=</code> style trio where relevant. <code>plot_xy</code>-style calls accept either <code>f(y)</code> (x defaults to <code>0, 1, 2, ...</code>) or <code>f(x, y)</code>.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>plot</code></td><td><code>plot(y)</code> / <code>plot(x, y)</code> / <code>plot(x, y, "o")</code></td><td>Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>. Markers: <code>"."</code> (a small dot, <em>added in v0.4.50</em>), <code>"o"</code>, <code>"x"</code>, <code>"+"</code>, <code>"s"</code>, <code>"d"</code>, <code>"^"</code>, <code>"v"</code>, <code>"&lt;"</code>, <code>"&gt;"</code>, <code>"*"</code>, <code>"p"</code>, <code>"h"</code>, <code>"8"</code>, <code>"P"</code>, <code>"X"</code>, <code>"_"</code> and <code>"</code></td><td>"<code> (a level or upright stroke, <em>added in v0.4.50</em>), each optionally followed by a line style (</code>"o-"<code>, </code>"s--"<code>; from v0.4.50 the MATLAB order </code>"-o"<code> means the same); an unknown marker is an error (*from v0.4.50; it drew a line before*). </code>x<code> and </code>y<code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting </code>x<code> uses </code>0, 1, 2, ...<code>. </code>decimate=n<code> (or </code>true<code> for 2000) draws about </code>n<code> points of a long line: the first, the last, and the smallest and largest </code>y<code> of each run of samples, so a one-sample spike stays visible; the figure then holds only those points, </code>x<code> must be increasing, and a line saying so is printed. Also on </code>stair<code>, </code>semilogx<code>, </code>semilogy<code> and </code>loglog<code>. *</code>decimate=<code> added in v0.4.42.* Returns nothing; adds one series to the current panel.</code></td></tr>
+<tr><td><code>plot</code></td><td><code>plot(y)</code> / <code>plot(x, y)</code> / <code>plot(x, y, "o", [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=])</code></td><td>Draws a basic line (or, with a positional or <code>marker=</code> marker string such as <code>"o"</code>, a scatter-style) plot of <code>y</code> versus <code>x</code>. Markers: <code>"."</code> (a small dot, <em>added in v0.4.50</em>), <code>"o"</code>, <code>"x"</code>, <code>"+"</code>, <code>"s"</code>, <code>"d"</code>, <code>"^"</code>, <code>"v"</code>, <code>"&lt;"</code>, <code>"&gt;"</code>, <code>"*"</code>, <code>"p"</code>, <code>"h"</code>, <code>"8"</code>, <code>"P"</code>, <code>"X"</code>, <code>"_"</code> and <code>"</code></td><td>"<code> (a level or upright stroke, <em>added in v0.4.50</em>), each optionally followed by a line style (</code>"o-"<code>, </code>"s--"<code>; from v0.4.50 the MATLAB order </code>"-o"<code> means the same); an unknown marker is an error (*from v0.4.50; it drew a line before*). </code>x<code> and </code>y<code> are equal-length Vecs (or scalars broadcast to match) of numbers, data units; omitting </code>x<code> uses </code>0, 1, 2, ...<code>. </code>decimate=n<code> (or </code>true<code> for 2000) draws about </code>n<code> points of a long line: the first, the last, and the smallest and largest </code>y<code> of each run of samples, so a one-sample spike stays visible; the figure then holds only those points, </code>x<code> must be increasing, and a line saying so is printed. Also on </code>stair<code>, </code>semilogx<code>, </code>semilogy<code> and </code>loglog<code>. *</code>decimate=<code> added in v0.4.42.* Returns nothing; adds one series to the current panel.</code></td></tr>
 <tr><td><code>update_plot</code></td><td><code>update_plot([x,] y, [series=0, decimate=, color=, label=])</code></td><td>Puts new data into a line already on the current axes, for a plot that follows an acquisition: titles, limits, colours and labels stay, and no new figure is made. With no line there yet it draws one, so it can be the only plotting call in a loop. <code>series=</code> picks another line, counted from 0. With only <code>y</code>, a line drawn without <code>x</code> is renumbered <code>0, 1, 2, ...</code>; a line with its own <code>x</code> keeps it if the length is unchanged, and otherwise (or if it was decimated) it is an error asking for <code>update_plot(x, y)</code>. It prints nothing and writes no file: follow it with <code>savefig</code>. <em>Added in v0.4.42.</em></td></tr>
-<tr><td><code>scatter</code></td><td><code>scatter(x, y)</code></td><td>Same machinery as <code>plot</code> — <code>x</code>, <code>y</code> are equal-length Vecs of numbers — but defaults its marker to <code>"o"</code> (dots) instead of <code>"line"</code>. Returns nothing.</td></tr>
+<tr><td><code>scatter</code></td><td><code>scatter(x, y, [label=], [color=], [marker="o"], [ms=], [fill=], [alpha=])</code></td><td>Same machinery as <code>plot</code> — <code>x</code>, <code>y</code> are equal-length Vecs of numbers — but defaults its marker to <code>"o"</code> (dots) instead of <code>"line"</code>. Returns nothing.</td></tr>
 <tr><td><code>stem</code></td><td><code>stem(x, y)</code></td><td>Discrete stem plot: <code>x</code>, <code>y</code> are equal-length Vecs of numbers; draws a vertical line plus a dot from the baseline up to each <code>(x[i], y[i])</code> (marker <code>"stem"</code>). Returns nothing. <em>Changed in v0.4.51:</em> <code>ms=</code> sets the size of the head (it was ignored), and a marker string other than <code>"o"</code> is an error (it was dropped).</td></tr>
 <tr><td><code>bar</code></td><td><code>bar(x, y, [values=true], [hatch=true])</code></td><td>Bar chart: <code>x</code> (Vec of numbers or strings, category positions/labels) and <code>y</code> (Vec of numbers, bar heights) must be equal length. <code>values=true</code> (bool, default false) prints each bar's height above it; <code>hatch=true</code> (bool, default false) fills bars with a diagonal hatch instead of solid colour. Returns nothing. <em>Changed in v0.4.51:</em> a list of names as <code>x</code> works, as in <code>bar(["a","b"], [1,3])</code> (it was an error): the bars stand at 0, 1, ... and carry the names. A second bar call on the same axes must give the same names. A marker string is an error for <code>bar</code>, <code>stackbar</code> and <code>groupbar</code>.</td></tr>
 <tr><td><code>stackbar</code></td><td><code>stackbar(x, y)</code></td><td>Stacked bar chart: <code>x</code> (Vec, category positions) and <code>y</code> (Mat or list of Vecs, one row/series per stack segment) with the same <code>values=</code>/<code>hatch=</code> options as <code>bar</code>. Returns nothing.</td></tr>
@@ -1087,9 +1088,9 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <tr><td><code>donut</code></td><td><code>donut(values, [label1, label2, ...])</code></td><td>Pie chart with a hollow center. <code>values</code> is a Vec of numbers (slice magnitudes); trailing string arguments (variadic, optional) label the slices in order. Returns nothing.</td></tr>
 <tr><td><code>pie</code></td><td><code>pie(values, [label1, label2, ...])</code></td><td>Ordinary pie chart — same call shape as <code>donut</code> (<code>values</code> a Vec of numbers, trailing strings optional slice labels) with <code>donut=false</code>. Returns nothing.</td></tr>
 <tr><td><code>heatmap</code></td><td><code>heatmap(matrix, [colormap=])</code></td><td>Grid of colored cells: <code>matrix</code> is a Mat, each cell coloured by its own value scaled to the matrix's own min/max. <code>colormap=</code> (string, default <code>"blues"</code>) picks the palette. Returns nothing.</td></tr>
-<tr><td><code>semilogy</code></td><td><code>semilogy(x, y)</code></td><td>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the y-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. After <code>yyaxis right</code> only the right axis becomes logarithmic.</td></tr>
-<tr><td><code>semilogx</code></td><td><code>semilogx(x, y)</code></td><td>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the x-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. Without <code>x</code>, the samples are numbered from 1.</td></tr>
-<tr><td><code>loglog</code></td><td><code>loglog(x, y)</code></td><td>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets both axes to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* (<code>semilogx</code>/<code>semilogy</code>/<code>loglog</code> share one implementation, differing only in which axis/axes get <code>Scale::Log</code>). Returns <code>Nothing</code> — this call is made for what it draws. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. Without <code>x</code>, the samples are numbered from 1.</td></tr>
+<tr><td><code>semilogy</code></td><td><code>semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=])</code></td><td>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the y-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. After <code>yyaxis right</code> only the right axis becomes logarithmic.</td></tr>
+<tr><td><code>semilogx</code></td><td><code>semilogx(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=])</code></td><td>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the x-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. Without <code>x</code>, the samples are numbered from 1.</td></tr>
+<tr><td><code>loglog</code></td><td><code>loglog(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=])</code></td><td>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets both axes to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* (<code>semilogx</code>/<code>semilogy</code>/<code>loglog</code> share one implementation, differing only in which axis/axes get <code>Scale::Log</code>). Returns <code>Nothing</code> — this call is made for what it draws. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. Without <code>x</code>, the samples are numbered from 1.</td></tr>
 <tr><td><code>corrplot</code> / <code>corr_heatmap</code></td><td><code>corrplot(table)</code></td><td><code>table</code> is a Table (record of equal-length numeric columns). Computes the pairwise Pearson correlation of its numeric columns and renders the resulting square matrix as a heatmap. Both spellings call the same code. Returns nothing.</td></tr>
 <tr><td><code>eda</code></td><td><code>eda(table)</code></td><td><code>table</code> is a Table. One-call exploratory overview: a correlation heatmap in the first grid cell, plus one histogram per numeric column in the remaining cells, auto-gridded (<code>ceil(sqrt(n))</code> columns for <code>n</code> numeric columns). Returns nothing.</td></tr>
 <tr><td><code>sns_scatter</code></td><td><code>sns_scatter(df, xcol, ycol, [huecol])</code></td><td>Seaborn-style scatter pulling columns from Table <code>df</code>: <code>xcol</code>, <code>ycol</code> (strings, column names) give the coordinates; optional <code>huecol</code> (string, column name) draws one series per distinct hue value (first-seen order) and turns the legend on. Returns nothing.</td></tr>
@@ -1873,7 +1874,7 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <span class="f">figure</span>()
 <span class="f">corrplot</span>(tbl)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· hist: figure 31 (500 points, 15 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· hist: figure 30 (500 points, 15 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
 <rect x="125.81" y="57.60" width="133.40" height="133.40" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>a, a: 1</title></rect>
@@ -2039,10 +2040,10 @@ y = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class="n">5
 <span class="f">print</span>(<span class="f">tex</span>([<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]))
 <span class="f">printtex</span>([<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>])
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 39 (200 points)
-· plot: figure 40 (200 points)
-· plot: figure 41 (200 points)
-· plot: figure 42 (200 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 36 (200 points)
+· plot: figure 37 (200 points)
+· plot: figure 38 (200 points)
+· plot: figure 39 (200 points)
 $\begin{bmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{bmatrix}$
 $\begin{bmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{bmatrix}$</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
@@ -2201,7 +2202,7 @@ $\begin{bmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{bmatrix}$</pre></div><figure class=
 </g>
 </svg></figure></div>
 <h2 id="s349">Diagrams</h2>
-<p>Auto-laid-out box-and-arrow diagrams — the coordinates are computed, not placed by hand as <code>rectangle</code>/<code>arrow</code>/<code>text</code> above require. Both return the diagram as an SVG string (so it can be captured, <code>print</code>ed, or embedded) and, given <code>file=</code>, also write it to disk. Format is chosen by extension the same way <code>savefig</code> chooses one: <code>.svg</code> and <code>.html</code>/<code>.htm</code> are implemented; <code>.png</code> is <strong>not</strong> (same whole-figure rasterizer gap <code>savefig</code> documents) and raises a clear error naming <code>.svg</code>/<code>.html</code> instead.</p>
+<p>Auto-laid-out box-and-arrow diagrams — the coordinates are computed, not placed by hand as <code>rectangle</code>/<code>arrow</code>/<code>text</code> above require. Both return the diagram as an SVG string (so it can be captured, <code>print</code>ed, or embedded) and, given <code>file=</code>, also write it to disk. Format is chosen by extension the same way <code>savefig</code> chooses one: <code>.svg</code> and <code>.html</code>/<code>.htm</code> are implemented; <code>.png</code> is <strong>not</strong> and raises a clear error naming <code>.svg</code>/<code>.html</code> instead.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
 <tr><td><code>diagram_pipeline</code></td><td><code>diagram_pipeline(fn, [file=])</code></td><td>Renders a <code>|&gt;</code> pipe chain as a left-to-right chain of labeled boxes, one per stage. <code>fn</code> is a zero-parameter lambda whose body is the pipeline (<code>() := data |&gt; lowpass(fc=1000) |&gt; fft() |&gt; abs()</code>) — a call argument is normally evaluated before any builtin sees it, which would run the pipeline instead of describing it, so the pipeline has to be wrapped so its <code>|&gt;</code> chain survives as an expression. A function name (string) defined the same one-line way (<code>mypipe() := data |&gt; f() |&gt; g()</code>) is also accepted. The source expression should be a variable or parenthesized, not a bare <code>to</code> range literal — <code>0 to 99 |&gt; f()</code> parses as <code>0 to (99 |&gt; f())</code>, since <code>|&gt;</code> binds tighter than <code>to</code>. Returns the SVG (string).</td></tr>
@@ -2217,7 +2218,7 @@ $\begin{bmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{bmatrix}$</pre></div><figure class=
 <span class="k">end</span> <span class="k">function</span>
 svg = <span class="f">algorigram</span>(<span class="s">"classify"</span>)
 data = <span class="n">0</span> <span class="k">to</span> <span class="n">99</span>
-<span class="f">print</span>(<span class="f">diagram_pipeline</span>(() := data |&gt; <span class="f">lowpass</span>(<span class="a">fc</span>=<span class="n">1000</span>) |&gt; <span class="f">fft</span>() |&gt; <span class="f">abs</span>()))
+<span class="f">print</span>(<span class="f">diagram_pipeline</span>(() := data |&gt; <span class="f">detrend</span>() |&gt; <span class="f">fft</span>() |&gt; <span class="f">abs</span>()))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>&lt;svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830.00 124.00" width="830.00" height="124.00" font-family="Inter, Helvetica, Arial, sans-serif"&gt;
 &lt;rect x="0" y="0" width="830.00" height="124.00" fill="#ffffff"/&gt;
@@ -2230,7 +2231,7 @@ data = <span class="n">0</span> <span class="k">to</span> <span class="n">99</sp
 &lt;rect x="40.00" y="40.00" width="150.00" height="44.00" rx="22" fill="#e6f4ea" stroke="#333333" opacity="1"/&gt;
 &lt;text x="115.00" y="66.55" font-size="13" text-anchor="middle" fill="#333333"&gt;data&lt;/text&gt;
 &lt;rect x="240.00" y="40.00" width="150.00" height="44.00" rx="6" fill="#eef3fb" stroke="#333333" opacity="1"/&gt;
-&lt;text x="315.00" y="66.55" font-size="13" text-anchor="middle" fill="#333333"&gt;lowpass(fc=1000)&lt;/text&gt;
+&lt;text x="315.00" y="66.55" font-size="13" text-anchor="middle" fill="#333333"&gt;detrend()&lt;/text&gt;
 &lt;rect x="440.00" y="40.00" width="150.00" height="44.00" rx="6" fill="#eef3fb" stroke="#333333" opacity="1"/&gt;
 &lt;text x="515.00" y="66.55" font-size="13" text-anchor="middle" fill="#333333"&gt;fft()&lt;/text&gt;
     ... 3 more lines</pre></div></div>
@@ -2249,8 +2250,8 @@ xq = <span class="n">0</span> <span class="k">to</span> <span class="n">10</span
 <span class="f">plot</span>(xq, <span class="f">interp1</span>(x, y, xq, <span class="s">"linear"</span>))
 <span class="f">scatter</span>(x, y)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 43 (101 points)
-· scatter: figure 44 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 40 (101 points)
+· scatter: figure 40 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
 <line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
@@ -2341,8 +2342,8 @@ xq = <span class="n">0</span> <span class="k">to</span> <span class="n">10</span
 <span class="f">plot</span>(xq, <span class="f">interp1</span>(x, y, xq, <span class="s">"spline"</span>))
 <span class="f">scatter</span>(x, y)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 45 (101 points)
-· scatter: figure 46 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 41 (101 points)
+· scatter: figure 41 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
 <line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
@@ -2433,8 +2434,8 @@ xq = <span class="n">0</span> <span class="k">to</span> <span class="n">10</span
 <span class="f">plot</span>(xq, <span class="f">interp1</span>(x, y, xq, <span class="s">"nearest"</span>))
 <span class="f">scatter</span>(x, y)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 47 (101 points)
-· scatter: figure 48 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 42 (101 points)
+· scatter: figure 42 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
 <line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
@@ -2520,8 +2521,9 @@ xq = <span class="n">0</span> <span class="k">to</span> <span class="n">10</span
 <h2 id="s423">Saving &amp; Export</h2>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>savefig</code></td><td><code>savefig(path, [embed_fonts=, refresh=])</code></td><td>Exports the current figure to <code>path</code> (string, a filesystem path); format is chosen by the file extension. <code>.svg</code>, <code>.html</code>/<code>.htm</code> (an SVG embedded in a minimal page), <code>.tikz</code>/<code>.tex</code> (LaTeX/TikZ source) and <code>.pdf</code> are implemented and share one draw-command list so they never visually disagree. <code>.qufig</code> (<em>Added in v0.4.16</em>) is different in kind: not a picture of the figure but the figure itself -- every panel, every series with its data and style, axes, labels, legend, theme, fonts, size and annotations -- as a JSON file that <code>load_figure</code> reopens for editing; see <em>Saving a figure you can edit later</em> below. A script run with <code>qu run --sandbox</code> cannot write any of these files, <code>.qufig</code> included. <code>.png</code> is <strong>not implemented</strong> for a whole figure (it needs a real 2-D rasterizer) and raises a clear error saying so; <code>save_image(path, img)</code> does write a PNG of raster <code>Value::Image</code> content. <code>embed_fonts=</code> (bool) inlines the actual font bytes (only possible for the curated <code>fontfamily(...)</code> presets), subset to the glyphs the figure actually draws so a journal-theme figure costs tens of kilobytes rather than the whole font file; it defaults to on under a print-ready theme and off otherwise. A <code>.pdf</code> always embeds its faces, and subsets them the same way. <code>refresh=seconds</code> (or <code>true</code> for 1; <code>.html</code> only, 0.1 or more) writes a page that reloads itself in any browser and shows how long ago it was written, in red when the writer seems to have stopped; save once more without <code>refresh=</code> to leave a still page. Only the first such write of a file is listed. HTML files are replaced whole, so a reload never sees half a page. *<code>refresh=</code> added in v0.4.42.* Returns <code>Nothing</code>; the file on disk is the result.</td></tr>
+<tr><td><code>savefig</code></td><td><code>savefig(path, [embed_fonts=, refresh=, dpi=200])</code></td><td>Exports the current figure to <code>path</code> (string, a filesystem path); format is chosen by the file extension. <code>.svg</code>, <code>.html</code>/<code>.htm</code> (an SVG embedded in a minimal page), <code>.tikz</code>/<code>.tex</code> (LaTeX/TikZ source) and <code>.pdf</code> are implemented and share one draw-command list so they never visually disagree. <code>.qufig</code> (<em>Added in v0.4.16</em>) is different in kind: not a picture of the figure but the figure itself -- every panel, every series with its data and style, axes, labels, legend, theme, fonts, size and annotations -- as a JSON file that <code>load_figure</code> reopens for editing; see <em>Saving a figure you can edit later</em> below. A script run with <code>qu run --sandbox</code> cannot write any of these files, <code>.qufig</code> included. <code>.png</code> (<em>Added in v0.4.52</em>) is the figure's PDF drawn as pixels, so the two look the same; <code>dpi=</code> (10 to 2400, default 200, <code>.png</code> only) sets the pixels per inch, and the file carries it, so the picture has its real size in Word or LaTeX. It needs the PDFium library that <code>pdf.render</code> uses, and says where to get it when it is missing. <code>save_image(path, img)</code> writes a PNG of an image instead of a figure. <code>embed_fonts=</code> (bool) inlines the actual font bytes (only possible for the curated <code>fontfamily(...)</code> presets), subset to the glyphs the figure actually draws so a journal-theme figure costs tens of kilobytes rather than the whole font file; it defaults to on under a print-ready theme and off otherwise. A <code>.pdf</code> always embeds its faces, and subsets them the same way. <code>refresh=seconds</code> (or <code>true</code> for 1; <code>.html</code> only, 0.1 or more) writes a page that reloads itself in any browser and shows how long ago it was written, in red when the writer seems to have stopped; save once more without <code>refresh=</code> to leave a still page. Only the first such write of a file is listed. HTML files are replaced whole, so a reload never sees half a page. *<code>refresh=</code> added in v0.4.42.* Returns <code>Nothing</code>; the file on disk is the result.</td></tr>
 <tr><td><code>load_figure</code> <br> <em>Added in v0.4.16</em></td><td><code>load_figure(path)</code></td><td>Reopens a figure saved with <code>savefig("name.qufig")</code> (<em>Added in v0.4.16</em>): <code>path</code> (string, a filesystem path) replaces the live figure with the saved one, so <code>title</code>, <code>legend</code>, <code>theme</code>, <code>xlabel</code>, <code>plot</code> and the other plotting commands then edit it, and <code>savefig("x.svg")</code> / <code>.pdf</code> / <code>.html</code> / <code>.tikz</code> re-export it. What was on screen is not discarded: like <code>figure()</code>, loading first sets the current figure aside if it has content. It renders exactly as the saved figure did; a file written by a newer Qu (a format version this build does not read), a damaged file, and a missing file are each a clear error that names the path, never a partial load. Reading is allowed under <code>--sandbox</code>, like <code>read_csv</code>. Takes a path only (not bytes). Returns nothing.</td></tr>
+<tr><td><code>figure_data</code> <br> <em>Added in v0.4.52</em></td><td><code>figure_data([path], [svg=false], [all=false])</code></td><td>The current figure as data, for a program that draws it again or reads values from it. <code>path</code> (a string) reads a <code>.qufig</code> file instead; <code>all=true</code> gives a list with every figure of the run, <code>svg=true</code> adds the drawing itself as <code>svg</code>. Returns a record with <code>width</code>, <code>height</code>, <code>curves</code> and <code>panels</code>. A curve has <code>x</code> and <code>y</code> (as plotted), <code>label</code>, <code>kind</code> ("line", "bar", "stem", "step", ...), <code>color</code> as <code>#rrggbb</code> (also when it came from the palette), <code>alpha</code>, <code>width</code> (0 when the points are not joined), <code>dash</code> (marks and gaps in turn, empty for a solid line), <code>marker</code> ("" for none), <code>marker_size</code>, <code>filled</code>, <code>yaxis</code> ("left" or "right"), <code>xaxis</code> and <code>panel</code> (its number, from 0). A panel has <code>title</code>, <code>xlabel</code>, <code>ylabel</code>, <code>ylabel2</code>, <code>xlabel2</code>, <code>xlim</code> and <code>ylim</code> (as drawn, in the units of the data), <code>ylim2</code> and <code>xlim2</code> (of the right and the top axis, <code>none</code> without one), <code>xlog</code>, <code>ylog</code>, <code>ylog2</code>, <code>xticks</code>, <code>xticklabels</code>, <code>yticks</code>, <code>yticklabels</code> (empty unless set, as by the names of <code>bar</code>), <code>legend</code>, <code>area</code> (left, top, right and bottom of the axes in the drawing), its own <code>curves</code>, and <code>other</code>: the kinds of content that are not curves (a heatmap, an image, shapes such as the whiskers of <code>errorbar</code>), so that a program knows when it does not have everything.</td></tr>
 <tr><td><code>save</code> / <code>save_all</code></td><td><code>save(path, x, y)</code> / <code>save_all(path)</code></td><td>Not figure-specific: writes variables to a JSON file that <code>load(path)</code> restores; the companion of <code>savefig</code> for keeping the plotted <em>data</em>. Described under File I/O.</td></tr>
 <tr><td><code>tex</code></td><td><code>tex(x)</code></td><td><strong>Not figure export</strong> — converts a single Qu value <code>x</code> (number, Vec, Mat, or complex) to a LaTeX math-mode string (e.g. a matrix becomes a <code>bmatrix</code> environment) and returns it as a string. Pairs with <code>str</code> the way <code>printtex</code> pairs with <code>print</code>. Returns a <code>Str</code>.</td></tr>
 <tr><td><code>printtex</code></td><td><code>printtex(x)</code></td><td>Same conversion as <code>tex(x)</code> on value <code>x</code> (number, Vec, Mat, or complex), but prints it directly instead of returning a string. Returns nothing.</td></tr>
@@ -2559,8 +2561,8 @@ drawn: the newest 1000 samples
 <span class="f">legend</span>()
 <span class="f">savefig</span>(<span class="s">"waves.qufig"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 49 (63 points)
-· plot: figure 50 (63 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 43 (63 points)
+· plot: figure 43 (63 points)
 · savefig waves.qufig</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
@@ -2722,9 +2724,9 @@ drawn: the newest 1000 samples
 <li>A file is trusted only when it is exactly what this Qu writes. An unknown format version, a missing or extra field, or damaged JSON stops <code>load_figure</code> with an error rather than loading part of a figure.</li>
 <li>A <code>.qufig</code> is not small: the data is written out in full as text.</li>
 </ul>
-<p><strong>In Qu Studio.</strong> The Figures panel's <strong>Export as</strong> menu has <em>Qu figure (.qufig)</em>: like PDF and TikZ it re-runs your script with <code>qu run script.qu --emit-figure name.qufig</code> and saves what the engine wrote (several figures are saved as <code>name.qufig</code>, <code>name-02.qufig</code>, ...). The <strong>Open figure</strong> button asks for a <code>.qufig</code> file, opens a new tab containing <code>load_figure("&lt;that path&gt;")</code> and runs it, so the figure appears in the panel. From then on it is an ordinary script: the <strong>Look</strong> menu writes its <code>theme("...")</code> line <em>below</em> the <code>load_figure</code> line (the file restores its own theme at that line, so a theme above it would be overwritten; Screen 1 is written as <code>theme("default")</code>), and <strong>Export as</strong> works on it. Two limits: the Look menu reads the script, not the file, so it shows <em>Screen 1</em> for an opened figure until you pick a look, whatever theme the file holds; and there is no live editing of an opened figure -- no clicking on a series to restyle it -- you change the script, or use the Look menu. A Qu Studio build only reads and writes <code>.qufig</code> if the engine bundled with it is this version or newer.</p>
+<p><strong>In Qu Studio.</strong> The Figures panel's <strong>Export as</strong> menu has <em>Qu figure (.qufig)</em>. Like PDF, HTML and TikZ it is written from the figures on screen, without running the script again (since v0.4.52); several figures are saved as <code>name.qufig</code>, <code>name-02.qufig</code>, .... The <strong>Open figure</strong> button asks for a <code>.qufig</code> file, opens a new tab containing <code>load_figure("&lt;that path&gt;")</code> and runs it, so the figure appears in the panel. From then on it is an ordinary script: the <strong>Look</strong> menu writes its <code>theme("...")</code> line <em>below</em> the <code>load_figure</code> line (the file restores its own theme at that line, so a theme above it would be overwritten; Screen 1 is written as <code>theme("default")</code>), and <strong>Export as</strong> works on it. Two limits: the Look menu reads the script, not the file, so it shows <em>Screen 1</em> for an opened figure until you pick a look, whatever theme the file holds; and there is no live editing of an opened figure -- no clicking on a series to restyle it -- you change the script, or use the Look menu. A Qu Studio build only reads and writes <code>.qufig</code> if the engine bundled with it is this version or newer.</p>
 <h2 id="s580">Looks: the presets behind Qu Studio's Look menu (v0.4.16)</h2>
-<p>A <em>look</em> is how a figure is drawn; the format you export it in is a separate choice. Qu Studio's Figures panel has a <strong>Look</strong> menu with the presets below and an <strong>Export as</strong> menu (SVG, HTML page, LaTeX (TikZ), PDF -- the formats <code>savefig</code> writes -- and <em>Qu figure (.qufig)</em>, the editable file described above). Every look is one engine theme, so choosing it writes (or removes) a single <code>theme("...")</code> line in your script: it is saved with the file and works in plain <code>qu run</code> too. A file that already says <code>theme("publication")</code> reads as Publication 1.</p>
+<p>A <em>look</em> is how a figure is drawn; the format you export it in is a separate choice. Qu Studio's Figures panel has a <strong>Look</strong> menu with the presets below and an <strong>Export as</strong> menu (SVG, HTML page, LaTeX (TikZ), PDF -- the formats <code>savefig</code> writes -- PNG (since v0.4.52), and <em>Qu figure (.qufig)</em>, the editable file described above). After choosing another look, press Run to redraw. Every look is one engine theme, so choosing it writes (or removes) a single <code>theme("...")</code> line in your script: it is saved with the file and works in plain <code>qu run</code> too. A file that already says <code>theme("publication")</code> reads as Publication 1.</p>
 <div class="tablewrap"><table>
 <tr><td>Look</td><td>Writes</td><td>What it draws</td></tr>
 <tr><td>Screen 1</td><td><em>(no theme line)</em></td><td>Sans-serif, light grid, dark frame -- the default.</td></tr>
@@ -2750,20 +2752,20 @@ x = <span class="n">0</span> <span class="k">to</span> <span class="n">2</span>*
     show plot
 <span class="k">end</span> <span class="k">for</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 53 (63 points)
-· plot: figure 54 (63 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 45 (63 points)
+· plot: figure 45 (63 points)
 · show plot
-· plot: figure 56 (63 points)
-· plot: figure 57 (63 points)
+· plot: figure 46 (63 points)
+· plot: figure 46 (63 points)
 · show plot
-· plot: figure 59 (63 points)
-· plot: figure 60 (63 points)
+· plot: figure 47 (63 points)
+· plot: figure 47 (63 points)
 · show plot
-· plot: figure 62 (63 points)
-· plot: figure 63 (63 points)
+· plot: figure 48 (63 points)
+· plot: figure 48 (63 points)
 · show plot
-· plot: figure 65 (63 points)
-· plot: figure 66 (63 points)
+· plot: figure 49 (63 points)
+· plot: figure 49 (63 points)
     ... 7 more lines</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
@@ -2883,8 +2885,8 @@ grid on
 show plot
 <span class="f">savefig</span>(<span class="s">"waves.svg"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 74 (126 points)
-· plot: figure 75 (126 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 52 (126 points)
+· plot: figure 52 (126 points)
 · show plot
 · savefig waves.svg
   note: this figure uses screen styling and may not hold up in print -- call theme("publication") before saving for a paper (said once per session)
@@ -2971,10 +2973,10 @@ show plot
 <span class="f">panel</span>(<span class="n">2</span>, <span class="n">2</span>, <span class="n">4</span>)
 <span class="f">plot</span>(losses, <span class="a">color</span>=<span class="s">"orange"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 78 (6 points)
-· plot: figure 79 (200 points)
-· scatter: figure 80 (500 points)
-· plot: figure 81 (40 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 53 (6 points)
+· plot: figure 53 (200 points)
+· scatter: figure 53 (500 points)
+· plot: figure 53 (40 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
 <rect x="71.12" y="37.44" width="183.88" height="200.74" rx="0" fill="#242428" stroke="none" opacity="1"/>
@@ -3766,7 +3768,7 @@ group_c = <span class="f">randn</span>(<span class="n">40</span>, <span class="a
 <span class="f">panel</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>)
 <span class="f">boxplot</span>(group_a, group_b, group_c)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· histogram: figure 83 (500 points, 20 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· histogram: figure 55 (500 points, 20 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
 <rect x="71.12" y="37.44" width="183.88" height="471.74" rx="0" fill="#242428" stroke="none" opacity="1"/>
@@ -3912,7 +3914,7 @@ y_at_3 = <span class="f">sin</span>(<span class="n">2</span> * pi * <span class=
 <span class="f">zoom_inset</span>(<span class="n">2.8</span>, <span class="n">3.2</span>, -<span class="n">0.1</span>, <span class="n">0.1</span>, <span class="a">position</span>=<span class="s">"top right"</span>, <span class="a">outside</span>=<span class="k">true</span>)
 <span class="f">print</span>(y_at_3)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 85 (400 points)
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 56 (400 points)
 -0.238976</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
@@ -4459,8 +4461,8 @@ yq = <span class="f">interp1</span>(x_measured, y_measured, xq, <span class="s">
 <span class="f">scatter</span>(x_measured, y_measured, <span class="a">label</span>=<span class="s">"measurements"</span>)
 legend
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 88 (101 points)
-· scatter: figure 89 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 58 (101 points)
+· scatter: figure 58 (6 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
 <rect x="71.12" y="37.44" width="454.88" height="471.74" rx="0" fill="#242428" stroke="none" opacity="1"/>
@@ -4556,7 +4558,7 @@ legend
 <tr><td><code>figure_size</code></td><td><code>figure_size(w, h)</code> or <code>figure_size("ieee1")</code></td><td>Sets canvas size either from <code>w</code>, <code>h</code> (numbers, raw units) or from a named journal-column preset string (e.g. <code>"ieee1"</code>). Type sizes scale with the square root of the area, so a figure shrunk to a column keeps its proportions. Returns nothing.</td></tr>
 <tr><td><code>xlim</code>, <code>ylim</code></td><td><code>xlim(lo, hi)</code></td><td>Fixes an axis range from <code>lo</code>, <code>hi</code> (numbers, data units). After <code>yyaxis right</code> these apply to the right-hand axis. Returns nothing.</td></tr>
 <tr><td><code>xscale</code>, <code>yscale</code></td><td><code>xscale("log")</code></td><td>Sets that axis's scale from a string, <code>"linear"</code> or <code>"log"</code>. A log axis draws minor ticks per decade without being asked. Returns nothing.</td></tr>
-<tr><td><code>yticks</code>, <code>yticklabels</code></td><td><code>yticks([0, 1, 2])</code></td><td><code>yticks</code> takes a Vec of numbers (tick positions, data units); <code>yticklabels</code> takes variadic strings to relabel them in order. <code>yticks(())</code> (empty) removes ticks entirely; <code>axis off</code> removes the whole frame instead. Returns nothing.</td></tr>
+<tr><td><code>yticks</code>, <code>yticklabels</code></td><td><code>yticks(positions)</code>, <code>yticklabels(labels)</code></td><td><code>yticks</code> takes a Vec of numbers (tick positions, data units); <code>yticklabels</code> takes variadic strings to relabel them in order. <code>yticks(())</code> (empty) removes ticks entirely; <code>axis off</code> removes the whole frame instead. Returns nothing.</td></tr>
 <tr><td><code>hist</code>, <code>histogram</code></td><td><code>hist(samples, [bins])</code></td><td>Bins <code>samples</code> (Vec of numbers) into equal-width buckets and renders as bars; <code>bins</code> (integer, positional or <code>bins=</code> keyword) defaults to <code>ceil(sqrt(n))</code> for <code>n = len(samples)</code>. Returns nothing. (Same builtin as the <code>hist</code>/<code>histogram</code> row in the Chart Types table above.)</td></tr>
 <tr><td><code>meshgrid</code></td><td><code>meshgrid(x, y)</code></td><td>Builds the pair of coordinate matrices a scalar-field plot needs from axis vectors <code>x</code> (Vec of numbers, length <code>nx</code>) and <code>y</code> (Vec of numbers, length <code>ny</code>): every <code>(x[i], y[j])</code> combination, laid out as two <code>ny</code>-by-<code>nx</code> matrices. <strong>Returns a single Record</strong> with fields <code>.x</code> and <code>.y</code> (each a Mat) — not two separate values, so <code>g = meshgrid(xs, ys)</code> then <code>g.x</code>, <code>g.y</code> is the pattern, never a multi-assignment like <code>[X, Y] = meshgrid(...)</code> (Qu has no destructuring assignment). Typically consumed directly by <code>contour</code>/<code>contourf</code>.</td></tr>
 <tr><td><code>contour</code>, <code>contourf</code></td><td><code>contour(x, y, Z)</code></td><td>Iso-lines through scalar field <code>Z</code> (a Mat with <code>len(y)</code> rows and <code>len(x)</code> columns) over axis vectors <code>x</code>, <code>y</code> (Vecs of numbers); <code>contourf</code> fills the bands between levels instead of only outlining them. <strong>All three arguments are always required</strong> — <code>contour(Z)</code> alone is a runtime error (<code>contour(x, y, Z) needs three arguments</code>), even though <code>Z</code> alone is enough information for some other libraries' contour calls. <code>levels=</code> (integer count, or a Vec of explicit level values) controls how many iso-lines are drawn or exactly which. Returns nothing.</td></tr>
@@ -4565,7 +4567,7 @@ legend
 <tr><td><code>stamp</code></td><td><code>stamp(layer, x, y, [scale=], [rotate=])</code></td><td>Places a transformed copy of a captured <code>layer</code> (the value <code>capture</code> returned) at position <code>(x, y)</code> (numbers, data units). <code>scale=</code> (number, default 1) and <code>rotate=</code> (number, degrees, default 0) transform the copy: translate, then scale, then rotate about the layer's own origin. Returns nothing.</td></tr>
 <tr><td><code>animate</code></td><td><code>animate("fn", frames, path, [fps=])</code></td><td>Calls function <code>"fn"</code> (string) once per frame index from <code>0</code> to <code>frames - 1</code> (integer) and writes the sequence to <code>path</code> (string) as one animated SVG, no JavaScript. <code>fps=</code> (number, default 24) sets playback speed. Returns nothing.</td></tr>
 <tr><td><code>explore</code></td><td><code>explore("fn", path, names=, from=, to=, steps=)</code></td><td>Writes a self-contained HTML page to <code>path</code> (string) with one slider per parameter of function <code>"fn"</code> (string). <code>names=</code> (List of strings, slider labels), <code>from=</code>/<code>to=</code> (Lists/tuples of numbers, per-parameter ranges), <code>steps=</code> (List of integers, per-parameter step counts) are parallel, one entry per parameter. Every combination is rendered up front (capped at 400 total), because a browser cannot run Qu. Returns nothing.</td></tr>
-<tr><td><code>rgb</code>, <code>rgba</code></td><td><code>rgb(r, g, b, [scale=])</code></td><td>Builds a colour from channel numbers: <code>r</code>, <code>g</code>, <code>b</code> (and, for <code>rgba</code>, a fourth channel <code>a</code>). The channels are 0–255 bytes (<code>rgb(128, 192, 255)</code>) -- always, whatever the values look like: <code>rgb(0.5, 0.75, 1.0)</code> is the byte colour #010101. For 0–1 fractions pass <code>scale = 1</code> or <code>scale = "normalized"</code> (<code>rgb(0.5, 0.75, 1.0, scale = 1)</code> is #80bfff); <code>scale = 255</code> is the default spelled out. A fourth channel of at most 1 is an opacity, otherwise a byte. Returns a <code>"#rrggbb"</code> (or with-alpha) string.</td></tr>
+<tr><td><code>rgb</code>, <code>rgba</code></td><td><code>rgb(r, g, b, [scale=])</code>, <code>rgba(r, g, b, a, [scale=])</code></td><td>Builds a colour from channel numbers: <code>r</code>, <code>g</code>, <code>b</code> (and, for <code>rgba</code>, a fourth channel <code>a</code>). The channels are 0–255 bytes (<code>rgb(128, 192, 255)</code>) -- always, whatever the values look like: <code>rgb(0.5, 0.75, 1.0)</code> is the byte colour #010101. For 0–1 fractions pass <code>scale = 1</code> or <code>scale = "normalized"</code> (<code>rgb(0.5, 0.75, 1.0, scale = 1)</code> is #80bfff); <code>scale = 255</code> is the default spelled out. A fourth channel of at most 1 is an opacity, otherwise a byte. Returns a <code>"#rrggbb"</code> (or with-alpha) string.</td></tr>
 <tr><td><code>to_rgb</code>, <code>to_hsl</code>, <code>to_lab</code>, <code>to_cmyk</code></td><td><code>to_rgb(color)</code></td><td>Takes apart any colour the language accepts (<code>color</code>, a string) into that space's own coordinates, returned as a Vec of numbers — <code>to_rgb</code> gives <code>(r,g,b)</code>, <code>to_hsl</code> gives <code>(h,s,l)</code>, <code>to_lab</code> gives <code>(L,a,b)</code>, <code>to_cmyk</code> gives <code>(c,m,y,k)</code>. See also <code>to_hsv</code> in the Colour spaces table above, which is the same idea. Returns a <code>Vec</code> of numbers — 3 elements for <code>to_rgb</code>/<code>to_hsl</code>/<code>to_lab</code>, 4 for <code>to_cmyk</code>.</td></tr>
 <tr><td><code>sweep</code></td><td><code>sweep(f0, f1, fs, n, [method=])</code>, or <code>duration=</code> for <code>n</code></td><td>Generates a linear (or, with <code>method="logarithmic"</code>, log) frequency sweep from <code>f0</code> to <code>f1</code> (numbers, Hz) sampled at rate <code>fs</code> (number, Hz) for <code>n</code> (integer) samples. <code>chirp</code> is the exact same call under a second name — both share one implementation. Returns a <code>Signal</code> (a tagged Vec carrying its own sample rate) of length <code>n</code>.</td></tr>
 <tr><td><code>chirp</code></td><td><code>chirp(f0, f1, fs, n, [method=])</code>, or <code>duration=</code> for <code>n</code></td><td>Identical to <code>sweep</code> above — same four positional arguments (start frequency, end frequency, sample rate, sample count) and the same <code>method=</code> (string, <code>"linear"</code> default or <code>"logarithmic"</code>/<code>"log"</code>/<code>"exponential"</code>). Returns a <code>Signal</code> of length <code>n</code>.</td></tr>
@@ -4591,9 +4593,9 @@ saw = <span class="f">sawtooth</span>(<span class="n">5</span>, <span class="n">
 s = <span class="f">sweep</span>(<span class="n">10</span>, <span class="n">100</span>, <span class="n">500</span>, <span class="n">400</span>)
 <span class="f">plot</span>(s, <span class="a">label</span> = <span class="s">"sweep"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 90 (200 points)
-· plot: figure 91 (200 points)
-· plot: figure 92 (400 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 58 (200 points)
+· plot: figure 59 (200 points)
+· plot: figure 60 (400 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#1a1a1d"/>
 <rect x="71.12" y="37.44" width="454.88" height="471.74" rx="0" fill="#242428" stroke="none" opacity="1"/>
@@ -4694,7 +4696,7 @@ wave</pre></div></div>
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

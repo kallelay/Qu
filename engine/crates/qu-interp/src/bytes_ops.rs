@@ -72,6 +72,11 @@ fn bytes_arg(args: &[Value], i: usize, who: &str) -> R<Vec<u8>> {
         Some(v) => v,
         None => return e(format!("{who}: expected a byte buffer as argument {}", i + 1)),
     };
+    to_bytes(v, who)
+}
+
+/// The bytes of a text or of a vector of 0..255.
+pub(crate) fn to_bytes(v: &Value, who: &str) -> R<Vec<u8>> {
     if let Value::Str(s) = v {
         return Ok(s.as_bytes().to_vec());
     }
@@ -320,43 +325,38 @@ fn base64_encode(args: &[Value]) -> R<Value> {
 
 fn base64_decode(args: &[Value]) -> R<Value> {
     let s = text_arg(args, 0)?;
+    from_base64(&s).map(|b| bytes_value(&b)).map_err(|m| EvalError { msg: format!("base64_decode: {m}") })
+}
+
+pub(crate) fn from_base64(s: &str) -> Result<Vec<u8>, String> {
     let t: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
     if t.len() % 4 != 0 {
-        return e(format!(
-            "base64_decode: input length {} is not a multiple of 4 -- this is \
+        return Err(format!(
+            "input length {} is not a multiple of 4 -- this is \
              standard base64 with padding, not the URL-safe unpadded variant",
             t.len()
         ));
     }
-    let mut out = Vec::new();
-    for chunk in t.chunks(4) {
-        let pad = chunk.iter().filter(|c| **c == b'=').count();
-        let mut n: u32 = 0;
-        for (i, c) in chunk.iter().enumerate() {
-            let v = if *c == b'=' {
-                0
-            } else {
-                match B64.iter().position(|x| x == c) {
-                    Some(p) => p as u32,
-                    None => {
-                        return e(format!(
-                            "base64_decode: `{}` is not a base64 character",
-                            *c as char
-                        ))
-                    }
-                }
+    let pad = t.iter().rev().take(2).take_while(|c| **c == b'=').count();
+    let mut out = Vec::with_capacity(t.len() / 4 * 3);
+    for chunk in t[..t.len() - pad].chunks(4) {
+        let mut n = 0u32;
+        for i in 0..4 {
+            let v = match chunk.get(i) {
+                Some(c @ b'A'..=b'Z') => c - b'A',
+                Some(c @ b'a'..=b'z') => c - b'a' + 26,
+                Some(c @ b'0'..=b'9') => c - b'0' + 52,
+                Some(b'+') => 62,
+                Some(b'/') => 63,
+                None => 0,
+                Some(b'=') => return Err("`=` stands at the end only".into()),
+                Some(c) => return Err(format!("`{}` is not a base64 character", *c as char)),
             };
-            n |= v << (18 - 6 * i);
+            n = n << 6 | u32::from(v);
         }
-        out.push((n >> 16) as u8);
-        if pad < 2 {
-            out.push((n >> 8) as u8);
-        }
-        if pad < 1 {
-            out.push(n as u8);
-        }
+        out.extend_from_slice(&n.to_be_bytes()[1..chunk.len()]);
     }
-    Ok(bytes_value(&out))
+    Ok(out)
 }
 
 // --------------------------------------------------------------- digests
@@ -945,7 +945,7 @@ fn toggle_bit(args: &[Value]) -> R<Value> {
 fn swap_endian(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let b = bytes_arg(args, 0, "swap_endian")?;
     let width = style_num(style, "width")
-        .or_else(|| args.get(1).and_then(|v| v.as_num().ok()))
+        .or_else(|| crate::num_at(args, 1))
         .unwrap_or(4.0);
     if width < 1.0 || width.fract() != 0.0 {
         return e(format!("swap_endian: `width={width}` must be a whole number >= 1"));

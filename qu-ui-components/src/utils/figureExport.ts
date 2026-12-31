@@ -37,8 +37,9 @@ export async function svgToPng(dataUri: string, scale = 3): Promise<string> {
     img.src = dataUri;
   });
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round((img.naturalWidth || 900) * scale));
-  canvas.height = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
+  const size = pngSize(img.naturalWidth || 900, img.naturalHeight || 600, scale);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2D canvas available");
   // Figures are drawn on white; without this a transparent SVG ground
@@ -46,7 +47,21 @@ export async function svgToPng(dataUri: string, scale = 3): Promise<string> {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/png");
+  const png = canvas.toDataURL("image/png");
+  if (!png.startsWith("data:image/png")) throw new Error("the figure is too large for a PNG: save it as SVG or PDF");
+  return png;
+}
+
+/** The browser's largest canvas: beyond it a drawing silently comes out
+ *  empty. */
+const MAX_SIDE = 16384;
+const MAX_AREA = 200_000_000;
+
+/** Pixels of a PNG at `scale` times the figure's size, or as near to it as a
+ *  canvas can hold. */
+export function pngSize(width: number, height: number, scale: number): { width: number; height: number } {
+  const fit = Math.min(scale, MAX_SIDE / width, MAX_SIDE / height, Math.sqrt(MAX_AREA / (width * height)));
+  return { width: Math.max(1, Math.floor(width * fit)), height: Math.max(1, Math.floor(height * fit)) };
 }
 
 /** Turn the panel's collection into files ready for `save_figures`. */
@@ -82,20 +97,21 @@ export function engineSaveSnippet(format: Extract<FigureFormat, "pdf" | "tikz">,
   return lines.join("\n");
 }
 
-/** The formats of the "Export as" menu: exactly the ones the engine's
- *  `savefig` writes for a whole figure. PNG is not here because the engine
- *  cannot rasterize a whole figure, and Word is not a format -- see
+/** The formats of the "Export as" menu: the ones the engine writes for a
+ *  whole figure, and PNG, which is made from the picture on screen because
+ *  the engine cannot rasterize a figure. Word is not a format -- see
  *  `WORD_HINT`. */
-export type ExportAs = "svg" | "html" | "tikz" | "pdf" | "qufig";
+export type ExportAs = "svg" | "png" | "html" | "tikz" | "pdf" | "qufig";
 
 export const EXPORT_AS: { id: ExportAs; label: string; ext: string; hint: string }[] = [
   { id: "svg", label: "SVG", ext: "svg", hint: "Vector image, sharp at any size" },
+  { id: "png", label: "PNG", ext: "png", hint: "Pixel image at three times the figure's size" },
   { id: "html", label: "HTML page", ext: "html", hint: "Self-contained page for a browser" },
   { id: "tikz", label: "LaTeX (TikZ)", ext: "tikz", hint: "Typeset by LaTeX, matches the document font" },
   { id: "pdf", label: "PDF", ext: "pdf", hint: "Vector PDF, embeds cleanly in LaTeX" },
   // Not a picture: the whole figure (data, styles, axes, theme), which the
-  // engine's `load_figure` reopens for editing. Written by re-running the
-  // script with `--emit-figure x.qufig`, like the other engine formats.
+  // engine's `load_figure` reopens for editing. Written by the engine, like
+  // HTML, TikZ and PDF.
   { id: "qufig", label: "Qu figure (.qufig)", ext: "qufig", hint: "Editable: reopen it later with Open figure or load_figure()" },
 ];
 

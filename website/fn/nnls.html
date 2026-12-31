@@ -71,14 +71,14 @@
 <pre class="fnsig">result = <code>nnls(A, b, max_iter=)</code></pre>
 <p class="fnnote">Input: A, b, max_iter &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Non-negative least squares by Lawson-Hanson, for when a negative coefficient would be physically meaningless — a concentration, a mass, a relaxation strength. <code>A</code> is an <code>m×n</code> <code>Mat</code>, <code>b</code> a length-<code>m</code> <code>Vec</code>; <code>max_iter</code> is an optional scalar iteration cap (unset by default, meaning the solver's own internal limit applies).</p>
+<p>Non-negative least squares by Lawson-Hanson, for when a negative coefficient would be physically meaningless — a concentration, a mass, a relaxation strength. <code>A</code> is an <code>m×n</code> <code>Mat</code>, <code>b</code> a length-<code>m</code> <code>Vec</code>; <code>max_iter</code> is an optional cap on the steps: with it you get what there is after that many; without it the solver takes up to 10 per column and then stops with an error.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = nnls(A, b, max_iter=)</code></td><td><div class="ioitem"><code>A</code> <span class="iotype">Mat or Vec</span><span class="iodesc"><code>A</code> is an <code>m×n</code> <code>Mat</code>, <code>b</code> a length-<code>m</code> <code>Vec</code>.</span></div>
 <div class="ioitem"><code>b</code> <span class="iotype">Mat or Vec</span><span class="iodesc">as for <code>A</code> above</span></div>
-<div class="ioitem"><code>max_iter</code> <span class="iotype">scalar</span><span class="iodesc"><code>max_iter</code> is an optional scalar iteration cap (unset by default, meaning the solver's own internal limit applies).</span></div>
+<div class="ioitem"><code>max_iter</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>max_iter</code> is an optional cap on the steps: with it you get what there is after that many.</span></div>
 </td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iodesc">length-<code>n</code> <code>Vec</code>, every entry <code>&gt;= 0</code></span></div>
 <div class="ioitem"><code>residual</code> <span class="iotype">scalar or Num</span><span class="iodesc">a scalar <code>Num</code>, <code>‖A·x - b‖</code></span></div>
 </td><td>Returns a <code>Record</code> with fields <code>x</code> (length-<code>n</code> <code>Vec</code>, every entry <code>&gt;= 0</code>) and <code>residual</code> (a scalar <code>Num</code>, <code>‖A·x - b‖</code>).</td></tr>
@@ -93,7 +93,7 @@ r = <span class="f">nnls</span>(A, b)
 <span class="f">print</span>(<span class="s">"nnls x={r.x}  residual={r.residual}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>diag=[4, 3]  trace=7  cond=1.938749
-nnls x=[0.090909, 0.636364]  residual=4.965068e-16</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
+nnls x=[0.090909, 0.636364]  residual=3.140185e-16</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -105,7 +105,7 @@ nnls x=[0.090909, 0.636364]  residual=4.965068e-16</pre></div></div><p class="fn
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

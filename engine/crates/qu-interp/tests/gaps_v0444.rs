@@ -72,7 +72,7 @@ fn comprehension_sees_enclosing_locals_and_errors_name_the_line() {
     // the failing line is the statement's own (`e.line`), not the start of the file
     assert_eq!(
         out("a = 1\nb = 2\ntry\n  c = [nope + x for x in [1, 2]]\ncatch e\n  print(e.line)\n  print(e.message)\nend try"),
-        "4\n`nope` is not defined"
+        "4\n`nope` is not defined -- did you mean `none`?"
     );
     fails("xs = [1, 2]\nq = [x for x in xs if x]", "true or false");
 }

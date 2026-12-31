@@ -215,7 +215,7 @@ fn record_field_reads_keep_their_errors_and_scoping() {
     assert_eq!(num(&it, "v4"), 7.0);
     assert_eq!(strv(&it, "m1"), "record has no field `zzz` (fields: a, b)");
     assert_eq!(strv(&it, "m2"), "no field `field` on number");
-    assert_eq!(strv(&it, "m3"), "`nope` is not defined");
+    assert_eq!(strv(&it, "m3"), "`nope` is not defined -- did you mean `none`?");
 }
 
 #[test]

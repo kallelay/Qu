@@ -29,8 +29,8 @@ fn a_keyword_used_as_a_name_names_itself_as_reserved() {
 
 #[test]
 fn appending_a_string_to_a_number_vector_points_at_lines() {
-    let m = err("o = []\no = append(o, \"a\")");
-    assert!(m.contains("vectors of numbers") && m.contains("lines("), "{m}");
+    let m = err("o = [1]\no = append(o, \"a\")");
+    assert!(m.contains("this is a vector of numbers") && m.contains("a list starts from `[]`"), "{m}");
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn async_and_await_point_to_spawn_and_channels() {
 #[test]
 fn percent_as_remainder_points_to_mod() {
     let m = err("print(7 % 3)");
-    assert!(m.contains("Unknown('%')") && m.contains("7 mod 3"), "{m}");
+    assert!(m.contains("`%` is not an operator") && m.contains("7 mod 3"), "{m}");
 }
 
 #[test]

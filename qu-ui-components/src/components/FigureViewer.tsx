@@ -143,6 +143,13 @@ export interface FigureViewerProps {
    *  Export controls then act on it like on any other figure. Without it the
    *  button is hidden. */
   onOpenFigure?: () => void;
+  /** The look was changed in the script and the pictures still have the old
+   *  one. */
+  lookHint?: boolean;
+  /** Report files the last run wrote, with what can be done with each. */
+  reports?: string[];
+  onOpenReport?: (index: number) => void;
+  onPrintReport?: (index: number) => void;
   /** Insert generated Qu lines into the open script. When absent the
    *  editor still generates and shows the code, so it can be copied --
    *  the viewer never silently edits a file the host did not offer. */
@@ -188,6 +195,10 @@ export const FigureViewer: React.FC<FigureViewerProps> = ({
   onKeepFiguresChange,
   onExport,
   onOpenFigure,
+  lookHint,
+  reports,
+  onOpenReport,
+  onPrintReport,
   emptyHint,
 }) => {
   // "Export as" is its own choice, not part of the look -- but picking the
@@ -480,6 +491,18 @@ export const FigureViewer: React.FC<FigureViewerProps> = ({
           </button>
         )}
       </div>
+      {reports?.map((path, i) => (
+        <div className="qu-figure-menus qu-report-row" key={path || i}>
+          <span className="qu-report-name" title={path}>{path.split(/[\\/]/).pop() || 'report'}</span>
+          <span className="qu-spacer" />
+          {onOpenReport && (
+            <button className="qu-text-button" title="Open in the system browser" onClick={() => onOpenReport(i)}>Open</button>
+          )}
+          {onPrintReport && (
+            <button className="qu-text-button" title="Print this report" onClick={() => onPrintReport(i)}>Print</button>
+          )}
+        </div>
+      ))}
       {(onLookChange || onOpenFigure || (onExport && images.length > 0)) && (
         // Look and export are two different questions. The look writes a
         // `theme(...)` line into the script (so it is saved with the file);
@@ -501,6 +524,9 @@ export const FigureViewer: React.FC<FigureViewerProps> = ({
                 ))}
               </select>
             </label>
+          )}
+          {lookHint && images.length > 0 && (
+            <p className="qu-menu-hint" role="status">Press Run to redraw with this look.</p>
           )}
           {onOpenFigure && (
             <div className="qu-menu-field">

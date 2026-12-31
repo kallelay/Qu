@@ -78,8 +78,8 @@
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>result = append(collection, value)</code></td><td><div class="ioitem"><code>collection</code> <span class="iotype">Vec or List</span><span class="iodesc"><code>collection</code> is a <code>Vec</code> or <code>List</code>.</span></div>
 <div class="ioitem"><code>value</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>value</code> is the element to add.</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec or List</span></div>
-</td><td>Returns a NEW <code>Vec</code>/<code>List</code> with <code>value</code> added at the end.</td></tr>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">Vec, List, number, or vector</span></div>
+</td><td>Returns a NEW <code>Vec</code>/<code>List</code> with <code>value</code> added at the end. The first value decides what <code>[]</code> becomes (<em>since v0.4.52</em>): a number makes a vector, <code>true</code>/<code>false</code> a mask, anything else, such as a text or a vector, a list.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -95,6 +95,7 @@
 <div class="example"><pre class="hl"><code>items = (<span class="s">"pi"</span>, <span class="s">"e"</span>, <span class="s">"phi"</span>)
 
 <span class="k">function</span> <span class="f">handler</span>(req)
+    <span class="k">global</span> items
     <span class="k">if</span> req.method == <span class="s">"POST"</span>
         items = <span class="f">append</span>(items, req.body.name)
         <span class="k">return</span> {count = <span class="f">len</span>(items)}
@@ -152,7 +153,7 @@ y = <span class="f">process</span>(p, x)          <span class="c"># or: p.proces
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

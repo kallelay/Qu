@@ -39,6 +39,7 @@
 - [Collections, Strings & Data Frames](stdlib/collections-strings.md)
 - [File I/O](stdlib/file-io.md)
 - [Concurrency & Workers](stdlib/concurrency.md)
+- [Windows & Forms](stdlib/windows-forms.md)
 - [REPL, Diagnostics & Units](stdlib/repl-diagnostics.md)
 
 # DSP Course

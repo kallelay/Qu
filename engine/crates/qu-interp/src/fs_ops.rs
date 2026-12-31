@@ -1192,6 +1192,7 @@ fn to_int(args: &[Value]) -> R<Value> {
             .trim()
             .parse::<f64>()
             .map_err(|_| EvalError { msg: format!("to_int: \"{s}\" is not a valid number") })?,
+        Value::Vec(x) if x.len() == 1 => x[0],
         other => return e(format!("to_int: cannot convert a {} to a number", other.type_name())),
     };
     if !n.is_finite() {
@@ -1213,6 +1214,7 @@ fn to_float(args: &[Value]) -> R<Value> {
             .trim()
             .parse::<f64>()
             .map_err(|_| EvalError { msg: format!("to_float: \"{s}\" is not a valid number") })?,
+        Value::Vec(x) if x.len() == 1 => x[0],
         other => return e(format!("to_float: cannot convert a {} to a number", other.type_name())),
     };
     Ok(Value::Num(n))

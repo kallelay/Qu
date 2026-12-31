@@ -9,7 +9,7 @@ use super::*;
 /// The `pdf.*` functions dispatched here.
 pub(crate) const NAMES: &[&str] = &[
     "compress", "content_box", "crop_to_content", "decrypt", "encrypt", "fill_form", "fix_field_names", "fonts",
-    "form_fields", "from_images", "objects", "page_size", "watermark",
+    "form_fields", "from_html", "from_images", "objects", "page_size", "watermark",
 ];
 
 fn record(fields: Vec<(&str, Value)>) -> Value {
@@ -102,7 +102,7 @@ impl Interp {
         };
         if let Some(path) = out {
             if self.dry_run {
-                eprintln!("dry-run: skipped writing {path} ({short}, out=)");
+                self.say_skipped(format_args!("writing {path} ({short}, out=)"));
             } else {
                 let bytes = self.pdf_bytes(Some(&value), short)?;
                 crate::qfs::write(&*path, bytes).map_err(|err| EvalError {
@@ -111,6 +111,67 @@ impl Interp {
             }
         }
         Ok(value)
+    }
+
+    /// `from_html(src, [width=, height=, margin=, wait=0, timeout=60, browser=, out=])`.
+    /// The second value names the page in what is said about it.
+    fn print_page(&mut self, args: &[Value], style: &[(String, Value)]) -> R<(crate::web_print::Printed, String)> {
+        use crate::web_print::{Page, Print};
+        const WHO: &str = "from_html";
+        crate::serve_ops::check_options(WHO, style, &["width", "height", "margin", "wait", "timeout", "browser", "out"])?;
+        let Some(Value::Str(src)) = arg_get(args, 0) else {
+            return e(format!("{WHO}: takes the path of an .html file, an address, or the HTML text itself"));
+        };
+        let (page, name) = if src.trim_start_matches('\u{feff}').trim_start().starts_with('<') {
+            (Page::Html(src), "the page".to_string())
+        } else if src.starts_with("http://") || src.starts_with("https://") {
+            (Page::Address(src), src.to_string())
+        } else if std::path::Path::new(&**src).is_file() {
+            (Page::File((&**src).into()), src.to_string())
+        } else {
+            let short: String = src.chars().take(80).collect();
+            return e(format!("{WHO}: there is no file `{short}` (HTML text begins with `<`)"));
+        };
+        let number = |key: &str, default: f64, low: f64, high: f64| -> R<f64> {
+            let v = style_num_checked(style, key, default, WHO)?;
+            if !(low..=high).contains(&v) {
+                return e(format!("{WHO}: {key}= is between {low} and {high}, found {v}"));
+            }
+            Ok(v)
+        };
+        let given = |key: &str| style_entry(style, key).is_some();
+        let paper = match (given("width"), given("height")) {
+            (false, false) => None,
+            (true, true) => Some((number("width", 0.0, 5.0, 5000.0)?, number("height", 0.0, 5.0, 5000.0)?)),
+            _ => return e(format!("{WHO}: the paper has a width= and a height=, both in mm")),
+        };
+        // a page of its own size is a figure, and starts at the edge
+        let margin = number("margin", if paper.is_some() { 0.0 } else { 10.0 }, 0.0, 1000.0)?;
+        let (width, height) = paper.unwrap_or((210.0, 297.0));
+        if 2.0 * margin >= width.min(height) {
+            return e(format!("{WHO}: margin={margin} mm on each side leaves nothing of a page of {width} mm x {height} mm"));
+        }
+        let browser = match crate::serve_ops::text(WHO, style, "browser")?.as_deref() {
+            None | Some("auto") => crate::app_window::Browser::Auto,
+            Some(p) if std::path::Path::new(p).is_file() => {
+                crate::app_window::Browser::Program(std::path::absolute(p).unwrap_or_else(|_| p.into()))
+            }
+            Some(p) => return e(format!("{WHO}: browser= is \"auto\" or the path of Edge, Chrome, Chromium or Brave; there is no file `{p}`")),
+        };
+        let job = Print {
+            page,
+            browser: &browser,
+            paper,
+            margin,
+            wait: number("wait", 0.0, 0.0, 3600.0)?,
+            timeout: number("timeout", 60.0, 1.0, 86400.0)?,
+        };
+        let flag = self.interrupt.clone();
+        let stop = move || flag.as_ref().is_some_and(|f| f.load(std::sync::atomic::Ordering::Relaxed));
+        let printed = crate::web_print::print(&job, &stop).map_err(|m| EvalError {
+            msg: if m == "interrupted" { m } else { format!("{WHO}: {m}") },
+        })?;
+        Ok((printed, name))
     }
 
     fn pdf_ops_call(&mut self, f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
@@ -235,6 +296,16 @@ impl Interp {
                 }
                 let out = qu_pdf::from_images(&pictures, dpi).map_err(fail)?;
                 self.pdf_deliver(out, None, short)
+            }
+            "from_html" => {
+                let (printed, name) = self.print_page(args, style)?;
+                for r in printed.remarks.iter().take(5) {
+                    self.out.push_str(&format!("  note: {name}: {r}\n"));
+                }
+                if printed.remarks.len() > 5 {
+                    self.out.push_str(&format!("  note: {name}: {} more\n", printed.remarks.len() - 5));
+                }
+                self.pdf_deliver(printed.pdf, None, short)
             }
             "watermark" => {
                 let bytes = self.pdf_bytes(arg_get(args, 0), short)?;

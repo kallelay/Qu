@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>yticks — Qu function reference</title>
-<meta name="description" content="yticks([0, 1, 2]) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic strings to relabel…">
+<meta name="description" content="yticks(positions), yticklabels(labels) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/yticks.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="yticks — Qu function reference">
-<meta property="og:description" content="yticks([0, 1, 2]) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic strings to relabel…">
+<meta property="og:description" content="yticks(positions), yticklabels(labels) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/yticks.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="yticks — Qu function reference">
-<meta name="twitter:description" content="yticks([0, 1, 2]) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic strings to relabel…">
+<meta name="twitter:description" content="yticks(positions), yticklabels(labels) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"yticks","item":"https://qu.kallelay.com/fn/yticks.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"yticks","description":"yticks([0, 1, 2]) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic strings to relabel…","url":"https://qu.kallelay.com/fn/yticks.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"yticks","description":"yticks(positions), yticklabels(labels) in the Qu programming language. yticks takes a Vec of numbers (tick positions, data units); yticklabels takes variadic…","url":"https://qu.kallelay.com/fn/yticks.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,16 @@
 <h1>yticks</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/plotting.html">Plotting</a></p>
-<pre class="fnsig"><code>yticks([0, 1, 2])</code></pre>
-<p class="fnnote">Input: 0, 1, 2 &middot; Output: no output</p>
+<pre class="fnsig"><code>yticks(positions)</code>, <code>yticklabels(labels)</code></pre>
+<p class="fnnote">Input: positions &middot; Output: no output</p>
 <h2>What it is</h2>
 <p><code>yticks</code> takes a Vec of numbers (tick positions, data units); <code>yticklabels</code> takes variadic strings to relabel them in order. <code>yticks(())</code> (empty) removes ticks entirely; <code>axis off</code> removes the whole frame instead.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>yticks([0, 1, 2])</code></td><td><div class="ioitem"><code>0, 1, 2</code> <span class="iotype">Vec, number, or string, optional</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">no output</span></td><td><code>yticks</code> takes a Vec of numbers (tick positions, data units); <code>yticklabels</code> takes variadic strings to relabel them in order. <code>yticks(())</code> (empty) removes ticks entirely; <code>axis off</code> removes the whole frame instead.</td></tr>
+<tr><td class="iocode"><code>yticks(positions), yticklabels(labels)</code></td><td><div class="ioitem"><code>positions</code> <span class="iotype">Vec, number, or string</span><span class="iogap">not documented yet</span></div>
+</td><td><span class="ionone">no output</span></td><td><code>yticks(())</code> (empty) removes ticks entirely; <code>axis off</code> removes the whole frame instead.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -193,7 +193,7 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

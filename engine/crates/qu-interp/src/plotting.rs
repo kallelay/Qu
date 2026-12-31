@@ -1773,6 +1773,69 @@ pub fn split_marker(spec: &str) -> (&str, Option<Option<Dash>>) {
     (spec, None)
 }
 
+/// The line that joins a series' points: `None` = there is none, `Some(None)`
+/// = a solid one. See its call in `build_draw_ops_with_geometry`.
+fn joining_line(series: &Series, glyph: &str, from_marker: Option<Option<Dash>>) -> Option<Option<Dash>> {
+    match (&series.dash, from_marker) {
+        (Some(d), _) => Some(Some(d.clone())),
+        (None, Some(other)) => Some(other),
+        (None, None) if glyph == "line" => Some(None),
+        (None, None)
+            if series.width.is_some() && !matches!(glyph, "bar" | "stackbar" | "groupbar" | "stem" | "step") =>
+        {
+            Some(None)
+        }
+        (None, None) => None,
+    }
+}
+
+/// How a series is drawn, for a program that draws it again (`figure_data`).
+/// Lengths are in units of the figure's SVG.
+pub struct CurveLook<'a> {
+    /// "line" for lines and markers, else "bar", "stackbar", "groupbar",
+    /// "stem" or "step".
+    pub kind: &'a str,
+    pub color: String,
+    /// 0 = the points are not joined.
+    pub width: f64,
+    /// Marks and gaps in turn; empty = solid.
+    pub dash: Vec<f64>,
+    /// "" = no markers.
+    pub marker: &'a str,
+    pub marker_size: f64,
+    pub filled: bool,
+}
+
+pub fn curve_look<'a>(fig: &Figure, panel: &'a Panel, index: usize) -> CurveLook<'a> {
+    let series = &panel.series[index];
+    let tick_scale = fig.tick_size / TICK_METRIC_BASELINE;
+    let color = series_color(&series.color, index, resolve_palette(&panel.palette));
+    let (glyph, joined) = split_marker(&series.marker);
+    let joined = joining_line(series, glyph, joined);
+    let width = series.width.unwrap_or(DEFAULT_LINE_WIDTH);
+    if matches!(glyph, "bar" | "stackbar" | "groupbar" | "stem" | "step" | "stair") {
+        let kind = if glyph == "stair" { "step" } else { glyph };
+        return CurveLook { kind, color, width, dash: Vec::new(), marker: "", marker_size: 0.0, filled: true };
+    }
+    let marker = if matches!(glyph, "line" | "none") { "" } else { glyph };
+    let size = match glyph {
+        _ if marker.is_empty() => 0.0,
+        g if is_dot(g) => DOT_R,
+        "o" | "circle" | "\u{25CF}" | "\u{2B24}" | "\u{25CB}" => 3.2,
+        "x" | "+" | "\u{00D7}" | "\u{2715}" => 3.5,
+        _ => 4.2,
+    };
+    CurveLook {
+        kind: "line",
+        color,
+        dash: joined.iter().flatten().flat_map(|d| scaled_dash(d, width).pattern).collect(),
+        width: if joined.is_some() { width } else { 0.0 },
+        marker,
+        marker_size: if marker.is_empty() { 0.0 } else { series.marker_size.unwrap_or(size * tick_scale) },
+        filled: series.marker_filled.unwrap_or(is_dot(glyph)),
+    }
+}
+
 /// Radius of the "." marker before tick scaling: about half of "o"'s 3.2.
 const DOT_R: f64 = 1.7;
 
@@ -3011,6 +3074,33 @@ pub struct PanelRect {
 }
 
 const GAP: f64 = 18.0;
+
+/// The panel, column and row of what lies at a place of a drawing without
+/// axes: the cell of a heatmap, the pixel of an image. `ops` is the drawing.
+pub fn cell_at(fig: &Figure, width: f64, height: f64, ops: &[DrawOp], x: f64, y: f64) -> Option<(usize, usize, usize)> {
+    let width = resolved_width(fig, width);
+    let height = resolved_height(fig, width, height);
+    let within = |l: f64, t: f64, w: f64, h: f64, x: f64, y: f64| x >= l && x < l + w && y >= t && y < t + h;
+    let rect = layout_panels(fig, width, height).into_iter().find(|r| within(r.left, r.top, r.w, r.h, x, y))?;
+    let panel = &fig.panels[rect.panel];
+    if let Some(hm) = &panel.heatmap {
+        // `heatmap_ops` draws the cells row after row, and nothing like them.
+        let cells = ops.iter().filter_map(|op| match op {
+            DrawOp::TitledRect { x, y, w, h, .. } if within(rect.left, rect.top, rect.w, rect.h, *x, *y) => Some((*x, *y, *w, *h)),
+            _ => None,
+        });
+        let at = cells.enumerate().find(|(_, (l, t, w, h))| within(*l, *t, *w, *h, x, y))?.0;
+        return Some((rect.panel, at % hm.cols, at / hm.cols));
+    }
+    let image = panel.image.as_ref()?;
+    ops.iter().find_map(|op| match op {
+        DrawOp::Image { x: l, y: t, w, h, .. } if within(rect.left, rect.top, rect.w, rect.h, *l, *t) && within(*l, *t, *w, *h, x, y) => {
+            let part = |at: f64, n: usize| ((at * n as f64) as usize).min(n - 1);
+            Some((rect.panel, part((x - l) / w, image.width as usize), part((y - t) / h, image.height as usize)))
+        }
+        _ => None,
+    })
+}
 
 /// Mirrors the JS playground's `computeLayout` (`docs/assets/qu-studio.js`):
 /// a true `rows x cols` grid once `panel(r,c,i)` set one, otherwise a flow
@@ -5556,6 +5646,9 @@ pub struct PanelGeom {
     pub ymax: f64,
     pub log_x: bool,
     pub log_y: bool,
+    /// The range of the right and of the top axis, where there is one.
+    pub right_range: Option<(f64, f64, bool)>,
+    pub top_range: Option<(f64, f64, bool)>,
     /// Axis breaks make the mapping piecewise; a reader that ignores this
     /// would report confidently wrong values inside the break.
     pub x_break: Option<(f64, f64)>,
@@ -6259,6 +6352,9 @@ pub fn build_draw_ops_with_geometry(
             ymax,
             log_x,
             log_y,
+            right_range: (has_right_axis || panel.ylim2.is_some() || panel.ytick2_positions.is_some())
+                .then_some((ymin2, ymax2, log_y2)),
+            top_range: (has_top_axis || panel.xlim2.is_some()).then_some((xmin2, xmax2, log_x2)),
             x_break: if log_x { None } else { panel.x_break },
             y_break: if log_y { None } else { panel.y_break },
         });
@@ -7174,18 +7270,7 @@ pub fn build_draw_ops_with_geometry(
             //    are excluded -- their `width=` already means something
             //    else (bar edge weight, stem/step weight), not "also draw a
             //    polyline through these points".
-            let joined = match (&series.dash, joined) {
-                (Some(d), _) => Some(Some(d.clone())),
-                (None, Some(other)) => Some(other),
-                (None, None) if glyph == "line" => Some(None),
-                (None, None)
-                    if series.width.is_some()
-                        && !matches!(glyph, "bar" | "stackbar" | "groupbar" | "stem" | "step") =>
-                {
-                    Some(None)
-                }
-                (None, None) => None,
-            };
+            let joined = joining_line(series, glyph, joined);
             let line_w = series.width.unwrap_or(DEFAULT_LINE_WIDTH);
             // Opacity is applied to the colour rather than carried as a
             // separate field on every `DrawOp`: SVG, TikZ and PDF all

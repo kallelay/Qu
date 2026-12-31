@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>trapz — Qu function reference</title>
-<meta name="description" content="trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted), summed with…">
+<meta name="description" content="trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted; trapz(y, x=t) names…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/trapz.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="trapz — Qu function reference">
-<meta property="og:description" content="trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted), summed with…">
+<meta property="og:description" content="trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted; trapz(y, x=t) names…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/trapz.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="trapz — Qu function reference">
-<meta name="twitter:description" content="trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted), summed with…">
+<meta name="twitter:description" content="trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted; trapz(y, x=t) names…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"trapz","item":"https://qu.kallelay.com/fn/trapz.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"trapz","description":"trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted), summed with…","url":"https://qu.kallelay.com/fn/trapz.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"trapz","description":"trapz(y), trapz(x, y) in the Qu programming language. Trapezoid-rule integral of the samples y against x (unit spacing when x is omitted; trapz(y, x=t) names…","url":"https://qu.kallelay.com/fn/trapz.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>trapz(y)</code>, <code>trapz(x, y)</code></pre>
 <p class="fnnote">Input: y &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Trapezoid-rule integral of the samples <code>y</code> against <code>x</code> (unit spacing when <code>x</code> is omitted), summed with compensated (Neumaier) summation. <code>x</code> may be unevenly spaced but must have the length of <code>y</code>. Like MATLAB, a matrix <code>y</code> is integrated along dimension 1: each <strong>column</strong> is a signal and the result is a <code>Vec</code> with one integral per column; a vector (or a one-row matrix) gives a number. Fewer than two samples integrate to 0. Error order O(h^2).</p>
+<p>Trapezoid-rule integral of the samples <code>y</code> against <code>x</code> (unit spacing when <code>x</code> is omitted; <code>trapz(y, x=t)</code> names it, <em>since v0.4.52</em>), summed with compensated (Neumaier) summation. <code>x</code> may be unevenly spaced but must have the length of <code>y</code>. Like MATLAB, a matrix <code>y</code> is integrated along dimension 1: each <strong>column</strong> is a signal and the result is a <code>Vec</code> with one integral per column; a vector (or a one-row matrix) gives a number. Fewer than two samples integrate to 0. Error order O(h^2).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -95,7 +95,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

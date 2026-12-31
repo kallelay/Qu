@@ -256,7 +256,7 @@ export interface FigureLookInfo {
   defaultExport: FigureExportFormat;
 }
 
-export type FigureExportFormat = 'svg' | 'html' | 'tikz' | 'pdf' | 'qufig';
+export type FigureExportFormat = 'svg' | 'png' | 'html' | 'tikz' | 'pdf' | 'qufig';
 
 export const FIGURE_LOOKS: readonly FigureLookInfo[] = [
   { id: 'screen1', label: 'Screen 1', description: 'Screen 1 - sans-serif, light grid, dark frame', theme: null, defaultExport: 'svg' },

@@ -7,21 +7,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::State;
 
-mod llm_providers;
-mod llm_bridge;
+mod ai;
+mod close_guard;
+mod editor_help;
 mod gui_bridge;
 use gui_bridge::{gui_start, gui_event, gui_stop, gui_snapshot};
 mod serial_protocol;
 mod seriplot;
 use seriplot::{seriplot_ports, seriplot_start, seriplot_stop, seriplot_poll, seriplot_record, seriplot_buffer};
 mod repl_bridge;
-use repl_bridge::{repl_close, repl_restart, repl_run, repl_stop, repl_var, ReplState};
+use repl_bridge::{
+    repl_close, repl_export, repl_open_report, repl_page_started, repl_quick, repl_restart, repl_run, repl_save_output, repl_stop, repl_var, ReplState,
+};
 mod startup;
 use startup::{get_startup_file, open_in_system, StartupFile};
-use llm_bridge::{
-    llm_chat, llm_complete, llm_fix_error, llm_transform_code, get_llm_provider_config,
-    set_llm_provider_config, test_llm_provider, list_llm_models, get_ai_enabled, set_ai_enabled,
-};
 
 #[cfg(windows)]
 const QU_EXE_NAME: &str = "qu.exe";
@@ -291,14 +290,9 @@ async fn run_command_async(command: tauri::api::process::Command) -> SpawnResult
     let mut exit_code: Option<i32> = None;
     while let Some(event) = rx.recv().await {
         match event {
-            CommandEvent::Stdout(line) => {
-                stdout.push_str(&line);
-                stdout.push('\n');
-            }
-            CommandEvent::Stderr(line) => {
-                stderr.push_str(&line);
-                stderr.push('\n');
-            }
+            // Each piece still ends in its own newline.
+            CommandEvent::Stdout(line) => stdout.push_str(&line),
+            CommandEvent::Stderr(line) => stderr.push_str(&line),
             CommandEvent::Terminated(payload) => exit_code = payload.code,
             CommandEvent::Error(e) => stderr.push_str(&e),
             _ => {}
@@ -692,113 +686,6 @@ async fn save_figures(dir: String, files: Vec<FigureFile>) -> Result<Vec<String>
     Ok(written)
 }
 
-/// The file extension for an engine export format, or `None` for a format
-/// the engine's `savefig` does not write for a whole figure (PNG, Word...).
-fn engine_export_ext(format: &str) -> Option<&'static str> {
-    match format {
-        "html" => Some("html"),
-        "tikz" => Some("tikz"),
-        "pdf" => Some("pdf"),
-        // The editable figure file: not a picture but the whole figure, which
-        // `load_figure` (and the Open figure button) reopens.
-        "qufig" => Some("qufig"),
-        _ => None,
-    }
-}
-
-/// Where figure number `index` (0-based) of an export goes: the first one
-/// at exactly `target`, later ones next to it as `<stem>-02.<ext>`, ...
-fn export_destination(target: &Path, index: usize) -> PathBuf {
-    if index == 0 {
-        return target.to_path_buf();
-    }
-    let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("figure");
-    let ext = target.extension().and_then(|s| s.to_str()).unwrap_or("");
-    let name = if ext.is_empty() {
-        format!("{stem}-{:02}", index + 1)
-    } else {
-        format!("{stem}-{:02}.{ext}", index + 1)
-    };
-    target.with_file_name(name)
-}
-
-/// Export the figures a script draws in a format only the engine can write
-/// (self-contained HTML page, TikZ, PDF). The panel holds SVG pictures, so
-/// these cannot be converted from it: the script is run again and the
-/// engine renders each figure itself (`qu run --emit-figure x.<ext>`, which
-/// picks the format from the extension). `target` is the file the user
-/// chose in the native save dialog; when the script draws several figures
-/// the others are written beside it as `<name>-02.<ext>`, `-03`, ...
-#[tauri::command]
-async fn export_figures(code: String, format: String, target: String) -> Result<Vec<String>, String> {
-    let ext = engine_export_ext(&format)
-        .ok_or_else(|| format!("`{format}` is not an engine export format (use html, tikz, pdf or qufig)"))?;
-    let run_dir = std::env::temp_dir().join(format!(
-        "qu_studio_export_{}_{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    ));
-    std::fs::create_dir_all(&run_dir).map_err(|e| format!("Failed to create run directory: {e}"))?;
-    let result = export_figures_in(&run_dir, &code, ext, Path::new(&target)).await;
-    let _ = std::fs::remove_dir_all(&run_dir);
-    result
-}
-
-async fn export_figures_in(run_dir: &Path, code: &str, ext: &str, target: &Path) -> Result<Vec<String>, String> {
-    let temp_path = run_dir.join("script.qu");
-    std::fs::write(&temp_path, code).map_err(|e| format!("Failed to write temp file: {e}"))?;
-    let emit_figure_path = run_dir.join(format!("__qu_export.{ext}"));
-    let emit_vars_path = run_dir.join(AUTO_VARS_NAME);
-    let emit_data_path = run_dir.join(AUTO_DATA_NAME);
-    let outcome = match run_qu_sidecar(&temp_path, &emit_figure_path, &emit_vars_path, &emit_data_path).await {
-        Ok(r) => Ok(r),
-        Err(_) => run_qu_fallback(&temp_path, &emit_figure_path, &emit_vars_path, &emit_data_path).await,
-    };
-    let (success, _stdout, stderr) = outcome?;
-    if !success {
-        return Err(format!("the script failed, so nothing was exported: {}", stderr.trim()));
-    }
-    let mut produced: Vec<PathBuf> = std::fs::read_dir(run_dir)
-        .map_err(|e| e.to_string())?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("__qu_export"))
-                && p.extension().and_then(|e| e.to_str()) == Some(ext)
-        })
-        .collect();
-    produced.sort_by(|a, b| natural_cmp(a, b));
-    if produced.is_empty() {
-        return Err("the script drew no figure to export -- run a script with plot first".into());
-    }
-    if let Some(parent) = target.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("could not create `{}`: {e}", parent.display()))?;
-        }
-    }
-    let mut written = Vec::new();
-    for (i, src) in produced.iter().enumerate() {
-        let mut dest = export_destination(target, i);
-        // The first file is the one the user named in a save dialog that
-        // already asked about overwriting; the extras are ours, so never
-        // clobber them.
-        if i > 0 {
-            let mut n = 2;
-            while dest.exists() && n < 1000 {
-                let stem = dest.file_stem().and_then(|s| s.to_str()).unwrap_or("figure").to_string();
-                dest = dest.with_file_name(format!("{stem}-{n}.{ext}"));
-                n += 1;
-            }
-        }
-        std::fs::copy(src, &dest).map_err(|e| format!("could not write `{}`: {e}", dest.display()))?;
-        written.push(dest.display().to_string());
-    }
-    Ok(written)
-}
-
 #[tauri::command]
 async fn execute_code(
     request: ExecuteRequest,
@@ -1031,7 +918,7 @@ fn run_live_stop(state: State<LiveRunState>) -> Result<(), String> {
 /// binary -- see the `qu-syntax` dependency's own Cargo.toml comment for
 /// why that's safe/cheap to do in-process rather than shelling out like
 /// `execute_code` does for `qu run`), no execution: fast enough (expected
-/// milliseconds) to run on every debounced keystroke, unlike the `llm_*`
+/// milliseconds) to run on every debounced keystroke, unlike the `ai_*`
 /// commands' real generation latency.
 ///
 /// Mirrors `qu-cli`'s own `cmd_parse` (`main.rs`, the `qu parse`/`qu check`
@@ -1322,27 +1209,27 @@ fn main() {
     // Initialize logger
     env_logger::try_init().ok();
 
-    // `LlmState` starts as an empty `Mutex<None>` regardless of build --
-    // managing it here costs nothing at startup either way; the actual
-    // ~669MB model load only happens lazily, inside `llm_chat`/
-    // `llm_complete`'s own `get_or_load_model`, on whichever of those two
-    // commands the user triggers first (mascot chat or inline
-    // autocomplete), and ONLY in a build with `--features llm` -- a plain
-    // build's `llm_chat`/`llm_complete` never touch `LlmState` at all, they
-    // just return a friendly "not built with this feature" error (see
-    // `llm_bridge.rs`). `tauri::generate_handler!` here is a plain
-    // `macro_rules!`-style list with no support for per-item `#[cfg(...)]`
-    // (confirmed: that syntax fails to parse) -- so both commands are
-    // ALWAYS registered, with the feature gate living inside their own
-    // function bodies instead of at this call site.
     tauri::Builder::default()
         .manage(AppState::default())
-        .manage(llm_bridge::LlmState::default())
+        .manage(ai::AiState::default())
+        .manage(editor_help::EditorHelp::default())
         .manage(LiveRunState::default())
         .manage(gui_bridge::GuiState::default())
         .manage(seriplot::SeriPlotState::default())
         .manage(ReplState::default())
         .manage(StartupFile::default())
+        .manage(close_guard::CloseGuard::default())
+        // Unsaved tabs: ask before the main window goes (see close_guard.rs).
+        // The GUI runner windows close as before.
+        .on_window_event(|event| {
+            use tauri::Manager;
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event.event() {
+                if event.window().label() == "main" {
+                    let guard = event.window().state::<close_guard::CloseGuard>();
+                    close_guard::on_close_requested(event.window(), &guard, api);
+                }
+            }
+        })
         .setup(|app| {
             use tauri::Manager;
             // `Qu Studio.exe "<path>"`: park the validated path for the
@@ -1378,16 +1265,24 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             greet,
             get_startup_file,
+            close_guard::close_guard_report,
+            close_guard::close_guard_ack,
+            close_guard::close_guard_confirm,
             open_in_system,
             execute_code,
             repl_run,
+            repl_export,
+            repl_save_output,
+            repl_open_report,
             repl_restart,
             repl_stop,
             repl_var,
+            repl_quick,
             repl_close,
+            repl_page_started,
             save_figures,
-            export_figures,
             check_syntax,
+            editor_help::editor_help,
             open_file,
             save_file,
             list_file_versions,
@@ -1408,16 +1303,18 @@ fn main() {
             seriplot_record,
             seriplot_buffer,
             run_live_stop,
-            llm_chat,
-            llm_complete,
-            llm_fix_error,
-            llm_transform_code,
-            get_llm_provider_config,
-            set_llm_provider_config,
-            test_llm_provider,
-            list_llm_models,
-            get_ai_enabled,
-            set_ai_enabled,
+            ai::ai_settings,
+            ai::ai_enable,
+            ai::ai_save,
+            ai::ai_remove,
+            ai::ai_choose,
+            ai::ai_limit,
+            ai::ai_models,
+            ai::ai_find,
+            ai::ai_record,
+            ai::ai_ask,
+            ai::ai_measure,
+            ai::ai_stop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -1426,25 +1323,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn engine_export_formats_are_only_the_ones_savefig_writes() {
-        assert_eq!(engine_export_ext("pdf"), Some("pdf"));
-        assert_eq!(engine_export_ext("tikz"), Some("tikz"));
-        assert_eq!(engine_export_ext("html"), Some("html"));
-        assert_eq!(engine_export_ext("qufig"), Some("qufig"));
-        // PNG and Word are not whole-figure formats the engine writes.
-        assert_eq!(engine_export_ext("png"), None);
-        assert_eq!(engine_export_ext("docx"), None);
-    }
-
-    #[test]
-    fn export_destination_numbers_the_extra_figures_beside_the_first() {
-        let t = Path::new("out/plot.pdf");
-        assert_eq!(export_destination(t, 0), PathBuf::from("out/plot.pdf"));
-        assert_eq!(export_destination(t, 1), PathBuf::from("out/plot-02.pdf"));
-        assert_eq!(export_destination(t, 2), PathBuf::from("out/plot-03.pdf"));
-    }
 
     /// Builds a throwaway directory tree under the OS temp dir and returns
     /// its path; caller is responsible for removing it.
@@ -1556,8 +1434,8 @@ mod tests {
         // `target/debug/`.
         let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let candidates = [
-            manifest_dir.join("../../engine/target/release/qu.exe"),
-            manifest_dir.join("../../engine/target/debug/qu.exe"),
+            manifest_dir.join("../../engine/target/release").join(QU_EXE_NAME),
+            manifest_dir.join("../../engine/target/debug").join(QU_EXE_NAME),
         ];
         let Some(source_qu) = candidates.iter().find(|p| p.exists()) else {
             eprintln!(
@@ -1580,7 +1458,7 @@ mod tests {
 
         let script_dir = make_temp_dir("sidecar_script");
         let script_path = script_dir.join("hello.qu");
-        std::fs::write(&script_path, "print(\"{1 + 1}\")").unwrap();
+        std::fs::write(&script_path, "print(\"{1 + 1}\")\nprint(\"\")\nprint(\"end\")").unwrap();
         let emit_figure_path = script_dir.join("unused_figure.svg");
         let emit_vars_path = script_dir.join("unused_vars.json");
         let emit_data_path = script_dir.join("unused_data.json");
@@ -1605,10 +1483,7 @@ mod tests {
         let (success, stdout, stderr): (bool, String, String) =
             result.expect("run_qu_sidecar should successfully spawn the staged qu.exe");
         assert!(success, "qu run should exit successfully; stderr: {stderr}");
-        assert!(
-            stdout.contains('2'),
-            "expected qu's output to contain the computed value 2, got: {stdout:?}"
-        );
+        assert_eq!(stdout, "2\n\nend\n", "the output must arrive line for line");
     }
 
     // ============ Inline diagnostics (`check_syntax`) ============

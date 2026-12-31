@@ -46,27 +46,34 @@ function indentOf(line: string): string {
   return /^[ \t]*/.exec(line)?.[0] ?? '';
 }
 
+/** `text` without the indentation that all its lines share: it gets the one of
+ *  its new place, and must not be indented twice. */
+function flush(text: string): string[] {
+  const lines = text.split('\n');
+  const full = lines.filter((l) => l.trim() !== '').map(indentOf);
+  let shared = full[0] ?? '';
+  for (const i of full) while (!i.startsWith(shared)) shared = shared.slice(0, -1);
+  return lines.map((l) => (l.startsWith(shared) ? l.slice(shared.length) : l));
+}
+
 /**
  * Decide how to insert `snippet` given the caret's line and column.
  *
  * @param currentLine full text of the line the caret is on
  * @param snippet     snippet body, header already stripped by the host
+ * @param column      the caret's column, counted from 1; not given: the end of the line
  */
-export function planSnippetInsert(currentLine: string, snippet: string): SnippetInsertPlan {
+export function planSnippetInsert(currentLine: string, snippet: string, column = currentLine.length + 1): SnippetInsertPlan {
   // A blank or whitespace-only line is already a home for a statement:
-  // insert where the caret is and let the existing indentation stand.
-  if (currentLine.trim() === '') {
-    return { text: snippet, atLineEnd: false };
-  }
-
-  // Otherwise the line has code on it. Go to a new line, and carry that
-  // line's indentation onto every line of the snippet so a snippet
-  // dropped inside a loop or an `if` lands at the right depth instead of
-  // flush against the margin.
-  const indent = indentOf(currentLine);
-  const body = snippet
-    .split('\n')
+  // insert where the caret is, as deep as the caret stands. Otherwise the
+  // line has code on it. Go to a new line, and carry that line's
+  // indentation onto every line of the snippet so a snippet dropped inside
+  // a loop or an `if` lands at the right depth instead of flush against
+  // the margin.
+  const blank = currentLine.trim() === '';
+  const indent = blank ? currentLine.slice(0, column - 1) : indentOf(currentLine);
+  const body = flush(snippet)
     .map((line, i) => (i === 0 || line.trim() === '' ? line : indent + line))
     .join('\n');
-  return { text: `\n${indent}${body}`, atLineEnd: true };
+  return { text: blank ? body : `\n${indent}${body}`, atLineEnd: !blank };
 }

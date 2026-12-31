@@ -80,7 +80,9 @@ pub(crate) enum Src<'a> {
     Mem(MutexGuard<'a, UrlStreamState>),
     Serial(MutexGuard<'a, SerialState>),
     Tcp(MutexGuard<'a, TcpConnState>),
-    Proc(MutexGuard<'a, proc_ops::ProcessHandleState>),
+    /// Locked for each look, not for the whole read: `process_kill` from
+    /// another worker must get through while a read waits.
+    Proc(&'a std::sync::Mutex<proc_ops::ProcessHandleState>),
 }
 
 fn not_a_source(who: &str, v: &Value) -> EvalError {
@@ -107,7 +109,7 @@ impl<'a> Src<'a> {
             Value::UrlStream(h) => Src::Mem(h.lock().unwrap()),
             Value::Serial(h) => Src::Serial(h.lock().unwrap()),
             Value::TcpConn(h) => Src::Tcp(h.lock().unwrap()),
-            Value::Process(h) => Src::Proc(h.lock().unwrap()),
+            Value::Process(h) => Src::Proc(h),
             other => return Err(not_a_source(who, other)),
         })
     }
@@ -196,7 +198,15 @@ impl<'a> Src<'a> {
                 }
                 st.rx.pop_front().map_or(Pull::Quiet, Pull::Byte)
             }
-            Src::Proc(st) => st.next_stdout_byte().map_or(Pull::End, Pull::Byte),
+            Src::Proc(p) => loop {
+                match p.lock().unwrap().try_stdout_byte() {
+                    Ok(b) => break Pull::Byte(b),
+                    Err(true) => break Pull::End,
+                    Err(false) => {}
+                }
+                crate::cancel::check()?;
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            },
         })
     }
 
@@ -213,7 +223,7 @@ impl<'a> Src<'a> {
             Src::Mem(st) => st.pos -= bytes.len(),
             Src::Serial(st) => push_front(&mut st.rx, bytes),
             Src::Tcp(st) => push_front(&mut st.rx, bytes),
-            Src::Proc(st) => st.unread_stdout(bytes.len()),
+            Src::Proc(p) => p.lock().unwrap().unread_stdout(bytes.len()),
         }
         Ok(())
     }
@@ -598,7 +608,7 @@ fn read(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         "read_bit" => read_bit(h),
         "read_values" => {
             let ty = arg_get(args, 1).map(display_value).unwrap_or_else(|| "f64".into());
-            let count = arg_get(args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0);
+            let count = crate::num_at(args, 2).unwrap_or(1.0);
             if count < 0.0 {
                 return e(format!("read_values: count must be non-negative, got {count}"));
             }
@@ -618,7 +628,7 @@ fn read(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
             })?;
             let fields = binary_struct_fields(spec)?;
             let count = if f == "read_structs" {
-                arg_get(args, 2).and_then(|v| v.as_num().ok()).unwrap_or(1.0).max(0.0) as usize
+                crate::count_at(args, 2).unwrap_or(1)
             } else {
                 1
             };
@@ -900,7 +910,7 @@ pub(crate) fn available_for(who: &str, h: &Value) -> R<usize> {
             st.stream.set_nonblocking(false).map_err(io)?;
             st.rx.len()
         }
-        Src::Proc(st) => st.stdout_pending(),
+        Src::Proc(p) => p.lock().unwrap().stdout_pending(),
     };
     Ok(n)
 }

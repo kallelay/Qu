@@ -8,7 +8,8 @@
 //! What it serves:
 //!
 //! * diagnostics  — `qu_lexer::lex_checked` + `qu_syntax::parse`, i.e. the
-//!   errors `qu run` would report, published on open and on every change;
+//!   errors `qu run` would report, published on open and on every change,
+//!   and as warnings the unknown names `qu check` finds;
 //! * hover        — a builtin's signature and one-line summary
 //!   (`qu_interp::builtin_docs`), or a user function's header line;
 //! * completion   — builtins, the document's own functions and variables,
@@ -272,10 +273,42 @@ fn diagnostic(doc: &Doc, span: Span, message: &str) -> Value {
     })
 }
 
+/// The folder of a `file:` address, where the imports of the document are.
+fn folder_of(uri: &str) -> Option<std::path::PathBuf> {
+    let path = uri.strip_prefix("file://")?;
+    let mut bytes = Vec::new();
+    let mut rest = path.bytes();
+    while let Some(b) = rest.next() {
+        let hex = |c: Option<u8>| c.and_then(|c| (c as char).to_digit(16));
+        bytes.push(if b == b'%' { (hex(rest.next())? * 16 + hex(rest.next())?) as u8 } else { b });
+    }
+    let path = String::from_utf8(bytes).ok()?;
+    // `/D:/work/a.qu` is `D:/work/a.qu` on Windows.
+    let path = if cfg!(windows) && path.as_bytes().get(2) == Some(&b':') { &path[1..] } else { &path[..] };
+    std::path::Path::new(path).parent().map(|p| p.to_path_buf())
+}
+
+/// Functions, names and options that do not exist, as warnings: they may
+/// stand in a part of the script that never runs.
+fn unknown_names(doc: &Doc, dir: Option<&std::path::Path>) -> Vec<Value> {
+    qu_interp::check::check(&doc.text, dir)
+        .iter()
+        .map(|f| {
+            json!({
+                "range": doc.range_json(f.start, f.end),
+                "severity": 2,
+                "source": "qu",
+                "code": f.kind.word(),
+                "message": f.message,
+            })
+        })
+        .collect()
+}
+
 /// Every lexical error if there are any (the lexer keeps going after one),
 /// otherwise the parser's first error (it stops there) — the same order
 /// `qu_syntax::parse` itself reports them in.
-pub fn diagnostics(doc: &Doc) -> Vec<Value> {
+pub fn diagnostics(doc: &Doc, dir: Option<&std::path::Path>) -> Vec<Value> {
     let (_, lex_errors) = qu_lexer::lex_checked(&doc.text);
     if !lex_errors.is_empty() {
         return lex_errors.iter().map(|e| diagnostic(doc, e.span, &e.msg)).collect();
@@ -283,7 +316,7 @@ pub fn diagnostics(doc: &Doc) -> Vec<Value> {
     // A parser panic on some half-typed input must not take the server
     // (and with it every other feature) down mid-keystroke.
     match std::panic::catch_unwind(|| qu_syntax::parse(&doc.text)) {
-        Ok(Ok(_)) => Vec::new(),
+        Ok(Ok(_)) => std::panic::catch_unwind(|| unknown_names(doc, dir)).unwrap_or_default(),
         Ok(Err(e)) => vec![diagnostic(doc, e.span, &e.msg)],
         Err(_) => vec![json!({
             "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}},
@@ -778,7 +811,20 @@ fn split_top_level(s: &str, sep: &str) -> Vec<(usize, usize)> {
 /// forms; `a and b` (no parentheses) is none.
 pub fn call_forms(signature: &str) -> Vec<CallForm> {
     let mut forms = Vec::new();
+    // Forms are written apart by ` / `, ` or `, or a comma between two calls.
+    let mut parts = Vec::new();
     for (s, e) in split_top_level(signature, " / ") {
+        for (a, b) in split_top_level(&signature[s..e], " or ") {
+            let one = &signature[s + a..s + b];
+            let calls = split_top_level(one, ",");
+            if calls.iter().all(|(c, d)| one[*c..*d].trim_end().ends_with(')') && one[*c..*d].contains('(')) {
+                parts.extend(calls.iter().map(|(c, d)| (s + a + c, s + a + d)));
+            } else {
+                parts.push((s + a, s + b));
+            }
+        }
+    }
+    for (s, e) in parts {
         let label = signature[s..e].trim();
         let Some(open) = label.find('(') else { continue };
         // The matching close of that first paren.
@@ -911,15 +957,17 @@ fn builtin_markdown(name: &str, doc: &BuiltinDoc) -> String {
 
 /// LSP `CompletionItemKind`: Function = 3, Variable = 6, Keyword = 14, Constant = 21.
 fn builtin_completion(label: &str, name: &str) -> Value {
+    // What people use most comes first, the rest by name.
+    let place = format!("1{:03}{label}", qu_interp::common::rank(name).unwrap_or(999));
     match builtin_doc(name) {
         Some(d) => json!({
             "label": label,
             "kind": if is_keyword(name) { 14 } else if d.signature.contains('(') { 3 } else { 21 },
             "detail": d.signature,
             "documentation": {"kind": "markdown", "value": format!("{}\n\n*Qu builtin · {}*", d.summary, d.chapter)},
-            "sortText": format!("1{label}"),
+            "sortText": place,
         }),
-        None => json!({"label": label, "kind": 3, "detail": "Qu builtin", "sortText": format!("1{label}")}),
+        None => json!({"label": label, "kind": 3, "detail": "Qu builtin", "sortText": place}),
     }
 }
 
@@ -1004,7 +1052,7 @@ impl Server {
 
     fn publish(&self, uri: &str, out: &mut Vec<Value>) {
         let Some(doc) = self.docs.get(uri) else { return };
-        let mut params = json!({"uri": uri, "diagnostics": diagnostics(doc)});
+        let mut params = json!({"uri": uri, "diagnostics": diagnostics(doc, folder_of(uri).as_deref())});
         if let Some(v) = doc.version {
             params["version"] = json!(v);
         }
@@ -1168,6 +1216,26 @@ impl Server {
                 "documentation": {"kind": "markdown", "value": format!("Defined in this file, line {}", f.line + 1)},
                 "sortText": format!("0{}", f.name),
             }));
+        }
+        // At the start of an argument: the options of that function first.
+        let opens = tokens.iter().rev().find(|t| t.span.end <= prefix_start && !matches!(t.tok, Tok::Newline | Tok::Eof));
+        if let Some(site) = opens.filter(|t| matches!(t.tok, Tok::Op("(" | ","))).and_then(|_| call_site(&tokens, prefix_start)) {
+            let doc_of = builtin_doc(&site.name).or_else(|| builtin_doc(&site.bare));
+            let mut offered: Vec<&str> = Vec::new();
+            let forms = doc_of.map(|d| call_forms(d.signature)).unwrap_or_default();
+            for (label, param) in forms.iter().flat_map(|f| f.params.iter().map(|(s, e)| &f.label[*s..*e])).map(|l| (l, param_name(l))) {
+                if param.is_empty() || !label.contains(&format!("{param}=")) || !matches(param) || offered.contains(&param) {
+                    continue;
+                }
+                offered.push(param);
+                items.push(json!({
+                    "label": format!("{param}="),
+                    "kind": 10,
+                    "detail": label.trim_matches(['[', ']']),
+                    "filterText": param,
+                    "sortText": format!("0 {param}"),
+                }));
+            }
         }
         let vars = variables(&tokens);
         for (name, span) in &vars {
@@ -1403,6 +1471,52 @@ mod tests {
     }
 
     #[test]
+    fn what_people_use_most_is_offered_first() {
+        let (mut s, _) = server_with("y = si\nplot(x, y, l\n");
+        let sorted = |c: Value| {
+            let mut v: Vec<(String, String)> = c["items"].as_array().unwrap().iter().map(|i| (i["sortText"].as_str().unwrap().into(), i["label"].as_str().unwrap().into())).collect();
+            v.sort();
+            v.into_iter().map(|p| p.1).collect::<Vec<_>>()
+        };
+        assert_eq!(sorted(ask(&mut s, "textDocument/completion", 0, 6))[0], "sin");
+        let options = sorted(ask(&mut s, "textDocument/completion", 1, 12));
+        assert_eq!(options[..2], ["label=", "lw="], "{options:?}");
+    }
+
+    #[test]
+    fn completion_in_a_call_offers_the_options_of_that_function() {
+        let (mut s, _) = server_with("r = acf(x, ma)\nq = acf(ma)\nz = ma\n");
+        let labels = |c: Value| c["items"].as_array().unwrap().iter().map(|i| i["label"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert!(labels(ask(&mut s, "textDocument/completion", 0, 13)).contains(&"max_lag=".to_string()));
+        assert!(labels(ask(&mut s, "textDocument/completion", 1, 10)).contains(&"max_lag=".to_string()));
+        // Outside a call, and inside an expression, an option has no place.
+        assert!(!labels(ask(&mut s, "textDocument/completion", 2, 6)).contains(&"max_lag=".to_string()));
+        let (mut s, _) = server_with("r = acf(x, 2 * ma)\n");
+        assert!(!labels(ask(&mut s, "textDocument/completion", 0, 17)).contains(&"max_lag=".to_string()));
+    }
+
+    #[test]
+    fn unknown_names_are_warnings_and_imports_are_found_beside_the_file() {
+        let doc = Doc::new("y = sinn(2)\n".to_string(), None);
+        let d = diagnostics(&doc, None);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert_eq!((&d[0]["severity"], &d[0]["code"]), (&json!(2), &json!("unknown-function")));
+        assert_eq!(d[0]["range"]["start"]["character"], 4);
+        assert_eq!(d[0]["range"]["end"]["character"], 8);
+
+        let dir = std::env::temp_dir().join(format!("qu lsp {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("lib.qu"), "function helper(a)\n  return a\nend\n").unwrap();
+        let slashes = dir.to_string_lossy().replace('\\', "/").replace(' ', "%20");
+        let uri = format!("file://{}{slashes}/main.qu", if slashes.starts_with('/') { "" } else { "/" });
+        let doc = Doc::new("import \"lib.qu\"\nprint(helper(1) + other(2))\n".to_string(), None);
+        let d = diagnostics(&doc, folder_of(&uri).as_deref());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert!(d[0]["message"].as_str().unwrap().contains("`other`"));
+    }
+
+    #[test]
     fn completion_after_a_module_dot_lists_that_modules_members() {
         let (mut s, _) = server_with("import codec\nw = codec.dec\n");
         let c = ask(&mut s, "textDocument/completion", 1, 13);
@@ -1453,6 +1567,11 @@ mod tests {
         let labels: Vec<&str> = f.params.iter().map(|(s, e)| &f.label[*s..*e]).collect();
         assert_eq!(labels, ["m", "[cmap=\"a,b\"]", "[lim=(0, 1)]"]);
         assert!(call_forms("a and b").is_empty());
+        for s in ["max(x, [on_invalid=]) or max(a, b)", "trapz(y), trapz(x, y)"] {
+            let labels: Vec<String> = call_forms(s).into_iter().map(|f| f.label).collect();
+            assert_eq!(labels.len(), 2, "{labels:?}");
+        }
+        assert_eq!(call_forms("join(list[, delimiter]) or join(w)").len(), 2);
     }
 
     #[test]

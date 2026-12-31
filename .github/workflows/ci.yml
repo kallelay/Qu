@@ -95,6 +95,19 @@ jobs:
           echo 'print("ok {1 + 1}")' > smoke.qu
           "$BIN" run smoke.qu
 
+      # What Studio relies on in qu-cli: it opens catalog demos as copies and
+      # runs them in the user's folder, so each must run from an empty one, and
+      # it runs everything through `qu kernel` (sessions, output, traces).
+      # Settings, and advisory on Linux, as for the integration tests above,
+      # whose build it reuses. Last, because it replaces target/release/qu.
+      - name: Test (catalog demos, kernel protocol)
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        continue-on-error: ${{ runner.os == 'Linux' }}
+        working-directory: engine
+        run: cargo test --release --locked -p qu-cli --test catalog_runs --test kernel_session --test kernel_stream --test error_location
+
   studio:
     name: Qu Studio (typecheck, smoke render)
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 cannot install
@@ -127,6 +140,11 @@ jobs:
         working-directory: qu-studio-tauri
         run: npm test
 
+      # The editor library is a separate package with its own tests.
+      - name: Unit tests (qu-ui-components)
+        working-directory: qu-ui-components
+        run: npm test
+
       # Load the BUILT frontend in a real browser and fail unless the app
       # mounts. 0.4.4 shipped opening to a blank window (two Reacts in the
       # bundle) because nothing between `vite build` and the installer ever
@@ -138,6 +156,50 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.56
           npx playwright install --with-deps chromium
           node scripts/smoke-render.mjs
+
+  # The Rust side of Studio is its own cargo workspace, so none of the engine
+  # steps above compile or test it.
+  studio-rust:
+    name: Qu Studio (Rust tests)
+    # 22.04, as in release.yml: Tauri 1 needs libwebkit2gtk-4.0, which newer
+    # Ubuntu releases no longer ship.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: studio-rust
+          workspaces: |
+            engine
+            qu-studio-tauri/src-tauri
+
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev pkg-config \
+            libwebkit2gtk-4.0-dev libwebkit2gtk-4.1-dev \
+            libappindicator3-dev librsvg2-dev libdbus-1-dev \
+            patchelf libgtk-3-dev
+
+      # tauri-build stops unless the sidecar and the front-end folder exist.
+      # The tests need neither to be real beyond that, so: a debug `qu` and a
+      # one-line page instead of a release build and a vite build.
+      - name: Sidecar and front-end placeholders
+        run: |
+          cargo build --locked -p qu-cli --manifest-path engine/Cargo.toml
+          mkdir -p qu-studio-tauri/src-tauri/binaries qu-studio-tauri/dist
+          cp engine/target/debug/qu qu-studio-tauri/src-tauri/binaries/qu-x86_64-unknown-linux-gnu
+          echo '<!doctype html>' > qu-studio-tauri/dist/index.html
+
+      - name: Test (qu-studio)
+        # Not --locked: the committed Cargo.lock still names an older qu-studio
+        # version, which cargo rewrites on every build.
+        working-directory: qu-studio-tauri/src-tauri
+        run: cargo test
 
   links:
     name: Doc links

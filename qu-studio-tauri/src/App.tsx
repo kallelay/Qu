@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { CodeEditor, scanOutline, scanCallGraph, parseErrorLocation } from '@qu/ui-components';
+import { disposeTabModels, newModelKey, samePath, decideReload } from '@qu/ui-components';
+import { readRecovery, writeRecovery, recoveryKey, placeRecovered, claimWindow, liveWindows } from '@qu/ui-components';
+import type { RecoveryRecord } from '@qu/ui-components';
 import { FigureViewer, readFigureLook, setFigureLook, insertPlotCode, buildFigureFiles, exportFileName, loadFigureCall } from '@qu/ui-components';
 import type { FigureLook, FigureExportFormat } from '@qu/ui-components';
 import { FileTree } from '@qu/ui-components';
@@ -30,19 +33,22 @@ import {
   Database, Network, AudioWaveform, Binary, Settings, Search,
   GitBranch, Terminal as TerminalIcon, FileCode, Layers, Folder,
   Sparkles, Wand2, Command as CommandIcon, SlidersHorizontal, Box, ScatterChart, Radio, LayoutGrid,
-  History, BookOpen, Repeat, Grid3x3
+  History, BookOpen, Repeat, Grid3x3, Copy
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-const MAX_TERMINAL_LINES = 5000;
-const capTerminal = (lines: string[]): string[] =>
-  lines.length > MAX_TERMINAL_LINES ? lines.slice(lines.length - MAX_TERMINAL_LINES) : lines;
 import DOMPurify from 'dompurify';
 import { cn } from '@qu/ui-components';
 
 /** Resolves `catalogMeta`'s icon NAMES to real lucide components. Kept here
  *  rather than in `catalogMeta.ts` so that file stays plain data (no JSX,
  *  unit-testable on its own). */
+
+/** A report a run wrote: the file, and its markup for printing. */
+interface RunReport {
+  path: string;
+  html: string;
+}
 
 /** The printable innards of a report document: its `<head>` styles plus its
  *  `<body>`.
@@ -55,7 +61,7 @@ function reportBodyForPrint(html: string): string {
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const styles = Array.from(doc.head.querySelectorAll('style'))
-      .map((s) => s.outerHTML)
+      .map((s) => printOnly(s.outerHTML))
       .join('\n');
     // The body goes in through dangerouslySetInnerHTML, where an event-handler
     // attribute (`<img onerror=...>`) would run. A report is built from script
@@ -70,17 +76,30 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   AudioWaveform, Radio, Network, BarChart3, Layers, Binary, Activity, Cpu, Database, Sparkles, FileCode,
 };
 import { InteractiveModePanel } from './InteractiveModePanel';
+import { ChoiceDialog, type Choice } from './ChoiceDialog';
+import { missingFromTree } from './treeFiles';
+import { resolveTabClose, resolveWindowClose, type UnsavedAnswer, type UnsavedHost } from './unsaved';
 import { LiveSerialPlotPanel } from './LiveSerialPlotPanel';
 import { GuiDesignerPanel } from './GuiDesignerPanel';
 import { DspWorkbenchPanel } from './DspWorkbenchPanel';
+import {
+  appendLines, countNewlines, droppedNotice, EMPTY_TERMINAL, exportRequest, nextFigures, NO_FIGURES, padToLine,
+  printOnly, runOptions, shownFigures, splitOutput,
+} from './runOutput';
+import type { RunKind, SessionFigures, TerminalState } from './runOutput';
 import { LoopPanel } from './LoopPanel';
 import { CurveFitPanel } from './CurveFitPanel';
 import { Spline } from 'lucide-react';
 import { LinAlgPanel } from './LinAlgPanel';
 import { MlLabPanel } from './MlLabPanel';
 import { signalVariables } from './filterDesign';
-import { LlmProviderSettings } from './LlmProviderSettings';
-import { AiController, AiStatusChip, AiAssistButton, AiAssistBar, FixWithAiButton, AiMascot, useAiStatus } from './aiGate';
+import { AiQuestion, AiSettings } from './AiSettings';
+import { askQu, toDiagnostics } from './editorHelp';
+import type { AskEditorHelp, QuDiagnostic } from '@qu/ui-components';
+import { maySumInPalette, useQuickSum, type Quick } from './quickSum';
+import { AiController, AlreadyFast, Stopped, Suggester, around, errorText, fasterText, history, likeBefore, place, placeForCode, useAi, variableList, waitingFor, waitingText, type Faster, type Running, type Step, type Task } from './ai';
+import { ScriptReview, countFindings, placeOf, rangeOf, type ReviewAnswer, type ScriptReviewState } from './ScriptReview';
+import { AiStatusChip, AiAssistButton, AiAssistBar, FixWithAiButton, AiMascot, type QuickTask } from './aiGate';
 import { groupCatalog, catalogTitle, CATEGORY_ICON, type CatalogCategory } from './catalogMeta';
 // MathJax is vendored under `public/vendor/mathjax/` and served from the
 // app's own origin, never a CDN -- `report_builder`'s own MathJax option
@@ -93,44 +112,6 @@ import { groupCatalog, catalogTitle, CATEGORY_ICON, type CatalogCategory } from 
 // console timed out.
 const MATHJAX_URL = '/vendor/mathjax/tex-mml-chtml.js';
 
-/** Small self-dismissing banner naming which AI Assist backend answered the
- *  last request -- see the brief's "make the fallback visible to the user,
- *  not silent" requirement. Lives bottom-right, out of the way of the
- *  mascot (bottom area too, but the mascot manages its own position) and
- *  the editor. A plain fallback gets a short display; a FAILED-and-fell-
- *  back note gets longer, since that's the case the user actually needs to
- *  notice and maybe act on (e.g. go fix a bad key in AI Provider Settings). */
-const LlmBackendToast: React.FC<{
-  note: { backend: string; fellBack: boolean; note?: string };
-  onDone: () => void;
-  theme: 'light' | 'dark';
-}> = ({ note, onDone, theme }) => {
-  useEffect(() => {
-    const timer = setTimeout(onDone, note.fellBack ? 6000 : 2500);
-    return () => clearTimeout(timer);
-  }, [note, onDone]);
-
-  const dark = theme === 'dark';
-  return (
-    <div
-      className={cn(
-        'fixed bottom-4 right-4 z-[80] max-w-xs rounded-lg border px-3 py-2 text-xs shadow-lg',
-        note.fellBack
-          ? dark
-            ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-            : 'bg-amber-50 border-amber-300 text-amber-800'
-          : dark
-          ? 'bg-[#161615] border-[#2c2c2a] text-[#898781]'
-          : 'bg-white border-[#e1e0d9] text-[#898781]'
-      )}
-    >
-      <div className="font-medium">{note.fellBack ? `Fell back to ${note.backend}` : `Answered by ${note.backend}`}</div>
-      {note.note && <div className="mt-0.5">{note.note}</div>}
-    </div>
-  );
-};
-
-
 // How often the active file is re-checked against disk while the Studio
 // window has focus. Slow on purpose: the check that actually matters is
 // the one fired by the `focus` event (you alt-tab back from the editor
@@ -139,6 +120,7 @@ const LlmBackendToast: React.FC<{
 // a build step, a `git checkout` in a side terminal. A tighter loop would
 // buy nothing a human could perceive and would stat on every tick.
 const DISK_POLL_MS = 3000;
+type EditRange = { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number };
 // Tauri invoke
 const invoke = async <T,>(command: string, args: Record<string, any> = {}): Promise<T> => {
   try {
@@ -163,11 +145,11 @@ const openFolderDialog = async (): Promise<string | null> => {
 // Native "save as" dialog, for the unsaved/new-file case (no `currentFilePath`
 // yet) -- mirrors `openFolderDialog` above (dynamic import so this module
 // still loads in a plain browser tab during `npm run dev`).
-const saveFileDialog = async (): Promise<string | null> => {
+const saveFileDialog = async (suggested = 'script.qu'): Promise<string | null> => {
   const { save } = await import('@tauri-apps/api/dialog');
   const selection = await save({
     filters: [{ name: 'Qu Script', extensions: ['qu'] }],
-    defaultPath: 'script.qu',
+    defaultPath: suggested,
   });
   return selection ?? null;
 };
@@ -227,6 +209,9 @@ const SKIPPED_DIR_NAMES = new Set([
 // folder" means walking it eagerly via repeated `list_directory` calls.
 // Depth is capped defensively in case of unexpectedly deep/symlinked trees.
 const MAX_TREE_DEPTH = 12;
+
+/** Tab ids of catalog demos, which are copies without a file. */
+const CATALOG_TAB = 'catalog:';
 
 async function buildFileTree(dirPath: string, depth = 0): Promise<FileNode[]> {
   const entries = await invoke<FileInfo[]>('list_directory', { path: dirPath });
@@ -293,6 +278,11 @@ interface ExecuteResponse {
   // says "Needs the network", which is not a thing a desktop app can rely
   // on.
   reports: string[];
+  // Only from `repl_run`: lines of output sent as events, the files behind
+  // `reports`, and whether the interpreter ended with the run.
+  output_lines?: number;
+  report_paths?: string[];
+  ended?: boolean;
   // The script's final `number`/`bool`/`vector`/`matrix` bindings as
   // UNTRUNCATED numeric data, from `--emit-data` (see
   // `read_data_output`/`PlotVar` in src-tauri/src/main.rs). This is what
@@ -880,12 +870,26 @@ function App() {
         : [],
     [runtimeError, activeFileId, code]
   );
-  // Parse errors as you type: `check_syntax` wraps `qu_syntax::parse`. Only
-  // for Qu text -- the editor also shows .txt/.csv/.md tabs, where every
-  // line would be a "syntax error".
+  // Problems and help as you type, from Qu's language server. Only for Qu
+  // text -- the editor also shows .txt/.csv/.md tabs, where every line would
+  // be a "syntax error".
+  const helpPath = currentTab?.path ?? undefined;
+  const sessionNames = useRef(new Set<string>());
   const checkSyntax = useCallback(
-    (source: string) => invoke<Array<{ message: string; line: number; column: number }>>('check_syntax', { code: source }),
-    []
+    async (source: string) => {
+      try {
+        const found = await askQu('check', source, 0, 0, helpPath);
+        return toDiagnostics(found, sessionNames.current);
+      } catch {
+        // No language server: the parser that is part of Studio still answers.
+        return invoke<QuDiagnostic[]>('check_syntax', { code: source });
+      }
+    },
+    [helpPath]
+  );
+  const editorHelp = useCallback<AskEditorHelp>(
+    (what, text, line, character) => askQu(what, text, line, character, helpPath),
+    [helpPath]
   );
   // The Loop tab offers the active Qu buffer as a plant or controller.
   const loopEditorFile = useMemo(
@@ -898,28 +902,34 @@ function App() {
   useEffect(() => {
     try { localStorage.setItem(REPL_MODE_KEY, replMode); } catch { /* per-viewer convenience only */ }
   }, [replMode]);
-  const sessionOf = (tab: FileTab | null) => (tab ? tab.path || `tab:${tab.id}` : 'shared');
-  // The file being run, for the interpreter's working directory: a script
-  // that reads `projects/` or imports a sibling file means the folder it
-  // lives in, not wherever Studio happened to be started from.
-  const activePathRef = useRef<string | null>(null);
-  activePathRef.current = currentTab?.path ?? null;
-  const replSession = replMode === 'shared' ? 'shared' : sessionOf(currentTab);
+  // Not by path or id: both change when an untitled tab is saved, and its
+  // variables and figures must stay with it.
+  const sessionOf = (tab: FileTab | null) => tab?.modelKey ?? 'shared';
+  const sessionFor = (tab: FileTab | null) => (replMode === 'shared' ? 'shared' : sessionOf(tab));
+  const replSession = sessionFor(currentTab);
   const replSessionRef = useRef(replSession);
   replSessionRef.current = replSession;
+  // The session of the last run started: its output, Stop and "Save full
+  // output" belong to it, also after another file's tab has been chosen.
+  const runSessionRef = useRef('shared');
 
   // The figure LOOK is a property of the SCRIPT, not of the viewer:
   // the engine draws the figure, so the toggle reads and writes the code's
   // own `theme(...)` line. That also means the choice is saved with the
   // file and survives a re-run, which a panel-local setting would not.
   const figureLook = useMemo(() => readFigureLook(code), [code]);
+  const [lookChangedIn, setLookChangedIn] = useState<string | null>(null);
   const setFigureLookInCode = useCallback(
     (next: FigureLook) => {
       if (!activeFileId) return;
       const updated = setFigureLook(code, next);
       // `setFigureLook` returns the input unchanged for a no-op, so this
       // avoids marking a file dirty for a click that changed nothing.
-      if (updated !== code) updateFileContent(activeFileId, updated);
+      if (updated === code) return;
+      updateFileContent(activeFileId, updated);
+      // The picture is the engine's, so it changes only with a run. Saying so
+      // beats running by itself: a script may be slow or write files.
+      setLookChangedIn(activeFileId);
     },
     [activeFileId, code, updateFileContent],
   );
@@ -965,34 +975,123 @@ function App() {
     storeOpenFile({ id: tab.id, name: tab.name, path: tab.path, content: tab.content, isDirty: false, language: 'qu' });
   }, [storeOpenFile]);
 
-  // ---- Lightweight in-app confirm modal (unsaved-changes guard) ----
+  // ---- In-app questions (unsaved changes, reload, recovery) ----
   // A native `window.confirm`/Tauri `dialog.confirm()` blocking dialog would
   // work too, but this stays visually consistent with the app's other
   // review surfaces (AiDiffModal) and behaves identically in and out of a
   // real Tauri window (e.g. during `npm run dev` in a plain browser tab).
-  const [confirmRequest, setConfirmRequest] = useState<{
+  // A queue, not one slot: a second question must not replace the first, whose
+  // caller would then wait for ever.
+  type Question = {
+    /** Asking again while this one is open is answered with `escape`. */
+    key: string;
     message: string;
-    confirmLabel: string;
-    cancelLabel: string;
-    danger: boolean;
-    resolve: (ok: boolean) => void;
-  } | null>(null);
-  const askConfirm = useCallback((
-    message: string,
-    opts?: { confirmLabel?: string; cancelLabel?: string; danger?: boolean }
-  ): Promise<boolean> => {
-    return new Promise((resolve) => setConfirmRequest({
-      message,
-      confirmLabel: opts?.confirmLabel ?? 'Discard',
-      cancelLabel: opts?.cancelLabel ?? 'Cancel',
-      danger: opts?.danger ?? true,
-      resolve,
-    }));
+    choices: Choice[];
+    escape?: string;
+    focus: string;
+    resolve: (value: string) => void;
+  };
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const openQuestions = useRef(new Set<string>());
+  const askChoice = useCallback((q: Omit<Question, 'resolve'>, first = false): Promise<string> => {
+    if (openQuestions.current.has(q.key)) return Promise.resolve(q.escape ?? '');
+    openQuestions.current.add(q.key);
+    return new Promise((resolve) => {
+      const question = { ...q, resolve };
+      setQuestions((queue) => (first ? [question, ...queue] : [...queue, question]));
+    });
   }, []);
-  const resolveConfirm = useCallback((ok: boolean) => {
-    confirmRequest?.resolve(ok);
-    setConfirmRequest(null);
-  }, [confirmRequest]);
+  const question = questions[0] ?? null;
+  const answerQuestion = useCallback((value: string) => {
+    if (!question) return;
+    openQuestions.current.delete(question.key);
+    setQuestions((queue) => queue.filter((q) => q !== question));
+    question.resolve(value);
+  }, [question]);
+
+  const askUnsaved = useCallback((key: string, message: string, saveLabel: string, first = false) => askChoice({
+    key,
+    message,
+    choices: [
+      { value: 'cancel', label: 'Cancel' },
+      { value: 'discard', label: 'Discard', look: 'danger' },
+      { value: 'save', label: saveLabel, look: 'primary' },
+    ],
+    escape: 'cancel',
+    focus: 'save',
+  }, first) as Promise<UnsavedAnswer>, [askChoice]);
+
+  // ---- Saving one tab ----
+  // Every save goes through here: Ctrl+S, Save As, and the Save button of the
+  // close questions. Reads the store rather than a render's closure, so the
+  // text written is the text on screen.
+  const workspaceRef = useRef<string | null>(null);
+  // Set further down, where what they need is defined.
+  const afterSaveRef = useRef<(path: string, content: string) => void>(() => {});
+  const savingAs = useRef(false);
+  const saveTab = useCallback(async (id: string, forceDialog = false): Promise<string | null> => {
+    const find = () => useIDEStore.getState().tabs.find((t) => t.id === id);
+    const tab = find();
+    // Viewer tabs are read-only; saving one would write an empty buffer
+    // over the user's drawing/document.
+    if (!tab || tab.kind === 'svg' || tab.kind === 'pdf') return null;
+    let path = forceDialog ? null : tab.path;
+    if (!path) {
+      // Ctrl+S held down, or pressed again before the dialog is up.
+      if (savingAs.current) return null;
+      savingAs.current = true;
+      try {
+        // Save As starts in the file's own folder.
+        path = await saveFileDialog(tab.path ?? tab.name);
+      } catch (error: any) {
+        addTerminalLine(`❌ Save dialog failed: ${error.message ?? error}`, 'error');
+        return null;
+      } finally {
+        savingAs.current = false;
+      }
+      if (!path) return null; // user cancelled
+    }
+    const target = path;
+    const other = useIDEStore.getState().tabs.find((t) => t.id !== id && t.isDirty && t.path !== null && samePath(t.path, target));
+    if (other) {
+      addTerminalLine(`❌ Not saved: ${other.name} is open with unsaved changes. Close that tab first, or choose another name.`, 'error');
+      return null;
+    }
+    const content = find()?.content;
+    if (content === undefined) return null;
+    try {
+      await invoke<void>('save_file', { path: target, content });
+    } catch (error: any) {
+      addTerminalLine(`❌ Save failed: ${error.message ?? error}`, 'error');
+      return null;
+    }
+    // Saved in place, a tab keeps its name: "p.svg (source)" stands beside p.svg.
+    const name = target === tab.path ? tab.name : target.split(/[\\/]/).pop() || tab.name;
+    useIDEStore.getState().markFileSaved(id, { path: target, name }, content);
+    addTerminalLine(`✓ Saved: ${target}`, 'success');
+    afterSaveRef.current(target, content);
+    // The save may have given the tab another id.
+    return useIDEStore.getState().tabs.find((t) => t.modelKey === tab.modelKey)?.id ?? null;
+  }, []);
+
+  const unsavedHost = useCallback((ask: () => Promise<UnsavedAnswer>): UnsavedHost => ({
+    ask,
+    find: (id) => useIDEStore.getState().tabs.find((t) => t.id === id),
+    dirty: () => useIDEStore.getState().tabs.filter((t) => t.isDirty),
+    save: async (id) => {
+      // Shown when a Save As dialog needs an obvious subject, or when the save
+      // failed. 'files' shows the editor too: leave it, or the tree unmounts
+      // and collapses.
+      const show = () => {
+        setActiveFileId(id);
+        setActiveTab((mode) => (mode === 'files' ? mode : 'code'));
+      };
+      if (!useIDEStore.getState().tabs.find((t) => t.id === id)?.path) show();
+      const saved = await saveTab(id);
+      if (saved === null) show();
+      return saved;
+    },
+  }), [saveTab, setActiveFileId]);
 
   // Closing a tab is the one place multi-tab editing can still genuinely
   // discard work (unlike opening, which always adds/focuses a tab instead
@@ -1000,15 +1099,34 @@ function App() {
   const closeTabWithGuard = useCallback(async (id: string) => {
     const tab = useIDEStore.getState().tabs.find((t) => t.id === id);
     if (!tab) return;
-    if (tab.isDirty) {
-      const discard = await askConfirm(
-        `"${tab.name}" has unsaved changes. Discard them and close the tab?`,
-        { confirmLabel: 'Discard', cancelLabel: 'Cancel', danger: true }
-      );
-      if (!discard) return;
+    const closeId = await resolveTabClose(tab, unsavedHost(
+      () => askUnsaved(`close:${id}`, `"${tab.name}" has unsaved changes.`, 'Save'),
+    ));
+    if (closeId !== null) storeCloseFile(closeId);
+  }, [askUnsaved, unsavedHost, storeCloseFile]);
+
+  // A closed tab's editor model (and its undo history) goes with it.
+  // `freeModel` is the one shown while no tab is open.
+  const [freeModel, setFreeModel] = useState(newModelKey);
+  const modelKeys = [...tabs.map((t) => t.modelKey ?? ''), freeModel].join(' ');
+  useEffect(() => {
+    disposeTabModels(modelKeys.split(' ').filter(Boolean));
+  }, [modelKeys]);
+
+  // By model, not by tab id: a first save gives the tab another id, and a key
+  // pressed before the next render would be written to the old one.
+  const editorModel = currentTab?.modelKey ?? freeModel;
+  const onEditorChange = useCallback((text: string) => {
+    const owner = useIDEStore.getState().tabs.find((t) => t.modelKey === editorModel);
+    if (owner) {
+      updateFileContent(owner.id, text);
+    } else if (editorModel === freeModel && text !== '') {
+      // Typed with every tab closed: that text needs a tab, or it could
+      // neither be saved nor asked about.
+      updateFileContent(newUntitledFile(editorModel), text);
+      setFreeModel(newModelKey());
     }
-    storeCloseFile(id);
-  }, [askConfirm, storeCloseFile]);
+  }, [editorModel, freeModel, updateFileContent, newUntitledFile]);
 
   const [workspacePath, setWorkspacePath] = useState<string | null>(null);
   const [fileTree, setFileTree] = useState<FileNode[]>([]);
@@ -1018,14 +1136,16 @@ function App() {
     progress: 0,
     error: null,
   });
-  const [terminalLines, setTerminalLines] = useState<string[]>([]);
+  const [terminal, setTerminal] = useState<TerminalState>(EMPTY_TERMINAL);
   const [variables, setVariables] = useState<Variable[]>([]);
+  sessionNames.current = new Set(variables.map((v) => v.name));
   const [numericVariables, setNumericVariables] = useState<PlotVar[]>([]);
   // `data:` URIs of figures produced by the most recent run (see
   // `ExecuteResponse.plots` / `collect_plot_outputs`). Replaced wholesale on
   // every run rather than accumulated, matching how the Terminal/Variables
   // panels already treat each Run as showing that run's own fresh state.
   const [figureImages, setFigureImages] = useState<string[]>([]);
+  const [runReports, setRunReports] = useState<RunReport[]>([]);
   /** Keep figures from earlier runs instead of replacing them.
    *
    *  Off by default, because the common case is iterating on one figure and
@@ -1033,13 +1153,10 @@ function App() {
    *  change against what you had -- which is otherwise impossible without
    *  saving files by hand. */
   const [keepFigures, setKeepFigures] = useState(false);
-  /** Which run's results the panels are currently showing.
-   *
-   *  Two runs started in quick succession used to race: the panels showed
-   *  whichever FINISHED last, so a slow earlier run could overwrite a fast
-   *  later one and leave the figure disagreeing with the code on screen.
-   *  A run whose token is stale by the time it returns is discarded. */
-  const runToken = useRef(0);
+  /** Set while a run is on its way. A ref, because a second key press can
+   *  come before `executionState` has reached the screen: that run would
+   *  find the interpreter gone and start another one without the variables. */
+  const runInFlight = useRef(false);
   // Starts closed in a narrow window: sidebar + inspector would otherwise
   // leave the editor a ~190 px sliver at the 800 px minimum width.
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1000);
@@ -1051,6 +1168,9 @@ function App() {
   // reads, so the answer stays available after the user has already moved
   // on to fixing/re-running the script.
   const [lastError, setLastError] = useState<string | null>(null);
+  /** The document whose run ended with `executionState.error`; null for a line
+   *  typed at the prompt. The AI may only correct the script that failed. */
+  const [errorIn, setErrorIn] = useState<string | null>(null);
 
   // ---- AI assist state (fix-error / generate / transform) ----
   // The editor's current selection, kept live via CodeEditor's
@@ -1065,58 +1185,74 @@ function App() {
   // The instruction prompt bar for "AI Assist" (generate/transform, Task 3).
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
   // Command Palette (Ctrl+Shift+P). `mascotOpenToken` is bumped by its
-  // "Open Mascot" command to pop the mascot chat panel open externally
+  // "Open Qu-bot" command to pop the mascot chat panel open externally
   // (see Mascot's own `openRequest` prop doc comment).
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  // AI Provider Settings modal (Local/OpenAI/Anthropic + API keys) -- see
-  // `LlmProviderSettings.tsx`. Opened from the command palette's
-  // "AI Provider Settings" entry.
-  const [llmSettingsOpen, setLlmSettingsOpen] = useState(false);
-  // Master switch for every AI feature (off by default; the Rust side also
-  // refuses every AI command while it is off). See `aiGate.tsx`.
-  const ai = useMemo(() => new AiController(invoke), []);
-  const aiStatus = useAiStatus(ai);
-  const aiOn = aiStatus.enabled;
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  // Everything AI goes through this one controller (see `ai.ts`). It is off
+  // by default, and the Rust side refuses every request while it is off.
+  const ai = useMemo(() => new AiController(invoke, async (name, hear) => {
+    const { listen } = await import('@tauri-apps/api/event');
+    return listen(name, (e) => hear(e.payload));
+  }), []);
+  const aiState = useAi(ai);
+  const aiOn = ai.on;
+  const aiOnRef = useRef(aiOn);
+  aiOnRef.current = aiOn;
+  const aiService = ai.service;
   useEffect(() => { void ai.load(); }, [ai]);
-  // Last backend that actually answered an AI Assist request, and whether
-  // it was a fallback (see `llm_bridge.rs`'s `LlmAnswer`) -- surfaced as a
-  // toast so a hosted-provider failure is visible, not silent, even though
-  // the feature keeps working via the local fallback.
-  const [lastLlmBackendNote, setLastLlmBackendNote] = useState<{ backend: string; fellBack: boolean; note?: string } | null>(null);
   // `undefined` (not e.g. 0) until the first real request -- Mascot's own
   // `openRequest` prop treats `undefined` as "no request yet" and any
   // defined value as one, so starting at a concrete number would pop the
   // panel open the instant the app mounts.
   const [mascotOpenToken, setMascotOpenToken] = useState<number | undefined>(undefined);
+  const [botQuestion, setBotQuestion] = useState<{ text: string; token: number } | null>(null);
   const [aiInstruction, setAiInstruction] = useState('');
-  // The shared review-before-apply modal (used by BOTH the fix-error button
-  // and the generate/transform button) -- `null` when closed. `applyRange`
-  // is `null` for a fix (replaces the whole buffer) or a fresh generate
-  // (inserts at the cursor via `insertRequest`), and set to the captured
-  // selection range for a transform (replaces just that range).
+  // The review window: a suggestion, before the user applies it. `file` and
+  // `before` are the document (its model) and its whole text at the time of asking.
   const [aiReview, setAiReview] = useState<{
-    title: string;
-    subtitle?: string;
+    id: string;
+    kind: 'fix' | 'change' | 'write' | 'review' | 'faster';
+    subtitle: string;
+    file: string;
+    before: string;
     original: string;
     suggested: string | null;
-    loading: boolean;
+    soFar: string;
+    thinking: boolean;
+    /** What it waits for, since `at`. */
+    step: Step;
+    at: number;
+    /** Qu found mistakes, and the model is correcting them. */
+    again: { round: number; of: number; problems: string[] } | null;
+    /** What a faster version brings. */
+    result?: string | null;
+    note: string | null;
     error: string | null;
-    applyRange: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number } | null;
+    /** The place it is for; `null`: the whole file. */
+    range: EditRange | null;
+    /** The finding of `scriptReview` that it belongs to. */
+    finding?: number;
   } | null>(null);
-  // Turning AI off closes every AI surface that is open, including a pending
-  // review whose reply has not arrived (the reply itself is discarded by
-  // `ai.guard`), and drops the backend toast.
+  // "Review this file": the list of findings below the script it is about.
+  const [scriptReview, setScriptReview] = useState<ScriptReviewState | null>(null);
+  const scriptReviewRun = useRef<Running | null>(null);
+  const aiRun = useRef<Running | null>(null);
   useEffect(() => {
     if (!aiOn) {
       setAiPromptOpen(false);
       setAiReview(null);
-      setLastLlmBackendNote(null);
+      setScriptReview(null);
+      // Turning AI on again must not ask the last question again.
+      setBotQuestion(null);
+      setMascotOpenToken(undefined);
     }
   }, [aiOn]);
   const [replaceRangeRequest, setReplaceRangeRequest] = useState<{
     text: string;
     range: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number };
     token: number;
+    document: string;
   } | null>(null);
 
   // Real, on-disk catalog examples and snippets (see `get_examples_dir` /
@@ -1130,7 +1266,7 @@ function App() {
    *  default": the first group open, the rest collapsed. */
   const [openCategories, setOpenCategories] = useState<Partial<Record<CatalogCategory, boolean>>>({});
   const [snippetEntries, setSnippetEntries] = useState<SnippetEntry[]>([]);
-  const [snippetInsertRequest, setSnippetInsertRequest] = useState<{ text: string; token: number } | null>(null);
+  const [snippetInsertRequest, setSnippetInsertRequest] = useState<{ text: string; token: number; document: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1185,12 +1321,14 @@ function App() {
     };
   }, []);
 
-  // Clicking a Catalog entry opens it in its own tab (or focuses the
-  // existing tab for that path), same as any other file open.
+  // Clicking a Catalog entry opens a copy of it in its own tab (or focuses
+  // that tab). No path: the entry is a file of the installation, so Save asks
+  // for a place of the user's own, and a run writes its files into the user's
+  // folder (see `executeCode`).
   const loadCatalogFile = async (entry: CatalogEntry) => {
     try {
       const content = await invoke<string>('open_file', { path: entry.path });
-      openOrFocusTab({ id: entry.path, name: entry.name, path: entry.path, content });
+      openOrFocusTab({ id: `${CATALOG_TAB}${entry.name}`, name: entry.name, path: null, content });
       addTerminalLine(`Catalog: loaded ${entry.name}`);
     } catch (error: any) {
       addTerminalLine(`❌ Failed to load ${entry.name}: ${error.message ?? error}`, 'error');
@@ -1203,8 +1341,7 @@ function App() {
   const insertSnippet = async (entry: SnippetEntry) => {
     try {
       const content = await invoke<string>('open_file', { path: entry.path });
-      setSnippetInsertRequest({ text: stripSnippetHeader(content), token: Date.now() });
-      addTerminalLine(`Snippet: inserted ${entry.name}`);
+      if (insertAtCursorRef.current(stripSnippetHeader(content))) addTerminalLine(`Snippet: inserted ${entry.name}`);
     } catch (error: any) {
       addTerminalLine(`❌ Failed to insert ${entry.name}: ${error.message ?? error}`, 'error');
     }
@@ -1217,17 +1354,28 @@ function App() {
     if (terminalRef.current) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
-  }, [terminalLines]);
+  }, [terminal]);
 
-  // The last response of every REPL session, so switching file in per-file
-  // mode shows THAT file's variables and figures, not the previous one's.
+  // What every REPL session last showed, so switching file in per-file mode
+  // shows THAT file's variables and figures, not the previous one's.
   const sessionResults = useRef(new Map<string, ExecuteResponse>());
-  useEffect(() => {
-    const r = sessionResults.current.get(replSession);
-    setFigureImages(r?.plots ?? []);
+  const sessionFigures = useRef(new Map<string, SessionFigures>());
+  const sessionReports = useRef(new Map<string, RunReport[]>());
+  // The session whose figures are on screen, which is the one Export asks.
+  const shownSession = useRef('shared');
+  const showSession = useCallback((key: string) => {
+    shownSession.current = key;
+    const r = sessionResults.current.get(key);
+    setFigureImages(shownFigures(sessionFigures.current.get(key) ?? NO_FIGURES));
+    setRunReports(sessionReports.current.get(key) ?? []);
     setVariables(r?.variables ?? []);
     setNumericVariables(r?.data ?? []);
-  }, [replSession]);
+  }, []);
+  useEffect(() => { showSession(replSession); }, [replSession, showSession]);
+
+  // Before anything can run: the page before a reload may have left
+  // interpreters under the names this page gives its tabs.
+  useEffect(() => { invoke('repl_page_started').catch(() => {}); }, []);
 
   // A closed file's interpreter is ended with it (per-file mode only; the
   // shared one lives as long as the window).
@@ -1237,6 +1385,8 @@ function App() {
     for (const key of openSessions.current) {
       if (!now.has(key) && key !== 'shared') {
         sessionResults.current.delete(key);
+        sessionFigures.current.delete(key);
+        sessionReports.current.delete(key);
         invoke('repl_close', { session: key }).catch(() => {});
       }
     }
@@ -1251,16 +1401,32 @@ function App() {
   // `fromPrompt`: a line typed at the terminal's `qu>` prompt. It runs in
   // the same session as Run (so it sees the file's variables) and is echoed
   // like a REPL line instead of announced as a run.
-  const executeCode = useCallback(async (codeToRun: string = code, opts?: { fromPrompt?: boolean; lineOffset?: number }) => {
-    const fromPrompt = opts?.fromPrompt ?? false;
+  // `tab`: run this tab instead of the one in front (a tab opened a moment
+  // ago is not in front yet).
+  const executeCode = useCallback(async (codeToRun: string = code, opts?: { kind?: RunKind; tab?: FileTab }) => {
+    const kind = opts?.kind ?? 'file';
+    const fromPrompt = kind === 'prompt';
+    // The Run button is off during a run, but the keys, the cells and the
+    // command palette are not.
+    if (runInFlight.current) {
+      addTerminalLine('A script is still running. Press Stop first, or wait until it has finished.');
+      return;
+    }
+    const runTab = opts?.tab ?? currentTab;
+    if (kind === 'file' && (runTab?.kind === 'svg' || runTab?.kind === 'pdf')) {
+      addTerminalLine('This tab shows a drawing. Choose the tab of a script, then press Run.');
+      return;
+    }
+    runInFlight.current = true;
     if (!fromPrompt) setRuntimeError(null);
-    const session = replSessionRef.current;
-    // Claim this run. Anything that returns holding an older token is a
-    // run the user has already superseded.
-    runToken.current += 1;
-    const myToken = runToken.current;
+    // Only a run of the whole script draws its figures with the new look.
+    if (kind === 'file') setLookChangedIn((id) => (id === runTab?.id ? null : id));
+    const session = sessionFor(runTab);
+    runSessionRef.current = session;
     setExecutionState({ isRunning: true, progress: 0, error: null });
     liveLineBuf.current = '';
+    liveReceived.current = 0;
+    setLinesMissing(false);
     if (fromPrompt) {
       codeToRun.split('\n').forEach((l, i) => addTerminalLine(`${i === 0 ? 'qu>' : '...'} ${l}`));
     } else {
@@ -1277,43 +1443,50 @@ function App() {
       // `variables`/`data`/`plots` in the response are therefore the whole
       // session's ACCUMULATED state so far, not just this call's delta --
       // see `kernel_run_response`'s doc comment on the Rust side.
-      const filePath = activePathRef.current;
+      // The interpreter works in the folder of the file being run: a script
+      // that reads `projects/` or imports a sibling file means the folder it
+      // lives in, not wherever Studio happened to be started from.
+      const filePath = runTab?.path ?? null;
+      // What a trace calls the code. A prompt line is not in the file.
+      const file = fromPrompt ? null : filePath ?? runTab?.name ?? null;
       const cut = filePath ? Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf(String.fromCharCode(92))) : -1;
+      let cwd = filePath && cut > 0 ? filePath.slice(0, cut) : null;
+      // A catalog demo has no folder of its own: without one, its savefig
+      // and write calls land wherever Studio was started (the install folder).
+      if (!cwd && runTab?.id.startsWith(CATALOG_TAB)) {
+        cwd = workspaceRef.current
+          ?? await import('@tauri-apps/api/path').then((p) => p.documentDir()).catch(() => null);
+      }
       const response = await invoke<ExecuteResponse>('repl_run', {
         code: codeToRun,
         session,
-        cwd: filePath && cut > 0 ? filePath.slice(0, cut) : null,
-        file: filePath,
+        cwd,
+        file,
+        ...runOptions(kind, keepFigures),
       });
 
       const elapsed = performance.now() - start;
       sessionResults.current.set(session, response);
+      sessionFigures.current.set(session, nextFigures(
+        sessionFigures.current.get(session) ?? NO_FIGURES,
+        { plots: response.plots ?? [], ended: response.ended },
+        kind,
+        keepFigures,
+      ));
+      const written = (response.reports ?? []).map((html, i) => ({ path: response.report_paths?.[i] ?? '', html }));
+      sessionReports.current.set(session, kind === 'file'
+        ? written
+        : (sessionReports.current.get(session) ?? []).filter((r) => !written.some((w) => w.path === r.path)).concat(written));
 
       // Figures land in the response regardless of whether the script also
       // hit a runtime error partway through (e.g. `plot(x, y)` followed by
       // an unrelated later error still produced a figure) -- set this
       // unconditionally, matching `output`'s own "show whatever we got"
       // handling below rather than gating it on success.
-      if (myToken !== runToken.current || session !== replSessionRef.current) {
-        // A newer run started while this one was still going, or the user
-        // switched to another file's session: what is on screen belongs to
-        // that one. (The response is kept above for when they switch back.)
-        if (myToken === runToken.current) setExecutionState({ isRunning: false, progress: 100, error: null });
-        return;
-      }
-      // `response.plots` is now the persistent kernel's WHOLE accumulated
-      // figure history (see `repl_run`'s doc comment above), not just this
-      // one call's delta -- so it always replaces `figureImages` outright.
-      // The old `keepFigures ? prev.concat(plots) : plots` concat here would
-      // now double up every figure that was already in `response.plots`
-      // (once from the kernel's own history, once concatenated back on top
-      // of it), since `execute_code`'s one-shot "prev call's figures are
-      // gone unless you concat them yourself" premise no longer holds for
-      // this Run button.
-      const plots = response.plots ?? [];
-      setFigureImages(plots);
-      setVariables(response.variables ?? []);
-      setNumericVariables(response.data ?? []);
+      // In per-file mode another file may be in front by now. The figures wait
+      // for the trip back; what was printed and how the run ended do not.
+      const inFront = session === replSessionRef.current;
+      if (inFront) showSession(session);
       // "The report this run produced" -- the LAST one, matching how a
       // script that writes several ends with the one it means. Kept from
       // the previous run when this run wrote none, so Ctrl+Alt+P after an
@@ -1324,14 +1497,15 @@ function App() {
       // Whatever the live stream still holds, then its partial last line (no
       // newline yet).
       flushLive();
-      if (liveLineBuf.current.trim()) addTerminalLine(liveLineBuf.current);
+      if (liveLineBuf.current) addTerminalLine(liveLineBuf.current);
       liveLineBuf.current = '';
+      noteMissingLines(response.output_lines ?? 0);
 
-      // Show output
+      // Output that did not come as events (none does, when streaming).
       if (response.output) {
-        response.output.split('\n').forEach(line => {
-          if (line.trim()) addTerminalLine(line);
-        });
+        const { lines, rest } = splitOutput('', response.output);
+        lines.forEach((line) => addTerminalLine(line));
+        if (rest) addTerminalLine(rest);
       }
       
       if (response.error && String(response.error).startsWith('Stopped.')) {
@@ -1346,21 +1520,21 @@ function App() {
           elapsed_ms: elapsed,
         });
         setLastError(response.error);
+        setErrorIn(fromPrompt ? null : runTab?.modelKey ?? null);
         // The error now carries its location (`  at file:LINE in f()` /
         // `  called from ...` lines): one terminal line each, so the trace
         // keeps its shape instead of collapsing into one wrapped line.
         const errorLines = String(response.error).split(/\r?\n/).filter((l) => l.trim() !== '');
-        errorLines.forEach((l, i) => addTerminalLine(i === 0 ? `❌ Error: ${l}` : l, 'error'));
+        errorLines.forEach((l, i) => (i === 0 ? addTerminalLine(`❌ Error: ${l}`, 'error') : addTerminalLine(l)));
         // ...and that location becomes a squiggle on the line. Not for the
         // terminal prompt: its line 1 is not the file's line 1.
-        // `lineOffset` is for a run of part of the file (a selection).
         if (!fromPrompt) {
-          const loc = parseErrorLocation(String(response.error), filePath);
+          const loc = parseErrorLocation(String(response.error), file);
           if (loc) {
             setRuntimeError({
-              fileId: activeFileId,
-              content: code,
-              line: loc.line + (opts?.lineOffset ?? 0),
+              fileId: runTab?.id ?? null,
+              content: runTab?.content ?? '',
+              line: loc.line,
               message: loc.message,
             });
           }
@@ -1376,15 +1550,19 @@ function App() {
       }
       
     } catch (error: any) {
-      setExecutionState({
-        isRunning: false,
-        progress: 100,
-        error: error.message,
-      });
-      setLastError(error.message);
-      addTerminalLine(`❌ Execution failed: ${error.message}`, 'error');
+      // The desktop side rejects with a plain string.
+      const message = String(error?.message ?? error);
+      setExecutionState({ isRunning: false, progress: 100, error: message });
+      setLastError(message);
+      setErrorIn(null); // the interpreter failed, not the script
+      addTerminalLine(`❌ Execution failed: ${message}`, 'error');
+    } finally {
+      runInFlight.current = false;
     }
-  }, [code, keepFigures, activeFileId]);
+  }, [code, keepFigures, currentTab, replMode, showSession]);
+
+  const quickSum = useCallback((sum: string) => invoke<Quick | null>('repl_quick', { code: sum, session: replSessionRef.current }), []);
+  const promptAnswer = useQuickSum(promptInput, quickSum);
 
   const submitPrompt = useCallback(() => {
     const line = promptInput;
@@ -1392,7 +1570,7 @@ function App() {
     promptHistory.current = [...promptHistory.current.filter((h) => h !== line), line].slice(-200);
     promptHistoryPos.current = -1;
     setPromptInput('');
-    void executeCode(line, { fromPrompt: true });
+    void executeCode(line, { kind: 'prompt' });
   }, [promptInput, executionState.isRunning, executeCode]);
 
   const onPromptKey = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1431,7 +1609,19 @@ function App() {
     const lines = liveQueue.current;
     if (lines.length === 0) return;
     liveQueue.current = [];
-    setTerminalLines((prev) => capTerminal(prev.concat(lines)));
+    setTerminal((prev) => appendLines(prev, lines));
+  };
+  // Lines of this run received as events, against the count the interpreter
+  // sends: output that goes missing on the way must not do so silently.
+  const liveReceived = useRef(0);
+  const [linesMissing, setLinesMissing] = useState(false);
+  const noteMissingLines = (sent: number) => {
+    const missing = sent - liveReceived.current;
+    if (missing <= 0) return;
+    liveReceived.current = sent;
+    setLinesMissing(true);
+    flushLive();
+    addTerminalLine(`${missing} line${missing === 1 ? ' was' : 's were'} not received: use "Save full output of the last run"`, 'error');
   };
   useEffect(() => {
     if (typeof (window as any).__TAURI_IPC__ === 'undefined') return;
@@ -1440,12 +1630,14 @@ function App() {
     (async () => {
       try {
         const { listen } = await import('@tauri-apps/api/event');
-        const u = await listen<{ session: string; text: string }>('qu-run-output', (e) => {
-          if (e.payload?.session !== replSessionRef.current) return;
-          liveLineBuf.current += String(e.payload.text ?? '');
-          const parts = liveLineBuf.current.split(/\r?\n/);
-          liveLineBuf.current = parts.pop() ?? '';
-          parts.forEach((l) => { if (l.trim()) liveQueue.current.push(l); });
+        const u = await listen<{ session: string; text: string; lines: number }>('qu-run-output', (e) => {
+          if (e.payload?.session !== runSessionRef.current) return;
+          const text = String(e.payload.text ?? '');
+          const { lines, rest } = splitOutput(liveLineBuf.current, text);
+          liveLineBuf.current = rest;
+          liveReceived.current += countNewlines(text);
+          for (const l of lines) liveQueue.current.push(l);
+          noteMissingLines(Number(e.payload.lines ?? 0));
           if (liveFlushTimer.current === null) {
             liveFlushTimer.current = window.setTimeout(flushLive, 100);
           }
@@ -1462,7 +1654,7 @@ function App() {
   // returns "Stopped" and the next Run starts a fresh interpreter).
   const stopRun = useCallback(async () => {
     try {
-      await invoke('repl_stop', { session: replSessionRef.current });
+      await invoke('repl_stop', { session: runSessionRef.current });
     } catch (error: any) {
       addTerminalLine(`❌ Could not stop the script: ${error?.message ?? error}`, 'error');
     }
@@ -1481,179 +1673,251 @@ function App() {
     try {
       await invoke('repl_restart', { session: replSession });
       sessionResults.current.delete(replSession);
-      setVariables([]);
-      setNumericVariables([]);
-      setFigureImages([]);
+      sessionFigures.current.delete(replSession);
+      sessionReports.current.delete(replSession);
+      showSession(replSession);
       setLastError(null);
       setExecutionState({ isRunning: false, progress: 0, error: null });
       addTerminalLine('↻ Kernel restarted -- session state cleared', 'success');
     } catch (error: any) {
       addTerminalLine(`❌ Restart failed: ${error.message ?? error}`, 'error');
     }
-  }, [executionState.isRunning, replSession]);
+  }, [executionState.isRunning, replSession, showSession]);
 
-  // Builds the "cheap context" the brief asks for: the current buffer plus
-  // the last error, when there is one -- no RAG, no symbol indexing, just
-  // the obviously relevant text so "why did this fail?" can actually work.
-  // `llm_bridge.rs` on the Rust side additionally tail-truncates this (see
-  // `CONTEXT_CHAR_BUDGET`), so a huge file is safe to pass through whole.
-  const buildMascotContext = useCallback((): string | null => {
-    const parts: string[] = [];
-    if (code.trim()) parts.push(`Current file:\n${code}`);
-    if (lastError) parts.push(`Last error:\n${lastError}`);
-    return parts.length > 0 ? parts.join('\n\n') : null;
-  }, [code, lastError]);
-
-  // Every AI Assist command now returns `{ text, backend, fellBack, note }`
-  // (see `llm_bridge.rs`'s `LlmAnswer`) instead of a bare string, so the
-  // frontend can show which backend actually answered -- this helper
-  // records that into `lastLlmBackendNote` for the fallback banner, and
-  // returns just the text for callers that only need the reply itself.
-  const noteLlmAnswer = useCallback((answer: { backend: string; fellBack: boolean; note?: string | null }) => {
-    setLastLlmBackendNote({ backend: answer.backend, fellBack: answer.fellBack, note: answer.note ?? undefined });
+  // Short messages in the corner (see `ToastStack`).
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastSeq = useRef(0);
+  const pushToast = useCallback((kind: ToastItem['kind'], text: string) => {
+    const id = ++toastSeq.current;
+    setToasts((prev) => [...prev.slice(-3), { id, kind, text }]);
   }, []);
+  const dismissToast = useCallback((id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
 
-  const llmChat = useCallback(
-    async (question: string): Promise<string> => {
-      const answer = await ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_chat', {
-        request: { prompt: question, context: buildMascotContext() },
-      }));
-      noteLlmAnswer(answer);
-      return answer.text;
-    },
-    [ai, buildMascotContext, noteLlmAnswer]
-  );
+  const copyAnswer = useCallback((q: Quick) => {
+    navigator.clipboard.writeText(q.copy).then(
+      () => pushToast('info', `Copied ${q.copy}`),
+      (e) => pushToast('error', `Could not copy: ${errorText(e)}`),
+    );
+  }, [pushToast]);
+  const paletteAnswers = useCallback(async (search: string): Promise<PaletteCommand[]> => {
+    const q = maySumInPalette(search) ? await quickSum(search) : null;
+    if (!q) return [];
+    return [{ id: 'quick-sum', label: `= ${q.text}`, description: `Copy ${q.copy}`, icon: <Copy size={16} />, action: () => copyAnswer(q) }];
+  }, [quickSum, copyAnswer]);
 
-  // Inline-completion bridge for CodeEditor's `onInlineComplete` (see that
-  // component's own doc comment) -- `max_tokens: 16` matches
-  // `llm_bridge.rs`'s own `COMPLETE_DEFAULT_MAX_TOKENS`, spelt out here
-  // rather than omitted so this call site states its own intent (a short,
-  // one-line-ish completion, not a paragraph) instead of silently
-  // depending on the Rust side's current default. Deliberately does NOT
-  // call `noteLlmAnswer` -- ghost-text fires on every keystroke pause, so
-  // surfacing a fallback banner for every single completion would be much
-  // noisier than useful; the chat/fix/transform call sites (much lower
-  // frequency, and each one is a deliberate user action) are where that
-  // visibility actually matters.
-  const llmComplete = useCallback(async (prefixCode: string): Promise<string> => {
-    const answer = await ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_complete', {
-      request: { prefix: prefixCode, max_tokens: 16 },
-    }));
-    return answer.text;
+  /** For something that goes into the open file: shows the editor. A picture or
+   *  PDF tab has no text; says so, and answers false. */
+  const toEditor = useCallback((): boolean => {
+    if (isViewerTab) {
+      pushToast('info', 'This tab shows a picture. Open a script first.');
+      return false;
+    }
+    setActiveTab((mode) => (mode === 'files' ? mode : 'code'));
+    return true;
+  }, [isViewerTab, pushToast]);
+  const insertAtCursor = useCallback((text: string): boolean => {
+    if (!toEditor()) return false;
+    setSnippetInsertRequest({ text, token: Date.now(), document: editorModel });
+    return true;
+  }, [toEditor, editorModel]);
+  const insertAtCursorRef = useRef(insertAtCursor);
+  insertAtCursorRef.current = insertAtCursor;
+  const toggleAiBar = useCallback(() => {
+    if (aiPromptOpen) setAiPromptOpen(false);
+    else if (toEditor()) setAiPromptOpen(true);
+  }, [aiPromptOpen, toEditor]);
+
+  const turnAiOff = useCallback(() => {
+    // It is off at once in any case; the settings may still say something else.
+    ai.turn(false).catch((e) => pushToast('error', `AI is off now, but this could not be saved. ${errorText(e)}`));
+  }, [ai, pushToast]);
+
+  /** Opens the settings instead when there is no service to ask yet. */
+  const aiReady = useCallback(() => {
+    if (ai.service) return true;
+    setAiSettingsOpen(true);
+    return false;
   }, [ai]);
 
-  // "Fix with AI" -- triggered from the inline error banner (rendered only
-  // while `executionState.error` is set, see the JSX below). Deliberately
-  // reads `executionState.error`, NOT `lastError`: `executeCode` clears
-  // `executionState.error` back to `null` the instant a NEW run starts (see
-  // its own first `setExecutionState` call), so this is guaranteed to be
-  // the error from the run that's actually still showing on screen, never a
-  // stale one left over from an earlier failed attempt the user has since
-  // edited past. `code` is read live from React state at call time (it's
-  // updated on every `onChange` keystroke, not debounced -- see
-  // `CodeEditor`'s `onChange={(val) => onChange?.(val || '')}`), so this
-  // always sends the buffer as it actually looks right now.
-  const handleFixError = useCallback(() => {
-    const currentError = executionState.error;
-    if (!currentError) return;
-    const originalCode = code;
-    setAiReview({
-      title: 'Fix with AI',
-      subtitle: 'Suggested fix for the error below',
-      original: originalCode,
-      suggested: null,
-      loading: true,
-      error: null,
-      applyRange: null,
-    });
-    ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_fix_error', {
-      request: { code: originalCode, error: currentError },
-    }))
-      .then((answer) => {
-        noteLlmAnswer(answer);
-        setAiReview((prev) =>
-          prev && prev.applyRange === null && prev.title === 'Fix with AI'
-            ? { ...prev, suggested: answer.text, loading: false }
-            : prev
-        );
-      })
-      .catch((err: any) => {
-        setAiReview((prev) =>
-          prev && prev.title === 'Fix with AI'
-            ? { ...prev, loading: false, error: err?.message ?? String(err) }
-            : prev
-        );
-      });
-  }, [ai, code, executionState.error, noteLlmAnswer]);
+  const askQuBot = useCallback<React.ComponentProps<typeof AiMascot>['onAsk']>((messages, question, on) => {
+    // Its settings window is opened by the button; the reason shows in the panel.
+    return ai.ask({
+      task: 'chat', turns: history(messages, question), file: code, selection: (!isViewerTab && selection?.text) || '', error: lastError ?? '',
+      variables: variableList(variables), path: helpPath,
+    }, { onText: on.text, onThinking: on.thinking });
+  }, [ai, code, isViewerTab, lastError, selection, variables, helpPath]);
 
-  // "AI Assist" -- Task 3's generate/transform button. With a live
-  // selection captured (see `onSelectionChange` below), this transforms
-  // just that selection; with none, it generates brand-new code from the
-  // instruction alone and inserts it at the cursor. Both modes go through
-  // the same `llm_transform_code` command and the same review-before-apply
-  // modal as the fix-error flow.
+  // Suggestions are asked for with Ctrl+Alt+Space, so a failure is told.
+  const suggester = useMemo(() => new Suggester(ai, (text, kind) => pushToast(kind, text)), [ai, pushToast]);
+  const suggest = useCallback(async (before: string, after: string, stop: AbortSignal, automatic: boolean): Promise<string> => {
+    if (automatic ? !ai.service?.suggests : !aiReady()) return '';
+    return suggester.suggest(before, after, stop, automatic, { prose: !isQuSource, path: helpPath, session: [...sessionNames.current] });
+  }, [ai, aiReady, suggester, isQuSource, helpPath]);
+
+  /** Asks for code and shows it in the review window, where it waits for Apply. */
+  const askForCode = useCallback((
+    kind: 'fix' | 'change' | 'write' | 'faster', subtitle: string, task: Task, original: string, range: EditRange | null,
+    finish: (text: string) => string | { suggested: string; result: string; note: string | null } = (text) => text,
+  ) => {
+    if (!aiReady()) return;
+    aiRun.current?.stop();
+    const run: Running = ai.ask(task, {
+      onText: (soFar) => setAiReview((r) => (r?.id === run.id ? { ...r, soFar } : r)),
+      onThinking: () => setAiReview((r) => (r?.id === run.id ? { ...r, thinking: true } : r)),
+      onAgain: (round, of, problems) => setAiReview((r) => (r?.id === run.id ? { ...r, soFar: '', thinking: false, step: 'asking', at: Date.now(), again: { round, of, problems } } : r)),
+      onStep: (step) => setAiReview((r) => (r?.id === run.id ? { ...r, step, at: Date.now(), soFar: step === 'comparing' ? '' : r.soFar } : r)),
+    });
+    aiRun.current = run;
+    setAiReview({ id: run.id, kind, subtitle, file: editorModel, before: code, original, suggested: null, soFar: '', thinking: false, step: kind === 'faster' ? 'measuring' : 'asking', at: Date.now(), again: null, note: null, error: null, range });
+    run.done.then(
+      (a) => {
+        const f = finish(a.text);
+        const got = typeof f === 'string' ? { suggested: f, note: a.note } : { ...f, note: [a.note, f.note].filter(Boolean).join(' ') || null };
+        setAiReview((r) => (r?.id === run.id ? { ...r, ...got } : r));
+      },
+      (e) => {
+        if (e instanceof AlreadyFast) pushToast('info', e.message);
+        setAiReview((r) => (r?.id !== run.id ? r : e instanceof Stopped ? null : { ...r, error: errorText(e) }));
+      },
+    );
+  }, [ai, aiReady, editorModel, code, pushToast]);
+
+  /** What Qu needs to check an answer for the open file. */
+  const aboutFile = useCallback(() => ({ prose: !isQuSource, path: helpPath, session: [...sessionNames.current] }), [isQuSource, helpPath]);
+
+  // The error of the run that is on the screen (`lastError` may be older), and
+  // only while the script that failed is in front.
+  const canFixError = !!executionState.error && errorIn !== null && errorIn === currentTab?.modelKey;
+  const handleFixError = useCallback(() => {
+    if (!executionState.error || !canFixError) return;
+    askForCode('fix', executionState.error, { task: 'fix', file: code, error: executionState.error, ...aboutFile() }, code, null, (t) => likeBefore(code, t));
+  }, [askForCode, aboutFile, canFixError, code, executionState.error]);
+
+  // With a selection: rewrite it. Without: new code for the place of the cursor.
   const submitAiInstruction = useCallback(() => {
     const instruction = aiInstruction.trim();
-    if (!instruction) return;
-    const activeSelection = selection; // snapshot -- see this state's own doc comment
-    const reviewTitle = activeSelection ? 'Transform selection' : 'Generate code';
+    // Otherwise the instruction stays in the bar.
+    if (!instruction || !aiReady() || !toEditor()) return;
     setAiPromptOpen(false);
     setAiInstruction('');
-    setAiReview({
-      title: reviewTitle,
-      subtitle: instruction,
-      original: activeSelection ? activeSelection.text : '',
-      suggested: null,
-      loading: true,
-      error: null,
-      applyRange: activeSelection ? activeSelection.range : null,
-    });
-    ai.guard(invoke<{ text: string; backend: string; fellBack: boolean; note?: string | null }>('llm_transform_code', {
-      request: {
-        instruction,
-        code: code.trim() ? code : null,
-        selection: activeSelection ? activeSelection.text : null,
-      },
-    }))
-      .then((answer) => {
-        noteLlmAnswer(answer);
-        setAiReview((prev) =>
-          prev && prev.loading && prev.title === reviewTitle ? { ...prev, suggested: answer.text, loading: false } : prev
-        );
-      })
-      .catch((err: any) => {
-        setAiReview((prev) =>
-          prev && prev.loading && prev.title === reviewTitle
-            ? { ...prev, loading: false, error: err?.message ?? String(err) }
-            : prev
-        );
-      });
-  }, [ai, aiInstruction, selection, code, noteLlmAnswer]);
-
-  // Apply step, shared by both AI review flows. A fix or a from-scratch
-  // generate has `applyRange === null`: a fix replaces the WHOLE buffer
-  // (the model was asked to return a complete corrected script), a
-  // from-scratch generate inserts at the current cursor via the existing
-  // `insertRequest` mechanism (already used by the Snippets picker). A
-  // transform has a captured `applyRange` and goes through the new
-  // `replaceRangeRequest` mechanism instead, since it must replace exactly
-  // the selection that was sent, not wherever the cursor happens to be now.
-  const applyAiReview = useCallback(() => {
-    if (!aiReview || aiReview.suggested === null || !activeFileId) return;
-    if (aiReview.applyRange) {
-      setReplaceRangeRequest({ text: aiReview.suggested, range: aiReview.applyRange, token: Date.now() });
-    } else if (aiReview.title === 'Fix with AI') {
-      updateFileContent(activeFileId, aiReview.suggested);
+    if (selection) {
+      askForCode('change', instruction, { task: 'change', instruction, selection: selection.text, ...around(code, selection.range), ...aboutFile() }, selection.text, selection.range);
     } else {
-      setSnippetInsertRequest({ text: aiReview.suggested, token: Date.now() });
+      const at = placeForCode(code, cursorPosition.line, cursorPosition.column);
+      askForCode('write', instruction, { task: 'write', instruction, before: at.before, after: at.after, ...aboutFile() }, '', at.range, at.text);
     }
-    addTerminalLine(`✓ AI suggestion applied (${aiReview.title})`, 'success');
+  }, [aiInstruction, aiReady, toEditor, askForCode, aboutFile, selection, code, cursorPosition]);
+
+  const reviewFile = useCallback(() => {
+    if (!aiReady() || !toEditor()) return;
+    if (!isQuSource || !code.trim()) {
+      pushToast('info', isQuSource ? 'The file is empty.' : 'Only Qu scripts can be reviewed.');
+      return;
+    }
+    scriptReviewRun.current?.stop();
+    const model = { model: ai.service?.chatModel ?? 'the model', local: !!ai.service?.local };
+    let thinking = false;
+    let wrote = false;
+    const run: Running = ai.ask({ task: 'review', file: code, path: helpPath }, {
+      onText: (soFar) => { wrote = true; setScriptReview((r) => (r?.id === run.id ? { ...r, soFar: countFindings(soFar) } : r)); },
+      onThinking: () => { thinking = true; },
+      onAgain: () => setScriptReview((r) => (r?.id === run.id ? { ...r, soFar: 0 } : r)),
+    });
+    scriptReviewRun.current = run;
+    setScriptReview({
+      id: run.id, file: editorModel, text: code, name: currentTab?.name ?? 'the script', model: model.model, findings: null, dropped: 0, soFar: 0,
+      waiting: (seconds) => (wrote ? `${model.model} is writing, ${seconds} s.` : waitingText(model, seconds, thinking)), note: null, error: null, closed: {},
+    });
+    run.done.then(
+      (a) => setScriptReview((r) => (r?.id === run.id ? { ...r, ...(JSON.parse(a.text) as ReviewAnswer), model: a.model, note: a.note } : r)),
+      (e) => setScriptReview((r) => (r?.id !== run.id ? r : e instanceof Stopped ? null : { ...r, error: errorText(e) })),
+    );
+  }, [ai, aiReady, toEditor, isQuSource, code, helpPath, editorModel, currentTab?.name, pushToast]);
+
+  /** One finding's change in the review window; Apply puts it into the file. */
+  const showFinding = useCallback((index: number) => {
+    const f = scriptReview?.findings?.[index];
+    const at = f && scriptReview && placeOf(f, scriptReview.text, code);
+    if (!scriptReview || !f || f.fix === null || !at) return;
+    setAiReview({
+      id: `${scriptReview.id}-${index}`, kind: 'review', subtitle: f.why.replace(/`/g, ''), file: editorModel, before: code, original: f.code, suggested: f.fix,
+      soFar: '', thinking: false, step: 'asking', at: 0, again: null, note: null, error: null, finding: index,
+      range: rangeOf(at, code, f.fix === ''),
+    });
+  }, [scriptReview, code, editorModel]);
+  const closeFinding = useCallback((index: number, how: 'changed' | 'dismissed') => {
+    setScriptReview((r) => r && { ...r, closed: { ...r.closed, [index]: how } });
+  }, []);
+
+  /** The same results in less time: Qu measures, the model rewrites, Qu compares. */
+  const makeFaster = useCallback(() => {
+    if (!aiReady() || !toEditor()) return;
+    if (!isQuSource || !code.trim()) {
+      pushToast('info', isQuSource ? 'The file is empty.' : 'Only Qu scripts can be made faster.');
+      return;
+    }
+    askForCode('faster', currentTab?.name ?? 'the script', { task: 'optimise', file: code, path: helpPath }, code, null, (t) => {
+      const f = JSON.parse(t) as Faster;
+      return { suggested: likeBefore(code, f.text), ...fasterText(f) };
+    });
+  }, [aiReady, toEditor, isQuSource, code, helpPath, currentTab?.name, askForCode, pushToast]);
+
+  /** The buttons beside the instruction: for the selection, else for the file. */
+  const quickAiTask = useCallback((what: QuickTask) => {
+    if (!aiReady() || !toEditor()) return;
+    if (!code.trim()) {
+      pushToast('info', 'The file is empty.');
+      return;
+    }
+    if (what !== 'explain' && !isQuSource) {
+      pushToast('info', 'This works for Qu scripts. For other text, write into the box what you want.');
+      return;
+    }
+    setAiPromptOpen(false);
+    if (what === 'review') {
+      reviewFile();
+    } else if (what === 'faster') {
+      makeFaster();
+    } else if (what === 'explain') {
+      setBotQuestion({ text: selection ? 'Explain the selected code step by step.' : 'Explain what this file does, step by step.', token: Date.now() });
+    } else if (what === 'comments') {
+      const old = selection?.text ?? code;
+      const instruction = 'Add short comments that say what each part does and why, where the code does not say it by itself. Keep the comments that are there. Do not change the code itself.';
+      const place = selection ? around(code, selection.range) : { before: '', after: '' };
+      askForCode('change', 'Add comments', { task: 'change', instruction, selection: old, ...place, only_comments: true, ...aboutFile() }, old, selection?.range ?? null, selection ? undefined : (t) => likeBefore(code, t));
+    } else {
+      const lines = code.split('\n');
+      const at = placeForCode(code, lines.length, lines[lines.length - 1].length + 1);
+      const instruction = 'Write tests for the functions of this file: one function test_...() without arguments per case, with assert_equal(a, b) for exact values and assert_close(a, b, rtol=1e-9) for calculated ones. Use only expected values that are certain, also cover the edges. Do not call the test functions; `qu test` runs them.';
+      const gap = /\S[ \t]*\n?$/.test(code) ? '\n' : '';
+      askForCode('write', 'Write tests', { task: 'write', instruction, before: at.before, after: at.after, ...aboutFile() }, '', at.range, (t) => gap + at.text(t));
+    }
+  }, [aiReady, toEditor, aboutFile, askForCode, reviewFile, makeFaster, code, selection, isQuSource, pushToast]);
+
+  const applyAiReview = useCallback(() => {
+    if (!aiReview || aiReview.suggested === null) return;
+    // An answer can take minutes. It was made for the text of that moment.
+    if (aiReview.file !== editorModel) {
+      setAiReview({ ...aiReview, error: 'Another file is open now. Go back to the file you asked about and ask again.' });
+      return;
+    }
+    if (aiReview.before !== code) {
+      setAiReview({ ...aiReview, error: 'The file has changed since you asked, so the suggestion does not fit any more. Ask again.' });
+      return;
+    }
+    if (!toEditor()) return;
+    if (aiReview.range) setReplaceRangeRequest({ text: aiReview.suggested, range: aiReview.range, token: Date.now(), document: editorModel });
+    else if (activeFileId) updateFileContent(activeFileId, aiReview.suggested);
+    addTerminalLine(`✓ AI suggestion applied (${aiReview.subtitle.split('\n')[0]})`, 'success');
+    if (aiReview.finding !== undefined) closeFinding(aiReview.finding, 'changed');
     setAiReview(null);
-  }, [aiReview, activeFileId, updateFileContent]);
+  }, [aiReview, activeFileId, editorModel, code, toEditor, updateFileContent, closeFinding]);
 
   const discardAiReview = useCallback(() => {
+    // The change of a finding is there already; a request of another kind may run.
+    if (aiReview?.kind !== 'review') aiRun.current?.stop();
     setAiReview(null);
-  }, []);
+  }, [aiReview?.kind]);
 
   // Run a single `#%%` cell in the session's persistent kernel (`repl_run`),
   // which already holds the variables earlier cells and runs defined -- so only
@@ -1664,32 +1928,45 @@ function App() {
   // nothing has run in this session yet, run the cells above first.
   const handleRunCell = useCallback((payload: RunCellPayload) => {
     const label = payload.cell.title || `#${payload.cell.index + 1}`;
-    addTerminalLine(`> Running cell ${label}`);
-    const own = payload.prefixCode
-      .split('\n')
-      .map((line, i) => (i < payload.cell.startLine - 1 ? '' : line))
-      .join('\n');
-    executeCode(own);
+    if (!runInFlight.current) addTerminalLine(`> Running cell ${label}`);
+    const own = payload.prefixCode.split('\n').slice(payload.cell.startLine - 1).join('\n');
+    executeCode(padToLine(own, payload.cell.startLine), { kind: 'part' });
   }, [executeCode]);
 
   // Alt+Enter: run the selection (or the caret's line) in the file's
-  // session. `lineOffset` puts a failure's squiggle on the buffer's line,
-  // not on line N of the snippet.
+  // session. It is padded to its own line, so an error names that line.
   const handleRunSelection = useCallback((payload: RunSelectionPayload) => {
-    executeCode(payload.code, { lineOffset: payload.startLine - 1 });
+    executeCode(padToLine(payload.code, payload.startLine), { kind: 'part' });
   }, [executeCode]);
 
-  // The terminal keeps the newest MAX_TERMINAL_LINES lines: every added
+  // The terminal keeps only the newest lines (see `appendLines`): every added
   // line copies the list, so an endless, chatty script would otherwise make
   // each print slower than the one before until the window stopped responding.
   const addTerminalLine = (line: string, type: 'info' | 'error' | 'success' = 'info') => {
     // Many callers already start the line with the glyph; don't double it.
     const glyph = type === 'error' ? '❌ ' : type === 'success' ? '✓ ' : '';
     const prefix = line.startsWith(glyph.trim()) ? '' : glyph;
-    setTerminalLines(prev => capTerminal([...prev, `${prefix}${line}`]));
+    setTerminal((prev) => appendLines(prev, [`${prefix}${line}`]));
   };
 
-  const clearTerminal = () => setTerminalLines([]);
+  const clearTerminal = () => {
+    setTerminal(EMPTY_TERMINAL);
+    setLinesMissing(false);
+  };
+
+  const saveFullOutput = useCallback(async () => {
+    try {
+      const { save } = await import('@tauri-apps/api/dialog');
+      const path = await save({ title: 'Save the output of the last run', defaultPath: 'output.txt' });
+      if (typeof path !== 'string') return;
+      const cut = await invoke<boolean>('repl_save_output', { session: runSessionRef.current, path });
+      addTerminalLine(cut
+        ? `saved the first 50 MB of the output to ${path}; the rest was too much to keep`
+        : `saved the output to ${path}`);
+    } catch (err) {
+      addTerminalLine(`could not save the output: ${err}`, 'error');
+    }
+  }, []);
 
   // Write the whole figure collection somewhere durable. Until this
   // existed the collection lived only in memory -- each run's directory is
@@ -1710,24 +1987,30 @@ function App() {
         if (typeof dir !== 'string') return;
         const files = await buildFigureFiles(figureImages, format);
         const written = await invoke<string[]>('save_figures', { dir, files });
-        addTerminalLine(`saved ${written.length} figure(s) to ${dir}`);
+        // By name: an existing figure-01 is not replaced, so the new file may
+        // be figure-01-2.
+        addTerminalLine(`saved ${written.length} figure(s) to ${dir}: ${written.map(baseName).join(', ')}`);
       } catch (err) {
-        addTerminalLine(`could not save figures: ${err}`);
+        addTerminalLine(`could not save figures: ${err}`, 'error');
       }
     },
     [figureImages, addTerminalLine],
   );
-  // "Export as": SVG is what the panel already holds; HTML page, TikZ and
-  // PDF are rendered by the engine, so the script is run again with the
-  // format picked by file extension (see `export_figures` in src-tauri).
-  // Either way the native save dialog decides where it goes.
+  // "Export as": SVG and PNG are made from the pictures on screen. The other
+  // formats only the engine can write, so it writes the figures its session
+  // holds -- the ones shown -- without running the script again.
   const exportFigures = useCallback(
     async (format: FigureExportFormat) => {
-      if (format === 'svg') {
-        await saveFigureCollection('svg');
+      if (format === 'svg' || format === 'png') {
+        await saveFigureCollection(format);
         return;
       }
-      if (!figureImages.length) return;
+      const request = exportRequest(shownSession.current, sessionFigures.current);
+      if (request === 'nothing') return;
+      if (request === 'ended') {
+        addTerminalLine('could not export: the interpreter that drew these figures has ended. Run the script again, or save them as SVG or PNG.', 'error');
+        return;
+      }
       try {
         const { save } = await import('@tauri-apps/api/dialog');
         const target = await save({
@@ -1736,19 +2019,24 @@ function App() {
           filters: [{ name: format === 'qufig' ? 'Qu figure' : format.toUpperCase(), extensions: [format] }],
         });
         if (typeof target !== 'string') return;
-        const written = await invoke<string[]>('export_figures', { code, format, target });
+        const written = await invoke<string[]>('repl_export', {
+          session: request.session, format, path: target, count: request.count,
+        });
         addTerminalLine(`exported ${written.length} figure(s): ${written.join(', ')}`);
+        if (request.lost) {
+          addTerminalLine(`${request.lost} kept figure(s) from an ended interpreter were not exported: save them as SVG or PNG`);
+        }
       } catch (err) {
-        addTerminalLine(`could not export figures: ${err}`);
+        addTerminalLine(`could not export figures: ${err}`, 'error');
       }
     },
-    [figureImages, code, saveFigureCollection, addTerminalLine],
+    [saveFigureCollection, addTerminalLine],
   );
   // "Open figure": pick a saved `.qufig` and show it. The figure is not
   // parsed here -- a new tab holding `load_figure("<path>")` is opened and
   // run, so the ENGINE restores it, and from then on it is a script like
   // any other: the Look menu writes `theme(...)` below the load line, and
-  // Export as re-runs the script. A new tab (never the current one) so an
+  // Export writes what it drew. A new tab (never the current one) so an
   // unsaved script is not overwritten.
   const openFigureFile = useCallback(async () => {
     try {
@@ -1763,7 +2051,8 @@ function App() {
       const content = loadFigureCall(picked) + '\n';
       const name = (picked.split(/[\\/]/).pop() ?? 'figure.qufig').replace(/\.qufig$/i, '') + '.qu';
       openOrFocusTab({ id: `figure:${picked}`, name, path: null, content });
-      await executeCode(content);
+      const tab = useIDEStore.getState().tabs.find((t) => t.id === `figure:${picked}`);
+      await executeCode(tab?.content ?? content, { tab });
     } catch (err) {
       addTerminalLine(`could not open the figure: ${err}`);
     }
@@ -1790,30 +2079,8 @@ function App() {
   // write, the rename, the terminal line, the disk re-baseline -- is
   // deliberately ONE path, so the two can never drift apart.
   const handleSave = useCallback(async (forceDialog = false) => {
-    if (!currentTab) return;
-    // Viewer tabs are read-only; saving one would write an empty buffer
-    // over the user's drawing/document.
-    if (currentTab.kind === 'svg' || currentTab.kind === 'pdf') return;
-    let path = forceDialog ? null : currentTab.path;
-    if (!path) {
-      try {
-        path = await saveFileDialog();
-      } catch (error: any) {
-        addTerminalLine(`❌ Save dialog failed: ${error.message ?? error}`, 'error');
-        return;
-      }
-      if (!path) return; // user cancelled
-    }
-
-    try {
-      await invoke<void>('save_file', { path, content: currentTab.content });
-      const name = path.split(/[\\/]/).pop() || currentTab.name;
-      markFileSaved(currentTab.id, { path, name });
-      addTerminalLine(`✓ Saved: ${path}`, 'success');
-    } catch (error: any) {
-      addTerminalLine(`❌ Save failed: ${error.message ?? error}`, 'error');
-    }
-  }, [currentTab, markFileSaved]);
+    if (activeFileId) await saveTab(activeFileId, forceDialog);
+  }, [activeFileId, saveTab]);
 
   // Ctrl+Shift+S. A thin wrapper rather than its own implementation, for
   // the reason above -- and it is a `useCallback` of its own so the
@@ -1966,6 +2233,24 @@ function App() {
     });
     return mathjaxReadyRef.current;
   }, []);
+
+  const openReport = useCallback(async (index: number) => {
+    const path = runReports[index]?.path;
+    try {
+      await invoke('repl_open_report', { path });
+    } catch (err) {
+      addTerminalLine(`could not open the report: ${err}`, 'error');
+    }
+  }, [runReports]);
+
+  const printReport = useCallback((index: number) => {
+    const report = runReports[index];
+    if (!report) return;
+    setReportHtml(report.html);
+    setPrintMode('report');
+    setPrintRequest((n) => n + 1);
+    addTerminalLine('printing the report');
+  }, [runReports]);
 
   const handlePrintReport = useCallback(async () => {
     if (!reportHtml) {
@@ -2154,22 +2439,52 @@ function App() {
     };
   }, [currentTab?.path, currentTab?.kind, checkDiskForPath]);
 
-  // Take the on-disk version, discarding whatever is in the buffer. The
-  // tab comes back clean because it now matches the file exactly.
+  // Take the on-disk version. Unsaved edits are only replaced after asking,
+  // and the new text is one editor edit, so Ctrl+Z brings the old back. The
+  // tab comes back clean because it then matches the file exactly.
   const reloadFromDisk = useCallback(async () => {
     const tab = currentTab;
-    if (!tab?.path) return;
-    const disk = await rebaselineFromDisk(tab.path);
-    if (disk === null) {
+    if (!tab?.path || tab.kind === 'pdf') return;
+    let disk: string;
+    try {
+      disk = await invoke<string>('open_file', { path: tab.path });
+    } catch {
       addTerminalLine(`❌ Could not re-read ${tab.path}`, 'error');
       return;
     }
-    updateFileContent(tab.id, disk);
+    const now = () => useIDEStore.getState().tabs.find((t) => t.id === tab.id);
+    const before = now();
+    if (!before) return;
+    const decision = decideReload(before.isDirty, disk, before.content);
+    if (decision === 'ask') {
+      const answer = await askChoice({
+        key: `reload:${tab.id}`,
+        message: `Reload "${tab.name}" and lose your changes?`,
+        choices: [{ value: 'cancel', label: 'Cancel' }, { value: 'reload', label: 'Reload', look: 'danger' }],
+        escape: 'cancel',
+        focus: 'cancel',
+      });
+      if (answer !== 'reload') return;
+    }
+    // Read again, together with the state the disk watch compares against: the
+    // file may have changed while the question was open. Only now, because
+    // after a Cancel the "changed on disk" banner has to stay.
+    const latest = await rebaselineFromDisk(tab.path);
+    if (latest === null) {
+      addTerminalLine(`❌ Could not re-read ${tab.path}`, 'error');
+      return;
+    }
+    const current = now();
+    if (!current) return;
+    if (latest !== current.content) updateFileContent(tab.id, latest);
     markFileSaved(tab.id);
     setDiskAlert(null);
     setDiskDiff(null);
-    addTerminalLine(`✓ Reloaded from disk: ${tab.path}`, 'success');
-  }, [currentTab, rebaselineFromDisk, updateFileContent, markFileSaved]);
+    addTerminalLine(
+      decision === 'nothing' ? `✓ Already the same as on disk: ${tab.path}` : `✓ Reloaded from disk: ${tab.path}`,
+      'success',
+    );
+  }, [currentTab, askChoice, rebaselineFromDisk, updateFileContent, markFileSaved]);
 
   // Keep the buffer. The file on disk is left exactly as it is -- this
   // does NOT write anything -- but we stop warning about this particular
@@ -2197,7 +2512,7 @@ function App() {
       if (!isSaveChord) return;
       event.preventDefault();
       event.stopPropagation();
-      handleSave();
+      if (openQuestions.current.size === 0) handleSave();
     };
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
@@ -2215,13 +2530,6 @@ function App() {
   // `classifyPath`); opening ALWAYS adds or focuses a tab, never replaces
   // one, so a dirty buffer can never be discarded by an open -- the only
   // unsaved-changes prompt is the existing one on tab close.
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const toastSeq = useRef(0);
-  const pushToast = useCallback((kind: ToastItem['kind'], text: string) => {
-    const id = ++toastSeq.current;
-    setToasts((prev) => [...prev.slice(-3), { id, kind, text }]);
-  }, []);
-  const dismissToast = useCallback((id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
   const [dropActive, setDropActive] = useState(false);
 
   /** Opens an in-memory file (an HTML5 `File`, no on-disk path). */
@@ -2497,6 +2805,7 @@ function App() {
     addTerminalLine(`> Opening folder: ${selected}`);
     try {
       const tree = await buildFileTree(selected);
+      workspaceRef.current = selected;
       setWorkspacePath(selected);
       setFileTree(tree);
       addTerminalLine(`✓ Workspace loaded: ${selected}`, 'success');
@@ -2505,6 +2814,54 @@ function App() {
     } finally {
       setIsLoadingWorkspace(false);
     }
+  };
+
+  // Lists the open folder again: when a save made a new file, and when the
+  // window gets the focus back (files made by a script or another program).
+  // Rows are keyed by path, so expanded folders stay expanded. No spinner:
+  // that would unmount the tree and collapse it.
+  const treeRefresh = useRef({ running: false, again: false, took: 0, ended: 0 });
+  const refreshTree = useCallback(async () => {
+    const state = treeRefresh.current;
+    // A listing under way may already be past the folder of a new file.
+    if (state.running) { state.again = true; return; }
+    state.running = true;
+    do {
+      state.again = false;
+      const folder = workspaceRef.current;
+      if (!folder) break;
+      const start = performance.now();
+      try {
+        const tree = await buildFileTree(folder);
+        if (workspaceRef.current === folder) setFileTree(tree);
+      } catch {
+        // The folder is gone or unreadable: keep what is shown.
+      }
+      state.ended = performance.now();
+      state.took = state.ended - start;
+    } while (state.again);
+    state.running = false;
+  }, []);
+  useEffect(() => {
+    // One call per folder: with thousands of them (or a slow network drive)
+    // switching between windows must not list without a pause.
+    const onFocus = () => {
+      const { ended, took } = treeRefresh.current;
+      if (performance.now() - ended > 10 * took) void refreshTree();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshTree]);
+
+  afterSaveRef.current = (path, content) => {
+    if (missingFromTree(fileTree, workspaceRef.current, path)) void refreshTree();
+    // The save moved the file's time and size. Without this the disk watch
+    // takes it for a change by another program as soon as typing goes on, and
+    // offers to reload over that typing.
+    setDiskAlert((current) => (current?.path === path ? null : current));
+    void invoke<DiskStat>('file_stat', { path })
+      .then((stat) => { diskBaselinesRef.current.set(path, { stat, content }); })
+      .catch(() => { /* the next poll compares the text itself */ });
   };
 
   // Clicking a file in the tree loads its contents into the editor via the
@@ -2547,15 +2904,21 @@ function App() {
   // `onRunCellRef` and `bufferForDiskCheckRef`.
   const keymapActionsRef = useRef({
     executeCode, handleNewFile, handleSaveAs, reloadFromDisk,
-    handleExportFigures, handlePrint, handlePrintReport,
+    handleExportFigures, handlePrint, handlePrintReport, toggleAiBar,
   });
   keymapActionsRef.current = {
     executeCode, handleNewFile, handleSaveAs, reloadFromDisk,
-    handleExportFigures, handlePrint, handlePrintReport,
+    handleExportFigures, handlePrint, handlePrintReport, toggleAiBar,
   };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // A question is open: no tab may change under it. The browser's own
+      // meaning of these keys (reload, print) stays off as well.
+      if (openQuestions.current.size > 0) {
+        if (event.key === 'F5' || ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() !== 'c')) event.preventDefault();
+        return;
+      }
       // ---- Function keys, handled BEFORE the Ctrl guard below ----
       // F5/F2/F1 carry no modifier, so the `ctrlKey` test would return
       // early on them.
@@ -2626,6 +2989,11 @@ function App() {
         event.preventDefault();
         event.stopPropagation();
         void keymapActionsRef.current.handleSaveAs();
+      } else if (key === 'i' && !event.shiftKey && aiOnRef.current) {
+        // While AI is off the key keeps the editor's own meaning.
+        event.preventDefault();
+        event.stopPropagation();
+        keymapActionsRef.current.toggleAiBar();
       } else if (key === 'o' && !event.shiftKey) {
         event.preventDefault();
         handleOpen();
@@ -2650,10 +3018,8 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [closeTabWithGuard, cycleActiveFile]);
 
-  // Best-effort unsaved-work guard on app/window close. A native browser API
-  // rather than Tauri's window-close event: it works identically during
-  // `npm run dev` in a plain browser tab and inside the packaged desktop
-  // WebView, with no extra allowlist permissions needed.
+  // Unsaved-work guard for a plain browser tab (`npm run dev`); the desktop
+  // window is guarded separately, below.
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (tabs.some((t) => t.isDirty)) {
@@ -2666,70 +3032,140 @@ function App() {
   }, [tabs]);
 
   // ---- Autosave + crash recovery (localStorage) ----
-  // Deliberately simple: one debounced snapshot of the ACTIVE tab only (not
-  // a full multi-tab history), and a one-time restore offer on startup.
-  // This is a safety net for an unclean exit (crash/force-quit), not a
-  // substitute for `handleSave` -- a clean save/close never leaves a
-  // snapshot behind to restore.
-  const AUTOSAVE_KEY = 'qu-studio.autosave.v1';
-  const restoreCheckedRef = useRef(false);
-  useEffect(() => {
-    if (restoreCheckedRef.current) return;
-    restoreCheckedRef.current = true;
+  // A debounced snapshot of every unsaved tab, and a one-time restore offer on
+  // startup. This is a safety net for an unclean exit (crash, force-quit,
+  // shutdown), not a substitute for `handleSave`.
+  const [windowId] = useState(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+  const uncoveredRef = useRef('');
+  // Set once the user chose Discard at close: a pending autosave must not
+  // write the discarded text back in the moment before the window goes.
+  const discardedRef = useRef(false);
+  const persistRecovery = useCallback(() => {
+    if (discardedRef.current) return;
     try {
-      const raw = localStorage.getItem(AUTOSAVE_KEY);
-      if (!raw) return;
-      const snapshot = JSON.parse(raw) as { name: string; path: string | null; content: string };
-      if (!snapshot?.content?.trim()) return;
-      askConfirm(
-        `Recover unsaved work from "${snapshot.name}" found from a previous session?`,
-        { confirmLabel: 'Restore', cancelLabel: 'Discard', danger: false }
-      ).then((restore) => {
-        localStorage.removeItem(AUTOSAVE_KEY);
-        if (!restore) return;
-        const restoredId = snapshot.path ?? `recovered:${Date.now()}`;
-        openOrFocusTab({ id: restoredId, name: snapshot.name, path: snapshot.path, content: snapshot.content });
-        // The recovered content is exactly what's already in the tab, but
-        // it hasn't been saved to disk (that's the whole point of a crash
-        // snapshot) -- flip `isDirty` on so the tab/close guard treat it as
-        // unsaved work rather than a clean, already-saved file.
-        updateFileContent(restoredId, snapshot.content);
-        addTerminalLine('✓ Restored unsaved work from a previous session', 'success');
-      });
-    } catch {
-      // Corrupt/foreign snapshot -- ignore rather than block startup on it.
-      localStorage.removeItem(AUTOSAVE_KEY);
+      const skipped = writeRecovery(localStorage, windowId, useIDEStore.getState().tabs).join(', ');
+      if (skipped && skipped !== uncoveredRef.current) {
+        pushToast('warning', `No recovery copy for ${skipped}: too large. Save to keep your work.`);
+      }
+      uncoveredRef.current = skipped;
+    } catch { /* storage unavailable: autosave is best-effort, never fatal */ }
+  }, [windowId, pushToast]);
+
+  useEffect(() => {
+    // Removing is immediate (a save must not leave a stale copy behind);
+    // writing waits for a pause in the typing.
+    if (!tabs.some((t) => t.isDirty)) { persistRecovery(); return; }
+    const timer = setTimeout(persistRecovery, 1500);
+    return () => clearTimeout(timer);
+  }, [tabs, persistRecovery]);
+
+  const offerRecovery = async () => {
+    const drop = (records: RecoveryRecord[]) => records.forEach((r) => localStorage.removeItem(r.key));
+    await claimWindow(windowId, navigator.locks);
+    let found: RecoveryRecord[] = [];
+    // After a crash the old page can count as running for a moment longer than
+    // its window did, so a record of a running window is looked at again.
+    for (let attempt = 0; ; attempt++) {
+      found = readRecovery(localStorage, await liveWindows(windowId, navigator.locks));
+      const all = readRecovery(localStorage, new Set([windowId]));
+      if (found.length === all.length || attempt === 3) break;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
+    drop(found.filter((r) => r.tabs.length === 0));
+    found = found.filter((r) => r.tabs.length > 0);
+    if (found.length === 0) return;
+    const answer = await askChoice({
+      key: 'recovery',
+      message: `Restore unsaved work from last time? (${found.flatMap((r) => r.tabs).map((t) => t.name).join(', ')})`,
+      choices: [{ value: 'discard', label: 'Discard', look: 'danger' }, { value: 'restore', label: 'Restore', look: 'primary' }],
+      focus: 'restore',
+    });
+    // Another window started since may have asked, and been answered, too.
+    found = found.filter((r) => localStorage.getItem(r.key) !== null);
+    if (answer !== 'restore') { drop(found); return; }
+    if (found.length === 0) {
+      addTerminalLine('Already restored or discarded in another Qu Studio window.');
+      return;
+    }
+    found.flatMap((r) => r.tabs).forEach((snapshot, index) => {
+      const place = placeRecovered(useIDEStore.getState().tabs, snapshot, `recovered:${Date.now()}-${index}`);
+      if ('into' in place) {
+        updateFileContent(place.into, snapshot.content);
+        setActiveFileId(place.into);
+      } else {
+        storeOpenFile({ ...place, name: snapshot.name, content: snapshot.content, isDirty: true, language: 'qu' });
+      }
+    });
+    // Its own copy first: the old records are the only one until then. What
+    // does not fit beside them is written once they are gone.
+    writeRecovery(localStorage, windowId, useIDEStore.getState().tabs);
+    drop(found);
+    persistRecovery();
+    addTerminalLine('✓ Restored unsaved work from a previous session', 'success');
+  };
+  const recoveryOffered = useRef(false);
+  useEffect(() => {
+    if (recoveryOffered.current) return;
+    recoveryOffered.current = true;
+    offerRecovery().catch((error) => console.error('recovery check failed:', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced snapshot of the active tab, only while it actually has
-  // unsaved changes -- a clean tab needs no crash-recovery copy since the
-  // file on disk already has its content.
-  useEffect(() => {
-    if (!currentTab || !currentTab.isDirty) return;
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
-          name: currentTab.name,
-          path: currentTab.path,
-          content: currentTab.content,
-        }));
-      } catch {
-        // Storage full/unavailable -- autosave is best-effort, never fatal.
-      }
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [currentTab]);
-
-  // Clears the crash-recovery snapshot once there is nothing dirty left to
-  // protect (e.g. right after a save) -- otherwise a stale snapshot from an
-  // already-saved tab would trigger a pointless restore prompt next launch.
-  useEffect(() => {
-    if (!tabs.some((t) => t.isDirty)) {
-      try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* best-effort */ }
+  // ---- Closing the window ----
+  // Tauri does not wait for 'beforeunload', so the Rust side holds the window
+  // open while there is unsaved work and asks here (see close_guard.rs).
+  const closingRef = useRef(false);
+  const onCloseRequested = async () => {
+    void invoke('close_guard_ack').catch(() => {});
+    if (closingRef.current) return;
+    closingRef.current = true;
+    try {
+      persistRecovery();
+      const dirty = useIDEStore.getState().tabs.filter((t) => t.isDirty);
+      const names = dirty.map((t) => t.name).join(', ');
+      const outcome = await resolveWindowClose(unsavedHost(() => askUnsaved(
+        'window-close',
+        dirty.length === 1 ? `"${names}" has unsaved changes.` : `${dirty.length} files have unsaved changes: ${names}`,
+        dirty.length === 1 ? 'Save' : 'Save all',
+        true,
+      )));
+      if (outcome === 'keep') return;
+      // Only this window's record: one still waiting for its answer is not
+      // what was discarded.
+      discardedRef.current = true;
+      localStorage.removeItem(recoveryKey(windowId));
+      await invoke('close_guard_confirm');
+    } catch (error: any) {
+      discardedRef.current = false;
+      persistRecovery();
+      addTerminalLine(`❌ Could not close: ${error?.message ?? error}`, 'error');
+    } finally {
+      closingRef.current = false;
     }
-  }, [tabs]);
+  };
+  const onCloseRequestedRef = useRef(onCloseRequested);
+  onCloseRequestedRef.current = onCloseRequested;
+
+  const [closeListening, setCloseListening] = useState(false);
+  useEffect(() => {
+    if (typeof (window as any).__TAURI_IPC__ === 'undefined') return;
+    let dead = false;
+    let unlisten: (() => void) | null = null;
+    void (async () => {
+      try {
+        const { listen } = await import('@tauri-apps/api/event');
+        const u = await listen('qu-close-requested', () => { void onCloseRequestedRef.current(); });
+        if (dead) u();
+        else { unlisten = u; setCloseListening(true); }
+      } catch { /* no window to guard */ }
+    })();
+    return () => { dead = true; unlisten?.(); };
+  }, []);
+  const anyDirty = tabs.some((t) => t.isDirty);
+  useEffect(() => {
+    // Only once the listener is in place: from here on the window asks.
+    if (closeListening) void invoke('close_guard_report', { dirty: anyDirty }).catch(() => {});
+  }, [closeListening, anyDirty]);
 
   // ---- Command Palette (Ctrl+Shift+P) ----
   // Adapts real, already-wired app actions into `CommandPalette`'s
@@ -2758,30 +3194,32 @@ function App() {
     { id: 'toggle-theme', label: 'Toggle Theme', description: `Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'}`, icon: <Sparkles size={16} />, category: 'View', action: toggleTheme },
     ...(aiOn
       ? [
-          { id: 'open-mascot', label: 'Open Mascot', description: 'Ask the Qu assistant about your code', icon: <Sparkles size={16} />, category: 'AI', action: () => setMascotOpenToken(Date.now()) },
+          { id: 'open-mascot', label: 'Open Qu-bot', description: 'Ask about Qu and your code', icon: <Sparkles size={16} />, category: 'AI', action: () => setMascotOpenToken(Date.now()) },
           {
-            id: 'ai-assist', label: selection ? 'Transform Selection with AI' : 'Generate Code with AI',
-            icon: <Wand2 size={16} />, category: 'AI', action: () => setAiPromptOpen(true),
+            id: 'ai-assist', label: selection ? 'AI: Change the selection' : 'AI: Write code', shortcut: ['Ctrl', 'I'],
+            icon: <Wand2 size={16} />, category: 'AI', action: () => { if (toEditor()) setAiPromptOpen(true); },
           },
+          { id: 'ai-review', label: 'AI: Review this file', description: 'A list of possible mistakes, each with its line', icon: <Sparkles size={16} />, category: 'AI', action: reviewFile },
+          { id: 'ai-faster', label: 'AI: Make this file faster', description: 'The same results in less time, measured by Qu', icon: <Sparkles size={16} />, category: 'AI', action: makeFaster },
           {
-            id: 'ai-provider-settings', label: 'AI Provider Settings',
-            description: 'Pick Local/OpenAI/Anthropic for AI Assist and save an API key',
-            icon: <Settings size={16} />, category: 'AI', action: () => setLlmSettingsOpen(true),
+            id: 'ai-settings', label: 'AI: Settings',
+            description: 'Services, models, keys, the daily limit, and what was sent',
+            icon: <Settings size={16} />, category: 'AI', action: () => setAiSettingsOpen(true),
           },
           {
             id: 'ai-turn-off', label: 'AI: Turn off',
             description: 'Stop all AI features now; nothing more is sent anywhere',
-            icon: <Settings size={16} />, category: 'AI', action: () => { void ai.setEnabled(false); },
+            icon: <Settings size={16} />, category: 'AI', action: turnAiOff,
           },
         ]
       : [
           {
             id: 'ai-turn-on', label: 'AI: Turn on',
             description: 'Opens settings, where the AI assistant can be switched on (it is off by default)',
-            icon: <Settings size={16} />, category: 'AI', action: () => setLlmSettingsOpen(true),
+            icon: <Settings size={16} />, category: 'AI', action: () => setAiSettingsOpen(true),
           },
         ]),
-  ], [handleSave, activeFileId, closeTabWithGuard, cycleActiveFile, code, resolvedTheme, toggleTheme, selection, aiOn, ai]);
+  ], [handleSave, activeFileId, closeTabWithGuard, cycleActiveFile, code, resolvedTheme, toggleTheme, selection, aiOn, ai, toEditor, turnAiOff, reviewFile, makeFaster]);
 
   return (
     <div
@@ -2858,7 +3296,7 @@ function App() {
               instruction bar below the top bar rather than a full modal --
               the actual review happens in AiDiffModal once a suggestion
               comes back. */}
-          <AiAssistButton enabled={aiOn} hasSelection={!!selection} pressed={aiPromptOpen} onClick={() => setAiPromptOpen((o) => !o)} />
+          <AiAssistButton enabled={aiOn} hasSelection={!!selection} pressed={aiPromptOpen} onClick={toggleAiBar} />
 
           {/* Run Button — hidden for the Designer tab, which owns its own
               Design/Code/Run workflow (`GuiDesignerPanel`'s own Run
@@ -2964,15 +3402,16 @@ function App() {
         instruction={aiInstruction}
         onInstruction={setAiInstruction}
         onSubmit={submitAiInstruction}
+        onQuick={quickAiTask}
         onClose={() => setAiPromptOpen(false)}
       />
 
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {activeTab === 'interactive' ? (
-          <InteractiveModePanel theme={resolvedTheme as 'light' | 'dark'} invoke={invoke} />
+          <InteractiveModePanel theme={resolvedTheme as 'light' | 'dark'} invoke={invoke} onOpenInEditor={openCodeInEditor} />
         ) : activeTab === 'seriplot' ? (
-          <LiveSerialPlotPanel theme={resolvedTheme as 'light' | 'dark'} invoke={invoke} />
+          <LiveSerialPlotPanel theme={resolvedTheme as 'light' | 'dark'} invoke={invoke} onOpenInEditor={openCodeInEditor} />
         ) : activeTab === 'designer' ? (
           <GuiDesignerPanel theme={resolvedTheme as 'light' | 'dark'} invoke={invoke} />
         ) : activeTab === 'fit' ? (
@@ -3251,7 +3690,8 @@ function App() {
           ) : (
           <CodeEditor
             value={code}
-            onChange={(val) => activeFileId && updateFileContent(activeFileId, val)}
+            modelKey={editorModel}
+            onChange={onEditorChange}
             language="qu"
             onRun={() => executeCode()}
             onRunCell={handleRunCell}
@@ -3262,21 +3702,15 @@ function App() {
             replaceRangeRequest={replaceRangeRequest}
             revealLineRequest={revealLineRequest}
             onCheckSyntax={isQuSource ? checkSyntax : undefined}
+            onEditorHelp={isQuSource ? editorHelp : undefined}
             runtimeMarkers={runtimeMarkers}
             onSelectionChange={setSelection}
             onCursorPositionChange={(line, column) =>
               setCursorPosition((p) => (p.line === line && p.column === column ? p : { line, column }))
             }
             theme={resolvedTheme as any}
-            onInlineComplete={aiOn ? llmComplete : undefined}
-            // Automatic (type-and-wait) triggering is OFF: measured
-            // latency for even a short completion on this CPU-only 1.1B
-            // model is multiple seconds (see IMPL.md's dated entry for the
-            // actual number), and ghost text arriving that long after the
-            // user stopped typing pops in somewhere they've already moved
-            // on from -- worse than no suggestion. Explicit trigger only,
-            // via Ctrl+Alt+Space (see CodeEditor's own command binding).
-            autoTriggerInlineComplete={false}
+            onInlineComplete={aiOn ? suggest : undefined}
+            autoTriggerInlineComplete={aiOn && !!ai.service?.suggests}
           />
           )}
 
@@ -3349,6 +3783,18 @@ function App() {
             </div>
           )}
 
+          {aiOn && scriptReview && scriptReview.file === editorModel && (
+            <ScriptReview
+              review={scriptReview}
+              code={code}
+              onJump={(line) => { if (toEditor()) setRevealLineRequest({ line, token: Date.now() }); }}
+              onShow={showFinding}
+              onDismiss={(index) => closeFinding(index, 'dismissed')}
+              onAgain={reviewFile}
+              onClose={() => { scriptReviewRun.current?.stop(); setScriptReview(null); }}
+            />
+          )}
+
           {/* Error banner + "Fix with AI" -- Task 2. Only rendered while
               `executionState.error` is set (the CURRENT run's error; it's
               cleared to `null` the instant a new run starts, and replaced
@@ -3362,7 +3808,7 @@ function App() {
               <span className="text-xs truncate flex-1 font-mono" title={executionState.error}>
                 {executionState.error}
               </span>
-              <FixWithAiButton enabled={aiOn} onClick={handleFixError} />
+              <FixWithAiButton enabled={aiOn && canFixError} onClick={handleFixError} />
             </div>
           )}
 
@@ -3409,10 +3855,20 @@ function App() {
               className="flex-1 overflow-y-auto px-3 py-2 font-mono text-[12.5px] leading-relaxed"
               style={{ color: 'var(--qu-text)' }}
             >
-              {terminalLines.map((line, i) => (
-                <div key={i} className="py-0.5 whitespace-pre-wrap break-words">{line}</div>
+              {(terminal.dropped > 0 || linesMissing) && (
+                <div className="py-0.5" style={{ color: 'var(--qu-muted)' }}>
+                  {terminal.dropped > 0 && `${droppedNotice(terminal.dropped)} `}
+                  <button className="underline" onClick={() => void saveFullOutput()} title="Write everything the last script printed to a file, with the cells and prompt lines after it">
+                    Save full output of the last run
+                  </button>
+                </div>
+              )}
+              {terminal.lines.map((line, i) => (
+                // Keyed by the line's number since the start, so dropping old
+                // lines does not redraw the 5000 that stay.
+                <div key={terminal.dropped + i} className="py-0.5 whitespace-pre-wrap break-words min-h-[1.5em]">{line}</div>
               ))}
-              {terminalLines.length === 0 && (
+              {terminal.lines.length === 0 && (
                 <div style={{ color: 'var(--qu-muted)' }}>
                   Ready &mdash; press Run, or Ctrl+Enter, or type Qu at the prompt below.
                 </div>
@@ -3441,6 +3897,17 @@ function App() {
                 onKeyDown={onPromptKey}
                 style={{ color: 'var(--qu-text)' }}
               />
+              {promptAnswer && (
+                <button
+                  className="max-w-[60%] truncate text-left hover:underline"
+                  style={{ color: 'var(--qu-accent, #4a8cff)', paddingTop: 1 }}
+                  aria-live="polite"
+                  title={`Click copies ${promptAnswer.copy}`}
+                  onClick={() => copyAnswer(promptAnswer)}
+                >
+                  = {promptAnswer.text}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -3458,6 +3925,10 @@ function App() {
               onKeepFiguresChange={setKeepFigures}
               onExport={exportFigures}
               onOpenFigure={openFigureFile}
+              lookHint={lookChangedIn !== null && lookChangedIn === activeFileId}
+              reports={runReports.map((r) => r.path)}
+              onOpenReport={openReport}
+              onPrintReport={printReport}
             />
             <VariableExplorer onLoadFull={loadFullVariable} variables={variables} numericData={numericVariables} theme={resolvedTheme as 'light' | 'dark'} isRunning={executionState.isRunning} />
           </aside>
@@ -3499,72 +3970,45 @@ function App() {
           {executionState.elapsed_ms != null && !executionState.isRunning && (
             <span>{executionState.elapsed_ms.toFixed(2)} ms</span>
           )}
-          <AiStatusChip status={aiStatus} onTurnOff={() => { void ai.setEnabled(false); }} />
+          <AiStatusChip enabled={aiOn} service={aiService} onTurnOff={turnAiOff} />
           <span>Qu Studio v{__APP_VERSION__}</span>
         </div>
       </div>
 
-      <AiMascot enabled={aiOn} onAsk={llmChat} theme={resolvedTheme as 'light' | 'dark'} openRequest={mascotOpenToken} />
-
-      <LlmProviderSettings
-        open={llmSettingsOpen}
-        onClose={() => setLlmSettingsOpen(false)}
-        theme={resolvedTheme as 'light' | 'dark'}
-        invoke={invoke}
-        ai={ai}
+      <AiMascot
+        enabled={aiOn}
+        onAsk={askQuBot}
+        who={aiService ? `${aiService.chatModel || aiService.name} ${place(aiService)}` : 'No service is chosen yet'}
+        waiting={(seconds, thinking) => waitingText({ model: aiService?.chatModel ?? 'the model', local: !!aiService?.local }, seconds, thinking)}
+        wasStopped={(e) => e instanceof Stopped}
+        onInsert={insertAtCursor}
+        onSettings={() => setAiSettingsOpen(true)}
+        openRequest={mascotOpenToken}
+        question={botQuestion}
       />
-
-      {/* Visible fallback indicator (brief: "make the fallback visible to
-          the user, not silent") -- a small dismissible toast-like banner
-          naming whichever backend actually answered the last AI Assist
-          request, shown a beat longer when it was a fallback (the user
-          needs time to notice "OpenAI failed" is actionable, not just
-          "answered by Local"). Auto-clears itself so it never becomes a
-          permanent fixture the user has to consciously dismiss. */}
-      {lastLlmBackendNote && (
-        <LlmBackendToast note={lastLlmBackendNote} onDone={() => setLastLlmBackendNote(null)} theme={resolvedTheme as 'light' | 'dark'} />
-      )}
+      {aiSettingsOpen && <AiSettings ai={ai} invoke={invoke} onClose={() => setAiSettingsOpen(false)} />}
+      {aiState.question && <AiQuestion {...aiState.question} />}
 
       <DropOverlay visible={dropActive} onDismiss={dismissDrop} />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       <CommandPalette
         commands={paletteCommands}
+        answers={paletteAnswers}
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         theme={resolvedTheme as 'light' | 'dark'}
       />
 
-      {/* Unsaved-changes guard -- shared by tab-close and the startup
-          crash-recovery prompt (see `askConfirm`). */}
-      {confirmRequest && (
-        <div className="qu-scrim fixed inset-0 z-[60] flex items-center justify-center">
-          <div
-            className="w-[420px] rounded-xl border p-5"
-            style={{
-              background: 'var(--qu-shell-panel)',
-              borderColor: 'var(--qu-border)',
-              color: 'var(--qu-text)',
-              boxShadow: '0 24px 64px rgb(0 0 0 / 35%)',
-            }}
-          >
-            <div className="flex items-start gap-3 mb-4">
-              <AlertCircle size={20} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--qu-warning)' }} />
-              <p className="text-sm leading-relaxed">{confirmRequest.message}</p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => resolveConfirm(false)} className="qu-bar-button">
-                {confirmRequest.cancelLabel}
-              </button>
-              <button
-                onClick={() => resolveConfirm(true)}
-                className={cn('qu-bar-button', confirmRequest.danger ? 'is-danger' : 'is-primary')}
-              >
-                {confirmRequest.confirmLabel}
-              </button>
-            </div>
-          </div>
-        </div>
+      {question && (
+        <ChoiceDialog
+          key={question.key}
+          message={question.message}
+          choices={question.choices}
+          escape={question.escape}
+          focus={question.focus}
+          onChoose={answerQuestion}
+        />
       )}
 
       {/* Shared review-before-apply panel for both the "Fix with AI" (Task 2)
@@ -3593,11 +4037,15 @@ function App() {
       )}
       {aiReview && (
         <AiDiffModal
-          title={aiReview.title}
+          title={{ fix: 'Fix the error', change: 'Change the selection', write: 'New code', review: 'Change from the review', faster: 'Make faster' }[aiReview.kind]}
           subtitle={aiReview.subtitle}
           original={aiReview.original}
           suggested={aiReview.suggested}
-          loading={aiReview.loading}
+          loading={aiReview.suggested === null && !aiReview.error}
+          waiting={() => waitingFor(aiReview, { model: aiService?.chatModel ?? 'The model', local: !!aiService?.local })}
+          soFar={aiReview.soFar}
+          result={aiReview.result}
+          note={aiReview.note}
           error={aiReview.error}
           onApply={applyAiReview}
           onDiscard={discardAiReview}
@@ -3634,6 +4082,10 @@ function App() {
         @media screen { #qu-print-area { display: none; } }
         @media print {
           body * { visibility: hidden !important; }
+          /* Hidden, the window still takes the height of a page, and the
+             margins a report sets for its body come on top: without this a
+             short report ends with an empty sheet. */
+          .qu-shell { height: 1px !important; }
           #qu-print-area, #qu-print-area * { visibility: visible !important; }
           #qu-print-area {
             position: absolute; left: 0; top: 0; width: 100%;

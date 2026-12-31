@@ -1,0 +1,28 @@
+# QuFast: a small calculator that stays open beside your work.
+#   qu qufast.qu            or as a program:  qu build qufast.qu
+# A second start brings the open window to the front. The answer appears while you type. `ans` is the last one.
+m means meter       # `5 m` is a length here, not 0.005
+ans = 0
+
+function handler(req)
+    global ans
+    if req.name != "sum"
+        return http_reply("no function {req.name}", status=404)
+    end if
+    try
+        value = calculate(req.body.sum)
+    catch problem
+        return {error = replace(problem.message, "calculate: ", "")}
+    end try
+    if req.body.keep
+        ans = value
+    end if
+    copy = "{value}"
+    # A whole number up to 2^53 is exact: all its digits are copied.
+    if type(value) == "number" and not (value == round(value) and abs(value) <= 2^53)
+        copy = "{value:.15g}"
+    end if
+    return {text = "{value}", copy = copy}
+end function
+
+open_app("qufast", api=handler, width=380, height=460, single=true)

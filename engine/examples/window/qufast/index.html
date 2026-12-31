@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>QuFast</title>
+<link rel="icon" href="icon.svg">
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: light-dark(#f4f7f6, #14201d); --field: light-dark(#fff, #1c2b27); --line: light-dark(#cbd8d4, #33473f);
+    --text: light-dark(#13211d, #e4eeea); --quiet: light-dark(#5a6d67, #93a8a1); --answer: light-dark(#0f6e5c, #5fd0b4);
+    font: 15px/1.45 system-ui, sans-serif;
+  }
+  body { margin: 0; height: 100vh; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text); }
+  input, button { font: inherit; color: inherit; }
+  #sum { font: 20px/1.4 Consolas, ui-monospace, monospace; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); outline-color: var(--answer); }
+  #now { min-height: 44px; padding: 0 12px; border: 0; background: none; text-align: right; font: 30px/44px Consolas, ui-monospace, monospace; color: var(--answer); overflow-wrap: anywhere; }
+  #now.note { font: 14px/1.4 system-ui, sans-serif; color: var(--quiet); }
+  #now:not(.note) { cursor: copy; }
+  ol { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; border-top: 1px solid var(--line); }
+  li { border-bottom: 1px solid var(--line); display: flex; font: 14px/1.4 Consolas, ui-monospace, monospace; }
+  li button { background: none; border: 0; padding: 7px 12px; cursor: pointer; overflow-wrap: anywhere; }
+  li .asked { flex: 1; text-align: left; color: var(--quiet); }
+  li .got { text-align: right; font-weight: 600; }
+  li button:hover, li button:focus-visible { background: var(--field); }
+  p { margin: 0; font-size: 12.5px; color: var(--quiet); }
+</style>
+<input id="sum" aria-label="Sum" placeholder="0.93*43" autofocus autocomplete="off" spellcheck="false">
+<button id="now" class="note" aria-live="polite">Type a sum. Units work, too: 4.7 kohm * 2 mA</button>
+<ol id="earlier"></ol>
+<p id="hint">Enter copies the answer and keeps it as <b>ans</b>.</p>
+<script>
+  let answer = null, asked = 0;
+  const show = (text, note) => { now.textContent = text; now.classList.toggle("note", note); };
+  const usual = hint.innerHTML;
+  const say = text => { hint.textContent = text; clearTimeout(say.timer); say.timer = setTimeout(() => { hint.innerHTML = usual; }, 2500); };
+  const copy = async text => {
+    try { await navigator.clipboard.writeText(text); say(`Copied ${text}`); } catch { say("The answer could not be copied."); }
+  };
+  // Whatever goes wrong, the answer of an earlier sum must not stay beside this one.
+  const ask = keep => qu.call("sum", { sum: sum.value, keep }).catch(e => ({ error: e.message }));
+
+  sum.oninput = async () => {
+    const mine = ++asked;
+    answer = null;
+    if (!sum.value.trim()) return show("", true);
+    const got = await ask(false);
+    if (mine !== asked) return; // typed on meanwhile
+    answer = got.error ? null : got;
+    // An unfinished sum is no mistake: say nothing until Enter.
+    show(answer ? answer.text : "", !answer);
+  };
+
+  sum.onkeydown = async e => {
+    // After an answer, an operator goes on with it, as on any calculator.
+    if (answer && earlier.firstChild && /^[-+*/^]$/.test(e.key) && sum.selectionStart === 0 && sum.selectionEnd === sum.value.length && sum.value) {
+      e.preventDefault();
+      sum.value = "ans" + e.key; sum.oninput();
+    } else if (e.code === "NumpadDecimal") { // a comma on many keyboards; Qu wants a point
+      e.preventDefault();
+      sum.setRangeText(".", sum.selectionStart, sum.selectionEnd, "end");
+      sum.oninput();
+    } else if (e.key === "Escape") {
+      sum.value = ""; sum.oninput();
+    } else if (e.key === "ArrowUp" && earlier.firstChild) {
+      e.preventDefault();
+      sum.value = earlier.firstChild.firstChild.textContent; sum.oninput();
+    } else if (e.key === "Enter" && sum.value.trim()) {
+      ++asked;
+      const text = sum.value, got = await ask(true);
+      if (got.error) return show(/\d,\d/.test(text) ? "Write a point for the decimals: 0.93" : got.error, true);
+      answer = got;
+      show(got.text, false);
+      keep(text, got);
+      copy(got.copy);
+      sum.select();
+    }
+  };
+
+  function keep(text, got) {
+    const row = document.createElement("li");
+    const part = (name, words, title, act) => {
+      const b = document.createElement("button");
+      b.className = name; b.textContent = words; b.title = title; b.onclick = act;
+      row.append(b);
+    };
+    part("asked", text, "Change this sum", () => { sum.value = text; sum.focus(); sum.oninput(); });
+    part("got", got.text, `Copy ${got.copy}`, () => copy(got.copy));
+    earlier.prepend(row);
+    if (earlier.childElementCount > 200) earlier.lastChild.remove();
+  }
+
+  now.onclick = () => { if (answer) copy(answer.copy); };
+  window.onfocus = () => { sum.focus(); sum.select(); };
+</script>
+</html>

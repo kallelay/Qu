@@ -107,6 +107,7 @@ const IO_TIMEOUT: Duration = Duration::from_secs(30);
 /// a plain `EvalError` naming `addr`, never a panic and never a partial/
 /// guessed result.
 pub fn send_job_remote(addr: &str, job: &Job) -> R<Value> {
+    crate::qfs::may_connect("run")?;
     let socket_addr = addr
         .to_socket_addrs()
         .map_err(|err| EvalError {
@@ -204,7 +205,8 @@ pub fn serve(interp: &mut Interp, port: i64, allow: Vec<String>) -> R<Value> {
                 .into(),
         });
     }
-    let listener = TcpListener::bind(("0.0.0.0", port as u16)).map_err(|err| EvalError {
+    let host = crate::qfs::every_address();
+    let listener = TcpListener::bind((host, port as u16)).map_err(|err| EvalError {
         msg: format!("listen_pool: could not bind port {port}: {err}"),
     })?;
     let bound_port = listener
@@ -212,7 +214,7 @@ pub fn serve(interp: &mut Interp, port: i64, allow: Vec<String>) -> R<Value> {
         .map(|a| a.port())
         .unwrap_or(port as u16);
     println!(
-        "listen_pool: listening on 0.0.0.0:{bound_port} (allow: [{}])",
+        "listen_pool: listening on {host}:{bound_port} (allow: [{}])",
         allow.join(", ")
     );
     let _ = std::io::stdout().flush();
@@ -233,11 +235,12 @@ pub fn serve_on_listener(interp: &mut Interp, listener: TcpListener, allow: Vec<
     // taken once per `run` call, not re-read per job.
     let env = interp.visible_env_snapshot();
     let methods = interp.methods.clone();
+    let limits = interp.limits();
 
     loop {
         match listener.accept() {
             Ok((stream, peer)) => {
-                if let Err(err) = handle_connection(stream, &allow, &env, &methods) {
+                if let Err(err) = handle_connection(stream, &allow, &env, &methods, &limits) {
                     eprintln!("listen_pool: connection from {peer} failed: {}", err.msg);
                 }
             }
@@ -260,6 +263,7 @@ fn handle_connection(
     allow: &[String],
     env: &crate::VarMap,
     methods: &crate::MethodMap,
+    limits: &crate::Limits,
 ) -> R<()> {
     stream.set_read_timeout(Some(IO_TIMEOUT)).ok();
     stream.set_write_timeout(Some(IO_TIMEOUT)).ok();
@@ -278,7 +282,7 @@ fn handle_connection(
         return Ok(());
     }
 
-    let response = match handle_request(&line, allow, env, methods) {
+    let response = match handle_request(&line, allow, env, methods, limits) {
         Ok(value) => match value_to_json(&value) {
             Ok(j) => json!({"ok": true, "result": j}),
             Err(err) => json!({
@@ -306,6 +310,7 @@ fn handle_request(
     allow: &[String],
     env: &crate::VarMap,
     methods: &crate::MethodMap,
+    limits: &crate::Limits,
 ) -> R<Value> {
     let parsed: serde_json::Value = serde_json::from_str(line.trim()).map_err(|err| EvalError {
         msg: format!("listen_pool: malformed request (not valid JSON): {err}"),
@@ -340,7 +345,7 @@ fn handle_request(
         args.push(json_to_value(a)?);
     }
 
-    let mut worker = Interp::new();
+    let mut worker = limits.worker();
     worker.env = env.clone();
     worker.methods = methods.clone();
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

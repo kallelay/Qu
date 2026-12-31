@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>mirror — Qu function reference</title>
-<meta name="description" content="flip(A, dim=1) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror, dim=2) of A, a Str, Vec, Mat, or Image.…">
+<meta name="description" content="flipud(A), fliplr(A), mirror(A), flip(A, [dim=1]) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/mirror.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="mirror — Qu function reference">
-<meta property="og:description" content="flip(A, dim=1) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror, dim=2) of A, a Str, Vec, Mat, or Image.…">
+<meta property="og:description" content="flipud(A), fliplr(A), mirror(A), flip(A, [dim=1]) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/mirror.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="mirror — Qu function reference">
-<meta name="twitter:description" content="flip(A, dim=1) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror, dim=2) of A, a Str, Vec, Mat, or Image.…">
+<meta name="twitter:description" content="flipud(A), fliplr(A), mirror(A), flip(A, [dim=1]) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"mirror","item":"https://qu.kallelay.com/fn/mirror.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"mirror","description":"flip(A, dim=1) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror, dim=2) of A, a Str, Vec, Mat, or Image.…","url":"https://qu.kallelay.com/fn/mirror.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"mirror","description":"flipud(A), fliplr(A), mirror(A), flip(A, [dim=1]) in the Qu programming language. Reverses row order ( flipud, dim=1) or column order ( fliplr / mirror…","url":"https://qu.kallelay.com/fn/mirror.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,15 @@
 <h1>mirror</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/core-math.html">Core maths</a></p>
-<pre class="fnsig">result = <code>flip(A, dim=1)</code></pre>
-<p class="fnnote">Input: A, dim &middot; Output: result</p>
+<pre class="fnsig">result = <code>flipud(A)</code>, <code>fliplr(A)</code>, <code>mirror(A)</code>, <code>flip(A, [dim=1])</code></pre>
+<p class="fnnote">Input: A &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Reverses row order (<code>flipud</code>, <code>dim=1</code>) or column order (<code>fliplr</code>/<code>mirror</code>, <code>dim=2</code>) of <code>A</code>, a <code>Str</code>, <code>Vec</code>, <code>Mat</code>, or <code>Image</code>. On a <code>Str</code> every spelling reverses the character order; on a plain <code>Vec</code> (which has no row/column orientation) both directions just reverse element order. <code>dim</code> (only meaningful for <code>flip</code>) is an optional keyword-or-positional scalar, <code>1</code> or <code>2</code>, defaulting to <code>1</code>.</p>
+<p>Reverses row order (<code>flipud</code>, <code>dim=1</code>) or column order (<code>fliplr</code>/<code>mirror</code>, <code>dim=2</code>) of <code>A</code>, a <code>Str</code>, <code>Vec</code>, <code>Mat</code>, or <code>Image</code>. On a <code>Str</code> every spelling reverses the character order; on a plain <code>Vec</code> (which has no row/column orientation) both directions just reverse element order. <code>dim</code> (only meaningful for <code>flip</code>) is an optional keyword-or-positional scalar, <code>1</code> or <code>2</code>, defaulting to <code>1</code>; <code>axis=0</code> and <code>axis=1</code> say the same counted from 0, as in <code>sum(A, axis=1)</code> (up to v0.4.51 <code>axis=1</code> meant the rows).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = flip(A, dim=1)</code></td><td><div class="ioitem"><code>A</code> <span class="iotype">Str, Vec, Mat, or Image</span><span class="iodesc">Reverses row order (<code>flipud</code>, <code>dim=1</code>) or column order (<code>fliplr</code>/<code>mirror</code>, <code>dim=2</code>) of <code>A</code>, a <code>Str</code>, <code>Vec</code>, <code>Mat</code>, or <code>Image</code>.</span></div>
-<div class="ioitem"><code>dim</code> <span class="iotype">scalar (default <code>1</code>)</span><span class="iodesc"><code>dim</code> (only meaningful for <code>flip</code>) is an optional keyword-or-positional scalar, <code>1</code> or <code>2</code>, defaulting to <code>1</code>.</span></div>
+<tr><td class="iocode"><code>result = flipud(A), fliplr(A), mirror(A), flip(A, [dim=1])</code></td><td><div class="ioitem"><code>A</code> <span class="iotype">Str, Vec, Mat, Image, or scalar</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">&mdash;</span></div>
 </td><td>Returns the same type and shape as <code>A</code>.</td></tr>
 </table></div>
@@ -108,7 +107,7 @@ mirror=[3, 2, 1]</pre></div></div><p class="fnfrom">from <a href="../docs/core-m
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -154,15 +154,8 @@ pub struct LmResult {
     pub converged: bool,
 }
 
-/// Levenberg-Marquardt: nonlinear least squares, minimizing
-/// `sum(residuals(params)^2)`. Damped Gauss-Newton — at each step, solves
-/// `(J^T J + lambda*diag(J^T J)) * delta = J^T * r` for the parameter
-/// update `delta`, growing `lambda` (falling back toward gradient
-/// descent) when a step doesn't reduce the cost, shrinking it (moving
-/// toward the fast but less stable pure Gauss-Newton step) when it does
-/// — the standard adaptive damping strategy. `residuals` is evaluated
-/// through a numerical (forward-difference) Jacobian, since Qu has no
-/// automatic differentiation.
+/// Levenberg-Marquardt, minimizing `sum(residuals(params)^2)`: see
+/// [`crate::trust_region`].
 pub fn levenberg_marquardt(
     mut residuals: impl FnMut(&[f64]) -> Vec<f64>,
     x0: &[f64],
@@ -172,63 +165,8 @@ pub fn levenberg_marquardt(
     if x0.is_empty() {
         return Err(NumericError::EmptyInput("levenberg_marquardt: needs at least one parameter"));
     }
-    let n = x0.len();
-    let mut x = x0.to_vec();
-    let mut r = residuals(&x);
-    let mut cost = r.iter().map(|v| v * v).sum::<f64>();
-    let mut lambda = 1e-3;
-    let mut converged = false;
-    let mut iterations = 0;
-    for _iter in 0..max_iter {
-        iterations += 1;
-        let jac = forward_diff_jacobian(&mut residuals, &x, &r, 1e-7);
-        let jt = jac.transpose();
-        let jtj = jt.matmul(&jac).map_err(|_| NumericError::EmptyInput("levenberg_marquardt: Jacobian shape error"))?;
-        let r_mat = Matrix::from_column(&r);
-        let jtr = jt.matmul(&r_mat).map_err(|_| NumericError::EmptyInput("levenberg_marquardt: Jacobian shape error"))?;
-
-        let mut step_accepted = false;
-        for _ in 0..30 {
-            let mut damped = jtj.clone();
-            for i in 0..n {
-                let diag = damped.get(i, i).unwrap_or(1.0).max(1e-12);
-                let _ = damped.set(i, i, diag * (1.0 + lambda));
-            }
-            let delta = match linalg::least_squares(&damped, &jtr, None) {
-                Ok(d) => d,
-                Err(LinalgError::Decomposition(_)) | Err(_) => {
-                    lambda *= 10.0;
-                    continue;
-                }
-            };
-            // `delta` solves `(damped) * delta = J^T*r`, i.e. delta points
-            // in the direction of *increasing* cost (the cost gradient is
-            // `+2*J^T*r`) — the step that actually reduces the cost is
-            // `x - delta`, not `x + delta`.
-            let x_new: Vec<f64> = x.iter().zip(delta.as_slice()).map(|(&xi, &di)| xi - di).collect();
-            let r_new = residuals(&x_new);
-            let cost_new = r_new.iter().map(|v| v * v).sum::<f64>();
-            if cost_new < cost {
-                let step_norm: f64 = delta.as_slice().iter().map(|v| v * v).sum::<f64>().sqrt();
-                x = x_new;
-                let cost_improved = cost - cost_new;
-                r = r_new;
-                cost = cost_new;
-                lambda = (lambda / 10.0).max(1e-12);
-                step_accepted = true;
-                if step_norm < tol || cost_improved < tol * (1.0 + cost) {
-                    converged = true;
-                }
-                break;
-            } else {
-                lambda *= 10.0;
-            }
-        }
-        if !step_accepted || converged {
-            break;
-        }
-    }
-    Ok(LmResult { params: x, cost, iterations, converged })
+    let r = crate::trust_region::fit(&mut residuals, x0, None, None, max_iter, tol)?;
+    Ok(LmResult { params: r.params, cost: r.cost, iterations: r.iterations, converged: r.converged })
 }
 
 /// Clamp `x` into the box `[lower, upper]` (either side optional, and

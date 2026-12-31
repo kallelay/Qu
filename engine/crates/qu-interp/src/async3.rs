@@ -97,6 +97,12 @@ fn byte_source_check(label: &str, v: &Value) -> R<()> {
     })
 }
 
+/// When each registered timer is due next while a server runs; `None` once it
+/// is over.
+pub(crate) struct ServeTimers {
+    due: Vec<Option<Instant>>,
+}
+
 impl Interp {
     // ------------------------------------------------------------ registering
 
@@ -430,9 +436,10 @@ impl Interp {
         let body = body.to_vec();
         let token = CancelToken::new();
         let t2 = token.clone();
+        let limits = self.limits();
         let handle = WorkerHandle::spawn_cancellable(token.clone(), move || {
             let _scope = cancel::enter(t2.clone());
-            let mut worker = Interp::new();
+            let mut worker = limits.worker();
             worker.env = env_snapshot;
             worker.typed_any = typed_any;
             worker.global_types = types_snapshot;
@@ -553,6 +560,76 @@ impl Interp {
                 std::hint::spin_loop();
             }
         }
+    }
+
+    // ----------------------------------------------------------- while serving
+
+    /// The timers registered so far, started now, for a server that runs them
+    /// between two requests.
+    pub(crate) fn serve_timers(&mut self, who: &str) -> R<ServeTimers> {
+        if let Some(t) = self.timers.iter().find(|t| t.worker) {
+            return e(format!(
+                "{who}: the timer `{}` runs on a worker, which only run_for(...) serves -- drop worker=true, or start the long work with spawn(...)",
+                t.label()
+            ));
+        }
+        Ok(ServeTimers { due: Vec::new() })
+    }
+
+    /// Fire what is due and say how long until the next one. A firing missed
+    /// while a handler ran is left out, not made up for.
+    pub(crate) fn serve_due_timers(&mut self, st: &mut ServeTimers) -> R<Duration> {
+        self.pump_sources()?;
+        let mut next = Duration::from_secs(3600);
+        let mut i = 0;
+        // a timer's own body may register another one
+        while i < self.timers.len() {
+            let now = Instant::now();
+            let every = Duration::from_secs_f64(self.timers[i].interval_s.clamp(0.0, 1e9));
+            if st.due.len() == i {
+                st.due.push(Some(now + every));
+            }
+            let Some(due) = st.due[i] else {
+                i += 1;
+                continue;
+            };
+            if due > now {
+                next = next.min(due - now);
+                i += 1;
+                continue;
+            }
+            let (mut skip, mut over) = (false, self.timers[i].once);
+            if let Some(h) = &self.timers[i].handle {
+                let h = h.lock().unwrap();
+                skip |= h.removed || !h.running;
+                over |= h.removed;
+            }
+            if let Some(c) = &self.timers[i].control {
+                let mut c = c.lock().unwrap();
+                skip |= c.removed || !c.running || c.used_up();
+                over |= c.removed || c.left == Some(1);
+                if !skip {
+                    c.count_firing();
+                }
+            }
+            if !skip {
+                let body = self.timers[i].body.clone();
+                self.exec_block(&body)?;
+            }
+            st.due[i] = if over && !(skip && self.timers[i].once) {
+                None
+            } else {
+                let step = every.max(Duration::from_micros(100));
+                let late = Instant::now().saturating_duration_since(due).as_secs_f64();
+                Some(due + step.mul_f64((late / step.as_secs_f64()).floor() + 1.0))
+            };
+            if let Some(due) = st.due[i] {
+                next = next.min(due.saturating_duration_since(Instant::now()));
+            }
+            i += 1;
+        }
+        self.timers_covered = self.timers.len();
+        Ok(next)
     }
 
     /// Does this run need the wall clock? Event sources and worker timers

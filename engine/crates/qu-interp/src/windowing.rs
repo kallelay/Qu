@@ -36,7 +36,7 @@ pub(crate) fn builtin(_interp: &mut Interp, name: &str, args: &[Value], style: &
     };
     let tail = style_str(style, "tail").unwrap_or_else(|| "drop".to_string());
     let pad = style_num(style, "pad").unwrap_or(0.0);
-    let with_starts = matches!(style_entry(style, "starts"), Some((_, Value::Bool(true))));
+    let with_starts = crate::serve_ops::flag(who, style, "starts")?;
     let n = x.len();
     if size > n {
         return e(format!("windows: frame size {size} is longer than the signal ({n} samples)"));

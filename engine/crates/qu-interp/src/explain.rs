@@ -522,6 +522,23 @@ pub(crate) fn relevance_scores(x: &Matrix, y: &[f64], classification: bool, k: u
     if top > 0.0 { raw.iter().map(|v| v / top).collect() } else { raw }
 }
 
+/// `kind=` of the functions that score features. Without it the target
+/// decides: a target with fractions, or with few repeated values, is
+/// continuous. (As classes it scored zero for every feature.)
+pub(crate) fn is_classification(f: &str, y: &[f64], style: &[(String, Value)]) -> R<bool> {
+    match style_str(style, "kind").as_deref() {
+        Some("classification") => Ok(true),
+        Some("regression") => Ok(false),
+        Some(other) => e(format!("{f}: unknown kind `{other}`, expected \"classification\" or \"regression\"")),
+        None => {
+            let mut values = y.to_vec();
+            values.sort_by(f64::total_cmp);
+            values.dedup();
+            Ok(y.iter().all(|v| v.fract() == 0.0) && values.len() <= y.len() / 2)
+        }
+    }
+}
+
 fn mrmr(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let (x, y) = xy_of("mrmr", args)?;
     let k = arg_get(args, 2)
@@ -531,11 +548,7 @@ fn mrmr(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     if k == 0 || k > x.cols() {
         return e(format!("mrmr: n_features={k} must be between 1 and X's column count ({})", x.cols()));
     }
-    let classification = match style_str(style, "kind").as_deref() {
-        None | Some("classification") => true,
-        Some("regression") => false,
-        Some(other) => return e(format!("mrmr: unknown kind `{other}`, expected \"classification\" or \"regression\"")),
-    };
+    let classification = is_classification("mrmr", &y, style)?;
     let weight = style_num(style, "redundancy_weight").unwrap_or(1.0);
     let mi_k = style_num(style, "mi_k").unwrap_or(3.0).max(1.0) as usize;
     let relevance = relevance_scores(&x, &y, classification, mi_k);

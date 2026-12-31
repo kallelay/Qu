@@ -860,7 +860,7 @@ root2 = newton("f", "fprime", 1.0)  # Newton's method: fast (quadratic
 
 **Nonlinear curve fitting** — `curve_fit(model, xdata, ydata, p0)` finds
 the parameters minimizing `sum((model(x, params) - y)^2)` via
-Levenberg-Marquardt (damped Gauss-Newton), with a numerically-computed
+Levenberg-Marquardt (Gauss-Newton in a trust region), with a numerically-computed
 Jacobian (Qu has no automatic differentiation):
 
 ```qu

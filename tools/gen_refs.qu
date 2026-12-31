@@ -35,6 +35,7 @@ chapters = ("book/src/stdlib/core-math.md",
             "book/src/stdlib/collections-strings.md",
             "book/src/stdlib/file-io.md",
             "book/src/stdlib/concurrency.md",
+            "book/src/stdlib/windows-forms.md",
             "book/src/stdlib/repl-diagnostics.md")
 
 ch_titles = ("Core maths & linear algebra",
@@ -47,6 +48,7 @@ ch_titles = ("Core maths & linear algebra",
              "Collections & strings",
              "File I/O",
              "Concurrency",
+             "Windows & forms",
              "REPL & diagnostics")
 
 ch_pages = ("docs/core-math.html",
@@ -59,6 +61,7 @@ ch_pages = ("docs/core-math.html",
             "docs/collections-strings.html",
             "docs/file-io.html",
             "docs/concurrency.html",
+            "docs/windows-forms.html",
             "docs/repl-diagnostics.html")
 
 # `split_cells` and the other shared text helpers come from the module

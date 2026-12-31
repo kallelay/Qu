@@ -506,14 +506,14 @@ const KEEPS: &[&str] = &[
     "rms", "percentile", "quantile", "mode", "flip", "fliplr", "flipud", "unique", "flatten", "reshape",
     "transpose", "head", "tail", "shuffle", "roll", "repeat", "tile", "real", "imag", "conj", "round",
     "floor", "ceil", "trunc", "fix", "nansum", "nanmean", "nanmedian", "nanmin", "nanmax", "cummin",
-    "cummax", "norm", "movmean", "movmedian", "trimmean", "array", "copy",
+    "cummax", "circshift", "choice", "norm", "movmean", "movmedian", "trimmean", "array", "copy",
 ];
 
 /// A spread or a difference. For temperatures it is a plain number of kelvin.
 const SPREAD: &[&str] = &["std", "ste", "iqr", "range", "ptp", "mad", "diff", "nanstd"];
 
 /// Every value argument must be the same quantity.
-const MERGES: &[&str] = &["min", "max", "append", "push", "cat", "vstack", "hstack", "clip", "clamp", "where"];
+const MERGES: &[&str] = &["union", "intersect", "setdiff", "min", "max", "append", "push", "cat", "vstack", "hstack", "clip", "clamp", "where"];
 
 /// The answer is a count, an index, a flag, a shape or a pure ratio.
 const PLAIN_RESULT: &[&str] = &[
@@ -697,6 +697,10 @@ impl Interp {
 
         if MERGES.contains(&f) {
             return self.call_merging(f, args, seed, style);
+        }
+        // Both sides must be the same quantity, the answer is a flag or a place.
+        if f == "isin" || f == "searchsorted" {
+            return self.call_merging(f, args, seed, style).map(|v| split(v).0);
         }
         let strip = |args: Vec<Value>| -> Vec<Value> { args.into_iter().map(|a| split(a).0).collect() };
         if PLAIN_RESULT.contains(&f) || DRAWING.contains(&f) {

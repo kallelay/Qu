@@ -60,6 +60,7 @@ chapters = ("book/src/stdlib/core-math.md",
             "book/src/stdlib/collections-strings.md",
             "book/src/stdlib/file-io.md",
             "book/src/stdlib/concurrency.md",
+            "book/src/stdlib/windows-forms.md",
             "book/src/stdlib/repl-diagnostics.md")
 
 QT = chr(34)
@@ -94,6 +95,46 @@ function rust_str(s)
     s = replace(s, chr(13), "")
     s = replace(s, chr(10), " ")
     return s
+end function
+
+# `xlim`, `ylim` share a row that shows `xlim(lo, hi)`. Under `ylim` that
+# reads `ylim(lo, hi)`: help, the editor and the terminal prompt would
+# otherwise show the call of another function. A row whose functions take
+# different arguments has to write each form out.
+function own_form(sigcell, name, row_names)
+    sig = trim(strip_ticks(sigcell))
+    # Not `rmse(` for `mse`.
+    if regex_match(sig, "(^|[^A-Za-z0-9_.])" + name + "\\(")
+        # `flipud(A)`, `flip(A, [dim=1])`: only the ones of this function.
+        spans = split(sigcell, BT)
+        own = ""
+        others = 0
+        for i in 1 to len(spans) - 1 step 2
+            form = spans[i]
+            if starts_with(form, name + "(")
+                if len(own) > 0
+                    own = own + " / "
+                end if
+                own = own + form
+            else
+                for other in row_names
+                    if other != name and len(other) > 0 and starts_with(form, other + "(")
+                        others = others + 1
+                    end if
+                end for
+            end if
+        end for
+        if others > 0 and len(own) > 0
+            return own
+        end if
+        return sig
+    end if
+    for other in row_names
+        if len(other) > 0 and starts_with(sig, other + "(")
+            return replace(sig, other + "(", name + "(")
+        end if
+    end for
+    return sig
 end function
 
 # ── what the engine actually answers to ────────────────────────────────
@@ -208,7 +249,10 @@ for ci in 0 to len(chapters) - 1
         if len(summary) == 0
             continue
         end if
-        sig = trim(strip_ticks(sigcell))
+        row_names = ()
+        for a in split(first, ",")
+            row_names = append(row_names, strip_ticks(a))
+        end for
         for a in split(first, ",")
             nm = strip_ticks(a)
             if len(nm) == 0
@@ -242,7 +286,7 @@ for ci in 0 to len(chapters) - 1
                 continue
             end if
             doc_names = append(doc_names, nm)
-            doc_sigs = append(doc_sigs, sig)
+            doc_sigs = append(doc_sigs, own_form(sigcell, nm, row_names))
             doc_summary = append(doc_summary, summary)
             doc_chapter = append(doc_chapter, slug)
         end for

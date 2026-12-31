@@ -71,12 +71,12 @@
 <pre class="fnsig">result = <code>to_float(x)</code></pre>
 <p class="fnnote">Input: x &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>x</code> is a number, a <code>Bool</code> (giving <code>1</code>/<code>0</code>), or a <code>Str</code> that parses as one. The parsing half of <code>to_int</code> without the rounding — mostly for turning text read from a file or an instrument into a number. A string that is not a number, or a value of any other type, is a clear error rather than a <code>0</code>.</p>
+<p><code>x</code> is a number, a <code>Bool</code> (giving <code>1</code>/<code>0</code>), or a <code>Str</code> that parses as one. The parsing half of <code>to_int</code> without the rounding — mostly for turning text read from a file or an instrument into a number. A string that is not a number, or a value of any other type, is a clear error rather than a <code>0</code>. A vector of one value counts as that value (<em>since v0.4.52</em>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = to_float(x)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">number, Str, or string</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = to_float(x)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">number, Str, string, or vector</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Num</span></div>
 </td><td>Returns a <code>Num</code>.</td></tr>
 </table></div>
@@ -93,7 +93,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

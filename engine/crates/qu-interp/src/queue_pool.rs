@@ -426,8 +426,9 @@ fn run_one_job(
     env: &crate::VarMap,
     methods: &crate::MethodMap,
     seed: u64,
+    limits: &crate::Limits,
 ) -> R<Value> {
-    let mut worker = Interp::new();
+    let mut worker = limits.worker();
     worker.env = env.clone();
     worker.methods = methods.clone();
     worker.rng = Rng::new(seed);
@@ -476,6 +477,7 @@ pub(crate) fn run_jobs_on_pool(
     env: crate::VarMap,
     methods: crate::MethodMap,
     seeds: Vec<u64>,
+    limits: &crate::Limits,
 ) -> R<Vec<Value>> {
     if jobs.is_empty() {
         return Ok(Vec::new());
@@ -491,7 +493,7 @@ pub(crate) fn run_jobs_on_pool(
                 .zip(seeds.par_iter())
                 .map(|(job, &seed)| -> R<Value> {
                     pool.active.fetch_add(1, Ordering::SeqCst);
-                    let out = run_one_job(job, &env, &methods, seed);
+                    let out = run_one_job(job, &env, &methods, seed, limits);
                     pool.active.fetch_sub(1, Ordering::SeqCst);
                     out
                 })
@@ -579,7 +581,7 @@ pub(crate) fn run_jobs_on_pool(
                         .par_iter()
                         .map(|&i| {
                             pool.active.fetch_add(1, Ordering::SeqCst);
-                            let out = run_one_job(&jobs[i], env, methods, seeds[i]);
+                            let out = run_one_job(&jobs[i], env, methods, seeds[i], limits);
                             pool.active.fetch_sub(1, Ordering::SeqCst);
                             (i, out)
                         })
@@ -715,9 +717,10 @@ fn run_on_lane(
     env: &crate::VarMap,
     methods: &crate::MethodMap,
     seed: u64,
+    limits: &crate::Limits,
 ) -> R<Value> {
     match lane {
-        Lane::Local(pool) => pool.thread_pool.install(|| run_one_job(job, env, methods, seed)),
+        Lane::Local(pool) => pool.thread_pool.install(|| run_one_job(job, env, methods, seed, limits)),
         Lane::Remote(pool, idx) => {
             let outcome = crate::remote_pool::send_job_remote(&pool.spec.remote[*idx], job);
             // Only a CONNECT failure retires the lane. A job that reached
@@ -917,6 +920,7 @@ pub(crate) fn run_jobs_auto(
     env: crate::VarMap,
     methods: crate::MethodMap,
     seeds: Vec<u64>,
+    limits: &crate::Limits,
 ) -> R<Vec<Value>> {
     if jobs.is_empty() {
         return Ok(Vec::new());
@@ -962,7 +966,7 @@ pub(crate) fn run_jobs_auto(
             scope.spawn(move || {
                 let outcome = match claim_lane(pools, &job.on) {
                     Some(lane) => {
-                        let out = run_on_lane(&lane, job, env, methods, seed);
+                        let out = run_on_lane(&lane, job, env, methods, seed, limits);
                         release_lane(&lane);
                         out
                     }

@@ -173,6 +173,163 @@ pub const HINTS: &[Hint] = hints! {
     "GridSearchCV" => ["grid_search"] "use `grid_search(fit, X, y, grid)`";
     "KFold" => ["kfold"] "use `kfold(n, k)`";
 
+    // ---- MATLAB ----
+    "fprintf" => ["print", "printf"] "use `print(\"n = {n}\")`; `printf(\"%d\\n\", n)` works as well";
+    "num2str" => ["str"] "use `str(x)`, or write the number into a text: `\"n = {n:.3f}\"`";
+    "int2str" => ["str", "round"] "use `str(round(x))`";
+    "fitcknn" => ["knn_model"] "use `knn_model(X, y, k, kind=\"classification\")`";
+    "kNN" => ["knn_model"] "use `knn_model(X, y, k, kind=\"classification\")` (or `kind=\"regression\"`)";
+    "linreg" => ["ols_model"] "use `ols_model(X, y)`, then `model.predict(Xnew)`";
+    "table2array" => ["table"] "write `t as matrix`; a function that needs a matrix also takes a `table` of numbers as it is";
+    "jsondecode" => ["parse_json"] "use `parse_json(s)`";
+    "jsonencode" => ["to_json"] "use `to_json(x)`";
+    "str2num" => ["to_float"] "use `to_float(s)`";
+    "str2double" => ["to_float"] "use `to_float(s)`";
+    "strsplit" => ["split"] "use `split(s, \",\")`";
+    "strjoin" => ["join"] "use `join(list, \",\")`";
+    "strcat" => ["join"] "put texts together with `a + b`, a whole list with `join(list, \"\")`";
+    "strrep" => ["replace"] "use `replace(s, old, new)`";
+    "strtrim" => ["trim"] "use `trim(s)`";
+    "strcmpi" => ["lower"] "use `lower(a) == lower(b)`";
+    "strfind" => ["contains", "regex_find_all"] "use `contains(s, \"text\")` for yes or no, `regex_find_all(s, pattern)` for every match";
+    "regexprep" => ["regex_replace"] "use `regex_replace(s, pattern, new)`";
+    "regexp" => ["regex_match", "regex_find_all"] "use `regex_match(s, pattern)` for yes or no, `regex_find_all(s, pattern)` for every match";
+    "isempty" => ["length"] "use `length(x) == 0`";
+    "ndims" => ["shape"] "use `shape(x)`, which gives rows and columns";
+    "cellfun" => ["map"] "use `map(list, x => f(x))`";
+    "arrayfun" => ["map"] "use `map(x, v => f(v))`, or give the whole array to the function";
+    "struct" => ["has_key"] "write a record: `s = {a = 1, b = \"text\"}`, then `s.a`; `has_key(s, \"a\")` asks for a field";
+    "containers" => ["dict"] "use `d = dict()`, then `d[\"key\"] = 1`";
+    "cell" => ["append"] "use a list: `c = []`, then `c = append(c, x)`";
+    "isfield" => ["has_key"] "use `has_key(s, \"name\")`";
+    "fieldnames" => ["keys"] "use `keys(s)`";
+    "horzcat" => ["hstack"] "use `[a, b]` or `hstack(a, b)`";
+    "vertcat" => ["vstack"] "use `[a; b]` or `vstack(a, b)`";
+    "mldivide" => ["solve"] "use `A \\ b` or `solve(A, b)`";
+    "linsolve" => ["solve"] "use `A \\ b` or `solve(A, b)`";
+    "fminsearch" => ["minimize"] "use `minimize(f, x0, method=\"nelder-mead\").params`";
+    "fminunc" => ["minimize"] "use `minimize(f, x0).params`";
+    "quadgk" => ["quad"] "use `quad(f, a, b)`";
+    "ode15s" => ["ode_stiff"] "use `ode_stiff(f, [t0, t1], y0)`";
+    "pwelch" => ["welch"] "use `welch(x, fs)`";
+    "besself" => ["bessel"] "use `bessel(n, \"low\", cutoff, fs)`";
+    "iirnotch" => ["notch"] "use `notch(f0, q, fs)`";
+    "zplane" => ["pzplot"] "use `pzplot(filt)`";
+    "saveas" => ["savefig"] "use `savefig(\"name.png\")`";
+    "csvread" => ["read_csv"] "use `read_csv(path, headers=false) as matrix`";
+    "readtable" => ["read_csv"] "use `read_csv(path)`";
+    "readmatrix" => ["read_csv"] "use `read_csv(path, headers=false) as matrix`";
+    "read_matrix" => ["read_csv"] "use `read_csv(path, headers=false) as matrix`";
+    "csvwrite" => ["write_csv"] "use `write_csv(table, path)`";
+    "writetable" => ["write_csv"] "use `write_csv(table, path)`";
+    "fclose" => ["close"] "use `f.close()`";
+    "warning" => ["warn"] "use `warn(\"text\")`";
+    "throw" => ["error"] "use `error(\"text\")`";
+    "raise" => ["error"] "use `error(\"text\")`";
+    "rethrow" => ["error"] "use `error(e.message)`";
+
+    // ---- Python ----
+    "int" => ["to_int"] "use `to_int(x)`";
+    "float" => ["to_float"] "use `to_float(x)`";
+    "bool" => ["to_bool"] "use `to_bool(x)`";
+    "number" => ["to_float"] "use `to_float(s)`";
+    "to_number" => ["to_float"] "use `to_float(s)`";
+    "parse_number" => ["to_float"] "use `to_float(s)`";
+    "parse_float" => ["to_float"] "use `to_float(s)`";
+    "parseFloat" => ["to_float"] "use `to_float(s)`";
+    "parse_int" => ["to_int"] "use `to_int(s)`";
+    "parseInt" => ["to_int"] "use `to_int(s)`";
+    "json_loads" => ["parse_json"] "use `parse_json(s)`";
+    "json_parse" => ["parse_json"] "use `parse_json(s)`";
+    "json_dumps" => ["to_json"] "use `to_json(x)`";
+    "to_matrix" => ["table"] "write `t as matrix`; a function that needs a matrix also takes a `table` of numbers as it is";
+    "as_matrix" => ["table"] "write `t as matrix`; a function that needs a matrix also takes a `table` of numbers as it is";
+    "to_numpy" => ["table"] "write `t as matrix`; a function that needs a matrix also takes a `table` of numbers as it is";
+    "double" => ["to_float"] "every number is one already; from a text, `to_float(s)`";
+    "sorted" => ["sort"] "use `sort(x)`";
+    "reversed" => ["reverse"] "use `reverse(x)`";
+    "enumerate" => ["length"] "write `for k in 0 to length(x)-1`, and in it `v = x[k]`";
+    "isinstance" => ["type"] "use `type(x) == \"vector\"`";
+    "startswith" => ["starts_with"] "use `starts_with(s, \"a\")`";
+    "endswith" => ["ends_with"] "use `ends_with(s, \"a\")`";
+    "strip" => ["trim"] "use `trim(s)`";
+    "average" => ["mean"] "use `mean(x)`";
+    "nanmean" => ["mean"] "use `mean(x, on_invalid=\"ignore\")`";
+    "nanstd" => ["std"] "use `std(x, on_invalid=\"ignore\")`";
+    "nanmax" => ["max"] "use `max(x, on_invalid=\"ignore\")`";
+    "nanmin" => ["min"] "use `min(x, on_invalid=\"ignore\")`";
+    "ptp" => ["max", "min"] "use `max(x) - min(x)`";
+    "loadtxt" => ["read_csv"] "use `read_csv(path, headers=false) as matrix`";
+    "genfromtxt" => ["read_csv"] "use `read_csv(path)`, which gives a table";
+    "to_csv" => ["write_csv"] "use `write_csv(table, path)`";
+    "groupby" => ["group_by_agg"] "use `group_by_agg(t, \"group\", \"value\", \"mean\")`";
+    "solve_ivp" => ["ode45"] "use `ode45(f, [t0, t1], y0)`";
+    "odeint" => ["ode45"] "use `ode45(f, [t0, t1], y0)`";
+    "interp1d" => ["interp1"] "use `interp1(x, y, xq)`";
+    "CubicSpline" => ["cubic_spline", "interp_eval"] "use `s = cubic_spline(x, y)`, then `interp_eval(s, xq)`";
+    "UnivariateSpline" => ["cubic_spline", "interp_eval"] "use `s = cubic_spline(x, y)`, then `interp_eval(s, xq)`";
+    "iirfilter" => ["butter", "cheby1", "cheby2", "ellip", "bessel"] "use `butter(n, \"low\", cutoff, fs)`; `cheby1`, `cheby2`, `ellip` and `bessel` are there as well";
+    "wiener" => ["remove_noise"] "use `remove_noise(x, method=\"wiener\")`";
+    "pearsonr" => ["corr"] "use `corr(x, y)`";
+    "linregress" => ["polyfit"] "use `p = polyfit(x, y, 1)`: `p[0]` is the slope, `p[1]` the intercept";
+    "zscore" => ["standardize"] "use `standardize(x)`";
+    "GradientBoostingClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, n_trees)`";
+    "perf_counter" => ["tic", "toc"] "use `tic()` before and `toc()` after";
+    "axhline" => ["hline"] "use `hline(y)`";
+    "axvline" => ["vline"] "use `vline(x)`";
+    "violinplot" => ["violin"] "use `violin(data)`";
+    "subplots" => ["subplot"] "use `subplot(rows, cols, k)` before each plot";
+    "suptitle" => ["title"] "use `title(text)` in each panel";
+    "open" => ["fopen", "read_all_text"] "use `read_all_text(path)` for the whole text, `fopen(path)` to go through it";
+
+    // ---- both, second list ----
+    "prctile" => ["percentile"] "use `percentile(x, 90)`";
+    "nthroot" => ["sqrt"] "use `x^(1/n)`; `sqrt(x)` for the square root";
+    "movmax" => ["rolling_max"] "use `rolling_max(x, [window=5])`";
+    "movmin" => ["rolling_min"] "use `rolling_min(x, [window=5])`";
+    "conv2" => ["conv2d"] "use `conv2d(A, K)`";
+    "dblquad" => ["integral2"] "use `integral2((x, y) => ..., x0, x1, y0, y1)`";
+    "lsqcurvefit" => ["curve_fit"] "use `curve_fit((x, a, b) => a*x + b, x, y, [1, 1]).params`";
+    "lsqnonlin" => ["least_squares"] "use `least_squares(f, p0)`";
+    "idivide" => ["floor"] "use `floor(a / b)`";
+    "floor_div" => ["floor"] "use `floor(a / b)`";
+    "divmod" => ["floor"] "use `floor(a / b)` and `a mod b`";
+    "perms" => ["permutations"] "use `permutations(list)`";
+    "peak2peak" => ["max", "min"] "use `max(x) - min(x)`";
+    "peak2rms" => ["crest_factor"] "use `crest_factor(x)`";
+    "rescale" => ["normalize"] "use `normalize(x)` for 0 to 1";
+    "rmmissing" => ["isfinite"] "use `x[isfinite(x)]`";
+    "fillmissing" => ["fill_missing"] "use `fill_missing(x)`";
+    "ravel" => ["flatten"] "use `flatten(A)`";
+    "squeeze" => ["flatten"] "a matrix has two dimensions at most; `flatten(A)` makes a vector";
+    "ndgrid" => ["meshgrid"] "use `g = meshgrid(x, y)`, then `g.x` and `g.y`";
+    "gammaln" => ["lgamma"] "use `lgamma(x)`";
+    "tukeywin" => ["window"] "use `window(\"tukey\", n)`";
+    "flattopwin" => ["window"] "use `window(\"flattop\", n)`";
+    "gausswin" => ["window"] "use `window(\"gaussian\", n, std=n/5)`";
+    "grpdelay" => ["group_delay"] "use `group_delay(filt)`";
+    "zfill" => ["pad_left"] "use `pad_left(s, 5, \"0\")`, or `\"{n:05d}\"` for a number";
+    "histcounts" => ["histogram"] "use `histogram(x, bins)`, which draws it";
+    "digitize" => ["searchsorted"] "use `searchsorted(edges, x, side=\"right\")`";
+    "randsample" => ["choice"] "use `choice(x, k, replace=false)`";
+    "datasample" => ["choice"] "use `choice(x, k)`";
+    "ismember" => ["isin"] "use `isin(x, values)`";
+    "permutation" => ["randperm", "shuffle"] "use `randperm(n)` for positions, `shuffle(x)` for the elements";
+    "randint" => ["randi"] "use `randi(lo, hi)`, both ends included";
+    "exist" => ["exists"] "use `exists(\"x\")`";
+    "isnumeric" => ["type"] "use `type(x) == \"number\"` or `\"vector\"`";
+    "ischar" => ["type"] "use `type(x) == \"string\"`";
+    "islogical" => ["type"] "use `type(x) == \"bool\"` or `\"mask\"`";
+    "iscell" => ["type"] "use `type(x) == \"list\"`";
+    "feval" => ["map"] "call the function value itself: `f(x)`; for every element `map(x, f)`";
+    "str2func" => ["map"] "a function is a value: `f = x => x^2`, then `f(3)` or `map(x, f)`";
+    "regress" => ["ols_model"] "use `ols_model(X, y)`";
+    "fitlm" => ["ols_model"] "use `ols_model(X, y)`";
+    "tf2ss" => ["lti_to_ss", "lti_tf"] "use `lti_to_ss(lti_tf(b, a))`";
+    "ss2tf" => ["lti_to_tf", "lti_ss"] "use `lti_to_tf(lti_ss(A, B, C, D))`";
+    "zp2tf" => ["lti_to_tf", "lti_zpk"] "use `lti_to_tf(lti_zpk(z, p, k))`";
+    "tf2zp" => ["lti_to_zpk", "lti_tf"] "use `lti_to_zpk(lti_tf(b, a))`";
+
     // ---- the pdf module ----
     "pdf.text" => ["pdf.extract_text"] "use `pdf.extract_text(src)`";
     "pdf.count_pages" => ["pdf.page_count"] "use `pdf.page_count(src)`";
@@ -196,6 +353,23 @@ pub fn hint_for(name: &str) -> Option<&'static Hint> {
         name
     };
     HINTS.iter().find(|h| h.name == key)
+}
+
+/// What to say about a word that stands for a value elsewhere.
+pub fn word_hint(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "None" | "nil" | "Null" | "NULL" | "undefined" | "missing" => "no value is `none`",
+        "True" | "TRUE" => "in Qu this is `true`",
+        "False" | "FALSE" => "in Qu this is `false`",
+        "NaN" | "NAN" => "in Qu this is `nan`",
+        "Inf" | "INF" | "Infinity" | "infinity" => "in Qu this is `inf`",
+        "np" | "numpy" | "math" | "scipy" | "sp" | "plt" | "pd" | "pandas" | "torch" | "sklearn" | "matplotlib" | "pyplot" => {
+            "Qu's functions are called without a prefix: `zeros(3)`, `sin(x)`, `plot(x, y)`"
+        }
+        "pass" => "an empty block needs no word for it: leave it empty",
+        "self" | "this" => "a function gets everything it works on as an argument",
+        _ => return None,
+    })
 }
 
 /// Libraries and conventional module names people try to `import` for

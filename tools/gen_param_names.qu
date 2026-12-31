@@ -1,0 +1,257 @@
+# Which arguments a builtin takes by place and which by name:
+# engine/crates/qu-interp/src/param_names.txt
+#
+#   qu run tools/gen_param_names.qu
+#   qu run tools/gen_param_names.qu -- <folder with new records>
+#
+# The handbook gives the names (`savgol(x, window, [order=2])`), but not
+# whether `order` is an option the builtin looks for or the third argument.
+# That is recorded while the engine runs. After a new builtin or a new option:
+# set QU_READS_LOG=<folder>, run the tests of it with a DEBUG build, then this
+# tool with the folder. What the file already knows is kept.
+#
+# One line per builtin, separated by tabs:
+#   name, how many arguments it reads (* = it counts them, ? = never run),
+#   call forms, options, other names in its row of the handbook
+
+QT = chr(34)
+TAB = chr(9)
+OUT = "engine/crates/qu-interp/src/param_names.txt"
+
+function name_of(p)
+    # `[order=2]` -> order, `x` -> x, `...` or `"o"` -> ""
+    s = replace(replace(p, "[", ""), "]", "")
+    n = ""
+    for i in 0 to len(s) - 1
+        c = substr(s, i, 1)
+        if not regex_match(c, "[A-Za-z0-9_]")
+            break
+        end if
+        n = n + c
+    end for
+    if len(n) == 0 or regex_match(n, "^[0-9]") or contains(s, "...") or starts_with(s, n + "|")
+        return ""
+    end if
+    return n
+end function
+
+# Split at `sep` outside of brackets and quotes.
+function split_top(s, sep)
+    parts = lines("")
+    depth = 0
+    quoted = false
+    piece = ""
+    i = 0
+    while i < len(s)
+        c = substr(s, i, 1)
+        if c == QT
+            quoted = not quoted
+        end if
+        if not quoted
+            if contains("([{{", c)
+                depth = depth + 1
+            end if
+            if contains(")]}}", c)
+                depth = depth - 1
+            end if
+            if depth == 0 and i + len(sep) <= len(s) and substr(s, i, len(sep)) == sep
+                parts = append(parts, trim(piece))
+                piece = ""
+                i = i + len(sep)
+                continue
+            end if
+        end if
+        piece = piece + c
+        i = i + 1
+    end while
+    return append(parts, trim(piece))
+end function
+
+# ── what was recorded ───────────────────────────────────────────────────
+read_keys = dict()
+high = dict()
+if file_exists(OUT)
+    for l in lines(read_all_text(OUT))
+        cell = split(l, TAB)
+        if len(cell) < 2 or starts_with(l, "#") or cell[1] == "?"
+            continue
+        end if
+        n = 99
+        if cell[1] != "*"
+            n = to_float(cell[1])
+        end if
+        high[cell[0]] = n
+        if len(cell) > 3
+            read_keys[cell[0]] = " " + cell[3] + " "
+        end if
+    end for
+end if
+files = lines("")
+if len(argv()) > 0
+    files = list_files(argv()[0], "*.txt")
+end if
+for file in files
+    for l in lines(read_all_text(file))
+        cell = split(l, TAB)
+        if len(cell) < 2
+            continue
+        end if
+        f = cell[0]
+        what = cell[1]
+        if starts_with(what, "#")
+            n = 99
+            if what != "#all"
+                n = to_float(substr(what, 1, len(what) - 1))
+            end if
+            high[f] = max(get(high, f, 0), n)
+        else
+            known = get(read_keys, f, " ")
+            if not contains(known, " " + what + " ")
+                read_keys[f] = known + what + " "
+            end if
+        end if
+    end for
+end for
+print("{len(keys(high))} builtins were run")
+
+options = read_all_text("engine/crates/qu-interp/src/option_names.txt")
+options = " " + join(lines(options), " ") + " "
+
+# ── the names in the rows of the handbook ───────────────────────────────
+mentioned = dict()
+for file in list_files("book/src/stdlib", "*.md")
+    for l in lines(read_all_text(file))
+        if not starts_with(l, "| `")
+            continue
+        end if
+        words = regex_find_all(l, "[A-Za-z_][A-Za-z0-9_]*=")
+        for fname in regex_find_all(split(l, " | ")[0], "[A-Za-z_][A-Za-z0-9_.]*")
+            known = get(mentioned, fname, " ")
+            for w in words
+                w = replace(w, "=", "")
+                if not contains(known, " " + w + " ")
+                    known = known + w + " "
+                end if
+            end for
+            mentioned[fname] = known
+        end for
+    end for
+end for
+
+# ── the call forms of the handbook ──────────────────────────────────────
+rows = lines("")
+unclear = lines("")
+for l in lines(read_all_text("engine/crates/qu-interp/src/builtin_docs.rs"))
+    if not contains(l, "BuiltinDoc {{ name: ")
+        continue
+    end if
+    name = split(l, QT)[1]
+    sig = split(split(l, "signature: " + QT)[1], QT + ", summary: ")[0]
+    sig = replace(sig, "\\" + QT, QT)
+    # `f(x[, n])` is `f(x, [n])`.
+    sig = replace(sig, "[, ", ", [")
+    # `trapz(y), trapz(x, y)` and a line break between two call forms.
+    sig = replace(replace(sig, "), " + name + "(", ") / " + name + "("), " <br> ", " / ")
+    # The interpreter's own name of docx.open.
+    inner = replace(name, ".", "::")
+    ran = has_key(high, inner)
+    known = get(read_keys, inner, " ")
+    if contains(known, " * ")
+        # `table(age=[...])`: the names are the caller's own.
+        rows = append(rows, join((inner, "*", "", "*"), TAB))
+        continue
+    end if
+    counts = not ran or high[inner] == 99
+    short = split(name, ".")[end]
+    forms = lines("")
+    for alt in split_top(replace(sig, " or ", " / "), " / ")
+        at = index_of(alt, "(") ?? -1
+        if at < 0 or not ends_with(alt, ")")
+            continue
+        end if
+        callee = substr(alt, 0, at)
+        if callee != name and split(callee, ".")[end] != short
+            continue
+        end if
+        names = lines("")
+        # From here on it is not certain that the places are right.
+        doubt = -1
+        why = ""
+        skipped = ""
+        # `fifo.push(value)`: the value before the dot is the first argument.
+        if callee != name and contains(callee, ".")
+            names = append(names, "_")
+        end if
+        for p in split_top(substr(alt, at + 1, len(alt) - at - 2), ",")
+            if len(p) == 0
+                continue
+            end if
+            nm = name_of(p)
+            named = len(nm) > 0 and contains(known, " " + nm + " ")
+            if nm == "seed" or nm == "axis"
+                continue     # taken out of the call before the builtin sees it
+            end if
+            if named and contains(p, "=")
+                skipped = nm # an option the builtin looks for by name
+                continue
+            end if
+            if len(nm) == 0 and contains(p, "...")
+                break
+            end if
+            if contains(p, "=") and contains(options, " " + nm + " ") and counts
+                # Another builtin has an option of this name, and nothing says
+                # that this one does not look for it, too.
+                why = nm + " may be an option"
+                break
+            end if
+            if ran and len(names) >= high[inner]
+                why = "{nm}, but it reads only {high[inner]} arguments"
+                break
+            end if
+            if doubt < 0 and len(skipped) > 0
+                doubt = len(names)
+            end if
+            if len(nm) == 0
+                nm = "_"
+            end if
+            names = append(names, nm)
+        end for
+        if doubt >= 0 and (counts or high[inner] > len(names))
+            # `f(x, [a=1], [b])`: is b the second or the third argument?
+            why = "{names[doubt]} comes after the option {skipped}"
+            if doubt == 0
+                names = lines("")
+            else
+                names = names[0:doubt - 1]
+            end if
+        end if
+        if len(why) > 0
+            unclear = append(unclear, "{name}: {why}   {sig}")
+        end if
+        form = join(names, " ")
+        if len(form) > 0 and not contains(forms, form)
+            forms = append(forms, form)
+        end if
+    end for
+    reads = "?"
+    if ran
+        reads = "{high[inner]}"
+        if high[inner] == 99
+            reads = "*"
+        end if
+    end if
+    opts = join(sort(split(trim(known), " ")), " ")
+    others = lines("")
+    for w in split(trim(get(mentioned, name, "")), " ")
+        if not contains(known + join(forms, " ") + " ", " " + w + " ")
+            others = append(others, w)
+        end if
+    end for
+    rows = append(rows, rtrim(join((inner, reads, join(forms, " / "), opts, join(sort(others), " ")), TAB)))
+end for
+write_text(OUT, join(rows, chr(10)) + chr(10))
+print("wrote {OUT} ({len(rows)} builtins)")
+print("not clear, please look at the source ({len(unclear)}):")
+for u in unclear
+    print("  " + u)
+end for

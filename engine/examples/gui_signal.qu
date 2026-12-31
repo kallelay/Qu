@@ -1,4 +1,5 @@
-# Run in Qu Studio's GUI workspace. Handlers share the existing interpreter.
+# A form with a slider and a plot. `qu gui_signal.qu` opens its window; Qu Studio's
+# GUI workspace shows the same form.
 t = Frame("Signal laboratory")
 controls = t.add("panel", layout="row")
 amplitude = controls.add("slider", min=0, max=5, value=1)

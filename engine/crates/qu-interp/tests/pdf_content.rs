@@ -215,7 +215,7 @@ fn the_sandbox_refuses_out_and_creates_no_file() {
     ];
     for call in &calls {
         let e = err(&format!("import pdf\nsandbox_mode(true)\nx = {call}"));
-        assert!(e.contains("sandbox") && e.contains("(out=)"), "{call}: {e}");
+        assert!(e.contains("sandbox") && e.contains("writing"), "{call}: {e}");
         assert!(!std::path::Path::new(&q).exists(), "{call} created the file");
     }
     // The same calls without out= are allowed: they only return bytes.

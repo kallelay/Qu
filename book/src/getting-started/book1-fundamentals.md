@@ -708,6 +708,13 @@ the builtins.
 | `function y = f(x) ... end` | `function f(x) ... return y ... end function` | return is explicit |
 | `x = 5;` (semicolon suppresses echo) | `x = 5` (no echo by default) | no semicolon needed |
 | `%` comment | `#` comment | |
+| `x(3)` | `x[2]` | square brackets, counted from 0 |
+| `x(1:2:end)` | `x[0:2:end]` | |
+| `[m, k] = max(x)` | `m = max(x)`, `k = argmax(x)` | a call gives one value |
+| `s.a = 1`, `struct('a', 1)` | `s = {a = 1}` | |
+| `c{end+1} = v` | `c = append(c, v)` | |
+| `butter(4, 0.3, 'high')` | `butter(4, 0.3, "high")` | same |
+| `filter(b, a, x)` | `filter(b, a, x)` | same |
 
 ## 16. Cheat sheet: coming from NumPy/Python
 
@@ -718,12 +725,21 @@ the builtins.
 | `a @ b` (matmul) | `a * b` (once oriented) | |
 | `np.arange(0, 10, 2)` | `0 to 10 step 2` | inclusive of the stop, unlike `arange` |
 | `a[a < 0] = 0` | `a[a < 0] = 0` | identical idiom |
+| `x[-1]` | `x[end]` | a negative position is an error |
+| `x[::2]` | `x[0:2:end]` | the step stands in the middle |
+| `d = {"a": 1}` | `d = dict(a=1)` | `d["a"]` in both |
+| `for i, v in enumerate(x):` | `for i in 0 to length(x)-1`, and in it `v = x[i]` | closes with `end` |
 | `np.where(cond)[0]` | `where cond` or `where(cond)` | |
 | `def f(x): return x**2` | `f(x) := x^2` | one-liner; use `function` for a body |
 | `f"{x:.2f}"` | `"{x:.2f}"` | same format-spec mini-language |
 | `3+4j` | `3+4j` (or `3+4i`) | both suffixes accepted |
 | `a.T` | `a.T` (or `a'`, `a.'`) | not `a^T` — see §6's footgun note |
 | assignment aliases (`b = a` shares the array) | assignment copies | Qu vectors/matrices have **value semantics** — no accidental aliasing bugs from `b = a; a[:] = ...` |
+
+If you write one of these the MATLAB or Python way by habit, the error message
+shows how Qu writes it (*since v0.4.52*): `x(1)` answers "elements are taken
+with square brackets, counted from 0: `x[0]`", and `np.zeros(3)` answers
+"Qu's functions are called without a prefix".
 
 ## 17. What's different, and why it might surprise you
 

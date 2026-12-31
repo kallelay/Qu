@@ -1,15 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { EXPORT_AS, WORD_HINT, exportFileName, loadFigureCall, isQufigPath } from './figureExport';
+import { EXPORT_AS, WORD_HINT, exportFileName, loadFigureCall, isQufigPath, pngSize } from './figureExport';
+
+describe('size of an exported PNG', () => {
+  it('is three times the figure, and never more than a canvas can hold', () => {
+    expect(pngSize(900, 600, 3)).toEqual({ width: 2700, height: 1800 });
+    for (const [w, h] of [[9000, 6000], [40000, 100], [30, 90000]]) {
+      const p = pngSize(w, h, 3);
+      expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(16384);
+      expect(p.width * p.height).toBeLessThanOrEqual(200_000_000);
+      if (Math.min(p.width, p.height) > 50) expect(p.width / p.height).toBeCloseTo(w / h, 1);
+    }
+  });
+});
 
 describe('export-as menu', () => {
-  it('offers exactly the formats the engine writes for a whole figure', () => {
-    expect(EXPORT_AS.map((f) => f.id)).toEqual(['svg', 'html', 'tikz', 'pdf', 'qufig']);
-    expect(EXPORT_AS.map((f) => f.label)).toEqual(['SVG', 'HTML page', 'LaTeX (TikZ)', 'PDF', 'Qu figure (.qufig)']);
+  it('offers the formats a whole figure can be written in', () => {
+    expect(EXPORT_AS.map((f) => f.id)).toEqual(['svg', 'png', 'html', 'tikz', 'pdf', 'qufig']);
+    expect(EXPORT_AS.map((f) => f.label)).toEqual(['SVG', 'PNG', 'HTML page', 'LaTeX (TikZ)', 'PDF', 'Qu figure (.qufig)']);
   });
 
-  it('does not offer PNG or Word', () => {
+  it('does not offer Word', () => {
     const ids = EXPORT_AS.map((f) => f.id as string);
-    expect(ids).not.toContain('png');
     expect(ids).not.toContain('docx');
     expect(ids).not.toContain('word');
   });

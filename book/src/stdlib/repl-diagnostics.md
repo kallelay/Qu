@@ -87,6 +87,52 @@ assertion failed: assert_close: 1 of 3 elements differ beyond the tolerance (rto
 
 The test runner `qu test` counts any of these failures as a failed test.
 
+## Quick sums (v0.4.52)
+
+Qu works out a sum without a script and without `print`:
+
+| Where | How |
+|---|---|
+| any terminal | `qu 0.93*43` prints 39.99 |
+| `qu` in a terminal | the answer stands beside the sum while you type; Enter keeps it as `ans` |
+| Qu Studio, `qu>` prompt | the answer stands beside the sum while you type; a click copies it with all its digits, Enter runs the line and keeps `ans` |
+| Qu Studio, everywhere | Ctrl+Shift+P, type the sum, Enter copies the answer |
+| beside other programs | `qu qufast.qu` in `engine/examples/window`: a small window that stays open |
+
+Units work everywhere: `4.7 kohm * 2 mA` is 9.4 V. In a terminal, put a sum
+with spaces, brackets, `*`, `^` or `>` in quotes when the terminal has a meaning of
+its own for them: `qu "2 * (3 + 4)"`.
+
+In Qu Studio the sum may use the variables of the session. While you type, only
+what cannot change anything and is done at once is worked out: numbers, units,
+operators, variables of up to 1000 values and functions such as `sqrt`, `log10`,
+`sum` and `mean`. Everything else runs with Enter, as before. In a script,
+[`calculate`](collections-strings.md) does the same with a text.
+
+## The prompt in a terminal (v0.4.52)
+
+`qu` without anything else opens the prompt when it is typed in a terminal
+(it printed the list of commands, which is `qu help`). `qu repl` does the
+same, and `qu repl script.qu` runs a script first and keeps its variables.
+
+- The answer of a sum stands behind the line while you type it.
+- An open call shows its arguments: `linspace(` is followed by its call form.
+- Tab completes names, your own variables first; a second Tab lists them all.
+- The arrow keys bring back earlier lines, also those of the last session.
+  Ctrl+R searches in them.
+- A block typed over several lines comes back whole with the arrow keys.
+- Ctrl+C drops the line being typed. While code runs, it stops at the next
+  statement and keeps the variables; if one long step goes on, a second Ctrl+C
+  leaves the prompt.
+- Ctrl+D or `:quit` leaves.
+- The environment variable `NO_COLOR` turns the colours off.
+
+Earlier lines are kept in `history.txt` in Qu's folder (`%LOCALAPPDATA%\Qu` on
+Windows, `~/.local/share/qu` on Linux, `~/Library/Application Support/Qu` on
+macOS). The environment variable `QU_HISTORY` names another file, and
+`QU_HISTORY=0` keeps none. A line that begins with a space is not kept. When the
+input is a file or a pipe, `qu repl` reads plain lines as before.
+
 ## Showing figures in the REPL (v0.4.16)
 
 In the interactive `qu repl`, the `show` command displays what you have drawn: it writes the figures finished since the last `show` as one self-contained HTML page in the system temp folder, prints the path (`show: wrote <path>`) and opens it in your default browser (`cmd /c start` on Windows, `open` on macOS, `xdg-open` elsewhere). Set `QU_NO_BROWSER=1` to write the file and print its path without opening anything. In `qu run`, Qu Studio and Jupyter, `show` does not open a browser. `:help` lists this too.
@@ -762,7 +808,7 @@ print("gpu available = {p.available}, crossover = {p.crossover}")
 | `builtins` | `builtins()` | Takes no arguments. Returns a `List` of strings: every name the engine answers to (hundreds of entries; the exact count grows as builtins are added). The builtin index is this list joined against the chapters. |
 | `apropos` | `apropos("filter")` | Takes one argument, a search substring (a string, e.g. `"filter"`). Returns a `List` of strings: every builtin name containing that substring, in engine-registration order. Returns a list rather than printing, so a script can count (`len(...)`) or loop over the hits. |
 | `help` | `help("curve_fit")` | Takes one argument, a builtin name (a string, e.g. `"curve_fit"`). Prints what is known about that name directly to the console and returns `none` — that it exists, near matches when it does not (e.g. `help("not_a_real_fn")` suggests close spellings), and where the worked examples live. Honest about its limits — the engine carries no per-builtin prose. Returns `Nothing`; the report goes straight to the console. |
-| `sandbox_mode` | `sandbox_mode(on)` | Takes one argument, `on` (a boolean). Refuses file and network access for the rest of the session and returns `none`. One way only — passing `sandbox_mode(false)` does not turn it back off, which is the point; e.g. after `sandbox_mode(true)`, a subsequent `fopen(path, "w")` raises a catchable error instead of opening the file. Returns `Nothing`. |
-| `profiling_mode`, `profile_stats` | `profiling_mode(true)` | `profiling_mode` takes one argument, a boolean (`true` to start recording, `false` to stop), and returns `none`. `profile_stats()` takes no arguments and returns a `Table` value with columns `function`, `calls`, and `seconds`, one row per builtin called while recording was on. Record per-builtin time and call counts, then read them back; off by default, because the recording itself costs something. Returns a `Table` from `profile_stats`, with columns `function`, `calls` and `seconds`; `profiling_mode` hands back no value. See also the Timers section above, which lays out all four of Qu's profiling/timing mechanisms side by side (`tic`/`toc`, `timer`/`preciseTimer`, `profile_start`/`profile_end`, and this one) and says when to reach for which. |
+| `sandbox_mode` | `sandbox_mode(on)` | Takes one argument, `on` (a boolean). From here on the script and its workers cannot write files, use the network or start programs: after `sandbox_mode(true)`, `fopen(path, "w")` is an error that `try` can catch. Reading files stays allowed. `sandbox_mode(false)` ends it, but not in a run that was started with `qu run --sandbox` (*since v0.4.52*; before that it did, and workers were not covered). Returns `none`. |
+| `profiling_mode`, `profile_stats` | `profiling_mode(on)`, `profile_stats()` | `profiling_mode` takes one argument, a boolean (`true` to start recording, `false` to stop), and returns `none`. `profile_stats()` takes no arguments and returns a `Table` value with columns `function`, `calls`, and `seconds`, one row per builtin called while recording was on. Record per-builtin time and call counts, then read them back; off by default, because the recording itself costs something. Returns a `Table` from `profile_stats`, with columns `function`, `calls` and `seconds`; `profiling_mode` hands back no value. See also the Timers section above, which lays out all four of Qu's profiling/timing mechanisms side by side (`tic`/`toc`, `timer`/`preciseTimer`, `profile_start`/`profile_end`, and this one) and says when to reach for which. |
 | `device_used` | `device_used()` | Takes no arguments. Returns a struct-like value with two fields: `.device` (a string, e.g. `"cpu"` or a GPU device name) and `.gpu_dispatches` (a number, the count of operations actually dispatched to the GPU). Reports where the accelerated work actually went — a GPU that quietly fell back to the CPU is the failure this catches. |
 | `gpu_probe_info` | `gpu_probe_info()` | Takes no arguments. Returns a struct-like value with three fields: `.available` (a boolean, whether a GPU backend was found), `.crossover` (a number, the measured matrix/problem size above which the GPU wins over the CPU — `inf` on a build without GPU support), and `.samples` (a list of the timed sample points used to compute the crossover). Reports what the GPU probe found at startup. |

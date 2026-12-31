@@ -1240,7 +1240,7 @@ pub fn parse_tagged(src: &str, file_tag: u32) -> PResult<Program> {
         return Err(ParseError { msg: e.msg, span: e.span });
     }
     let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: file_tag << LINE_BITS, header_as: None, src: src.to_string(), open: Vec::new(), unit_literal: None };
-    p.program()
+    p.program().map_err(|e| p.with_habit(e))
 }
 
 /// Parse a whole program from source text.
@@ -1264,14 +1264,15 @@ pub fn parse_expr(src: &str) -> PResult<Expr> {
     let toks = lex(src);
     let mut p = Parser { toks, i: 0, with_module_stack: Vec::new(), line_tag: 0, header_as: None, src: String::new(), open: Vec::new(), unit_literal: None };
     p.skip_terms();
-    let e = p.range_expr()?;
+    let e = p.range_expr().map_err(|e| p.with_habit(e))?;
     p.skip_terms();
     if !matches!(p.peek(), Tok::Eof) {
-        return p.err(format!(
-            "unexpected {:?} after expression (interpolated `{{...}}` must contain exactly \
+        let left: PResult<Expr> = p.err(format!(
+            "unexpected {} after expression (interpolated `{{...}}` must contain exactly \
              one complete expression)",
-            p.peek()
+            p.peek().describe()
         ));
+        return left.map_err(|e| p.with_habit(e));
     }
     Ok(e)
 }
@@ -1442,7 +1443,7 @@ impl Parser {
         if self.eat_op(op) {
             Ok(())
         } else {
-            self.err(format!("expected `{}`, found {:?}{}", op, self.peek(), self.suffix_hint()))
+            self.err(format!("expected `{}`, found {}{}", op, self.peek().describe(), self.suffix_hint()))
         }
     }
 
@@ -1464,6 +1465,207 @@ impl Parser {
             return " -- Qu has no async/await; run blocking work in `spawn(\"fn\")` and talk over `channel_send`/`channel_recv`, or react with `on`/`every` (concurrency chapter)";
         }
         ""
+    }
+
+    /// The first token of the line the parser is at, and its place.
+    fn line_start(&self) -> (&Tok, usize) {
+        let mut k = self.i;
+        while k > 0 && !matches!(self.toks[k - 1].tok, Tok::Newline) {
+            k -= 1;
+        }
+        (&self.toks[k].tok, k)
+    }
+
+    /// Adds the Qu way to an error where the text looks like another language.
+    /// Only errors are touched: nothing here changes what a script means.
+    fn with_habit(&self, mut e: ParseError) -> ParseError {
+        if e.span != self.span() || e.msg.contains(" -- ") {
+            return e;
+        }
+        if let Some(hint) = self.habit() {
+            e.msg = format!("{} -- {hint}", e.msg);
+        }
+        e
+    }
+
+    fn habit(&self) -> Option<String> {
+        const BLOCK: &str = "a block in Qu starts without `:` and closes with `end`";
+        const BRACES: &str = "a block in Qu has no braces: it starts on the next line and closes with `end`";
+        const COMMENT: &str = "a comment starts with `#`";
+        let (first, start) = self.line_start();
+        let t = self.peek();
+        let prev = if self.i > start { &self.toks[self.i - 1].tok } else { &Tok::Newline };
+        let word = |t: &Tok, w: &[&str]| matches!(t, Tok::Ident(n) if w.contains(&n.as_str()));
+        let op = |t: &Tok, w: &[&str]| matches!(t, Tok::Op(o) if w.contains(o));
+        let head = |w: &[&str]| matches!(first, Tok::Keyword(k) if w.contains(k)) || word(first, w);
+        let at_start = self.i == start;
+        // after an operator the lexer leaves the line break out
+        let here = self.span().line;
+        let on_line = |k: usize| self.toks.get(k).is_some_and(|t| t.span.line <= here && !matches!(t.tok, Tok::Newline | Tok::Eof));
+        let ends_line = !on_line(self.i + 1);
+
+        let line_ends_at = |k: usize| self.toks.get(k + 1).is_none_or(|t| t.span.line > self.toks[k].span.line || matches!(t.tok, Tok::Newline | Tok::Eof));
+
+        // `x++`: the parser is somewhere behind it, often in the next line
+        for k in start + 1..self.i {
+            if let (Tok::Op(a @ ("+" | "-")), Tok::Op(b)) = (&self.toks[k - 1].tok, &self.toks[k].tok) {
+                if a == b && self.toks[k - 1].span.end == self.toks[k].span.start && line_ends_at(k) {
+                    return Some(format!("write `x {a}= 1`"));
+                }
+            }
+        }
+        // `if x > 1 {`: read as the start of a record
+        let mut closed = 0;
+        for k in (start + 1..self.i).rev() {
+            match self.toks[k].tok {
+                Tok::Op("}") => closed += 1,
+                Tok::Op("{") if closed > 0 => closed -= 1,
+                Tok::Op("{") => {
+                    let after_value = !matches!(self.toks[k - 1].tok, Tok::Op(o) if o != ")" && o != "]");
+                    if after_value && line_ends_at(k) {
+                        return Some(BRACES.into());
+                    }
+                    break;
+                }
+                _ => {}
+            }
+        }
+
+        // comments
+        if at_start && matches!(t, Tok::Unknown('%')) {
+            return Some(COMMENT.into());
+        }
+        if op(t, &["/"]) && op(prev, &["/"]) {
+            return Some(if self.i == start + 1 {
+                COMMENT.into()
+            } else {
+                "for a division without a remainder write `floor(a / b)`; a comment starts with `#`".into()
+            });
+        }
+        if at_start && op(t, &["/"]) {
+            return Some(COMMENT.into());
+        }
+        if self.i > start && matches!(t, Tok::Str(_)) && matches!(prev, Tok::Str(s) if s.is_empty()) {
+            return Some(COMMENT.into());
+        }
+        if matches!(t, Tok::Unknown('%')) {
+            return Some("the remainder is the infix `mod`: write `7 mod 3`".into());
+        }
+        // words that open a statement elsewhere
+        if head(&["def", "fn", "func", "proc"]) {
+            return Some("a function is `function f(x)` ... `return y` ... `end`, or in one line `f(x) := x^2`".into());
+        }
+        if head(&["elif"]) {
+            return Some("in Qu this is `elseif`".into());
+        }
+        if head(&["let", "var", "auto", "local", "int", "float", "double"]) && matches!(self.toks.get(start + 1).map(|t| &t.tok), Some(Tok::Ident(_))) {
+            return Some("a variable is made by its first value: `x = 3`".into());
+        }
+        if head(&["except", "finally"]) {
+            return Some("in Qu this is `try` ... `catch e` ... `end`".into());
+        }
+        if head(&["raise", "throw"]) {
+            return Some("in Qu this is `error(\"text\")`".into());
+        }
+        if head(&["switch", "match"]) {
+            return Some("in Qu this is `select case x` ... `case 1` ... `case else` ... `end`".into());
+        }
+        if head(&["from"]) || (head(&["import"]) && op(t, &["."])) {
+            return Some("Qu's own functions need no import; `import \"file.qu\"` brings in another script".into());
+        }
+        if head(&["del", "delete"]) {
+            return Some("a variable needs no deleting; `x = none` frees what it held".into());
+        }
+        // functions
+        if head(&["function"]) && op(t, &["="]) {
+            return Some("in Qu the result comes last: `function f(x)` ... `return y` ... `end`".into());
+        }
+        if op(t, &["@"]) && matches!(prev, Tok::Op("=" | "(" | ",")) {
+            return Some("a short function is `x => x^2`".into());
+        }
+        if word(prev, &["lambda"]) {
+            return Some("a short function is `x => x^2`, with two arguments `(x, y) => x + y`".into());
+        }
+        if head(&["return"]) && op(t, &[","]) {
+            return Some("a function returns one value: `return {a = x, b = y}`, then `r = f(...)`, `r.a`".into());
+        }
+        // several names on the left
+        let left = (start..self.i).all(|k| matches!(self.toks[k].tok, Tok::Ident(_) | Tok::Op("," | "[" | "]" | "(" | ")")));
+        let more = (self.i..self.toks.len()).take_while(|k| on_line(*k)).any(|k| self.toks[k].tok == Tok::Op("="));
+        if left && self.i > start && ((op(t, &[","]) && more) || (op(t, &["="]) && op(prev, &["]", ")"]) && op(first, &["[", "("]))) {
+            return Some("one name on the left: `r = f(x)`, then `a = r[0]`, `b = r[1]` (a record: `r.name`)".into());
+        }
+        if head(&["for"]) && op(t, &[","]) {
+            return Some("a loop has one variable: `for k in 0 to length(x)-1`, and in it `v = x[k]`".into());
+        }
+        if op(t, &["="]) && op(prev, &[")"]) && matches!(first, Tok::Ident(_)) {
+            return Some("an element is set with square brackets, counted from 0: `x[0] = 5`".into());
+        }
+        if op(t, &[":"]) && matches!(prev, Tok::Op("(" | ",")) {
+            return Some("elements are taken with square brackets, counted from 0: `A[:, 0]`".into());
+        }
+        if op(t, &["{"]) && matches!(prev, Tok::Ident(_)) && !ends_line {
+            return Some("elements are taken with square brackets, counted from 0: `x[0]`".into());
+        }
+        // blocks
+        if head(&["if", "elseif", "else", "while", "for", "function", "try", "class", "with", "do"]) {
+            if op(t, &[":"]) && ends_line {
+                return Some(BLOCK.into());
+            }
+            if op(t, &["{"]) && ends_line {
+                return Some(BRACES.into());
+            }
+        }
+        // comparisons
+        if op(t, &["="]) && matches!(prev, Tok::Op("=" | "==" | "!=")) {
+            return Some("equal is `==`, not equal is `!=`".into());
+        }
+        if (op(t, &["="]) && matches!(prev, Tok::Unknown('~') | Tok::Op("~"))) || (op(t, &[">"]) && op(prev, &["<"])) {
+            return Some("not equal is `!=`".into());
+        }
+        if matches!(t, Tok::Unknown('!')) {
+            return Some("not is written `not x`".into());
+        }
+        if op(t, &["="]) && head(&["if", "elseif", "while"]) {
+            return Some("to compare write `==`".into());
+        }
+        if word(prev, &["is"]) || word(t, &["is"]) {
+            return Some("to compare write `x == none`".into());
+        }
+        if op(t, &["="]) && matches!(first, Tok::Ident(_)) && (start..self.i).any(|k| self.toks[k].tok == Tok::Op("=")) {
+            return Some("one assignment in a line: `x = 3`, then `y = 3`".into());
+        }
+        // values
+        if matches!(t, Tok::Keyword("if")) && self.i > start && (start..self.i).any(|k| self.toks[k].tok == Tok::Op("=")) {
+            return Some("a choice in one line is `x = c ? a : b`".into());
+        }
+        if matches!(t, Tok::Str(_)) && word(prev, &["f"]) {
+            return Some("Qu fills in `{x}` in every text, without an `f` before it".into());
+        }
+        if op(prev, &["{"]) || (op(t, &[":"]) && (start..self.i).any(|k| self.toks[k].tok == Tok::Op("{"))) {
+            return Some("a record is `{a = 1, b = 2}`; for keys that are texts, `d = dict()`, `d[\"a\"] = 1`".into());
+        }
+        if op(t, &["..."]) || (op(t, &["\\"]) && ends_line) {
+            return Some("a line that ends with an operator, a comma or an open bracket goes on by itself".into());
+        }
+        if op(t, &["@"]) {
+            return Some("the product of matrices is `A * B`, element by element `A .* B`".into());
+        }
+        // `[1 2 3]`
+        let value = |t: &Tok| matches!(t, Tok::Int(_) | Tok::Float(_) | Tok::Ident(_) | Tok::Str(_) | Tok::UnitLit(..) | Tok::Imag(_));
+        if value(t) && (value(prev) || op(prev, &["]", ")"])) {
+            let mut depth = 0i32;
+            for k in (start..self.i).rev() {
+                match &self.toks[k].tok {
+                    Tok::Op("]" | ")") => depth += 1,
+                    Tok::Op("(") if depth == 0 => break,
+                    Tok::Op("[" | "(") if depth > 0 => depth -= 1,
+                    Tok::Op("[") => return Some("elements are separated by commas, rows by `;`: `[1, 2; 3, 4]`".into()),
+                    _ => {}
+                }
+            }
+        }
+        None
     }
 
     fn suffix_refused<T>(&self, name: &str, sigil: Sigil, why: &str) -> PResult<T> {
@@ -1494,8 +1696,8 @@ impl Parser {
             }
         }
         self.err(format!(
-            "expected end of statement (newline or `;`), found {:?}{}",
-            self.peek(),
+            "expected end of statement (newline or `;`), found {}{}",
+            self.peek().describe(),
             self.suffix_hint()
         ))
     }
@@ -3646,8 +3848,17 @@ impl Parser {
     /// The input ended inside a block: report it where the block opened.
     fn never_closed(&self, closer: &str) -> ParseError {
         let (word, span) = self.open.last().copied().unwrap_or(("block", self.span()));
+        // `endif`, `endfor` (Octave), `fi`, or a closing brace
+        let closes = |t: &&Token| match &t.tok {
+            Tok::Ident(w) => matches!(w.as_str(), "endif" | "endfor" | "endwhile" | "endfunction" | "endswitch" | "end_if" | "end_for" | "fi" | "done"),
+            _ => false,
+        };
+        let other = match self.toks.iter().find(closes) {
+            Some(t) if self.open.len() > 0 => format!(" -- {} is written `end` in Qu", t.tok.describe()),
+            _ => String::new(),
+        };
         ParseError {
-            msg: format!("this `{word}` is never closed: {closer} before the end of the file{}", self.also_open()),
+            msg: format!("this `{word}` is never closed: {closer} before the end of the file{}{other}", self.also_open()),
             span,
         }
     }
@@ -3715,7 +3926,7 @@ impl Parser {
                 self.bump();
                 Ok(k.to_string())
             }
-            _ => self.err(format!("expected {}", what)),
+            t => self.err(format!("expected {what}, found {}", t.describe())),
         }
     }
 
@@ -3727,7 +3938,7 @@ impl Parser {
             }
             Tok::Suffixed(name, s) => self.suffix_refused(&name, s, "a type suffix cannot be used here"),
             Tok::Keyword(k) => self.err(format!("`{k}` is a keyword; write `` `{k}` `` to use it as a name (or pick another name)")),
-            _ => self.err("expected an identifier"),
+            t => self.err(format!("expected a name, found {}", t.describe())),
         }
     }
 
@@ -3764,6 +3975,17 @@ impl Parser {
         Ok(start)
     }
 
+    /// `for k in 1:3:` -- without this the `:` would go on into the next line
+    /// and the loop would run to the value of its own first statement.
+    fn refuse_block_colon(&self) -> PResult<()> {
+        let here = self.span().line;
+        let ends_line = self.at_op(":") && self.toks.get(self.i + 1).is_none_or(|t| t.span.line > here || matches!(t.tok, Tok::Newline | Tok::Eof));
+        if ends_line && matches!(self.line_start().0, Tok::Keyword("for" | "while" | "if" | "elseif")) {
+            return self.err("unexpected `:` at the end of the line");
+        }
+        Ok(())
+    }
+
     fn range_expr(&mut self) -> PResult<Expr> {
         let start = self.expression()?;
         if self.eat_kw("to") {
@@ -3789,9 +4011,11 @@ impl Parser {
         // requires exactly two colons (three parts); anything else rewinds
         // and is left for the caller to reject.
         if self.at_op(":") {
+            self.refuse_block_colon()?;
             let save = self.i;
             self.bump(); // :
             if let Ok(mid) = self.expression() {
+                self.refuse_block_colon()?;
                 if self.eat_op(":") {
                     let stop = self.expression()?;
                     return Ok(Expr::Range {
@@ -3843,6 +4067,15 @@ impl Parser {
                 params: vec![Param { name: p, suffix: None, ty: None, default: None }],
                 body: FnBody::Expr(Box::new(body)),
             });
+        }
+        // `(t, y) => -2*y`: the same with several parameters, or none. The
+        // brackets are a list of values until the `=>` after them says
+        // otherwise, as with `(t, y) := ...`.
+        if self.at_op("(") && self.paren_close_offset(0).is_some_and(|after| matches!(self.peek_at(after + 1), Tok::Op("=>"))) {
+            let params = self.param_list()?;
+            self.expect_op("=>")?;
+            let body = self.expression()?;
+            return Ok(Expr::Lambda { params, body: FnBody::Expr(Box::new(body)) });
         }
         // `run <queueExpr> on <poolExpr>` (§47.3) — see `Expr::Run`'s doc
         // comment for why this is hooked here (top of the expression
@@ -3990,6 +4223,10 @@ impl Parser {
                     });
                 }
             }
+            // `if x in names`, as in Python.
+            return self.err(
+                "`in` converts units (`f in kHz`) -- to ask whether a list holds a value, write `contains(list, value)`",
+            );
         }
         Ok(e)
     }
@@ -4492,7 +4729,18 @@ impl Parser {
         } else {
             Some(self.expression()?)
         };
+        // the same range as in `for`: `x[0 to 3]`, `x[0 to end step 2]`
+        if self.eat_kw("to") {
+            let hi = Some(self.expression()?);
+            let step = if self.eat_kw("step") { Some(self.expression()?) } else { None };
+            return Ok(Idx::Slice { lo, hi, step });
+        }
         if self.eat_op(":") {
+            // Python's step comes last. Read in Qu's order, `x[::2]` would be
+            // the first three elements.
+            if self.at_op(":") && !matches!(self.peek_at(1), Tok::Op("]" | ",")) {
+                return self.err("the step stands in the middle in Qu: every second element is `x[0:2:end]`");
+            }
             let second = if self.at_op("]") || self.at_op(",") || self.at_op(":") {
                 None
             } else {
@@ -4686,7 +4934,7 @@ impl Parser {
                  write `` `{k}` `` to use it as a name, or pick another identifier",
                 qu_lexer::KEYWORDS.join(", ")
             )),
-            other => self.err(format!("unexpected {:?} in expression", other)),
+            other => self.err(format!("expected a value, found {}", other.describe())),
         }
     }
 
@@ -4943,6 +5191,99 @@ mod tests {
         }
         // `print = 5` still assigns a variable literally named `print`.
         assert!(matches!(ok("print = 5").real()[0], Stmt::Assign { .. }));
+    }
+
+    /// What people write who come from Python, MATLAB or C, and the Qu way
+    /// that the error has to name.
+    #[test]
+    fn habits_from_other_languages_get_the_qu_way() {
+        let mut wrong = Vec::new();
+        for (src, hint) in [
+            ("if x > 1:\n    y = 1\nend", "without `:`"),
+            ("while x > 1:\n    y = 1\nend", "without `:`"),
+            ("function f(x):\n    return x\nend", "without `:`"),
+            ("for k in 1:3:\n    print(k)\nend", "without `:`"),
+            ("for k in [1, 2]:\n    print(k)\nend", "without `:`"),
+            ("for k in 0 to 3:\n    print(k)\nend", "without `:`"),
+            ("try:\n    x = 1\ncatch e\nend", "without `:`"),
+            ("if x > 1\n    y = 1\nelse:\n    y = 2\nend", "without `:`"),
+            ("for k in 1:3\n    y = k\nendfor", "`endfor` is written `end`"),
+            ("if x\n    y = 1\nendif", "`endif` is written `end`"),
+            ("if x > 1 {\n    print(1)\n}", "no braces"),
+            ("function f(x) {\n    return x\n}", "no braces"),
+            ("for k in 1:3 {\n    print(k)\n}", "no braces"),
+            ("def f(x):\n    return x", "function f(x)"),
+            ("if x\n    y = 1\nelif z\n    y = 2\nend", "elseif"),
+            ("let x = 3", "x = 3"),
+            ("var x = 3", "x = 3"),
+            ("% text", "#"),
+            ("// text", "#"),
+            ("/* text */", "#"),
+            ("\"\"\"text\"\"\"\nx = 1", "#"),
+            ("x = 7 // 2", "floor(a / b)"),
+            ("x = 7 % 2", "7 mod 3"),
+            ("raise \"bad\"", "error("),
+            ("switch x\n    case 1\nend", "select case"),
+            ("from numpy import array", "need no import"),
+            ("import scipy.signal", "need no import"),
+            ("del x", "x = none"),
+            ("function y = f(x)\n    y = x\nend", "return y"),
+            ("f = @(x) x^2", "x => x^2"),
+            ("f = lambda v: v^2", "x => x^2"),
+            ("function f(x)\n    return x, 2\nend", "return {a = x, b = y}"),
+            ("a, b = size(x)", "a = r[0]"),
+            ("[a, b] = size(x)", "a = r[0]"),
+            ("(a, b) = size(x)", "a = r[0]"),
+            ("for i, v in enumerate(x)\nend", "one variable"),
+            ("x(2) = 5", "x[0] = 5"),
+            ("print(A(:, 1))", "A[:, 0]"),
+            ("print(x{1})", "x[0]"),
+            ("if 3 === 3\nend", "`==`"),
+            ("if 3 ~= 2\nend", "`!=`"),
+            ("if 3 <> 2\nend", "`!=`"),
+            ("x = !true", "not x"),
+            ("if x = 1\nend", "`==`"),
+            ("if x is None\nend", "x == none"),
+            ("x = y = 3", "one assignment"),
+            ("x = 1 if y > 2 else 3", "c ? a : b"),
+            ("print(f\"a {1+1}\")", "every text"),
+            ("x = {\"a\": 1}", "{a = 1, b = 2}"),
+            ("x = {a: 1}", "{a = 1, b = 2}"),
+            ("x = 1 + ...\n    2", "goes on by itself"),
+            ("x = 1 + \\\n    2", "goes on by itself"),
+            ("i++", "x += 1"),
+            ("i--\nx = 1", "x -= 1"),
+            ("print(A @ A)", "A * B"),
+            ("x = [1 2 3]", "commas"),
+            ("x = [a b]", "commas"),
+            ("y = x[::2]", "x[0:2:end]"),
+        ] {
+            match parse(src) {
+                Ok(_) => wrong.push(format!("{src:?} is no error")),
+                Err(e) if !e.msg.contains(hint) || ["Op(", "Ident(", "Eof"].iter().any(|t| e.msg.contains(t)) => wrong.push(format!("{src:?} says: {}", e.msg)),
+                Err(_) => {}
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // an ordinary slip gets no advice
+        for src in ["x = (1", "x = 3 4", "y = f(1, )", "x = 3 *"] {
+            let msg = parse(src).expect_err(src).msg;
+            assert!(!msg.contains(" -- "), "{src:?} says: {msg}");
+        }
+        // and these are not mistakes
+        for src in ["x = 1:3", "y = x[1:]", "y = x[:]", "y = x[0:2:end]", "y = a ? b : c", "for k in 1:3\nend", "z = {a = 1}", "s = \"\"", "x = 1:3:\n  10"] {
+            ok(src);
+        }
+    }
+
+    #[test]
+    fn an_index_takes_the_same_range_as_a_loop() {
+        for (src, step) in [("y = x[0 to 3]", false), ("y = x[a to end step 2]", true), ("y = A[1, 0 to 3]", false)] {
+            let p = ok(src);
+            let Stmt::Assign { rhs: Expr::Index { indices, .. }, .. } = &p.real()[0] else { panic!("{src}") };
+            assert!(matches!(indices.last(), Some(Idx::Slice { lo: Some(_), hi: Some(_), step: s }) if s.is_some() == step), "{src}");
+        }
+        ok("x[0 to 3] = 0");
     }
 
     #[test]
@@ -5595,7 +5936,7 @@ mod tests {
         // expression, so the old code silently returned `Ok(Name("n"))`.
         let err = parse_expr("n % 2 == 0 ? 100 : 200").unwrap_err();
         assert!(
-            err.msg.contains("Unknown('%')"),
+            err.msg.contains("`%`"),
             "expected the error to name the actual offending token, got: {}",
             err.msg
         );

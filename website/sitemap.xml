@@ -133,10 +133,12 @@
   <url><loc>https://qu.kallelay.com/docs/studio-fit-tab.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/studio-loop-tab.html</loc></url>
   <url><loc>https://qu.kallelay.com/docs/tour.html</loc></url>
+  <url><loc>https://qu.kallelay.com/docs/windows-forms.html</loc></url>
   <url><loc>https://qu.kallelay.com/download.html</loc></url>
   <url><loc>https://qu.kallelay.com/dsp-course.html</loc></url>
   <url><loc>https://qu.kallelay.com/editors.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/DataFrame.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/Frame.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/StreamFile.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/StreamURL.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ablation_study.html</loc></url>
@@ -253,6 +255,7 @@
   <url><loc>https://qu.kallelay.com/fn/betastat.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/bin2dec.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binary_dataset.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/bincount.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binocdf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binofit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/binoinv.html</loc></url>
@@ -291,6 +294,7 @@
   <url><loc>https://qu.kallelay.com/fn/bytes_write.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cache_clear.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cache_info.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/calculate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/calibrate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cancel.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cancelled.html</loc></url>
@@ -326,9 +330,11 @@
   <url><loc>https://qu.kallelay.com/fn/chi2stat.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chirp.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chisquare.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/choice.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chol.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/chr.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/circle.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/circshift.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/circuit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/circuit_fit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/circuit_impedance.html</loc></url>
@@ -405,6 +411,8 @@
   <url><loc>https://qu.kallelay.com/fn/ctranspose.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cubic_hermite.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cubic_spline.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cummax.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/cummin.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cumprod.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cumsum.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/cumtrapz.html</loc></url>
@@ -431,6 +439,7 @@
   <url><loc>https://qu.kallelay.com/fn/decompress_bytes.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/deconv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/dedent.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/deg2rad.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/delay.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/delta_e.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/denoise.html</loc></url>
@@ -600,6 +609,7 @@
   <url><loc>https://qu.kallelay.com/fn/fifo.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/figure.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/figure_background.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/figure_data.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/figure_size.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/file_exists.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/file_history.html</loc></url>
@@ -743,7 +753,9 @@
   <url><loc>https://qu.kallelay.com/fn/hstack.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hsv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/html2md.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/http_file.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/http_get.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/http_reply.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/huffman_decode.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/huffman_encode.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/hum.html</loc></url>
@@ -829,6 +841,7 @@
   <url><loc>https://qu.kallelay.com/fn/interp_eval.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/interpolate_at.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/interpolate_nan.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/intersect.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/inv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/inverse_transform.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/invert.html</loc></url>
@@ -843,6 +856,7 @@
   <url><loc>https://qu.kallelay.com/fn/isbanded.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/isdiag.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/isfinite.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/isin.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/isinf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/isnan.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/isolation_forest.html</loc></url>
@@ -1066,6 +1080,7 @@
   <url><loc>https://qu.kallelay.com/fn/nesterov_sgd.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/net_evaluate.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/newton.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/nextpow2.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nmf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nnls.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/nnz.html</loc></url>
@@ -1093,6 +1108,7 @@
   <url><loc>https://qu.kallelay.com/fn/one_of.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ones.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ones_like.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/open_app.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/optimizer_step.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/or.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/ord.html</loc></url>
@@ -1105,6 +1121,7 @@
   <url><loc>https://qu.kallelay.com/fn/pad_bytes.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pad_left.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pad_right.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/page_send.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/palette.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/panel.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/parallel.html</loc></url>
@@ -1159,6 +1176,7 @@
   <url><loc>https://qu.kallelay.com/fn/pdf.fix_field_names.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.fonts.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.form_fields.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/pdf.from_html.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.from_images.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.images.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pdf.info.html</loc></url>
@@ -1196,6 +1214,8 @@
   <url><loc>https://qu.kallelay.com/fn/permutations.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/phase.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/phase_delay.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/pick_file.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/pick_folder.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pid_init.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pie.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/pinv.html</loc></url>
@@ -1301,9 +1321,11 @@
   <url><loc>https://qu.kallelay.com/fn/process_pid.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/process_poll.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/process_read.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/process_read_line.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/process_read_stderr.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/process_spawn.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/process_wait.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/process_write.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/processor.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/prod.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/profile_end.html</loc></url>
@@ -1341,6 +1363,7 @@
   <url><loc>https://qu.kallelay.com/fn/quick_mlp.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/qwen_layer.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/r2.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/rad2deg.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/radam.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/raincloud.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rand.html</loc></url>
@@ -1348,6 +1371,7 @@
   <url><loc>https://qu.kallelay.com/fn/randn.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/random_forest_model.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/random_walk.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/randperm.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/range.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/range_decode.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/range_encode.html</loc></url>
@@ -1384,6 +1408,7 @@
   <url><loc>https://qu.kallelay.com/fn/read_npz.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_struct.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_structs.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/read_text.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_uint16.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_uint32.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/read_uint64.html</loc></url>
@@ -1465,6 +1490,7 @@
   <url><loc>https://qu.kallelay.com/fn/robust_scale.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/roc_auc.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/roc_curve.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/roll.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rolling_max.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rolling_mean.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/rolling_min.html</loc></url>
@@ -1479,6 +1505,7 @@
   <url><loc>https://qu.kallelay.com/fn/rtrim.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/run_for.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/run_for_stats.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/run_script.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sample_to_time.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sandbox_mode.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sarsa.html</loc></url>
@@ -1504,6 +1531,7 @@
   <url><loc>https://qu.kallelay.com/fn/score_regressor.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/scpi.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/search_space.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/searchsorted.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sech.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/seed.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/seek.html</loc></url>
@@ -1528,6 +1556,7 @@
   <url><loc>https://qu.kallelay.com/fn/set_bit.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/set_metadata.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/set_start_time.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/setdiff.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/setenv.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sfdr.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sgd.html</loc></url>
@@ -1537,6 +1566,7 @@
   <url><loc>https://qu.kallelay.com/fn/sharpen.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/shell.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/shortest_path.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/shuffle.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sigma_delta.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sigmoid.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sign.html</loc></url>
@@ -1554,6 +1584,7 @@
   <url><loc>https://qu.kallelay.com/fn/sin.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sinad.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sinad_estimate.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/sinc.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sine.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/sinh.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/size.html</loc></url>
@@ -1636,6 +1667,7 @@
   <url><loc>https://qu.kallelay.com/fn/stft.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/stop.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/stop_grad.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/stop_server.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/str.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/stratified_split.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/strip_ansi.html</loc></url>
@@ -1753,11 +1785,13 @@
   <url><loc>https://qu.kallelay.com/fn/unifpdf.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unifrnd.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unifstat.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/union.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unique.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unit_scale.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/units.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unpack.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/unsetenv.html</loc></url>
+  <url><loc>https://qu.kallelay.com/fn/unwrap.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/update.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/update_plot.html</loc></url>
   <url><loc>https://qu.kallelay.com/fn/upper.html</loc></url>

@@ -18,6 +18,9 @@ qu-interp = { path = "../qu-interp" }
 # dependency would be a worse trade than it looks: qu-interp already
 # depends on this exact version, so the CLI adds nothing to the build.
 serde_json = { version = "1", features = ["preserve_order"] }
+# The line editor of the prompt (`prompt.rs`): arrow keys, Tab, history, and
+# text beside the line. MIT; no system library.
+rustyline = { version = "19", default-features = false, features = ["with-file-history"] }
 
 [build-dependencies]
 # Windows version information, icon and manifest for the executable (see build.rs)

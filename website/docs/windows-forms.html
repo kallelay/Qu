@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--qu:head-->
+<title>Windows &amp; Forms — Qu documentation</title>
+<meta name="description" content="A Qu program can have a window of its own. There are two ways to fill it:">
+<link rel="canonical" href="https://qu.kallelay.com/docs/windows-forms.html">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Qu programming language">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows &amp; Forms — Qu documentation">
+<meta property="og:description" content="A Qu program can have a window of its own. There are two ways to fill it:">
+<meta property="og:url" content="https://qu.kallelay.com/docs/windows-forms.html">
+<meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Windows &amp; Forms — Qu documentation">
+<meta name="twitter:description" content="A Qu program can have a window of its own. There are two ways to fill it:">
+<meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://qu.kallelay.com/docs.html"},{"@type":"ListItem","position":3,"name":"Windows & Forms","item":"https://qu.kallelay.com/docs/windows-forms.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Windows & Forms","description":"A Qu program can have a window of its own. There are two ways to fill it:","url":"https://qu.kallelay.com/docs/windows-forms.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<!--/qu:head-->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body class="doc">
+<!--qu:top--><a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top"><div class="wrap">
+  <a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="../learn.html">Learn</a>
+    <a href="../docs.html" aria-current="page">Docs</a>
+    <a href="../refs.html">Reference</a>
+    <a href="../demos.html">Demos</a>
+    <a href="../showcase.html">Hall of Fame</a>
+    <a href="../editors.html">Editors</a>
+    <a href="../agents.html">AI agents</a>
+    <a href="../changelog.html">Changelog</a>
+  </nav>
+  <div class="bartools">
+    <button class="iconbtn searchbtn" type="button" data-search aria-label="Search the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="slbl">Search docs</span><kbd>Ctrl K</kbd></button>
+    <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="theme-ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="theme-ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="dlbtn" href="../download.html">Download</a>
+    <button class="iconbtn menubtn" type="button" aria-controls="topnav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div></header>
+<div id="main" tabindex="-1"></div><!--/qu:top-->
+
+
+
+<div class="doclayout">
+<nav class="side">
+<p class="sidegroup">Getting started</p>
+<ul>
+<li><a href="course-map.html">Course Map</a></li>
+<li><a href="start-here.html">Start Here</a></li>
+<li><a href="from-zero.html">From Zero</a></li>
+<li><a href="quickstart.html">Quickstart</a></li>
+<li><a href="fundamentals.html">Fundamentals</a></li>
+<li><a href="numerics-dsp.html">Numerics, DSP & Linear Algebra</a></li>
+<li><a href="specialized.html">Specialized Domains</a></li>
+<li><a href="studio-fit-tab.html">Studio: the Fit tab</a></li>
+<li><a href="studio-loop-tab.html">Studio: the Loop tab</a></li>
+<li><a href="ml-lab.html">Studio: the Machine Learning lab</a></li>
+<li><a href="contributing-examples.html">Contributing Examples</a></li>
+</ul>
+<p class="sidegroup">Standard library</p>
+<ul>
+<li><a href="stdlib-overview.html">Standard Library</a></li>
+<li><a href="builtin-index.html">Builtin Index</a></li>
+<li><a href="core-math.html">Core Maths & Linear Algebra</a></li>
+<li><a href="signal-processing.html">Signal Processing</a></li>
+<li><a href="compressed-sensing.html">Compressed Sensing</a></li>
+<li><a href="noise.html">Noise & Distortion</a></li>
+<li><a href="statistics-ml.html">Statistics & ML</a></li>
+<li><a href="plotting.html">Plotting</a></li>
+<li><a href="images.html">Images</a></li>
+<li><a href="collections-strings.html">Collections & Strings</a></li>
+<li><a href="file-io.html">File I/O</a></li>
+<li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html" class="here">Windows & Forms</a></li>
+<li><a href="sim.html">Interactive Simulations</a></li>
+<li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
+</ul>
+<p class="sidegroup">Performance</p>
+<ul>
+<li><a href="performance.html">Performance & Optimization</a></li>
+</ul>
+<p class="sidegroup">Reference</p>
+<ul>
+<li><a href="agent-guide.html">Agent Guide</a></li>
+<li><a href="tour.html">Language Tour</a></li>
+<li><a href="spec.html">Language Specification</a></li>
+</ul>
+<p class="sidegroup">DSP course</p>
+<ul>
+<li><a href="dsp-00-overview.html">Overview</a></li>
+<li><a href="dsp-01-signal-classification.html">Signal Classification</a></li>
+<li><a href="dsp-02-lti-convolution.html">LTI Systems and Convolution</a></li>
+<li><a href="dsp-03-sampling-quantization.html">Sampling and Quantization</a></li>
+<li><a href="dsp-04-fourier-dft-fft.html">Fourier, DFT & FFT</a></li>
+<li><a href="dsp-05-laplace-z-transforms.html">Laplace & Z-Transforms</a></li>
+<li><a href="dsp-06-time-frequency-wavelets.html">Time-Frequency & Wavelets</a></li>
+<li><a href="dsp-07-analog-digital-filters.html">Analog and Digital Filters</a></li>
+<li><a href="dsp-08-fir-iir-design.html">FIR and IIR Design</a></li>
+<li><a href="dsp-09-adaptive-filtering.html">Adaptive Filtering</a></li>
+<li><a href="dsp-10-random-processes-psd.html">Random Processes & PSD</a></li>
+<li><a href="dsp-11-detection-estimation.html">Detection & Estimation</a></li>
+<li><a href="dsp-12-wiener-kalman-filters.html">Wiener & Kalman Filters</a></li>
+<li><a href="dsp-13-modulation-demodulation.html">Modulation and Demodulation</a></li>
+<li><a href="dsp-14-channels-equalization.html">Channels and Equalization</a></li>
+<li><a href="dsp-15-coding-compression.html">Coding and Compression</a></li>
+<li><a href="dsp-16-image-video-processing.html">Image & Video Processing</a></li>
+<li><a href="dsp-17-speech-audio-processing.html">Speech & Audio Processing</a></li>
+<li><a href="dsp-18-array-spatial-processing.html">Array & Spatial Processing</a></li>
+<li><a href="dsp-19-multirate-filter-banks.html">Multirate DSP and Filter Banks</a></li>
+<li><a href="dsp-20-sparse-compressed-sensing.html">Sparse and Compressed Sensing</a></li>
+<li><a href="dsp-21-ml-for-signals.html">Machine Learning for Signals</a></li>
+<li><a href="dsp-22-dsp-hardware-fixed-point.html">DSP Hardware and Fixed Point</a></li>
+<li><a href="dsp-23-realtime-embedded-dsp.html">Real-Time Embedded DSP</a></li>
+<li><a href="dsp-24-radar-biomedical-control.html">Radar, Biomedical, and Control</a></li>
+</ul>
+</nav>
+
+<main class="docmain">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../docs.html">Documentation</a><span class="sep" aria-hidden="true">/</span><span>Standard library</span></nav>
+<h1>Windows & Forms</h1>
+<nav class="onthispage"><a href="#s0">Forms: <code>Frame</code></a><a href="#s43">Pages: <code>open_app</code></a><a href="#s90">As a program of its own</a><a href="#s132">Asking for a file</a></nav>
+<p>A Qu program can have a window of its own. There are two ways to fill it:</p>
+<div class="tablewrap"><table>
+<tr><td>You want</td><td>Use</td></tr>
+<tr><td>sliders, buttons, fields and plots, without writing HTML</td><td>a form: <code>Frame(...)</code></td></tr>
+<tr><td>a surface of your own design, drawn with HTML, SVG or a canvas</td><td>a page: <code>open_app(...)</code></td></tr>
+</table></div>
+<p>Both work with plain <code>qu program.qu</code> and in a program made with <code>qu build</code>. On Windows the window is the web view that is part of the system (WebView2), so no browser is started and there is nothing to install. On macOS and Linux an installed browser of the Chromium family (Edge, Chrome, Chromium or Brave) shows it, without tabs and address bar and with a profile of its own; a Windows PC without WebView2 does the same.</p>
+<h2 id="s0">Forms: <code>Frame</code></h2>
+<p><em>Forms open their own window since v0.4.52. Before, only Qu Studio showed them.</em></p>
+<div class="example"><pre class="hl"><code>t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">10</span>, <span class="n">400</span>)
+u = <span class="f">sin</span>(t) + <span class="n">0.25</span> * <span class="f">randn</span>(<span class="n">400</span>)
+
+f = <span class="f">Frame</span>(<span class="s">"Smoothing"</span>)
+n = f.<span class="f">add</span>(<span class="s">"slider"</span>, <span class="a">text</span>=<span class="s">"Points"</span>, <span class="a">min</span>=<span class="n">1</span>, <span class="a">max</span>=<span class="n">61</span>, <span class="k">step</span>=<span class="n">2</span>, <span class="a">value</span>=<span class="n">15</span>)
+p = f.<span class="f">add</span>(<span class="s">"plot"</span>, <span class="a">x</span>=t, <span class="a">y</span>=u, <span class="a">xlabel</span>=<span class="s">"Time (s)"</span>, <span class="a">ylabel</span>=<span class="s">"$U$ (V)"</span>)
+
+n.<span class="f">on</span>(<span class="s">"change"</span>, <span class="a">e</span> =&gt; p.<span class="f">set</span>(<span class="a">y</span>=<span class="f">rolling_mean</span>(u, n.value)))
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<p><code>Frame</code> makes a window, <code>add</code> puts a widget into it, <code>on</code> says what happens, and <code>show</code> marks it as visible. The window opens when the script has reached its last line, and <code>qu</code> ends when the last window is closed. A line after <code>f.show()</code> therefore runs before the user has done anything; what is to happen at the end belongs into a function given to <code>f.on("close", ...)</code>.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>Frame</code></td><td><code>Frame(title, [layout="column"], [width=], [height=])</code></td><td>Makes a window with the given title and returns it; it is not visible before <code>show()</code>. <code>layout=</code> is <code>"column"</code>, <code>"row"</code> or <code>"grid"</code> and arranges what is added to it. <code>width=</code> and <code>height=</code> give its size in pixels; without them it takes the size of its content. <em>Its own window outside Qu Studio: added in v0.4.52</em></td></tr>
+</table></div>
+<p>A window or widget <code>w</code> has these methods:</p>
+<div class="tablewrap"><table>
+<tr><td>Method</td><td>What it does</td></tr>
+<tr><td><code>w.add(kind, name=value, ...)</code></td><td>puts a widget into a frame or panel and returns it</td></tr>
+<tr><td><code>w.on(event, function)</code></td><td>calls the function when something happens: a named function, or a short one as in <code>e =&gt; p.set(...)</code>. It may take the event (<code>e.value</code>, <code>e.type</code>, <code>e.target</code>) or nothing</td></tr>
+<tr><td><code>w.set(name=value, ...)</code></td><td>changes one or more properties at once</td></tr>
+<tr><td><code>w.text = value</code>, <code>w.value += 1</code></td><td>changes one property</td></tr>
+<tr><td><code>w.value</code>, <code>w.text</code>, ...</td><td>reads a property: what the user has typed or chosen, or what was set</td></tr>
+<tr><td><code>p.draw()</code></td><td>on a <code>"plot"</code>: shows what the plot commands have drawn, see below</td></tr>
+<tr><td><code>w.remove()</code></td><td>takes a widget, a panel with its content or a shape out of the window</td></tr>
+<tr><td><code>c.clear()</code></td><td>takes out everything that is in a canvas or a panel</td></tr>
+<tr><td><code>f.show()</code></td><td>shows a frame; <code>f.visible = false</code> closes it again</td></tr>
+</table></div>
+<p>These are the widgets:</p>
+<div class="tablewrap"><table>
+<tr><td><code>kind</code></td><td>Properties</td><td>Event</td></tr>
+<tr><td><code>"label"</code></td><td><code>text</code></td><td></td></tr>
+<tr><td><code>"button"</code></td><td><code>text</code></td><td><code>"click"</code></td></tr>
+<tr><td><code>"slider"</code>, <code>"number"</code></td><td><code>text</code>, <code>value</code> (<code>min</code>), <code>min</code> (0), <code>max</code> (100), <code>step</code></td><td><code>"change"</code></td></tr>
+<tr><td><code>"text"</code></td><td><code>text</code> (what stands above it), <code>value</code></td><td><code>"change"</code></td></tr>
+<tr><td><code>"checkbox"</code></td><td><code>text</code>, <code>value</code> (true or false)</td><td><code>"change"</code></td></tr>
+<tr><td><code>"select"</code></td><td><code>text</code>, <code>options</code> (a list of text), <code>value</code> (the first option)</td><td><code>"change"</code></td></tr>
+<tr><td><code>"plot"</code></td><td><code>x</code>, <code>y</code> (NaN makes a gap), <code>title</code>, <code>xlabel</code>, <code>ylabel</code>, <code>equal_aspect</code>; or any figure, with <code>draw()</code></td><td><code>"click"</code></td></tr>
+<tr><td><code>"canvas"</code></td><td><code>width</code> (600), <code>height</code> (400), <code>background</code> ("white"); shapes are drawn on it, see below</td><td>the mouse, the wheel and keys</td></tr>
+<tr><td><code>"panel"</code></td><td><code>title</code>, <code>layout</code>; groups other widgets</td><td></td></tr>
+<tr><td>the frame</td><td><code>title</code>, <code>layout</code>, <code>width</code>, <code>height</code></td><td><code>"close"</code></td></tr>
+</table></div>
+<p>Every widget also has <code>visible</code> and <code>disabled</code>; a property that a widget does not have is an error. A number goes into a <code>text</code> as <code>"{x}"</code> or <code>"{x:.2f}"</code>. A value outside <code>min</code> and <code>max</code> or not among the <code>options</code> is an error; <code>x</code> and <code>y</code> of a plot have the same length, so change both in one <code>set(x=..., y=...)</code> when the length changes.</p>
+<p>A slider without <code>step</code> moves in steps of 1 when <code>min</code>, <code>max</code> and <code>value</code> are whole numbers and <code>max</code> is at least 10 above <code>min</code>; otherwise it takes any value between them. For a small whole number write <code>min=1, max=5, step=1</code>.</p>
+<p>A function that changes a variable of the script says so with <code>global name</code>; without it, the variable is a new one that ends with the function.</p>
+<p>Several widgets can share a function, which asks <code>e.target</code> for the one that was used. A loop variable does not tell it: when the user clicks, the loop is over and <code>color</code> has its last value.</p>
+<div class="example"><pre class="hl"><code>f = <span class="f">Frame</span>(<span class="s">"Colours"</span>, <span class="a">layout</span>=<span class="s">"row"</span>)
+<span class="k">for</span> color <span class="k">in</span> [<span class="s">"crimson"</span>, <span class="s">"gold"</span>, <span class="s">"navy"</span>]
+    b = f.<span class="f">add</span>(<span class="s">"button"</span>, <span class="a">text</span>=color)
+    b.<span class="f">on</span>(<span class="s">"click"</span>, <span class="a">e</span> =&gt; <span class="f">print</span>(e.target.text))
+<span class="k">end</span> <span class="k">for</span>
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<p>A program can have several windows. One for settings is made once, shown by a button and hidden by its own:</p>
+<div class="example"><pre class="hl"><code>f = <span class="f">Frame</span>(<span class="s">"Main"</span>)
+b = f.<span class="f">add</span>(<span class="s">"button"</span>, <span class="a">text</span>=<span class="s">"Settings"</span>)
+l = f.<span class="f">add</span>(<span class="s">"label"</span>, <span class="a">text</span>=<span class="s">"level 3"</span>)
+
+d = <span class="f">Frame</span>(<span class="s">"Settings"</span>)
+s = d.<span class="f">add</span>(<span class="s">"slider"</span>, <span class="a">text</span>=<span class="s">"Level"</span>, <span class="a">value</span>=<span class="n">3</span>, <span class="a">max</span>=<span class="n">10</span>)
+ok = d.<span class="f">add</span>(<span class="s">"button"</span>, <span class="a">text</span>=<span class="s">"OK"</span>)
+
+<span class="k">function</span> <span class="f">accept</span>()
+    l.text = <span class="s">"level {s.value}"</span>
+    d.visible = <span class="k">false</span>
+<span class="k">end</span> <span class="k">function</span>
+
+b.<span class="f">on</span>(<span class="s">"click"</span>, <span class="a">e</span> =&gt; d.<span class="f">show</span>())
+ok.<span class="f">on</span>(<span class="s">"click"</span>, accept)
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<p>An error in a function given to <code>on</code> is printed and shown at the bottom of the window, and the program goes on. An error in a timer ends the program, as in any script. <code>exit()</code> ends it, too. A function runs to its end, also when the window is closed meanwhile; until then, the window does not answer. <code>every</code> and <code>after</code> timers run while the window is open, so a value can be measured and shown again and again:</p>
+<div class="example"><pre class="hl"><code><span class="c"># monitor.qu: the last 200 values of a sensor</span>
+values = <span class="f">zeros</span>(<span class="n">200</span>)
+f = <span class="f">Frame</span>(<span class="s">"Monitor"</span>)
+p = f.<span class="f">add</span>(<span class="s">"plot"</span>, <span class="a">x</span>=<span class="n">1</span> <span class="k">to</span> <span class="n">200</span>, <span class="a">y</span>=values, <span class="a">ylabel</span>=<span class="s">"Temperature"</span>)
+now_label = f.<span class="f">add</span>(<span class="s">"label"</span>)
+
+every <span class="n">0.5</span> <span class="k">do</span>
+    v = <span class="n">20</span> + <span class="f">randn</span>()
+    values = [values[<span class="n">1</span>:], v]
+    p.<span class="f">set</span>(<span class="a">y</span>=values)
+    now_label.text = <span class="s">"{v:.2f}"</span>
+<span class="k">end</span>
+
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<p><code>engine/examples/window/smoothing.qu</code> is a complete program with a form.</p>
+<h3>Any figure in a form</h3>
+<p>The <code>"plot"</code> widget draws one line from <code>x</code> and <code>y</code>. For everything else, draw as in any script and hand the figure over with <code>p.draw()</code>:</p>
+<div class="example"><pre class="hl"><code>f = <span class="f">Frame</span>(<span class="s">"Low pass"</span>)
+p = f.<span class="f">add</span>(<span class="s">"plot"</span>)
+corner = f.<span class="f">add</span>(<span class="s">"slider"</span>, <span class="a">text</span>=<span class="s">"Corner frequency"</span>, <span class="a">min</span>=<span class="n">2</span>, <span class="a">max</span>=<span class="n">500</span>, <span class="a">value</span>=<span class="n">50</span>)
+w = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">200</span>)
+
+<span class="k">function</span> <span class="f">draw</span>()
+    <span class="f">semilogx</span>(w, <span class="n">1</span> / <span class="f">sqrt</span>(<span class="n">1</span> + (w / corner.value)^<span class="n">2</span>), <span class="a">lw</span>=<span class="n">2</span>)
+    <span class="f">vline</span>(corner.value)
+    <span class="f">xlabel</span>(<span class="s">"Frequency (Hz)"</span>)
+    <span class="f">ylabel</span>(<span class="s">"Gain"</span>)
+    p.<span class="f">draw</span>()
+<span class="k">end</span>
+
+corner.<span class="f">on</span>(<span class="s">"change"</span>, <span class="a">e</span> =&gt; <span class="f">draw</span>())
+p.<span class="f">on</span>(<span class="s">"click"</span>, <span class="a">e</span> =&gt; corner.<span class="f">set</span>(<span class="a">value</span>=<span class="f">clamp</span>(e.x, <span class="n">2</span>, <span class="n">500</span>)))
+<span class="f">draw</span>()
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<p>A click on a plot gives <code>e.x</code> and <code>e.y</code> in the units of its axes, also on a logarithmic one, and <code>e.panel</code>, the number of the panel from 0. A click outside the axes is ignored. With <code>yyaxis</code>, <code>e.y</code> belongs to the left axis. A heatmap and an image have no axes: there <code>e.x</code> is the column and <code>e.y</code> the row of the cell or pixel, both from 0. <em>Added in v0.4.52</em></p>
+<h3>Drawing and the mouse: <code>"canvas"</code></h3>
+<p>A canvas is a surface for shapes. <code>add</code> puts one on it and returns it, and a shape is read and changed like a widget:</p>
+<div class="example"><pre class="hl"><code>f = <span class="f">Frame</span>(<span class="s">"Drag the box"</span>)
+c = f.<span class="f">add</span>(<span class="s">"canvas"</span>, <span class="a">width</span>=<span class="n">500</span>, <span class="a">height</span>=<span class="n">300</span>)
+box = c.<span class="f">add</span>(<span class="s">"rect"</span>, <span class="a">x</span>=<span class="n">40</span>, <span class="a">y</span>=<span class="n">40</span>, <span class="a">width</span>=<span class="n">120</span>, <span class="a">height</span>=<span class="n">70</span>, <span class="a">fill</span>=<span class="s">"gold"</span>, <span class="a">radius</span>=<span class="n">8</span>)
+box.<span class="f">on</span>(<span class="s">"drag"</span>, <span class="a">e</span> =&gt; box.<span class="f">set</span>(<span class="a">x</span>=box.x + e.dx, <span class="a">y</span>=box.y + e.dy))
+c.<span class="f">on</span>(<span class="s">"double"</span>, <span class="a">e</span> =&gt; c.<span class="f">add</span>(<span class="s">"circle"</span>, <span class="a">x</span>=e.x, <span class="a">y</span>=e.y, <span class="a">r</span>=<span class="n">6</span>, <span class="a">fill</span>=<span class="s">"crimson"</span>))
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<p><code>x</code> goes to the right and <code>y</code> down, in pixels, from the top left corner.</p>
+<div class="tablewrap"><table>
+<tr><td>Shape</td><td>Properties</td></tr>
+<tr><td><code>"line"</code></td><td><code>x</code> and <code>y</code> (lists of the same length), <code>closed</code> (false)</td></tr>
+<tr><td><code>"rect"</code></td><td><code>x</code>, <code>y</code> (top left corner), <code>width</code>, <code>height</code>, <code>radius</code> (round corners), <code>angle</code></td></tr>
+<tr><td><code>"circle"</code></td><td><code>x</code>, <code>y</code> (middle), <code>r</code> (5)</td></tr>
+<tr><td><code>"text"</code></td><td><code>x</code>, <code>y</code>, <code>text</code> (<code>\n</code> starts a new line), <code>size</code> (14), <code>bold</code>, <code>font</code>, <code>align</code> ("left", "center", "right"), <code>valign</code> ("top", "middle", "baseline", "bottom"), <code>angle</code></td></tr>
+<tr><td><code>"image"</code></td><td><code>x</code>, <code>y</code>, <code>src</code> (the path of a PNG, JPG, SVG or GIF; a relative one starts in the current folder), <code>width</code>, <code>height</code> (without them, its own size), <code>angle</code></td></tr>
+<tr><td><code>"path"</code></td><td><code>d</code>, an outline in the notation of SVG, as in <code>d="M 0 0 C 20 40 60 40 80 0"</code></td></tr>
+</table></div>
+<p>Lines and outlines have <code>color</code>, <code>lw</code> (1.5), <code>fill</code> ("none") and <code>dash</code> (as in <code>dash=[6, 4]</code>); text has <code>color</code>. All shapes have <code>opacity</code> (0 to 1), <code>z</code> (a higher one lies on top; otherwise the later one does), <code>visible</code> and <code>disabled</code> (the mouse goes through it). <code>angle</code> is in degrees, against the clock, around the middle of the shape; a text turns around its <code>x</code>, <code>y</code>. When a program writes a new picture into the same file, <code>img.src = file</code> shows it.</p>
+<p>Many shapes fit into a list, where <code>set</code> changes them:</p>
+<div class="example"><pre class="hl"><code>f = <span class="f">Frame</span>(<span class="s">"Dots"</span>)
+c = f.<span class="f">add</span>(<span class="s">"canvas"</span>, <span class="a">width</span>=<span class="n">500</span>, <span class="a">height</span>=<span class="n">100</span>)
+dots = [c.<span class="f">add</span>(<span class="s">"circle"</span>, <span class="a">x</span>=<span class="n">60</span> * k, <span class="a">y</span>=<span class="n">50</span>) <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> <span class="n">7</span>]
+dots[<span class="n">2</span>].<span class="f">set</span>(<span class="a">r</span>=<span class="n">12</span>, <span class="a">fill</span>=<span class="s">"gold"</span>)
+<span class="k">for</span> d <span class="k">in</span> dots
+    d.y += <span class="n">10</span>
+<span class="k">end</span> <span class="k">for</span>
+f.<span class="f">show</span>()
+</code></pre>
+</div>
+<div class="tablewrap"><table>
+<tr><td>Event</td><td>When</td></tr>
+<tr><td><code>"down"</code>, <code>"up"</code></td><td>a button is pressed, let go</td></tr>
+<tr><td><code>"drag"</code></td><td>the mouse moves with a button held, also outside the canvas</td></tr>
+<tr><td><code>"move"</code></td><td>the mouse moves, with a button or without</td></tr>
+<tr><td><code>"double"</code></td><td>a double click</td></tr>
+<tr><td><code>"wheel"</code></td><td><code>e.delta</code> is 1 for a step away from you and -1 for one towards you</td></tr>
+<tr><td><code>"key"</code></td><td>a key, on the canvas only: <code>e.key</code> is <code>"a"</code>, <code>"Delete"</code>, <code>"ArrowLeft"</code></td></tr>
+</table></div>
+<p>The event has <code>e.x</code>, <code>e.y</code>, the way since the last one <code>e.dx</code> and <code>e.dy</code>, <code>e.button</code> ("left", "middle", "right" or ""), <code>e.shift</code>, <code>e.ctrl</code>, <code>e.alt</code> and <code>e.item</code>: the shape under the mouse, or <code>none</code>. While a button is held, <code>e.item</code> stays the shape where it was pressed. A shape's own function is called first; the canvas's is called where there is no shape or the shape has none for this event. When the mouse is faster than the program, moves are put together: no way is lost, and the program does not run behind.</p>
+<p>For a picture that is drawn new each time, call <code>c.clear()</code> and add the shapes again. It holds up to 20000 of them. <em>Added in v0.4.52</em></p>
+<p><code>engine/examples/window/drag_fit.qu</code> is a complete program with a canvas: points that are dragged, and a curve that follows.</p>
+<h2 id="s43">Pages: <code>open_app</code></h2>
+<p><em>Added in v0.4.52.</em> A folder with an <code>index.html</code> is the surface, a Qu function does the work:</p>
+<div class="example"><pre class="hl"><code><span class="f">open_app</span>(<span class="s">"app"</span>, <span class="a">api</span>=handler)
+</code></pre>
+</div>
+<p>A window opens and shows <code>app/index.html</code>. When it is closed, <code>open_app</code> returns and the script goes on. There is nothing else to set up: no port to choose, no server to stop, no library to load in the page.</p>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>open_app</code></td><td><code>open_app(folder, [api=handler], [page="index.html"], [width=1200], [height=800], [hidden=false], [single=false], [browser="auto"], [prefix="/api"], [max_body=n], [max_requests=n])</code></td><td>Shows a folder's page in a window of its own and answers it with <code>api=</code>, until the window is closed; returns <code>none</code>. <code>folder</code> (string) is looked for beside the script (or the built program), then in the current folder; it may also name one page: <code>open_app("tool.html")</code>. <code>api=</code>, <code>prefix=</code> and <code>max_requests=</code> are those of <code>serve</code>; <code>max_body=</code> (bytes) is 64 MB here. The title and the icon are the page's own (<code>&lt;title&gt;</code>, <code>&lt;link rel="icon"&gt;</code>). <code>page=</code> starts with another page or a query, as in <code>page="index.html?export=a"</code>. <code>width=</code> and <code>height=</code> are the size at the first start; later the window comes back as it was left, until the program names another size. <code>hidden=true</code> shows no window, for a page that only computes or exports; it ends with <code>stop_server()</code>. On Windows the window is the web view that is part of the system (WebView2), and no browser is started. On macOS and Linux, and on a Windows PC without WebView2, it is Edge, Chrome, Chromium or Brave, whichever is found first; without one of them the page opens in the default browser and the program ends 3 seconds after the page is closed. The window has a profile of its own, so tabs, history and sign-ins of the normal browser are not touched. On Windows a link to another site opens in the normal browser. <code>browser=</code> is <code>"auto"</code>, <code>"default"</code> (the normal browser), <code>"none"</code> (only prints the address) or the path of a browser program. Only this window can use the program: the address needs a key that is made at every start, and a request from another page or program is answered 403. What the page saves in <code>localStorage</code> is there at the next start. A second start of the same program gets a second window with its own storage; with <code>single=true</code> it brings the open window to the front instead and returns at once (on Windows; elsewhere it opens a second one). Another <code>page=</code>, also one with another query, is another window. <code>--sandbox</code> refuses <code>open_app</code>. <em>Added in v0.4.52</em></td></tr>
+</table></div>
+<p>The handler is the one of <code>serve</code>: see <a href="concurrency.html"><code>serve</code>, <code>http_reply</code>, <code>http_file</code>, <code>page_send</code> and <code>stop_server</code></a>.</p>
+<p>The page has an object <code>qu</code>:</p>
+<pre><code>&lt;!-- app/index.html --&gt;
+&lt;title&gt;Counter&lt;/title&gt;
+&lt;button id="add"&gt;Add&lt;/button&gt; &lt;span id="n"&gt;0&lt;/span&gt; &lt;span id="time"&gt;&lt;/span&gt;
+&lt;script&gt;
+  add.onclick = async () =&gt; { n.textContent = await qu.call("add", { by: 2 }); };
+  qu.on("time", value =&gt; { time.textContent = value; });
+&lt;/script&gt;
+</code></pre>
+<div class="example"><pre class="hl"><code><span class="c"># counter.qu</span>
+total = <span class="n">0</span>
+seconds = <span class="n">0</span>
+
+<span class="k">function</span> <span class="f">handler</span>(req)
+    <span class="k">global</span> total
+    <span class="k">if</span> req.name == <span class="s">"add"</span>
+        total = total + req.body.<span class="k">by</span>
+        <span class="k">return</span> total
+    <span class="k">end</span> <span class="k">if</span>
+    <span class="k">return</span> <span class="f">http_reply</span>(<span class="s">"no such function"</span>, <span class="a">status</span>=<span class="n">404</span>)
+<span class="k">end</span> <span class="k">function</span>
+
+every <span class="n">1</span> <span class="k">do</span>
+    seconds = seconds + <span class="n">1</span>
+    <span class="f">page_send</span>(<span class="s">"time"</span>, <span class="s">"{seconds} s"</span>)
+<span class="k">end</span>
+
+<span class="f">open_app</span>(<span class="s">"app"</span>, <span class="a">api</span>=handler, <span class="a">width</span>=<span class="n">420</span>, <span class="a">height</span>=<span class="n">200</span>)
+<span class="f">print</span>(<span class="s">"total: {total}"</span>)
+</code></pre>
+</div>
+<p><code>await qu.call(name, data)</code> calls the handler with <code>req.name</code> and <code>req.body</code> and gives back what it returns; an error in the handler is thrown in the page with its message. <code>qu.on(event, function)</code> receives what <code>page_send</code> sends. When the program ends, its windows close. A page of <code>serve</code> gets the same object with <code>&lt;script src="/_qu/app.js"&gt;&lt;/script&gt;</code>.</p>
+<p><strong>A figure in the page.</strong> The handler draws and returns the figure as SVG, which the page puts into an element. <code>figure()</code> begins a new one; without it, each call would draw over the figure of the last one:</p>
+<div class="example"><pre class="hl"><code><span class="c"># waves.qu</span>
+<span class="k">function</span> <span class="f">handler</span>(req)
+    <span class="k">if</span> req.name == <span class="s">"figure"</span>
+        t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1</span>, <span class="n">400</span>)
+        <span class="f">figure</span>()
+        <span class="f">plot</span>(t, <span class="f">sin</span>(<span class="n">2</span> * pi * req.body.f * t))
+        <span class="f">xlabel</span>(<span class="s">"Time (s)"</span>)
+        <span class="k">return</span> <span class="f">figure_data</span>(<span class="a">svg</span>=<span class="k">true</span>).svg
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">open_app</span>(<span class="s">"waves"</span>, <span class="a">api</span>=handler)
+</code></pre>
+</div>
+<pre><code>&lt;!-- waves/index.html --&gt;
+&lt;title&gt;Waves&lt;/title&gt;
+&lt;input id="freq" type="range" min="1" max="10" value="2"&gt;
+&lt;div id="fig"&gt;&lt;/div&gt;
+&lt;script&gt;
+  async function draw() { fig.innerHTML = await qu.call("figure", { f: Number(freq.value) }); }
+  freq.oninput = draw;
+  draw();
+&lt;/script&gt;
+</code></pre>
+<p><strong>A file from the page.</strong> <code>qu.call(name, file)</code> sends a file, and <code>req.body</code> is the vector of its bytes. Its name goes into the address and arrives in <code>req.query</code>; the text of a file is sent as <code>await file.text()</code>:</p>
+<div class="example"><pre class="hl"><code><span class="c"># upload.qu</span>
+<span class="k">function</span> <span class="f">handler</span>(req)
+    <span class="k">if</span> req.name == <span class="s">"upload"</span>
+        <span class="f">bytes_write</span>(<span class="s">"copy of {req.query.name}"</span>, req.body)
+        <span class="k">return</span> <span class="s">"{length(req.body)} bytes saved"</span>
+    <span class="k">elseif</span> req.name == <span class="s">"text"</span>
+        <span class="k">return</span> <span class="s">"{length(lines(req.body))} lines"</span>
+    <span class="k">end</span> <span class="k">if</span>
+<span class="k">end</span> <span class="k">function</span>
+
+<span class="f">open_app</span>(<span class="s">"upload"</span>, <span class="a">api</span>=handler)
+</code></pre>
+</div>
+<pre><code>&lt;!-- upload/index.html --&gt;
+&lt;title&gt;Upload&lt;/title&gt;
+&lt;input id="pick" type="file"&gt; &lt;p id="out"&gt;&lt;/p&gt;
+&lt;script&gt;
+  pick.onchange = async () =&gt; {
+    const file = pick.files[0];
+    out.textContent = await qu.call("upload?name=" + encodeURIComponent(file.name), file)
+      + ", " + await qu.call("text", await file.text());
+  };
+&lt;/script&gt;
+</code></pre>
+<p>One request is answered at a time, so long work belongs in the background: <code>process_spawn</code> for another program, <code>spawn</code> for a Qu function, and a timer that looks whether it is done and tells the page. A program that runs scripts written by its user calls <a href="file-io.html#running-another-qu-script"><code>run_script</code></a> in such a function.</p>
+<p><code>engine/examples/window/signal_pad.qu</code> is a complete program with a page.</p>
+<h2 id="s90">As a program of its own</h2>
+<pre><code>qu build smoothing.qu
+</code></pre>
+<p>makes <code>smoothing.exe</code>, which runs on a PC without Qu. For a page, keep its folder beside the program.</p>
+<p>On Windows, a program with <code>open_app</code> or <code>Frame</code> has no console window beside its own one. <code>--console</code> keeps it, for a program that prints progress or that a batch file has to wait for, and a script with <code>read_input</code> always keeps it. <code>--no-console</code> takes it away from any other program. If such a program ends with an error, a message window shows it. Started from a terminal, it prints there as usual. <em>Since v0.4.52.</em></p>
+<h2 id="s132">Asking for a file</h2>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>Signature</td><td>Description</td></tr>
+<tr><td><code>pick_file</code></td><td><code>pick_file([title=], [types=], [folder=], [name=], [save=false], [many=false])</code></td><td>Asks for a file with the dialog of the system and returns its path, or <code>none</code> when it was cancelled. <code>types="csv"</code> or <code>types=["csv", "txt"]</code> shows only these. <code>save=true</code> asks where to write: it warns before an existing file is chosen and adds the ending when none was typed; <code>name=</code> suggests a name. <code>many=true</code> returns a list. Called while a window of <code>open_app</code> is open, the dialog belongs to that window. Windows has the dialog built in and macOS uses its own; Linux needs <code>zenity</code> or <code>kdialog</code>. Tested on Windows only so far. <em>Added in v0.4.52</em></td></tr>
+<tr><td><code>pick_folder</code></td><td><code>pick_folder([title=], [folder=])</code></td><td>The same for a folder. <em>Added in v0.4.52</em></td></tr>
+</table></div>
+<div class="example"><pre class="hl"><code>file = <span class="f">pick_file</span>(<span class="a">types</span>=[<span class="s">"csv"</span>, <span class="s">"txt"</span>], <span class="a">title</span>=<span class="s">"Measurement"</span>)
+<span class="k">if</span> file != <span class="k">none</span>
+    T = <span class="f">read_csv</span>(file)
+<span class="k">end</span>
+</code></pre>
+</div>
+<p>A page can ask for a path the same way: its button calls the handler, and the handler calls <code>pick_file()</code>.</p>
+<nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="concurrency.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Concurrency</span></a><a class="next" href="sim.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Interactive Simulations</span></a></nav>
+</main>
+</div>
+<!--qu:foot--><footer class="sitefoot"><div class="wrap">
+<div class="cols">
+<div class="about"><a class="brand" href="../index.html" aria-label="Qu home"><svg class="brand-mark" viewBox="9.5 5.5 75.64 65.76" aria-hidden="true" focusable="false"><circle cx="42" cy="38" r="24" fill="none" stroke="currentColor" stroke-width="9"/><path class="acc" transform="translate(54,47) rotate(35)" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M0,0 L14,0 C17,0 18,-9 21,-9 C24,-9 25,0 28,0"/><circle class="dot" cx="76.94" cy="63.06" r="4.2"/></svg><span class="wm">Q<span>u</span></span></a><p>An array language for signal processing, numerical computing, measurement science and machine learning. Rust engine, Qu Studio IDE, open source.</p></div>
+<div><h2>Learn</h2><ul><li><a href="../docs/start-here.html">Start here</a></li><li><a href="../docs/from-zero.html">From zero</a></li><li><a href="../docs/quickstart.html">Quickstart</a></li><li><a href="../docs/tour.html">Language tour</a></li><li><a href="../dsp-course.html">DSP course</a></li></ul></div>
+<div><h2>Reference</h2><ul><li><a href="../docs.html">Documentation</a></li><li><a href="../refs.html">Function reference</a></li><li><a href="../docs/builtin-index.html">Builtin index</a></li><li><a href="../docs/stdlib-overview.html">Standard library</a></li><li><a href="../docs/spec.html">Language specification</a></li></ul></div>
+<div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
+</div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+</div></footer>
+<script src="../assets/site.js"></script><!--/qu:foot-->
+</body>
+</html>

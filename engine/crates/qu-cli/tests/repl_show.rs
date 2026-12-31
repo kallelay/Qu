@@ -75,3 +75,9 @@ fn qu_run_show_stays_bookkeeping() {
     assert!(page_path(&text).is_none(), "run must not write a show page:\n{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn read_input_in_the_repl_takes_the_next_line() {
+    let out = repl("x = read_input()\nhello\nprint(\"got {x}\")\n");
+    assert!(out.contains("got hello"), "{out}");
+}

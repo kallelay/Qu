@@ -76,6 +76,7 @@ pub mod special;
 pub mod special_fns;
 pub mod threshold;
 pub mod transforms;
+pub mod trust_region;
 
 /// Conservative guard used by interactive runners before allocating a range.
 pub const DEFAULT_ELEMENT_LIMIT: usize = 1_000_000;
@@ -324,6 +325,8 @@ pub enum NumericError {
     /// companion-matrix eigenvalue solve) failed, or was given input it
     /// can't decompose (a zero leading coefficient, a degenerate design).
     Decomposition(String),
+    /// A fit whose residual is `nan` or infinite at the starting values.
+    BadStart(f64),
 }
 
 impl Display for NumericError {
@@ -351,6 +354,11 @@ impl Display for NumericError {
                 write!(formatter, "expected {expected} elements, found {found}")
             }
             Self::Decomposition(msg) => write!(formatter, "decomposition failed: {msg}"),
+            Self::BadStart(found) => write!(
+                formatter,
+                "the model gives {} at the starting values -- start where it has a value for every point",
+                if found.is_nan() { "nan" } else { "an infinite value" }
+            ),
         }
     }
 }

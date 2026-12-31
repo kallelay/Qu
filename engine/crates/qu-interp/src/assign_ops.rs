@@ -60,6 +60,19 @@ impl Interp {
     pub(crate) fn exec_field_assign(&mut self, name: &str, field: &str, op: &str, rhs: &Expr) -> R<()> {
         match self.var_get(name) {
             Some(Value::Table(_)) => self.assign_table_column(name, field, op, rhs),
+            Some(form @ Value::Record(_)) if crate::gui::handle_id(form).is_some() => {
+                // `status.text = "Ready"` is `status.set(text="Ready")`.
+                let form = form.clone();
+                let id = crate::gui::handle_id(&form).unwrap_or_default().to_string();
+                let v = self.eval(rhs)?;
+                let v = if op.is_empty() {
+                    v
+                } else {
+                    let current = self.gui_get(&id, field)?;
+                    self.binop(op, current, v)?
+                };
+                self.gui_call("set", vec![form], vec![(field.to_string(), v)]).map(|_| ())
+            }
             Some(Value::Record(_)) => {
                 let v = self.eval(rhs)?;
                 self.store_entry(name, field.to_string(), op, v)

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>reshape — Qu function reference</title>
-<meta name="description" content="reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. x is the value being reshaped, a scalar, Vec or Mat; r…">
+<meta name="description" content="reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. The shape may be a pair, reshape(x, (2, 3)), and one of…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/reshape.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="reshape — Qu function reference">
-<meta property="og:description" content="reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. x is the value being reshaped, a scalar, Vec or Mat; r…">
+<meta property="og:description" content="reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. The shape may be a pair, reshape(x, (2, 3)), and one of…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/reshape.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="reshape — Qu function reference">
-<meta name="twitter:description" content="reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. x is the value being reshaped, a scalar, Vec or Mat; r…">
+<meta name="twitter:description" content="reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. The shape may be a pair, reshape(x, (2, 3)), and one of…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"reshape","item":"https://qu.kallelay.com/fn/reshape.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"reshape","description":"reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. x is the value being reshaped, a scalar, Vec or Mat; r…","url":"https://qu.kallelay.com/fn/reshape.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"reshape","description":"reshape(x, r, c) in the Qu programming language. Reinterprets a value as a matrix of a given shape. The shape may be a pair, reshape(x, (2, 3)), and one of…","url":"https://qu.kallelay.com/fn/reshape.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>reshape(x, r, c)</code></pre>
 <p class="fnnote">Input: x, r, c &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Reinterprets a value as a matrix of a given shape. <code>x</code> is the value being reshaped, a scalar, <code>Vec</code> or <code>Mat</code>; <code>r</code> (number) is the row count of the result; <code>c</code> (number) is the column count, and <code>r * c</code> must equal the number of elements <code>x</code> holds. This is a genuine element relayout (column-major) when <code>x</code> is a scalar or <code>Vec</code>, or when <code>x</code> is already an <code>r×c</code> <code>Mat</code>; when <code>x</code> is a <code>Mat</code> with one dimension equal to <code>1</code> it is also a real reshape. <strong>Reshaping a matrix that has more than one row <em>and</em> more than one column into a different two-dimensional shape does not relayout the data</strong> — it falls through to a broadcast check instead and errors unless the two shapes are broadcast-compatible, a real, confirmed engine limitation rather than a documentation simplification. <code>expr -&gt; (r, c)</code> is postfix-style sugar for exactly this call — see below.</p>
+<p>Reinterprets a value as a matrix of a given shape. The shape may be a pair, <code>reshape(x, (2, 3))</code>, and one of the two sizes may be <code>-1</code> or <code>[]</code>, for as many as fit (<em>since v0.4.52</em>). <code>x</code> is the value being reshaped, a scalar, <code>Vec</code> or <code>Mat</code>; <code>r</code> (number) is the row count of the result; <code>c</code> (number) is the column count, and <code>r * c</code> must equal the number of elements <code>x</code> holds. This is a genuine element relayout (column-major) when <code>x</code> is a scalar or <code>Vec</code>, or when <code>x</code> is already an <code>r×c</code> <code>Mat</code>; when <code>x</code> is a <code>Mat</code> with one dimension equal to <code>1</code> it is also a real reshape. <strong>Reshaping a matrix that has more than one row <em>and</em> more than one column into a different two-dimensional shape does not relayout the data</strong> — it falls through to a broadcast check instead and errors unless the two shapes are broadcast-compatible, a real, confirmed engine limitation rather than a documentation simplification. <code>expr -&gt; (r, c)</code> is postfix-style sugar for exactly this call — see below.</p>
 <h2>Overloads</h2>
 <p class="ioacross"><code>x</code> can be scalar, Vec, or Mat.</p>
 <p class="fnnote">2 forms. Each carries its own inputs, outputs and worked example &mdash; pick the tab for the one you are calling.</p>
@@ -283,7 +283,7 @@ training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../d
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

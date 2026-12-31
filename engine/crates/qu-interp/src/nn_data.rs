@@ -311,7 +311,7 @@ pub(crate) fn open(m: &ModelHandle) -> R<Source> {
             let size = numbers(field(m, "shape")?)?;
             shape = vec![3, size[0] as usize, size[1] as usize];
             let list = |p: &std::path::Path| -> R<Vec<std::path::PathBuf>> {
-                let mut out: Vec<_> = std::fs::read_dir(p)
+                let mut out: Vec<_> = crate::qfs::read_dir(p)
                     .map_err(|err| EvalError { msg: format!("image_folder_dataset: could not read `{}`: {err}", p.display()) })?
                     .filter_map(|x| x.ok().map(|x| x.path()))
                     .collect();
@@ -366,7 +366,7 @@ pub(crate) fn builtin(name: &str, args: &[Value], style: &[(String, Value)], rng
             _ => return e("dataset_batch: the first argument must be a dataset"),
         };
         let src = open(&m)?;
-        let opt = |i: usize, key: &str, d: f64| arg_get(args, i).and_then(|v| v.as_num().ok()).or_else(|| style_num(style, key)).unwrap_or(d);
+        let opt = |i: usize, key: &str, d: f64| crate::num_at(args, i).or_else(|| style_num(style, key)).unwrap_or(d);
         let start = opt(1, "start", 0.0).max(0.0) as usize;
         let count = opt(2, "count", 32.0).max(1.0) as usize;
         if start >= src.len() {

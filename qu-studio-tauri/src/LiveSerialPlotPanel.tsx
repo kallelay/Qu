@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CodeEditor, PlotViewer } from '@qu/ui-components';
+import { usePersistentText } from './persistedText';
 import type { PlotData } from '@qu/ui-components';
 import { cn } from '@qu/ui-components';
 import { Play, Square, Radio, AlertCircle } from 'lucide-react';
@@ -10,7 +11,11 @@ import { SeriPlotPanel } from './SeriPlotPanel';
 export interface LiveSerialPlotPanelProps {
   theme: 'light' | 'dark';
   invoke: <T,>(command: string, args?: Record<string, any>) => Promise<T>;
+  /** Puts a panel's script into an editor tab, from where it can be saved. */
+  onOpenInEditor?: (code: string, name: string) => void;
 }
+
+export const LIVE_SCRIPT_KEY = 'qu-studio.panel.seriplot-script';
 
 /** Arduino Serial Plotter's own line format: one or more numbers per line,
  * separated by whitespace or a comma, optionally each prefixed with a
@@ -70,8 +75,8 @@ end
 
 // ============ Component ============
 
-const ScriptPlotPanel: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) => {
-  const [script, setScript] = useState(DEFAULT_SCRIPT);
+export const ScriptPlotPanel: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke, onOpenInEditor }) => {
+  const [script, setScript] = usePersistentText(LIVE_SCRIPT_KEY, DEFAULT_SCRIPT);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string>('Idle');
@@ -266,6 +271,17 @@ const ScriptPlotPanel: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) 
             showMinimap={false}
           />
         </div>
+        <div className="flex gap-2">
+          {onOpenInEditor && (
+            <button className="qu-bar-button" onClick={() => onOpenInEditor(script, 'seriplot_script.qu')}>
+              Open in editor
+            </button>
+          )}
+          {/* Undo (Ctrl+Z) in the script brings the old text back. */}
+          <button className="qu-bar-button" disabled={running || script === DEFAULT_SCRIPT} onClick={() => setScript(DEFAULT_SCRIPT)}>
+            Show example
+          </button>
+        </div>
         <div className={cn('text-xs', 'text-[var(--qu-muted)]')}>
           Each `print(...)` line is plotted the moment it's flushed -- see
           the script's own comments for a hardware-free demo signal if
@@ -296,7 +312,8 @@ const ScriptPlotPanel: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) 
 // of being buried under "Live" -- see docs/design/qu-gui-designer-spec.md.
 // `GuiPanel.tsx` itself stays; it's still used from there.
 export const LiveSerialPlotPanel: React.FC<LiveSerialPlotPanelProps> = (props) => {
-  const [workspace, setWorkspace] = useState<'seriplot' | 'script'>('seriplot');
+  // Remembered, so coming back shows the script that was being written.
+  const [workspace, setWorkspace] = usePersistentText('qu-studio.panel.seriplot-view', 'seriplot');
   return <div className="qu-inspector flex flex-1 flex-col min-w-0 min-h-0" data-theme={props.theme}>
     <div className="qu-live-tabs" role="tablist" aria-label="SeriPlot workspace">
       <button role="tab" id="live-seriplot-tab" aria-selected={workspace === 'seriplot'} aria-controls="live-workspace-panel" onClick={() => setWorkspace('seriplot')}>SeriPlot</button>

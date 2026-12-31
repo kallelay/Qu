@@ -17,7 +17,7 @@
 
 [package]
 name = "qu-studio"
-version = "0.4.51"
+version = "0.4.52"
 description = "Qu Studio - Modern IDE for the Qu scientific scripting language"
 authors = ["Qu Language Team"]
 license = "Apache-2.0"
@@ -36,15 +36,12 @@ log = "0.4"
 # `ExecuteResponse.plots` -- see `execute_code`/`collect_plot_outputs`.
 base64 = "0.22"
 serialport = "4"
-# Hosted "AI Assist" providers (OpenAI/Anthropic, see `llm_providers.rs`'s
-# own module doc comment for the full reasoning) -- sync, no async runtime,
-# matches this crate's existing all-sync `#[tauri::command]` style. Reuses
-# `qu-llm`'s own HTTP-client choice rather than adding `reqwest` as a
-# second stack (see `llm_providers.rs`). Deliberately NOT gated behind the
-# `llm` feature: unlike the local candle/GGUF path, a hosted-provider call
-# needs no local model weight at all, so a build without `llm` should still
-# be able to use OpenAI/Anthropic (it just has no local fallback to offer).
-ureq = { version = "3", features = ["json"] }
+# AI services (`src/ai/wire.rs`): blocking, one thread per request, like the
+# rest of this crate. 3.5 is the first version that can end a running request
+# from another thread (`Agent::shutdown`) and limit the wait per read.
+ureq = { version = "3.5", features = ["json"] }
+# Already here through tauri; reads the address of an AI service.
+url = "2"
 
 # Qu engine crates - workspace members
 qu-core = { path = "../../qu-core" }
@@ -52,54 +49,24 @@ qu-core = { path = "../../qu-core" }
 # -- this runs on every debounced keystroke from CodeEditor.tsx's inline
 # diagnostics, so a subprocess-per-keystroke would be needlessly slow. Safe
 # to link in-process: `qu-syntax` depends on nothing but `qu-lexer` (std
-# only, see its own Cargo.toml), unlike `qu-llm` below which pulls in real
-# weight and is gated behind the `llm` feature for exactly that reason.
+# only, see its own Cargo.toml).
 qu-syntax = { path = "../../engine/crates/qu-syntax" }
-
-# Optional, default-OFF "AI core" bridge (mascot chat + inline autocomplete,
-# see IMPL.md's dated entry) -- links `qu-llm` (the local, in-process
-# candle-based LLM primitive, see its own module doc comment) DIRECTLY into
-# this binary rather than shelling out to `qu.exe` per call, which would
-# reload ~669MB of GGUF weights from disk on every single mascot message or
-# autocomplete trigger -- unacceptable latency. `qu-interp` is deliberately
-# NOT the dependency here: this crate has no use for its `Value`/script
-# builtin plumbing, only the bare `load`/`generate` primitive `qu-llm`
-# itself exposes.
-#
-# Cross-workspace path dependency: this crate is excluded from BOTH the
-# repo-root workspace (`exclude = ["qu-studio-tauri/src-tauri"]` in the root
-# Cargo.toml) and `engine`'s own workspace, so it has no `[workspace]`
-# ancestor of its own -- but that's fine. `qu-llm`'s `version.workspace =
-# true`/etc. resolve against the nearest `[workspace]` table found by
-# walking up from ITS OWN manifest (`engine/Cargo.toml`), independent of
-# which package depends on it -- a normal, already-supported Cargo pattern,
-# not something special-cased here.
-qu-llm = { path = "../../engine/crates/qu-llm", optional = true }
+# Tells whether two texts differ only in their comments.
+qu-lexer = { path = "../../engine/crates/qu-lexer" }
 
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
-# Off by default -- see `qu-llm`'s own Cargo.toml comment for why
-# (candle + tokenizers + hf-hub is real dependency weight that a normal
-# QuStudio build/user who never touches the mascot or autocomplete should
-# not pay for). Mirrors `qu-cli`'s own `llm` feature, which forwards
-# `qu-interp`'s -- see that crate's Cargo.toml.
-llm = ["dep:qu-llm"]
-
-# Measured (see IMPL.md's dated entry): candle's quantized matmul kernels
-# are drastically slower under a plain unoptimized `cargo build`/`cargo
-# tauri dev` -- multiple minutes for a single-digit number of generated
-# tokens, vs. sub-second per token once optimized. `cargo tauri dev` builds
-# the DEV profile by default, and this crate's own code (Tauri glue,
-# nowhere near numerically hot) is exactly what should stay fast to
-# recompile -- so rather than switching the whole dev workflow to
-# `--release` (slow to rebuild on every edit), this overrides opt-level
-# for every DEPENDENCY (candle-core/-nn/-transformers, gemm*, tokenizers,
-# hf-hub, tauri itself, qu-core, ...) while leaving this crate's own `dev`
-# profile entry (i.e. its own code) alone. This crate is its own standalone
-# Cargo workspace root (excluded from both the repo-root and `engine`
-# workspaces -- see the `qu-llm` dependency's own comment above), so this
-# override is scoped to just this workspace's builds; it does not touch
-# `engine`'s own dev-profile settings.
+# Dependencies optimised also in a debug build: they are rarely rebuilt, and
+# drawing and parsing stay fast. This crate's own code is not affected.
 [profile.dev.package."*"]
 opt-level = 3
+
+# API keys go to the key store of the system (`src/ai/keys.rs`). Only the part
+# for the system that is built: on Linux that is D-Bus, needing libdbus-1-dev.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }

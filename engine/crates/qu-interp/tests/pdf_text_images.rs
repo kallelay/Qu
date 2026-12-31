@@ -129,7 +129,7 @@ fn unsupported_filter_and_bad_arguments_name_the_function() {
     assert!(e.contains("extract_text") && e.contains("lines=") && e.contains("true or false"), "{e}");
     let e = err("import pdf\nx = pdf.images(3)");
     assert!(e.contains("images"), "{e}");
-    let e = err(&format!("import pdf\nx = pdf.to_html(\"{p}\", images=1)"));
+    let e = err(&format!("import pdf\nx = pdf.to_html(\"{p}\", images=2)"));
     assert!(e.contains("to_html") && e.contains("images="), "{e}");
     let e = err(&format!("import pdf\nx = pdf.to_html(\"{p}\", 4)"));
     assert!(e.contains("to_html: no page 4"), "{e}");

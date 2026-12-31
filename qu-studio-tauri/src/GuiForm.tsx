@@ -1,7 +1,7 @@
 import React from 'react';
 import { PlotViewer } from '@qu/ui-components';
 
-export interface GuiNode { id: string; parent: string | null; kind: string; props: Record<string, any>; events: string[] }
+export interface GuiNode { id: string; parent: string | null; kind: string; props: Record<string, any>; events: string[]; /** a plot that shows a whole figure (`p.draw()`) */ svg?: string }
 
 interface GuiFormProps {
   nodes: GuiNode[];
@@ -27,7 +27,8 @@ export function GuiForm({ nodes, running, pending, theme, onEvent, onFrameClose 
     if (p.visible === false) return null;
     const disabled = !!p.disabled || pending || !running;
     const children = nodes.filter(child => child.parent === node.id).map(render);
-    const input = { disabled: disabled || !node.events.includes('change'), 'aria-label': p.text ?? node.kind };
+    // Without a function for `change` the value still counts: `w.value` reads it.
+    const input = { disabled, 'aria-label': p.text ?? node.kind };
     const change = (value: unknown) => onEvent(node, 'change', value);
     // `gui.rs`'s own layout switch (row/column/grid), kept in lockstep
     // with `GuiDesigner.tsx`'s `renderPreview` container styling.
@@ -71,7 +72,11 @@ export function GuiForm({ nodes, running, pending, theme, onEvent, onFrameClose 
       case 'checkbox': content = <label className="qu-gui-checkbox"><input {...input} type="checkbox" checked={p.value ?? false} onChange={event => change(event.target.checked)} />{p.text ?? 'Checkbox'}</label>; break;
       case 'text': content = <label className="qu-gui-field"><span>{p.text ?? 'Text'}</span><input {...input} type="text" value={p.value ?? ''} onChange={event => change(event.target.value)} /></label>; break;
       case 'select': content = <label className="qu-gui-field"><span>{p.text ?? 'Select'}</span><select {...input} value={p.value ?? ''} onChange={event => change(event.target.value)}>{(Array.isArray(p.options) ? p.options : []).map((option: string) => <option key={option} value={option}>{option}</option>)}</select></label>; break;
-      case 'plot': content = <PlotViewer title={p.title} xlabel={p.xlabel} ylabel={p.ylabel} equalAspect={p.equal_aspect} theme={theme} animate={false} showLegend={false} data={{ uid: node.id, type:'line', x:p.x ?? [], y:p.y ?? [] }} height={420} />; break;
+      case 'plot': content = node.svg
+        // as a picture, so nothing in it can run
+        ? <img alt="Plot" src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(node.svg)} style={{ width: '100%', background: '#fff' }} />
+        : <PlotViewer title={p.title} xlabel={p.xlabel} ylabel={p.ylabel} equalAspect={p.equal_aspect} theme={theme} animate={false} showLegend={false} data={{ uid: node.id, type:'line', x:p.x ?? [], y:p.y ?? [] }} height={420} />; break;
+      case 'canvas': content = <p className="qu-gui-label">This form has a canvas. Studio does not show it yet: run the file with <code>qu file.qu</code>, which opens a window of its own.</p>; break;
       default: content = <span>Unsupported widget: {node.kind}</span>;
     }
     return <div key={node.id} style={{minWidth:0,flex:node.kind === 'plot' ? '1 1 100%' : undefined}}>{content}</div>;

@@ -37,6 +37,7 @@ chapters = ("book/src/stdlib/core-math.md",
             "book/src/stdlib/collections-strings.md",
             "book/src/stdlib/file-io.md",
             "book/src/stdlib/concurrency.md",
+            "book/src/stdlib/windows-forms.md",
             "book/src/stdlib/repl-diagnostics.md")
 
 ch_short = ("Core maths",
@@ -49,6 +50,7 @@ ch_short = ("Core maths",
             "Collections & strings",
             "File I/O",
             "Concurrency",
+            "Windows & forms",
             "REPL & diagnostics")
 
 ch_link = ("core-math.md",
@@ -61,6 +63,7 @@ ch_link = ("core-math.md",
            "collections-strings.md",
            "file-io.md",
            "concurrency.md",
+           "windows-forms.md",
            "repl-diagnostics.md")
 
 # `strip_ticks`, `esc` and the rest come from the shared module rather than

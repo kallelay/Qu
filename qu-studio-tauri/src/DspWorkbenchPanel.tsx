@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CodeEditor, FigureViewer } from '@qu/ui-components';
 import { AlertCircle, Play, Waves, SlidersHorizontal } from 'lucide-react';
 import type { LiveSerialPlotPanelProps } from './LiveSerialPlotPanel';
@@ -198,12 +198,21 @@ ylabel("|X|")
  *  `execute_code` and show the resulting figure. */
 // Both modes unmount whenever another top-level tab is shown; this keeps what
 // was on screen for the trip back (the mode, the signal source, its figures).
-const remembered: { mode: 'spectrum' | 'filter'; source: string; verbatim: boolean; plots: string[] } = {
+const remembered: {
+  mode: 'spectrum' | 'filter'; source: string; verbatim: boolean;
+  plots: string[]; output: string; error: string; running: boolean;
+} = {
   mode: 'spectrum',
   source: DEFAULT_SIGNAL,
   verbatim: false,
   plots: [],
+  output: '',
+  error: '',
+  running: false,
 };
+// Redraws the Spectrum mode on screen now, which need not be the one that
+// started the run: the user may have left the tab and come back meanwhile.
+let redraw: (() => void) | null = null;
 
 export const DspWorkbenchPanel: React.FC<FilterDesignerProps> = ({ theme, invoke, ...designer }) => {
   const [mode, setModeState] = useState<'spectrum' | 'filter'>(remembered.mode);
@@ -231,31 +240,21 @@ export const DspWorkbenchPanel: React.FC<FilterDesignerProps> = ({ theme, invoke
   );
 };
 
-/** Shared "run this Qu source, show the resulting figures" plumbing --
- *  both modes generate different source but need the identical
- *  execute/error/plots handling, so it lives once. */
-function useRunOnce(invoke: LiveSerialPlotPanelProps['invoke']) {
-  const [plots, setPlotsState] = useState<string[]>(remembered.plots);
-  const setPlots = (p: string[]) => {
-    remembered.plots = p;
-    setPlotsState(p);
-  };
-  const [error, setError] = useState('');
-  const [running, setRunning] = useState(false);
-  const run = async (code: string) => {
-    setRunning(true);
-    setError('');
-    try {
-      const result = await invoke<ExecuteResult>('execute_code', { request: { code, file_path: null } });
-      if (!result.success) setError(result.error ?? 'Run failed');
-      setPlots(result.plots ?? []);
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setRunning(false);
-    }
-  };
-  return { plots, error, running, run };
+/** Runs one script of the Spectrum mode and keeps what it showed, figures
+ *  and printed text alike, for the trip back to this tab. */
+export async function runSpectrum(invoke: LiveSerialPlotPanelProps['invoke'], code: string): Promise<void> {
+  Object.assign(remembered, { running: true, error: '', output: '' });
+  redraw?.();
+  try {
+    const result = await invoke<ExecuteResult>('execute_code', { request: { code, file_path: null } });
+    if (!result.success) remembered.error = result.error ?? 'Run failed';
+    remembered.plots = result.plots ?? [];
+    remembered.output = (result.output ?? '').replace(/\s+$/, '');
+  } catch (err) {
+    Object.assign(remembered, { error: String(err), plots: [] });
+  }
+  remembered.running = false;
+  redraw?.();
 }
 
 const SpectrumMode: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) => {
@@ -273,7 +272,13 @@ const SpectrumMode: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) => 
     remembered.verbatim = v;
     setRunVerbatimState(v);
   };
-  const { plots, error, running, run } = useRunOnce(invoke);
+  const [, setDrawn] = useState(0);
+  useEffect(() => {
+    redraw = () => setDrawn((n) => n + 1);
+    redraw(); // a run may have ended between the first drawing and now
+    return () => { redraw = null; };
+  }, []);
+  const { plots, output, error, running } = remembered;
 
   return (
     <>
@@ -318,7 +323,7 @@ const SpectrumMode: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) => 
           />
         </div>
         <button
-          onClick={() => void run(runVerbatim ? source : spectrumScript(source))}
+          onClick={() => void runSpectrum(invoke, runVerbatim ? source : spectrumScript(source))}
           disabled={running}
           className="qu-side-action w-full"
         >
@@ -329,6 +334,15 @@ const SpectrumMode: React.FC<LiveSerialPlotPanelProps> = ({ theme, invoke }) => 
             <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
             <span className="break-words">{error}</span>
           </div>
+        )}
+        {output && (
+          <pre
+            aria-label="Script output"
+            className="max-h-40 flex-shrink-0 overflow-auto rounded-md border p-2 text-xs whitespace-pre-wrap"
+            style={{ borderColor: border }}
+          >
+            {output}
+          </pre>
         )}
         <p className="text-xs" style={{ color: 'var(--qu-muted)' }}>
           Run adds the waveform (top) and spectrum via <code>rfft</code> (bottom) automatically from{' '}

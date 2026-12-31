@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -634,14 +635,14 @@ root2 = <span class="f">newton</span>(<span class="s">"f"</span>, <span class="s
                                       <span class="c"># needs a derivative and can diverge</span>
 </code></pre>
 </div>
-<p><strong>Nonlinear curve fitting</strong> — <code>curve_fit(model, xdata, ydata, p0)</code> finds the parameters minimizing <code>sum((model(x, params) - y)^2)</code> via Levenberg-Marquardt (damped Gauss-Newton), with a numerically-computed Jacobian (Qu has no automatic differentiation):</p>
+<p><strong>Nonlinear curve fitting</strong> — <code>curve_fit(model, xdata, ydata, p0)</code> finds the parameters minimizing <code>sum((model(x, params) - y)^2)</code> via Levenberg-Marquardt (Gauss-Newton in a trust region), with a numerically-computed Jacobian (Qu has no automatic differentiation):</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">model</span>(x, p) := p[<span class="n">0</span>] * <span class="f">exp</span>(-p[<span class="n">1</span>] * x)
 xdata = <span class="n">0</span> <span class="k">to</span> <span class="n">9</span>
 ydata = <span class="n">2.0</span> * <span class="f">exp</span>(-<span class="n">0.3</span> * xdata)    <span class="c"># noise-free data from a = 2, b = 0.3</span>
 fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, ydata, [<span class="n">1</span>, <span class="n">1</span>])   <span class="c"># initial guess [1, 1]</span>
 <span class="f">print</span>(<span class="s">"a = {fit.params[0]}, b = {fit.params[1]}, cost = {fit.cost}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>a = 2, b = 0.3, cost = 9.020498e-26</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>a = 2, b = 0.3, cost = 0</pre></div></div>
 <p><strong>General minimization</strong> — <code>minimize(f, x0, [grad=])</code> is L-BFGS, a quasi-Newton ("pseudo-Newton" — it approximates the inverse Hessian from recent gradient history instead of computing it outright) multivariate minimizer. By default the gradient is computed numerically (central differences):</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">bowl</span>(p) := (p[<span class="n">0</span>]-<span class="n">3</span>)^<span class="n">2</span> + (p[<span class="n">1</span>]+<span class="n">2</span>)^<span class="n">2</span>
 m = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>])
@@ -709,7 +710,7 @@ smoothed = spectrum_mag |&gt; dct |&gt; idct
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

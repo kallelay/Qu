@@ -6,8 +6,9 @@
  */
 
 // Core Components
-export { CodeEditor } from './components/CodeEditor';
-export type { CodeEditorProps, Language, RunCellPayload, RunSelectionPayload } from './components/CodeEditor';
+export { CodeEditor, disposeTabModels } from './components/CodeEditor';
+export type { AskEditorHelp, HelpKind } from './utils/editorHelp';
+export type { CodeEditorProps, QuDiagnostic, Language, RunCellPayload, RunSelectionPayload } from './components/CodeEditor';
 
 export { PlotViewer } from './components/PlotViewer';
 export type { PlotViewerProps, PlotType, PlotData } from './components/PlotViewer';
@@ -51,7 +52,7 @@ export { VariableExplorer } from './components/VariableExplorer';
 export type { VariableExplorerProps, Variable } from './components/VariableExplorer';
 
 export { Mascot } from './components/Mascot';
-export type { MascotProps, MascotMessage } from './components/Mascot';
+export type { MascotProps, MascotMessage, MascotRun } from './components/Mascot';
 
 export { AiDiffModal } from './components/AiDiffModal';
 export type { AiDiffModalProps } from './components/AiDiffModal';
@@ -65,7 +66,7 @@ export type { PanelProps } from './components/Panel';
 
 // Theme & State
 export { useTheme, ThemeProvider, ThemeToggle } from './hooks/useTheme';
-export { useIDEStore } from './store/ideStore';
+export { useIDEStore, newModelKey, samePath } from './store/ideStore';
 export type { IDEState, FileTab } from './store/ideStore';
 
 // Utilities
@@ -113,3 +114,8 @@ export {
   MAX_TEXT_BYTES,
 } from './utils/fileRoute';
 export type { FileKind } from './utils/fileRoute';
+
+// Unsaved work: the crash-recovery record, and what to do on reload.
+export * from './utils/recovery';
+export { decideReload } from './utils/reload';
+export type { ReloadDecision } from './utils/reload';

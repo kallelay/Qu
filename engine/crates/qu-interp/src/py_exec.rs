@@ -227,7 +227,7 @@ pub fn run_with(
     missing: &str,
 ) -> R<RunResult> {
     for exe in candidates {
-        match std::process::Command::new(exe).args(argv).output() {
+        match crate::console::quiet(&mut std::process::Command::new(exe)).args(argv).output() {
             Ok(output) => {
                 return Ok(RunResult {
                     success: output.status.success(),
@@ -246,7 +246,7 @@ pub fn run_with(
 pub fn run_script_file(path: &std::path::Path) -> R<RunResult> {
     let mut last_not_found = false;
     for interpreter in ["python", "python3"] {
-        match std::process::Command::new(interpreter).arg(path).output() {
+        match crate::console::quiet(&mut std::process::Command::new(interpreter)).arg(path).output() {
             Ok(output) => {
                 return Ok(RunResult {
                     success: output.status.success(),
@@ -308,7 +308,7 @@ fn python_exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             let text = serde_json::to_string(&serde_json::Value::Object(obj)).map_err(|err| EvalError {
                 msg: format!("python_exec: could not serialize vars=: {err}"),
             })?;
-            crate::qfs::write(&vp, text).map_err(|err| EvalError {
+            crate::qfs::write_scratch(&vp, text).map_err(|err| EvalError {
                 msg: format!("python_exec: could not write vars temp file `{}`: {err}", vp.display()),
             })?;
             preamble.push_str(&format!(
@@ -327,7 +327,7 @@ fn python_exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     };
 
     let full_script = format!("{preamble}\n{code}\n");
-    crate::qfs::write(&script_path, &full_script).map_err(|err| EvalError {
+    crate::qfs::write_scratch(&script_path, &full_script).map_err(|err| EvalError {
         msg: format!("python_exec: could not write temp script `{}`: {err}", script_path.display()),
     })?;
 

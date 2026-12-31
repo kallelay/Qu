@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -611,7 +612,7 @@ r = <span class="f">ones</span>(<span class="n">101</span>)
 <span class="f">plot</span>(xs, xs.^<span class="n">2</span> - <span class="n">10</span>)
 axis origin   <span class="c"># spines cross at (0,0) instead of boxing the panel</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 4 (11 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (11 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="506.99" x2="866.00" y2="506.99" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -747,6 +748,13 @@ drop the import to get the builtin back
 <tr><td><code>function y = f(x) ... end</code></td><td><code>function f(x) ... return y ... end function</code></td><td>return is explicit</td></tr>
 <tr><td><code>x = 5;</code> (semicolon suppresses echo)</td><td><code>x = 5</code> (no echo by default)</td><td>no semicolon needed</td></tr>
 <tr><td><code>%</code> comment</td><td><code>#</code> comment</td><td></td></tr>
+<tr><td><code>x(3)</code></td><td><code>x[2]</code></td><td>square brackets, counted from 0</td></tr>
+<tr><td><code>x(1:2:end)</code></td><td><code>x[0:2:end]</code></td><td></td></tr>
+<tr><td><code>[m, k] = max(x)</code></td><td><code>m = max(x)</code>, <code>k = argmax(x)</code></td><td>a call gives one value</td></tr>
+<tr><td><code>s.a = 1</code>, <code>struct('a', 1)</code></td><td><code>s = {a = 1}</code></td><td></td></tr>
+<tr><td><code>c{end+1} = v</code></td><td><code>c = append(c, v)</code></td><td></td></tr>
+<tr><td><code>butter(4, 0.3, 'high')</code></td><td><code>butter(4, 0.3, "high")</code></td><td>same</td></tr>
+<tr><td><code>filter(b, a, x)</code></td><td><code>filter(b, a, x)</code></td><td>same</td></tr>
 </table></div>
 <h2 id="s807">16. Cheat sheet: coming from NumPy/Python</h2>
 <div class="tablewrap"><table>
@@ -756,6 +764,10 @@ drop the import to get the builtin back
 <tr><td><code>a @ b</code> (matmul)</td><td><code>a * b</code> (once oriented)</td><td></td></tr>
 <tr><td><code>np.arange(0, 10, 2)</code></td><td><code>0 to 10 step 2</code></td><td>inclusive of the stop, unlike <code>arange</code></td></tr>
 <tr><td><code>a[a &lt; 0] = 0</code></td><td><code>a[a &lt; 0] = 0</code></td><td>identical idiom</td></tr>
+<tr><td><code>x[-1]</code></td><td><code>x[end]</code></td><td>a negative position is an error</td></tr>
+<tr><td><code>x[::2]</code></td><td><code>x[0:2:end]</code></td><td>the step stands in the middle</td></tr>
+<tr><td><code>d = {"a": 1}</code></td><td><code>d = dict(a=1)</code></td><td><code>d["a"]</code> in both</td></tr>
+<tr><td><code>for i, v in enumerate(x):</code></td><td><code>for i in 0 to length(x)-1</code>, and in it <code>v = x[i]</code></td><td>closes with <code>end</code></td></tr>
 <tr><td><code>np.where(cond)[0]</code></td><td><code>where cond</code> or <code>where(cond)</code></td><td></td></tr>
 <tr><td><code>def f(x): return x**2</code></td><td><code>f(x) := x^2</code></td><td>one-liner; use <code>function</code> for a body</td></tr>
 <tr><td><code>f"{x:.2f}"</code></td><td><code>"{x:.2f}"</code></td><td>same format-spec mini-language</td></tr>
@@ -763,6 +775,7 @@ drop the import to get the builtin back
 <tr><td><code>a.T</code></td><td><code>a.T</code> (or <code>a'</code>, <code>a.'</code>)</td><td>not <code>a^T</code> — see §6's footgun note</td></tr>
 <tr><td>assignment aliases (<code>b = a</code> shares the array)</td><td>assignment copies</td><td>Qu vectors/matrices have <strong>value semantics</strong> — no accidental aliasing bugs from <code>b = a; a[:] = ...</code></td></tr>
 </table></div>
+<p>If you write one of these the MATLAB or Python way by habit, the error message shows how Qu writes it (<em>since v0.4.52</em>): <code>x(1)</code> answers "elements are taken with square brackets, counted from 0: <code>x[0]</code>", and <code>np.zeros(3)</code> answers "Qu's functions are called without a prefix".</p>
 <h2 id="s868">17. What's different, and why it might surprise you</h2>
 <ul>
 <li><strong></strong><code>*</code> is matrix multiplication at a 2-D boundary<strong>, not elementwise. This is MATLAB's convention, chosen deliberately (§13 of the spec) because Qu treats linear algebra as load-bearing, not an afterthought. Use </strong><code>.*</code> when you mean elementwise.</li>
@@ -784,7 +797,7 @@ drop the import to get the builtin back
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

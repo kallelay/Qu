@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Signal pad</title>
+<link rel="icon" href="icon.svg">
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+  body { margin: 0; padding: 20px 24px; display: grid; gap: 14px; }
+  svg { width: 100%; height: 300px; border: 1px solid #8886; border-radius: 6px; touch-action: none; cursor: crosshair; }
+  polyline { fill: none; stroke: #1f77b4; stroke-width: 2; vector-effect: non-scaling-stroke; }
+  #fit { stroke: #d95f02; }
+  footer { display: flex; gap: 12px; align-items: center; }
+  output { margin-left: auto; font-variant-numeric: tabular-nums; }
+</style>
+<svg id="pad" viewBox="0 0 400 200" preserveAspectRatio="none"><polyline id="drawn"/><polyline id="fit"/></svg>
+<footer>
+  <button id="save">Save as CSV</button><button id="quit">Quit</button>
+  <span id="message">Draw a curve with the mouse.</span><output id="time"></output>
+</footer>
+<script>
+  let points = [];
+  const place = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 400, (e.clientY - r.top) / r.height * 200]; };
+  const line = (id, p) => id.setAttribute("points", p.map(q => q.join(",")).join(" "));
+  pad.onpointerdown = e => { points = [place(e)]; line(fit, []); pad.setPointerCapture(e.pointerId); };
+  pad.onpointermove = e => { if (e.buttons) { points.push(place(e)); line(drawn, points); } };
+  pad.onpointerup = async () => {
+    if (points.length < 5) return;
+    try {
+      const answer = await qu.call("smooth", { x: points.map(p => p[0]), y: points.map(p => p[1]) });
+      line(fit, answer.x.map((x, i) => [x, answer.y[i]]));
+      message.textContent = answer.text;
+    } catch (error) { message.textContent = error.message; }
+  };
+  save.onclick = async () => {
+    const file = await qu.call("csv", { points });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file instanceof Blob ? file : new Blob([file])); link.download = "curve.csv"; link.click();
+  };
+  quit.onclick = () => qu.call("quit");
+  qu.on("time", value => { time.textContent = value; });
+</script>
+</html>

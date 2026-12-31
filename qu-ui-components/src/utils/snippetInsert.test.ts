@@ -53,7 +53,16 @@ describe('planSnippetInsert', () => {
     // Nothing to collide with, and the indentation the user typed is
     // already in the buffer -- adding another newline would leave a
     // stray blank line above the snippet.
-    expect(planSnippetInsert('    ', SNIPPET)).toEqual({ text: SNIPPET, atLineEnd: false });
+    expect(planSnippetInsert('    ', SNIPPET)).toEqual({ text: SNIPPET.replace(/\n(?=.)/g, '\n    '), atLineEnd: false });
+  });
+
+  it('puts every line as deep as the caret stands, and none twice', () => {
+    expect(planSnippetInsert('    ', 'a = 1\nif a\n    b = 2\nend').text).toBe('a = 1\n    if a\n        b = 2\n    end');
+    // a model often answers with the indentation of the place already in it
+    expect(planSnippetInsert('    ', '    a = 1\n    b = 2').text).toBe('a = 1\n    b = 2');
+    expect(planSnippetInsert('\tx = 1', '\ta = 1\n\t\tb = 2').text).toBe('\n\ta = 1\n\t\tb = 2');
+    // the caret at the start of a line of spaces
+    expect(planSnippetInsert('    ', 'a = 1\nb = 2', 1).text).toBe('a = 1\nb = 2');
   });
 
   it('matches the indentation of the line the caret is on', () => {

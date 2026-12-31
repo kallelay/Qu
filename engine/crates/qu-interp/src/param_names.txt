@@ -1,0 +1,1659 @@
+DataFrame	*		*
+Frame	?	title		height layout width
+StreamFile	*	path mode	endian signed
+StreamURL	*	url
+ablation_study	2	X y	cv_folds kind max_depth	seed
+abs	1	x
+acf	1	x	max_lag
+acos	1	x
+acosh	1	x
+adabelief	*		beta1 beta2 eps lr weight_decay	alpha beta3 momentum nesterov ns_steps optimizer
+adadelta	*	params	eps rho	decay lr
+adagrad	*	params	eps lr	decay rho
+adam	*	params	beta1 beta2 eps lr	optimizer weight_decay
+adamax	*	params	beta1 beta2 eps lr	optimizer weight_decay
+adamw	*	params	beta1 beta2 eps lr weight_decay	optimizer
+adaptive_threshold	1	image	block_size method offset
+adc	1	x	bits dither full_scale seed vmax vmin	amplitude snr
+add	*	a b
+add_edge	*	_ a b	weight
+add_marker	3	s time label	time
+add_node	*	_ id		weight
+add_noise	2	x kind	amplitude seed snr
+add_region	4	s start end label	end start
+ademamix	*		alpha beta1 beta2 beta3 eps lr weight_decay	momentum nesterov ns_steps optimizer
+affine_identity	0
+affine_rotate	1	angle_degrees
+affine_scale	2	sx sy
+affine_shear	2	shx shy
+affine_translate	2	dx dy
+after	2	s mark
+after_last	2	s mark
+agglomerative	3	X k	linkage
+algorigram	1	name	file
+all	*	xs predicate		all out
+allpass	3	f0 q fs
+and	?			init lines max_iter n_init normalize page seed
+angle	1	x
+animate	3	_ frames path	embed_fonts fps
+annotate	3	x y text	align color italic rotate size
+any	*	xs predicate
+append	2	collection value
+append_all	2	path s	encoding errors
+append_entry	*	archive sources	base data encoding format level max_members max_uncompressed_bytes overwrite password
+append_text	2	path s	encoding errors
+apply	*	x f
+apply_calibration	3	s slope	offset slope unit
+apply_calibration_curve	3	s raw_points physical_points	extrapolate unit
+apply_gain	2	s g	gain
+apply_offset	2	s b	offset
+apropos	1	_
+ar_model	2	x order
+arc	5	cx cy r from to	alpha color dash fill rotate segments width
+archive	*	path sources	base data format level overwrite
+archive_defaults	*		allow_symlinks encoding level max_members max_ratio max_uncompressed_bytes overwrite preserve_perms preserve_times reset
+area	2	x y	alpha color label
+arg	1	x
+argmax	1	x	on_invalid	axis
+argmean	1	x
+argmedian	1	x
+argmin	1	x	on_invalid	axis
+argquantile	2	x q
+argsort	2	x descending	descending
+argv	0
+arima	1	x	d p q
+arrow	4	x0 y0 x1 y1	color italic size
+arrowtext	5	x0 y0 x1 y1 text	color italic size
+as_text	1	v
+asc	1	s
+asin	1	x
+asinh	1	x
+assert_close	2	a b	atol equal_nan message rtol
+assert_equal	2	a b	message
+astar_mrmr	3	X y n_features	beam_width cv_folds kind max_depth mi_k redundancy_weight	seed
+at	2	t i / _ i
+atan	1	x
+atan2	2	y x
+atanh	1	x
+auc	2	x y
+available	1	src
+avgpool2d	*	x size	stride
+avgpool_layer	*		size stride
+balanced_accuracy	2	y_true y_pred
+band_power	3	X f0 f1
+band_zero	3	X f0 f1
+bandwidth	1	A
+bar	*	x y	alpha color dash dash_offset dashes dot edge every fill hatch label linestyle linewidth lw markersize markevery mec mfc ms opacity shadow size style values width
+basin_hopping	2	f x0	grad n_iter seed step_size temperature
+batchnorm_layer	*
+beamform	5	signals positions angle_degrees	c method
+beeswarm	*		color fill label marker markersize ms spread
+before	2	s mark		init max_iter n_init seed
+before_last	2	s mark
+berncdf	2	k p
+bernfit	1	x
+berninv	2	q p
+bernpdf	2	k p
+bernrnd	3	p rows cols		seed
+bernstat	1	p
+bessel	4	order kind cutoff fs
+besseli	2	nu x
+besselj	2	nu x
+besselk	2	nu x
+bessely	2	nu x
+beta	2	a b
+betacdf	3	x a b
+betafit	1	x
+betainc	3	x a b
+betainv	3	p a b
+betapdf	3	x a b
+betarnd	4	a b rows cols		seed
+betastat	2	a b
+bin2dec	1	s
+binary_dataset	*	files shape	classes flip header label_bytes limit mean scale shift
+bincount	*	x n
+binocdf	3	k n p
+binofit	2	x n
+binoinv	3	q n p
+binomial	4	n_trials p rows cols		seed
+binopdf	3	k n p
+binornd	4	n p rows cols		seed
+binostat	2	n p
+bitand	2	a b
+bitcmp	1	a
+bitor	2	a b
+bitshift	2	x n
+bitxor	2	a b
+blackman	1	n		a0 a1 a2
+blob_stats	1	img
+block_process	3	x f	block
+blocks	2	x n	hop
+blur	1	img
+blur_backdrop	4	x0 y0 x1 y1	radius
+bode	2	Z freqs	color dash dot label linestyle marker style	n
+bode_magnitude	2	Z freqs	color dash dot label linestyle marker style
+bode_phase	2	Z freqs	color dash dot label linestyle marker style
+box	0
+boxplot	*	data / data1 data2	color colors
+bubble	3	x y sizes	color
+builtins	0
+butter	4	order kind cutoff fs
+buttord	5	wp ws rp rs fs	fs
+bvp	6	f bc x y0	max_nodes tol	p
+bvp_eval	2	sol xq
+bwareaopen	2	binary_img min_area
+bwlabel	1	binary_img	connectivity
+byte_stream	1	data
+cache_clear	1	g
+cache_info	1	g
+calculate	1	text	default
+calibrate	1	s	sensitivity sensitivity_unit tone_freq tone_level tone_ref tone_unit
+cancel	*	h		worker
+cancelled	*	h
+capacitor	1	C
+capitalize	1	s
+capture	*	_
+care	4	A B Q R
+cartesian	4	a b	first max
+cast	2	x type
+cat	*	dim a b
+cbrt	1	x
+cd	*	path		cwd
+ceil	1	x		digits
+channel	0		cap on_full
+channel_dropped	1	ch		on_full
+channel_len	1	ch
+channel_recv	1	ch	timeout
+channel_send	2	ch value	timeout	on_full
+channel_try_recv	1	ch
+chars	1	s
+cheb1ord	5	wp ws rp rs fs	fs
+cheb2ord	5	wp ws rp rs fs	fs
+chebdiff	1	n
+cheby1	5	order ripple_db kind cutoff fs
+cheby2	5	order atten_db kind cutoff fs
+check_grads	2	f x	step tol
+checkpoint	1	path		checkpoint
+chi2cdf	2	x k
+chi2inv	2	p k
+chi2pdf	2	x k
+chi2rnd	3	k rows cols		seed
+chi2stat	1	k
+chirp	4		duration f0 f1 fs method n
+chisquare	3	k rows cols		seed
+choice	*	x k	p replace	seed
+chol	1	A
+chr	1	n
+circle	3	cx cy r	alpha color dash fill rotate segments width
+circshift	*	x k dim		axis
+circuit	2	spec params
+circuit_fit	3	freqs z model	bounds initial_guess level lower max_iter n_starts seed sigma tol upper weight
+clahe	1	image	clip_limit tile_size
+clamp	3	x lo hi
+classification_report	2	y_true y_pred
+clip	3	x lo hi
+close	1	f
+cm	1	v
+cmyk	4	c m y k
+codec::decode_flac	1	src		channel
+codec::decode_mp3	?	src		channel
+codec::decode_wav	1	src		channel
+codec::encode_wav	?	x		depth dither
+codec::flac_info	1	src
+codec::write_wav	?	path x		depth dither fs
+coherence	1	A
+colnames	*	t		a b
+colorbar	1	_	extend ticks
+colormap	1	name
+cols	1	A		seed
+combinations	2	xs k	first k max
+combinatorics_limit	1	n		max
+compare	3	a b ignore_case
+compile	1	pipeline	device engine loss optimizer	kind seed
+complex	2	re im
+compose	3	f g
+compress_bytes	*	x format	as file format level max_uncompressed_bytes out overwrite
+cond	2	A p
+confusion_matrix	3	actual predicted n_classes	colormap
+conj	1	x
+contains	2	collection value	case pattern	contains
+contour	3	x y Z	cmap color colormap dash dot extend label label_pos levels lw suffix width
+contourf	3	x y Z	cmap color colormap dash dot extend label label_pos levels lw suffix width
+conv	2	x h	mode
+conv1d	2	x kernel
+conv2d	*	x kernel stride padding	padding stride
+conv_layer	*	filters	activation alpha filters kernel padding stride
+convert_unit	2	s unit
+copy_file	*	src dst	on_exists
+corr	2	x y
+corr_heatmap	1	t
+corrcoef	1	M
+corrmat	1	t
+corrplot	1	t
+cos	1	x
+cosh	1	x
+coth	1	x
+count	2	s sub
+cov	2	x y
+cpe	2	Q n
+cqt	2	x fs	bins_per_octave colormap fmax fmin hop
+crc	2	bits polynomial
+crc32	*	data
+crc_check	2	bits polynomial
+crc_value	2	bytes kind		crc
+create_file	*	path	on_exists
+crest_factor	1	x
+crop	5	img x0 y0 width height
+cross	2	a b
+cross_val	*	fit X y	folds metric shuffle	seed
+cs_guarantee	1	A
+cs_recover	2	A y	debias iters lambda method rho sparsity step tol
+csch	1	x
+csd	3	x y fs	noverlap nperseg window
+csv2json	1	str
+csv2xml	1	str
+csvify	1	table
+ctranspose	1	A
+cubic_hermite	3	x y dydx	extrapolate	deriv
+cubic_spline	2	x y	bc extrapolate slopes
+cummax	*	x
+cummin	*	x
+cumprod	1	x		axis
+cumsum	1	x
+cumtrapz	2	y / x y
+cur_dir	*
+curve_fit	4	model xdata ydata p0	bootstrap level max_iter method seed tol
+cut	3	sig t_start t_end
+cv_stability	2	X y	cv_folds kind max_depth n_repeats	seed
+cwt	2	x fs	colormap scales wavelet
+daily_profile	2	x fs	stat
+dataset_batch	*	data		count start
+db	1	x
+db2mag	1	db
+db2pow	1	db
+db_power	1	x
+dbfs	1	x	full_scale
+dbscan	3	X eps min_samples
+dct	1	x		norm
+dec2bin	1	n
+dec2hex	1	n
+decode_can	1	bus	bitrate hysteresis polarity samples_per_bit
+decode_i2c	2	scl sda	hysteresis
+decode_spi	3	clk mosi miso	bit_order bits cpha cpol cs cs_active miso mode mosi	CPHA
+decode_uart	1	d	bits parity samples_per_bit stop	baud bit_order
+decompress_bytes	*	x format	as file format level max_uncompressed_bytes out overwrite
+deconv	2	b a
+deg2rad	*	x
+delay	2	x n	samples
+delta_e	2	a b
+denoise	1	x	cutoff fs method order window
+dense	*	x w b	activation
+dense_layer	*	in_dim out_dim	activation alpha per_step	backend engine input
+describe	1	df
+det	1	A
+detect_saturation	2	x adc_bits	adc_bits bits full_scale
+detrend	2	x order
+device_used	0
+dft	1	x
+diag	1	M / v
+diagram_pipeline	1	fn	file	fc
+dict	*		*
+diff	1	x
+diff_lines	*	a b	changed_only
+dir	*	path pattern
+dir_exists	*	path
+disk	1	radius
+disp	*	x
+distinct	*	xs
+distort	3	x kind amount
+div	*	a b
+docx::accept_changes	*	doc
+docx::add_bookmark	*	doc i name	on
+docx::add_column	*	doc table values	at
+docx::add_comment	*	doc i text	author date initials on
+docx::add_cross_ref	*	doc i name	show
+docx::add_field	?	doc i code		text
+docx::add_footnote	*	doc i text	on
+docx::add_heading	*	doc text level
+docx::add_image	*	doc path	height width
+docx::add_link	*	doc i url	on
+docx::add_list_item	*	doc text	kind level restart
+docx::add_page_break	?	doc
+docx::add_paragraph	*	doc text	align bold color font italic size style underline
+docx::add_row	*	doc table values	at
+docx::add_section_break	*	doc	start	section
+docx::add_table	*	doc data	header
+docx::add_toc	*	doc	at levels title
+docx::comments	*	doc
+docx::find_text	?	doc text
+docx::format_text	*	doc i	all bold color font italic on size strike underline
+docx::full_text	*	doc
+docx::header_text	*	doc	kind section
+docx::headings	*	doc
+docx::info	*	doc		author category description keywords subject title
+docx::insert_paragraph	?	doc i text formatting
+docx::line_spacing	*	doc i	after at_least before exactly lines to
+docx::links	*	doc
+docx::merge_cells	*	doc table row1 col1 row2 col2
+docx::move_paragraph	*	doc from to
+docx::new	*
+docx::open	*	path
+docx::page_setup	*	doc	bottom left margins orientation right section size top
+docx::paragraphs	*	doc
+docx::replace_text	*	doc old new
+docx::save_as	*	doc path
+docx::sections	*	doc
+docx::set_header	*	doc text	align kind section
+docx::set_list	*	doc i	kind level restart
+docx::set_paragraph	?	doc i text
+docx::split_cell	*	doc table row col	cols
+docx::tables	*	doc
+docx::to_latex	*	doc path	full
+docx::to_markdown	*	doc
+docx::to_pdf	*	doc path	timeout
+docx::track_delete	*	doc i	all author date on
+docx::track_insert	*	doc i text	after author before date
+dominant_frequency	2	x fs
+donut	*	values
+dot	2	a b
+double_buffer	*	initial
+downsample	2	x M	fir fs order window
+dqn	*	env	batch_size buffer double epsilon epsilon_end explore gamma hidden keep_best lr max_steps net optimizer stop_at target_every train_every verbose warmup	episodes seed
+draw_arrow	5	img x0 y0 x1 y1	color head_size thickness
+draw_circle	4	img cx cy radius	color filled thickness
+draw_line	5	img x0 y0 x1 y1	color thickness
+draw_rect	5	img x y width height	color filled thickness
+draw_scale_bar	2	img length_physical	color font_scale label margin pixel_size position thickness unit
+drop	*	xs n
+drop_row	2	t i
+dropout	*	x rate	rate
+dropout_layer	*	rate	rate
+duty_cycle	1	x	hysteresis level threshold
+dwt	1	x
+ecdf	*	data / data1	color label lw width
+echo	*	x
+eda	1	table
+edge_detect	1	img
+edges	1	d	hysteresis	level
+eig	1	A
+elapsed	1	t
+elastic_net_model	3	X y alpha	l1_ratio max_iter tol
+elediv	*	a b
+elemul	*	a b
+elepow	*	a b
+ellip	6	order ripple_db atten_db kind cutoff fs
+ellipke	1	m
+ellipord	5	wp ws rp rs fs	fs
+ellipse	4	cx cy rx ry	alpha color dash fill rotate segments width
+embedding_layer	*	vocab dim	vocab
+emd	1	x	max_imfs	axis
+emf	2	x fs	amplitude bursts carrier seed snr
+end_time	1	s
+ends_with	2	s suffix
+energy	1	x
+enob	1	x	bins freqs fs leak tones	rate
+enob_estimate	2	bits crest_factor
+enum_values	1	EnumType
+envelope	1	x
+eof	1	f
+eps	1	x
+erf	1	x
+erfc	1	x
+erfcinv	1	y
+erfinv	1	y
+error	1	msg		tolerance
+errorbar	3	x y yerr	alpha cap capsize color elinewidth fill label lw marker markersize ms xerr
+estimate	1	_
+estimate_complexity	2	sizes times
+estimate_frequency	2	x fs
+evaluate	2	y_true y_pred	kind
+exec	*	program args	cwd env shell stdin timeout
+exists	*	path
+exp	1	x
+exp2	1	x
+expcdf	2	x mu
+expfit	1	x
+expint	1	x
+expinv	2	p mu
+explain	1	_
+explore	*		*
+expm	1	A
+expm1	1	x
+exponential	3	rate rows cols		seed
+exppdf	2	x mu
+exprnd	3	mu rows cols		seed
+expstat	1	mu
+extend	2	list other
+extract	*	archive dest	allow_symlinks dry_run encoding filter format max_members max_ratio max_uncompressed_bytes only overwrite password preserve_perms preserve_times progress verify_checksum
+eye	2	rows cols
+f1	2	actual predicted	average pos_label
+factor	1	n
+factorial	1	n
+fall_time	1	x	base high low top
+falling_edges	1	d	hysteresis
+fcdf	3	x d1 d2
+fft	*	x n	scaling
+fftc	*	x	scaling
+fftr	2	X n
+fftshift	1	x		axis
+fifo	*	capacity
+figure	0
+figure_background	1	color
+figure_data	*	path	all svg
+figure_size	2	w h / _	unit
+file_exists	*	path
+file_history	*	path
+file_size	*	path
+file_versioning	*	on
+fill_between	3	x y_lo y_hi	alpha color label
+fill_missing	1	x	method value
+fillna	2	x value
+filter	*	df mask / xs f / design x / b a x		b2
+filter_ba	3	b a x
+filter_from_sos	2	sos fs
+filter_from_tf	3	b a fs
+filter_from_zpk	4	z p k fs
+filter_info	2	filt n
+filter_init	2	filt x
+filter_next	2	state x
+filtfilt	2	filt x
+find	*	mask / collection fnName
+find_clipping	1	x	full_scale min_run threshold tol
+find_edges	1	x	hysteresis level threshold
+find_missing	1	x
+find_outliers	2	x	method n_sigma threshold window
+find_peaks	1	x	distance height min_distance min_height min_prominence prominence rel_height width
+find_pulses	1	x	hysteresis level polarity threshold
+find_trigger	2	x level	edge
+find_zero_crossings	1	x	edge
+findpeaks	1	x	min_peak_distance min_peak_height	rel_height
+finv	3	p d1 d2
+fir1	2	n cutoff	alpha beta fs kind window
+firls	3	n freq_bands desired	weights
+firpm	5	order bands desired weights	fs type weights
+first	*	xs
+fit	*	_ X y	backend batch_size checkpoint clip_grad delta epochs loss lr optimizer patience schedule shuffle validation verbose warmup
+fit_scaler	1	X	method
+fix	1	x
+flat_map	2	xs f
+flatten	*	xs
+flip	2	A dim		axis
+fliplr	1	A		axis dim
+flipud	1	A		axis dim
+float_range	*	low high	log
+floor	1	x		digits
+fminbnd	5	f a b	max_iter tol
+fold	*	xs f initial
+fontfamily	1	name		embed_fonts
+fontsize	1	n	label tick title
+fopen	*	path mode	endian signed
+foreground_mask	2	img level	radius
+format	2	x pattern
+forward	2	_ obs
+fpdf	3	x d1 d2
+frame_stats	1	src	reset
+freqz	2	filt n
+frnd	4	d1 d2 rows cols		seed
+fsolve	2	f x0	jac max_iter tol
+fstat	2	d1 d2
+fuzzy_pid_init	4	error_scale error_dot_scale output_scale dt
+fvtool	2	filt n
+fzero	3	f a b	max_iter tol
+gain	2	x db	db
+gamcdf	3	x a b
+gamfit	1	x
+gaminv	3	p a b
+gamma	1	x
+gammainc	3	x a tail
+gampdf	3	x a b
+gamrnd	4	a b rows cols		seed
+gamstat	2	a b
+gaussian_process	2	X y	kernel length_scale noise sigma_f	variance
+gcd	2	a b
+generate	0	_		max_tokens
+geocdf	2	k p
+geofit	1	x
+geoinv	2	q p
+geopdf	2	k p
+geornd	3	p rows cols		seed
+geostat	1	p
+gerischer	2	Zg k
+get	*	d key default
+getenv	1	name
+glob	*	dir pattern	contains filter recursive size
+global_avg_pool_layer	*
+gmm_model	2	X k	max_iter	seed
+goertzel	2	x k
+goertzel_freq	3	x fs freq
+gpu_matmul	0
+gpu_probe_info	0
+grad	*	loss / loss X Y	wrt
+gradient	2	v h
+gradient_boosting_model	3	X y n_trees	kind learning_rate max_depth
+graph	*		directed
+grayscale	1	img		G R
+grep	2	s pattern	invert
+grid	0
+grid_search	*	fit X y grid	folds metric shuffle	seed
+gridworld_env	1	n	goal goal_reward start step_reward	kind
+group_by_agg	4	df _ _ _
+group_delay	2	filt n
+groupbar	*	x y	alpha color dash dash_offset dashes dot edge every fill hatch label linestyle linewidth lw markersize markevery mec mfc ms opacity shadow size style values width
+gru_cell	3	x_t h_prev weights
+gru_forward	3	x_sequence h0 weights
+gru_init	2	input_size hidden_size		seed
+gru_layer	*	hidden	hidden sequences
+gunzip	*	x	as file format level max_uncompressed_bytes out overwrite
+gzip	*	x	as file format level max_uncompressed_bytes out overwrite
+h5info	1	path
+h5read	2	path dataset
+hamming	1	n
+hamming74_decode	1	codeword
+hamming74_encode	1	d
+hampel	3	x window n_sigma
+handler_stats	*	h		worker
+hankel	2	c r
+hann	1	n		sym
+has_edge	*	_ a b
+has_key	*	d key
+havriliak_negami	4	Rh tau a g
+head	2	s n
+heatmap	1	matrix	colormap
+help	1	_
+hessian	2	f x	step
+hex2dec	1	s
+hexbin	2	x y	bins colormap mincount
+high_time	1	d	hysteresis
+hilb	1	n
+hilbert	1	x
+hist	2	samples bins	alpha bins color label
+histeq	1	img
+histogram	2	samples bins	alpha bins color label
+hit_miss	3	img se_fg se_bg
+hline	1	y	color dash dot label width
+hmm	3	transition emission initial		kind
+hourly_profile	2	x fs	stat
+hsl	3	h s l
+hstack	*	a b
+hsv	3	h s v
+html2md	1	s
+http_file	*	path	download headers status type
+http_get	*	url
+http_reply	*	body	download headers status type
+huffman_decode	1	enc	as_str
+huffman_encode	1	data
+hum	2	x fs	amplitude freq harmonics seed snr
+hurst_exponent	1	x
+hygecdf	4	k M K N
+hygeinv	4	p M K N
+hygepdf	4	k M K N
+hygernd	5	M K N rows cols		seed
+hygestat	3	M K N
+hypot	2	x y
+ica	2	X k	max_iter seed tol
+ica_model	2	X k	max_iter seed tol
+idct	1	X
+identity	2	rows cols
+idft	1	X
+idwt	1	m
+idx_dataset	*	images labels	classes flip limit mean scale shift
+ifft	*	X n
+ifftshift	1	x		axis
+im	1	x
+imadjust	1	img	gamma in_high in_low out_high out_low
+imag	1	x
+image::gradient_magnitude	1	img		direction
+image::hsv2rgb	1	hsv
+image::lab2rgb	?	lab
+image::laplacian	?	img		kernel_size
+image::regions	?	labeled		intensity_image pixel_size unit
+image::rgb2hsv	1	img
+image::rgb2lab	?	img
+image::scharr	?	img		direction
+image::sobel	1	img	direction	axis
+image::watershed	1	surface	markers
+image_folder_dataset	*	dir		classes flip limit mean scale shift size
+image_from_matrix	1	matrix		G R
+image_new	2	width height	b g r
+imagesc	1	matrix	colormap
+imbothat	2	img radius / img	se
+imclose	2	img radius / img	se
+imdilate	2	img radius / img	se
+imequalize	1	img
+imerode	2	img radius / img	se
+imfilter	2	img kernel
+imhist	2	img	n_bins
+imnoise	2	img type	density mean sigma	seed
+imopen	2	img radius / img	se
+impedance	3	c freqs	frequencies method noverlap nperseg window
+impedance_from_reflection	1	g	z0
+impulse	1	n	amplitude index n
+impute	2	x strategy
+impz	2	filt n
+imrotate	2	img angle_degrees	bbox method
+imscale	3	img sx sy	bbox fill method
+imshow	1	img
+imtophat	2	img radius / img	se
+imtranslate	3	img dx dy	bbox fill method
+imwarp	2	img M	bbox fill method
+inch	1	v
+index	2	t _
+index_of	2	s sub
+indexof	2	collection value
+inductor	1	L
+input	1	n		activation loss optimizer
+insert	3	s i text
+insert_column	3	t name values	pos replace
+insert_row	3	t i record
+int_range	*	low high	log
+integral2	7	f xa xb ya yb	max_evals tol
+interp1	4	x y xq	method
+interp2	6	x y Z xq yq method
+interp_eval	2	interpolant xq	deriv
+interpolate_at	3	sig t_query method
+interpolate_nan	1	x		method
+intersect	*	a b
+inv	1	A
+inverse_transform	2	_ newX
+invhilb	1	n
+iqr	1	x
+irfft	2	half_spectrum n
+is_clipped	1	x	full_scale min_run threshold tol
+is_empty	*	q
+is_full	*	q
+is_stable	1	filt
+isbanded	3	A lower upper
+isdiag	1	A
+isfinite	1	x
+isin	*	x values
+isinf	1	x
+isnan	1	x
+isolation_forest	1	X	contamination max_samples n_trees	seed
+isposdef	1	A
+isprime	1	n
+issymmetric	2	A tol
+istft	2	S hop	length
+istril	1	A
+istriu	1	A
+items	*	d
+jacobian	2	f x
+join	2	w / list delimiter
+js_exec	*	code	vars
+json2csv	1	str
+json2xml	1	str
+jsonify	1	value
+k_fold	3	X y folds	shuffle	seed
+kaiser	2	n beta
+kaiserord	4	freqs amps dev	fs	beta kind window
+kalman_init	2	x0 P0		kind
+kapur_threshold	1	x
+keys	*	d
+kmeans	2	X k		init max_iter n_init seed
+kmeans_centers	2	X k		init max_iter n_init seed
+kmeans_model	2	X k		init max_iter n_init seed
+kmedians_model	2	X k		init max_iter n_init seed
+kmedoids_model	2	X k		init max_iter n_init seed
+knn_model	3	X y k	kind metric
+kron	2	A B
+kurtosis	1	x
+lab	3	L a b
+label_blobs	1	img	connectivity
+label_decode	2	codes classes
+label_encode	1	labels
+lamb	*		beta1 beta2 eps lr weight_decay	alpha beta3 momentum nesterov ns_steps optimizer
+lasso_model	3	X y alpha	max_iter tol
+last	*	xs
+last_index_of	2	s sub
+layer_norm	4	x gamma beta	eps
+layernorm_layer	*
+lcase	1	s
+lcm	2	a b
+lda_model	2	X y
+learning_curve	*	fit X y	folds metric shuffle sizes	seed
+least_squares	2	_ x0	bootstrap level lower max_iter method seed tol upper
+left	2	s n
+legend	*		alpha columns fontsize frame framealpha ncol pad padding size title
+legendre	2	n x
+len	1	f
+length	1	x
+lfilter	3	b a x
+lgamma	1	x
+like	2	s pattern
+lime_explain	*	model X row	alpha kernel_width n_features output samples	seed
+line	2	length angle_degrees
+linearize	*	f x0	step u0
+lines	1	s		lines normalize page
+linked_list	*
+linprog	7	c A b	Aeq beq lb max_iter ub
+linspace	3	a b n
+lion	*		beta1 beta2 lr weight_decay	alpha beta3 eps momentum nesterov ns_steps optimizer
+list_archive	*	path	encoding format max_members max_uncompressed_bytes password
+list_dir	*	path pattern
+list_files	*	dir pattern	contains filter recursive size
+listdir	*	path pattern
+listen_pool	1	port		allow
+llm_load	0
+lms_init	2	n_taps mu
+ln	2	x base
+load	1	path
+load_figure	1	path
+load_image	1	path		G R
+load_library	*	path
+load_model	0			kind
+load_sim	1	path
+load_svg	1	path		class style transform
+load_weights	*	net path
+log	2	x base
+log10	1	x
+log1p	1	x
+log2	1	x
+log_loss	2	y_true p	eps
+logistic_model	2	X y	learning_rate n_iter
+loglog	*	x y	alpha color dash dash_offset dashes decimate dot edge every fill hatch label linestyle linewidth lw marker markersize markevery mec mfc ms opacity shadow size style values width
+logm	1	A
+logncdf	3	x mu sigma
+lognfit	1	x
+logninv	3	p mu sigma
+lognpdf	3	x mu sigma
+lognrnd	4	mu sigma rows cols		seed
+lognstat	2	mu sigma
+logspace	3	a b n
+logsumexp	1	x
+low_time	1	d	hysteresis
+lower	1	s
+lqr	4	A B Q R
+lr_adaptive	0		decrease_factor increase_factor lr	base factor min_lr optimizer patience
+lr_plateau	0		base factor lr min_lr patience	decrease_factor increase_factor optimizer
+lse	1	x
+lstm_cell	4	x_t h_prev c_prev weights
+lstm_forward	4	x_sequence h0 c0 weights
+lstm_init	2	input_size hidden_size		seed
+lstm_layer	*	hidden	hidden sequences
+lstsq	3	A b tol
+lti_bode	2	sys w
+lti_c2d	3	sys dt	method
+lti_d2c	2	sys	method
+lti_dcgain	1	sys
+lti_feedback	3	plant controller	sign
+lti_freqresp	2	sys w
+lti_impulse	2	sys t	input n
+lti_is_stable	1	sys
+lti_lsim	4	sys u t x0	method x0
+lti_margin	1	sys
+lti_parallel	2	a b
+lti_poles	1	sys
+lti_series	2	a b
+lti_ss	5	A B C D dt	dt
+lti_step	2	sys t	input n
+lti_tf	3	num den dt	dt
+lti_to_ss	1	sys
+lti_to_tf	1	sys
+lti_to_zpk	1	sys
+lti_zeros	1	sys
+lti_zpk	4	z p k dt	dt
+ltrim	2	s chars
+lu	1	A
+lyap	2	A Q
+mae	2	actual predicted
+mag2db	1	x
+magnitude	1	x
+make_file	*	path
+make_optimizer	*		*
+map	*	xs f
+markers	1	s
+markov_chain	2	P initial_state		kind
+matlab_exec	*	code		vars
+matmul	2	A B
+max	*	x / a b	on_invalid	axis
+maximum	2	a b
+maxpool2d	*	x size	stride
+maxpool_layer	*		size stride
+md2html	1	s
+mean	1	x	on_invalid	axis
+mean_shift	2	X bandwidth	max_iter
+measure_snr	2	clean noisy
+medfilt	2	x window
+medfilt2	2	x window
+median	1	x	on_invalid	axis
+median_filter	2	x window
+mel_spectrogram	2	x fs	colormap fmax fmin hop n_mels nfft
+mem_usage	0
+memoize	1	f
+meshgrid	2	x y
+metadata	1	s
+mid	3	s start length
+min	*	x / a b	on_invalid	axis
+minimize	2	f x0	grad max_iter method tol
+minimum	2	a b
+minutely_profile	2	x fs	stat
+mirror	1	A		axis dim
+mismatch_loss	1	g	z0
+mkdir	*	path
+mlp_classifier	3	in_dim hidden_dims n_classes		activation kind seed
+mm	1	v
+mmap_len	*	m
+mmap_open	*	path
+mmap_read	*	m start len
+mod	?
+mode	1	x		mode
+monte_carlo	*	f n	seed
+monthly_profile	2	x fs	stat
+move	*	_ dt		kind
+move_file	*	src dst	on_exists
+mrmr	*	X y n_features	kind mi_k redundancy_weight
+mse	2	actual predicted
+mtimes	2	A B
+mul	*	a b
+multi_head_attention	4	x heads n_heads	mask
+multi_otsu	2	x n_classes
+multisine	4		amps duration freqs fs n phases
+multithreshold	2	x levels
+muon	*		lr momentum nesterov ns_steps weight_decay	alpha beta1 beta2 beta3 eps optimizer
+mutex	1	initial
+mutex_add	2	m delta
+mutex_get	1	m
+mutex_set	2	m v
+mutex_update	2	m _
+mutual_info_classif	2	X y	k
+mutual_info_regression	*	X y	k
+mvnpdf	3	x mu Sigma
+n_permutations	2	n k
+nadam	*	params	beta1 beta2 eps lr	optimizer weight_decay
+naive_bayes_model	2	X y
+nand	2	a b
+native_call	*	lib name signature
+nbincdf	3	k r p
+nbinfit	1	x
+nbininv	3	q r p
+nbinpdf	3	k r p
+nbinrnd	4	r p rows cols		seed
+nbinstat	2	r p
+nchoosek	2	n k
+ncol	1	df
+neighbors	*	_ id
+nesterov_sgd	*	params	lr momentum	optimizer
+net_evaluate	*	net data y	delta loss
+newton	3	f fprime x0	max_iter tol
+nextpow2	*	n
+nmf	1	X	max_iter n_components tol	seed
+nnls	2	A b	max_iter
+nnz	1	x
+nor	2	a b
+norm	2	x p
+normal	4	mu sigma rows cols		seed
+normalize	1	X		lines normalize page
+normcdf	3	x mu sigma
+normfit	1	x
+norminv	3	p mu sigma
+normpdf	3	x mu sigma
+normrnd	4	mu sigma rows cols		seed
+normstat	2	mu sigma
+notch	3	f0 q fs
+now	0			now
+nrow	1	df
+null	1	A
+numel	1	x
+nyquist	1	Z	color equal fill label lw marker markersize ms width
+ode23	7	f tspan y0	atol direction events max_step max_steps rtol t_eval terminal
+ode45	7	f tspan y0	atol direction events max_step max_steps rtol t_eval terminal
+ode_stiff	7	f tspan y0	atol direction events max_step max_steps rtol t_eval terminal	jac
+ols_model	2	X y
+one_hot	1	labels
+one_of	*	a b
+ones	*	n / rows cols
+ones_like	1	x
+open_app	*	folder	api browser height hidden max_body max_requests page prefix single width	export rel
+optimizer_step	2	opt grads
+or	?			edge mec
+ord	1	s
+orth	1	A
+otsu	1	x
+otsu_threshold	1	x
+outer	2	u v
+overshoot	1	x	initial_level settle_frac settle_level
+pack	*	values spec	endian
+pad_left	3	s width fill
+pad_right	3	s width fill
+page_send	*	event value
+palette	1	n	saturation start value
+panel	3	rows cols k
+parallel	*	a b
+param	1	v
+parse_as	2	s template	must_match
+parse_csv	1	str		decimal headers sep
+parse_json	1	str
+parse_xml	1	str
+partial	2	f a
+partial_dependence	*	model X feature	grid output
+particle_filter	2	n_particles initial_state	obs_noise process_noise spread	kind seed
+particle_filter_init	2	x0 n	spread	kind seed
+path_absolute	*	path
+path_extension	*	path
+path_is_absolute	*	path
+path_join	*	a b
+path_name	*	path
+path_normalize	*	path
+path_parent	*	path
+path_relative_to	*	path base
+path_split_ext	*	path
+path_stem	*	path
+pause	1	_ / t	prompt
+pca	2	X k
+pca_components	2	X k
+pca_explained_variance	2	X k
+pca_model	2	X k
+pchip	2	x y	extrapolate	deriv
+pdf::add_annotation	1	src	out	color rect text type
+pdf::add_attachment	1	src	out
+pdf::add_bookmark	1	src	out	parent
+pdf::add_link	1	src	out	rect target_page
+pdf::add_page	2	src index	height out width
+pdf::add_text	1	src	out	color font size
+pdf::annotations	1	src
+pdf::attachments	1	src
+pdf::compress	1	src	out
+pdf::content_box	2	src page	dpi method page threshold
+pdf::crop_box	2	src page
+pdf::crop_page	6	src page x0 y0 x1 y1	out
+pdf::crop_to_content	2	src pages	dpi method out padding pages threshold
+pdf::decrypt	2	src password	out
+pdf::delete_page	2	src page	out
+pdf::duplicate_page	2	src page	out
+pdf::encrypt	2	src password	out owner
+pdf::extract_attachment	1	src
+pdf::extract_image	3	src page index
+pdf::extract_pages	2	src pages	out
+pdf::extract_text	2	src pages	lines normalize page
+pdf::fill_form	2	src values	all out
+pdf::find_text	2	src query	case_sensitive
+pdf::fix_field_names	1	src	from_labels names out
+pdf::fonts	1	src
+pdf::form_fields	1	src
+pdf::from_html	1	src	browser height margin out timeout wait width
+pdf::from_images	1	list	dpi out
+pdf::images	2	src pages	page
+pdf::info	1	src
+pdf::media_box	2	src page
+pdf::merge	1	list	out
+pdf::move_page	3	src from to	out
+pdf::objects	2	src page
+pdf::outlines	1	src		parent
+pdf::page_count	1	src
+pdf::page_size	2	src page
+pdf::remove_annotation	1	src	out
+pdf::render	1	src		dpi page
+pdf::replace_text	1	src	out	case_sensitive count page
+pdf::reverse_pages	1	src	out
+pdf::rotate_page	3	src page degrees	out
+pdf::set_metadata	1	src	author creator keywords out subject title
+pdf::split_at	2	src index
+pdf::split_every	2	src n
+pdf::strip_metadata	1	src	out
+pdf::structural_diff	2	src_a src_b
+pdf::text_diff	2	src_a src_b
+pdf::to_html	2	src pages	images page	class lines normalize
+pdf::watermark	2	src text	angle color opacity out pages size
+pdf::write_merge	1	path
+pdf::write_pages	1	path
+peak	3	x
+peek	*	_
+peek_byte	1	f	timeout
+peek_char	1	f	timeout
+peek_line	1	f	timeout
+percentile	2	x p
+periodic_profile	4	x fs period_seconds n_bins	stat
+periodogram	2	x fs	window	noverlap nperseg
+permutation_importance	3	model X y	n_repeats	seed
+permutations	2	xs k	first k max
+phase	1	x
+phase_delay	2	filt n
+pick_file	*		folder many name save title types
+pick_folder	*		folder title
+pid_init	4	Kp Ki Kd dt	integral_clamp
+pie	*	values		donut
+pinv	2	A tol
+pipeline	*	stage1
+plot	*	y / x y / x y _	alpha color dash dash_offset dashes decimate dot edge every fill hatch label linestyle linewidth lw marker markersize markevery mec mfc ms opacity shadow size style values width
+plot_compare	*	actual predicted	band title x xlabel
+plot_confusion	*	actual predicted	colormap labels normalize title
+plot_history	*	model	title	validation
+plot_lime	*	explanation		names title top
+plot_pr	*	actual scores	title
+plot_pred_vs_true	*	actual predicted	title
+plot_residuals	*	actual predicted	bins title
+plot_rewards	*	agent	title window
+plot_roc	*	actual scores	title
+plot_shap	*	result		names title top
+plot_tune	*	study	title
+pls_model	3	X Y k
+pmap	*	xs f
+point	2	x y	color size
+poisscdf	2	k lambda
+poissfit	1	x
+poissinv	2	p lambda
+poisson	3	lambda rows cols		seed
+poisspdf	2	k lambda
+poissrnd	3	lambda rows cols		seed
+poisstat	1	lambda
+polarplot	2	theta r	color dash dot grid label linestyle lw marker markersize ms rings rmax spokes style width	x y
+poles	1	filt
+poly	1	r
+polyder	1	p
+polyfit	3	x y degree
+polygon	2	xs ys	alpha closed color dash fill smooth stroke type width
+polyint	2	p k
+polynomial_features	2	X degree	bias
+polyval	2	coeffs x
+pool	1	n		cpu full gpu policy remote
+pop	*	_
+pop_back	*	_
+pop_front	*	_
+porous	3	Rp Q n
+positional_layer	*
+pow	*	a b
+pow2db	1	x
+powerset	1	xs	first max
+ppo	*	env	batch_size clip entropy gamma hidden horizon keep_best lambda lr max_steps net optimizer passes stop_at value_net verbose	episodes seed
+pptx::add_chart	*	p i kind y	at colors equal_axes height legend lines markers names shape_name title width x x_log x_max x_min x_title y_log y_max y_min y_title
+pptx::add_image	*	p i path	h w x y
+pptx::add_nyquist_chart	*	p i re im	at color height legend lines markers name negate shape_name title width x_title y_title
+pptx::add_shape	*	p i kind	align bold color dash fill font h italic name radius size stroke stroke_width text w x x2 y y2
+pptx::add_slide	*	p	at body layout title
+pptx::add_table	*	p i data	h header size w x y
+pptx::add_text	*	p i text	align bold color font h italic size w x y
+pptx::align_shapes	*	p i shapes how	to
+pptx::bring_to_front	*	p i shape
+pptx::delete_shape	*	p i shape
+pptx::delete_slide	?	p i
+pptx::find_text	?	p text
+pptx::info	?	p
+pptx::layouts	?	p
+pptx::move_shape	*	p i shape	x y	h w
+pptx::new	*
+pptx::open	*	path
+pptx::replace_text	*	p old new	notes
+pptx::rotate_shape	*	p i shape degrees
+pptx::save_as	*	p path
+pptx::set_link	*	p i shape url	text
+pptx::set_notes	*	p i text
+pptx::set_shape_text	*	p i shape text
+pptx::set_slide_title	*	p i text
+pptx::set_theme_colors	*	p	accent1 accent2 accent3 accent4 accent5 accent6 dk1 dk2 folHlink hlink lt1 lt2	major minor
+pptx::shapes	*	p i
+pptx::slide_count	*	p
+pptx::theme_colors	*	p
+pptx::to_markdown	*	p
+pptx::to_pdf	*	p path	timeout
+pr_curve	2	actual score
+precision	2	actual predicted	average pos_label
+predict	*	_ Xnew	alpha beta jac kappa method variance	kind
+primes	1	n
+print	*	x
+printtex	1	x
+process	2	p x
+process_is_running	*	p
+process_kill	*	p
+process_pid	*	p
+process_poll	*	p
+process_read	*	p
+process_read_line	*	p	timeout
+process_read_stderr	*	p
+process_spawn	*	program args	cwd env stdin
+process_wait	*	p	timeout
+process_write	*	p text		stdin
+processor	1	f	block rate state
+prod	1	x		axis on_invalid
+profile_end	1	handle
+profile_start	0
+profile_stats	0
+profiling_mode	1	on
+progress	2	i n
+proper	1	s
+psd	2	x fs	nfft overlap window	noverlap
+pt	1	v
+pulse_frequency	1	x	hysteresis level threshold
+pulse_period	1	x	hysteresis level threshold
+pulse_width	1	x	hysteresis level polarity threshold
+pump_watches	0
+push	*	_ value	on
+push_all	*	r values		on_full
+push_back	*	_ v
+push_front	*	_ v
+pwd	*
+pwl	*	x y n_segments	color label
+pwm	3	modulator carrier_freq fs	carrier carrier_freq fs modulator
+python_exec	*	code	vars
+pzplot	1	filt
+q_learning	2	env episodes	alpha epsilon gamma max_steps	seed
+qam_demodulate	2	symbols order
+qam_modulate	2	bits order
+qda_model	2	X y	reg
+qr	1	A
+quad	5	f a b	maxdepth tol	status
+quad_info	5	f a b	maxdepth tol
+quadprog	8	H f A b	Aeq beq lb max_iter ub
+quantile	2	x q	on_invalid	axis interpolation
+quantile_normalize	1	X
+queue	0
+quick_mlp	2	X y	epochs lr n_classes	kind seed
+qwen_layer	*		ff heads kv_heads rope_base
+rad2deg	*	x
+radam	*		beta1 beta2 eps lr	alpha beta3 momentum nesterov ns_steps optimizer weight_decay
+raincloud	*	data / data1	color rain
+rand	?	rows cols		seed
+randi	4	lo hi rows cols		seed
+randn	?	rows cols		seed
+random_forest_model	3	X y n_trees	kind max_depth	seed
+random_walk	3	n_steps	drift volatility	seed
+randperm	*	n k		seed
+range	3	a b step
+range_decode	1	enc	as_str
+range_encode	1	data
+rank	2	A tol
+rans_decode	1	enc	as_str
+rans_encode	1	data
+rcond	1	A
+re	1	x
+read	*	_
+read_all	1	f	timeout
+read_all_text	1	path	encoding errors
+read_array	*	path	endian type
+read_bin	2	f n	timeout
+read_bit	1	f	timeout
+read_byte	1	f	timeout
+read_bytes	2	src n	timeout
+read_char	1	f	timeout
+read_chars	2	f n	timeout
+read_csv	1	path	comment decimal headers sep
+read_data	1	path
+read_double	1	f	endian timeout
+read_entry	*	archive member	as encoding format max_members max_uncompressed_bytes password text_encoding
+read_float	1	f	endian timeout
+read_frame	2	src layout	count crc crc_len crc_over endian max_len on_bad sync timeout
+read_input	0
+read_int	1	f	bytes endian signed timeout
+read_int16	1	f	endian timeout
+read_int32	1	f	endian timeout
+read_int64	1	f	endian timeout
+read_int8	1	f	endian timeout
+read_line	1	f	timeout
+read_mat	1	path
+read_npy	1	path
+read_npz	1	path		a ch
+read_struct	2	f fields	endian timeout
+read_structs	3	f fields n	endian timeout
+read_text	1	path	encoding errors
+read_uint16	1	f	endian timeout
+read_uint32	1	f	endian timeout
+read_uint64	1	f	endian timeout
+read_uint8	1	f	endian timeout
+read_until	2	f delimiter	timeout
+read_values	3	f type n	endian timeout
+read_version	*	path version
+real	1	x
+rearm	*	h		repeat
+recall	2	actual predicted	average pos_label
+rect	4	x0 y0 x1 y1	color
+rectangle	4	x0 y0 x1 y1	color
+reduce	*	xs f initial
+reflection_coefficient	1	z	z0
+regex_count	2	s pattern
+regex_find	2	s pattern
+regex_find_all	2	s pattern
+regex_groups	2	s pattern
+regex_match	2	s pattern
+regex_replace	4	s pattern repl count	keep
+regex_split	2	s pattern
+regionprops	1	labeled
+regions	1	s
+reinforce	*	env	entropy gamma hidden horizon keep_best lambda lr max_steps net optimizer stop_at value_net verbose	episodes seed
+relu	1	x
+rem	2	a b
+remez	5	order bands desired weights	fs type weights
+remove	3	s text / s start count
+remove_dir	*	path	permanent recursive recycle_bin
+remove_file	*	path	permanent recycle_bin
+remove_nan	1	x
+remove_noise	1	x	method noise_var window
+remove_outliers	2	x	method n_sigma threshold window
+remove_small_blobs	2	img min_area
+rename_file	*	old new	on_exists
+repeat_str	2	s n
+replace	4	s old new count	case count keep pattern skip
+replace_outliers	2	x	fill_method method n_sigma threshold value window	fill
+repmat	3	A m n
+resample_int	3	x L M	fir fs order window
+resample_to	2	signal new_fs	fir order window	Fs t
+reset	1	env / _
+reshape	3	x r c
+residual_layer	*	layers	activation alpha
+resistor	1	R
+resize	3	img width height	fill method
+resnet	*	input n_classes		blocks seed width
+restart	1	t
+restore	1	path	strict
+restore_version	*	path version
+return_loss	1	g	z0
+reverse	1	x
+rewind	*	f
+rfe	3	X y n_features	cv_folds kind max_depth	seed
+rfft	1	x	scaling
+rgb	3	r g b	scale
+rgba	4	r g b a	scale
+ridge	3	X y alpha
+ridge_model	3	X y alpha
+right	2	s n
+ring	*	n	on_full
+ring_overflow	*	r
+rise_time	1	x	base high low top
+rising_edges	1	d	hysteresis
+rk4	4	f tspan y0 h		events rtol
+rl_env	*	reset step	actions observe reset states
+rl_evaluate	*	env policy	max_steps	episodes seed
+rlkk_extrapolate	3	Z freqs target_freqs	lambda
+rlkk_reconstruct	2	Z freqs	fx lambda	M
+rlkk_validate	2	Z freqs	lambda threshold
+rms	1	x
+rmse	2	actual predicted
+rmsnorm_layer	*
+rmsprop	*	params	decay eps lr	rho
+rnn_layer	*	hidden	hidden sequences
+robust_scale	1	X
+roc_curve	2	actual score
+roll	*	x k dim		axis
+rolling_max	2	x window
+rolling_mean	2	x window
+rolling_min	2	x window
+rolling_rms	2	x window
+rolling_std	2	x window
+roots	1	p
+rot90	2	A k
+round	2	x digits
+row_mean	1	M		axis
+row_sum	1	M		axis
+rows	1	A		seed
+rtrim	2	s chars
+run_for	2	duration	count crc crc_len crc_over drain endian max_len on_bad overrun pace realtime sync timeout tolerance
+run_for_stats	0			overrun tolerance
+run_script	*	path	args code cwd echo timeout
+sandbox_mode	1	on
+sarsa	2	env episodes	alpha epsilon gamma max_steps	seed
+sauvola_threshold	1	image	k r window_size
+save	*	path	append replace
+save_all	1	path	append replace
+save_image	2	path img	quality
+save_model	0			kind
+save_sim	2	path sim
+save_svg	2	path shapes	height width
+save_weights	*	net path
+savefig	1	path	dpi embed_fonts refresh
+savgol	3	x window order
+sawtooth	3	freq fs n	duration freq fs n
+scaled_dot_product_attention	4	q k v	mask
+scan	2	s template	must_match
+scatter	*	x y	alpha color dash dash_offset dashes dot edge every fill hatch label linestyle linewidth lw marker markersize markevery mec mfc ms opacity shadow size style values width
+scatterfit	*	x y degree	color label
+schur	1	A
+sci	*	x	digits style
+score	3	_ X y
+score_classifier	*	actual predicted	average pos_label scores
+score_regressor	*	actual predicted
+scpi	2	port command	max_len reply reply_terminator retries terminator timeout
+search_space	*		act lr opt width x y	log name
+searchsorted	*	edges x	side
+sech	1	x
+seed	?	n		seed
+seek	*	f offset	whence
+select	*	df _
+semaphore	1	n
+semaphore_acquire	1	s
+semaphore_available	1	s
+semaphore_release	1	s
+semilogx	*	x y	alpha color dash dash_offset dashes decimate dot edge every fill hatch label linestyle linewidth lw marker markersize markevery mec mfc ms opacity shadow size style values width
+semilogy	*	x y	alpha color dash dash_offset dashes decimate dot edge every fill hatch label linestyle linewidth lw marker markersize markevery mec mfc ms opacity shadow size style values width
+separable_conv_layer	*	filters	activation alpha filters kernel padding stride
+sequential	1	layers	input	kind seed
+sequential_split	2	X y	test_size
+serial_flush	*	port
+serial_mock	1	fn	baud corrupt latency lines rate timeout_ms
+serial_open	*	port baud_rate	data_bits parity stop_bits timeout_ms
+serial_pair	*		baud corrupt latency rate timeout_ms
+serial_ports	*
+series	*	a b
+serve	*	port folder	api max_body max_requests open prefix	worker
+set	*	d key value
+set_metadata	3	s key value
+set_start_time	2	s t	t
+setdiff	*	a b
+sfdr	1	x	bins freqs fs leak tones	rate
+sgd	*	params	lr	momentum optimizer
+shap_values	*	model X	background max_background method output samples	seed
+shape	1	A
+sharpen	1	img
+shell	*	command style	env style
+shortest_path	*	_ source target
+shuffle	*	x		seed
+sigma_delta	1	x
+sigmoid	1	x
+sign	1	x
+signal	2	x fs
+signal_slice_time	3	sig t0 t1
+signal_summary	2	x fs	min_rel n_peaks
+signal_unit	2	s unit
+silhouette	2	X labels
+silhouette_score	2	X labels
+simple_cnn	2	height n_classes	device engine	epochs kind lr seed
+simple_rnn_classifier	3	input_size hidden_size n_classes	device engine	epochs kind lr seed
+simpson	2	y / x y
+simulate	2	_ n_steps		seed
+sin	1	x
+sinad	1	x	bins freqs fs leak tones	rate
+sinad_estimate	2	bits crest_factor
+sinc	*	x
+sine	3		amplitude duration freq fs n phase	Fs
+sinh	1	x
+size	1	A		size
+sizeof	1	x
+skewness	1	x
+sleep	1	duration
+smc_init	1	K	dt lambda phi
+smith	1	Z	color grid label lw marker markersize ms width z0
+smooth	2	x window	method order
+smoothmax	2	x beta
+snr	1	x	bins freqs fs leak tones	rate
+sns_bar	4	df groupcol valuecol agg
+sns_box	3	df groupcol valuecol
+sns_scatter	4	df xcol ycol huecol
+softmax	1	x
+softmax_rows	1	M
+solve	2	A b
+sort	2	list descending	descending
+sort_by	3	df _ descending	descending
+sortperm	2	x desc
+sosfilt	2	filt x
+spawn	*	_ arg1 arg2
+spectral_coherence	3	x y fs	noverlap nperseg window
+spectral_entropy	3	x nfft hop
+spectrogram	4	x nfft hop fs	colormap
+spectrum	2	x fs	scaling window	beta
+spectrum_at	2	X freq
+spectrum_normalize	1	X	scaling
+spectrum_unnormalize	1	X		scaling
+spiderplot	*	values / v1 v2	categories color label labels max
+spl	1	s
+splineplot	*	x y	color label
+split	3	s delim limit
+splitlines	1	s	keepends
+sprintf	*	fmt
+sqrt	1	x
+sqrtm	1	A
+square	3		duration duty freq fs n
+stackbar	*	x y	alpha color dash dash_offset dashes dot edge every fill hatch label linestyle linewidth lw markersize markevery mec mfc ms opacity shadow size style values width
+stair	*	x y	alpha color dash dash_offset dashes decimate dot edge every fill hatch label linestyle linewidth lw markersize markevery mec mfc ms opacity shadow size style values width
+stamp	3	layer x y	rotate scale
+standardize	1	X
+start	1	t		init max_iter n_init seed
+start_time	1	s
+starts_with	2	s prefix
+stationary	1	_
+std	1	x	on_invalid	axis
+ste	3	x win hop
+steer_delays	3	positions angle_degrees	c
+stem	*	x y	alpha color dash dash_offset dashes dot edge every fill hatch label linestyle linewidth lw markersize markevery mec mfc ms opacity shadow size style values width
+step	3	_ state action
+step_info	2	y fs
+stepz	2	filt n
+stft	3	x nfft hop
+stop	1	t		kind
+stop_grad	1	v
+stop_server	0
+str	1	x
+stratified_split	2	X y	test_size	seed
+subplot	3	rows cols k
+substr	3	s start length
+subtract	*	a b
+sum	1	x	on_invalid	axis
+summary	1	fit		bootstrap level
+svd	1	A
+svdvals	1	A
+svg::circle	*	cx cy r	fill opacity stroke stroke_width
+svg::line	*	x1 y1 x2 y2	fill opacity stroke stroke_width
+svg::path	*	d	fill opacity stroke stroke_width
+svg::rect	*	x y width height	fill opacity stroke stroke_width
+svg::text	*	x y text	fill font_family font_size opacity stroke stroke_width
+svm_model	2	X y	C coef0 degree gamma kernel	seed
+svr_model	2	X y	C epsilon learning_rate n_iter
+swap	*	_
+swap_endian	*	bytes	width
+sweep	4		duration f0 f1 fs method n
+sylvester	3	A B C
+sysid	2	freqs z	circuit_topology criterion level max_iter n_starts seed sigma tol weight
+sysinfo	1
+table	*		*
+tail	2	s n
+take	*	xs n
+tan	1	x
+tanh	1	x
+tape_reset	0
+tcdf	2	t nu
+tcp_accept	1	listener
+tcp_close	1	sock
+tcp_connect	2	host port
+tcp_listen	1	port
+tcp_port	1	listener
+tcp_recv	1	sock	max_bytes
+tcp_send	2	sock data		max_bytes
+tell	*	f
+tex	1	x
+text	3	x y text	align color italic rotate size
+tf	1	filt
+thd	1	x	bins freqs leak tones	fs
+thd_n	1	x
+theme	1	name
+threshold	2	x level
+tic	0
+timestamps	1	s
+tinv	2	p nu
+title	1	text	align
+tkeo	1	x
+tmp_file	*
+to_bool	*	x
+to_cmyk	1	color
+to_digital	2	x threshold
+to_float	*	x
+to_hsl	1	color
+to_hsv	1	color
+to_int	*	x
+to_json	*	value
+to_lab	1	color
+to_rgb	1	color
+to_unit	1	s
+to_vec	*	_
+toc	0
+toeplitz	2	c r
+tolower	1	s
+touch	*	path
+toupper	1	s
+tpdf	2	t nu
+trace	1	M
+trace_diff	4	a b	atol rtol
+trace_load	1	path
+trace_save	2	path trace
+track	1	v
+train_loop	*	loss_fn_name params epochs	optimizer
+train_test_split	2	X y	shuffle test_size	seed
+train_val_test_split	2	X y	shuffle test_size val_size	seed
+transfer_function	3	input output fs	method noverlap nperseg window
+transform	2	_ newX / _ Xnew
+transformer_block	2	x weights
+transformer_layer	*		causal ff heads
+transpose	1	A
+trapz	2	y / x y
+tree_model	2	X y	kind max_depth min_samples_split	seed
+triangle	3	freq fs n	duration freq fs n
+tril	2	A k
+trim	2	s chars
+triu	2	A k
+trnd	3	nu rows cols		seed
+tsne	1	X	angle max_iter method n_components perplexity	seed
+tstat	1	nu
+tune	*	objective space	candidates direction kind lr n noise patience sampler startup stop_at timeout trials verbose x y	seed
+tv_denoise	2	y lambda
+type	1	x
+ucase	1	s
+ui_button	1	label	fill id size	default
+ui_checkbox	2	label default	fill id size
+ui_number	2	label default	fill id size step
+ui_select	3	label options default	fill id size
+ui_slider	4	label min max default	fill id size step	steps
+ui_text	2	label default	fill id size
+undershoot	1	x	initial_level settle_frac settle_level
+unidcdf	2	k N
+unidinv	2	p N
+unidpdf	2	k N
+unidrnd	3	N rows cols		seed
+unidstat	1	N
+unifcdf	3	x a b
+unifinv	3	p a b
+unifit	1	x
+uniform	4	a b rows cols		seed
+unifpdf	3	x a b
+unifrnd	4	a b rows cols		seed
+unifstat	2	a b
+union	*	a b
+unique	1	x
+unit_scale	1	name
+units	*	domain
+unpack	*	bytes spec	at endian
+unwrap	*	phase period
+update	*	_	alpha beta error_dot jac kappa method resample_threshold seed	i kind
+update_plot	*	x	color decimate label series
+upper	1	s
+upsample	2	x L	fir fs order window
+val	1	x
+value_and_grad	2	f x
+value_counts	1	x	missing normalize sort
+values	*	d
+vander	2	v n
+vanicek	3	t x freqs
+var	1	x	on_invalid	axis
+verify_archive	*	path	encoding format max_members max_uncompressed_bytes password
+verify_signal	1	x
+vgg_net	*	input n_classes	blocks width	seed
+violin	*	data / data1	color rain
+viterbi	2	_ obs
+vline	1	x	color dash dot label width
+vmap	*	f xs	axes
+vmd	2	x k	alpha
+voronoi	1	points
+vstack	*	a b
+vswr	1	g	z0
+wait_any	1	sources	timeout
+warburg	1	Aw
+warburg_open	2	Rw tau
+warburg_short	2	Rw tau
+warn	1	msg
+waterfall	2	x Z	color
+wblcdf	3	x a b
+wblfit	1	x
+wblinv	3	p a b
+wblpdf	3	x a b
+wblrnd	4	a b rows cols		seed
+wblstat	2	a b
+welch	2	x fs	alpha noverlap nperseg std window
+where	*	mask / cond a b
+wigner_ville	2	x fs	colormap
+window	3	name n	alpha beta std sym	window
+windows	*	x size	hop pad starts tail
+worker_done	1	w
+wrap	1	x	hi lo
+write	*	_ value
+write_array	*	path data	endian type
+write_atomic	2	path s	encoding errors
+write_bin	2	f bytes
+write_bit	2	f b
+write_byte	2	f b
+write_char	2	f s
+write_csv	2	df path
+write_data	2	path x	append strict_time
+write_double	2	f n	endian
+write_float	2	f n	endian
+write_int	2	f value	bytes endian signed
+write_int16	2	f n	endian
+write_int32	2	f n	endian
+write_int64	2	f n	endian
+write_int8	2	f n	endian
+write_line	2	f s
+write_npy	2	path x
+write_npz	2	path record
+write_report	1	path
+write_text	2	path s	encoding errors
+write_uint16	2	f n	endian
+write_uint32	2	f n	endian
+write_uint64	2	f n	endian
+write_uint8	2	f n	endian
+writeline	*	x
+xbreak	2	lo hi
+xception_net	*	input n_classes	blocks width	seed
+xcorr	2	x y
+xlabel	1	text	align
+xlim	*	lo hi
+xlsx::add_chart	*	wb sheet kind y	at colors equal_axes height legend lines markers names title width x x_log x_max x_min x_title y_log y_max y_min y_title
+xlsx::add_comment	*	wb sheet cell text	author
+xlsx::add_image	*	wb sheet path	alt at height width
+xlsx::add_nyquist_chart	*	wb sheet re im	at color height helper legend lines markers name negate title width x_title y_title
+xlsx::add_sheet	*	wb name
+xlsx::add_validation	*	wb sheet range kind	allow_blank error error_style error_title formula max min prompt prompt_title source values
+xlsx::autofilter	*	wb sheet range	remove
+xlsx::clear	*	wb sheet range	what
+xlsx::color_scale	*	wb sheet range	high low mid
+xlsx::column_width	?	wb sheet col width
+xlsx::conditional_format	*	wb sheet range rule value value2	bold color fill
+xlsx::copy_sheet	*	wb sheet new_name
+xlsx::create_table	*	wb sheet range name	header stripes style total
+xlsx::define_name	?	wb name address
+xlsx::discard	?	wb
+xlsx::fill_formula	*	wb sheet range formula
+xlsx::format_cells	*	wb sheet range	align background bold color font italic number_format size
+xlsx::formula	*	wb sheet cell
+xlsx::freeze_panes	*	wb sheet cell
+xlsx::get_cell	*	wb sheet cell
+xlsx::get_range	*	wb sheet range	numeric
+xlsx::hide_sheet	*	wb sheet	state
+xlsx::insert_rows	?	wb sheet row		n
+xlsx::merge	?	wb sheet range
+xlsx::move_range	*	wb sheet range to	copy to_sheet
+xlsx::new	*
+xlsx::open	*	path
+xlsx::read	2	path sheet	headers sheet
+xlsx::save_as	*	wb path
+xlsx::set_cell	*	wb sheet cell value
+xlsx::set_formula	?	wb sheet cell formula
+xlsx::set_range	*	wb sheet anchor data	header
+xlsx::sheets	1	path
+xlsx::sort_range	*	wb sheet range by	by desc header
+xlsx::to_pdf	?	wb path		timeout
+xlsx::used_range	*	wb sheet
+xlsx::write	3	path df	sheet
+xml2csv	1	str
+xml2json	1	str
+xmlify	1	value
+xor	2	a b
+xscale	1	_
+xspan	2	x0 x1	alpha color
+xticklabels	*	_ _
+xticks	1	positions
+ybreak	2	lo hi
+ylabel	1	text	align
+ylim	*	lo hi
+yscale	1	_
+yspan	2	y0 y1	alpha color
+yticklabels	*	labels
+yticks	1	positions
+zeros	*	n / rows cols		b2
+zeros_like	1	x
+zeta	1	s
+zip	*	a b
+zlib_decompress	1	data		as_str
+zoom_inset	4	x0 x1 y0 y1	clip outside position
+zpk	1	filt

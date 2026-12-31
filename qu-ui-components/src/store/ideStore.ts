@@ -16,6 +16,25 @@ export interface FileTab {
    *  a pdf tab keeps its bytes in `bytes`). */
   kind?: 'text' | 'svg' | 'pdf';
   bytes?: Uint8Array;
+  /** Which editor model (and so which undo history) belongs to this tab.
+   *  Set when the tab is created and never changed: `id` changes on the first
+   *  save, and a model keyed by it would lose its undo history there. */
+  modelKey?: string;
+}
+
+/** Keys are never reused, so a closed and reopened file starts with a fresh
+ *  history rather than the old model's. */
+let modelSerial = 0;
+export const newModelKey = (): string => `qu-tab:/${++modelSerial}`;
+
+/** Whether two paths name the same file, as far as the text can tell. Windows
+ *  paths arrive with either slash and in any case (file tree, dialog, drop);
+ *  two tabs of one file would each save over the other. */
+export function samePath(a: string, b: string): boolean {
+  const windows = /^([A-Za-z]:|\\\\)/;
+  if (!windows.test(a) || !windows.test(b)) return a === b;
+  const norm = (p: string) => p.replace(/\//g, '\\').toLowerCase();
+  return norm(a) === norm(b);
 }
 
 export interface IDEState {
@@ -53,11 +72,17 @@ export interface IDEState {
    *  on-disk path/name it was just saved to for the first time (a "Save
    *  As" on a previously-untitled tab). When `path` is given, the tab's
    *  `id` is promoted to that path too, so a later file-tree/catalog open
-   *  of the same file focuses this tab instead of creating a duplicate. */
-  markFileSaved: (id: string, savedAs?: { path: string; name: string }) => void;
+   *  of the same file focuses this tab instead of creating a duplicate.
+   *  `written` is the text that reached the disk: a tab edited while the
+   *  write was in flight stays dirty. Saving onto a file that is open in
+   *  another tab removes that tab, whose text is no longer the file's; a
+   *  viewer of the file (a drawing beside its source) stays and shows the
+   *  new text, and the saved tab then keeps an id of its own. */
+  markFileSaved: (id: string, savedAs?: { path: string; name: string }, written?: string) => void;
   /** Creates a fresh, empty, never-saved tab (an "untitled-N.qu" buffer)
-   *  and makes it active. Returns the new tab's id. */
-  newUntitledFile: () => string;
+   *  and makes it active. Returns the new tab's id. `modelKey` adopts an
+   *  editor model that already exists (text typed while no tab was open). */
+  newUntitledFile: (modelKey?: string) => string;
   /** Moves `activeFileId` to the next (`direction: 1`) or previous
    *  (`direction: -1`) tab, wrapping around. No-op with 0 or 1 tabs. */
   cycleActiveFile: (direction: 1 | -1) => void;
@@ -71,6 +96,11 @@ export interface IDEState {
   toggleVariables: () => void;
   togglePlots: () => void;
 }
+
+/** The other open tabs of `path`. */
+const tabsOfPath = (tabs: FileTab[], path: string) =>
+  tabs.filter(t => t.id === path || (t.path !== null && samePath(t.path, path)));
+const isViewer = (t: Pick<FileTab, 'kind'>) => t.kind === 'svg' || t.kind === 'pdf';
 
 export const useIDEStore = create<IDEState>()(
   subscribeWithSelector((set, get) => ({
@@ -96,15 +126,17 @@ export const useIDEStore = create<IDEState>()(
     })),
 
     openFile: (file) => set((state) => {
-      const exists = state.tabs.find(t => t.id === file.id);
+      const exists = state.tabs.find(t => t.id === file.id)
+        // A drawing and its source are two views of one file, not a duplicate.
+        ?? (file.path ? tabsOfPath(state.tabs, file.path).find(t => isViewer(t) === isViewer(file)) : undefined);
       if (exists) {
         // Already open: just focus it, keeping whatever content/dirty
         // state it already has -- re-opening the same file/template must
         // never clobber in-progress edits in its existing tab.
-        return { activeFileId: file.id, editorContent: exists.content };
+        return { activeFileId: exists.id, editorContent: exists.content };
       }
       return {
-        tabs: [...state.tabs, file],
+        tabs: [...state.tabs, { ...file, modelKey: file.modelKey ?? newModelKey() }],
         openFiles: [...state.openFiles, file.id],
         activeFileId: file.id,
         editorContent: file.content,
@@ -137,24 +169,30 @@ export const useIDEStore = create<IDEState>()(
       editorContent: state.activeFileId === id ? content : state.editorContent,
     })),
 
-    markFileSaved: (id, savedAs) => set((state) => {
-      const newId = savedAs?.path ?? id;
+    markFileSaved: (id, savedAs, written) => set((state) => {
+      const others = savedAs ? tabsOfPath(state.tabs, savedAs.path).filter(t => t.id !== id) : [];
+      const overwritten = new Set(others.filter(t => !isViewer(t)).map(t => t.id));
+      const viewers = new Set(others.filter(isViewer).map(t => t.id));
+      const newId = savedAs ? (viewers.size > 0 ? `source:${savedAs.path}` : savedAs.path) : id;
       return {
-        tabs: state.tabs.map(t => t.id === id
-          ? { ...t, isDirty: false, id: newId, path: savedAs?.path ?? t.path, name: savedAs?.name ?? t.name }
-          : t),
-        openFiles: state.openFiles.map(fid => fid === id ? newId : fid),
-        activeFileId: state.activeFileId === id ? newId : state.activeFileId,
+        tabs: state.tabs.filter(t => !overwritten.has(t.id)).map(t => {
+          if (t.id === id) {
+            return { ...t, isDirty: written !== undefined && t.content !== written, id: newId, path: savedAs?.path ?? t.path, name: savedAs?.name ?? t.name };
+          }
+          return viewers.has(t.id) && t.kind === 'svg' && written !== undefined ? { ...t, content: written } : t;
+        }),
+        openFiles: state.openFiles.filter(fid => !overwritten.has(fid)).map(fid => fid === id ? newId : fid),
+        activeFileId: state.activeFileId === id || overwritten.has(state.activeFileId ?? '') ? newId : state.activeFileId,
       };
     }),
 
-    newUntitledFile: () => {
+    newUntitledFile: (modelKey) => {
       const state = get();
       const existingIds = new Set(state.tabs.map(t => t.id));
       let n = 1;
       while (existingIds.has(`untitled-${n}`)) n++;
       const id = `untitled-${n}`;
-      const tab: FileTab = { id, name: `untitled-${n}.qu`, path: null, content: '', isDirty: false, language: 'qu' };
+      const tab: FileTab = { id, name: `untitled-${n}.qu`, path: null, content: '', isDirty: false, language: 'qu', modelKey: modelKey ?? newModelKey() };
       set({
         tabs: [...state.tabs, tab],
         openFiles: [...state.openFiles, id],

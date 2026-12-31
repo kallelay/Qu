@@ -48,6 +48,9 @@ use std::borrow::Cow;
 use std::fs::{File, Metadata, ReadDir};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use crate::compare::Watch;
 
 /// The pure mapping, with the platform passed in so it can be tested on
 /// every OS. See the module comment for the table.
@@ -86,6 +89,10 @@ pub fn normalize_os_path(p: &str) -> Cow<'_, str> {
 /// A `Path` view of the same thing; a path that is not valid UTF-8 cannot
 /// be a script's string and is passed through unchanged.
 fn norm(p: &Path) -> Cow<'_, Path> {
+    if elsewhere(p).is_err() {
+        // No file has such a name, so nothing is asked of the other computer.
+        return Cow::Owned(PathBuf::from("\0"));
+    }
     match p.to_str() {
         Some(s) => match normalize_os_path(s) {
             Cow::Borrowed(_) => Cow::Borrowed(p),
@@ -98,18 +105,137 @@ fn norm(p: &Path) -> Cow<'_, Path> {
 /// An owned, translated path for the places that need a `Path`/`PathBuf`
 /// (`.exists()`, `.is_dir()`, `.parent()`, handing to another crate).
 pub fn path(p: impl AsRef<Path>) -> PathBuf {
-    norm(p.as_ref()).into_owned()
+    match may_open(p.as_ref()) {
+        Ok(()) => norm(p.as_ref()).into_owned(),
+        Err(_) => PathBuf::from("\0"),
+    }
 }
 
 pub fn read(p: impl AsRef<Path>) -> io::Result<Vec<u8>> {
+    may_open(p.as_ref())?;
     std::fs::read(norm(p.as_ref()))
 }
 pub fn read_to_string(p: impl AsRef<Path>) -> io::Result<String> {
+    may_open(p.as_ref())?;
     std::fs::read_to_string(norm(p.as_ref()))
 }
 pub fn write(p: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
+    may_write()?;
     std::fs::write(norm(p.as_ref()), contents)
 }
+/// For a file of our own that is gone after the call, such as the script a
+/// second program is started with: it is not the script that writes it.
+pub(crate) fn write_scratch(p: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
+    std::fs::write(p, contents)
+}
+
+thread_local! {
+    static CLOSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While this lives, nothing on this thread is written, moved or deleted
+/// through this module. `--sandbox` and `--dry-run` know the functions that
+/// write from lists; this is for the one that is missing there.
+pub(crate) struct Closed(bool);
+
+pub(crate) fn write_nothing() -> Closed {
+    Closed(CLOSED.replace(true))
+}
+
+impl Drop for Closed {
+    fn drop(&mut self) {
+        CLOSED.set(self.0);
+    }
+}
+
+thread_local! {
+    static OFFLINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While this lives, no builtin on this thread reaches another computer or
+/// opens a window: what `--sandbox` promises, asked where the connection is
+/// made. The list of refused functions alone let `StreamURL` through.
+pub(crate) struct Offline(bool);
+
+pub(crate) fn stay_here() -> Offline {
+    Offline(OFFLINE.replace(true))
+}
+
+impl Drop for Offline {
+    fn drop(&mut self) {
+        OFFLINE.set(self.0);
+    }
+}
+
+/// The address for a listener that other computers may reach. With
+/// `QU_LISTEN_LOCAL=1` it is the one of this PC only: the tests of Qu set it,
+/// because Windows asks about the firewall for every new program that listens
+/// on all addresses, and each build of a test is a new program.
+pub(crate) fn every_address() -> &'static str {
+    match std::env::var("QU_LISTEN_LOCAL") {
+        Ok(v) if v != "0" && !v.is_empty() => "127.0.0.1",
+        _ => "0.0.0.0",
+    }
+}
+
+/// To be asked before every connection, listening port and window.
+pub(crate) fn may_connect(who: &str) -> Result<(), super::EvalError> {
+    if OFFLINE.get() {
+        return Err(super::EvalError { msg: format!("sandbox: '{who}' is disabled in sandboxed execution") });
+    }
+    Ok(())
+}
+
+/// `\\\\server\\share\\x` asks another computer, and the name itself can carry
+/// data to it. On Windows `//server/share/x` is the same.
+fn elsewhere(p: &Path) -> io::Result<()> {
+    if cfg!(windows) && OFFLINE.get() {
+        let s = p.to_string_lossy();
+        let s = normalize_os_path(&s);
+        let slash = |c: Option<char>| matches!(c, Some('/' | '\\'));
+        let mut c = s.chars();
+        if slash(c.next()) && slash(c.next()) {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "with --sandbox no path that begins with two slashes is opened: it can lead to another computer"));
+        }
+    }
+    Ok(())
+}
+
+thread_local! {
+    static WATCH: std::cell::RefCell<Option<Arc<Watch>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// While this lives, `qu compare` is told which files are opened on this
+/// thread, and can refuse one.
+pub(crate) struct Watched(Option<Arc<Watch>>);
+
+pub(crate) fn watched(by: Arc<Watch>) -> Watched {
+    Watched(WATCH.replace(Some(by)))
+}
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        WATCH.replace(self.0.take());
+    }
+}
+
+/// To be asked before a file or folder is opened for reading.
+pub(crate) fn may_open(p: &Path) -> io::Result<()> {
+    elsewhere(p)?;
+    let Some(watch) = WATCH.with_borrow(Clone::clone) else { return Ok(()) };
+    match std::fs::canonicalize(norm(p)) {
+        Ok(file) if !watch.reads(&file) => Err(io::Error::new(io::ErrorKind::PermissionDenied, "the new version may read only the files that the old one reads")),
+        _ => Ok(()),
+    }
+}
+
+fn may_write() -> io::Result<()> {
+    if CLOSED.get() {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "with --sandbox or --dry-run no file is written"));
+    }
+    Ok(())
+}
+
 /// Replace the file at `p` with `bytes` so that it is always either the old
 /// content or the new: the bytes go to a temporary file beside it, which is
 /// then renamed over it. A link keeps pointing at the same file, and
@@ -117,6 +243,7 @@ pub fn write(p: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> 
 pub fn write_replacing(p: impl AsRef<Path>, bytes: &[u8]) -> io::Result<()> {
     use std::io::Write as _;
     static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    may_write()?;
     let mut target = path(p);
     let mut permissions = None;
     match std::fs::metadata(&target) {
@@ -153,41 +280,53 @@ pub fn write_replacing(p: impl AsRef<Path>, bytes: &[u8]) -> io::Result<()> {
 }
 
 pub fn create_dir(p: impl AsRef<Path>) -> io::Result<()> {
+    may_write()?;
     std::fs::create_dir(norm(p.as_ref()))
 }
 pub fn create_dir_all(p: impl AsRef<Path>) -> io::Result<()> {
+    may_write()?;
     std::fs::create_dir_all(norm(p.as_ref()))
 }
 pub fn remove_file(p: impl AsRef<Path>) -> io::Result<()> {
+    may_write()?;
     std::fs::remove_file(norm(p.as_ref()))
 }
 pub fn remove_dir(p: impl AsRef<Path>) -> io::Result<()> {
+    may_write()?;
     std::fs::remove_dir(norm(p.as_ref()))
 }
 pub fn remove_dir_all(p: impl AsRef<Path>) -> io::Result<()> {
+    may_write()?;
     std::fs::remove_dir_all(norm(p.as_ref()))
 }
 pub fn metadata(p: impl AsRef<Path>) -> io::Result<Metadata> {
+    elsewhere(p.as_ref())?;
     std::fs::metadata(norm(p.as_ref()))
 }
 pub fn read_dir(p: impl AsRef<Path>) -> io::Result<ReadDir> {
+    may_open(p.as_ref())?;
     std::fs::read_dir(norm(p.as_ref()))
 }
 pub fn canonicalize(p: impl AsRef<Path>) -> io::Result<PathBuf> {
+    elsewhere(p.as_ref())?;
     std::fs::canonicalize(norm(p.as_ref()))
 }
 pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
+    may_write()?;
     std::fs::rename(norm(from.as_ref()), norm(to.as_ref()))
 }
 pub fn copy(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<u64> {
+    may_write()?;
     std::fs::copy(norm(from.as_ref()), norm(to.as_ref()))
 }
 /// `File::open`.
 pub fn file_open(p: impl AsRef<Path>) -> io::Result<File> {
+    may_open(p.as_ref())?;
     File::open(norm(p.as_ref()))
 }
 /// `File::create`.
 pub fn file_create(p: impl AsRef<Path>) -> io::Result<File> {
+    may_write()?;
     File::create(norm(p.as_ref()))
 }
 pub fn exists(p: impl AsRef<Path>) -> bool {
@@ -202,11 +341,11 @@ pub fn is_dir(p: impl AsRef<Path>) -> bool {
 
 /// `std::fs::OpenOptions` with `open` translating its path.
 #[derive(Clone, Debug)]
-pub struct OpenOptions(std::fs::OpenOptions);
+pub struct OpenOptions(std::fs::OpenOptions, bool);
 
 impl OpenOptions {
     pub fn new() -> Self {
-        OpenOptions(std::fs::OpenOptions::new())
+        OpenOptions(std::fs::OpenOptions::new(), false)
     }
     pub fn read(&mut self, v: bool) -> &mut Self {
         self.0.read(v);
@@ -214,10 +353,12 @@ impl OpenOptions {
     }
     pub fn write(&mut self, v: bool) -> &mut Self {
         self.0.write(v);
+        self.1 |= v;
         self
     }
     pub fn append(&mut self, v: bool) -> &mut Self {
         self.0.append(v);
+        self.1 |= v;
         self
     }
     pub fn truncate(&mut self, v: bool) -> &mut Self {
@@ -233,6 +374,10 @@ impl OpenOptions {
         self
     }
     pub fn open(&self, p: impl AsRef<Path>) -> io::Result<File> {
+        if self.1 {
+            may_write()?;
+        }
+        may_open(p.as_ref())?;
         self.0.open(norm(p.as_ref()))
     }
 }

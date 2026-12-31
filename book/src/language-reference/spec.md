@@ -696,12 +696,17 @@ plain operator (`^=` on a matrix does real matrix power, matching `^`,
 not elementwise). In-place update is a statement, not an expression, so it
 cannot be nested inside another expression (this keeps evaluation order
 unambiguous). **`++`/`--` are NOT supported** — `x++` is a parse error
-(`unexpected Eof in expression`, since `++` isn't a lexed token at all);
-there is no increment/decrement operator, statement-only or otherwise.
+that names `x += 1`; there is no increment/decrement operator,
+statement-only or otherwise.
+
+An argument of the wrong kind is an error, never the default: `quantile(x,
+"0.9")` says that the probability is a number, and `tree_model(X, y, max_depth=-1)`
+that a count is a whole number from 0 on. `none` counts as left out
+(*Changed in v0.4.52*; many functions used their default without a word).
 
 Multiple assignment / destructuring — **deliberately not supported.** `x, y
-= 1, 2` is a parse error (`expected end of statement (newline or ';'),
-found Op(",")`); `Stmt::Assign` only ever holds one name, and `Expr::Tuple`
+= 1, 2` is a parse error (``expected end of statement (newline or `;`),
+found `,` ``); `Stmt::Assign` only ever holds one name, and `Expr::Tuple`
 is rejected as an assignment target on purpose. Qu's one mechanism for a
 function to return multiple named results is the `Value::Model` protocol:
 a function returns a `Model` with named fields, and the caller pulls them
@@ -1012,8 +1017,15 @@ Mx[0:2:10]
 Slices are INCLUSIVE at both ends: `start:stop` selects `start` through
 `stop`, so `v[0:4]` is five elements and `M[0:1, :]` is two rows. This is the
 same rule as `to` and as the compact `start:step:stop` literal -- one range
-convention across the language. There is no empty slice; `a:a` is one
-element. Use `()` for an empty list.
+convention across the language. `a:a` is one element, and a slice whose stop
+lies before its start is empty. The spelling of a loop works between the
+brackets too: `x[1 to 3]`, `x[0 to end step 2]` (*since v0.4.52*).
+
+The step stands in the middle, `x[0:2:end]`, and is a whole number from 1 on;
+`reverse(x)` turns the order round. A position is a whole number from 0 on,
+alone or in a list of positions: `x[-1]`, `x[[-1]]` and `x[[0.5, 2]]` are
+errors, and the last element is `x[end]` (*Changed in v0.4.52*: in a list,
+`-1` was read as 0 and `0.5` rounded down).
 
 > **Changed in 0.13.** Slices used to be half-open. `a:b` produced `[a..=b]`
 > as a value and `[a..b)` as an index, so `k = 0:2` then `v[k]` gave three
@@ -1380,12 +1392,14 @@ tri = function(x)
 end function
 ```
 
-For a single argument there is a third, terser spelling with no
-parentheses, which reads best where the function is written exactly where
-it is passed:
+There is a third, terser spelling, which reads best where the function is
+written exactly where it is passed. A single argument needs no parentheses;
+several, or none, are written in them (*since v0.4.52*):
 
 ```qu
 print(map([1, 2, 3], x => x^2))
+r = ode45((t, y) => -2*y, [0, 2], 1)
+print("{r.y[end]:.4f}")            # 0.0183
 ```
 
 All three build the same thing, close over the same scope, and are the same

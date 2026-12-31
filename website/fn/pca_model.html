@@ -88,7 +88,7 @@ k = <span class="f">kmeans_model</span>(X, <span class="n">2</span>, <span class
 p = <span class="f">pca_model</span>(X, <span class="n">1</span>)                  <span class="c"># .predict projects onto the fitted components</span>
 <span class="f">print</span>(<span class="s">"cluster of row 0: {k.predict(X)[0]}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>cluster of row 0: 1</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
+<div class="out"><span class="lbl">output</span><pre>cluster of row 0: 0</pre></div></div><p class="fnfrom">from <a href="../docs/specialized.html">specialized</a></p>
 <div class="example hasout"><pre class="hl"><code>Gs = <span class="f">vstack</span>(<span class="f">randn</span>(<span class="n">20</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">64</span>) + <span class="n">4</span>, <span class="f">randn</span>(<span class="n">20</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">65</span>) - <span class="n">4</span>)
 pm = <span class="f">pca_model</span>(Gs, <span class="n">1</span>)
 <span class="f">print</span>(<span class="s">"pca score is summed explained variance: {round(pm.score(Gs), 4)}"</span>)
@@ -108,7 +108,7 @@ pm = <span class="f">pca_model</span>(Gs, <span class="n">1</span>)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

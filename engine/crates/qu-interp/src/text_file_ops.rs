@@ -199,16 +199,16 @@ pub fn text_opts(f: &str, style: &[(String, Value)]) -> R<TextOpts> {
     Ok(TextOpts { encoding, replace })
 }
 
-/// `read_all_text(path, [encoding=], [errors=])`.
-pub fn read_text(args: &[Value], style: &[(String, Value)]) -> R<Value> {
+/// `read_all_text(path, [encoding=], [errors=])`, also `read_text`.
+pub fn read_text(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let path = str_arg(args, 0)?;
-    let o = text_opts("read_all_text", style)?;
+    let o = text_opts(f, style)?;
     let bytes = crate::qfs::read_auto(path.as_str()).map_err(|err| EvalError {
-        msg: format!("read_all_text: could not read `{path}`: {err}"),
+        msg: format!("{f}: could not read `{path}`: {err}"),
     })?;
     decode(&bytes, o.encoding, o.replace)
         .map(|s| Value::Str(s.into()))
-        .map_err(|m| EvalError { msg: format!("read_all_text: `{path}`: {m}") })
+        .map_err(|m| EvalError { msg: format!("{f}: `{path}`: {m}") })
 }
 
 /// The bytes `write_text`/`append_*`/`write_atomic` put on disk. `new_file`

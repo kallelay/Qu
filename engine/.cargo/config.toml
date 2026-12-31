@@ -13,3 +13,6 @@
 # of duplicating the thread-spawn workaround in every test.
 [env]
 RUST_MIN_STACK = "67108864"
+# Listeners stay on this PC: otherwise Windows asks about the firewall for each
+# newly built test program. `QU_LISTEN_LOCAL=0 cargo test` checks the real thing.
+QU_LISTEN_LOCAL = "1"

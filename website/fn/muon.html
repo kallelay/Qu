@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>muon — Qu function reference</title>
-<meta name="description" content="lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]) in the Qu programming language. Newer optimizers, written as recipes for fit(optimizer=...)…">
+<meta name="description" content="lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]), radam([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8]), adabelief([lr=0.001], [beta1=0.9]…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/muon.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="muon — Qu function reference">
-<meta property="og:description" content="lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]) in the Qu programming language. Newer optimizers, written as recipes for fit(optimizer=...)…">
+<meta property="og:description" content="lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]), radam([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8]), adabelief([lr=0.001], [beta1=0.9]…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/muon.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="muon — Qu function reference">
-<meta name="twitter:description" content="lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]) in the Qu programming language. Newer optimizers, written as recipes for fit(optimizer=...)…">
+<meta name="twitter:description" content="lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]), radam([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8]), adabelief([lr=0.001], [beta1=0.9]…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"muon","item":"https://qu.kallelay.com/fn/muon.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"muon","description":"lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]) in the Qu programming language. Newer optimizers, written as recipes for fit(optimizer=...)…","url":"https://qu.kallelay.com/fn/muon.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"muon","description":"lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]), radam([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8]), adabelief([lr=0.001], [beta1=0.9]…","url":"https://qu.kallelay.com/fn/muon.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,7 +68,7 @@
 <h1>muon</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig"><code>lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0])</code></pre>
+<pre class="fnsig"><code>lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0])</code>, <code>radam([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8])</code>, <code>adabelief([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8], [weight_decay=0])</code>, <code>lamb([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8], [weight_decay=0.01])</code>, <code>ademamix([lr=0.001], [beta1=0.9], [beta2=0.999], [beta3=0.9999], [alpha=5], [eps=1e-8], [weight_decay=0])</code>, <code>muon([lr=0.02], [momentum=0.95], [nesterov=true], [ns_steps=5], [weight_decay=0])</code></pre>
 <p class="fnnote">Input: lr, beta1, beta2, weight_decay &middot; Output: no output</p>
 <h2>What it is</h2>
 <p>Newer optimizers, written as recipes for <code>fit(optimizer=...)</code> and for <code>dqn</code>/<code>ppo</code>/<code>reinforce</code>. <code>lion</code> steps by the sign of an interpolated momentum (Chen et al., 2023) and wants a learning rate several times smaller than Adam's. <code>radam</code> (Liu et al., 2020) is Adam with a variance rectification that removes the need for a warm-up. <code>adabelief</code> (Zhuang et al., 2020) divides by how far the gradient is from its running mean. <code>lamb</code> (You et al., 2019) scales each tensor's step by its weight size over its update size, for very large batches (default <code>weight_decay=0.01</code>). <code>ademamix</code> (Pagliardini et al., 2024) adds a second, very slow momentum to Adam (<code>beta3=0.9999</code>, <code>alpha=5</code>). <code>muon</code> (Jordan et al., 2024, default <code>lr=0.02</code>, <code>momentum=0.95</code>, <code>ns_steps=5</code>) makes the momentum of each weight matrix orthogonal by Newton-Schulz iteration; biases and vectors get AdamW at one twentieth of <code>lr</code>. Unlike <code>sgd</code>/<code>adam</code> they take no tensor, so they work in <code>fit</code> and the agents, not in <code>optimizer_step</code>/<code>train_loop</code>. <em>(Added in v0.4.34)</em></p>
@@ -76,7 +76,7 @@
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0])</code></td><td><div class="ioitem"><code>lr</code> <span class="iotype">vector, optional (default <code>0.0001</code>)</span><span class="iodesc">biases and vectors get AdamW at one twentieth of <code>lr</code>.</span></div>
+<tr><td class="iocode"><code>lion([lr=0.0001], [beta1=0.9], [beta2=0.99], [weight_decay=0]), radam([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8]), adabelief([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8], [weight_decay=0]), lamb([lr=0.001], [beta1=0.9], [beta2=0.999], [eps=1e-8], [weight_decay=0.01]), ademamix([lr=0.001], [beta1=0.9], [beta2=0.999], [beta3=0.9999], [alpha=5], [eps=1e-8], [weight_decay=0]), muon([lr=0.02], [momentum=0.95], [nesterov=true], [ns_steps=5], [weight_decay=0])</code></td><td><div class="ioitem"><code>lr</code> <span class="iotype">vector, optional (default <code>0.0001</code>)</span><span class="iodesc">biases and vectors get AdamW at one twentieth of <code>lr</code>.</span></div>
 <div class="ioitem"><code>beta1</code> <span class="iotype">optional (default <code>0.9</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>beta2</code> <span class="iotype">optional (default <code>0.99</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>weight_decay</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc"><code>lamb</code> (You et al., 2019) scales each tensor's step by its weight size over its update size, for very large batches (default <code>weight_decay=0.01</code>).</span></div>
@@ -97,7 +97,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -1,123 +1,23 @@
-// The optional, off-by-default AI assistant: the master switch's state, the
-// pieces of UI that only exist while it is on, and the guard that throws away
-// a reply that arrives after the user turned it off.
-//
-// Nothing here talks to a model. The Rust side (`llm_bridge.rs`) refuses every
-// AI command while `ai.enabled` is false; this file makes the UI match, so an
-// off assistant shows no AI controls at all.
-import React, { useSyncExternalStore } from 'react';
+// The AI controls in the main window. Each renders nothing at all while AI is
+// off. What they do is in `ai.ts`.
+import React from 'react';
 import { Sparkles, Wand2, X } from 'lucide-react';
 // Deep import: the package index pulls in Monaco, which needs a browser window.
-import { Mascot } from '../../qu-ui-components/src/components/Mascot';
+import { Mascot, type MascotProps } from '../../qu-ui-components/src/components/Mascot';
+import { chipText, type ShownService } from './ai';
 
-export type AiProvider = 'local' | 'openai' | 'anthropic';
-
-export interface AiStatus {
-  enabled: boolean;
-  provider: AiProvider;
-  /** Host requests go to; null for Local (nothing leaves the machine). */
-  host: string | null;
-}
-
-export const AI_OFF_MESSAGE = 'AI is off - turn it on in Settings';
-const OFF: AiStatus = { enabled: false, provider: 'local', host: null };
-
-const PROVIDER_LABEL: Record<AiProvider, string> = { local: 'Local', openai: 'OpenAI', anthropic: 'Anthropic' };
-
-/** Text of the status-bar chip, e.g. `AI: Anthropic -> api.anthropic.com` or `AI: Local`. */
-export function aiChipText(s: AiStatus): string {
-  const name = PROVIDER_LABEL[s.provider] ?? s.provider;
-  return s.host ? `AI: ${name} -> ${s.host}` : `AI: ${name}`;
-}
-
-type Invoke = <T,>(command: string, args?: Record<string, any>) => Promise<T>;
-
-/** What `get_llm_provider_config` / `set_ai_enabled` return (the fields used here). */
-interface PublicConfig {
-  enabled: boolean;
-  provider: AiProvider;
-  host?: string | null;
-}
-
-/**
- * One shared source of truth for the master switch. Turning it off is
- * synchronous for the UI (status flips and the epoch advances before the
- * backend call is even sent), so a reply still in flight is discarded by
- * `guard` and nothing it carries is applied.
- */
-export class AiController {
-  status: AiStatus = OFF;
-  private epoch = 0;
-  private listeners = new Set<() => void>();
-  constructor(private invoke: Invoke) {}
-
-  subscribe = (fn: () => void) => {
-    this.listeners.add(fn);
-    return () => {
-      this.listeners.delete(fn);
-    };
-  };
-  getSnapshot = () => this.status;
-
-  private set(status: AiStatus) {
-    this.status = status;
-    this.listeners.forEach((l) => l());
-  }
-
-  /** Re-read the saved setting. Any failure leaves AI off. */
-  async load(): Promise<void> {
-    try {
-      const cfg = await this.invoke<PublicConfig>('get_llm_provider_config');
-      this.set({ enabled: !!cfg.enabled, provider: cfg.provider, host: cfg.host ?? null });
-    } catch {
-      this.set(OFF);
-    }
-  }
-
-  async setEnabled(on: boolean): Promise<void> {
-    if (!on) {
-      this.epoch++;
-      this.set({ ...this.status, enabled: false });
-    }
-    try {
-      const cfg = await this.invoke<PublicConfig>('set_ai_enabled', { enabled: on });
-      if (!on) this.epoch++;
-      this.set({ enabled: !!cfg.enabled, provider: cfg.provider, host: cfg.host ?? null });
-    } catch (err) {
-      // Could not persist. Off must still mean off for this session; "on"
-      // must not appear to have worked.
-      if (!on) return;
-      throw err;
-    }
-  }
-
-  /** Resolve with `p`, or reject if AI was turned off while `p` was pending. */
-  async guard<T>(p: Promise<T>): Promise<T> {
-    const started = this.epoch;
-    const out = await p;
-    if (this.epoch !== started || !this.status.enabled) throw new Error('AI was turned off; the reply was discarded');
-    return out;
-  }
-}
-
-export function useAiStatus(ai: AiController): AiStatus {
-  return useSyncExternalStore(ai.subscribe, ai.getSnapshot, ai.getSnapshot);
-}
-
-// ---- UI pieces. Each renders nothing at all while AI is off. ----
-
-/** Status-bar chip. Clicking it is the kill switch. */
-export const AiStatusChip: React.FC<{ status: AiStatus; onTurnOff: () => void }> = ({ status, onTurnOff }) => {
-  if (!status.enabled) return null;
+/** Status-bar chip. Clicking it turns AI off. */
+export const AiStatusChip: React.FC<{ enabled: boolean; service: ShownService | null; onTurnOff: () => void }> = ({ enabled, service, onTurnOff }) => {
+  if (!enabled) return null;
   return (
     <button
       type="button"
       className="qu-ai-chip"
       onClick={onTurnOff}
-      title={status.host ? `AI requests go to ${status.host}. Click to turn AI off.` : 'AI runs on this machine. Click to turn AI off.'}
+      title={`${!service ? 'No service is chosen.' : service.local ? 'AI runs on this PC.' : `AI requests go to ${service.host}.`} Click to turn AI off.`}
       style={{ background: 'none', border: 'none', color: 'var(--qu-accent)', cursor: 'pointer', font: 'inherit', padding: 0 }}
     >
-      {aiChipText(status)}
+      {chipText(service)}
     </button>
   );
 };
@@ -132,15 +32,17 @@ export const AiAssistButton: React.FC<{
   return (
     <button
       onClick={onClick}
-      title={hasSelection ? 'Transform selected code with AI' : 'Generate code with AI'}
+      title={`${hasSelection ? 'Change or explain the selected code with AI' : 'Write or explain code with AI'} (Ctrl+I)`}
       aria-pressed={pressed}
       className="qu-bar-button"
     >
       <Wand2 size={16} />
-      <span className="qu-bar-label">{hasSelection ? 'Transform' : 'AI Assist'}</span>
+      <span className="qu-bar-label">AI Assist</span>
     </button>
   );
 };
+
+export type QuickTask = 'explain' | 'comments' | 'tests' | 'review' | 'faster';
 
 export const AiAssistBar: React.FC<{
   enabled: boolean;
@@ -149,8 +51,10 @@ export const AiAssistBar: React.FC<{
   instruction: string;
   onInstruction: (v: string) => void;
   onSubmit: () => void;
+  /** Without a selection these are for the whole file. */
+  onQuick: (what: QuickTask) => void;
   onClose: () => void;
-}> = ({ enabled, open, hasSelection, instruction, onInstruction, onSubmit, onClose }) => {
+}> = ({ enabled, open, hasSelection, instruction, onInstruction, onSubmit, onQuick, onClose }) => {
   if (!enabled || !open) return null;
   return (
     <div
@@ -159,22 +63,31 @@ export const AiAssistBar: React.FC<{
     >
       <Sparkles size={14} style={{ color: 'var(--qu-accent)' }} />
       <span className="text-xs whitespace-nowrap" style={{ color: 'var(--qu-muted)' }}>
-        {hasSelection ? 'Transform selection:' : 'Generate code:'}
+        {hasSelection ? 'Change the selection:' : 'New code at the cursor:'}
       </span>
       <input
         autoFocus
         value={instruction}
         onChange={(e) => onInstruction(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') onSubmit();
+          // Without preventDefault the same key press goes on to the window that
+          // opens now, and presses its button.
+          if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
           if (e.key === 'Escape') onClose();
         }}
-        placeholder={hasSelection ? 'e.g. vectorize this loop' : 'e.g. plot a damped sine wave'}
-        className="qu-field flex-1 text-sm"
+        aria-label={hasSelection ? 'How to change the selection' : 'What the new code should do'}
+        placeholder={hasSelection ? 'for example: without the loop' : 'for example: a damped sine wave with a plot'}
+        className="qu-field flex-1 min-w-0 text-sm"
       />
       <button onClick={onSubmit} disabled={!instruction.trim()} className="qu-bar-button is-primary">
-        Go
+        {hasSelection ? 'Change' : 'Write'}
       </button>
+      <span className="text-xs whitespace-nowrap pl-2" style={{ color: 'var(--qu-muted)' }}>{hasSelection ? 'or' : 'or, for the file'}</span>
+      <button onClick={() => onQuick('explain')} className="qu-bar-button">Explain</button>
+      <button onClick={() => onQuick('comments')} className="qu-bar-button">Add comments</button>
+      {!hasSelection && <button onClick={() => onQuick('tests')} className="qu-bar-button">Write tests</button>}
+      {!hasSelection && <button onClick={() => onQuick('review')} className="qu-bar-button" title="A list of possible mistakes, each with its line">Review</button>}
+      {!hasSelection && <button onClick={() => onQuick('faster')} className="qu-bar-button" title="The same results in less time, measured by Qu">Make faster</button>}
       <button onClick={onClose} className="qu-bar-icon" aria-label="Close AI assist bar">
         <X size={15} />
       </button>
@@ -192,32 +105,4 @@ export const FixWithAiButton: React.FC<{ enabled: boolean; onClick: () => void }
   );
 };
 
-export const AiMascot: React.FC<{
-  enabled: boolean;
-  onAsk: (q: string) => Promise<string>;
-  theme: 'light' | 'dark';
-  openRequest?: number;
-}> = ({ enabled, onAsk, theme, openRequest }) => {
-  if (!enabled) return null;
-  return <Mascot onAsk={onAsk} theme={theme} openRequest={openRequest} />;
-};
-
-/** The one switch in the settings panel. */
-export const AiEnableSwitch: React.FC<{ enabled: boolean; onChange: (on: boolean) => void; error?: string | null }> = ({
-  enabled,
-  onChange,
-  error,
-}) => (
-  <div className="space-y-1">
-    <label className="flex items-center gap-2 font-medium cursor-pointer">
-      <input type="checkbox" role="switch" checked={enabled} onChange={(e) => onChange(e.target.checked)} />
-      Enable AI assistant (off by default)
-    </label>
-    <p className="text-xs text-[#898781]">
-      While this is off, no AI controls are shown and nothing is sent anywhere. With a hosted provider (OpenAI,
-      Anthropic) on, your question plus up to 2000 characters of the current file and the last error leave this
-      machine for that provider; the Local model sends nothing.
-    </p>
-    {error && <p className="text-xs text-red-400">{error}</p>}
-  </div>
-);
+export const AiMascot: React.FC<{ enabled: boolean } & MascotProps> = ({ enabled, ...rest }) => (enabled ? <Mascot {...rest} /> : null);

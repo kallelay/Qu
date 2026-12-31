@@ -62,6 +62,7 @@ fn http_get(args: &[Value]) -> R<Value> {
 /// immediately lossy-decoding the whole body to one `Value::Str` the way
 /// `http_get` itself does. `label` names the calling builtin in error text.
 fn fetch_body(label: &str, url: &str) -> R<Vec<u8>> {
+    crate::qfs::may_connect(label)?;
     // ureq 3: statuses are inspected here rather than surfaced as errors,
     // so a non-2xx keeps its reason phrase; the global timeout bounds the
     // whole request as ureq 2's `timeout` did.

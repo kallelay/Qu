@@ -910,6 +910,26 @@ pub fn crop_page(bytes: &[u8], page: u32, x0: f64, y0: f64, x1: f64, y1: f64) ->
     save(&mut doc)
 }
 
+/// Makes every page's paper exactly `width` x `height` points, measured from
+/// its top left corner, where it is larger than that by less than a point.
+pub fn cut_paper(bytes: &[u8], width: f64, height: f64) -> Result<Vec<u8>, String> {
+    let mut doc = load(bytes)?;
+    let pages: Vec<ObjectId> = doc.get_pages().into_values().collect();
+    for id in pages {
+        let Some(media) = resolve_box(&doc, id, b"MediaBox")? else { continue };
+        let (w, h) = (media.x1 - media.x0, media.y1 - media.y0);
+        // equal but for rounding counts as large enough
+        let near = |have: f64, want: f64| (-1e-3..1.0).contains(&(have - want));
+        if !near(w, width) || !near(h, height) {
+            continue;
+        }
+        let (w, h) = (w.min(width), h.min(height));
+        let cut = vec![media.x0.into(), (media.y1 - h).into(), (media.x0 + w).into(), media.y1.into()];
+        doc.get_dictionary_mut(id).map_err(|err| err.to_string())?.set("MediaBox", cut);
+    }
+    save(&mut doc)
+}
+
 // ── Page-tree ops ───────────────────────────────────────────────────────
 
 /// The page attributes PDF defines as inheritable (§7.7.3.4):
@@ -3395,6 +3415,23 @@ startxref
         let src = build_pdf(1, None);
         let err = rotate_page(&src, 1, 45).unwrap_err();
         assert!(err.contains("multiple of 90"), "{err}");
+    }
+
+    #[test]
+    fn cut_paper_takes_off_less_than_a_point_and_nothing_else() {
+        let src = build_pdf(2, None); // MediaBox 0,0,595,842
+        let paper = |w: f64, h: f64| {
+            let b = media_box(&cut_paper(&src, w, h).unwrap(), 2).unwrap();
+            let r = |v: f64| (v * 100.0).round() / 100.0;
+            (r(b.x0), r(b.y0), r(b.x1), r(b.y1))
+        };
+        // from the top left corner, where the page begins
+        assert_eq!(paper(594.4, 841.25), (0.0, 0.75, 594.4, 842.0));
+        // one side equal but for rounding: the other is still cut
+        assert_eq!(paper(595.0 + 1e-12, 841.25), (0.0, 0.75, 595.0, 842.0));
+        // a page of another size keeps it
+        assert_eq!(paper(400.0, 842.0), (0.0, 0.0, 595.0, 842.0));
+        assert_eq!(paper(700.0, 900.0), (0.0, 0.0, 595.0, 842.0));
     }
 
     #[test]

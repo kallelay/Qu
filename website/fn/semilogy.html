@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>semilogy — Qu function reference</title>
-<meta name="description" content="semilogy(x, y) in the Qu programming language. Plots equal-length numeric Vecs x, y like plot and additionally sets the y-axis to log scale. Takes the same…">
+<meta name="description" content="semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=]) in the Qu programming language. Plots equal-length…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/semilogy.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="semilogy — Qu function reference">
-<meta property="og:description" content="semilogy(x, y) in the Qu programming language. Plots equal-length numeric Vecs x, y like plot and additionally sets the y-axis to log scale. Takes the same…">
+<meta property="og:description" content="semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=]) in the Qu programming language. Plots equal-length…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/semilogy.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="semilogy — Qu function reference">
-<meta name="twitter:description" content="semilogy(x, y) in the Qu programming language. Plots equal-length numeric Vecs x, y like plot and additionally sets the y-axis to log scale. Takes the same…">
+<meta name="twitter:description" content="semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=]) in the Qu programming language. Plots equal-length…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"semilogy","item":"https://qu.kallelay.com/fn/semilogy.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"semilogy","description":"semilogy(x, y) in the Qu programming language. Plots equal-length numeric Vecs x, y like plot and additionally sets the y-axis to log scale. Takes the same…","url":"https://qu.kallelay.com/fn/semilogy.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"semilogy","description":"semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=]) in the Qu programming language. Plots equal-length…","url":"https://qu.kallelay.com/fn/semilogy.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,17 +68,26 @@
 <h1>semilogy</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/plotting.html">Plotting</a></p>
-<pre class="fnsig"><code>semilogy(x, y)</code></pre>
-<p class="fnnote">Input: x, y &middot; Output: no output</p>
+<pre class="fnsig"><code>semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=])</code></pre>
+<p class="fnnote">Input: x, y, label, color, lw, dash, marker, ms, fill, alpha, decimate &middot; Output: no output</p>
 <h2>What it is</h2>
 <p>Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the y-axis to log scale. Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. After <code>yyaxis right</code> only the right axis becomes logarithmic.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>semilogy(x, y)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...). *All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. After <code>yyaxis right</code> only the right axis becomes logarithmic.</td></tr>
+<tr><td class="iocode"><code>semilogy(x, y, [label=], [color=], [lw=], [dash=], [marker=], [ms=], [fill=], [alpha=], [decimate=])</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">Vec</span><span class="iodesc">Plots equal-length numeric Vecs <code>x</code>, <code>y</code> like <code>plot</code> and additionally sets the y-axis to log scale.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">Vec</span><span class="iodesc">as for <code>x</code> above</span></div>
+<div class="ioitem"><code>label</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>color</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>lw</code> <span class="iotype">optional</span><span class="iodesc">Takes the same options as <code>plot</code> (<code>marker=</code>, <code>ms=</code>, <code>fill=</code>, <code>lw=</code>, <code>alpha=</code>, ...).</span></div>
+<div class="ioitem"><code>dash</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>marker</code> <span class="iotype">optional</span><span class="iodesc">as for <code>lw</code> above</span></div>
+<div class="ioitem"><code>ms</code> <span class="iotype">optional</span><span class="iodesc">as for <code>lw</code> above</span></div>
+<div class="ioitem"><code>fill</code> <span class="iotype">optional</span><span class="iodesc">as for <code>lw</code> above</span></div>
+<div class="ioitem"><code>alpha</code> <span class="iotype">optional</span><span class="iodesc">as for <code>lw</code> above</span></div>
+<div class="ioitem"><code>decimate</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>*All of <code>plot</code>'s options from v0.4.50.* Returns nothing. <em>Changed in v0.4.51:</em> a point at zero or below on a log axis is left out and a line says how many (a line breaks there); it used to stretch the axis to about 1e-300. After <code>yyaxis right</code> only the right axis becomes logarithmic.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -105,7 +114,7 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <span class="f">figure</span>()
 <span class="f">corrplot</span>(tbl)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· hist: figure 31 (500 points, 15 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· hist: figure 30 (500 points, 15 bins)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
 <rect x="125.81" y="57.60" width="133.40" height="133.40" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>a, a: 1</title></rect>
@@ -147,7 +156,7 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -108,9 +108,7 @@ fn check_features(kind: &str, x: &Rows, d: usize) -> R<()> {
     let got = x.first().map_or(d, |r| r.len());
     if got != d {
         return e(format!(
-            "{kind}: model was fit on {d} feature(s), input has {got} -- a single new point needs \
-             an explicit orientation, e.g. `[a, b] as matrix(1, 2)`, since a bare vector \
-             defaults to a column"
+            "{kind}: model was fit on {d} feature(s), input has {got}"
         ));
     }
     Ok(())

@@ -1,7 +1,7 @@
-//! Thin SVD for large dense matrices, v0.4.10.
+//! Thin SVD for dense matrices, v0.4.10; of every size since v0.4.52.
 //!
-//! Same algorithm and conventions as the `nalgebra::SVD` it replaces above the
-//! size threshold -- Householder bidiagonalisation, then the implicit-shift
+//! Same algorithm and conventions as the `nalgebra::SVD` it replaces, except
+//! the closing 2x2 step (see `compute_2x2_uptrig_svd`) -- Householder bidiagonalisation, then the implicit-shift
 //! QR iteration on the bidiagonal -- restructured for speed:
 //!
 //! * the bidiagonalisation is blocked (LAPACK `gebrd`/`labrd`): within a panel
@@ -384,19 +384,31 @@ fn wilkinson_shift(tmm: f64, tnn: f64, tmn: f64) -> f64 {
     }
 }
 
+/// `[[m11, m12], [0, m22]] = R(cu, su) diag(s) R(cv, sv)^T`, the smaller
+/// singular value first, both rotations with a non-negative cosine and the
+/// sign carried by `s`.
+///
+/// The conventions are nalgebra's, the arithmetic is not. nalgebra takes the
+/// right vector from `v1 * v1 - m11 * m11`, which cancels when `m11` is the
+/// smaller diagonal entry or the two are nearly equal, and the left one by
+/// dividing by the smaller singular value. Both lose up to half the digits:
+/// singular vectors off by 1e-10 for a matrix of condition number 47, found
+/// 2026-12-24. Here the difference is written without a subtraction of
+/// nearly equal numbers, and the left vector comes from the larger value.
 fn compute_2x2_uptrig_svd(m11: f64, m12: f64, m22: f64) -> ((f64, f64), [f64; 2], (f64, f64)) {
     let denom = (m11 + m22).hypot(m12) + (m11 - m22).hypot(m12);
-    let mut v1 = m11 * m22 * 2.0 / denom;
-    let mut v2 = 0.5 * denom;
-    let (csv_c, csv_s, sgn_v) = givens_new(m11 * m12, v1 * v1 - m11 * m11);
-    v1 *= sgn_v;
-    v2 *= sgn_v;
-    let cu = (m11 * csv_c + m12 * csv_s) / v1;
-    let su = (m22 * csv_s) / v1;
-    let (csu_c, csu_s, sgn_u) = givens_new(cu, su);
-    v1 *= sgn_u;
-    v2 *= sgn_u;
-    ((csu_c, csu_s), [v1, v2], (csv_c, csv_s))
+    let v1 = m11 * m22 * 2.0 / denom;
+    let v2 = 0.5 * denom;
+    // Eigenvector of M^T M = [[m11^2, b], [b, m12^2 + m22^2]] for v1^2:
+    // (b, v1^2 - m11^2), where v1^2 - m11^2 = h - hypot(h, b).
+    let b = m11 * m12;
+    let h = 0.5 * ((m22 - m11) * (m22 + m11) + m12 * m12);
+    let r = h.hypot(b);
+    let diff = if h > 0.0 { -b * (b / (h + r)) } else { h - r };
+    let (cv, sv, _) = givens_new(b, diff);
+    let (cu, su, norm) = givens_new(m22 * cv / v2, (m11 * sv - m12 * cv) / v2);
+    let sign = if norm < 0.0 { -1.0 } else { 1.0 };
+    ((cu, su), [v1 * sign, v2 * sign], (cv, sv))
 }
 
 impl Iter<'_> {
@@ -590,10 +602,34 @@ impl Iter<'_> {
     }
 }
 
-/// Thin SVD of the column-major `m x n` finite matrix `a` (`min(m, n) >= 2`).
+/// A single row or column: its norm, and itself divided by it.
+fn svd_vector(a: &[f64], m: usize) -> SvdOut {
+    let amax = a.iter().fold(0.0f64, |mx, v| mx.max(v.abs()));
+    let mut unit = vec![0.0; a.len()];
+    let mut s = 0.0;
+    if amax > 0.0 {
+        let norm = a.iter().map(|v| (v / amax) * (v / amax)).sum::<f64>().sqrt();
+        for (u, v) in unit.iter_mut().zip(a) {
+            *u = v / amax / norm;
+        }
+        s = norm * amax;
+    } else {
+        unit[0] = 1.0;
+    }
+    if m == 1 {
+        SvdOut { u: vec![1.0], s: vec![s], vt: unit }
+    } else {
+        SvdOut { u: unit, s: vec![s], vt: vec![1.0] }
+    }
+}
+
+/// Thin SVD of the column-major `m x n` finite, non-empty matrix `a`.
 pub fn svd(a: &[f64], m: usize, n: usize) -> SvdOut {
     let k = m.min(n);
-    assert!(k >= 2);
+    assert!(k >= 1);
+    if k == 1 {
+        return svd_vector(a, m);
+    }
     let amax = a.iter().fold(0.0f64, |mx, v| mx.max(v.abs()));
     let scaled: Vec<f64>;
     let src: &[f64] = if amax != 0.0 {
@@ -731,7 +767,7 @@ mod tests {
             }
         }
         let recon = (&us * &vtm - &am).amax() / scale;
-        assert!(recon < 1e-12 * (k as f64), "recon {recon} for {m}x{n}");
+        assert!(recon < 1e-13, "recon {recon} for {m}x{n}");
         let ou = (um.transpose() * &um - DMatrix::identity(k, k)).amax();
         let ov = (&vtm * vtm.transpose() - DMatrix::identity(k, k)).amax();
         assert!(ou < 1e-12 * (m as f64) && ov < 1e-12 * (n as f64), "orth {ou} {ov} for {m}x{n}");
@@ -769,6 +805,85 @@ mod tests {
             (301, 301),
         ] {
             check(m, n, pseudo(m * n, (m * 1000 + n) as u64), true);
+        }
+    }
+
+    /// The largest entry of `U diag(s) V^T - A` relative to that of `A`.
+    fn error_of(a: &[f64], m: usize, n: usize) -> f64 {
+        let k = m.min(n);
+        let r = svd(a, m, n);
+        let scale = a.iter().fold(0.0f64, |x, v| x.max(v.abs()));
+        let mut worst = 0.0f64;
+        for j in 0..n {
+            for i in 0..m {
+                let v: f64 = (0..k).map(|q| r.u[i + q * m] * r.s[q] * r.vt[q + j * k]).sum();
+                worst = worst.max((v - a[i + j * m]).abs());
+            }
+        }
+        worst / scale
+    }
+
+    #[test]
+    fn the_closing_2x2_step_is_exact_for_nearly_equal_and_unordered_diagonals() {
+        for m12 in [1e-1, 1e-3, 1e-5, 1e-6, 1e-8, 1e-10, 1e-13] {
+            for (m11, m22) in [(1.0, 0.9), (0.9, 1.0), (1.0, 1.0), (1.0, 0.999999), (1.0, 0.03), (0.03, 1.0), (-0.7, 0.7), (1e-9, 1.0)] {
+                let ((cu, su), s, (cv, sv)) = compute_2x2_uptrig_svd(m11, m12, m22);
+                let got = [
+                    cu * s[0] * cv + su * s[1] * sv,
+                    cu * s[0] * sv - su * s[1] * cv,
+                    su * s[0] * cv - cu * s[1] * sv,
+                    su * s[0] * sv + cu * s[1] * cv,
+                ];
+                for (g, w) in got.iter().zip([m11, m12, 0.0, m22]) {
+                    assert!((g - w).abs() < 2e-15, "[[{m11}, {m12}], [0, {m22}]]: {got:?}");
+                }
+                assert!(cu >= 0.0 && cv >= 0.0 && s[0].abs() <= s[1].abs() * (1.0 + 1e-15));
+            }
+        }
+    }
+
+    /// Sines and cosines at chosen frequencies: condition number 47, many
+    /// nearly equal singular values. nalgebra 0.35 is off by 1e-10 here.
+    #[test]
+    fn nearly_equal_singular_values_keep_every_digit() {
+        let bins = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 13.0, 16.0, 20.0, 25.0, 32.0, 40.0, 50.0, 63.0, 79.0, 100.0, 126.0, 158.0, 200.0];
+        for rows in [60usize, 480, 700] {
+            for copies in [1usize, 4] {
+                let tau = 2.0 * std::f64::consts::PI;
+                let mut a = Vec::new();
+                for c in 0..copies {
+                    for &b in &bins {
+                        let step = tau * (b + 0.25 * c as f64) / 640.0;
+                        a.extend((0..rows).map(|k| (step * k as f64).cos()));
+                        a.extend((0..rows).map(|k| (step * k as f64).sin()));
+                    }
+                }
+                a.extend(std::iter::repeat(1.0).take(rows));
+                let n = a.len() / rows;
+                let e = error_of(&a, rows, n);
+                assert!(e < 1e-13, "{rows}x{n}: {e:e}");
+                let e = error_of(&transpose(&a, rows, n), n, rows);
+                assert!(e < 1e-13, "{n}x{rows}: {e:e}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_single_row_column_or_number_and_zeros() {
+        for (a, m, n, s) in [
+            (vec![3.0, -4.0], 2, 1, 5.0),
+            (vec![3.0, -4.0], 1, 2, 5.0),
+            (vec![-2.0], 1, 1, 2.0),
+            (vec![0.0, 0.0, 0.0], 3, 1, 0.0),
+            (vec![3e200, 4e200], 2, 1, 5e200),
+        ] {
+            let r = svd(&a, m, n);
+            assert!((r.s[0] - s).abs() <= 1e-15 * s, "{:?}", r.s);
+            assert!((r.u.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-15);
+            assert!((r.vt.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-15);
+            if s > 0.0 {
+                assert!(error_of(&a, m, n) < 1e-15);
+            }
         }
     }
 

@@ -1188,3 +1188,44 @@
   border-radius: 8px;
 }
 .qu-save-group .qu-text-button { padding: 2px 7px; font-size: 11px; }
+
+/* Look, Open figure and Export as, one under the other. */
+.qu-figure-menus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 10px;
+}
+.qu-menu-field,
+.qu-menu-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.qu-menu-field { font-size: 12px; }
+.qu-menu-field label { flex: 1; }
+.qu-menu-field span { flex: none; min-width: 58px; color: var(--qu-muted); }
+.qu-menu-field select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+.qu-export-menu { flex-wrap: wrap; }
+.qu-menu-hint {
+  width: 100%;
+  margin: 0;
+  color: var(--qu-muted);
+  font-size: 11px;
+}
+
+/* One row per report file the last run wrote. */
+.qu-figure-menus.qu-report-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.qu-report-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

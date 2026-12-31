@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>curve_fit — Qu function reference</title>
-<meta name="description" content="curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: a string naming a user-defined function model(x…">
+<meta name="description" content="curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: the function to fit, by its name or written in place…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/curve_fit.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="curve_fit — Qu function reference">
-<meta property="og:description" content="curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: a string naming a user-defined function model(x…">
+<meta property="og:description" content="curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: the function to fit, by its name or written in place…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/curve_fit.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="curve_fit — Qu function reference">
-<meta name="twitter:description" content="curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: a string naming a user-defined function model(x…">
+<meta name="twitter:description" content="curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: the function to fit, by its name or written in place…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"curve_fit","item":"https://qu.kallelay.com/fn/curve_fit.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"curve_fit","description":"curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: a string naming a user-defined function model(x…","url":"https://qu.kallelay.com/fn/curve_fit.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"curve_fit","description":"curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10]) in the Qu programming language. model: the function to fit, by its name or written in place…","url":"https://qu.kallelay.com/fn/curve_fit.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,12 +71,12 @@
 <pre class="fnsig">result = <code>curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10])</code></pre>
 <p class="fnnote">Input: model, xdata, ydata, p0, max_iter, tol &middot; Output: result</p>
 <h2>What it is</h2>
-<p><code>model</code>: a string naming a user-defined function <code>model(x, params)</code> (<code>x</code> a scalar, <code>params</code> a length-P vector) returning a scalar; <code>xdata</code>, <code>ydata</code>: length-N vectors; <code>p0</code>: a length-P vector, the initial parameter guess; <code>max_iter</code>/<code>tol</code> (optional numbers).</p>
+<p><code>model</code>: the function to fit, by its name or written in place, <code>(x, p) =&gt; p[0]*x + p[1]</code>, with the parameters as a vector, or <code>(x, a, b) =&gt; a*x + b</code> with one argument per parameter (<em>since v0.4.52</em>, for two parameters and more); <code>xdata</code>, <code>ydata</code>: length-N vectors; <code>p0</code>: a length-P vector, the initial parameter guess; <code>max_iter</code>/<code>tol</code> (optional numbers).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10])</code></td><td><div class="ioitem"><code>model</code> <span class="iotype">string, scalar, or vector</span><span class="iodesc"><code>model</code>: a string naming a user-defined function <code>model(x, params)</code> (<code>x</code> a scalar, <code>params</code> a length-P vector) returning a scalar.</span></div>
+<tr><td class="iocode"><code>result = curve_fit(model, xdata, ydata, p0, [max_iter=200], [tol=1e-10])</code></td><td><div class="ioitem"><code>model</code> <span class="iotype">vector</span><span class="iodesc"><code>model</code>: the function to fit, by its name or written in place, <code>(x, p) =&gt; p[0]*x + p[1]</code>, with the parameters as a vector, or <code>(x, a, b) =&gt; a*x + b</code> with one argument per parameter (<em>since v0.4.52</em>, for two parameters and more).</span></div>
 <div class="ioitem"><code>xdata</code> <span class="iotype">vector</span><span class="iodesc"><code>xdata</code>, <code>ydata</code>: length-N vectors.</span></div>
 <div class="ioitem"><code>ydata</code> <span class="iotype">vector</span><span class="iodesc">as for <code>xdata</code> above</span></div>
 <div class="ioitem"><code>p0</code> <span class="iotype">vector</span><span class="iodesc"><code>p0</code>: a length-P vector, the initial parameter guess.</span></div>
@@ -89,7 +89,7 @@
 <div class="ioitem"><code>p_values</code> <span class="iotype">&mdash;</span><span class="iodesc">two-sided, Student t on <code>dof = n - p</code></span></div>
 <div class="ioitem"><code>ci</code> <span class="iotype">matrix</span><span class="iodesc">a (p, 2) matrix at <code>level=</code>, default 0.95</span></div>
 <div class="ioitem"><code>bootstrap=N</code> <span class="iotype">&mdash;</span><span class="iodesc">with <code>seed=</code></span></div>
-</td><td>Returns a <code>Model</code> (kind <code>"curve_fit"</code>) with fields <code>params</code> (a length-P vector), <code>cost</code> (a number, residual sum of squares), <code>converged</code> (a boolean). Nonlinear least-squares curve fitting via Levenberg-Marquardt (the Jacobian is numerical, forward differences): finds <code>params</code> minimizing <code>sum((model(x_i, params) - y_i)^2)</code>. Every fit also carries its parameter uncertainty (<em>added in v0.4.4</em>): <code>stderr</code>, <code>cov</code>, <code>correlation</code>, <code>t</code>, <code>p_values</code> (two-sided, Student t on <code>dof = n - p</code>), <code>ci</code> (a (p, 2) matrix at <code>level=</code>, default 0.95), <code>dof</code>, <code>rmse</code>, <code>sigma</code>, and <code>note</code> -- which says when there are no degrees of freedom (the statistics are then NaN) or a parameter is not identifiable from the data (<code>stderr = inf</code>). These are linearized at the solution (<code>cov = s^2 (J^T J)^+</code>): exact for a model linear in its parameters with independent normal errors, an approximation otherwise. <code>bootstrap=N</code> (with <code>seed=</code>) refits N residual resamples and adds <code>bootstrap_stderr</code>/<code>bootstrap_ci</code> -- when the two disagree, distrust the linearization. <code>method=</code> picks the solver: <code>"lm"</code> (Levenberg-Marquardt, default), <code>"gauss_newton"</code> (with step halving) or <code>"gradient_descent"</code> (backtracking; slow, and says <code>converged = false</code> rather than pretending). <code>summary(fit)</code> prints the table. <code>r_squared</code> is included.</td></tr>
+</td><td>Returns a <code>Model</code> (kind <code>"curve_fit"</code>) with fields <code>params</code> (a length-P vector), <code>cost</code> (a number, residual sum of squares), <code>converged</code> (a boolean). Nonlinear least-squares curve fitting via Levenberg-Marquardt (<em>since v0.4.52</em> the trust-region form of MINPACK, which SciPy uses too; the Jacobian is numerical, forward differences). The size of the numbers does not matter: microamperes, ohms and farads can stand side by side. A model without a value at <code>p0</code> is an error. It finds <code>params</code> minimizing <code>sum((model(x_i, params) - y_i)^2)</code>. A start far away can still end in a local minimum: compare <code>cost</code> for two or three starts when in doubt. Every fit also carries its parameter uncertainty (<em>added in v0.4.4</em>): <code>stderr</code>, <code>cov</code>, <code>correlation</code>, <code>t</code>, <code>p_values</code> (two-sided, Student t on <code>dof = n - p</code>), <code>ci</code> (a (p, 2) matrix at <code>level=</code>, default 0.95), <code>dof</code>, <code>rmse</code>, <code>sigma</code>, and <code>note</code> -- which says when there are no degrees of freedom (the statistics are then NaN) or a parameter is not identifiable from the data (<code>stderr = inf</code>). These are linearized at the solution (<code>cov = s^2 (J^T J)^+</code>): exact for a model linear in its parameters with independent normal errors, an approximation otherwise. <code>bootstrap=N</code> (with <code>seed=</code>) refits N residual resamples and adds <code>bootstrap_stderr</code>/<code>bootstrap_ci</code> -- when the two disagree, distrust the linearization. <code>method=</code> picks the solver: <code>"lm"</code> (Levenberg-Marquardt, default), <code>"gauss_newton"</code> (with step halving) or <code>"gradient_descent"</code> (backtracking; slow, and says <code>converged = false</code> rather than pretending). <code>summary(fit)</code> prints the table. <code>r_squared</code> is included.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -99,7 +99,7 @@ ydata = <span class="n">2.0</span> * <span class="f">exp</span>(-<span class="n"
 fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, ydata, [<span class="n">1</span>, <span class="n">1</span>])   <span class="c"># initial guess [1, 1]</span>
 <span class="f">print</span>(<span class="s">"a = {fit.params[0]}, b = {fit.params[1]}, cost = {fit.cost}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>a = 2, b = 0.3, cost = 9.020498e-26</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
+<div class="out"><span class="lbl">output</span><pre>a = 2, b = 0.3, cost = 0</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="f">model</span>(x, p) := p[<span class="n">0</span>] * <span class="f">exp</span>(-p[<span class="n">1</span>] * x)
 xdata = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">5</span>, <span class="n">50</span>)
 ydata = <span class="n">3</span> * <span class="f">exp</span>(-<span class="n">0.7</span> * xdata) + <span class="n">0.02</span> * <span class="f">randn</span>(<span class="n">50</span>, <span class="a">seed</span>=<span class="n">1</span>)   <span class="c"># noisy samples of a=3, b=0.7</span>
@@ -121,7 +121,7 @@ fit = <span class="f">curve_fit</span>(<span class="s">"model"</span>, xdata, yd
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

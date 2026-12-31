@@ -92,6 +92,7 @@
 <li><a href="collections-strings.html">Collections & Strings</a></li>
 <li><a href="file-io.html">File I/O</a></li>
 <li><a href="concurrency.html">Concurrency</a></li>
+<li><a href="windows-forms.html">Windows & Forms</a></li>
 <li><a href="sim.html">Interactive Simulations</a></li>
 <li><a href="repl-diagnostics.html">REPL & Diagnostics</a></li>
 </ul>
@@ -159,7 +160,7 @@ y = <span class="f">conv</span>(x, h, <span class="a">mode</span>=<span class="s
 <span class="f">legend</span>(<span class="s">"transmitted x(t)"</span>, <span class="s">"received y(t)"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· plot: figure 1 (200 points)
-· plot: figure 2 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· plot: figure 1 (200 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="526.20" x2="866.00" y2="526.20" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -259,8 +260,8 @@ Hn = <span class="f">abs</span>(<span class="f">fft</span>(h_null, <span class="
 <span class="f">title</span>(<span class="s">"Channel frequency response: mild fading vs. a deep null"</span>)
 <span class="f">legend</span>(<span class="s">"mild multipath"</span>, <span class="s">"near-cancelling multipath"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· plot: figure 3 (256 points)
-· plot: figure 4 (256 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<div class="out"><span class="lbl">output</span><pre>· plot: figure 2 (256 points)
+· plot: figure 2 (256 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="528.84" x2="866.00" y2="528.84" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -388,9 +389,9 @@ n = <span class="n">0</span> <span class="k">to</span> <span class="f">len</span
 relative error, channel output vs. original = 0.5284
 min |H| = 0.6495, max |H| = 1.7500
 relative error after equalization = 0.0093
-· plot: figure 5 (64 points)
-· plot: figure 6 (64 points)
-· plot: figure 7 (64 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· plot: figure 3 (64 points)
+· plot: figure 3 (64 points)
+· plot: figure 3 (64 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="492.73" x2="866.00" y2="492.73" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -492,8 +493,8 @@ n = <span class="n">0</span> <span class="k">to</span> <span class="f">len</span
 <div class="out"><span class="lbl">output</span><pre>min |H2| = 0.00100, max |H2| = 1.9967
 relative error, near-null channel, low noise  = 0.3444
 relative error, near-null channel, high noise = 14.9086
-· plot: figure 8 (64 points)
-· plot: figure 9 (64 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+· plot: figure 4 (64 points)
+· plot: figure 4 (64 points)</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
 <line x1="104.06" y1="509.95" x2="866.00" y2="509.95" stroke="#e6e6e6" stroke-width="0.8181818181818182"/>
@@ -570,7 +571,7 @@ relative error, near-null channel, high noise = 14.9086
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -1,0 +1,74 @@
+# drag_fit.qu: how much does one outlier move a fitted line?
+#
+#   qu drag_fit.qu
+#
+# Drag a point, double click to add one, click with the right button to take
+# one away. The line follows. This is a form with a canvas: every point, line
+# and text on it is a shape that can be moved, changed and asked for the mouse.
+
+f = Frame("Drag the points")
+order = f.add("slider", text="Order of the polynomial", min=1, max=5, step=1, value=1)
+c = f.add("canvas", width=640, height=400, background="white")
+result = f.add("label")
+
+for k in 1 to 7
+    c.add("line", x=[80 * k, 80 * k], y=[0, 400], color="gainsboro", lw=1)
+end for
+for k in 1 to 4
+    c.add("line", x=[0, 640], y=[80 * k, 80 * k], color="gainsboro", lw=1)
+end for
+curve = c.add("line", color="steelblue", lw=2.5, disabled=true)
+hint = c.add("text", x=628, y=12, align="right", color="gray", text="double click: a new point\nright click: take it away")
+
+points = lines("")
+
+# One unit is 80 pixels; y goes up in the data and down on the canvas.
+function draw()
+    n = min(order.value, length(points) - 1)
+    x = [p.x / 80 for p in points]
+    y = [(400 - p.y) / 80 for p in points]
+    k = polyfit(x, y, n)
+    along = linspace(0, 8, 161)
+    curve.set(x=along * 80, y=400 - polyval(k, along) * 80)
+    result.text = "Highest coefficient first: " + join([str(round(v, 3)) for v in k], ", ")
+end function
+
+function add_point(x, y)
+    global points
+    p = c.add("circle", x=x, y=y, r=7, fill="crimson", color="white", z=1)
+    p.on("drag", moved)
+    p.on("down", taken)
+    points = append(points, p)
+end function
+
+function moved(e)
+    p = e.target
+    p.x = clamp(p.x + e.dx, 0, 640)
+    p.y = clamp(p.y + e.dy, 0, 400)
+    draw()
+end function
+
+function taken(e)
+    global points
+    if e.button == "right" and length(points) > 2
+        points = filter(points, p => p != e.target)
+        e.target.remove()
+        draw()
+    end if
+end function
+
+function added(e)
+    if e.item == none
+        add_point(e.x, e.y)
+        draw()
+    end if
+end function
+
+for k in 1 to 6
+    add_point(80 * k + 20, 320 - 45 * k + 18 * sin(5 * k))
+end for
+
+c.on("double", added)
+order.on("change", draw)
+draw()
+f.show()

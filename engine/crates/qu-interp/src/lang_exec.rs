@@ -268,7 +268,7 @@ fn exec(lang: &Lang, args: &[Value], style: &[(String, Value)]) -> R<Value> {
                 let vp = unique_temp_path("vars", "json");
                 let text = serde_json::to_string(&serde_json::Value::Object(obj))
                     .map_err(|err| EvalError { msg: format!("{}: could not serialize vars=: {err}", lang.builtin) })?;
-                crate::qfs::write(&vp, text).map_err(|err| EvalError {
+                crate::qfs::write_scratch(&vp, text).map_err(|err| EvalError {
                     msg: format!("{}: could not write vars temp file `{}`: {err}", lang.builtin, vp.display()),
                 })?;
                 vars_path = Some(vp);
@@ -281,7 +281,7 @@ fn exec(lang: &Lang, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         vars_path.as_ref().map(|p| p.display().to_string()).as_deref(),
     );
     let full = format!("{preamble}{inline_prelude}\n{code}\n");
-    crate::qfs::write(&script_path, &full).map_err(|err| EvalError {
+    crate::qfs::write_scratch(&script_path, &full).map_err(|err| EvalError {
         msg: format!("{}: could not write temp script `{}`: {err}", lang.builtin, script_path.display()),
     })?;
 

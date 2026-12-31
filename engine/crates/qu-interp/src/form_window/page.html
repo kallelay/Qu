@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Form</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232456c4'/%3E%3Cpath d='M5 17c4-12 7-12 11 0s7 9 11-3' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light dark; --ground: #f6f7f9; --card: #ffffff; --ink: #1c2230; --quiet: #5b6475; --line: #d4d9e2; --accent: #2456c4; --press: #e9eefb; --bad: #a32020; }
+@media (prefers-color-scheme: dark) { :root { --ground: #171a21; --card: #1f242e; --ink: #e7eaf0; --quiet: #a3acbd; --line: #3a4252; --accent: #7fa3f5; --press: #2a3347; --bad: #ff9a94; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+main { padding: 18px; overflow-wrap: anywhere; }
+.box { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.box.column { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.box.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
+.box.row > .field { flex: 1 1 180px; }
+.box.row > .plot, .box.row > .panel { flex: 1 1 320px; }
+.panel { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 14px; min-width: 0; }
+.panel > h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--quiet); }
+.label { white-space: pre-line; align-self: center; }
+.box.column > .label { align-self: stretch; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > span { color: var(--quiet); font-size: 13px; }
+.line { display: flex; align-items: center; gap: 10px; }
+.line input { flex: 1; min-width: 80px; }
+output { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+input[type=text], input[type=number], select { font: inherit; color: inherit; width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+input[type=range], input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+input[type=range] { height: 24px; }
+input[type=checkbox] { width: 17px; height: 17px; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+button { font: inherit; color: var(--ink); padding: 6px 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); align-self: flex-start; cursor: pointer; }
+.box:not(.column) > button { align-self: auto; }
+button:hover:enabled { border-color: var(--accent); }
+button:active:enabled { background: var(--press); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:disabled, .off { opacity: .5; cursor: default; }
+.plot { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.plot.aim svg { cursor: crosshair; }
+.canvas { display: block; box-sizing: content-box; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; user-select: none; -webkit-user-select: none; }
+.box.column > .canvas { align-self: flex-start; }
+.canvas text { white-space: pre; }
+/* the browser knows the middle of a picture, also of one that is not loaded yet */
+.canvas image { transform-box: fill-box; transform-origin: center; }
+.canvas:focus-visible { outline-offset: 0; }
+.plot svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 60px); }
+#said { position: sticky; bottom: 0; margin: 0; padding: 9px 18px; background: var(--card); border-top: 1px solid var(--line); color: var(--bad); white-space: pre-wrap; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="form"></main>
+<p id="said" role="alert" hidden></p>
+<script>
+"use strict";
+const frame = new URLSearchParams(location.search).get("frame");
+const said = document.getElementById("said");
+const widgets = new Map();   // id -> { el, box, show(props), props }
+const queue = [];            // what the program has not heard yet
+let sending = null, over = false, lostAt = 0, fitted = false;
+
+function el(name, cls, ...inside) {
+  const e = document.createElement(name);
+  if (cls) e.className = cls;
+  e.append(...inside);
+  return e;
+}
+function short(n) { return Number.isInteger(n) ? String(n) : String(Number(Number(n).toPrecision(4))); }
+
+// One element per kind of widget; show(props) brings it up to date.
+const kinds = {
+  frame(id) {
+    const e = el("div");
+    return { el: e, box: e, show(p) { document.title = p.title; e.className = "box " + (p.layout || "column"); } };
+  },
+  panel(id) {
+    const title = el("h2"), box = el("div"), e = el("section", "panel", title, box);
+    return { el: e, box, show(p) { title.textContent = p.title || ""; title.hidden = !p.title; box.className = "box " + (p.layout || "column"); } };
+  },
+  label(id) { const e = el("div", "label"); return { el: e, show(p) { e.textContent = p.text ?? ""; } }; },
+  button(id) {
+    const e = el("button"); e.type = "button";
+    e.onclick = () => tell(id, "click", null);
+    return { el: e, show(p) { e.textContent = p.text ?? "Button"; e.disabled = !!p.disabled; } };
+  },
+  slider(id) {
+    const name = el("span"), i = el("input"), o = el("output"), e = el("label", "field", name, el("div", "line", i, o));
+    i.type = "range"; i.step = "any";
+    i.oninput = () => { o.textContent = short(i.valueAsNumber); tell(id, "change", i.valueAsNumber); };
+    return { el: e, show(p) {
+      const low = p.min ?? 0, high = p.max ?? 100, whole = [low, high, p.value ?? low].every(Number.isInteger) && high - low >= 10;
+      name.textContent = p.text ?? "Slider"; i.disabled = !!p.disabled;
+      i.min = low; i.max = high; i.step = p.step ?? (whole ? 1 : "any");
+      if (!busy(id)) { i.value = p.value ?? low; o.textContent = short(p.value ?? low); }
+    } };
+  },
+  number(id) {
+    const name = el("span"), i = el("input"), e = el("label", "field", name, i);
+    i.type = "number"; i.step = "any";
+    i.onchange = () => { if (Number.isFinite(i.valueAsNumber)) tell(id, "change", i.valueAsNumber); else show(id); };
+    return { el: e, show(p) {
+      name.textContent = p.text ?? "Number"; i.disabled = !!p.disabled; i.min = p.min ?? 0; i.max = p.max ?? 100;
+      if (!busy(id)) i.value = p.value ?? p.min ?? 0;
+    } };
+  },
+  text(id) {
+    const name = el("span"), i = el("input"), e = el("label", "field", name, i);
+    i.type = "text"; i.spellcheck = false;
+    i.oninput = () => tell(id, "change", i.value);
+    return { el: e, show(p) {
+      name.textContent = p.text ?? "Text"; i.disabled = !!p.disabled;
+      if (!busy(id) && i.value !== (p.value ?? "")) i.value = p.value ?? "";
+    } };
+  },
+  checkbox(id) {
+    const i = el("input"), name = el("span"), e = el("label", "check", i, name);
+    i.type = "checkbox";
+    i.onchange = () => tell(id, "change", i.checked);
+    return { el: e, show(p) { name.textContent = p.text ?? "Checkbox"; i.disabled = !!p.disabled; if (!busy(id)) i.checked = !!p.value; } };
+  },
+  select(id) {
+    const name = el("span"), s = el("select"), e = el("label", "field", name, s);
+    s.onchange = () => tell(id, "change", s.value);
+    let shown = "";
+    return { el: e, show(p) {
+      name.textContent = p.text ?? "Select"; s.disabled = !!p.disabled;
+      const all = JSON.stringify(p.options ?? []);
+      if (all !== shown) { shown = all; s.replaceChildren(...(p.options ?? []).map(o => new Option(o, o))); }
+      if (!busy(id)) s.value = p.value ?? "";
+    } };
+  },
+  plot(id) {
+    const e = el("div", "plot");
+    e.setAttribute("role", "img");
+    e.onclick = m => {
+      const svg = e.querySelector("svg");
+      if (svg && widgets.get(id).wants.has("click")) tell(id, "click", { ...place(svg, m), ...held(m), button: "left" });
+    };
+    // Two figures use the same names for what cuts them off at their axes, and
+    // the one of a hidden plot cuts nothing: each plot has names of its own.
+    const own = svg => svg.replace(/(id="|url\(#)qu-(?=clip|blur)/g, `$1${id}-`);
+    return { el: e, show(p) { e.classList.toggle("aim", widgets.get(id).wants.has("click")); if (p.svg !== undefined) { e.innerHTML = own(p.svg); delete p.svg; } e.setAttribute("aria-label", p.title || "Plot"); } };
+  },
+  canvas(id) {
+    const e = svg("svg", { class: "canvas", tabindex: 0, role: "application", "aria-label": "Drawing" });
+    listen(id, e);
+    return { el: e, box: e, show(p) {
+      const w = p.width ?? 600, h = p.height ?? 400, wants = widgets.get(id).wants;
+      set(e, { width: w, height: h, viewBox: `0 0 ${w} ${h}` });
+      e.style.background = p.background ?? "#ffffff";
+      e.style.touchAction = wants.has("drag") || wants.has("move") ? "none" : "";
+      if (wants.has("key") && document.activeElement === document.body) e.focus({ preventScroll: true });
+    } };
+  },
+  "canvas-line": id => shape(id, "path", p => {
+    const x = p.x ?? [], y = p.y ?? [];
+    return { d: x.length ? "M" + x.map((v, i) => v + " " + y[i]).join("L") + (p.closed ? "Z" : "") : "", ...ink(p) };
+  }),
+  "canvas-path": id => shape(id, "path", p => ({ d: p.d ?? "", ...ink(p) })),
+  "canvas-rect": id => shape(id, "rect", p => ({ x: p.x ?? 0, y: p.y ?? 0, width: p.width ?? 0, height: p.height ?? 0, rx: p.radius || null, transform: turn(p, (p.x ?? 0) + (p.width ?? 0) / 2, (p.y ?? 0) + (p.height ?? 0) / 2), ...ink(p) })),
+  "canvas-circle": id => shape(id, "circle", p => ({ cx: p.x ?? 0, cy: p.y ?? 0, r: p.r ?? 5, ...ink(p) })),
+  // Without a size a picture has its own; with both sides given it fills them.
+  "canvas-image": id => {
+    const w = shape(id, "image", (p, e) => {
+      const own = !(p.width && p.height);
+      e.style.transform = p.angle ? `rotate(${-p.angle}deg)` : "";
+      // the same address again would load the picture again
+      return { x: p.x ?? 0, y: p.y ?? 0, width: p.width || null, height: p.height || null, preserveAspectRatio: own ? null : "none", ...(e.getAttribute("href") === (p.src || null) ? {} : { href: p.src || null }) };
+    });
+    w.el.onerror = () => { const p = widgets.get(id)?.props; if (p?.src) say("The picture " + p.file + " cannot be shown."); };
+    return w;
+  },
+  "canvas-text": id => shape(id, "text", (p, e) => {
+    const lines = String(p.text ?? "").split("\n"), x = p.x ?? 0, y = p.y ?? 0, up = { middle: .5, bottom: 1 }[p.valign] ?? 0;
+    e.replaceChildren(...lines.map((line, i) => {
+      const t = svg("tspan", { x, y, dy: 1.25 * (i - up * (lines.length - 1)) + "em" });
+      t.textContent = line;
+      return t;
+    }));
+    e.style.fontFamily = p.font ?? "";
+    return { x, y, fill: p.color ?? "#1c2230", "font-size": p.size ?? 14, "font-weight": p.bold ? 600 : null,
+      "text-anchor": { center: "middle", right: "end" }[p.align] ?? "start",
+      "dominant-baseline": { middle: "central", baseline: "alphabetic", bottom: "text-after-edge" }[p.valign] ?? "text-before-edge",
+      transform: turn(p, x, y) };
+  }),
+};
+
+// What is drawn on a canvas is an element of an SVG picture.
+function svg(name, attributes) { const e = document.createElementNS("http://www.w3.org/2000/svg", name); set(e, attributes); return e; }
+function set(e, attributes) { for (const [k, v] of Object.entries(attributes)) if (v === null) e.removeAttribute(k); else e.setAttribute(k, v); }
+function ink(p) { return { stroke: p.color ?? "#1c2230", "stroke-width": p.lw ?? 1.5, fill: p.fill ?? "none", "stroke-dasharray": p.dash?.length ? p.dash.join(" ") : null, "stroke-linejoin": "round", "stroke-linecap": p.dash?.length ? null : "round" }; }
+function turn(p, x, y) { return p.angle ? `rotate(${-p.angle} ${x} ${y})` : null; }
+function shape(id, name, look) {
+  const e = svg(name, { "data-id": id });
+  return { el: e, shape: true, show(p) {
+    set(e, { ...look(p, e), opacity: p.opacity ?? null, "pointer-events": p.disabled ? "none" : null });
+    e.style.display = p.visible === false ? "none" : "";
+    const z = p.z ?? 0;
+    if (e.zNow !== z) {
+      e.zNow = z;
+      if (lower(e, e.previousElementSibling) || lower(e.nextElementSibling, e)) unsorted.add(e.parentNode);
+    }
+  } };
+}
+// A higher z lies on top; equal ones lie in the order they were made.
+const unsorted = new Set();   // canvases with a shape in the wrong place
+function lower(a, b) { return a && b && ((a.zNow ?? 0) - (b.zNow ?? 0) || age(a) - age(b)) < 0; }
+function age(e) { return Number(e.dataset.id.slice(4)); }
+function sort(canvas) {
+  let at = canvas.firstElementChild;
+  for (const e of [...canvas.children].sort((a, b) => lower(a, b) ? -1 : 1)) {
+    if (e === at) at = at.nextElementSibling; else canvas.insertBefore(e, at);
+  }
+}
+function place(svg, m) {
+  const p = new DOMPoint(m.clientX, m.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return { x: cents(p.x), y: cents(p.y) };
+}
+function cents(n) { return Math.round(n * 100) / 100; }
+// AltGr, for characters like @ and {, comes as Ctrl and Alt together.
+function held(m) { const letter = m.getModifierState("AltGraph"); return { shift: m.shiftKey, ctrl: !letter && m.ctrlKey || m.metaKey, alt: !letter && m.altKey }; }
+// The shape under the mouse. A thin line is hard to meet, so near is enough.
+function under(canvas, m) {
+  for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [4, 4], [-4, 4], [4, -4], [-4, -4]]) {
+    const at = document.elementFromPoint(m.clientX + dx, m.clientY + dy)?.closest("[data-id]");
+    if (at && canvas.contains(at)) return at.dataset.id;
+  }
+  return null;
+}
+function listen(id, e) {
+  const buttons = ["left", "middle", "right"];
+  let down = null, last = { x: 0, y: 0 };   // the button that is held, and the shape it met
+  const wants = name => widgets.get(id).wants.has(name) && !widgets.get(id).props.disabled;
+  const send = (name, m, more) => {
+    const at = place(e, m);
+    if (wants(name)) tell(id, name, { ...at, dx: cents(at.x - last.x), dy: cents(at.y - last.y), ...held(m), button: down?.button ?? "", item: down ? down.item : under(e, m), ...more });
+  };
+  const note = m => { last = place(e, m); };
+  e.addEventListener("pointerdown", m => {
+    if (down) return;
+    down = { button: buttons[m.button] ?? "", item: under(e, m), pointer: m.pointerId };
+    e.setPointerCapture(m.pointerId);
+    e.focus({ preventScroll: true });
+    note(m); send("down", m);
+  });
+  e.addEventListener("pointermove", m => {
+    if (down && m.pointerId !== down.pointer) return;
+    const at = place(e, m);
+    if (at.x === last.x && at.y === last.y) return;
+    if (down) send("drag", m);
+    send("move", m);
+    note(m);
+  });
+  const up = m => {
+    if (!down || m.pointerId !== down.pointer) return;
+    send("up", m); down = null; note(m);
+  };
+  e.addEventListener("pointerup", up);
+  e.addEventListener("pointercancel", up);
+  e.addEventListener("dblclick", m => send("double", m, { button: "left", dx: 0, dy: 0 }));
+  // the middle button would start to scroll the window
+  e.addEventListener("mousedown", m => { if (m.button === 1 && (wants("down") || wants("drag") || wants("up"))) m.preventDefault(); });
+  e.addEventListener("contextmenu", m => { if (wants("down") || wants("up")) m.preventDefault(); });
+  e.addEventListener("dragstart", m => m.preventDefault());
+  // One notch of the wheel is 1, away from you is up and positive. `delta?`
+  // would depend on the zoom and on the user's settings, `wheelDelta?` is 120
+  // a notch. With Shift the browser makes it a way to the side.
+  e.addEventListener("wheel", m => {
+    if (!wants("wheel")) return;
+    m.preventDefault();
+    send("wheel", m, { delta: cents((m.wheelDeltaY || m.wheelDeltaX) / 120), dx: 0, dy: 0 });
+  }, { passive: false });
+  e.addEventListener("keydown", m => {
+    if (!wants("key") || m.key === "Tab" || ["Shift", "Control", "Alt", "AltGraph", "Meta", "Dead", "Process", "Unidentified"].includes(m.key)) return;
+    m.preventDefault();
+    tell(id, "key", { ...last, dx: 0, dy: 0, ...held(m), button: "", item: null, key: m.key });
+  });
+}
+
+function busy(id) { return sending?.target === id && sending.event === "change" || queue.some(q => q.target === id && q.event === "change"); }
+function show(id) {
+  const w = widgets.get(id);
+  if (!w) return;
+  if (w.shape) { w.show(w.props); return; }
+  w.el.hidden = w.props.visible === false;
+  if (w.el.tagName === "svg") w.el.style.display = w.props.visible === false ? "none" : "";
+  w.el.classList.toggle("off", !!w.props.disabled && !!w.box);
+  if (w.box) w.el.inert = !!w.props.disabled;
+  w.show(w.props);
+}
+
+// One message at a time; while a slider or the mouse moves, only its last
+// place counts, and the way to it adds up. A value typed after a click stays
+// behind the click: "Save" gets what was there when it was pressed.
+const moves = new Set(["move", "drag", "wheel"]);
+function tell(target, event, value) {
+  if (event === "change") {
+    let i = queue.length - 1;
+    while (i >= 0 && queue[i].event === "change" && queue[i].target !== target) i--;
+    if (queue[i]?.event === "change") queue[i].value = value; else queue.push({ target, event, value });
+  } else if (moves.has(event)) {
+    let i = queue.length - 1;
+    while (i >= 0 && moves.has(queue[i].event) && !(queue[i].target === target && queue[i].event === event)) i--;
+    const old = i >= 0 && moves.has(queue[i].event) ? queue[i].value : null;
+    if (old && old.item === value.item) queue[i].value = { ...value, dx: cents(old.dx + value.dx), dy: cents(old.dy + value.dy), delta: (old.delta ?? 0) + (value.delta ?? 0) };
+    else queue.push({ target, event, value });
+  } else queue.push({ target, event, value });
+  if (!sending) next();
+}
+async function next() {
+  while ((sending = queue.shift() ?? null)) {
+    const { target, event, value } = sending, w = widgets.get(target);
+    if (!w) continue;   // it was removed in the meantime
+    const before = w.props.value;
+    if (event === "change") w.props.value = value;
+    let problem = "", kept = true;
+    try {
+      const reply = await fetch("/_qu/form", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sending) });
+      const answer = await reply.json().catch(() => ({}));
+      if (!reply.ok) problem = answer.error || "status " + reply.status;
+      kept = answer.kept !== false;
+    } catch { problem = "The program does not answer."; }
+    if (event === "change" && !kept && w.props.value === value) w.props.value = before;
+    say(problem);
+    sending = null;
+    if (event === "change") show(target);
+  }
+}
+
+function say(problem) { said.textContent = problem; said.hidden = !problem; }
+
+function update(news) {
+  const gone = news.all ? [...widgets.keys()].filter(id => !news.nodes[id]) : news.gone;
+  for (const id of gone) { widgets.get(id)?.el.remove(); widgets.delete(id); }
+  let boxes = false;
+  for (const id of news.order) {
+    const n = news.nodes[id];
+    let w = widgets.get(id);
+    if (!w) {
+      w = kinds[n.kind](id);
+      widgets.set(id, w);
+      (n.parent === null ? document.getElementById("form") : widgets.get(n.parent).box).append(w.el);
+    }
+    w.props = n.props; w.wants = new Set(n.wants);
+    show(id);
+    boxes ||= !!w.box;
+  }
+  // the columns of a grid are at least as wide as a canvas in it
+  if (boxes) for (const e of document.querySelectorAll(".box")) {
+    const most = e.matches(".grid") ? Math.max(0, ...[...e.children].filter(c => c.matches(".canvas")).map(wide)) : 0;
+    e.style.gridTemplateColumns = most > 200 ? `repeat(auto-fit, minmax(min(100%, ${most}px), 1fr))` : "";
+  }
+  unsorted.forEach(sort); unsorted.clear();
+  if (!fitted) { fitted = true; if (news.fit) requestAnimationFrame(fit); }
+}
+// The width a canvas in this part of the form needs to be shown in its size.
+function wide(e) {
+  if (e.matches(".canvas")) return e.width.baseVal.value + 2;
+  if (!e.querySelector(".canvas")) return e.matches(".field") ? 180 : 0;
+  if (e.matches(".panel")) return wide(e.lastElementChild) + 30;
+  const all = [...e.children].map(wide).filter(n => n), most = Math.max(0, ...all);
+  if (e.matches(".row")) return all.reduce((sum, n) => sum + n + 14, -14);
+  return e.matches(".grid") && all.length > 1 ? 2 * most + 14 : most;
+}
+// Without width= and height= the window takes the size of the form.
+function fit() {
+  const plots = document.querySelector(".plot"), root = document.getElementById("form").firstElementChild;
+  if (!root) return;
+  // The window is measured without the zoom of the page, its inside with it.
+  // The browser does not tell the zoom; its frame is about 16 wide.
+  const about = (outerWidth - 16) / innerWidth, zoom = Math.abs(about - 1) < .05 ? 1 : about;
+  const width = Math.min(Math.max(plots ? 860 : document.querySelector(".canvas") ? 0 : 480, wide(root) + 36), (screen.availWidth - 40) / zoom);
+  // A scroll bar would make the form narrower than it will be.
+  document.documentElement.style.overflow = "hidden";
+  resizeTo((width - innerWidth) * zoom + outerWidth, outerHeight);
+  requestAnimationFrame(() => setTimeout(() => {
+    const height = Math.min(document.getElementById("form").offsetHeight + 2, (screen.availHeight - 60) / zoom);
+    resizeTo(outerWidth, (Math.max(height, 120) - innerHeight) * zoom + outerHeight);
+    setTimeout(() => { document.documentElement.style.overflow = ""; }, 120);
+  }, 120));
+}
+
+function end() {
+  over = true;
+  source.close();
+  window.close();
+  setTimeout(() => { document.body.textContent = "This program has ended. You can close this window."; }, 400);
+}
+let source;
+function connect() {
+  source = new EventSource("/_qu/events?frame=" + encodeURIComponent(frame));
+  source.addEventListener("_form", e => update(JSON.parse(e.data)));
+  source.addEventListener("_close", end);
+  source.onopen = () => { lostAt = 0; };
+  source.onerror = () => {
+    if (over) return;
+    lostAt = lostAt || Date.now();
+    if (Date.now() - lostAt > 3000) { end(); return; }
+    if (source.readyState === 2) { source.close(); setTimeout(connect, 500); }
+  };
+}
+connect();
+</script>
+</body>
+</html>

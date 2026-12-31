@@ -58,21 +58,21 @@ fn with_message(mut msg: String, user: Option<String>) -> String {
 // ---------------------------------------------------------------- assert_close
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Shape {
+pub(crate) enum Shape {
     Scalar,
     Vector(usize),
     Matrix(usize, usize),
 }
 
 impl Shape {
-    fn describe(self) -> String {
+    pub(crate) fn describe(self) -> String {
         match self {
             Shape::Scalar => "a single number".to_string(),
             Shape::Vector(n) => format!("a vector of {n}"),
             Shape::Matrix(r, c) => format!("a {r}x{c} matrix"),
         }
     }
-    fn label(self, k: usize) -> String {
+    pub(crate) fn label(self, k: usize) -> String {
         match self {
             Shape::Scalar => String::new(),
             Shape::Vector(_) => format!("[{k}]"),
@@ -81,14 +81,14 @@ impl Shape {
     }
 }
 
-struct Operand {
-    re: Vec<f64>,
-    im: Option<Vec<f64>>,
-    shape: Shape,
-    unit: Option<UnitTag>,
+pub(crate) struct Operand {
+    pub(crate) re: Vec<f64>,
+    pub(crate) im: Option<Vec<f64>>,
+    pub(crate) shape: Shape,
+    pub(crate) unit: Option<UnitTag>,
 }
 
-fn operand(who: &str, side: &str, v: &Value, unit: Option<UnitTag>) -> R<Operand> {
+pub(crate) fn operand(who: &str, side: &str, v: &Value, unit: Option<UnitTag>) -> R<Operand> {
     let real = |re: Vec<f64>, shape| Operand { re, im: None, shape, unit };
     let cplx = |z: &[Complex64], shape| Operand {
         re: z.iter().map(|c| c.re).collect(),
@@ -158,19 +158,19 @@ fn sci(x: f64) -> String {
     }
 }
 
-fn dist(x: Complex64, y: Complex64) -> f64 {
+pub(crate) fn dist(x: Complex64, y: Complex64) -> f64 {
     (x.re - y.re).hypot(x.im - y.im)
 }
 
-fn modulus(x: Complex64) -> f64 {
+pub(crate) fn modulus(x: Complex64) -> f64 {
     x.re.hypot(x.im)
 }
 
-fn elem(o: &Operand, k: usize) -> Complex64 {
+pub(crate) fn elem(o: &Operand, k: usize) -> Complex64 {
     Complex64::new(o.re[k], o.im.as_ref().map(|v| v[k]).unwrap_or(0.0))
 }
 
-fn show(c: Complex64, complex: bool) -> String {
+pub(crate) fn show(c: Complex64, complex: bool) -> String {
     if complex {
         let sign = if c.im < 0.0 || (c.im == 0.0 && c.im.is_sign_negative()) { '-' } else { '+' };
         format!("{} {sign} {}i", fmt_num(c.re), fmt_num(c.im.abs()))

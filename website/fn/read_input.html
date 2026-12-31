@@ -81,9 +81,6 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">No documentation example calls this form yet. The <a href="../docs/file-io.html">File I/O</a> chapter is where one belongs.</p>
-<h2>How it works</h2>
-<p><code>read_input([prompt])</code> — reads one line of interactive input. Neither <code>input</code> (already the ML pipeline's input-layer builtin, <code>input(dim)</code>, see its own arm above) nor <code>read_line</code> (already "read one line from an open file/URL-stream/serial handle", dispatched on <code>arg0</code>'s type a few hundred lines below) were available — both are real collisions with an unrelated existing meaning, not just similar names, so this needed a name of its own rather than shadowing either. <code>on_input</code> is a host hook (mirrors <code>on_print</code>): a Jupyter kernel round-trips the prompt through its own stdin channel; with no host wired up (a plain <code>qu run</code>/<code>qu repl</code> in a real terminal), the default below reads real stdin directly, so this works out of the box with zero wiring for the common case.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -95,7 +92,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.51 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>
