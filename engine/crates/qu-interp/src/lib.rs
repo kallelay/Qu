@@ -38778,7 +38778,7 @@ self.eval_grad(loss, wrt)
                 let filtered;
                 let src: &[f64] = if new_fs < fs {
                     let ratio = fs / new_fs;
-                    let h = multirate_taps(ratio, &filt);
+                    let h = multirate_taps(&f, ratio, &filt)?;
                     filtered = polyphase_resample(xs.as_slice(), 1, 1, &h);
                     &filtered
                 } else {
@@ -38840,7 +38840,8 @@ self.eval_grad(loss, wrt)
                 if x.is_empty() || l == 1 {
                     return Ok(signal_or_vec(x, x_arg, fs_new));
                 }
-                let h: Vec<f64> = multirate_taps(l as f64, &filt).iter().map(|t| t * l as f64).collect();
+                room_for("upsample", x.len(), l)?;
+                let h: Vec<f64> = multirate_taps("upsample", l as f64, &filt)?.iter().map(|t| t * l as f64).collect();
                 Ok(signal_or_vec(polyphase_resample(&x, l, 1, &h), x_arg, fs_new))
             }
 
@@ -38868,7 +38869,7 @@ self.eval_grad(loss, wrt)
                 if x.is_empty() || m == 1 {
                     return Ok(signal_or_vec(x, x_arg, fs_new));
                 }
-                let h = multirate_taps(m as f64, &filt);
+                let h = multirate_taps("downsample", m as f64, &filt)?;
                 Ok(signal_or_vec(polyphase_resample(&x, 1, m, &h), x_arg, fs_new))
             }
 
@@ -38906,8 +38907,9 @@ self.eval_grad(loss, wrt)
                 if x.is_empty() || (up == 1 && down == 1) {
                     return Ok(signal_or_vec(x, x_arg, fs_new));
                 }
+                room_for(&f, x.len(), up.div_ceil(down))?;
                 let h: Vec<f64> =
-                    multirate_taps(up.max(down) as f64, &filt).iter().map(|t| t * up as f64).collect();
+                    multirate_taps(&f, up.max(down) as f64, &filt)?.iter().map(|t| t * up as f64).collect();
                 Ok(signal_or_vec(polyphase_resample(&x, up, down, &h), x_arg, fs_new))
             }
 
@@ -39566,6 +39568,7 @@ self.eval_grad(loss, wrt)
                 let bins = count_at(&args, 1)
                     .or_else(|| style_count(&style, "bins"))
                     .unwrap_or_else(|| ((samples.len() as f64).sqrt().ceil() as usize).max(1));
+                room_for(&f, bins, 1)?;
                 let (centers, counts) = histogram_bins(&samples, bins);
                 let npts = samples.len();
                 let color = style_str(&style, "color");
@@ -51635,7 +51638,11 @@ const TABLE_AS_MATRIX: &[&str] = &["diag", "expm", "fit_scaler", "inverse_transf
 /// program ends in the allocator, with everything in it.
 pub(crate) fn room_for(f: &str, rows: usize, cols: usize) -> R<()> {
     let n = rows.checked_mul(cols).unwrap_or(usize::MAX);
-    if Vec::<f64>::new().try_reserve_exact(n).is_err() {
+    let mut asked = Vec::<f64>::new();
+    let got = asked.try_reserve_exact(n);
+    // Without this an optimised program does not ask, and the answer is yes.
+    std::hint::black_box(&mut asked);
+    if got.is_err() {
         return e(if cols == 1 {
             format!("{f}: not enough memory for {rows} numbers")
         } else {
@@ -57546,15 +57553,16 @@ fn multirate_filter_args(style: &[(String, Value)], f: &str) -> R<MultirateFilte
 /// `resample_to`): windowed sinc, cutoff at `1/ratio` of the (upsampled)
 /// Nyquist, `2*half + 1` taps, normalised to EXACTLY unity gain at DC.
 /// `half` defaults to `10 * ceil(ratio)`.
-fn multirate_taps(ratio: f64, filt: &MultirateFilter) -> Vec<f64> {
+fn multirate_taps(who: &str, ratio: f64, filt: &MultirateFilter) -> R<Vec<f64>> {
     if let Some(h) = &filt.fir {
-        return h.clone();
+        return Ok(h.clone());
     }
     let half = match filt.order {
         Some(o) => o / 2,
-        None => MULTIRATE_HALF_LEN_PER_RATIO * ratio.ceil().max(1.0) as usize,
+        None => MULTIRATE_HALF_LEN_PER_RATIO.saturating_mul(ratio.ceil().max(1.0) as usize),
     };
-    let len = 2 * half + 1;
+    let len = half.saturating_mul(2).saturating_add(1);
+    room_for(who, len, 1)?;
     let w = match filt.window.as_str() {
         "hamming" => raised_cosine_window(len, 0.54, 0.46, 0.0),
         "hann" => raised_cosine_window(len, 0.5, 0.5, 0.0),
@@ -57575,7 +57583,7 @@ fn multirate_taps(ratio: f64, filt: &MultirateFilter) -> Vec<f64> {
             *v /= sum;
         }
     }
-    h
+    Ok(h)
 }
 
 /// Rational resampling by `up/down` WITHOUT building the upsampled signal.

@@ -216,6 +216,8 @@ fn repmat(args: &[Value]) -> R<Value> {
         } else {
             m
         };
+        // as many numbers as the text has letters: asks for more than it needs
+        super::room_for("repmat", s.len(), times)?;
         return Ok(Value::Str(s.repeat(times).into()));
     }
     if is_complex(src) {
@@ -237,7 +239,8 @@ fn repmat(args: &[Value]) -> R<Value> {
     if rows == 0 || cols == 0 {
         return e("repmat: cannot tile an empty array");
     }
-    let (orows, ocols) = (rows * m, cols * n);
+    let (orows, ocols) = (rows.saturating_mul(m), cols.saturating_mul(n));
+    super::room_for("repmat", orows, ocols)?;
     let mut out = Vec::with_capacity(orows * ocols);
     for jc in 0..ocols {
         let sc = jc % cols;

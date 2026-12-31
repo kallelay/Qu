@@ -229,6 +229,7 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
                 Some(v) => Some(real_vec(f, "r", v)?),
                 None => None,
             };
+            super::room_for(f, c.len(), r.as_ref().map_or(c.len(), Vec::len))?;
             let m = if f == "toeplitz" {
                 matrix_builders::toeplitz(&c, r.as_deref())
             } else {
@@ -242,6 +243,7 @@ pub(crate) fn call(f: &str, args: &[Value]) -> R<Value> {
                 Some(x) => Some(x.as_index().map_err(|m| EvalError { msg: format!("vander: n: {m}") })?),
                 None => None,
             };
+            super::room_for(f, v.len(), n.unwrap_or(v.len()))?;
             Ok(mat_value(msg(f, matrix_builders::vander(&v, n))?))
         }
         "null" | "orth" => {

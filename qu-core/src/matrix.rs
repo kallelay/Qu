@@ -52,8 +52,15 @@ pub enum ShapeError {
 pub(crate) fn room_for<T>(rows: usize, cols: usize) -> Result<(), ShapeError> {
     let n = rows.checked_mul(cols).unwrap_or(usize::MAX);
     // Small results are not asked about.
-    if n > 1 << 24 && Vec::<T>::new().try_reserve_exact(n).is_err() {
-        return Err(ShapeError::Memory { rows, cols });
+    if n > 1 << 24 {
+        let mut asked = Vec::<T>::new();
+        let got = asked.try_reserve_exact(n);
+        // Memory that nobody uses is not asked for at all in an optimised
+        // program, and the answer is then always yes (seen on Linux).
+        std::hint::black_box(&mut asked);
+        if got.is_err() {
+            return Err(ShapeError::Memory { rows, cols });
+        }
     }
     Ok(())
 }

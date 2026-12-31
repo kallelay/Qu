@@ -81,6 +81,7 @@ fn a_size_beyond_the_memory_can_be_caught() {
     for call in [
         "linspace(0, 1, 1e13)", "logspace(0, 1, 1e13)", "hann(1e13)", "eye(1e7)", "reshape([1], 1e13, 1)", "fft([1, 2], 1e13)",
         "zeros(1e7, 1) - zeros(1, 1e7)", "zeros(1e7, 1) * zeros(1, 1e7)", "outer(zeros(1e7), zeros(1e7))", "meshgrid(zeros(1e7), zeros(1e7))",
+        "repmat([1, 2], 1e7, 1e7)", "vander(zeros(1e7))", "toeplitz(zeros(1e7))", "hankel(zeros(1e7))", "upsample([1, 2], 1e13)", "resample_int([1, 2], 1e13, 1)", "histogram([1, 2], 1e13)",
     ] {
         let got = say(call);
         assert!(got.contains("not enough memory"), "{call}: {got}");
