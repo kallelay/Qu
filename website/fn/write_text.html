@@ -96,6 +96,10 @@ bytes = <span class="f">write_text</span>(out_path, <span class="s">"hello from 
 <span class="f">print</span>(<span class="f">read_all_text</span>(path))   <span class="c"># "first line\nsecond line\n"</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
+<div class="example norun"><pre class="hl"><code>table = <span class="f">read_csv</span>(<span class="f">program_file</span>(<span class="s">"data/table.csv"</span>))
+<span class="f">write_text</span>(<span class="f">path_join</span>(<span class="f">user_folder</span>(<span class="s">"settings"</span>), <span class="s">"last.txt"</span>), <span class="s">"table.csv"</span>)
+</code></pre>
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/windows-forms.html">windows-forms</a></p>
 <div class="example norun"><pre class="hl"><code><span class="f">file_versioning</span>(<span class="k">true</span>)
 <span class="f">write_text</span>(<span class="s">"notes.txt"</span>, <span class="s">"first draft"</span>)
 <span class="f">write_text</span>(<span class="s">"notes.txt"</span>, <span class="s">"second draft"</span>)    <span class="c"># "first draft" is kept</span>
@@ -104,26 +108,6 @@ bytes = <span class="f">write_text</span>(out_path, <span class="s">"hello from 
 <span class="f">restore_version</span>(<span class="s">"notes.txt"</span>, <span class="n">1</span>)            <span class="c"># back to the first draft</span>
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
-<div class="example hasout"><pre class="hl"><code><span class="f">mkdir</span>(<span class="s">"list_demo"</span>)
-<span class="f">write_text</span>(<span class="s">"list_demo/report.qu"</span>, <span class="s">"print(1)"</span>)
-<span class="f">write_text</span>(<span class="s">"list_demo/plot.qu"</span>, <span class="s">"print(2)"</span>)
-<span class="f">write_text</span>(<span class="s">"list_demo/notes.txt"</span>, <span class="s">"the needle is here"</span>)
-<span class="f">make_file</span>(<span class="s">"list_demo/empty.log"</span>)
-
-qu_files = <span class="f">list_files</span>(<span class="s">"list_demo"</span>, <span class="s">"*.qu"</span>)
-<span class="f">print</span>(<span class="s">"{length(qu_files)} Qu files"</span>)
-
-carrying = <span class="f">list_files</span>(<span class="s">"list_demo/*"</span>, <span class="a">contains</span> = <span class="s">"needle"</span>)
-<span class="k">for</span> f <span class="k">in</span> carrying
-    <span class="f">print</span>(<span class="s">"carries the needle: {f}"</span>)
-<span class="k">end</span> <span class="k">for</span>
-
-blank = <span class="f">list_files</span>(<span class="s">"list_demo/*"</span>, <span class="a">size</span> = <span class="s">"0"</span>)
-<span class="f">print</span>(<span class="s">"{length(blank)} empty file"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>2 Qu files
-carries the needle: list_demo\notes.txt
-1 empty file</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <h2>How it works</h2>
 <p><code>write_text(path, s)</code> / <code>append_text(path, s)</code> — the writing counterparts of <code>read_all_text</code>, which existed alone. Saving a string should not need three calls and a handle. <code>append_all(path, s)</code> is <code>append_text</code> under the name that pairs with <code>read_all_text</code>: whole file in, whole string out, no handle. Two spellings rather than a rename, since <code>append_text</code> is already in scripts.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -138,7 +122,7 @@ carries the needle: list_demo\notes.txt
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

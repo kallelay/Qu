@@ -470,7 +470,9 @@ function render(text, page)
                 is_qu = info == "qu" or starts_with(info, "qu,") or starts_with(info, "qu ")
                 if is_qu
                     nblk = nblk + 1
-                    runnable = not (contains(info, "ignore") or contains(info, "no_run"))
+                    # "no-run" and "no_run"; it was only the second, and the windows
+                    # of a whole chapter opened during every build
+                    runnable = not (contains(info, "ignore") or contains(info, "no_run") or contains(info, "no-run"))
                     # Each block is written out alone. The runner does the
                     # stitching, because only it knows which earlier blocks
                     # actually ran -- a fragment that names a file the

@@ -100,11 +100,21 @@ impl Display for ShapeError {
 impl std::error::Error for ShapeError {}
 
 /// A dense real matrix stored column-major.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Matrix {
     rows: usize,
     cols: usize,
     data: Vec<f64>,
+    /// The 0 and 1 are the answers of a condition such as `M > 2`, so a row
+    /// of it chooses, where a row of plain numbers holds positions.
+    logical: bool,
+}
+
+/// The numbers count, not where they come from.
+impl PartialEq for Matrix {
+    fn eq(&self, other: &Self) -> bool {
+        (self.rows, self.cols) == (other.rows, other.cols) && self.data == other.data
+    }
 }
 
 impl Matrix {
@@ -112,7 +122,7 @@ impl Matrix {
     /// this is an internal invariant, not a user-facing error.
     pub fn from_col_major(rows: usize, cols: usize, data: Vec<f64>) -> Self {
         assert_eq!(rows * cols, data.len(), "column-major length mismatch");
-        Matrix { rows, cols, data }
+        Matrix { rows, cols, data, logical: false }
     }
 
     /// Build from column-major storage, returning an error (rather than
@@ -128,7 +138,7 @@ impl Matrix {
                 to: (rows, cols),
             });
         }
-        Ok(Matrix { rows, cols, data })
+        Ok(Matrix { rows, cols, data, logical: false })
     }
 
     /// A `rows x cols` matrix filled with a constant.
@@ -137,6 +147,7 @@ impl Matrix {
             rows,
             cols,
             data: vec![value; rows * cols],
+            logical: false,
         }
     }
 
@@ -179,7 +190,7 @@ impl Matrix {
                 data[r + c * nrows] = v;
             }
         }
-        Ok(Matrix { rows: nrows, cols: ncols, data })
+        Ok(Matrix { rows: nrows, cols: ncols, data, logical: false })
     }
 
     /// Interpret a flat vector as a column matrix `(k, 1)`.
@@ -188,6 +199,7 @@ impl Matrix {
             rows: values.len(),
             cols: 1,
             data: values.to_vec(),
+            logical: false,
         }
     }
 
@@ -197,6 +209,7 @@ impl Matrix {
             rows: 1,
             cols: values.len(),
             data: values.to_vec(),
+            logical: false,
         }
     }
 
@@ -252,7 +265,20 @@ impl Matrix {
             });
         }
         self.data[row + col * self.rows] = value;
+        self.logical = false;
         Ok(())
+    }
+
+    /// Is it the answer of a condition, such as `M > 2`?
+    pub fn is_logical(&self) -> bool {
+        self.logical
+    }
+
+    /// The same numbers, 0 and 1, as the answer of a condition. Kept by
+    /// `transpose` and `reshape`; whatever computes with it drops it.
+    pub fn into_logical(mut self) -> Self {
+        self.logical = true;
+        self
     }
 
     /// Extract row `r` as a flat vector of length `cols`.
@@ -289,6 +315,7 @@ impl Matrix {
                 out.data[c + r * self.cols] = self.data[r + c * self.rows];
             }
         }
+        out.logical = self.logical;
         out
     }
 
@@ -334,6 +361,7 @@ impl Matrix {
                     rows: self.rows,
                     cols: self.cols,
                     data: self.data.par_iter().copied().map(f).collect(),
+                    logical: false,
                 };
             }
         }
@@ -341,6 +369,7 @@ impl Matrix {
             rows: self.rows,
             cols: self.cols,
             data: self.data.iter().copied().map(f).collect(),
+            logical: false,
         }
     }
 
@@ -356,6 +385,7 @@ impl Matrix {
             rows,
             cols,
             data: self.data.clone(),
+            logical: self.logical,
         })
     }
 
@@ -406,7 +436,7 @@ impl Matrix {
                         .zip(other.data.par_iter())
                         .map(|(&a, &b)| f(a, b))
                         .collect();
-                    return Ok(Matrix { rows: self.rows, cols: self.cols, data });
+                    return Ok(Matrix { rows: self.rows, cols: self.cols, data, logical: false });
                 }
             }
             let data: Vec<f64> = self
@@ -415,7 +445,7 @@ impl Matrix {
                 .zip(other.data.iter())
                 .map(|(&a, &b)| f(a, b))
                 .collect();
-            return Ok(Matrix { rows: self.rows, cols: self.cols, data });
+            return Ok(Matrix { rows: self.rows, cols: self.cols, data, logical: false });
         }
         let rows = broadcast_dim(self.rows, other.rows).ok_or(ShapeError::Broadcast {
             left: self.shape(),
@@ -443,13 +473,13 @@ impl Matrix {
             if rows.saturating_mul(cols) >= Self::PARALLEL_ELEMENTWISE_THRESHOLD {
                 use rayon::prelude::*;
                 data.par_chunks_mut(rows.max(1)).enumerate().for_each(|(c, col)| compute_column(c, col));
-                return Ok(Matrix { rows, cols, data });
+                return Ok(Matrix { rows, cols, data, logical: false });
             }
         }
         for (c, col) in data.chunks_mut(rows.max(1)).enumerate() {
             compute_column(c, col);
         }
-        Ok(Matrix { rows, cols, data })
+        Ok(Matrix { rows, cols, data, logical: false })
     }
 
     /// Below this many total output-times-contraction elements (`m*n*k`),

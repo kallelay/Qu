@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>sort_by — Qu function reference</title>
-<meta name="description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; the optional direction is as for sort.">
+<meta name="description" content="sort_by(df, columns, [descending=false]) in the Qu programming language. The rows of the table df in the order of a column, or of several: sort_by(t, [&quot;g&quot;…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/sort_by.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="sort_by — Qu function reference">
-<meta property="og:description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; the optional direction is as for sort.">
+<meta property="og:description" content="sort_by(df, columns, [descending=false]) in the Qu programming language. The rows of the table df in the order of a column, or of several: sort_by(t, [&quot;g&quot;…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/sort_by.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="sort_by — Qu function reference">
-<meta name="twitter:description" content="sort_by(df, &quot;col&quot;, [descending]) in the Qu programming language. df is a Table; &quot;col&quot; is a Str column name; the optional direction is as for sort.">
+<meta name="twitter:description" content="sort_by(df, columns, [descending=false]) in the Qu programming language. The rows of the table df in the order of a column, or of several: sort_by(t, [&quot;g&quot;…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"sort_by","item":"https://qu.kallelay.com/fn/sort_by.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sort_by","description":"sort_by(df, \"col\", [descending]) in the Qu programming language. df is a Table; \"col\" is a Str column name; the optional direction is as for sort.","url":"https://qu.kallelay.com/fn/sort_by.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"sort_by","description":"sort_by(df, columns, [descending=false]) in the Qu programming language. The rows of the table df in the order of a column, or of several: sort_by(t, [\"g\"…","url":"https://qu.kallelay.com/fn/sort_by.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,41 +68,58 @@
 <h1>sort_by</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/collections-strings.html">Collections & strings</a></p>
-<pre class="fnsig">result = <code>sort_by(df, "col", [descending])</code></pre>
-<p class="fnnote">Input: df, "col", descending &middot; Output: result</p>
+<pre class="fnsig"><code>sort_by(df, columns, [descending=false])</code></pre>
+<p class="fnnote">Input: df, columns, descending &middot; Output: no output</p>
 <h2>What it is</h2>
-<p><code>df</code> is a <code>Table</code>; <code>"col"</code> is a <code>Str</code> column name; the optional direction is as for <code>sort</code>.</p>
+<p>The rows of the table <code>df</code> in the order of a column, or of several: <code>sort_by(t, ["g", "v"])</code> sorts by <code>v</code> where <code>g</code> is equal. <code>descending=true</code> is for all of them, <code>descending=[true, false]</code> has one for each. Equal rows keep their order, and missing cells come last whichever way.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = sort_by(df, "col", [descending])</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table</span><span class="iodesc"><code>df</code> is a <code>Table</code>.</span></div>
-<div class="ioitem"><code>"col"</code> <span class="iotype">Str</span><span class="iodesc"><code>"col"</code> is a <code>Str</code> column name.</span></div>
-<div class="ioitem"><code>descending</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
-</td><td>Returns a <code>Table</code> sorted by that one column.</td></tr>
+<tr><td class="iocode"><code>sort_by(df, columns, [descending=false])</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">&mdash;</span><span class="iodesc">The rows of the table <code>df</code> in the order of a column, or of several: <code>sort_by(t, ["g", "v"])</code> sorts by <code>v</code> where <code>g</code> is equal.</span></div>
+<div class="ioitem"><code>columns</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>descending</code> <span class="iotype">optional (default <code>false</code>)</span><span class="iodesc"><code>descending=true</code> is for all of them, <code>descending=[true, false]</code> has one for each.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>Equal rows keep their order, and missing cells come last whichever way.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">load_and_process</span>(path)
-    <span class="f">profiling_mode</span>(<span class="k">true</span>)
-    data = <span class="f">read_csv</span>(path, <span class="a">headers</span>=<span class="k">true</span>)
-    result = data.<span class="f">sort_by</span>(<span class="s">"value"</span>)
-    <span class="f">profiling_mode</span>(<span class="k">false</span>)
-    <span class="f">print</span>(<span class="f">profile_stats</span>())     <span class="c"># a real Table: function / calls / seconds</span>
-
-    <span class="f">sandbox_mode</span>(<span class="k">true</span>)
-    <span class="k">try</span>
-        <span class="f">touch</span>(<span class="s">"audit.log"</span>)     <span class="c"># denied -- sandboxed for this section only</span>
-    <span class="k">catch</span> err
-        <span class="f">print</span>(<span class="s">"blocked: {err.message}"</span>)
-    <span class="k">end</span>
-    <span class="f">sandbox_mode</span>(<span class="k">false</span>)
-
-    <span class="k">return</span> result
-<span class="k">end</span> <span class="k">function</span>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(runs[runs.reduction &gt; <span class="n">0.41</span>])
+<span class="f">print</span>(<span class="f">sort_by</span>(runs, <span class="s">"treated"</span>))
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
+<div class="out"><span class="lbl">output</span><pre>channel  baseline  treated  reduction
+-------  --------  -------  ---------
+      1     0.412     0.24   0.417476
+      3     0.377    0.219   0.419098
+channel  baseline  treated  reduction
+-------  --------  -------  ---------
+      3     0.377    0.219   0.419098
+      1     0.412     0.24   0.417476
+      2     0.508    0.301    0.40748</pre></div></div><p class="fnfrom">from <a href="../docs/from-zero.html">from-zero</a></p>
+<div class="example hasout"><pre class="hl"><code>log = <span class="f">table</span>(<span class="a">day</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">2</span>], <span class="a">sensor</span>=[<span class="s">"in"</span>, <span class="s">"out"</span>, <span class="s">"in"</span>, <span class="s">"out"</span>, <span class="s">"out"</span>], <span class="a">temp</span>=[<span class="n">20</span>, <span class="n">11</span>, <span class="n">21</span>, <span class="n">12</span>, <span class="n">14</span>])
+
+<span class="f">print</span>(<span class="f">group_by_agg</span>(log, <span class="s">"sensor"</span>, <span class="s">"temp"</span>))                        <span class="c"># the mean of each sensor</span>
+<span class="f">print</span>(<span class="f">group_by_agg</span>(log, <span class="s">"sensor"</span>, {<span class="a">low</span> = (<span class="s">"temp"</span>, <span class="s">"min"</span>), <span class="a">high</span> = (<span class="s">"temp"</span>, <span class="s">"max"</span>)}))
+
+wide = <span class="f">pivot</span>(log, <span class="s">"day"</span>, <span class="s">"sensor"</span>, <span class="s">"temp"</span>, <span class="s">"mean"</span>)               <span class="c"># a row for each day, a column for each sensor</span>
+<span class="f">print</span>(wide)
+<span class="f">print</span>(<span class="f">melt</span>(wide, <span class="s">"day"</span>, <span class="a">name</span>=<span class="s">"sensor"</span>, <span class="a">value</span>=<span class="s">"temp"</span>))             <span class="c"># and back</span>
+<span class="f">print</span>(<span class="f">sort_by</span>(log, [<span class="s">"sensor"</span>, <span class="s">"temp"</span>], <span class="a">descending</span>=[<span class="k">false</span>, <span class="k">true</span>]))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>sensor  mean_temp
+------  ---------
+in           20.5
+out     12.333333
+sensor  low  high
+------  ---  ----
+in       20    21
+out      11    14
+day  in  out
+---  --  ---
+  1  20   11
+  2  21   13
+day  sensor  temp
+---  ------  ----
+    ... 11 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -114,7 +131,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

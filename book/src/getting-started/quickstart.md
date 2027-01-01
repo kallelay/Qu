@@ -923,7 +923,9 @@ processes or network calls; use `--sandbox` for those.
 
 ## Lists
 
-`xs[i] = value` replaces one element of a list. `append(list, other)` adds
+`xs[i] = value` replaces one element of a list, `xs[i] += 1` changes it, and
+`xs[i].name = value` writes a field of a record in it (*since v0.4.53*).
+`append(list, other)` adds
 `other` as ONE element (nesting); `extend(list, other)` adds its elements
 (concatenation). `for row in table` walks a table's rows as records.
 

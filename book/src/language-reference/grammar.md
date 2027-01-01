@@ -135,6 +135,7 @@ DeferredAssignment ::= Name ':=' Expression          (* deferred value *)
                  | Ident '(' [ParameterList] ')' ':=' Expression  (* expr fn *)
 AssignRhs      ::= CommaRange | RangeExpression | Expression
 LValue         ::= Name { '[' IndexList ']' | '.' Ident }
+                   (* any depth since 0.4.53: r.x[1], dots[2].x, t.v[0] *)
 
 (* `1, 2, ..., 50` — ellipsis required to make it a range (§12) *)
 CommaRange     ::= Expression ',' Expression ',' '...' ',' Expression

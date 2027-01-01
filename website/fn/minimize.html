@@ -94,7 +94,7 @@
 m = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>])
 <span class="f">print</span>(<span class="s">"minimum at {m.params}, value {m.value}"</span>)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>minimum at [3, -2], value 2.029121e-19</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
+<div class="out"><span class="lbl">output</span><pre>minimum at [3, -2], value 1.378598e-18</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
 <div class="example"><pre class="hl"><code><span class="f">bowl_grad</span>(p) := [<span class="n">2</span>*(p[<span class="n">0</span>]-<span class="n">3</span>), <span class="n">2</span>*(p[<span class="n">1</span>]+<span class="n">2</span>)]
 m2 = <span class="f">minimize</span>(<span class="s">"bowl"</span>, [<span class="n">0</span>, <span class="n">0</span>], <span class="a">grad</span>=<span class="s">"bowl_grad"</span>)   <span class="c"># same minimum, fewer</span>
                                                     <span class="c"># evaluations per step</span>
@@ -122,7 +122,7 @@ found = <span class="f">basin_hopping</span>(<span class="s">"wavy"</span>, [-<s
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

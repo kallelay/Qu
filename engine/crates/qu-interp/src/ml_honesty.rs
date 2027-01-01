@@ -380,6 +380,13 @@ fn brier(args: &[Value]) -> R<Value> {
     let y = vec_arg(args, 0, "brier", "the true labels")?;
     let p = vec_arg(args, 1, "brier", "the predicted probabilities")?;
     same_len(&y, &p, "brier", "the true labels", "the probabilities")?;
+    for (i, v) in y.iter().enumerate() {
+        if !(0.0..=1.0).contains(v) {
+            return e(format!(
+                "brier: label {i} is `{v}` -- labels must be 0 or 1, as the probability is that of the label 1"
+            ));
+        }
+    }
     for (i, v) in p.iter().enumerate() {
         if !(0.0..=1.0).contains(v) {
             return e(format!(

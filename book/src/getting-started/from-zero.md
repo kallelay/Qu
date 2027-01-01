@@ -198,8 +198,18 @@ runs = insert_column(runs, "reduction", 1 - runs.treated / runs.baseline)
 print(runs)
 ```
 
-A column is read with `runs.crest_opt` and added with `insert_column`,
-which returns a new table rather than modifying the one you had.
+A column is read with `runs.treated` and added with `runs.day = 2`, or with
+`insert_column`, which returns a new table and leaves the one you had alone.
+One cell is `runs.treated[0] = 0.25`. Rows are picked by a condition:
+
+```qu
+print(runs[runs.reduction > 0.41])
+print(sort_by(runs, "treated"))
+```
+
+Two tables with a column in common go together with `join(a, b, "channel")`,
+and `group_by_agg(runs, "day", "treated")` gives a mean for each day.
+More: [Data frames and tables](../stdlib/collections-strings.md#data-frames--tables).
 
 `write_csv(runs, "runs.csv")` writes it out; `read_csv("runs.csv")` reads
 one back, including the `#` provenance headers instruments like to emit

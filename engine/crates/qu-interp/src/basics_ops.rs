@@ -132,8 +132,17 @@ fn pred(
         Value::Bool(b) => Ok(Value::Bool(p(if *b { 1.0 } else { 0.0 }))),
         Value::Complex(c) => Ok(Value::Bool(pc(*c))),
         Value::CVec(xs) => Ok(Value::Mask(xs.iter().map(|c| pc(*c)).collect())),
-        Value::CMat(m) => Ok(Value::Mask(m.as_slice().iter().map(|c| pc(*c)).collect())),
-        Value::Vec(_) | Value::Mat(_) | Value::Mask(_) | Value::Signal(..) => {
+        // A matrix of 0 and 1, as `M > 2` gives it. Until v0.4.53 the shape was
+        // lost, and `isnan(M) & (M > 2)` did not fit together.
+        Value::CMat(m) => {
+            let flags = m.as_slice().iter().map(|c| pc(*c) as u8 as f64).collect();
+            Ok(Value::Mat(Arc::new(Matrix::from_col_major(m.rows(), m.cols(), flags).into_logical())))
+        }
+        Value::Mat(m) => {
+            let flags = m.as_slice().iter().map(|x| p(*x) as u8 as f64).collect();
+            Ok(Value::Mat(Arc::new(Matrix::from_col_major(m.rows(), m.cols(), flags).into_logical())))
+        }
+        Value::Vec(_) | Value::Mask(_) | Value::Signal(..) => {
             let xs = to_cow(v)?;
             Ok(Value::Mask(xs.iter().map(|x| p(*x)).collect()))
         }

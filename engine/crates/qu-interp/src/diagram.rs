@@ -24,7 +24,7 @@
 
 use std::fmt::Write as _;
 
-use qu_syntax::{Arg, Expr, FnBody, Param, Stmt};
+use qu_syntax::{Arg, Expr, FnBody, Param, PathStep, Stmt};
 
 use crate::plotting::{measure_text, write_svg_op, Anchor, DrawOp};
 use crate::{e, EvalError, R};
@@ -294,6 +294,13 @@ fn stmt_label(s: &Stmt) -> Option<String> {
         Stmt::Assign { name, op, rhs, .. } => format!("{name} {op}= {}", expr_label(rhs)),
         Stmt::FieldAssign { name, field, op, rhs } => format!("{name}.{field} {op}= {}", expr_label(rhs)),
         Stmt::IndexAssign { name, op, rhs, .. } => format!("{name}[…] {op}= {}", expr_label(rhs)),
+        Stmt::PathAssign { name, path, op, rhs } => {
+            let steps: String = path.iter().map(|s| match s {
+                PathStep::Field(f) => format!(".{f}"),
+                PathStep::Index(_) => "[…]".to_string(),
+            }).collect();
+            format!("{name}{steps} {op}= {}", expr_label(rhs))
+        }
         Stmt::Deferred { name, rhs } => format!("{name} := {}", expr_label(rhs)),
         Stmt::LazyAssign { name, rhs } => format!("lazy {name} = {}", expr_label(rhs)),
         Stmt::RefAssign { name, rhs } => format!("ref {name} = {}", expr_label(rhs)),

@@ -409,6 +409,7 @@ fn describe(a: &Value, b: &Value, path: &str) -> String {
                     if p.1 != q.1 {
                         let show = |c: &crate::table::Cell| match c {
                             crate::table::Cell::Num(n) => fmt_num(*n),
+                            crate::table::Cell::Bool(b) => b.to_string(),
                             crate::table::Cell::Str(s) => format!("\"{s}\""),
                         };
                         return format!("{}first difference in column `{}`, row {r}: {} vs {}", at(path), p.0, show(&p.1), show(&q.1));

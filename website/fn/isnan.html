@@ -71,16 +71,69 @@
 <pre class="fnsig"><code>isnan(x)</code></pre>
 <p class="fnnote">Input: x &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>A scalar gives a <code>bool</code>; a <code>Vec</code>/<code>Signal</code> gives a <code>mask</code>, so <code>x[isfinite(x)]</code> drops the bad samples and <code>sum(isnan(x))</code> counts them; a <code>Mat</code> gives a flat column-major <code>mask</code> (use <code>any</code>/<code>sum</code>). <code>isinf</code> is true for <code>±inf</code>, <code>isfinite</code> is false for <code>NaN</code> and <code>±inf</code>. A complex element counts if either part qualifies. A string is an <strong>error</strong>.</p>
+<p>A scalar gives a <code>bool</code>; a <code>Vec</code>/<code>Signal</code> gives a <code>mask</code>, so <code>x[isfinite(x)]</code> drops the bad samples and <code>sum(isnan(x))</code> counts them; a <code>Mat</code> gives a matrix of 0 and 1 (<em>Changed in v0.4.53</em>; before, a flat mask), so <code>T[isnan(T)] = 0</code> fills the gaps. <code>isinf</code> is true for <code>±inf</code>, <code>isfinite</code> is false for <code>NaN</code> and <code>±inf</code>. A complex element counts if either part qualifies. A string is an <strong>error</strong>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>isnan(x)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">scalar, bool, Vec, Signal, Mat, or string</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>isnan(x)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">scalar, bool, Vec, Signal, Mat, matrix, or string</span><span class="iogap">not documented yet</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td><code>isinf</code> is true for <code>±inf</code>, <code>isfinite</code> is false for <code>NaN</code> and <code>±inf</code>. A complex element counts if either part qualifies. A string is an <strong>error</strong>.</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/core-math.html">Core maths</a> chapter is where one belongs.</p>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">table</span>(<span class="a">id</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>], <span class="a">v</span>=[<span class="n">2.5</span>, nan, <span class="n">0.5</span>, <span class="n">7</span>], <span class="a">g</span>=[<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"a"</span>, <span class="s">"b"</span>])
+
+<span class="f">print</span>(t[t.v &gt; <span class="n">1</span>])                       <span class="c"># the rows where v is above 1</span>
+<span class="f">print</span>(t[(t.v &gt; <span class="n">1</span>) <span class="k">and</span> (t.g == <span class="s">"a"</span>)])    <span class="c"># two conditions</span>
+<span class="f">print</span>(t[<span class="n">0</span>:<span class="n">1</span>])                           <span class="c"># the first two rows</span>
+<span class="f">print</span>(t[[<span class="s">"g"</span>, <span class="s">"id"</span>]])                   <span class="c"># two columns</span>
+<span class="f">print</span>(t[t.g == <span class="s">"b"</span>, [<span class="s">"id"</span>, <span class="s">"v"</span>]])       <span class="c"># rows and columns</span>
+<span class="f">print</span>(t[<span class="s">"v"</span>])                           <span class="c"># one column, as t.v</span>
+<span class="f">print</span>(t[<span class="n">2</span>, <span class="s">"v"</span>])                        <span class="c"># one cell: 0.5</span>
+<span class="f">print</span>(t[<span class="k">end</span>].id)                        <span class="c"># one row: 4</span>
+
+t[<span class="f">isnan</span>(t.v), <span class="s">"v"</span>] = <span class="n">0</span>                 <span class="c"># write into cells</span>
+t[<span class="n">0</span>:<span class="n">1</span>, <span class="s">"id"</span>] += <span class="n">10</span>
+t[<span class="s">"max temp"</span>] = <span class="n">21</span>                      <span class="c"># a column with a name that is no identifier</span>
+<span class="f">print</span>(t)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>id    v  g
+--  ---  -
+ 1  2.5  a
+ 4    7  b
+id    v  g
+--  ---  -
+ 1  2.5  a
+id    v  g
+--  ---  -
+ 1  2.5  a
+ 2  NaN  b
+g  id
+-  --
+a   1
+    ... 16 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
+<div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>; <span class="n">8</span>, <span class="n">3</span>, <span class="n">9</span>]
+<span class="f">print</span>(M &gt; <span class="n">4</span>)                   <span class="c"># [0, 1, 0; 1, 0, 1]</span>
+<span class="f">print</span>(M[M &gt; <span class="n">4</span>])                <span class="c"># [8, 5, 9]</span>
+<span class="f">print</span>(<span class="f">sum</span>(M &gt; <span class="n">4</span>))              <span class="c"># 3 -- how many</span>
+<span class="f">print</span>(M[M[:, <span class="n">0</span>] &gt; <span class="n">4</span>, :])       <span class="c"># [8, 3, 9] -- the rows that begin with more than 4</span>
+<span class="f">print</span>(<span class="f">ind2sub</span>(M, <span class="f">argmax</span>(M)))   <span class="c"># {row = 1, col = 2}</span>
+<span class="f">print</span>(<span class="f">where</span>(M &gt; <span class="n">4</span>, M, <span class="n">0</span>))      <span class="c"># [0, 5, 0; 8, 0, 9]</span>
+M[M &gt; <span class="n">4</span>] = <span class="n">0</span>
+<span class="f">print</span>(M)                       <span class="c"># [1, 0, 2; 0, 3, 0]</span>
+
+T = [<span class="n">20.1</span>, nan; <span class="n">19.8</span>, <span class="n">21.5</span>]
+T[<span class="f">isnan</span>(T)] = <span class="n">0</span>
+<span class="f">print</span>(T)                       <span class="c"># [20.1, 0; 19.8, 21.5]</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>[0, 1, 0; 1, 0, 1]
+[8, 5, 9]
+3
+[8, 3, 9]
+{row = 1, col = 2}
+[0, 5, 0; 8, 0, 9]
+[1, 0, 2; 0, 3, 0]
+[20.1, 0; 19.8, 21.5]</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
 <h2>See also</h2>
 <p><a href="isinf.html"><code>isinf</code></a>, <a href="isfinite.html"><code>isfinite</code></a> &mdash; documented in the same entry.</p>
 </main>
@@ -94,7 +147,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

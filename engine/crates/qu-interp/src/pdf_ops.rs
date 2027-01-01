@@ -147,6 +147,7 @@ impl Interp {
         };
         // a page of its own size is a figure, and starts at the edge
         let margin = number("margin", if paper.is_some() { 0.0 } else { 10.0 }, 0.0, 1000.0)?;
+        let margin_asked = style.iter().any(|(k, _)| k == "margin");
         let (width, height) = paper.unwrap_or((210.0, 297.0));
         if 2.0 * margin >= width.min(height) {
             return e(format!("{WHO}: margin={margin} mm on each side leaves nothing of a page of {width} mm x {height} mm"));
@@ -163,6 +164,7 @@ impl Interp {
             browser: &browser,
             paper,
             margin,
+            margin_asked,
             wait: number("wait", 0.0, 0.0, 3600.0)?,
             timeout: number("timeout", 60.0, 1.0, 86400.0)?,
         };

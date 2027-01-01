@@ -2365,7 +2365,7 @@ fn gradient_boosting_model_classification_predicts_original_labels() {
 }
 
 #[test]
-fn svm_model_one_vs_rest_separates_three_well_separated_blobs() {
+fn svm_model_with_three_classes_separates_three_well_separated_blobs() {
     // Three blobs far apart on a line: 0/1/2 around x=0, x=10, x=20 — each
     // pair is trivially linearly separable, so one-vs-rest should recover
     // all three classes exactly.
@@ -2380,7 +2380,7 @@ fn svm_model_one_vs_rest_separates_three_well_separated_blobs() {
 }
 
 #[test]
-fn svm_model_one_vs_rest_predicts_original_label_values() {
+fn svm_model_with_three_classes_predicts_original_label_values() {
     let it = run(
         "X = [-1,0,1, 9,10,11, 19,20,21]\n\
          X as vector(9, 1)\n\

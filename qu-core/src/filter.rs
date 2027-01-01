@@ -1532,6 +1532,45 @@ pub fn fir_filtfilt(b: &[f64], x: &[f64]) -> Result<Vec<f64>, NumericError> {
     Ok(y[padlen..padlen + n].to_vec())
 }
 
+/// [`filtfilt`] for a filter given as `b` and `a` (`a[0]` not zero): odd
+/// extension by `3*max(len(a), len(b))` samples, as SciPy's `filtfilt` has it,
+/// and each pass starts from the steady state of its own first sample.
+pub fn ba_filtfilt(b: &[f64], a: &[f64], x: &[f64]) -> Vec<f64> {
+    let (n, m) = (x.len(), b.len().max(a.len()));
+    if n == 0 || m == 0 {
+        return Vec::new();
+    }
+    let whole = |v: &[f64]| (0..m).map(|k| v.get(k).copied().unwrap_or(0.0) / a[0]).collect::<Vec<f64>>();
+    let (b, a) = (whole(b), whole(a));
+    // What the state is once a constant input of 1 has been running forever.
+    let mut steady = vec![0.0; m];
+    let sum: f64 = a.iter().sum();
+    if sum.abs() > 1e-12 {
+        let gain = b.iter().sum::<f64>() / sum;
+        for k in (0..m - 1).rev() {
+            steady[k] = steady[k + 1] + b[k + 1] - a[k + 1] * gain;
+        }
+    }
+    let padlen = (3 * m).min(n - 1);
+    let pass = |sig: &[f64]| -> Vec<f64> {
+        let mut z: Vec<f64> = steady.iter().map(|z| z * sig[0]).collect();
+        sig.iter()
+            .map(|v| {
+                let y = b[0] * v + z[0];
+                for k in 0..m - 1 {
+                    z[k] = b[k + 1] * v + z[k + 1] - a[k + 1] * y;
+                }
+                y
+            })
+            .collect()
+    };
+    let mut y = pass(&odd_extend(x, padlen));
+    y.reverse();
+    let mut y = pass(&y);
+    y.reverse();
+    y[padlen..padlen + n].to_vec()
+}
+
 /// One sample through a direct-form FIR filter. `state` holds the last
 /// `b.len()-1` inputs, most-recent-first -- simpler than [`BiquadState`]:
 /// an FIR filter's whole "state" is a plain input delay line, no feedback

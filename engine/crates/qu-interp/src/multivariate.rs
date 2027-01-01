@@ -81,17 +81,18 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+/// Counted from the first row: exact for a constant column, whose rounding
+/// error would otherwise grow with the number of rows and look like content.
 fn mean_rows(x: &Rows) -> Vec<f64> {
-    let d = x.first().map_or(0, |r| r.len());
-    let mut m = vec![0.0; d];
+    let Some(first) = x.first() else { return Vec::new() };
+    let mut m = vec![0.0; first.len()];
     for r in x {
-        for (a, v) in m.iter_mut().zip(r) {
-            *a += v;
+        for ((a, v), f) in m.iter_mut().zip(r).zip(first) {
+            *a += v - f;
         }
     }
-    let n = x.len().max(1) as f64;
-    m.iter_mut().for_each(|a| *a /= n);
-    m
+    let n = x.len() as f64;
+    m.iter().zip(first).map(|(a, f)| f + a / n).collect()
 }
 
 fn transpose(a: &Rows) -> Rows {
@@ -259,17 +260,9 @@ pub fn lda_fit(x: &Matrix, y: &[f64]) -> R<Value> {
     if n <= k {
         return e(format!("lda_model: needs more rows ({n}) than classes ({k})"));
     }
-    let mut means = vec![vec![0.0; d]; k];
-    let mut counts = vec![0usize; k];
-    for (r, &c) in x.iter().zip(&idx) {
-        counts[c] += 1;
-        for (m, v) in means[c].iter_mut().zip(r) {
-            *m += v;
-        }
-    }
-    for (m, &cnt) in means.iter_mut().zip(&counts) {
-        m.iter_mut().for_each(|v| *v /= cnt as f64);
-    }
+    let of_class = |c: usize| -> Rows { x.iter().zip(&idx).filter(|(_, &i)| i == c).map(|(r, _)| r.clone()).collect() };
+    let means: Rows = (0..k).map(|c| mean_rows(&of_class(c))).collect();
+    let counts: Vec<usize> = (0..k).map(|c| idx.iter().filter(|&&i| i == c).count()).collect();
     let overall = mean_rows(&x);
     // Pooled within-class covariance (unbiased, n - k).
     let mut sw = vec![vec![0.0; d]; d];
@@ -282,6 +275,16 @@ pub fn lda_fit(x: &Matrix, y: &[f64]) -> R<Value> {
         }
     }
     sw.iter_mut().flatten().for_each(|v| *v /= (n - k) as f64);
+    // The inverse is taken for columns of deviation 1: with columns in very
+    // different units the smaller one counted as a direction without content.
+    let size: Vec<f64> = (0..d)
+        .map(|j| {
+            let own = sw[j][j].sqrt();
+            let most = x.iter().fold(0.0f64, |m, r| m.max(r[j].abs()));
+            if own > 16.0 * f64::EPSILON * most { own } else { f64::INFINITY }
+        })
+        .collect();
+    let scaled = |a: &Rows| -> Rows { (0..d).map(|i| (0..d).map(|j| a[i][j] / size[i] / size[j]).collect()).collect() };
     let mut sb = vec![vec![0.0; d]; d];
     for (m, &cnt) in means.iter().zip(&counts) {
         let dv: Vec<f64> = m.iter().zip(&overall).map(|(a, b)| a - b).collect();
@@ -291,14 +294,14 @@ pub fn lda_fit(x: &Matrix, y: &[f64]) -> R<Value> {
             }
         }
     }
-    let sw_inv = sym_fn(&sw, |l| 1.0 / l);
-    let sw_isqrt = sym_fn(&sw, |l| 1.0 / l.sqrt());
+    let sw_inv = scaled(&sym_fn(&scaled(&sw), |l| 1.0 / l));
+    let sw_isqrt = sym_fn(&scaled(&sw), |l| 1.0 / l.sqrt());
     // Discriminant axes: eigenvectors of Sw^-1/2 Sb Sw^-1/2, mapped back.
-    let (vals, vecs) = sym_eig(&matmul(&matmul(&sw_isqrt, &sb), &sw_isqrt));
+    let (vals, vecs) = sym_eig(&matmul(&matmul(&sw_isqrt, &scaled(&sb)), &sw_isqrt));
     let top = vals.first().copied().unwrap_or(0.0).max(0.0);
     let m_axes = vals.iter().take((k - 1).min(d)).filter(|&&l| l > top * 1e-12).count().max(1);
     let scalings: Rows = (0..d)
-        .map(|i| (0..m_axes).map(|a| dot(&sw_isqrt[i], &vecs[a])).collect())
+        .map(|i| (0..m_axes).map(|a| dot(&sw_isqrt[i], &vecs[a]) / size[i]).collect())
         .collect();
     let total: f64 = vals.iter().take(m_axes).map(|v| v.max(0.0)).sum();
     let ratio: Vec<f64> =
@@ -324,6 +327,10 @@ fn lda_scores(m: &ModelHandle, x: &Rows) -> R<Rows> {
     let prec = field_rows(m, "precision")?;
     let priors = field_vec(m, "priors")?;
     check_features("predict", x, prec.len())?;
+    // Counted from the middle of the data, so that a large offset costs no digits.
+    let middle = field_vec(m, "mean")?;
+    let from_middle = |r: &Vec<f64>| -> Vec<f64> { r.iter().zip(&middle).map(|(a, b)| a - b).collect() };
+    let means: Rows = means.iter().map(from_middle).collect();
     let coef: Rows = means.iter().map(|mu| prec.iter().map(|row| dot(row, mu)).collect()).collect();
     let bias: Vec<f64> = means
         .iter()
@@ -331,7 +338,12 @@ fn lda_scores(m: &ModelHandle, x: &Rows) -> R<Rows> {
         .zip(&priors)
         .map(|((mu, w), p)| -0.5 * dot(mu, w) + p.ln())
         .collect();
-    Ok(x.iter().map(|r| coef.iter().zip(&bias).map(|(w, b)| dot(r, w) + b).collect()).collect())
+    Ok(x.iter()
+        .map(|r| {
+            let r = from_middle(r);
+            coef.iter().zip(&bias).map(|(w, b)| dot(&r, w) + b).collect()
+        })
+        .collect())
 }
 
 // ------------------------------------------------------------ QDA
@@ -364,8 +376,19 @@ pub fn qda_fit(x: &Matrix, y: &[f64], reg: f64) -> R<Value> {
                 }
             }
         }
+        // A column that differs by rounding errors only is a constant one.
+        for j in 0..d {
+            let most = rows.iter().fold(0.0f64, |m, r| m.max(r[j].abs()));
+            if s[j][j].sqrt() <= 16.0 * f64::EPSILON * most {
+                (0..d).for_each(|i| (s[i][j], s[j][i]) = (0.0, 0.0));
+            }
+        }
         // `reg` shrinks each eigenvalue towards 1: (1 - reg) * lambda + reg,
         // the same regularization scikit-learn's `reg_param` applies.
+        // Without it the columns are brought to deviation 1 first, as units
+        // must not matter; `reg` itself is a variance in the units given.
+        let size: Vec<f64> = (0..d).map(|j| if reg == 0.0 && s[j][j] > 0.0 { s[j][j].sqrt() } else { 1.0 }).collect();
+        s.iter_mut().zip(&size).for_each(|(row, a)| row.iter_mut().zip(&size).for_each(|(v, b)| *v /= a * b));
         let (vals, vecs) = sym_eig(&s);
         let vals: Vec<f64> = vals.iter().map(|l| (1.0 - reg) * l.max(0.0) + reg).collect();
         let top = vals.first().copied().unwrap_or(0.0);
@@ -380,11 +403,11 @@ pub fn qda_fit(x: &Matrix, y: &[f64], reg: f64) -> R<Value> {
         for (l, u) in vals.iter().zip(&vecs) {
             for i in 0..d {
                 for j in 0..d {
-                    prec[i][j] += u[i] * u[j] / l;
+                    prec[i][j] += u[i] * u[j] / l / size[i] / size[j];
                 }
             }
         }
-        logdets.push(vals.iter().map(|l| l.ln()).sum::<f64>());
+        logdets.push(vals.iter().chain(&size).map(|l| l.ln()).sum::<f64>() + size.iter().map(|l| l.ln()).sum::<f64>());
         priors.push(nc as f64 / n as f64);
         fields.push((format!("precision_{c}"), mat(&prec)?));
         means.push(mu);
@@ -413,6 +436,12 @@ fn qda_scores(m: &ModelHandle, x: &Rows) -> R<Rows> {
                 .collect()
         })
         .collect())
+}
+
+/// The log of prior times density for every class, up to a common term.
+pub(crate) fn class_scores(m: &ModelHandle, x: &Matrix) -> R<Rows> {
+    let x = rows_of(x);
+    if m.kind == "qda" { qda_scores(m, &x) } else { lda_scores(m, &x) }
 }
 
 fn argmax_labels(m: &ModelHandle, scores: &Rows) -> R<Value> {

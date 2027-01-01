@@ -68,12 +68,12 @@
 <h1>tree_model</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></pre>
-<p class="fnnote">Input: X, y, max_depth, min_samples_split, kind, seed &middot; Output: result</p>
+<pre class="fnsig"><code>tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></pre>
+<p class="fnnote">Input: X, y, max_depth, min_samples_split, kind, seed &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters). Splits by variance reduction for regression, Gini impurity for classification.</p>
+<p>One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>; <code>max_depth</code> limits its depth, <code>min_samples_split</code> is the smallest node that is split. <code>kind</code> is <code>"regression"</code> or <code>"classification"</code>; without it the labels 0, 1, 2, ... or 1, 2, 3, ... or -1 and 1 are taken as classes, and a note says so. Splits by variance reduction for regression, by Gini impurity for classification. <code>.predict</code> and <code>.score</code>; for classes also <code>.predict(X, proba=true)</code>, the share of each class in the leaf (since v0.4.53).</p>
 <h2>Overloads</h2>
-<p class="ioacross"><code>X</code> can be number, matrix, or string; <code>y</code> can be number, matrix, or string; <code>max_depth</code> can be number, matrix, or string; <code>min_samples_split</code> can be number, matrix, or string; <code>kind</code> can be number, matrix, or string.</p>
+<p class="ioacross"><code>X</code> can be number or matrix; <code>y</code> can be number or matrix.</p>
 <p class="fnnote">2 forms. Each carries its own inputs, outputs and worked example &mdash; pick the tab for the one you are calling.</p>
 <div class="typetabs">
 <input type="radio" name="typetab" id="tt-tree_model-0" checked>
@@ -86,14 +86,13 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters).</span></div>
+<tr><td class="iocode"><code>tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>max_depth</code> <span class="iotype">number, optional (default <code>20</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>min_samples_split</code> <span class="iotype">number, optional (default <code>2</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>max_depth</code> <span class="iotype">number, optional (default <code>20</code>)</span><span class="iodesc"><code>max_depth</code> limits its depth, <code>min_samples_split</code> is the smallest node that is split.</span></div>
+<div class="ioitem"><code>min_samples_split</code> <span class="iotype">number, optional (default <code>2</code>)</span><span class="iodesc">as for <code>max_depth</code> above</span></div>
 <div class="ioitem"><code>kind</code> <span class="iotype">number, optional</span><span class="iodesc"><code>kind = "regression"</code> splits each node by variance reduction and predicts the mean of a leaf's training targets -- a continuous number.</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">number, optional (default <code>0</code>)</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
-</td><td>&mdash;</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
@@ -110,14 +109,13 @@ trm = <span class="f">tree_model</span>(Xtr, ytr, <span class="a">max_depth</spa
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix or string</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>, with <code>max_depth</code> (integer, default 20) limiting tree depth, <code>min_samples_split</code> (integer, default 2) the minimum node size to keep splitting, and <code>kind</code> a string, <code>"regression"</code> or <code>"classification"</code> (never inferred — must be given explicitly when it matters).</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">matrix or string</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>max_depth</code> <span class="iotype">matrix or string, optional (default <code>20</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>min_samples_split</code> <span class="iotype">matrix or string, optional (default <code>2</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>kind</code> <span class="iotype">matrix or string, optional</span><span class="iodesc"><code>kind = "classification"</code> splits each node by Gini impurity instead and predicts the majority class among a leaf's training labels.</span></div>
+<tr><td class="iocode"><code>tree_model(X, y, [max_depth=20], [min_samples_split=2], [kind=], [seed=0])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix</span><span class="iodesc">One CART decision tree on an <code>N</code>-row, <code>D</code>-column matrix <code>X</code> and a length-<code>N</code> target <code>y</code>.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">matrix</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>max_depth</code> <span class="iotype">optional (default <code>20</code>)</span><span class="iodesc"><code>max_depth</code> limits its depth, <code>min_samples_split</code> is the smallest node that is split.</span></div>
+<div class="ioitem"><code>min_samples_split</code> <span class="iotype">optional (default <code>2</code>)</span><span class="iodesc">as for <code>max_depth</code> above</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">optional</span><span class="iodesc"><code>kind = "classification"</code> splits each node by Gini impurity instead and predicts the majority class among a leaf's training labels.</span></div>
 <div class="ioitem"><code>seed</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
-</td><td>&mdash;</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">Written for this form and run by the build -- the output below is what the engine actually produced.</p>
@@ -158,7 +156,7 @@ tcm = <span class="f">tree_model</span>(Xtrc, ytrc, <span class="a">max_depth</s
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

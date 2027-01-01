@@ -720,52 +720,47 @@ pub fn lbfgs(
                 z[j] += s_history[i][j] * (alpha[i] - beta);
             }
         }
-        let direction: Vec<f64> = z.iter().map(|zi| -zi).collect();
-
-        // backtracking line search (Armijo condition)
-        let directional_derivative: f64 = grad.iter().zip(&direction).map(|(g, d)| g * d).sum();
-        if directional_derivative >= 0.0 {
-            // not a descent direction (can happen after a bad curvature
-            // update) -- fall back to plain steepest descent this step.
-            let sd: Vec<f64> = grad.iter().map(|g| -g).collect();
-            let mut step = 1.0 / grad_norm.max(1.0);
-            let mut x_new = x.clone();
+        let mut direction: Vec<f64> = z.iter().map(|zi| -zi).collect();
+        let mut slope: f64 = grad.iter().zip(&direction).map(|(g, d)| g * d).sum();
+        // Backtracking line search (Armijo condition) along the direction; if
+        // that one leads nowhere, once more straight downhill.
+        let mut found = None;
+        loop {
+            if !(slope < 0.0) {
+                s_history.clear();
+                y_history.clear();
+                direction = grad.iter().map(|g| -g).collect();
+                slope = -grad_norm * grad_norm;
+            }
+            // Without a history nothing is known of the scale: a step as long
+            // as a steep gradient can end anywhere.
+            let mut step = if s_history.is_empty() { 1.0 / grad_norm.max(1.0) } else { 1.0 };
             for _ in 0..40 {
-                for j in 0..n {
-                    x_new[j] = x[j] + step * sd[j];
-                }
+                let x_new: Vec<f64> = x.iter().zip(&direction).map(|(x, d)| x + step * d).collect();
                 let fx_new = f(&x_new);
-                if fx_new < fx {
+                if fx_new <= fx + 1e-4 * step * slope {
+                    found = Some((x_new, fx_new));
                     break;
                 }
                 step *= 0.5;
             }
-            let grad_new = eval_gradient(&mut f, &mut grad_fn, &x_new);
-            s_history.clear();
-            y_history.clear();
-            x = x_new;
-            fx = f(&x);
-            grad = grad_new;
-            continue;
-        }
-        let mut step = 1.0;
-        let mut x_new = x.clone();
-        let mut fx_new = fx;
-        for _ in 0..40 {
-            for j in 0..n {
-                x_new[j] = x[j] + step * direction[j];
-            }
-            fx_new = f(&x_new);
-            if fx_new <= fx + 1e-4 * step * directional_derivative {
+            if found.is_some() || s_history.is_empty() {
                 break;
             }
-            step *= 0.5;
+            slope = 0.0;
         }
+        // No step goes down from here, so this is as good as it gets. The last
+        // one tried must not be taken: it may be worse than the start.
+        let Some((x_new, fx_new)) = found else { break };
         let grad_new = eval_gradient(&mut f, &mut grad_fn, &x_new);
         let s: Vec<f64> = x_new.iter().zip(&x).map(|(a, b)| a - b).collect();
         let y: Vec<f64> = grad_new.iter().zip(&grad).map(|(a, b)| a - b).collect();
-        s_history.push(s);
-        y_history.push(y);
+        // A pair without positive curvature would turn the next direction uphill.
+        let size = |v: &[f64]| v.iter().map(|a| a * a).sum::<f64>().sqrt();
+        if s.iter().zip(&y).map(|(s, y)| s * y).sum::<f64>() > 1e-12 * size(&s) * size(&y) {
+            s_history.push(s);
+            y_history.push(y);
+        }
         if s_history.len() > MEMORY {
             s_history.remove(0);
             y_history.remove(0);
@@ -911,6 +906,21 @@ mod tests {
         close(result.params[0], a_true, 0.05);
         close(result.params[1], b_true, 0.05);
         close(result.params[2], c_true, 0.05);
+    }
+
+    /// A capacitance of nanofarads in a loss that levels off far away. The
+    /// slope is so steep that no step of the search went down; the last one
+    /// tried was taken all the same, and out there nothing leads back.
+    #[test]
+    fn lbfgs_never_gives_a_point_worse_than_its_start() {
+        let u = |p: &[f64]| (p[0] - 2e-9) / 1e-9;
+        let f = |p: &[f64]| u(p).powi(2) / (1.0 + u(p).powi(2));
+        let mut g = |p: &[f64]| vec![2e9 * u(p) / (1.0 + u(p).powi(2)).powi(2)];
+        for start in [2.5e-9, 1e-9, 0.0] {
+            let r = lbfgs(f, &[start], 200, 1e-6, Some(&mut g)).unwrap();
+            assert!(r.value <= f(&[start]), "{start}: {} at {:?}", r.value, r.params);
+            assert!(r.value < 1e-9, "{start}: {} at {:?}", r.value, r.params);
+        }
     }
 
     #[test]

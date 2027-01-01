@@ -74,30 +74,11 @@
 //!                       qu's, and is readable inside it as `argv()`. Pair
 //!                       with `getenv(name)` and `now()` for scripts driven
 //!                       by a cron job, a Makefile or a parameter sweep
-//!   qu build <file.qu> [-o <output>]
-//!                       "hard compile" (see BACKLOG.md's soft/hard compile
-//!                       distinction) — produces a standalone executable
-//!                       that runs the script with no `qu` install or
-//!                       source file needed at distribution time. Built by
-//!                       copying the CURRENTLY RUNNING `qu` binary
-//!                       (`std::env::current_exe()`) and appending the
-//!                       script's bytes plus a small magic+length footer;
-//!                       at startup `qu` (any `qu`, this file's own `run()`)
-//!                       checks its own executable for that footer before
-//!                       doing anything else, and if present runs the
-//!                       embedded script directly instead of parsing argv
-//!                       as a normal `qu` invocation. This is the standard
-//!                       self-extracting-binary trick (same idea as an NSIS/
-//!                       WinRAR SFX installer): appending bytes after a
-//!                       PE/ELF image doesn't touch either format's own
-//!                       header, so the OS loader ignores the trailer and
-//!                       loads/runs the binary exactly as it would without
-//!                       it. Every argv entry after the executable name is
-//!                       forwarded to the embedded script's `argv()`, the
-//!                       same as `qu run script.qu -- args...`'s args (see
-//!                       `run_embedded_script`'s doc comment) — a built
-//!                       binary needs no `--` since it has no `qu` flags of
-//!                       its own to disambiguate against.
+//!   qu build <file.qu> [-o <output>] [--with <file or folder>] ...
+//!                       a program of its own: this `qu` with the script,
+//!                       what it imports and the files it needs behind it.
+//!                       It runs on a PC without Qu, and every word after its
+//!                       name is the script's (`argv()`). See `build_cmd.rs`
 //!   qu tokens <file.qu>  dump the token stream (lexer debugging)
 //!   qu ast <file.qu>     dump the parsed AST (parser debugging)
 //!   qu repl               read-eval-print loop over stdin
@@ -134,6 +115,8 @@
 //! Kept intentionally thin: everything real lives in the library crates so the
 //! same core can later be driven from a WASM/browser front-end.
 
+mod build_cmd;
+mod build_target;
 mod compare_cmd;
 mod diary;
 mod editors_assets;
@@ -148,6 +131,7 @@ mod fmt_cmd;
 mod gui;
 mod lsp;
 mod mcp;
+mod pe;
 mod prompt;
 mod report;
 mod resource;
@@ -189,14 +173,10 @@ fn main() -> ExitCode {
 fn run() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
-    // `qu build` appends a script + footer to a copy of this very binary
-    // (see `cmd_build`'s doc comment). Checking for that footer here, before
-    // any normal argv dispatch, is what makes the copy self-running: a
-    // built binary's argv never contains `run`/`parse`/etc — every entry is
-    // the SCRIPT's own argument. This costs one small seek+read at the tail
-    // of the current executable on every ordinary `qu` invocation too (a
-    // plain `qu` binary has no footer, so this is a fast negative), which is
-    // cheap next to the process startup it already pays.
+    // A program made with `qu build` is this program with a script behind it
+    // (`build_cmd.rs`). It is looked for before any command: every word on
+    // the command line is the script's then. For a plain `qu` this is one
+    // small read at the end of its own file.
     // Asked by `run_script` of another Qu, which may be a program that
     // `qu build` made: this one is its `qu kernel` then. The programs that a
     // script starts must not take the word as meant for them.
@@ -214,19 +194,14 @@ fn run() -> ExitCode {
     }
     if let Ok(exe_path) = std::env::current_exe() {
         qu_interp::script_ops::set_program(exe_path.clone());
-        // Bundle format first (what `qu build` writes today), then the
-        // older single-script footer, so a binary built by an earlier `qu`
-        // keeps running unchanged.
-        let embedded = read_embedded_bundle(&exe_path)
-            .map(Embedded::Bundle)
-            .or_else(|| read_embedded_script(&exe_path).map(Embedded::Script));
-        if let Some(embedded) = embedded {
+        let carried = build_cmd::carried(&exe_path);
+        if build_cmd::is_built() || !matches!(carried, Ok(None)) {
             qu_interp::console::use_terminal();
-            let result = match embedded {
-                Embedded::Bundle(b) => run_embedded_bundle(&exe_path, b, args),
-                Embedded::Script(s) => run_embedded_script(&exe_path, s, args),
-            };
-            return match result {
+            let ran = carried.and_then(|c| {
+                let c = c.ok_or("this program is damaged: its end is missing, so it was probably copied only in part")?;
+                build_cmd::run(&exe_path, c, args)
+            });
+            return match ran {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(msg) => {
                     let name = exe_path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -246,7 +221,7 @@ fn run() -> ExitCode {
 
     let result = match cmd {
         "run" => cmd_run(&args[1..]),
-        "build" => cmd_build(&args[1..]),
+        "build" => build_cmd::cmd_build(&args[1..]),
         "gui" => {
             qu_interp::input_is_taken();
             return gui::run(&args[1..]);
@@ -303,245 +278,6 @@ fn run() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// What a built binary found appended to itself, if anything.
-enum Embedded {
-    Bundle(Vec<(String, String)>),
-    Script(Vec<u8>),
-}
-
-/// Magic marker for a `qu build` BUNDLE footer — the current format.
-///
-/// A bundle carries the entry script *and every `.qu` file it transitively
-/// imports*, so the built binary is self-contained. `BUILD_FOOTER_MAGIC`
-/// below is the older single-script format, still read (never written) so
-/// a binary built by an older `qu` keeps running.
-const BUNDLE_FOOTER_MAGIC: &[u8; 8] = b"QUBUNDL\0";
-
-/// Serialise `files` as the bundle payload: a count, then per entry a
-/// length-prefixed forward-slash key and a length-prefixed source.
-///
-/// Hand-rolled rather than JSON because the reader runs on EVERY ordinary
-/// `qu` startup (the footer probe below), and because sources are
-/// arbitrary UTF-8 that a JSON escape pass would have to rewrite twice for
-/// no gain. All lengths are little-endian and fixed-width, so the format
-/// is byte-identical whatever platform builds it — which is what lets a
-/// bundle built on Windows be read by a Linux stub later.
-fn encode_bundle(files: &[(String, String)]) -> Vec<u8> {
-    let mut out = Vec::new();
-    out.extend_from_slice(&(files.len() as u64).to_le_bytes());
-    for (key, src) in files {
-        out.extend_from_slice(&(key.len() as u64).to_le_bytes());
-        out.extend_from_slice(key.as_bytes());
-        out.extend_from_slice(&(src.len() as u64).to_le_bytes());
-        out.extend_from_slice(src.as_bytes());
-    }
-    out
-}
-
-/// Inverse of `encode_bundle`. Returns `None` for anything malformed
-/// rather than panicking: this parses bytes found at the tail of an
-/// executable, which may be a foreign file that merely happens to end in
-/// the magic. Every length is bounds-checked against what is actually
-/// left, so a truncated or hostile payload cannot over-read.
-fn decode_bundle(bytes: &[u8]) -> Option<Vec<(String, String)>> {
-    fn take<'a>(b: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
-        if b.len() < n {
-            return None;
-        }
-        let (head, rest) = b.split_at(n);
-        *b = rest;
-        Some(head)
-    }
-    fn take_u64(b: &mut &[u8]) -> Option<u64> {
-        Some(u64::from_le_bytes(take(b, 8)?.try_into().ok()?))
-    }
-    let mut b = bytes;
-    let count = take_u64(&mut b)?;
-    let mut out = Vec::new();
-    for _ in 0..count {
-        let klen = take_u64(&mut b)? as usize;
-        let key = String::from_utf8(take(&mut b, klen)?.to_vec()).ok()?;
-        let slen = take_u64(&mut b)? as usize;
-        let src = String::from_utf8(take(&mut b, slen)?.to_vec()).ok()?;
-        out.push((key, src));
-    }
-    Some(out)
-}
-
-/// Walk the transitive `import "..."` graph from `entry`, returning the
-/// entry script FIRST and then every file it reaches, each keyed relative
-/// to the entry's own directory.
-///
-/// Uses the real lexer and matches exactly what `qu-syntax` accepts as a
-/// file import — `import` (a true keyword) immediately followed by a
-/// `Str` token. Deliberately NOT an AST walk: `import` is an ordinary
-/// statement, so it can sit inside an `if` or a loop body, and a
-/// top-level-only walk would silently under-bundle exactly the case this
-/// whole change exists to fix. Scanning tokens over-approximates instead
-/// (it would also follow an import in dead code), and over-bundling is
-/// harmless where under-bundling ships a broken binary.
-///
-/// `RawStr` is not matched, because the parser does not accept it either:
-/// `import r"x.qu"` is read as a *native module name* and errors. Matching
-/// it here would bundle a file the interpreter will never ask for.
-fn collect_bundle(entry: &std::path::Path) -> Result<Vec<(String, String)>, String> {
-    use qu_lexer::Tok;
-    let root = entry
-        .parent()
-        .filter(|d| !d.as_os_str().is_empty())
-        .map(|d| d.to_path_buf())
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
-
-    let entry_key = entry
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .ok_or_else(|| format!("{} has no file name", entry.display()))?;
-
-    let mut out: Vec<(String, String)> = Vec::new();
-    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-    // (path on disk, key, directory its own imports resolve against)
-    let mut queue: Vec<(std::path::PathBuf, String)> = vec![(entry.to_path_buf(), entry_key)];
-
-    while let Some((path, key)) = queue.pop() {
-        if !seen.insert(key.clone()) {
-            continue;
-        }
-        let src = std::fs::read_to_string(&path)
-            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-        let dir = path
-            .parent()
-            .filter(|d| !d.as_os_str().is_empty())
-            .map(|d| d.to_path_buf())
-            .unwrap_or_else(|| std::path::PathBuf::from("."));
-
-        let toks = qu_lexer::lex(&src);
-        for w in toks.windows(2) {
-            let imported = match (&w[0].tok, &w[1].tok) {
-                (Tok::Keyword("import"), Tok::Str(p)) => p,
-                _ => continue,
-            };
-            let asked = std::path::Path::new(imported);
-            let full = if asked.is_relative() { dir.join(asked) } else { asked.to_path_buf() };
-            // The SAME function the interpreter will use at run time to
-            // turn a resolved path back into a key. Sharing it is the
-            // point: a build-time key and a run-time key computed by two
-            // different rules would miss, and miss silently.
-            let Some(k) = qu_interp::Interp::bundle_key(&root, &full) else {
-                return Err(format!(
-                    "import \"{imported}\" in {} resolves to {}, which is not reachable \
-                     from the project directory {} -- move it under the project, or \
-                     build from a directory that contains both",
-                    path.display(),
-                    full.display(),
-                    root.display()
-                ));
-            };
-            queue.push((full, k));
-        }
-        out.push((key, src));
-    }
-
-    // `out` came off a stack, so the entry script is not necessarily first
-    // -- and the runtime reads entry-first. Put it back where it belongs.
-    let entry_pos = out
-        .iter()
-        .position(|(k, _)| Some(k.as_str()) == entry.file_name().and_then(|n| n.to_str()))
-        .unwrap_or(0);
-    out.swap(0, entry_pos);
-    Ok(out)
-}
-
-/// Magic marker for a `qu build` footer — see `cmd_build`'s doc comment.
-/// 8 bytes, so it sits at a fixed offset from EOF alongside the following
-/// 8-byte little-endian script length (16-byte footer total).
-const BUILD_FOOTER_MAGIC: &[u8; 8] = b"QUBUILD\0";
-
-/// If `exe_path` ends with a `qu build` footer, returns the embedded
-/// script's source bytes. Reads only the trailing 16 bytes first (magic +
-/// length) and, on a match, seeks back exactly `length` more bytes to read
-/// the script — never reads a non-footer file's contents beyond that
-/// initial 16-byte probe. Returns `None` (not an error) for anything that
-/// doesn't look like a built binary: too short, wrong magic, or a length
-/// that doesn't fit before the footer — a plain `qu` executable and a
-/// corrupt/foreign file are treated the same way, since neither is a
-/// footer this build produced.
-fn read_embedded_script(exe_path: &std::path::Path) -> Option<Vec<u8>> {
-    read_footer_payload(exe_path, BUILD_FOOTER_MAGIC)
-}
-
-/// The bundle `qu build` appended to this binary, if it is a built one.
-/// Same 16-byte footer shape as the legacy single-script format, just a
-/// different magic and a structured payload -- see `decode_bundle`.
-fn read_embedded_bundle(exe_path: &std::path::Path) -> Option<Vec<(String, String)>> {
-    decode_bundle(&read_footer_payload(exe_path, BUNDLE_FOOTER_MAGIC)?)
-}
-
-fn read_footer_payload(exe_path: &std::path::Path, magic: &[u8; 8]) -> Option<Vec<u8>> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut f = std::fs::File::open(exe_path).ok()?;
-    let file_len = f.metadata().ok()?.len();
-    const FOOTER_LEN: u64 = 16;
-    if file_len < FOOTER_LEN {
-        return None;
-    }
-    f.seek(SeekFrom::End(-(FOOTER_LEN as i64))).ok()?;
-    let mut footer = [0u8; FOOTER_LEN as usize];
-    f.read_exact(&mut footer).ok()?;
-    if &footer[0..8] != magic {
-        return None;
-    }
-    let script_len = u64::from_le_bytes(footer[8..16].try_into().ok()?);
-    if script_len > file_len - FOOTER_LEN {
-        return None;
-    }
-    f.seek(SeekFrom::End(-((FOOTER_LEN + script_len) as i64))).ok()?;
-    let mut script = vec![0u8; script_len as usize];
-    f.read_exact(&mut script).ok()?;
-    Some(script)
-}
-
-/// Runs a script embedded in the currently-running executable by `qu
-/// build` — the same execution path `qu run` uses (`Interp::new` + `run`),
-/// just fed source bytes read out of this binary's own trailer instead of
-/// a `--emit-figure`/`--profile`/etc-aware argv parse. A built binary keeps
-/// none of `qu run`'s own flags: every argv entry is the script's, exactly
-/// as if it had been passed after `qu run script.qu --`, since a built
-/// binary has no need to disambiguate its own options from the script's
-/// (it doesn't parse `--emit-figure` and friends at all). `set_script_path`
-/// is given the EXE's own path, not a source file's — imports in a built
-/// script resolve next to the binary, which is the only "beside the
-/// script" location that still exists once distributed.
-fn run_embedded_bundle(
-    exe_path: &std::path::Path,
-    bundle: Vec<(String, String)>,
-    script_args: Vec<String>,
-) -> Result<(), String> {
-    let mut files = bundle;
-    if files.is_empty() {
-        return Err("embedded bundle is empty".into());
-    }
-    // Entry first, by construction in `collect_bundle`.
-    let (_, entry_src) = files.remove(0);
-    let root = exe_path
-        .parent()
-        .filter(|d| !d.as_os_str().is_empty())
-        .map(|d| d.to_path_buf())
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
-
-    let mut it = qu_interp::Interp::new();
-    it.script_args = script_args;
-    // Still the exe's own directory: an `import` that is NOT in the bundle
-    // (added beside the binary after the fact) keeps resolving from disk
-    // exactly as before. The bundle is an overlay, not a replacement.
-    it.set_script_path(exe_path);
-    it.set_bundled_sources(&root, files.into_iter().collect());
-    stream_stdout(&mut it, false);
-    let result = it.run(&entry_src).and_then(|_| it.show_forms()).map_err(|e| e.to_string());
-    it.drain_out(true);
-    warn_unrun_timers(&it, &result);
-    result
 }
 
 /// After a whole script (never the REPL or a kernel, where `run_for` may
@@ -629,159 +365,6 @@ fn stream_stdout(it: &mut qu_interp::Interp, per_write: bool) {
     }));
 }
 
-fn run_embedded_script(exe_path: &std::path::Path, script_bytes: Vec<u8>, script_args: Vec<String>) -> Result<(), String> {
-    let src = String::from_utf8(script_bytes)
-        .map_err(|e| format!("embedded script is not valid UTF-8: {e}"))?;
-    let mut it = qu_interp::Interp::new();
-    it.script_args = script_args;
-    it.set_script_path(exe_path);
-    stream_stdout(&mut it, false);
-    let result = run_traced(&mut it, &src, "").and_then(|_| it.show_forms().map_err(|e| e.to_string()));
-    it.drain_out(true);
-    warn_unrun_timers(&it, &result);
-    result
-}
-
-/// `qu build <file.qu> [-o <output>]` — see this file's module doc comment
-/// for the overall self-extracting-binary design. Copies the CURRENTLY
-/// RUNNING `qu` executable (not a rebuild — no cargo/toolchain needed at
-/// distribution time, which is the whole point next to a per-script
-/// wrapper crate) and appends the script plus a magic+length footer that
-/// `run()`'s `read_embedded_script` check recognizes on the built binary's
-/// own next startup.
-fn cmd_build(args: &[String]) -> Result<(), String> {
-    let mut path: Option<&str> = None;
-    let mut output: Option<&str> = None;
-    let mut console: Option<bool> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "-o" | "--output" => {
-                i += 1;
-                output = args.get(i).map(String::as_str);
-                if output.is_none() {
-                    return Err("-o/--output expects a path argument".into());
-                }
-            }
-            "--console" => console = Some(true),
-            "--no-console" => console = Some(false),
-            flag if flag.starts_with('-') => {
-                return Err(format!("build has no option `{flag}` -- it has -o <output>, --console and --no-console"));
-            }
-            other => {
-                if path.is_none() {
-                    path = Some(other);
-                }
-            }
-        }
-        i += 1;
-    }
-    let path = path.ok_or("expected a file path")?;
-    // Every `.qu` the entry script transitively imports travels WITH it.
-    // Embedding only the entry script (the previous behaviour) produced a
-    // binary that ran correctly in its own source directory and failed
-    // anywhere else -- a build that reports success on the build machine
-    // and breaks on the target machine.
-    let bundle = collect_bundle(std::path::Path::new(path))?;
-    let module_count = bundle.len() - 1;
-    let payload = encode_bundle(&bundle);
-
-    // `current_exe()` here is always a plain (footer-less) `qu` binary:
-    // `run()` checks for a footer before argv dispatch ever reaches this
-    // function, so a built binary can never invoke `cmd_build` on itself —
-    // its own argv is entirely the embedded script's, not `qu`'s subcommand
-    // dispatch. Nothing to guard against here as a result.
-    let exe_path = std::env::current_exe()
-        .map_err(|e| format!("cannot locate the running qu executable: {e}"))?;
-    let stub = std::fs::read(&exe_path)
-        .map_err(|e| format!("cannot read {}: {e}", exe_path.display()))?;
-
-    let output_path = output.map(String::from).unwrap_or_else(|| default_build_output_path(path));
-
-    let mut out_bytes = stub;
-    let asked = console.is_some();
-    let console = console.unwrap_or_else(|| !opens_a_window(&bundle));
-    let bare = !console && qu_interp::console::without_console(&mut out_bytes);
-    out_bytes.extend_from_slice(&payload);
-    out_bytes.extend_from_slice(BUNDLE_FOOTER_MAGIC);
-    out_bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
-
-    std::fs::write(&output_path, &out_bytes)
-        .map_err(|e| format!("cannot write {output_path}: {e}"))?;
-
-    // The copied bytes came from an existing exec bit on `exe_path` on
-    // Unix, but `fs::write` creates the new file with the process's default
-    // (umask-limited) mode, which usually lacks +x — set it explicitly so
-    // the freshly built binary is runnable without a manual `chmod`.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if let Ok(meta) = std::fs::metadata(&output_path) {
-            let mut perms = meta.permissions();
-            perms.set_mode(perms.mode() | 0o755);
-            let _ = std::fs::set_permissions(&output_path, perms);
-        }
-    }
-
-    // Naming the module count is not decoration: it is the one number
-    // that tells the user whether their `import`s were actually picked up.
-    match module_count {
-        0 => println!("wrote {output_path}"),
-        1 => println!("wrote {output_path} (1 imported module bundled)"),
-        n => println!("wrote {output_path} ({n} imported modules bundled)"),
-    }
-
-    // Say WHAT was embedded, not just that something was. The stub is a
-    // copy of the running `qu`, so the artifact silently inherits this
-    // binary's optimisation level and compiled-in features -- two choices
-    // the user never made here and cannot see by looking at the result.
-    println!("  interpreter: {}", stub_profile());
-    if bare {
-        let why = if asked { "" } else { ": the program opens a window of its own (--console keeps it)" };
-        println!("  no console window{why}");
-    }
-    if cfg!(debug_assertions) {
-        // A warning rather than a note: the difference is large, it is
-        // invisible in the artifact, and it is inherited from whichever
-        // `qu` happened to be on PATH rather than chosen.
-        //
-        // Measured 2026-09-16, SAME tree and commit, the two binaries
-        // built minutes apart, interleaved in one window, best-of-3 on a
-        // 4M-iteration loop: total wall 664 ms debug vs 392 ms release
-        // (~1.7x); with process startup subtracted, the loop work itself
-        // is 519 ms vs 83 ms. Quote the range, not a single figure --
-        // release's own startup measured consistently HIGHER (259-308 ms
-        // vs 144-179 ms), which is unexplained and makes the subtracted
-        // number the noisier of the two. An earlier cross-vintage
-        // measurement of the same thing gave 438/237 and is superseded by
-        // this one; on this shared box absolute timings only mean
-        // anything against a baseline taken in the same window.
-        eprintln!("  warning: this is a DEBUG build of qu, so the artifact ships a debug");
-        eprintln!("           interpreter and will run markedly slower. Build with a");
-        eprintln!("           release qu (bash tools/build_qu.sh) to avoid this.");
-    }
-    Ok(())
-}
-
-/// Whether a program shows a window of its own and asks nothing in the
-/// console, so that the console beside it is only in the way.
-fn opens_a_window(files: &[(String, String)]) -> bool {
-    use qu_lexer::Tok;
-    let mut window = false;
-    for (_, src) in files {
-        for w in qu_lexer::lex(src).windows(2) {
-            if let (Tok::Ident(name), Tok::Op("(")) = (&w[0].tok, &w[1].tok) {
-                match name.as_str() {
-                    "open_app" | "Frame" => window = true,
-                    "read_input" => return false,
-                    _ => {}
-                }
-            }
-        }
-    }
-    window
-}
-
 /// Human-readable description of the stub this `qu` would copy: its
 /// optimisation level and the optional modules compiled into it.
 ///
@@ -817,23 +400,6 @@ fn stub_profile() -> String {
     // was never compiled in, rather than assume a runtime fallback.
     let gpu_note = if cfg!(feature = "gpu") { "" } else { " (no gpu)" };
     format!("qu {} {profile}, features: {feat}{gpu_note}", env!("CARGO_PKG_VERSION"))
-}
-
-/// Default `qu build` output path: `<dir>/name.qu` -> `<dir>/name.exe` on
-/// Windows, `<dir>/name` elsewhere — mirrors `default_diary_path`'s same
-/// dir-preserving, extension-swapping shape.
-fn default_build_output_path(input: &str) -> String {
-    let p = std::path::Path::new(input);
-    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("a");
-    let base = match p.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => format!("{}/{stem}", dir.display()),
-        _ => stem.to_string(),
-    };
-    if cfg!(windows) {
-        format!("{base}.exe")
-    } else {
-        base
-    }
 }
 
 fn arg(args: &[String], i: usize) -> Option<&str> {
@@ -2656,8 +2222,11 @@ fn print_help() {
          run <file.qu> --folder <folder>   look for imports there, not beside the file\n  \
          run <file.qu> --report <path.html>   additive: also write a self-contained HTML report\n  \
                            (source + captured output + any figure, retro window-chrome styled)\n  \
-         build <file.qu> [-o <output>] [--console | --no-console]   produce a standalone executable that runs the script\n  \
-                           with no qu install needed -- see `qu build` in the file header comment\n  \
+         build <file.qu> [-o <output>] [--with <file or folder>] [--icon <file.ico>] [--name <text>]\n  \
+                           [--version <1.2.3>] [--target linux|linux-arm64|linux-static|windows|windows-arm64]\n  \
+                           [--qu <file>] [--console | --no-console]   make a program of its own that runs\n  \
+                           the script on a PC without Qu; the pages of open_app(...) and the files of\n  \
+                           program_file(...) go in by themselves, others with --with\n  \
          check <file.qu ...> [--json]   syntax, and unknown functions, names and options; runs nothing\n  \
          compare <old.qu> <new.qu> [--runs <n>] [--rtol <x>] [--ignore <a,b>] [--json]   run both in turn:\n  \
          are printed text, figures and variables the same, and which one is faster?\n  \
@@ -2695,17 +2264,6 @@ mod tests {
 
     fn strs(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
-    }
-
-    #[test]
-    fn a_program_with_a_window_needs_no_console() {
-        let opens = |src: &str| super::opens_a_window(&[("a.qu".into(), src.into())]);
-        assert!(opens("f = Frame(\"x\")\nf.show()"));
-        assert!(opens("open_app(\"page\", api=h)"));
-        assert!(!opens("# open_app(\"page\")\nprint(\"Frame(1)\")"));
-        assert!(!opens("n = read_input(\"How many? \")\nf = Frame(\"x\")"));
-        assert!(super::opens_a_window(&[("a.qu".into(), "import \"b\"".into()), ("b.qu".into(), "Frame(\"x\")".into())]));
-        assert!(super::cmd_build(&["x.qu".to_string(), "--consol".to_string()]).unwrap_err().contains("--console"));
     }
 
     #[test]

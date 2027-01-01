@@ -68,7 +68,7 @@ fn isin(args: &[Value]) -> R<Value> {
         Value::Num(_) | Value::Str(_) | Value::Bool(_) => Value::Bool(hits[0]),
         Value::Mat(m) => {
             let data = hits.iter().map(|h| f64::from(u8::from(*h))).collect();
-            Value::Mat(Arc::new(qu_core::matrix::Matrix::from_col_major(m.rows(), m.cols(), data)))
+            Value::Mat(Arc::new(qu_core::matrix::Matrix::from_col_major(m.rows(), m.cols(), data).into_logical()))
         }
         _ => Value::Mask(hits),
     })

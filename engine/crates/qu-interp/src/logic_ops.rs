@@ -19,7 +19,7 @@
 //! does), a flat array gives a mask (or numbers, for bit arithmetic), two
 //! single values give a single value.
 
-use crate::{e, matrix_ew, signal_meta::{self, SigMeta}, truthy, untensor, SpectrumNorm, Value, R};
+use crate::{as_condition, e, matrix_ew, signal_meta::{self, SigMeta}, truthy, untensor, SpectrumNorm, Value, R};
 use std::sync::Arc;
 
 /// Largest magnitude at which every whole number is exact in an `f64`, the
@@ -118,9 +118,10 @@ fn zip(op: &str, a: Value, b: Value, f: fn(f64, f64) -> f64) -> R<Value> {
 }
 
 /// A 0/1 result as the boolean value of its shape.
-fn as_boolean(v: Value) -> Value {
+pub(crate) fn as_boolean(v: Value) -> Value {
     match v {
         Value::Num(x) => Value::Bool(x != 0.0),
+        Value::Mat(m) => as_condition(m),
         Value::Vec(xs) => Value::Mask(xs.iter().map(|&x| x != 0.0).collect()),
         other => other,
     }

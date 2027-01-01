@@ -37,15 +37,15 @@ export interface ModelDef {
   tasks: Task[];
   blurb: string;
   params: ParamDef[];
-  /** Needs exactly two classes. */
-  binaryOnly?: boolean;
   /** Part of the "compare models" lineup for its task. */
   comparable?: boolean;
 }
 
 export const MODELS: ModelDef[] = [
-  { id: 'logistic', label: 'Logistic regression', tasks: ['classification'], binaryOnly: true, comparable: true, params: [],
-    blurb: 'A straight-line boundary with probabilities. Fast and readable; fails when the classes are not linearly separable. Two classes only.' },
+  { id: 'logistic', label: 'Logistic regression', tasks: ['classification'], comparable: true, params: [
+      { id: 'l2', label: 'Penalty l2', kind: 'float', def: 1, min: 0, max: 1000, step: 0.1, tune: '0.01, 0.1, 1, 10' },
+    ],
+    blurb: 'A straight-line boundary with probabilities. Fast and readable; fails when no straight line separates the classes.' },
   { id: 'knn', label: 'k-nearest neighbours', tasks: ['classification', 'regression'], comparable: true,
     blurb: 'Votes (or averages) the k closest training rows. No training, follows any shape; scale the features first.',
     params: [{ id: 'k', label: 'Neighbours k', kind: 'int', def: 5, min: 1, max: 200, tune: '1, 3, 5, 9, 15' }] },
@@ -68,8 +68,8 @@ export const MODELS: ModelDef[] = [
   { id: 'qda', label: 'Quadratic discriminant analysis', tasks: ['classification'],
     blurb: 'Like LDA but each class has its own covariance, so the boundary can curve. Needs enough rows per class.',
     params: [{ id: 'reg', label: 'Regularisation (0..1)', kind: 'float', def: 0, min: 0, max: 1, step: 0.05, tune: '0, 0.1, 0.5' }] },
-  { id: 'svm', label: 'Support vector machine', tasks: ['classification'], binaryOnly: true, comparable: true,
-    blurb: 'Maximum-margin boundary, curved with the rbf kernel. Strong on small clean data; scale the features. Two classes only.',
+  { id: 'svm', label: 'Support vector machine', tasks: ['classification'], comparable: true,
+    blurb: 'Maximum-margin boundary, curved with the rbf kernel. Strong on small clean data.',
     params: [
       { id: 'kernel', label: 'Kernel', kind: 'select', def: 'rbf', options: ['linear', 'rbf', 'poly'] },
       { id: 'C', label: 'C (margin vs errors)', kind: 'float', def: 1, min: 0.001, max: 1000, tune: '0.1, 1, 10' },
@@ -88,7 +88,11 @@ export const MODELS: ModelDef[] = [
       { id: 'max_depth', label: 'Max depth', kind: 'int', def: 3, min: 1, max: 12, tune: '2, 3, 5' },
     ] },
   { id: 'svr', label: 'Support vector regression', tasks: ['regression'], comparable: true,
-    blurb: 'Support-vector fit of a smooth curve. Engine defaults; scale the features.', params: [] },
+    blurb: 'Support-vector fit: a curve with the rbf kernel, a straight line with the linear one. Small errors cost nothing.',
+    params: [
+      { id: 'kernel', label: 'Kernel', kind: 'select', def: 'rbf', options: ['linear', 'rbf', 'poly'] },
+      { id: 'C', label: 'C (margin vs errors)', kind: 'float', def: 1, min: 0.001, max: 1000, tune: '0.1, 1, 10' },
+    ] },
   { id: 'pls', label: 'Partial least squares', tasks: ['regression'],
     blurb: 'Regression on a few latent components: the chemometrics workhorse for many correlated features.',
     params: [{ id: 'k', label: 'Components', kind: 'int', def: 2, min: 1, max: 50, tune: '1, 2, 3, 5' }] },
@@ -140,7 +144,7 @@ export const COMPARE_METRICS: Record<'classification' | 'regression', Array<{ id
   classification: [
     { id: 'accuracy', label: 'accuracy', higherIsBetter: true },
     { id: 'f1', label: 'F1 (macro)', higherIsBetter: true },
-    { id: 'roc_auc', label: 'ROC-AUC (hard labels, binary)', higherIsBetter: true },
+    { id: 'roc_auc', label: 'ROC-AUC (two classes)', higherIsBetter: true },
   ],
   regression: [
     { id: 'r2', label: 'R-squared', higherIsBetter: true },
@@ -334,7 +338,14 @@ export function parseRange(text: string): number[] | null {
   return nums.every((n) => Number.isFinite(n)) ? nums : null;
 }
 
-export const tunableParams = (modelId: string): ParamDef[] => (modelById(modelId)?.params ?? []).filter((p) => p.tune !== undefined);
+/** What a grid search varies. A linear kernel has no gamma: trying three of
+ *  them would fit the same model three times. */
+export const tunableParams = (spec: MlSpec, modelId: string = spec.model): ParamDef[] => {
+  const all = modelById(modelId)?.params ?? [];
+  const kernel = all.find((p) => p.id === 'kernel');
+  const straight = kernel !== undefined && paramValue(spec, modelId, kernel) === 'linear';
+  return all.filter((p) => p.tune !== undefined && !(straight && p.id === 'gamma'));
+};
 export const rangeText = (spec: MlSpec, modelId: string, p: ParamDef): string => spec.tune.ranges[`${modelId}.${p.id}`] ?? p.tune ?? '';
 
 /** The reason the spec cannot run, in plain words, or null. */
@@ -372,7 +383,6 @@ export function validateMl(spec: MlSpec): string | null {
       const k = target.levels.length;
       if (k < 2) return `Classification needs at least two classes, but "${spec.target}" has ${k}.`;
       if (k > MAX_LEVELS) return `"${spec.target}" has more than ${MAX_LEVELS} classes.`;
-      if (m.binaryOnly && k !== 2) return `${m.label} handles exactly two classes, but "${spec.target}" has ${k}. Pick another model (forest, k-nearest neighbours, naive Bayes, LDA or the neural network).`;
       for (const l of target.levels) if (BAD_LITERAL.test(l)) return `The class "${l}" contains characters that cannot be written in a Qu string (quotes, braces, backslash). Clean the data first.`;
     }
   } else if (spec.target) {
@@ -429,11 +439,9 @@ export function validateMl(spec: MlSpec): string | null {
       for (const id of spec.compare.models) {
         const cm = modelById(id);
         if (!cm || !cm.comparable || !cm.tasks.includes(spec.task)) return `"${id}" cannot be compared for ${spec.task}.`;
-        if (cm.binaryOnly && target && target.levels.length !== 2) return `${cm.label} handles exactly two classes, but "${spec.target}" has ${target.levels.length}: untick it.`;
       }
       if (!COMPARE_METRICS[spec.task as 'classification' | 'regression'].some((x) => x.id === spec.compare.metric)) return 'Pick a comparison metric that fits the task.';
       if (spec.compare.metric === 'roc_auc' && target && target.levels.length !== 2) return 'ROC-AUC needs two classes: pick accuracy or F1.';
-      if (spec.task === 'classification' && spec.compare.metric === 'accuracy' && target && target.levels.length > 2) return 'The engine cross_val accuracy mistakes class labels above 1 for scores, so it is wrong for more than two classes. Compare with F1 (macro) instead.';
     } else if (spec.model === 'net') {
       const n = spec.net;
       if (!n.layers.length) return 'Add at least one hidden layer.';
@@ -449,7 +457,7 @@ export function validateMl(spec: MlSpec): string | null {
       if (spec.eval.method === 'cv') return 'The neural network trains once with a validation split: use the hold-out evaluation.';
     } else if (spec.tune.enabled) {
       if (spec.eval.method === 'cv') return 'Tuning picks parameters on the training rows, then evaluates on the test rows: use the hold-out evaluation (or compare models).';
-      const tp = tunableParams(spec.model);
+      const tp = tunableParams(spec);
       if (!tp.length) return `${m.label} has nothing to tune.`;
       let combos = 1;
       for (const p of tp) {
@@ -720,7 +728,7 @@ export function fitCall(spec: MlSpec, id: string, pv: (pid: string) => string): 
   const kind = taskKind(spec);
   const seed = spec.eval.seed;
   switch (id) {
-    case 'logistic': return 'logistic_model(X, y)';
+    case 'logistic': return `logistic_model(X, y, l2 = ${pv('l2')})`;
     case 'knn': return `knn_model(X, y, ${pv('k')}, kind = ${q(kind)})`;
     case 'tree': return `tree_model(X, y, max_depth = ${pv('max_depth')}, min_samples_split = ${pv('min_samples_split')}, kind = ${q(kind)})`;
     case 'forest': return `random_forest_model(X, y, ${pv('n_trees')}, max_depth = ${pv('max_depth')}, seed = ${seed}, kind = ${q(kind)})`;
@@ -731,7 +739,7 @@ export function fitCall(spec: MlSpec, id: string, pv: (pid: string) => string): 
     case 'ols': return 'ols_model(X, y)';
     case 'ridge': return `ridge_model(X, y, ${pv('alpha')})`;
     case 'gboost': return `gradient_boosting_model(X, y, ${pv('n_trees')}, learning_rate = ${pv('learning_rate')}, max_depth = ${pv('max_depth')})`;
-    case 'svr': return 'svr_model(X, y)';
+    case 'svr': return `svr_model(X, y, kernel = ${pv('kernel')}, C = ${pv('C')})`;
     case 'pls': return `pls_model(X, y, ${pv('k')})`;
     default: throw new Error(`fitCall: no supervised fit for ${id}`);
   }
@@ -753,18 +761,15 @@ function literalParams(spec: MlSpec, id: string, tuned: Set<string> = new Set())
 function scoreLines(id: string): string[] | null {
   switch (id) {
     case 'logistic':
-      return ['ml_score = 1 ./ (1 + exp(-(Xte * ml_model.coef + ml_model.intercept)))'];
     case 'lda':
-      return [
-        'ml_w = ml_model.precision * (ml_model.means[1, :] - ml_model.means[0, :])\'',
-        'ml_score = (Xte - 0.5 * (ml_model.means[0, :] + ml_model.means[1, :])) * ml_w + log(ml_model.priors[1] / ml_model.priors[0])',
-      ];
+    case 'qda':
     case 'bayes':
-      return [
-        'ml_ll0 = -0.5 * sum(log(ml_model.variances[0, :])) - 0.5 * sum((Xte - ml_model.means[0, :]) .^ 2 ./ ml_model.variances[0, :], axis = 1)',
-        'ml_ll1 = -0.5 * sum(log(ml_model.variances[1, :])) - 0.5 * sum((Xte - ml_model.means[1, :]) .^ 2 ./ ml_model.variances[1, :], axis = 1)',
-        'ml_score = ml_ll1 - ml_ll0 + log(ml_model.priors[1] / ml_model.priors[0])',
-      ];
+    case 'knn':
+    case 'tree':
+    case 'forest':
+      return ['ml_score = ml_model.predict(Xte, proba = true)'];
+    case 'svm':
+      return ['ml_score = ml_model.predict(Xte, decision = true)'];
     case 'net':
       return ['ml_score = softmax_rows(ml_model.predict(Xte))[:, 1]'];
     default:
@@ -966,7 +971,7 @@ function supervisedHoldout(spec: MlSpec, n: Need): string[] {
   const cls = spec.task === 'classification';
   const K = classLevels(spec).length;
   L.push(...splitLines(spec), '');
-  const tp = spec.tune.enabled ? tunableParams(id) : [];
+  const tp = spec.tune.enabled ? tunableParams(spec, id) : [];
   if (tp.length) {
     const tuned = new Set(tp.map((p) => p.id));
     const grid = tp.map((p) => `${p.id} = [${(parseRange(rangeText(spec, id, p)) ?? []).map(fnum).join(', ')}]`).join(', ');
@@ -1003,9 +1008,12 @@ function supervisedHoldout(spec: MlSpec, n: Need): string[] {
 function learningCurve(spec: MlSpec, n: Need, tuned: boolean): string[] {
   need(n, 'quality', 'emit');
   const kind = taskKind(spec);
-  const fit = tuned ? 'ml_fit_p(Xtr[0:ml_m - 1, :], ytr[0:ml_m - 1], ml_gs.best_params)' : 'ml_fit(Xtr[0:ml_m - 1, :], ytr[0:ml_m - 1])';
+  const fit = tuned ? 'ml_fit_p(ml_lc_X[0:ml_m - 1, :], ml_lc_y[0:ml_m - 1], ml_gs.best_params)' : 'ml_fit(ml_lc_X[0:ml_m - 1, :], ml_lc_y[0:ml_m - 1])';
   return [
-    '# ---- Learning curve: score against the number of training rows',
+    '# ---- Learning curve: score against the number of training rows, taken in random order',
+    `ml_lc_o = argsort(rand(rows(Xtr), seed = ${spec.eval.seed}))`,
+    'ml_lc_X = Xtr[ml_lc_o, :]',
+    'ml_lc_y = ytr[ml_lc_o]',
     'ml_lc_n = []',
     'ml_lc_tr = []',
     'ml_lc_te = []',
@@ -1013,7 +1021,7 @@ function learningCurve(spec: MlSpec, n: Need, tuned: boolean): string[] {
     '    ml_m = max(round(rows(Xtr) * ml_i / 8), 8)',
     '    try',
     `        ml_mm = ${fit}`,
-    `        ml_lc_tr = append(ml_lc_tr, ml_quality(${q(kind)}, ytr[0:ml_m - 1], ml_mm.predict(Xtr[0:ml_m - 1, :])))`,
+    `        ml_lc_tr = append(ml_lc_tr, ml_quality(${q(kind)}, ml_lc_y[0:ml_m - 1], ml_mm.predict(ml_lc_X[0:ml_m - 1, :])))`,
     `        ml_lc_te = append(ml_lc_te, ml_quality(${q(kind)}, yte, ml_mm.predict(Xte)))`,
     '        ml_lc_n = append(ml_lc_n, ml_m)',
     '    catch ml_e',

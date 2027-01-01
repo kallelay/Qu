@@ -548,8 +548,7 @@ fn same_column(a: &Column, b: &Column) -> bool {
 }
 
 /// A table as plain CSV, refused when reading it back would not give the
-/// same table (a comma or line break in a text, text that looks like a
-/// number, ...). Qu's CSV has no quoting.
+/// same table (text that looks like a number, ...).
 fn table_csv(t: &Table) -> Result<String, String> {
     let text = t.to_csv();
     if t.nrows() == 0 {
@@ -558,12 +557,12 @@ fn table_csv(t: &Table) -> Result<String, String> {
     let back = Table::from_csv(&text).map_err(|_| ())
         .and_then(|b| (b.column_names() == t.column_names() && b.nrows() == t.nrows()).then_some(b).ok_or(()));
     let Ok(back) = back else {
-        return Err("this table cannot be written as CSV and read back unchanged (a text or a column name holds a comma or a line break, or a row is empty); write it to a .json file instead".into());
+        return Err("this table cannot be written as CSV and read back unchanged; write it to a .json file instead".into());
     };
     for name in t.column_names() {
         if !same_column(t.col(name).unwrap(), back.col(name).unwrap()) {
             return Err(format!(
-                "column `{name}` cannot be written as CSV and read back unchanged (a text with surrounding spaces, or one that looks like a number); write the table to a .json file instead"
+                "column `{name}` cannot be written as CSV and read back unchanged (a text that looks like a number, or a column with nothing in it); write the table to a .json file instead"
             ));
         }
     }
@@ -602,9 +601,21 @@ fn table_csv_append(old_text: &str, t: &Table) -> Result<String, String> {
     if !out.ends_with('\n') {
         out.push_str(eol);
     }
-    for line in new.lines().skip(1) {
-        out.push_str(line);
-        out.push_str(eol);
+    // Without its head, which may have a line break in a quoted name.
+    let head = Table::from_columns(t.column_names().iter().map(|n| (n.to_string(), Column::Str(Vec::new()))).collect())?.to_csv();
+    let rows = new.strip_prefix(&head).unwrap_or_default();
+    if eol == "\n" {
+        out.push_str(rows);
+    } else {
+        // Only the ends of rows; a line break inside a text stays.
+        let mut inside = false;
+        for c in rows.chars() {
+            inside ^= c == '"';
+            if c == '\n' && !inside {
+                out.push('\r');
+            }
+            out.push(c);
+        }
     }
     Ok(out)
 }
@@ -625,7 +636,9 @@ fn join_tables(a: &Table, b: &Table) -> Result<Table, String> {
     let mut cols = Vec::new();
     for name in a.column_names() {
         let col = match (a.col(name).unwrap(), b.col(name).unwrap()) {
-            (Column::Num(x), Column::Num(y)) => Column::Num(x.iter().chain(y).copied().collect()),
+            (Column::Num(x), Column::Num(y)) => {
+                Column::Num(x.iter().chain(y).copied().collect::<crate::table::Nums>().as_logical(x.is_logical() && y.is_logical()))
+            }
             (Column::Str(x), Column::Str(y)) => Column::Str(x.iter().chain(y).cloned().collect()),
             _ => return Err(format!("column `{name}` holds text in one and numbers in the other")),
         };

@@ -573,16 +573,21 @@ mod screen {
 
 /// Where Qu keeps what belongs to this user and this PC.
 pub fn data_folder() -> PathBuf {
+    own_data_folder().unwrap_or_else(|| std::env::temp_dir().join("qu"))
+}
+
+/// The same, or `None` when the system names no folder of this user. For files
+/// that will be run or shown: everybody can write into the common one for
+/// temporary files.
+pub fn own_data_folder() -> Option<PathBuf> {
     let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let base = if cfg!(windows) {
+    if cfg!(windows) {
         var("LOCALAPPDATA").map(|p| p.join("Qu"))
     } else if cfg!(target_os = "macos") {
         var("HOME").map(|p| p.join("Library/Application Support/Qu"))
     } else {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|p| p.join(".local/share"))).map(|p| p.join("qu"))
     }
-    .unwrap_or_else(|| std::env::temp_dir().join("qu"));
-    base
 }
 
 /// Where the window's own browser profile is kept: its size and position, and

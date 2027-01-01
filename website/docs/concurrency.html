@@ -150,7 +150,7 @@
 <tr><td><code>run_for_stats</code> <br> <em>Added in v0.4.14</em></td><td><code>run_for_stats()</code></td><td>Reports how the most recent <code>run_for</code> went against the wall clock, as a record <code>{steps, overruns, max_lateness_ms, mean_lateness_ms, paced, pace, wall_ms, lateness_ms, missed, skipped, skipped_per_timer, skipped_times, overrun}</code> (the last five <em>added in v0.4.27</em>: <code>skipped</code> firings dropped by <code>overrun="skip"</code>, <code>skipped_per_timer</code> in registration order, <code>skipped_times</code> their scheduled times in seconds, <code>missed</code> = <code>overruns + skipped</code>). <code>steps</code> is the number of timer firings; lateness is how long after its wall-clock deadline a step started (0 or more, in milliseconds), given as the maximum, the mean and the full per-step <code>Vec</code> <code>lateness_ms</code>; <code>overruns</code> counts the steps later than the run's <code>tolerance=</code>; <code>wall_ms</code> is the wall-clock length of the whole call; <code>pace</code> is the factor asked for. After an unpaced <code>run_for</code>, <code>paced</code> is false, <code>pace</code> and the lateness figures are 0 and <code>lateness_ms</code> is empty. An error if no <code>run_for</code> has run yet.</td></tr>
 <tr><td><code>pump_watches</code></td><td><code>pump_watches()</code></td><td>Takes no arguments. Checks every registered <code>watch ... end</code> (§ Watches, below) exactly ONCE, right now, against its real current external state, firing the body of any whose state has genuinely changed since the last check. Unlike <code>run_for</code>, this is real-time, not simulated — a file's mtime, a variable's value, and an HTTP response body have no "virtual" equivalent to fast-forward through. Requires at least one <code>watch</code> to already be registered, or it errors. Returns an integer: the number of watches that fired on this call.</td></tr>
 <tr><td><code>spawn</code></td><td><code>spawn("fnName", arg1, arg2, ...)</code></td><td>Runs an already-defined user function on <code>rayon</code>'s global thread pool (the <code>Worker</code> abstraction). <code>"fnName"</code> (string) names a function already defined in this script; <code>arg1, arg2, ...</code> (any number of values of any type, zero or more) are forwarded to it positionally, exactly as if calling it directly. The worker gets an ISOLATED snapshot of the current globals and function table plus a freshly-drawn RNG seed — never the live shared environment — so nothing a worker does can race with the caller or another worker. Only a user-defined function can be spawned, never a builtin (builtins like <code>plot</code>/<code>savefig</code> mutate state with no meaning off the main thread). Returns a <code>Worker</code> handle (a lightweight opaque token, <code>type(w) == "worker"</code>) immediately, before the function has necessarily finished; <code>join</code>/<code>worker_done</code> observe completion via a <code>Mutex</code>+<code>Condvar</code> under the hood, since the pool's own dispatch is fire-and-forget. <em>Changed in v0.4.51:</em> what the worker prints comes out at the <code>join</code> that collects it, before the result or the error; it was discarded. A worker that is never joined prints nothing.</td></tr>
-<tr><td><code>join</code></td><td><code>join(w)</code> or <code>join(list, [delimiter])</code></td><td>Two unrelated forms selected by the argument's type. On a <code>Worker</code> handle <code>w</code> (from <code>spawn</code>): blocks the calling thread until that worker finishes, then returns its function's return value (whatever type that function produces), or re-raises whatever error the worker's body raised as an ordinary runtime error here on the caller. Consumes the handle — joining the same worker twice is an error. On a <code>List</code> of strings <code>list</code> (with an optional string <code>delimiter</code>, default <code>""</code>): the unrelated collection form, concatenating every element into one string with <code>delimiter</code> inserted between each pair — the inverse of <code>split</code>. Returns a string in this form.</td></tr>
+<tr><td><code>join</code></td><td><code>join(w)</code>, <code>join(list, [delimiter])</code> or <code>join(a, b, [key], [how=])</code></td><td>Three unrelated forms selected by the argument's type. Two tables are brought together by a key, see <a href="collections-strings.html#two-tables-join-vstack-hstack">tables</a> (<em>Added in v0.4.53</em>). On a <code>Worker</code> handle <code>w</code> (from <code>spawn</code>): blocks the calling thread until that worker finishes, then returns its function's return value (whatever type that function produces), or re-raises whatever error the worker's body raised as an ordinary runtime error here on the caller. Consumes the handle — joining the same worker twice is an error. On a <code>List</code> of strings <code>list</code> (with an optional string <code>delimiter</code>, default <code>""</code>): the unrelated collection form, concatenating every element into one string with <code>delimiter</code> inserted between each pair — the inverse of <code>split</code>. Returns a string in this form.</td></tr>
 <tr><td><code>worker_done</code></td><td><code>worker_done(w)</code></td><td>Non-blocking check of whether worker <code>w</code> (a <code>Worker</code> handle from <code>spawn</code>) has finished. Returns a boolean (<code>true</code>/<code>false</code>). The handle stays valid either way — still needs a later <code>join(w)</code> to actually retrieve the result or error.</td></tr>
 <tr><td><code>pmap</code></td><td><code>pmap(xs, f)</code></td><td>Applies a named user function to every element of <code>xs</code> (a <code>List</code>/vector of any length, elements of any type) across a work-stealing thread pool (<code>rayon</code>), same share-nothing isolation model as <code>spawn</code>/<code>parallel for</code> (each element gets its own env/funcs snapshot and an RNG stream drawn up front from the parent's stream, for reproducibility). <code>f</code> is a one-argument function applied to each element — the function itself (including a lambda, which is carried to the workers), or a <code>Str</code> naming one you defined; a builtin is accepted as a value but refused as a quoted name. Returns a new <code>List</code>/vector of the same length, holding each call's return value in the original order. <code>xs</code> comes first so <code></code></td><td>&gt;<code> composes naturally: </code>signals</td><td>&gt; pmap("extract_features")<code>. A panic in one element surfaces as an ordinary error rather than poisoning the whole pipeline.</code></td></tr>
 </table></div>
@@ -169,6 +169,16 @@ w = <span class="f">spawn</span>(<span class="s">"heavy"</span>, <span class="n"
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>abc
 a-b-c</pre></div></div>
+<h4>Case: tables</h4>
+<p><em>Added in v0.4.53.</em> <code>a</code> and <code>b</code> two tables with a column in common.</p>
+<div class="example hasout"><pre class="hl"><code>a = <span class="f">table</span>(<span class="a">id</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="a">v</span>=[<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>])
+b = <span class="f">table</span>(<span class="a">id</span>=[<span class="n">1</span>, <span class="n">3</span>], <span class="a">name</span>=[<span class="s">"x"</span>, <span class="s">"z"</span>])
+<span class="f">print</span>(<span class="f">join</span>(a, b, <span class="s">"id"</span>))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>id   v  name
+--  --  ----
+ 1  10  x   
+ 3  30  z   </pre></div></div>
 <h2 id="s36">Mutexes</h2>
 <p>Genuinely <strong>shared</strong> mutable state — the deliberate opt-in exception to <code>spawn</code>/<code>parallel for</code>'s default share-nothing design. Cloning a <code>Mutex</code> value (e.g. capturing it into a worker's environment snapshot) clones the handle, not the data — every clone still points at the same cell.</p>
 <div class="tablewrap"><table>
@@ -382,7 +392,7 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 <p><code>StreamURL(url)</code> wraps this same request as a read-only stream object (<code>read_line</code>/<code>read_all</code>/<code>eof</code>/<code>close</code>), polymorphic with <code>StreamFile</code> — see <a href="file-io.html#polymorphic-streams-streamfile--streamurl">Polymorphic Streams: <code>StreamFile</code> / <code>StreamURL</code></a>.</p>
 <h3>Serving a folder and a JSON API: <code>serve</code></h3>
 <p>Two one-liners:</p>
-<div class="example"><pre class="hl"><code><span class="f">serve</span>(<span class="n">8080</span>)                       <span class="c"># this folder, like `python -m http.server`</span>
+<div class="example norun"><pre class="hl"><code><span class="f">serve</span>(<span class="n">8080</span>)                       <span class="c"># this folder, like `python -m http.server`</span>
 <span class="f">serve</span>(<span class="n">8080</span>, <span class="a">api</span>=handler)          <span class="c"># ...and /api/... answered by your function</span>
 </code></pre>
 </div>
@@ -396,7 +406,7 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 <tr><td><code>stop_server</code></td><td><code>stop_server()</code></td><td>Ends the running <code>open_app</code> or <code>serve</code> once the current answer is sent; a window is closed. An error when none is running. <em>Added in v0.4.52</em></td></tr>
 </table></div>
 <p>A page, a folder and a small API in one script:</p>
-<div class="example"><pre class="hl"><code>items = (<span class="s">"pi"</span>, <span class="s">"e"</span>, <span class="s">"phi"</span>)
+<div class="example norun"><pre class="hl"><code>items = (<span class="s">"pi"</span>, <span class="s">"e"</span>, <span class="s">"phi"</span>)
 
 <span class="k">function</span> <span class="f">handler</span>(req)
     <span class="k">global</span> items
@@ -444,7 +454,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.000 ms, max 0.001 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.061 ms, max 5.019 ms; 2 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -485,7 +495,7 @@ temperature = <span class="n">80</span>        <span class="c"># prints "now 80"
 <tr><td><code>x = 9</code> (condition false)</td><td>no</td><td>fires</td><td>no</td><td>fires</td></tr>
 <tr><td><code>x = 9</code> (same value, false)</td><td>no</td><td>no</td><td>no</td><td>fires</td></tr>
 </table></div>
-<div class="example"><pre class="hl"><code>x = <span class="n">5</span>
+<div class="example hasout"><pre class="hl"><code>x = <span class="n">5</span>
 on every x &lt; <span class="n">3</span> <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"low: {x}"</span>)
 <span class="k">end</span>
@@ -499,7 +509,10 @@ on <span class="f">every</span>(x) <span class="k">do</span> v
 <span class="k">end</span>
 x = <span class="n">8</span>                   <span class="c"># prints "wrote 8", although it did not change</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>low: 2
+low: 1
+low: 1
+wrote 8</pre></div></div>
 <p>What counts as a write: a plain, compound (<code>x += 1</code>), element (<code>v[2] = 5</code>), handle field (<code>h.color = "red"</code>) or <code>@</code> assignment, a <code>for</code> loop variable, and a <code>global</code> assignment inside a function. A function's own local of the same name is not the watched variable. Assigning a whole vector, matrix or record is a write to each of its elements and fields, so <code>on every(v[2])</code> also runs on <code>v = [0, 0, 0]</code>. An element write through a slice or a mask (<code>v[1:3] = 0</code>) cannot say whether it hit the one watched element; there <code>on every(v[2])</code> runs only if that element's value changed. A condition on a whole-array write is always one write.</p>
 <p><code>on every &lt;condition&gt;</code> has to know which variables to look at, so the condition may use variables, operators, indexing and the plain functions <code>abs</code>, <code>all</code>, <code>any</code>, <code>ceil</code>, <code>floor</code>, <code>isempty</code>, <code>isnan</code>, <code>length</code>, <code>max</code>, <code>mean</code>, <code>median</code>, <code>min</code>, <code>norm</code>, <code>numel</code>, <code>rms</code>, <code>round</code>, <code>sqrt</code>, <code>std</code> and <code>sum</code>. A condition that calls a function of your own, or reads a handle (a queue, a channel, a file), is an error at the <code>on</code> line; write <code>on every(x)</code> for the variable that matters, and test the rest in the body. It does not run at registration unless <code>now=true</code> (and then only if the condition is true).</p>
 <p><code>every</code> is also the timer word (<code>every 0.1 do ... end</code>). <code>on</code> followed directly by <code>every</code> and then something <code>every</code> can modify (a name, a number, <code>not</code>, a parenthesis) is the new form; a variable called <code>every</code> used as the whole condition (<code>on every == 1</code>, <code>on every do</code>, <code>on every once</code>, <code>on every as h</code>) is still a plain condition.</p>
@@ -553,7 +566,7 @@ alarm at 9</pre></div></div>
 </table></div>
 <p><code>start(h)</code> and <code>restart(h)</code> do not change the count: only <code>rearm</code> does. Events that happen while a handler is disabled are not counted. A used-up handler cannot recurse, so a <code>once</code> handler may write what it watches without <code>reentry=</code>. <code>restart(h)</code> on a removed handler is an error since v0.4.28 (it used to do nothing).</p>
 <p>On a timer the count is for the handler, across every <code>run_for</code>. That is the difference from <code>on elapsedOnce(t)</code>, which fires once in <strong>each</strong> <code>run_for</code> (and so takes no <code>once</code>, <code>repeat=</code> or <code>rearm</code>).</p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
+<div class="example"><pre class="hl"><code>t = <span class="f">timer</span>(<span class="n">1</span>)
 <span class="f">start</span>(t)
 on <span class="f">elapsed</span>(t) once <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"warmed up"</span>)
@@ -564,21 +577,7 @@ on <span class="f">elapsedOnce</span>(t) <span class="k">do</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints both</span>
 <span class="f">run_for</span>(<span class="n">3</span>)              <span class="c"># prints "run started" only</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-low: 0.841471
-wrote 0.841471
-    ... 1191 more lines</pre></div></div>
+</div>
 <p>A used-up timer handler stays registered, so <code>run_for</code> still runs its full duration, reporting 0 firings if nothing else is live. With <code>overrun="skip"</code>, a handler with one firing left is never dropped. Calling <code>rearm</code> on a timer handler after the last <code>run_for</code> is reported at the end of a script, like a timer that was never run.</p>
 <p>Rules:</p>
 <ul>
@@ -600,7 +599,7 @@ wrote 0.841471
 <tr><td><code>watch url</code></td><td><code>watch url(url, [interval_seconds=]) [do] ... end</code></td><td><code>url</code> (string, must include the scheme). <code>interval_seconds</code> (optional number, default <code>5</code>, real wall-clock seconds) bounds how often this actually fetches over the network. Fires when a fresh <code>http_get</code>-equivalent fetch of <code>url</code>'s response body differs from the last fetch; a <code>pump_watches()</code> call landing before the interval has elapsed is a cheap no-op that doesn't touch the network. The baseline is one real fetch performed at registration time. A statement, no value.</td></tr>
 </table></div>
 <p><code>watch</code> is for noticing when something outside your script's own control flow changes — a config file another process might edit, a variable some other part of a larger script mutates, or a URL whose content might update — without polling it by hand on every loop iteration. Registering a <code>watch</code> costs nothing until you actually call <code>pump_watches()</code>, which checks every registered watch once against its current state. The example below watches a file for a modification-time change: the first <code>pump_watches()</code> call sees no change (the file hasn't been touched since registration) and fires nothing, then <code>touch</code> bumps the file's mtime and the second call detects that and runs the watch's body, incrementing <code>fires</code> — both counts are printed so the before/after difference is visible:</p>
-<div class="example hasout"><pre class="hl"><code>fires = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>fires = <span class="n">0</span>
 watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span class="k">do</span>
     fires = fires + <span class="n">1</span>
 <span class="k">end</span>
@@ -610,10 +609,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 <span class="f">pump_watches</span>()          <span class="c"># real mtime change -&gt; 1 fired</span>
 <span class="f">print</span>(fires)             <span class="c"># 1</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>· pump_watches(): 0 watch firing(s) across 1 registered watch(es)
-0
-· pump_watches(): 1 watch firing(s) across 1 registered watch(es)
-1</pre></div></div>
+</div>
 <h2 id="s363">Serial Port I/O</h2>
 <p>Real UART/RS-232/USB-serial device I/O (§ real serial port I/O, 2026-09-01), via the <code>serialport</code> crate — placed in this same chapter as <code>http_get</code>/the TCP socket library above rather than a disconnected new chapter, for the same "nearest existing I/O-flavored home" reasoning. It follows <code>Value::File</code>/<code>Value::TcpConn</code>'s own opaque-handle convention: a constructor returns a live handle, and <code>handle.method(...)</code> sugar makes <code>.read_line()</code>-style calls work with no special-casing.</p>
 <div class="tablewrap"><table>
@@ -636,7 +632,7 @@ watch <span class="f">file</span>(<span class="s">"config.txt"</span>) <span cla
 </table></div>
 <p>A port, real or virtual, takes the readers and writers of the <a href="file-io.html">File I/O</a> chapter: <code>read_line</code>, <code>read_until</code>, <code>read_bytes</code>, <code>read_float</code>, <code>read_int</code>, <code>read_struct</code>, <code>peek_line</code>, <code>write</code>, <code>write_line</code>, <code>write_float</code>, <code>write_int</code> and the rest, then <code>close</code>. <code>write(p, data)</code> takes text or a byte vector and adds nothing. A read waits at most <code>timeout_ms</code> for the next byte, or <code>timeout=</code> seconds for the whole call when you pass one (<code>read_line(p, timeout=0.2)</code>, since v0.4.37). <code>read_all</code>, <code>eof</code> and <code>seek</code> are errors on a port.</p>
 <h3>Without hardware</h3>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -650,8 +646,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
 <span class="f">print</span>(<span class="f">read_line</span>(port))              <span class="c"># none, after 100 ms</span>
 <span class="f">close</span>(port)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
-none</pre></div></div>
+</div>
 <p>A pair is two ends of one cable. Damage a bit and a CRC check fails:</p>
 <div class="example"><pre class="hl"><code>ends = <span class="f">serial_pair</span>(<span class="a">timeout_ms</span>=<span class="n">100</span>, <span class="a">corrupt</span>=<span class="n">12</span>)
 tx = ends[<span class="n">0</span>]
@@ -683,7 +678,7 @@ line = <span class="f">read_line</span>(conn)                              <span
 </code></pre>
 </div>
 <p>For a binary protocol instead of line-oriented text, <code>.read_bytes(n)</code> is the one to reach for: it collects raw bytes rather than splitting on newlines, which matters when a device sends fixed-size frames or non-text payloads. <code>.available()</code> is the non-blocking companion check — how much has already arrived in the OS's input buffer right now, useful for deciding whether a read is even worth attempting before committing to <code>timeout_ms</code>'s wait. The example below checks availability, then attempts to read up to 4 bytes (an honest short read if <code>timeout_ms</code> elapses first), and prints both numbers so the non-blocking check and the actual read result are both visible — this one already guards the no-hardware case explicitly:</p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
     n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
@@ -694,13 +689,13 @@ line = <span class="f">read_line</span>(conn)                              <span
     <span class="f">print</span>(<span class="s">"no serial hardware attached"</span>)
 <span class="k">end</span> <span class="k">if</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>available=0, got 0 byte(s)</pre></div></div>
+</div>
 <p><strong>A genuine real-time capture-and-process demo</strong> — <code>catalog/qu_serial_realtime.qu</code> — opens a serial port, reads incoming lines in a bounded loop as they arrive, converts each to a number, and prints a running moving average/min/max after every reading, catching an open failure (no matching device attached) as a clean, expected error rather than a crash. There is no live GUI window to push points into mid-script; since v0.4.42 a script can instead rewrite a page that reloads itself (see <em>Following an acquisition</em> in the <a href="plotting.html">Plotting</a> chapter).</p>
 <h2 id="s398">Serial cookbook</h2>
 <p>Every example here runs on virtual ports (<code>serial_pair</code>, <code>serial_mock</code>), and its output below is what Qu printed. Nothing was run against a real OS port, because the machine had none: the <code>serial_open</code> behaviour is described from its documentation, not measured. A real instrument adds latency and noise a virtual wire does not have. (<em>Added in v0.4.33.</em>)</p>
 <h3>Serial handles in <code>spawn</code>ed workers</h3>
 <p>A serial handle can be passed to a <code>spawn()</code>ed worker, which then reads and writes it like the main script does. Verified on <code>serial_pair</code>; unverified on a real port.</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">reader</span>(port)
     <span class="k">return</span> <span class="f">read_bytes</span>(port, <span class="n">4</span>)
 <span class="k">end</span> <span class="k">function</span>
 
@@ -709,7 +704,7 @@ w = <span class="f">spawn</span>(<span class="s">"reader"</span>, ends[<span cla
 <span class="f">write</span>(ends[<span class="n">0</span>], [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>])
 <span class="f">print</span>(<span class="f">join</span>(w))                  <span class="c"># [1, 2, 3, 4]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>[1, 2, 3, 4]</pre></div></div>
+</div>
 <h3>What blocks, and what does not</h3>
 <ul>
 <li><code>read_line</code>, <code>read_bytes</code> and the typed readers wait at most the port's <code>timeout_ms</code>, then return <code>none</code> (or fewer bytes for <code>read_bytes</code>). Since v0.4.37 a single call can set its own limit: <code>read_line(port, timeout=0.2)</code> waits at most 0.2 s for the whole call, whatever the port's <code>timeout_ms</code> is (<code>timeout=0</code> takes what has already arrived and never waits). A line cut short by that deadline is NOT returned as a line: the partial bytes stay in the port and the call gives <code>none</code>. Asking for <code>timeout=</code> on a file or an in-memory stream is an error, since those never wait.</li>
@@ -891,7 +886,7 @@ done
 </code></pre>
 <h3>Ask, and do not read a stale answer</h3>
 <p><code>serial_flush(port)</code> drops input that arrived late, so a reply to an earlier, timed-out request is never read as the answer to the next one, and <code>read_line(port, timeout=)</code> bounds each wait:</p>
-<div class="example hasout"><pre class="hl"><code>tries_seen = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>tries_seen = <span class="n">0</span>
 <span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">global</span> tries_seen
     tries_seen = tries_seen + <span class="n">1</span>
@@ -917,16 +912,14 @@ done
 port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</span>=<span class="n">1000</span>)
 <span class="f">print</span>(<span class="f">query</span>(port, <span class="s">"*IDN?"</span>, <span class="n">0.05</span>, <span class="n">4</span>))
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>  attempt 1: no answer in 0.05 s
-  attempt 2: no answer in 0.05 s
-TUC,EIS-Mini,0001,1.0</pre></div></div>
+</div>
 <pre><code>  attempt 1: no answer in 0.05 s
   attempt 2: no answer in 0.05 s
 TUC,EIS-Mini,0001,1.0
 </code></pre>
 <h3>Instrument queries with <code>scpi</code></h3>
 <p>The <code>query</code> function above is one call since v0.4.42, and a reading comes back as a number or as an error:</p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -952,7 +945,10 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
     <span class="f">print</span>(err.message)
 <span class="k">end</span> <span class="k">try</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
+4.987
+[1.5, 2.5, 3.5]
+scpi: bad reply: "MEAS:CURR?" failed: "ERR" is not a number</pre></div></div>
 <pre><code>TUC,EIS-Mini,0001,1.0
 4.987
 [1.5, 2.5, 3.5]
@@ -1110,7 +1106,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

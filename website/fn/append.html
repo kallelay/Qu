@@ -92,7 +92,7 @@
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>(1, 4, 9, 16, 25, 36)
 6</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
-<div class="example"><pre class="hl"><code>items = (<span class="s">"pi"</span>, <span class="s">"e"</span>, <span class="s">"phi"</span>)
+<div class="example norun"><pre class="hl"><code>items = (<span class="s">"pi"</span>, <span class="s">"e"</span>, <span class="s">"phi"</span>)
 
 <span class="k">function</span> <span class="f">handler</span>(req)
     <span class="k">global</span> items
@@ -105,8 +105,35 @@
 
 <span class="f">serve</span>(<span class="n">8080</span>, <span class="s">"site/"</span>, <span class="a">api</span>=handler)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
-<div class="example"><pre class="hl"><code>sizes = [<span class="n">100</span>, <span class="n">1000</span>, <span class="n">10000</span>, <span class="n">100000</span>]
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/concurrency.html">concurrency</a></p>
+<div class="example hasout"><pre class="hl"><code>runs = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">1</span>, <span class="n">3</span>], <span class="a">force</span>=[<span class="n">10.1</span>, <span class="n">9.8</span>, <span class="n">10.4</span>, <span class="n">9.9</span>])
+parts = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">1</span>, <span class="n">2</span>], <span class="a">material</span>=[<span class="s">"steel"</span>, <span class="s">"brass"</span>])
+
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>))                <span class="c"># the rows with a partner</span>
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>, <span class="a">how</span>=<span class="s">"left"</span>))    <span class="c"># all of runs; no partner: an empty cell</span>
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>, <span class="a">how</span>=<span class="s">"anti"</span>))    <span class="c"># those without a partner</span>
+
+more = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">2</span>], <span class="a">force</span>=[<span class="n">9.7</span>])
+<span class="f">print</span>([runs; more])                              <span class="c"># rows below rows, as vstack(runs, more)</span>
+<span class="f">print</span>(<span class="f">append</span>(runs, {<span class="a">part</span> = <span class="n">3</span>, <span class="a">force</span> = <span class="n">10.0</span>}))    <span class="c"># one row more</span>
+<span class="f">print</span>(<span class="f">hstack</span>(runs, <span class="f">table</span>(<span class="a">day</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>])))     <span class="c"># columns beside columns</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>part  force  material
+----  -----  --------
+   1   10.1  steel   
+   2    9.8  brass   
+   1   10.4  steel   
+part  force  material
+----  -----  --------
+   1   10.1  steel   
+   2    9.8  brass   
+   1   10.4  steel   
+   3    9.9          
+part  force
+----  -----
+   3    9.9
+    ... 20 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
+<div class="example hasout"><pre class="hl"><code>sizes = [<span class="n">100</span>, <span class="n">1000</span>, <span class="n">10000</span>, <span class="n">100000</span>]
 times = []
 <span class="k">for</span> n <span class="k">in</span> sizes
     <span class="f">tic</span>()
@@ -120,25 +147,8 @@ times = []
 label = <span class="f">estimate_complexity</span>(sizes, times)   <span class="c"># e.g. "O(n)"</span>
 <span class="f">print</span>(<span class="s">"estimated complexity label = {label}"</span>)
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
-<div class="example hasout"><pre class="hl"><code>lp = <span class="f">butter</span>(<span class="n">4</span>, <span class="s">"low"</span>, <span class="n">80</span>, <span class="n">1000</span>)
-
-<span class="k">function</span> <span class="f">lp_block</span>(b, st)
-    s   = st
-    out = ()
-    <span class="k">for</span> v <span class="k">in</span> b
-        s   = <span class="f">filter_next</span>(s, v)
-        out = <span class="f">append</span>(out, s.y)
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="k">return</span> (out, s)
-<span class="k">end</span> <span class="k">function</span>
-
-p = <span class="f">processor</span>(<span class="s">"lp_block"</span>, <span class="a">block</span> = <span class="n">256</span>, <span class="a">state</span> = <span class="f">filter_init</span>(lp), <span class="a">rate</span> = <span class="n">1000</span>)
-y = <span class="f">process</span>(p, x)          <span class="c"># or: p.process(x)</span>
-
-<span class="f">print</span>(<span class="s">"{p.latency} samples, {p.latency_ms} ms"</span>)   <span class="c"># 256 samples, 256 ms</span>
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>256 samples, 256 ms</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
+<div class="out"><span class="lbl">output</span><pre>· estimated complexity: O(n) (R^2 = 1.0000, coefficient = 7.937e-9)
+estimated complexity label = O(n)</pre></div></div><p class="fnfrom">from <a href="../docs/repl-diagnostics.html">repl-diagnostics</a></p>
 <h2>How it works</h2>
 <p><code>append(collection, value)</code> — returns a NEW list/vector with <code>value</code> added at the end; the natural companion to <code>insert</code>/<code>remove</code>, same immutable-return convention.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -153,7 +163,7 @@ y = <span class="f">process</span>(p, x)          <span class="c"># or: p.proces
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

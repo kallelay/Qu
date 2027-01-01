@@ -26,6 +26,14 @@ pub(crate) fn wrap(v: Value, tag: UnitTag) -> Value {
     }
 }
 
+/// How many kelvin one step of a temperature scale is.
+pub(crate) fn kelvin_per_step(scale: TempScale) -> f64 {
+    match scale {
+        TempScale::Celsius => 1.0,
+        TempScale::Fahrenheit => 5.0 / 9.0,
+    }
+}
+
 /// `f` on every number of a real or complex scalar or array.
 fn map_numbers(v: Value, f: &(dyn Fn(f64) -> f64 + Sync)) -> Value {
     let c = |z: &Complex64| Complex64::new(f(z.re), f(z.im));
@@ -327,6 +335,7 @@ impl Interp {
         let matrix = rows > 0;
         // Flat column-major positions.
         let positions: Vec<usize> = match indices.len() {
+            1 if matrix => sel_to_vec(self.resolve_cells(&indices[0], rows, cols)?),
             1 => sel_to_vec(self.resolve_sel(&indices[0], len)?),
             2 if matrix => {
                 let rs = sel_to_vec(self.resolve_sel(&indices[0], rows)?);
@@ -388,8 +397,9 @@ impl Interp {
         if temp && scaling {
             return e(format!("`{op}=` is not defined on a temperature"));
         }
-        // Row-major order of the selected cells, which is how a matrix
-        // block on the right is read.
+        // The selected cells of a block are listed row by row, those of one
+        // index down the columns, and a matrix on the right is read likewise.
+        let down = indices.len() == 1;
         let many = |n: usize| -> R<()> {
             if n == positions.len() {
                 Ok(())
@@ -412,13 +422,19 @@ impl Interp {
                 many(m.len())?;
                 let (r, c) = m.shape();
                 let s = m.as_slice();
-                (0..r).flat_map(|i| (0..c).map(move |j| Complex64::real(s[j * r + i]))).collect()
+                match down {
+                    true => s.iter().map(|&x| Complex64::real(x)).collect(),
+                    false => (0..r).flat_map(|i| (0..c).map(move |j| Complex64::real(s[j * r + i]))).collect(),
+                }
             }
             Value::CMat(m) => {
                 many(m.len())?;
                 let (r, c) = (m.rows(), m.cols());
                 let s = m.as_slice();
-                (0..r).flat_map(|i| (0..c).map(move |j| s[j * r + i])).collect()
+                match down {
+                    true => s.to_vec(),
+                    false => (0..r).flat_map(|i| (0..c).map(move |j| s[j * r + i])).collect(),
+                }
             }
             other => return e(format!("cannot assign a {} into `{name}`", other.type_name())),
         };
@@ -517,6 +533,7 @@ const MERGES: &[&str] = &["union", "intersect", "setdiff", "min", "max", "append
 
 /// The answer is a count, an index, a flag, a shape or a pure ratio.
 const PLAIN_RESULT: &[&str] = &[
+    "corr_test",
     "length", "len", "numel", "size", "shape", "type", "typeof", "ndims", "rows", "cols", "isempty", "is_empty",
     "argmax", "argmin", "argsort", "sign", "isnan", "isinf", "isfinite", "any", "all", "nnz", "count",
     "angle", "phase", "arg", "kurtosis", "skewness", "crest_factor", "zscore", "corr", "corrcoef",
@@ -525,6 +542,7 @@ const PLAIN_RESULT: &[&str] = &[
 
 /// Drawing: the numbers are drawn, nothing is handed back to compute with.
 const DRAWING: &[&str] = &[
+    "qqplot",
     "plot", "scatter", "semilogx", "semilogy", "loglog", "bar", "barh", "stem", "stair", "hist", "histogram",
     "area", "errorbar", "fill_between", "pie", "boxplot", "violinplot", "imshow", "heatmap", "surf", "mesh",
     "contour", "contourf", "polar", "line", "axhline", "axvline", "hline", "vline", "xlim", "ylim", "zlim",
@@ -684,7 +702,9 @@ impl Interp {
                 return self.call_builtin(f, args, seed, style);
             }
         }
-        if AWARE.contains(&f) || args.first().is_some_and(is_container) {
+        // These hand the values with their unit to a function.
+        let to_a_function = f == "bootstrap" || f == "kstest" && crate::collections::is_callable_arg(self, args.get(1));
+        if AWARE.contains(&f) || to_a_function || args.first().is_some_and(is_container) {
             return self.call_builtin(f, args, seed, style);
         }
         let first_tag = args.iter().find_map(|a| match a {
@@ -701,6 +721,12 @@ impl Interp {
         // Both sides must be the same quantity, the answer is a flag or a place.
         if f == "isin" || f == "searchsorted" {
             return self.call_merging(f, args, seed, style).map(|v| split(v).0);
+        }
+        if crate::tally_ops::WITH_UNIT.contains(&f) {
+            return self.tally_with_unit(f, args, seed, style);
+        }
+        if crate::hypothesis::WITH_UNIT.contains(&f) {
+            return self.test_with_unit(f, args, tag, seed, style);
         }
         let strip = |args: Vec<Value>| -> Vec<Value> { args.into_iter().map(|a| split(a).0).collect() };
         if PLAIN_RESULT.contains(&f) || DRAWING.contains(&f) {
@@ -756,6 +782,67 @@ impl Interp {
             return self.reduction_unit(f, out, tag);
         }
         e(refusal(f, &tag))
+    }
+
+    /// `ttest` and the others: all values in one unit, and the means, the
+    /// difference and its limits have it, too.
+    fn test_with_unit(&mut self, f: &str, args: Vec<Value>, tag: UnitTag, seed: Option<u64>, mut style: Vec<(String, Value)>) -> R<Value> {
+        let unit = unit_tag_name(&tag);
+        let mut plain = Vec::with_capacity(args.len());
+        for (i, a) in args.into_iter().enumerate() {
+            let (v, t) = split(a);
+            let Some(t) = t else {
+                return e(format!("{f}: argument {} has no unit but the others are in {unit} -- write the unit on it", i + 1));
+            };
+            plain.push(self.convert_between(v, t, tag).map_err(|_| EvalError {
+                msg: format!("{f}: cannot compare {unit} with {}", unit_tag_name(&t)),
+            })?);
+        }
+        for (key, v) in style.iter_mut().filter(|(k, _)| k == "mu") {
+            let (n, t) = split(v.clone());
+            *v = match t {
+                Some(t) => self.convert_between(n, t, tag).map_err(|_| EvalError {
+                    msg: format!("{f}: {key}= is in {}, the values are in {unit}", unit_tag_name(&t)),
+                })?,
+                None if matches!(n, Value::Num(z) if z == 0.0) && !matches!(tag, UnitTag::Temp(_)) => n,
+                None => return e(format!("{f}: {key}= has no unit, the values are in {unit} -- write the unit on it")),
+            };
+        }
+        // A difference of temperatures is a plain number of kelvin.
+        let kelvin = if let UnitTag::Temp(s) = tag { Some(kelvin_per_step(s)) } else { None };
+        let fields = match self.call_builtin(f, plain, seed, style)? {
+            Value::Record(fields) => fields,
+            // `compare_groups`: the columns of a table are plain numbers, so
+            // the unit has a column of its own.
+            Value::Table(t) => {
+                let mut columns: Vec<(String, Column)> = Vec::new();
+                for name in t.column_names() {
+                    let column = t.col(name).cloned().unwrap_or(Column::Num(Vec::new().into()));
+                    columns.push((name.to_string(), match (column, kelvin) {
+                        (Column::Num(v), Some(k)) if name != "p" => Column::Num(v.iter().map(|x| x * k).collect()),
+                        (column, _) => column,
+                    }));
+                }
+                let shown = if kelvin.is_some() { "K".to_string() } else { unit.to_string() };
+                let p = columns.pop();
+                columns.push(("unit".into(), Column::Str(vec![shown; t.nrows()])));
+                columns.extend(p);
+                return Ok(Value::Table(Arc::new(Table::from_columns(columns).map_err(|msg| EvalError { msg })?)));
+            }
+            _ => return e(refusal(f, &tag)),
+        };
+        let of_a_difference = fields.iter().any(|(k, _)| k == "difference");
+        let named = fields.iter().map(|(k, v)| {
+            let has = crate::hypothesis::UNIT_FIELDS.contains(&k.as_str());
+            let gap = matches!(k.as_str(), "difference" | "spreads") || (of_a_difference && matches!(k.as_str(), "low" | "high"));
+            let v = match (kelvin, v) {
+                (Some(by), Value::Num(x)) if has && gap => return (k.clone(), Value::Num(x * by)),
+                (Some(by), Value::Vec(x)) if has && gap => return (k.clone(), Value::Vec(Arc::new(x.iter().map(|x| x * by).collect()))),
+                _ => v.clone(),
+            };
+            (k.clone(), if has { wrap(v, tag) } else { v })
+        });
+        Ok(Value::Record(Arc::new(named.collect())))
     }
 
     /// `min`, `max`, `append`, `clip` and friends: all values are one

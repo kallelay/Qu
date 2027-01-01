@@ -55,7 +55,8 @@ impl Act {
     fn f(self, x: f64) -> f64 {
         match self {
             Act::None => x,
-            Act::Relu => x.max(0.0),
+            // A missing value stays missing; `max` makes 0 of it.
+            Act::Relu => if x > 0.0 || x.is_nan() { x } else { 0.0 },
             Act::LeakyRelu(a) => if x > 0.0 { x } else { a * x },
             Act::Gelu => {
                 let c = (2.0 / std::f64::consts::PI).sqrt();

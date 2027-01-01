@@ -23,6 +23,136 @@ fn is_gap(field: &str) -> bool {
     matches!(field, "" | "NA" | "N/A" | "#N/A")
 }
 
+/// A text as one CSV field: in quotes where a comma, a line break, a quote or
+/// a space at an end would be read as something else (RFC 4180).
+fn push_csv_text(out: &mut String, s: &str) {
+    if s.contains([',', '"', '\n', '\r']) || s.trim() != s {
+        out.push('"');
+        out.push_str(&s.replace('"', "\"\""));
+        out.push('"');
+    } else {
+        out.push_str(s);
+    }
+}
+
+/// The rows of a CSV text. A field that begins with `"` goes to the closing
+/// one, across separators and line breaks; `""` inside is one quote.
+#[derive(Clone)]
+struct CsvRows<'a> {
+    rest: &'a str,
+    sep: &'a str,
+    /// Lines that begin with this are left out, unless it is empty.
+    comment: &'a str,
+    /// There is a `"` somewhere.
+    quotes: bool,
+    line: usize,
+}
+
+/// One row: a line without quotes, or its fields.
+enum CsvRow<'a> {
+    Plain(&'a str),
+    Fields(Vec<Cow<'a, str>>),
+}
+
+impl<'a> CsvRow<'a> {
+    /// Hands each field on with its place, and counts them.
+    fn each(&mut self, sep: &str, mut f: impl FnMut(usize, Cow<'a, str>) -> Result<(), String>) -> Result<usize, String> {
+        let mut n = 0;
+        match self {
+            CsvRow::Plain(line) => {
+                for field in line.split(sep) {
+                    f(n, Cow::Borrowed(field.trim()))?;
+                    n += 1;
+                }
+            }
+            CsvRow::Fields(fields) => {
+                for field in fields.iter() {
+                    f(n, field.clone())?;
+                    n += 1;
+                }
+            }
+        }
+        Ok(n)
+    }
+}
+
+impl<'a> CsvRows<'a> {
+    /// The next row that is not empty.
+    fn next(&mut self) -> Result<Option<CsvRow<'a>>, String> {
+        while !self.rest.is_empty() {
+            let end = self.rest.find('\n').unwrap_or(self.rest.len());
+            let line = &self.rest[..end];
+            if !self.comment.is_empty() && line.trim_start().starts_with(self.comment) {
+                self.rest = self.rest.get(end + 1..).unwrap_or("");
+                self.line += 1;
+                continue;
+            }
+            if self.quotes && line.contains('"') {
+                return self.quoted().map(|fields| Some(CsvRow::Fields(fields)));
+            }
+            self.rest = self.rest.get(end + 1..).unwrap_or("");
+            self.line += 1;
+            if !line.trim().is_empty() {
+                return Ok(Some(CsvRow::Plain(line)));
+            }
+        }
+        Ok(None)
+    }
+
+    fn quoted(&mut self) -> Result<Vec<Cow<'a, str>>, String> {
+        let mut row = Vec::new();
+        // Spaces around a field do not count, unless they separate.
+        let blank = |c: char| (c == ' ' || c == '\t' || c == '\r') && !self.sep.starts_with(c);
+        loop {
+            let start = self.rest.trim_start_matches(blank);
+            let mut text = Cow::Borrowed("");
+            let mut after = start;
+            if let Some(inside) = start.strip_prefix('"') {
+                let mut from = inside;
+                loop {
+                    let Some(q) = from.find('"') else {
+                        return Err(format!("read_csv: the text that begins with a quote in line {} has no closing one", self.line));
+                    };
+                    let doubled = from[q + 1..].starts_with('"');
+                    let part = &from[..q + usize::from(doubled)];
+                    if text.is_empty() {
+                        text = Cow::Borrowed(part);
+                    } else {
+                        text.to_mut().push_str(part);
+                    }
+                    from = &from[q + 1 + usize::from(doubled)..];
+                    if !doubled {
+                        break;
+                    }
+                }
+                self.line += text.matches('\n').count();
+                after = from;
+            }
+            // The rest of the field, all of it where there is no quote.
+            let line = after.find('\n').unwrap_or(after.len());
+            let stop = after[..line].find(self.sep).unwrap_or(line);
+            let tail = after[..stop].trim_end();
+            if !start.starts_with('"') {
+                text = Cow::Borrowed(tail);
+            } else if !tail.is_empty() {
+                text.to_mut().push_str(tail);
+            }
+            row.push(text);
+            if stop < line {
+                self.rest = &after[stop + self.sep.len()..];
+                if self.rest.is_empty() {
+                    row.push(Cow::Borrowed(""));
+                    return Ok(row);
+                }
+                continue;
+            }
+            self.rest = after.get(line + 1..).unwrap_or("");
+            self.line += 1;
+            return Ok(row);
+        }
+    }
+}
+
 /// Swaps the chosen decimal marker to `.` before `str::parse::<f64>`, the
 /// simplest correct approach (no hand-rolled float parsing). A no-op,
 /// allocation-free path when `decimal == "."` (the default).
@@ -34,29 +164,101 @@ fn normalize_decimal<'a>(field: &'a str, decimal: &str) -> Cow<'a, str> {
     }
 }
 
-/// The reduction `group_by_agg` applies within each bucket.
-fn group_reduce(agg: &str, xs: &[f64]) -> f64 {
-    match agg {
-        "mean" => xs.iter().sum::<f64>() / xs.len() as f64,
-        "sum" => xs.iter().sum::<f64>(),
-        "count" => xs.len() as f64,
-        "min" => xs.iter().cloned().fold(f64::INFINITY, f64::min),
-        "max" => xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-        "std" => {
-            let mean = xs.iter().sum::<f64>() / xs.len() as f64;
-            (xs.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / xs.len() as f64).sqrt()
-        }
-        _ => f64::NAN,
-    }
-}
-
 // `PartialEq` so a `Table` can be compared by CONTENT rather than by
 // identity -- see `values_equal`, where a table is a value-like kind and a
 // user expects `contains(tables, t)` to find an equal one.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Column {
-    Num(Vec<f64>),
+    Num(Nums),
     Str(Vec<String>),
+}
+
+/// The numbers of a column, and whether they came from true/false values:
+/// `t.hot` is then a condition again, so `t[t.hot]` picks the hot rows and
+/// not rows 0 and 1. Reads like the vector it holds; a change through
+/// `DerefMut` makes it plain numbers.
+#[derive(Clone, Debug, Default)]
+pub struct Nums {
+    v: Vec<f64>,
+    logical: bool,
+}
+
+impl Nums {
+    pub fn is_logical(&self) -> bool {
+        self.logical
+    }
+    /// Marks the values as true/false, if they are all 1 or 0.
+    pub fn as_logical(mut self, yes: bool) -> Nums {
+        self.logical = yes && self.v.iter().all(|x| *x == 0.0 || *x == 1.0);
+        self
+    }
+    /// As `as_logical`, where the caller knows that all are 1 or 0.
+    pub fn mark_logical(&mut self, yes: bool) {
+        self.logical = yes;
+    }
+    pub fn into_vec(self) -> Vec<f64> {
+        self.v
+    }
+    fn shown(&self, row: usize) -> String {
+        match (self.logical, self.v[row] != 0.0) {
+            (true, true) => "true".to_string(),
+            (true, false) => "false".to_string(),
+            _ => crate::fmt_num(self.v[row]),
+        }
+    }
+}
+
+impl std::ops::Deref for Nums {
+    type Target = Vec<f64>;
+    fn deref(&self) -> &Vec<f64> {
+        &self.v
+    }
+}
+impl std::ops::DerefMut for Nums {
+    fn deref_mut(&mut self) -> &mut Vec<f64> {
+        self.logical = false;
+        &mut self.v
+    }
+}
+impl From<Vec<f64>> for Nums {
+    fn from(v: Vec<f64>) -> Nums {
+        Nums { v, logical: false }
+    }
+}
+impl From<&[bool]> for Nums {
+    fn from(v: &[bool]) -> Nums {
+        Nums { v: v.iter().map(|b| *b as u8 as f64).collect(), logical: true }
+    }
+}
+impl FromIterator<f64> for Nums {
+    fn from_iter<I: IntoIterator<Item = f64>>(values: I) -> Nums {
+        Vec::from_iter(values).into()
+    }
+}
+impl<'a> IntoIterator for &'a Nums {
+    type Item = &'a f64;
+    type IntoIter = std::slice::Iter<'a, f64>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.v.iter()
+    }
+}
+impl IntoIterator for Nums {
+    type Item = f64;
+    type IntoIter = std::vec::IntoIter<f64>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.v.into_iter()
+    }
+}
+/// By their numbers: true is 1.
+impl PartialEq for Nums {
+    fn eq(&self, other: &Nums) -> bool {
+        self.v == other.v
+    }
+}
+impl PartialEq<Vec<f64>> for Nums {
+    fn eq(&self, other: &Vec<f64>) -> bool {
+        self.v == *other
+    }
 }
 
 /// A single cell value read out of (or written into) a row — the
@@ -69,6 +271,8 @@ pub enum Column {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cell {
     Num(f64),
+    /// One value of a true/false column.
+    Bool(bool),
     Str(String),
 }
 
@@ -84,7 +288,7 @@ impl Column {
     }
     fn take(&self, indices: &[usize]) -> Column {
         match self {
-            Column::Num(v) => Column::Num(indices.iter().map(|&i| v[i]).collect()),
+            Column::Num(v) => Column::Num(indices.iter().map(|&i| v[i]).collect::<Nums>().as_logical(v.logical)),
             Column::Str(v) => Column::Str(indices.iter().map(|&i| v[i].clone()).collect()),
         }
     }
@@ -135,6 +339,9 @@ impl Table {
     pub fn col(&self, name: &str) -> Option<&Column> {
         self.columns.iter().find(|(n, _)| n == name).map(|(_, c)| c)
     }
+    pub fn col_mut(&mut self, name: &str) -> Option<&mut Column> {
+        self.columns.iter_mut().find(|(n, _)| n == name).map(|(_, c)| c)
+    }
     pub fn col_num(&self, name: &str) -> Result<&[f64], String> {
         match self.col(name) {
             Some(Column::Num(v)) => Ok(v),
@@ -157,9 +364,15 @@ impl Table {
     /// of text has no number to give.
     pub fn to_matrix(&self) -> Result<crate::Matrix, String> {
         let mut data = Vec::with_capacity(self.nrows() * self.ncols());
+        let mut cols = 0;
         for (name, col) in &self.columns {
             match col {
-                Column::Num(v) => data.extend_from_slice(v),
+                Column::Num(v) => {
+                    data.extend_from_slice(v);
+                    cols += 1;
+                }
+                // Names of the rows, as `index` and `crosstab` make them.
+                Column::Str(_) if self.index_col_name() == Some(name.as_str()) && self.ncols() > 1 => {}
                 Column::Str(_) => {
                     let numbers: Vec<String> = self.columns.iter().filter(|(_, c)| matches!(c, Column::Num(_))).map(|(n, _)| format!("\"{n}\"")).collect();
                     let way = match numbers.len() {
@@ -171,7 +384,7 @@ impl Table {
                 }
             }
         }
-        Ok(crate::Matrix::from_col_major(self.nrows(), self.ncols(), data))
+        Ok(crate::Matrix::from_col_major(self.nrows(), cols, data))
     }
 
     pub fn select(&self, names: &[String]) -> Result<Table, String> {
@@ -255,21 +468,6 @@ impl Table {
         }
     }
 
-    pub fn sort_by(&self, name: &str, descending: bool) -> Result<Table, String> {
-        let mut indices: Vec<usize> = (0..self.nrows()).collect();
-        match self.col(name).ok_or_else(|| format!("no column named `{name}`"))? {
-            Column::Num(v) => indices.sort_by(|&a, &b| v[a].partial_cmp(&v[b]).unwrap()),
-            Column::Str(v) => indices.sort_by(|&a, &b| v[a].cmp(&v[b])),
-        }
-        if descending {
-            indices.reverse();
-        }
-        Ok(Table {
-            columns: self.columns.iter().map(|(n, c)| (n.clone(), c.take(&indices))).collect(),
-            index_col: self.index_col.clone(),
-        })
-    }
-
     /// `index by "col"` / `.index("col")` — designates `col` as the row
     /// lookup key for `table[key]` from now on (numeric or string, whatever
     /// the column holds). Returns a NEW table, matching every other
@@ -312,6 +510,7 @@ impl Table {
             .iter()
             .map(|(name, col)| {
                 let cell = match col {
+                    Column::Num(v) if v.logical => Cell::Bool(v[row] != 0.0),
                     Column::Num(v) => Cell::Num(v[row]),
                     Column::Str(v) => Cell::Str(v[row].clone()),
                 };
@@ -348,6 +547,10 @@ impl Table {
         let col = self.col(name).ok_or_else(|| {
             format!("index column `{name}` no longer exists on this table (have: {})", self.column_names().join(", "))
         })?;
+        let key = &match key {
+            Cell::Bool(b) if matches!(col, Column::Num(_)) => Cell::Num(*b as u8 as f64),
+            key => key.clone(),
+        };
         let rows: Vec<usize> = match (col, key) {
             (Column::Num(v), Cell::Num(k)) => {
                 v.iter().enumerate().filter(|(_, x)| *x == k).map(|(i, _)| i).collect()
@@ -361,9 +564,19 @@ impl Table {
             (Column::Str(_), Cell::Num(k)) => {
                 return Err(format!("index column `{name}` is text; `{k}` is not a valid lookup key"))
             }
+            (_, Cell::Bool(b)) => return Err(format!("index column `{name}` is text; `{b}` is not a valid lookup key")),
         };
         if rows.is_empty() {
-            return Err(format!("no row with index value {key:?} in column `{name}`"));
+            let hint = match key {
+                Cell::Str(k) if self.col(k).is_some() => format!(" -- `{k}` is a column: with an index, text in brackets names a row, and `t.{k}` the column"),
+                _ => String::new(),
+            };
+            let key = match key {
+                Cell::Num(k) => crate::fmt_num(*k),
+                Cell::Bool(b) => b.to_string(),
+                Cell::Str(k) => format!("\"{k}\""),
+            };
+            return Err(format!("no row with index value {key} in column `{name}`{hint}"));
         }
         Ok(rows)
     }
@@ -468,6 +681,11 @@ impl Table {
             let (_, cell) = values.iter().find(|(n, _)| n == name).unwrap();
             match (col, cell) {
                 (Column::Num(v), Cell::Num(x)) => v.insert(i, *x),
+                (Column::Num(v), Cell::Bool(b)) => {
+                    let logical = v.logical;
+                    v.insert(i, *b as u8 as f64);
+                    v.logical = logical;
+                }
                 (Column::Str(v), Cell::Str(s)) => v.insert(i, s.clone()),
                 (Column::Num(_), Cell::Str(s)) => {
                     return Err(format!("insert_row: column `{name}` is numeric; `\"{s}\"` is not a valid value"))
@@ -475,91 +693,12 @@ impl Table {
                 (Column::Str(_), Cell::Num(x)) => {
                     return Err(format!("insert_row: column `{name}` is text; `{x}` is not a valid value"))
                 }
+                (Column::Str(_), Cell::Bool(b)) => {
+                    return Err(format!("insert_row: column `{name}` is text; `{b}` is not a valid value"))
+                }
             }
         }
         Ok(Table { columns, index_col: self.index_col.clone() })
-    }
-
-    /// Groups rows by `group_col`'s distinct values (first-seen order) and
-    /// reduces `value_col` within each group via `agg` (`mean`/`sum`/`count`/
-    /// `min`/`max`/`std`). Returns a 2-column table: the group key and the
-    /// aggregate, named `{group_col}`/`{agg}_{value_col}`. A thin single-spec
-    /// call into `group_by_agg_multi` (below) — same one-pass algorithm with
-    /// exactly one `(column, aggregate)` spec, not a separate code path, so
-    /// the two can never drift apart.
-    pub fn group_by_agg(&self, group_col: &str, value_col: &str, agg: &str) -> Result<Table, String> {
-        self.group_by_agg_multi(group_col, &[(value_col.to_string(), agg.to_string())])
-    }
-
-    /// Groups rows by `group_col`'s distinct values (first-seen order) and
-    /// reduces one or more `(column, aggregate)` pairs — `mean`/`sum`/
-    /// `count`/`min`/`max`/`std` — within each group, ALL in a single pass
-    /// over the table's rows. Returns a table: the group key column plus one
-    /// output column per spec, named `{agg}_{column}` (same naming as the
-    /// single-spec `group_by_agg`).
-    ///
-    /// This is genuinely one pass over the `nrows()` input rows, not the
-    /// single-spec reduction called once per spec: every requested value
-    /// column is fetched once up front (deduplicated, so `[("x","mean"),
-    /// ("x","std")]` reads column `x` once, not twice) and the per-row loop
-    /// below pushes into every group's bucket for every needed column
-    /// together. The only work that scales with the number of specs after
-    /// that loop is the O(groups) reduction step, not another O(rows) scan —
-    /// that's what makes this cheaper than calling `group_by_agg` N times
-    /// (which re-buckets all `nrows()` rows from scratch on every call).
-    ///
-    /// Buckets on the *displayed string* (numeric columns go through
-    /// `fmt_num` first, via `col_as_strings` — two floats that display
-    /// identically group together), matching `group_by_agg`'s own rule.
-    pub fn group_by_agg_multi(&self, group_col: &str, specs: &[(String, String)]) -> Result<Table, String> {
-        if specs.is_empty() {
-            return Err("group_by_agg: needs at least one (column, aggregate) pair".to_string());
-        }
-        let keys = self.col_as_strings(group_col)?;
-
-        // Distinct value columns referenced across `specs`, in first-seen
-        // order, fetched once each — the dedup that keeps a column shared by
-        // multiple specs (e.g. computing both `mean` and `std` of the same
-        // column) from being read or bucketed twice.
-        let mut col_order: Vec<&str> = Vec::new();
-        for (col, _) in specs {
-            if !col_order.contains(&col.as_str()) {
-                col_order.push(col.as_str());
-            }
-        }
-        let cols: Vec<&[f64]> = col_order
-            .iter()
-            .map(|c| self.col_num(c))
-            .collect::<Result<_, _>>()?;
-
-        // Single pass over every row: bucket each needed column's value into
-        // its group, all `col_order.len()` columns together per row.
-        let mut order: Vec<String> = Vec::new();
-        let mut buckets: std::collections::HashMap<String, Vec<Vec<f64>>> = std::collections::HashMap::new();
-        for (row, k) in keys.iter().enumerate() {
-            use std::collections::hash_map::Entry;
-            let bucket = match buckets.entry(k.clone()) {
-                Entry::Vacant(e) => {
-                    order.push(e.key().clone());
-                    e.insert(vec![Vec::new(); col_order.len()])
-                }
-                Entry::Occupied(e) => e.into_mut(),
-            };
-            for (ci, col) in cols.iter().enumerate() {
-                bucket[ci].push(col[row]);
-            }
-        }
-
-        // Reduce: one output column per spec, computed from the already-
-        // bucketed per-group values (no re-scan of the original rows).
-        let mut out_cols: Vec<(String, Column)> = Vec::with_capacity(specs.len() + 1);
-        out_cols.push((group_col.to_string(), Column::Str(order.clone())));
-        for (col_name, agg) in specs {
-            let ci = col_order.iter().position(|c| *c == col_name.as_str()).unwrap();
-            let values: Vec<f64> = order.iter().map(|k| group_reduce(agg, &buckets[k][ci])).collect();
-            out_cols.push((format!("{agg}_{col_name}"), Column::Num(values)));
-        }
-        Table::from_columns(out_cols)
     }
 
     /// Minimal RFC-4180-ish CSV parser: no quoted-field escaping — adequate
@@ -617,20 +756,51 @@ impl Table {
     }
 
     pub fn from_csv_opts(text: &str, headers: bool, sep: &str, decimal: &str) -> Result<Table, String> {
+        Table::from_csv_without(text, headers, sep, decimal, "")
+    }
+
+    /// `from_csv_opts` without the lines that begin with `comment`.
+    pub fn from_csv_without(text: &str, headers: bool, sep: &str, decimal: &str, comment: &str) -> Result<Table, String> {
         if sep.is_empty() {
             return Err("read_csv: sep can't be empty".to_string());
         }
-        let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-
+        // The mark that some programs put in front of UTF-8.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        // Old files end their lines with a carriage return alone.
+        let text = if text.contains('\r') && !text.contains('\n') { Cow::Owned(text.replace('\r', "\n")) } else { Cow::Borrowed(text) };
+        let text = text.as_ref();
+        let start = CsvRows { rest: text, sep, comment, quotes: text.contains('"'), line: 1 };
+        // The first `rows` cells of column `i`, as they are written.
+        let written = |i: usize, rows: usize| -> Result<Vec<String>, String> {
+            let (mut lines, mut cells) = (start.clone(), Vec::with_capacity(rows + 1));
+            if headers {
+                lines.next()?;
+            }
+            while cells.len() < rows {
+                let Some(mut row) = lines.next()? else { break };
+                row.each(sep, |k, field| {
+                    if k == i {
+                        cells.push(field.into_owned());
+                    }
+                    Ok(())
+                })?;
+            }
+            Ok(cells)
+        };
+        let mut lines = start.clone();
+        let mut row = lines.next()?.ok_or("read_csv: empty file")?;
         let names: Vec<String> = if headers {
-            let header = lines.next().ok_or("read_csv: empty file")?;
-            header.split(sep).map(|s| s.trim().to_string()).collect()
+            let mut names = Vec::new();
+            row.each(sep, |_, s| {
+                names.push(s.to_string());
+                Ok(())
+            })?;
+            row = CsvRow::Plain("");
+            names
         } else {
-            // Peek the first data line just to count fields; it's still
-            // consumed as data below (`lines` is a live iterator, not reset).
-            let first = lines.clone().next().ok_or("read_csv: empty file")?;
-            let ncols = first.split(sep).count();
-            (0..ncols).map(Table::auto_column_name).collect()
+            // This row is data as well, and still in `row` below.
+            let n = row.each(sep, |_, _| Ok(()))?;
+            (0..n).map(Table::auto_column_name).collect()
         };
 
         // Cheap upper-bound row estimate (count remaining newlines) so the
@@ -638,50 +808,51 @@ impl Table {
         let row_estimate = text.as_bytes().iter().filter(|&&b| b == b'\n').count();
         let mut columns: Vec<Column> = names
             .iter()
-            .map(|_| Column::Num(Vec::with_capacity(row_estimate)))
+            .map(|_| Column::Num(Vec::with_capacity(row_estimate).into()))
             .collect();
         // Per column, the gap cells (row, original text) read as NaN so far.
         // Kept so a column that turns out to be text gets them back verbatim.
-        let mut gaps: Vec<Vec<(usize, &str)>> = vec![Vec::new(); names.len()];
+        let mut gaps: Vec<Vec<(usize, Cow<str>)>> = vec![Vec::new(); names.len()];
 
-        for line in lines {
-            let mut i = 0usize;
-            for field in line.split(sep) {
+        let mut first = !headers;
+        loop {
+            if !std::mem::take(&mut first) {
+                match lines.next()? {
+                    Some(next) => row = next,
+                    None => break,
+                }
+            }
+            let n = row.each(sep, |i, field| {
                 let Some(col) = columns.get_mut(i) else {
                     return Err(format!(
                         "read_csv: a row has more fields than the header's {}",
                         names.len()
                     ));
                 };
-                let field = field.trim();
                 match col {
-                    Column::Num(nums) => match normalize_decimal(field, decimal).parse::<f64>() {
+                    Column::Num(nums) => match normalize_decimal(&field, decimal).parse::<f64>() {
                         Ok(v) => nums.push(v),
-                        Err(_) if is_gap(field) => {
+                        Err(_) if is_gap(&field) => {
                             gaps[i].push((nums.len(), field));
                             nums.push(f64::NAN);
                         }
                         Err(_) => {
-                            // First non-numeric cell in this column: convert
-                            // what's been collected so far and fall back to
-                            // `Str` for the rest of the file.
-                            let mut strs: Vec<String> =
-                                nums.iter().map(|n| n.to_string()).collect();
-                            for &(row, original) in &gaps[i] {
-                                strs[row] = original.to_string();
-                            }
-                            strs.push(field.to_string());
+                            // First non-numeric cell in this column: it is
+                            // text for the whole file, and the cells so far
+                            // are read again (`007` is not `7`).
+                            let mut strs = written(i, nums.len())?;
+                            strs.push(field.into_owned());
                             *col = Column::Str(strs);
                         }
                     },
-                    Column::Str(strs) => strs.push(field.to_string()),
+                    Column::Str(strs) => strs.push(field.into_owned()),
                 }
-                i += 1;
-            }
-            if i != names.len() {
+                Ok(())
+            })?;
+            if n != names.len() {
                 return Err(format!(
-                    "read_csv: a row has {i} field{}, the header has {}",
-                    if i == 1 { "" } else { "s" },
+                    "read_csv: a row has {n} field{}, the header has {}",
+                    if n == 1 { "" } else { "s" },
                     names.len()
                 ));
             }
@@ -689,7 +860,7 @@ impl Table {
         // A column with no number at all is not a numeric column with gaps.
         for (col, gaps) in columns.iter_mut().zip(&gaps) {
             if matches!(col, Column::Num(nums) if !gaps.is_empty() && gaps.len() == nums.len()) {
-                *col = Column::Str(gaps.iter().map(|&(_, s)| s.to_string()).collect());
+                *col = Column::Str(gaps.iter().map(|(_, s)| s.to_string()).collect());
             }
         }
         Table::from_columns(names.into_iter().zip(columns).collect())
@@ -703,7 +874,13 @@ impl Table {
         // Rough capacity estimate (8 bytes/cell) so the buffer isn't
         // repeatedly doubled+copied while writing a large table.
         let mut out = String::with_capacity(self.nrows() * self.ncols() * 8 + 32);
-        let _ = writeln!(out, "{}", self.column_names().join(","));
+        for (i, name) in self.column_names().into_iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            push_csv_text(&mut out, name);
+        }
+        out.push('\n');
         for row in 0..self.nrows() {
             for (i, (_, c)) in self.columns.iter().enumerate() {
                 if i > 0 {
@@ -711,7 +888,9 @@ impl Table {
                 }
                 match c {
                     Column::Num(v) => out.push_str(&fmt_num_exact(v[row])),
-                    Column::Str(v) => out.push_str(&v[row]),
+                    // An empty line would be read as no row at all.
+                    Column::Str(v) if v[row].is_empty() && self.columns.len() == 1 => out.push_str("\"\""),
+                    Column::Str(v) => push_csv_text(&mut out, &v[row]),
                 }
             }
             out.push('\n');
@@ -760,7 +939,7 @@ impl Table {
             .columns
             .iter()
             .map(|(_, c)| match c {
-                Column::Num(v) => v[..shown].iter().map(|n| crate::fmt_num(*n)).collect(),
+                Column::Num(v) => (0..shown).map(|r| v.shown(r)).collect(),
                 Column::Str(v) => v[..shown].to_vec(),
             })
             .collect();
@@ -839,7 +1018,7 @@ impl Table {
                 self.columns
                     .iter()
                     .map(|(_, c)| match c {
-                        Column::Num(v) => crate::fmt_num(v[row]),
+                        Column::Num(v) => v.shown(row),
                         Column::Str(v) => v[row].clone(),
                     })
                     .collect()
@@ -867,7 +1046,7 @@ impl Table {
                 .iter()
                 .map(|(_, c)| {
                     let s = match c {
-                        Column::Num(v) => crate::fmt_num(v[row]),
+                        Column::Num(v) => v.shown(row),
                         Column::Str(v) => v[row].clone(),
                     };
                     tex_escape_cell(&s)
@@ -946,7 +1125,7 @@ mod tests {
     fn sample() -> Table {
         Table::from_columns(vec![
             ("group".to_string(), Column::Str(vec!["a".into(), "a".into(), "b".into(), "b".into()])),
-            ("value".to_string(), Column::Num(vec![1.0, 3.0, 10.0, 20.0])),
+            ("value".to_string(), Column::Num(vec![1.0, 3.0, 10.0, 20.0].into())),
         ])
         .unwrap()
     }
@@ -958,7 +1137,7 @@ mod tests {
             -9007199254740991.0, 0.5, 3.0, -2.5e-7, 1.7976931348623157e308, 0.1 + 0.2,
             1e15, 1e16, 123456789012345680.0, f64::MIN_POSITIVE,
         ];
-        let t = Table::from_columns(vec![("a".to_string(), Column::Num(vals.clone()))]).unwrap();
+        let t = Table::from_columns(vec![("a".to_string(), Column::Num(vals.clone().into()))]).unwrap();
         let text = t.to_csv();
         let back = Table::from_csv(&text).unwrap();
         let Some(Column::Num(got)) = back.col("a") else { panic!("not numeric: {text}") };
@@ -977,8 +1156,8 @@ mod tests {
     #[test]
     fn rejects_mismatched_column_lengths() {
         let err = Table::from_columns(vec![
-            ("a".to_string(), Column::Num(vec![1.0, 2.0])),
-            ("b".to_string(), Column::Num(vec![1.0])),
+            ("a".to_string(), Column::Num(vec![1.0, 2.0].into())),
+            ("b".to_string(), Column::Num(vec![1.0].into())),
         ])
         .unwrap_err();
         assert!(err.contains("b"));
@@ -1004,9 +1183,9 @@ mod tests {
     #[test]
     fn drop_multiple_columns_at_once() {
         let t = Table::from_columns(vec![
-            ("a".to_string(), Column::Num(vec![1.0, 2.0])),
-            ("b".to_string(), Column::Num(vec![3.0, 4.0])),
-            ("c".to_string(), Column::Num(vec![5.0, 6.0])),
+            ("a".to_string(), Column::Num(vec![1.0, 2.0].into())),
+            ("b".to_string(), Column::Num(vec![3.0, 4.0].into())),
+            ("c".to_string(), Column::Num(vec![5.0, 6.0].into())),
         ])
         .unwrap();
         let dropped = t.drop(&["a".to_string(), "c".to_string()]).unwrap();
@@ -1019,106 +1198,6 @@ mod tests {
         let err = t.drop(&["nope".to_string()]).unwrap_err();
         assert!(err.contains("nope"));
         assert!(err.contains("group"));
-    }
-
-    #[test]
-    fn sort_by_orders_every_column_consistently() {
-        let t = sample().sort_by("value", true).unwrap();
-        assert_eq!(t.col_num("value").unwrap(), &[20.0, 10.0, 3.0, 1.0]);
-        assert_eq!(t.col_as_strings("group").unwrap(), vec!["b", "b", "a", "a"]);
-    }
-
-    #[test]
-    fn group_by_agg_reduces_each_group() {
-        let t = sample().group_by_agg("group", "value", "mean").unwrap();
-        assert_eq!(t.col_as_strings("group").unwrap(), vec!["a", "b"]);
-        assert_eq!(t.col_num("mean_value").unwrap(), &[2.0, 15.0]);
-    }
-
-    /// Multi-spec table used by the `group_by_agg_multi` tests below: two
-    /// numeric columns (`value`, `qty`) so a spec list can mix columns, not
-    /// just aggregates of the same one.
-    fn sample_multi() -> Table {
-        Table::from_columns(vec![
-            ("group".to_string(), Column::Str(vec!["a".into(), "a".into(), "b".into(), "b".into(), "b".into()])),
-            ("value".to_string(), Column::Num(vec![1.0, 3.0, 10.0, 20.0, 30.0])),
-            ("qty".to_string(), Column::Num(vec![5.0, 7.0, 1.0, 2.0, 3.0])),
-        ])
-        .unwrap()
-    }
-
-    #[test]
-    fn group_by_agg_multi_computes_every_spec_in_one_call() {
-        let t = sample_multi();
-        let multi = t
-            .group_by_agg_multi(
-                "group",
-                &[
-                    ("value".to_string(), "mean".to_string()),
-                    ("value".to_string(), "sum".to_string()),
-                    ("qty".to_string(), "count".to_string()),
-                    ("qty".to_string(), "min".to_string()),
-                    ("qty".to_string(), "max".to_string()),
-                ],
-            )
-            .unwrap();
-        assert_eq!(multi.column_names(), vec!["group", "mean_value", "sum_value", "count_qty", "min_qty", "max_qty"]);
-        assert_eq!(multi.col_as_strings("group").unwrap(), vec!["a", "b"]);
-        assert_eq!(multi.col_num("mean_value").unwrap(), &[2.0, 20.0]);
-        assert_eq!(multi.col_num("sum_value").unwrap(), &[4.0, 60.0]);
-        assert_eq!(multi.col_num("count_qty").unwrap(), &[2.0, 3.0]);
-        assert_eq!(multi.col_num("min_qty").unwrap(), &[5.0, 1.0]);
-        assert_eq!(multi.col_num("max_qty").unwrap(), &[7.0, 3.0]);
-    }
-
-    #[test]
-    fn group_by_agg_multi_matches_calling_the_single_spec_form_n_times() {
-        // Equivalence proof: every column of the multi-spec result must
-        // match what the old single-`(col,agg)` form produces when called
-        // once per spec, across every aggregate the single form supports.
-        let t = sample_multi();
-        let specs = [
-            ("value".to_string(), "mean".to_string()),
-            ("value".to_string(), "sum".to_string()),
-            ("value".to_string(), "count".to_string()),
-            ("value".to_string(), "min".to_string()),
-            ("value".to_string(), "max".to_string()),
-            ("value".to_string(), "std".to_string()),
-            ("qty".to_string(), "mean".to_string()),
-            ("qty".to_string(), "sum".to_string()),
-            ("qty".to_string(), "std".to_string()),
-        ];
-        let multi = t.group_by_agg_multi("group", &specs).unwrap();
-        assert_eq!(multi.col_as_strings("group").unwrap(), vec!["a", "b"]);
-        for (col, agg) in &specs {
-            let single = t.group_by_agg("group", col, agg).unwrap();
-            let single_col_name = format!("{agg}_{col}");
-            assert_eq!(
-                multi.col_num(&single_col_name).unwrap(),
-                single.col_num(&single_col_name).unwrap(),
-                "mismatch for spec ({col}, {agg})"
-            );
-            // Group ordering/labels must also line up.
-            assert_eq!(multi.col_as_strings("group").unwrap(), single.col_as_strings("group").unwrap());
-        }
-    }
-
-    #[test]
-    fn group_by_agg_single_spec_form_matches_multi_with_one_spec() {
-        // `group_by_agg` is now defined as a one-spec call into
-        // `group_by_agg_multi` — pin that they agree exactly.
-        let t = sample_multi();
-        let single = t.group_by_agg("group", "value", "mean").unwrap();
-        let multi = t.group_by_agg_multi("group", &[("value".to_string(), "mean".to_string())]).unwrap();
-        assert_eq!(single.column_names(), multi.column_names());
-        assert_eq!(single.col_num("mean_value").unwrap(), multi.col_num("mean_value").unwrap());
-    }
-
-    #[test]
-    fn group_by_agg_multi_empty_specs_is_a_clear_error() {
-        let t = sample_multi();
-        let err = t.group_by_agg_multi("group", &[]).unwrap_err();
-        assert!(err.contains("at least one"));
     }
 
     #[test]
@@ -1328,7 +1407,7 @@ mod tests {
     #[test]
     fn insert_column_appends_by_default_and_does_not_mutate_original() {
         let t = sample();
-        let t2 = t.insert_column("flag", Column::Num(vec![1.0, 0.0, 1.0, 0.0]), None).unwrap();
+        let t2 = t.insert_column("flag", Column::Num(vec![1.0, 0.0, 1.0, 0.0].into()), None).unwrap();
         assert_eq!(t2.column_names(), vec!["group", "value", "flag"]);
         assert_eq!(t2.col_num("flag").unwrap(), &[1.0, 0.0, 1.0, 0.0]);
         // original untouched
@@ -1338,21 +1417,21 @@ mod tests {
     #[test]
     fn insert_column_at_explicit_position() {
         let t = sample();
-        let t2 = t.insert_column("first", Column::Num(vec![9.0, 9.0, 9.0, 9.0]), Some(0)).unwrap();
+        let t2 = t.insert_column("first", Column::Num(vec![9.0, 9.0, 9.0, 9.0].into()), Some(0)).unwrap();
         assert_eq!(t2.column_names(), vec!["first", "group", "value"]);
     }
 
     #[test]
     fn insert_column_wrong_length_is_a_clear_error() {
         let t = sample();
-        let err = t.insert_column("bad", Column::Num(vec![1.0]), None).unwrap_err();
+        let err = t.insert_column("bad", Column::Num(vec![1.0].into()), None).unwrap_err();
         assert!(err.contains("bad"));
     }
 
     #[test]
     fn insert_column_duplicate_name_is_a_clear_error() {
         let t = sample();
-        let err = t.insert_column("value", Column::Num(vec![1.0, 2.0, 3.0, 4.0]), None).unwrap_err();
+        let err = t.insert_column("value", Column::Num(vec![1.0, 2.0, 3.0, 4.0].into()), None).unwrap_err();
         assert!(err.contains("value"));
     }
 
@@ -1428,7 +1507,7 @@ mod tests {
     #[test]
     fn render_terminal_right_aligns_numeric_widths_against_widest_value() {
         let t = Table::from_columns(vec![
-            ("n".to_string(), Column::Num(vec![1.0, 22.0, 333.0])),
+            ("n".to_string(), Column::Num(vec![1.0, 22.0, 333.0].into())),
         ])
         .unwrap();
         let out = t.render_terminal();
@@ -1443,7 +1522,7 @@ mod tests {
     #[test]
     fn render_terminal_truncates_large_tables_with_a_trailing_count() {
         let n: Vec<f64> = (0..25).map(|i| i as f64).collect();
-        let t = Table::from_columns(vec![("n".to_string(), Column::Num(n))]).unwrap();
+        let t = Table::from_columns(vec![("n".to_string(), Column::Num(n.into()))]).unwrap();
         let out = t.render_terminal();
         let lines: Vec<&str> = out.lines().collect();
         // header + separator + 20 shown rows + 1 trailing note line
@@ -1454,7 +1533,7 @@ mod tests {
     #[test]
     fn render_terminal_singular_more_row_message() {
         let n: Vec<f64> = (0..21).map(|i| i as f64).collect();
-        let t = Table::from_columns(vec![("n".to_string(), Column::Num(n))]).unwrap();
+        let t = Table::from_columns(vec![("n".to_string(), Column::Num(n.into()))]).unwrap();
         let out = t.render_terminal();
         assert!(out.ends_with("... 1 more row (21 total)"));
     }
@@ -1524,9 +1603,9 @@ mod tests {
     #[test]
     fn to_tex_column_count_in_spec_matches_actual_column_count() {
         let t = Table::from_columns(vec![
-            ("a".to_string(), Column::Num(vec![1.0])),
+            ("a".to_string(), Column::Num(vec![1.0].into())),
             ("b".to_string(), Column::Str(vec!["x".to_string()])),
-            ("c".to_string(), Column::Num(vec![2.0])),
+            ("c".to_string(), Column::Num(vec![2.0].into())),
         ])
         .unwrap();
         let tex = t.to_tex();

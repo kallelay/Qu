@@ -566,24 +566,28 @@ impl Interp {
         let s_count = sizes.len();
         let mut train = vec![0.0; s_count * k];
         let mut val = vec![0.0; s_count * k];
-        for fold in 0..k {
-            let train_rows: Vec<usize> = order.iter().copied().filter(|&r| fold_of[r] != fold).collect();
-            let test_idx: Vec<usize> = (0..n).filter(|&r| fold_of[r] == fold).collect();
-            let x_test = select_rows_value(&all[1], &test_idx)?;
-            let y_test = Value::Vec(Arc::new(test_idx.iter().map(|&r| y[r]).collect()));
-            for (si, &s) in sizes.iter().enumerate() {
-                let sub = &train_rows[..s];
-                let x_sub = select_rows_value(&all[1], sub)?;
-                let y_sub = Value::Vec(Arc::new(sub.iter().map(|&r| y[r]).collect()));
-                let mut argv = vec![x_sub.clone(), y_sub.clone()];
-                argv.extend(all[3..].iter().cloned());
-                let model = self.apply(&fit, argv, Vec::new())?;
-                let tr = self.lc_score(&model, x_sub, y_sub, &metric, fold, "training")?;
-                let va = self.lc_score(&model, x_test.clone(), y_test.clone(), &metric, fold, "validation")?;
-                train[fold * s_count + si] = tr;
-                val[fold * s_count + si] = va;
+        self.on_parts_of(&y, &metric, |me| {
+            for fold in 0..k {
+                let train_rows: Vec<usize> = order.iter().copied().filter(|&r| fold_of[r] != fold).collect();
+                let test_idx: Vec<usize> = (0..n).filter(|&r| fold_of[r] == fold).collect();
+                let x_test = select_rows_value(&all[1], &test_idx)?;
+                let y_test = Value::Vec(Arc::new(test_idx.iter().map(|&r| y[r]).collect()));
+                for (si, &s) in sizes.iter().enumerate() {
+                    let sub = &train_rows[..s];
+                    let x_sub = select_rows_value(&all[1], sub)?;
+                    let y_sub = Value::Vec(Arc::new(sub.iter().map(|&r| y[r]).collect()));
+                    let mut argv = vec![x_sub.clone(), y_sub.clone()];
+                    argv.extend(all[3..].iter().cloned());
+                    me.next_part(&y_sub);
+                    let model = me.apply(&fit, argv, Vec::new())?;
+                    let tr = me.lc_score(&model, x_sub, y_sub, &metric, fold, "training")?;
+                    let va = me.lc_score(&model, x_test.clone(), y_test.clone(), &metric, fold, "validation")?;
+                    train[fold * s_count + si] = tr;
+                    val[fold * s_count + si] = va;
+                }
             }
-        }
+            Ok(())
+        })?;
         let summarize = |scores: &[f64]| -> (Vec<f64>, Vec<f64>) {
             let mut means = Vec::with_capacity(s_count);
             let mut stds = Vec::with_capacity(s_count);
@@ -612,12 +616,7 @@ impl Interp {
     }
 
     fn lc_score(&mut self, model: &Value, x: Value, y: Value, metric: &str, fold: usize, which: &str) -> R<f64> {
-        let value = if metric == "auto" {
-            self.apply("score", vec![model.clone(), x, y], Vec::new())?
-        } else {
-            let predicted = self.apply("predict", vec![model.clone(), x], Vec::new())?;
-            self.apply(metric, vec![y, predicted], Vec::new())?
-        };
+        let value = self.held_out_score(model.clone(), x, y, metric)?;
         value.as_num().map_err(|msg| EvalError {
             msg: format!("learning_curve: the {which} score of fold {} is not a number ({msg})", fold + 1),
         })

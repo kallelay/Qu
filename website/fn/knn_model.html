@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>knn_model(X, y, k, [metric=], [kind=])</code></pre>
 <p class="fnnote">Input: X, y, k, metric, kind &middot; Output: result</p>
 <h2>What it is</h2>
-<p>k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred). Fitting only stores <code>X</code>/<code>y</code>; all the work happens inside <code>.predict</code>, which returns a length-<code>M</code> vector for an <code>M</code>-row query matrix.</p>
+<p>k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>; without it guessed as in <code>tree_model</code>). Fitting only stores <code>X</code>/<code>y</code>; all the work happens inside <code>.predict</code>, which returns a length-<code>M</code> vector for an <code>M</code>-row query matrix.</p>
 <h2>Overloads</h2>
 <p class="ioacross"><code>X</code> can be number or string; <code>y</code> can be number or string; <code>k</code> can be number or string; <code>metric</code> can be number or string; <code>kind</code> can be number or string.</p>
 <p class="fnnote">2 forms. Each carries its own inputs, outputs and worked example &mdash; pick the tab for the one you are calling.</p>
@@ -86,7 +86,7 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = knn_model(X, y, k, [metric=], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
+<tr><td class="iocode"><code>result = knn_model(X, y, k, [metric=], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">number</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">number</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>k</code> <span class="iotype">number</span><span class="iodesc"><code>kind = "regression"</code> predicts the mean of the <code>k</code> nearest neighbours' target values -- a number that can fall between any two training targets.</span></div>
 <div class="ioitem"><code>metric</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>X</code> above</span></div>
@@ -108,7 +108,7 @@ q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matri
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = knn_model(X, y, k, [metric=], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">string</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>, never inferred).</span></div>
+<tr><td class="iocode"><code>result = knn_model(X, y, k, [metric=], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">string</span><span class="iodesc">k-nearest-neighbours on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>, with integer neighbour count <code>k</code>, an optional <code>metric</code> string (distance function name), and <code>kind</code> (<code>"regression"</code> or <code>"classification"</code>.</span></div>
 <div class="ioitem"><code>y</code> <span class="iotype">string</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>k</code> <span class="iotype">string</span><span class="iodesc"><code>kind = "classification"</code> predicts the majority label among the <code>k</code> nearest neighbours instead -- always one of the training labels, never an average.</span></div>
 <div class="ioitem"><code>metric</code> <span class="iotype">string, optional</span><span class="iodesc">as for <code>X</code> above</span></div>
@@ -143,7 +143,7 @@ q = [<span class="n">1.5</span>] <span class="k">as</span> <span class="f">matri
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

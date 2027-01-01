@@ -280,19 +280,31 @@ enum Linkage {
     Ward,
 }
 
-/// `agglomerative(X, k, [linkage="ward"])`: bottom-up clustering cut at `k`
-/// clusters. Returns one 0-based label per row, numbered by first appearance.
-///
-/// Nearest-neighbour chain with Lance-Williams updates, `O(n^2)` time; valid
-/// because all four linkages are reducible. The chain finds merges out of
-/// height order, so they are sorted by height and the lowest `n - k` applied.
+fn linkage_of(f: &str, name: &str) -> R<Linkage> {
+    Ok(match name {
+        "single" => Linkage::Single,
+        "complete" => Linkage::Complete,
+        "average" => Linkage::Average,
+        "ward" => Linkage::Ward,
+        other => return e(format!("{f}: unknown linkage \"{other}\" -- single, complete, average or ward")),
+    })
+}
+
+/// `agglomerative(X, k, [linkage="ward"], [height=])`: bottom-up clustering
+/// cut at `k` clusters or at a height. Returns one 0-based label per row,
+/// numbered by first appearance.
 fn agglomerative(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     const F: &str = "agglomerative";
-    const SIG: &str = "agglomerative(X, k, [linkage])";
+    const SIG: &str = "agglomerative(X, k, [linkage], [height=])";
     let x = data_matrix(F, need(F, SIG, args, 0)?)?;
     let n = x.rows();
-    let k = whole(F, "k (the number of clusters)", need(F, SIG, args, 1)?, 1)?;
-    if k > n {
+    let height = style_entry(style, "height").map(|(_, v)| number(F, "height=", v)).transpose()?;
+    let k = match (arg_get(args, 1), height) {
+        (Some(_), Some(_)) => return e(format!("{F}: k and height= both say where to cut -- give one of them")),
+        (None, Some(_)) => None,
+        _ => Some(whole(F, "k (the number of clusters)", need(F, SIG, args, 1)?, 1)?),
+    };
+    if let Some(k) = k.filter(|k| *k > n) {
         return e(format!("{F}: k = {k} clusters but X has only {n} rows"));
     }
     let positional = arg_get(args, 2);
@@ -302,19 +314,53 @@ fn agglomerative(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     }
     let linkage = match positional.or(keyword) {
         None => Linkage::Ward,
-        Some(Value::Str(s)) => match s.as_str() {
-            "single" => Linkage::Single,
-            "complete" => Linkage::Complete,
-            "average" => Linkage::Average,
-            "ward" => Linkage::Ward,
-            other => {
-                return e(format!(
-                    "{F}: unknown linkage \"{other}\" -- single, complete, average or ward"
-                ))
-            }
-        },
+        Some(Value::Str(s)) => linkage_of(F, s)?,
         Some(other) => return e(format!("{F}: linkage must be a string, got {}", other.type_name())),
     };
+    let merges = merges_of(F, &x, linkage)?;
+    let mut parent: Vec<usize> = (0..n).collect();
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let made = match (k, height) {
+        (Some(k), _) => n - k,
+        (None, h) => merges.iter().take_while(|m| m.0 <= h.unwrap_or(0.0)).count(),
+    };
+    for &(_, a, b) in merges.iter().take(made) {
+        let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
+        parent[rb] = ra;
+    }
+    let mut label_of_root = vec![usize::MAX; n];
+    let mut next = 0;
+    let labels = (0..n)
+        .map(|i| {
+            let r = root(&mut parent, i);
+            if label_of_root[r] == usize::MAX {
+                label_of_root[r] = next;
+                next += 1;
+            }
+            label_of_root[r] as f64
+        })
+        .collect();
+    Ok(vec_value(labels))
+}
+
+/// The merges of `linkage`: (distance, a row of one cluster, a row of the
+/// other), the nearest first.
+pub(crate) fn merge_tree(f: &str, x: &Value, method: &str) -> R<Vec<(f64, usize, usize)>> {
+    merges_of(f, &data_matrix(f, x)?, linkage_of(f, method)?)
+}
+
+/// Nearest-neighbour chain with Lance-Williams updates, `O(n^2)` time; valid
+/// because all four linkages are reducible. The chain finds merges out of
+/// height order, so they are sorted at the end.
+#[allow(non_snake_case)]
+fn merges_of(F: &str, x: &Matrix, linkage: Linkage) -> R<Vec<(f64, usize, usize)>> {
+    let n = x.rows();
     if n > MAX_AGGLOMERATIVE_ROWS {
         return e(format!(
             "{F}: X has {n} rows; the distance matrix is limited to {MAX_AGGLOMERATIVE_ROWS} rows \
@@ -322,7 +368,7 @@ fn agglomerative(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         ));
     }
 
-    let points = row_vectors(&x);
+    let points = row_vectors(x);
     // Ward works on squared distances, the others on distances.
     let mut dist = vec![0.0; n * n];
     for i in 0..n {
@@ -389,31 +435,10 @@ fn agglomerative(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     }
     // Stable, so equal heights keep the order they were made in.
     merges.sort_by(|p, q| p.0.total_cmp(&q.0));
-    let mut parent: Vec<usize> = (0..n).collect();
-    fn root(parent: &mut [usize], mut i: usize) -> usize {
-        while parent[i] != i {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        i
+    if linkage == Linkage::Ward {
+        merges.iter_mut().for_each(|m| m.0 = m.0.max(0.0).sqrt());
     }
-    for &(_, a, b) in merges.iter().take(n - k) {
-        let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
-        parent[rb] = ra;
-    }
-    let mut label_of_root = vec![usize::MAX; n];
-    let mut next = 0;
-    let labels = (0..n)
-        .map(|i| {
-            let r = root(&mut parent, i);
-            if label_of_root[r] == usize::MAX {
-                label_of_root[r] = next;
-                next += 1;
-            }
-            label_of_root[r] as f64
-        })
-        .collect();
-    Ok(vec_value(labels))
+    Ok(merges)
 }
 
 // ---------------------------------------------------------------- mean shift
@@ -795,7 +820,7 @@ impl Confusion {
     pub fn report(&self) -> R<Value> {
         let rows = self.per_class();
         let class = match &self.classes {
-            Value::Vec(v) => Column::Num(v.to_vec()),
+            Value::Vec(v) => Column::Num(v.to_vec().into()),
             Value::List(l) => Column::Str(
                 l.iter()
                     .map(|v| match v {
@@ -804,7 +829,7 @@ impl Confusion {
                     })
                     .collect(),
             ),
-            _ => Column::Num(Vec::new()),
+            _ => Column::Num(Vec::new().into()),
         };
         let column = |pick: fn(&(f64, f64, f64, usize)) -> f64| Column::Num(rows.iter().map(pick).collect());
         let table = Table::from_columns(vec![

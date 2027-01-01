@@ -656,7 +656,7 @@ fn read(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
                     fields.into_iter().zip(cols).map(|((n, _), c)| (n, Value::Num(c[0]))).collect(),
                 )));
             }
-            let columns = fields.into_iter().zip(cols).map(|((n, _), c)| (n, Column::Num(c))).collect();
+            let columns = fields.into_iter().zip(cols).map(|((n, _), c)| (n, Column::Num(c.into()))).collect();
             Ok(Value::Table(Arc::new(
                 Table::from_columns(columns).map_err(|msg| EvalError { msg })?,
             )))

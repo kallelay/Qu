@@ -344,6 +344,9 @@ pub enum Stmt {
     /// The same shape writes a table column and a record field. `op` is `""`
     /// for `=`, otherwise the arithmetic of `+=` and the others.
     FieldAssign { name: String, field: String, op: String, rhs: Expr },
+    /// `r.x[1] = v`, `dots[2].x += v`, `a.b.c = v`: a place inside a place.
+    /// `path` has two steps or more.
+    PathAssign { name: String, path: Vec<PathStep>, op: String, rhs: Expr },
     /// `name[indices] <op>= rhs` — indexed / logical-mask assignment
     IndexAssign {
         name: String,
@@ -1154,6 +1157,13 @@ pub enum Expr {
 pub enum Arg {
     Pos(Expr),
     Named(String, Expr),
+}
+
+/// One step from a value to a part of it, see [`Stmt::PathAssign`].
+#[derive(Clone, Debug)]
+pub enum PathStep {
+    Field(String),
+    Index(Vec<Idx>),
 }
 
 #[derive(Clone, Debug)]
@@ -2337,6 +2347,24 @@ impl Parser {
     /// `x.f = v`, `x = v`, `x := v`, `x += v`, `x as C [= v]`. `None` when
     /// the statement is an ordinary expression instead.
     fn name_led_assignment(&mut self, name: String) -> PResult<Option<Stmt>> {
+        if let Some(op) = self.path_assign_op() {
+            self.bump(); // name
+            let mut path = Vec::new();
+            loop {
+                match (self.peek().clone(), self.peek_at(1).clone()) {
+                    (Tok::Op("["), _) => path.push(PathStep::Index(self.index_list()?)),
+                    (Tok::Op("."), Tok::Ident(field)) => {
+                        self.bump();
+                        self.bump();
+                        path.push(PathStep::Field(field));
+                    }
+                    _ => break,
+                }
+            }
+            self.bump(); // the assign operator token
+            let rhs = self.assign_rhs()?;
+            return Ok(Some(Stmt::PathAssign { name, path, op, rhs }));
+        }
         // indexed / logical-mask assignment: `x[...] = v`, `x[mask] op= v`
         if matches!(self.peek_at(1), Tok::Op("[")) {
             if let Some(op) = self.index_assign_op() {
@@ -2449,6 +2477,41 @@ impl Parser {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// Lookahead: `name` with two or more steps, `.field` or `[...]`, and an
+    /// assignment operator behind them, which is returned as by
+    /// `index_assign_op`.
+    fn path_assign_op(&self) -> Option<String> {
+        let (mut k, mut steps) = (1, 0);
+        loop {
+            match (self.peek_at(k), self.peek_at(k + 1)) {
+                (Tok::Op("."), Tok::Ident(_)) => k += 2,
+                (Tok::Op("["), _) => {
+                    let mut depth = 0i32;
+                    loop {
+                        match self.peek_at(k) {
+                            Tok::Op("[") => depth += 1,
+                            Tok::Op("]") => depth -= 1,
+                            Tok::Eof => return None,
+                            _ => {}
+                        }
+                        k += 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                }
+                _ => break,
+            }
+            steps += 1;
+        }
+        match self.peek_at(k) {
+            _ if steps < 2 => None,
+            Tok::Op("=") => Some(String::new()),
+            Tok::Op(o @ ("+=" | "-=" | "*=" | "/=" | ".*=" | "./=" | "^=")) => Some(o.trim_end_matches('=').to_string()),
+            _ => None,
+        }
     }
 
     /// Lookahead: with `Ident` at cursor and `[` next, scan to the matching

@@ -632,7 +632,7 @@ pub fn value_counts(x: &Value, sort: &str, normalize: bool, missing: bool) -> R<
                 found.push((f64::NAN, nans));
             }
             let (values, counts): (Vec<f64>, Vec<usize>) = found.into_iter().unzip();
-            (Column::Num(values), counts)
+            (Column::Num(values.into()), counts)
         }
         None => {
             let Value::List(items) = x else { unreachable!("only a list has no numbers") };

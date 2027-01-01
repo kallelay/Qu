@@ -112,14 +112,18 @@ sig = signal(Fs=100) [1, 2, 3, 4]</pre></div></div><p class="fnfrom">from <a hre
 <div class="example"><pre class="hl"><code>  err = <span class="f">max</span>(<span class="f">abs</span>(<span class="f">fft</span>(x) - <span class="f">dft</span>(x)))   <span class="c"># ~0 to floating precision</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
-<div class="example hasout"><pre class="hl"><code>t = <span class="n">1</span>, <span class="n">2</span>, ..., <span class="n">50</span>        <span class="c"># N = 50, not a power of two</span>
-x = <span class="f">sin</span>(t)
-X = <span class="f">fft</span>(x)
-<span class="f">print</span>(<span class="s">"length(X) = {length(X)}"</span>)
-<span class="f">print</span>(<span class="s">"round trip err = {max(abs(real(ifft(X)) - x)):.2e}"</span>)
+<div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>; <span class="n">8</span>, <span class="n">3</span>, <span class="n">9</span>]
+<span class="f">print</span>(<span class="f">sum</span>(M, <span class="a">axis</span>=<span class="n">0</span>))          <span class="c"># [9, 8, 11]</span>
+<span class="f">print</span>(<span class="f">sort</span>(M, <span class="a">axis</span>=<span class="n">1</span>))         <span class="c"># [1, 2, 5; 3, 8, 9]</span>
+<span class="f">print</span>(<span class="f">cumsum</span>(M, <span class="a">axis</span>=<span class="n">0</span>))       <span class="c"># [1, 5, 2; 9, 8, 11]</span>
+<span class="f">print</span>(<span class="f">any</span>(M &gt; <span class="n">8</span>, <span class="a">axis</span>=<span class="n">1</span>))      <span class="c"># [F, T]</span>
+<span class="f">print</span>(<span class="f">fft</span>([<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>], <span class="a">axis</span>=<span class="n">0</span>))   <span class="c"># [4, 6; -2, -2]</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>length(X) = 50
-round trip err = 3.33e-16</pre></div></div><p class="fnfrom">from <a href="../docs/numerics-dsp.html">numerics-dsp</a></p>
+<div class="out"><span class="lbl">output</span><pre>[9, 8, 11]
+[1, 2, 5; 3, 8, 9]
+[1, 5, 2; 9, 8, 11]
+[F, T]
+[4, 6; -2, -2]</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
 <h2>How it works</h2>
 <p>DFT: <code>fft(x)</code> or <code>fft(x, n)</code> (zero-pads/truncates to n samples). <code>fftc</code> is an explicit-complex alias of <code>fft</code> (same function).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -134,7 +138,7 @@ round trip err = 3.33e-16</pre></div></div><p class="fnfrom">from <a href="../do
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

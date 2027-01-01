@@ -102,12 +102,10 @@ fn the_row_index_survives() {
 }
 
 #[test]
-fn bracket_writes_say_how_to_write_a_column() {
-    let (e, _) = fails(&format!("{T}T[\"temp\"] = 0"));
-    assert!(
-        e.contains("T[...] picks rows; to write a column use T.temp = values, or insert_column(T, \"name\", values, replace=true)"),
-        "{e}"
-    );
+fn a_whole_row_is_not_written_in_brackets() {
+    // `T["temp"] = 0` is a column since v0.4.53, see tables.rs.
+    let (e, _) = fails(&format!("{T}T[0] = 0"));
+    assert!(e.contains("writes a column by its name, or cells with rows and a column"), "{e}");
 }
 
 #[test]

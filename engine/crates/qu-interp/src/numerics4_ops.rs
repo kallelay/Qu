@@ -21,7 +21,7 @@ use qu_core::matrix::Matrix;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
-pub const NAMES: &[&str] = &["bvp", "bvp_eval", "chebdiff", "fminbnd", "integral2"];
+pub const NAMES: &[&str] = &["bvp", "bvp_eval", "chebdiff", "fminbnd", "integral2", "integral3"];
 
 /// Most points `chebdiff` will build (a dense `n x n` matrix).
 const MAX_CHEB: usize = 3000;
@@ -212,6 +212,7 @@ impl Interp {
                 Ok(record(vec![("D", mat_val(n, n, cm)), ("x", vec_val(x))]))
             }
             "fminbnd" => self.fminbnd_builtin(args, style),
+            "integral3" => self.integral3_builtin(args, style),
             _ => self.integral2_builtin(args, style),
         }
     }
@@ -347,6 +348,66 @@ impl Interp {
                 ("iterations".to_string(), Value::Num(r.iterations as f64)),
             ],
         ))))
+    }
+
+    /// `integral3(f, xa, xb, ya, yb, za, zb, [tol=1e-6], [max_evals=])`: three
+    /// times `quad`, one inside the other. The limits of y may depend on x,
+    /// those of z on x and y.
+    fn integral3_builtin(&mut self, args: &[Value], style: &[(String, Value)]) -> R<Value> {
+        const F: &str = "integral3";
+        if args.len() < 7 {
+            return e("integral3(f, xa, xb, ya, yb, za, zb, [tol=1e-6]) needs at least 7 arguments");
+        }
+        let name = self.fn_arg(F, "f", args, 0)?;
+        let xa = num_of(F, "xa", arg_get(args, 1).unwrap())?;
+        let xb = num_of(F, "xb", arg_get(args, 2).unwrap())?;
+        let mut lims = Vec::new();
+        for (idx, what, of) in [(3usize, "ya", "x"), (4, "yb", "x"), (5, "za", "x and y"), (6, "zb", "x and y")] {
+            lims.push(match arg_get(args, idx).unwrap() {
+                Value::Num(c) => Lim::Const(*c),
+                Value::Func(_) | Value::Str(_) => Lim::Func(self.fn_arg(F, what, args, idx)?),
+                other => return e(format!("integral3: {what} must be a number or a function of {of}, found {}", other.type_name())),
+            });
+        }
+        let tol = opt_tol(F, args, style, 7, 1e-6)?;
+        let max_evals = opt_count(F, args, style, 8, "max_evals", 4 * DEFAULT_MAX_EVALS, 1)?;
+        let count = Cell::new(0usize);
+        let cell = RefCell::new(&mut *self);
+        let number = |name: &str, at: &[f64], what: &str| -> Result<f64, String> {
+            let v = cell.borrow_mut().apply(name, at.iter().map(|x| Value::Num(*x)).collect(), Vec::new());
+            let v = v.map_err(|er| format!("integral3: {what} failed at {at:?}: {}", er.msg))?;
+            v.as_num().map_err(|_| format!("integral3: {what} must return a number, found {} at {at:?}", v.type_name()))
+        };
+        let lim = |k: usize, at: &[f64]| match &lims[k] {
+            Lim::Const(c) => Ok(*c),
+            Lim::Func(name) => match number(name, at, "a limit") {
+                Ok(c) if c.is_nan() => Err(format!("integral3: a limit is NaN at {at:?}")),
+                other => other,
+            },
+        };
+        let mut outer = |x: f64| -> Result<f64, String> {
+            let mut middle = |y: f64| -> Result<f64, String> {
+                let mut inner = |z: f64| -> Result<f64, String> {
+                    let c = count.get() + 1;
+                    if c > max_evals {
+                        return Err(format!("integral3: f was evaluated more than max_evals={max_evals} times without reaching tol={tol:e}; loosen tol, raise max_evals, or split the region"));
+                    }
+                    count.set(c);
+                    number(&name, &[x, y, z], "f")
+                };
+                Ok(quad_adaptive(&mut inner, lim(2, &[x, y])?, lim(3, &[x, y])?, (tol * 0.01).max(1e-13), 60)?.value)
+            };
+            Ok(quad_adaptive(&mut middle, lim(0, &[x])?, lim(1, &[x])?, (tol * 0.1).max(1e-13), 60)?.value)
+        };
+        let fix = |m: String| EvalError { msg: if let Some(rest) = m.strip_prefix("quad:") { format!("integral3:{rest}") } else { m } };
+        let o = quad_adaptive(&mut outer, xa, xb, tol, 60).map_err(fix)?;
+        if o.status != "ok" {
+            return e(format!(
+                "integral3: did not reach tol={tol:e} ({}): estimate {} with error estimate {:e} after {} evaluations of f; loosen tol or split the region",
+                o.status, o.value, o.error, count.get()
+            ));
+        }
+        Ok(Value::Num(o.value))
     }
 
     fn integral2_builtin(&mut self, args: &[Value], style: &[(String, Value)]) -> R<Value> {

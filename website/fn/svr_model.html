@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>svr_model — Qu function reference</title>
-<meta name="description" content="svr_model(X, y) in the Qu programming language. Support-vector regression on an N -row, D -column X and a length- N numeric target y.">
+<meta name="description" content="svr_model(X, y, [kernel=&quot;linear&quot;], [C=1], [epsilon=], [gamma=], [degree=3], [coef0=1], [scale=true]) in the Qu programming language. Support-vector…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/svr_model.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="svr_model — Qu function reference">
-<meta property="og:description" content="svr_model(X, y) in the Qu programming language. Support-vector regression on an N -row, D -column X and a length- N numeric target y.">
+<meta property="og:description" content="svr_model(X, y, [kernel=&quot;linear&quot;], [C=1], [epsilon=], [gamma=], [degree=3], [coef0=1], [scale=true]) in the Qu programming language. Support-vector…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/svr_model.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="svr_model — Qu function reference">
-<meta name="twitter:description" content="svr_model(X, y) in the Qu programming language. Support-vector regression on an N -row, D -column X and a length- N numeric target y.">
+<meta name="twitter:description" content="svr_model(X, y, [kernel=&quot;linear&quot;], [C=1], [epsilon=], [gamma=], [degree=3], [coef0=1], [scale=true]) in the Qu programming language. Support-vector…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"svr_model","item":"https://qu.kallelay.com/fn/svr_model.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"svr_model","description":"svr_model(X, y) in the Qu programming language. Support-vector regression on an N -row, D -column X and a length- N numeric target y.","url":"https://qu.kallelay.com/fn/svr_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"svr_model","description":"svr_model(X, y, [kernel=\"linear\"], [C=1], [epsilon=], [gamma=], [degree=3], [coef0=1], [scale=true]) in the Qu programming language. Support-vector…","url":"https://qu.kallelay.com/fn/svr_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,18 +68,24 @@
 <h1>svr_model</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>svr_model(X, y)</code></pre>
-<p class="fnnote">Input: X, y &middot; Output: result</p>
+<pre class="fnsig"><code>svr_model(X, y, [kernel="linear"], [C=1], [epsilon=], [gamma=], [degree=3], [coef0=1], [scale=true])</code></pre>
+<p class="fnnote">Input: X, y, kernel, C, epsilon, gamma, degree, coef0, scale &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Support-vector regression on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> numeric target <code>y</code>.</p>
+<p>Support-vector regression on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>. Errors up to <code>epsilon</code> (in the units of <code>y</code>, default a tenth of its deviation) cost nothing. <code>kernel</code>, <code>C</code>, <code>gamma</code>, <code>degree</code>, <code>coef0</code> and <code>scale</code> as in <code>svm_model</code>; use <code>kernel="rbf"</code> for a curve. Fields <code>r2</code>, <code>epsilon</code>, <code>converged</code>, and for the linear kernel <code>coef</code> and <code>intercept</code> in the units of the data. <code>.predict</code>, and <code>.score</code> giving R².</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = svr_model(X, y)</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">vector</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
-</td><td>Returns a fitted model Record with <code>.predict</code>/<code>.score</code>, <code>.score</code> giving R².</td></tr>
+<tr><td class="iocode"><code>svr_model(X, y, [kernel="linear"], [C=1], [epsilon=], [gamma=], [degree=3], [coef0=1], [scale=true])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">vector</span><span class="iodesc">Support-vector regression on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">vector</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>kernel</code> <span class="iotype">optional (default <code>"linear"</code>)</span><span class="iodesc"><code>kernel</code>, <code>C</code>, <code>gamma</code>, <code>degree</code>, <code>coef0</code> and <code>scale</code> as in <code>svm_model</code>.</span></div>
+<div class="ioitem"><code>C</code> <span class="iotype">optional (default <code>1</code>)</span><span class="iodesc">as for <code>kernel</code> above</span></div>
+<div class="ioitem"><code>epsilon</code> <span class="iotype">optional</span><span class="iodesc">Errors up to <code>epsilon</code> (in the units of <code>y</code>, default a tenth of its deviation) cost nothing.</span></div>
+<div class="ioitem"><code>gamma</code> <span class="iotype">optional</span><span class="iodesc">as for <code>kernel</code> above</span></div>
+<div class="ioitem"><code>degree</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc">as for <code>kernel</code> above</span></div>
+<div class="ioitem"><code>coef0</code> <span class="iotype">optional (default <code>1</code>)</span><span class="iodesc">as for <code>kernel</code> above</span></div>
+<div class="ioitem"><code>scale</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iodesc">as for <code>kernel</code> above</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td><code>.predict</code>, and <code>.score</code> giving R².</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -103,14 +109,11 @@ svr = <span class="f">svr_model</span>(X, y)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>kmedians label for row 0: 0
 kmedoids label for row 0: 0
-gmm log-likelihood: [-448.7, -448.7, -448.7, -448.7]
+gmm log-likelihood: -448.7
 gradient boosting r2: 0.953
 svm accuracy:      0.995
 logistic accuracy: 0.995
-svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<h2>How it works</h2>
-<p><code>svr_model(X, y, [C=], [epsilon=], [learning_rate=], [n_iter=])</code> — see <code>svr_fit_model</code>'s own doc comment for the algorithm (linear-kernel, primal subgradient descent) and why it's scoped that way rather than a kernelized dual SMO solver.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
+svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -122,7 +125,7 @@ svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistic
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

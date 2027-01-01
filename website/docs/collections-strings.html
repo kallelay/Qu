@@ -589,6 +589,7 @@ Winter</pre></div></div>
 <p>A <code>Table</code> (constructed via <code>table(...)</code>/<code>DataFrame(...)</code>) is Qu's DataFrame primitive — see <code>engine/crates/qu-interp/src/table.rs</code> for the underlying column-oriented representation (<code>Column::Num</code>/<code>Column::Str</code>). A numeric column of a table is read with <code>df.colname</code> (returns a plain <code>Vec</code>), and a text column the same way (returns a <code>List</code> of <code>Str</code>).</p>
 <p><code>read_csv</code>/<code>write_csv</code> also produce/consume <code>Table</code> values, but are documented in <a href="file-io.html">File I/O</a> since they are fundamentally file operations — see that chapter's CSV section.</p>
 <p>A function that needs a matrix takes a table of numbers as it is, column by column; <code>t as matrix</code> gives the matrix itself. A column of text stops with an error that names it: leave it out with <code>t.drop("name")</code>, or keep only some columns with <code>t.select("a", "b")</code>. <em>Added in v0.4.52.</em></p>
+<p>Records make a table, too, a row for each: <code>table([{a = 1, b = "x"}, {a = 2, b = "y"}])</code>. A field that a record does not have is a missing cell. <code>table(M, ["a", "b"])</code> gives the columns of a matrix names. <em>Added in v0.4.53.</em></p>
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">table</span>(<span class="a">width</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">9</span>, <span class="n">10</span>], <span class="a">height</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">8</span>, <span class="n">9</span>], <span class="a">kind</span>=[<span class="s">"a"</span>, <span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"b"</span>])
 X = t.<span class="f">drop</span>(<span class="s">"kind"</span>)
 <span class="f">print</span>(<span class="f">kmeans</span>(X, <span class="n">2</span>))
@@ -606,10 +607,14 @@ X = t.<span class="f">drop</span>(<span class="s">"kind"</span>)
 <tr><td><code>nrow</code></td><td><code>nrow(df)</code></td><td><code>df</code> is a <code>Table</code>. Returns a <code>number</code>: the row count. <code>df.nrows</code> is property-style sugar for this — see below.</td></tr>
 <tr><td><code>ncol</code></td><td><code>ncol(df)</code></td><td><code>df</code> is a <code>Table</code>. Returns a <code>number</code>: the column count. <code>df.ncols</code> is property-style sugar for this — see below.</td></tr>
 <tr><td><code>head</code></td><td><code>head(df, [n=5])</code></td><td><code>df</code> is a <code>Table</code>; optional <code>n</code> (number of rows, default 5). Returns a <code>Table</code>: the first <code>n</code> rows.</td></tr>
-<tr><td><code>select</code></td><td><code>select(df, "col", ...)</code></td><td><code>df</code> is a <code>Table</code>; each remaining argument is a <code>Str</code> column name. Returns a <code>Table</code> containing only the named columns, in the order given.</td></tr>
+<tr><td><code>select</code></td><td><code>select(df, "col", ...)</code></td><td><code>df</code> is a <code>Table</code>; each remaining argument is a <code>Str</code> column name. Returns a <code>Table</code> containing only the named columns, in the order given. <code>df[["a", "b"]]</code> does the same.</td></tr>
 <tr><td><code>filter</code></td><td><code>filter(df, mask)</code>, <code>filter(xs, f)</code>, <code>filter(design, x)</code>, <code>filter(b, a, x)</code></td><td>Keeps what passes: rows of a table or elements of a vector or list. <code>df</code> is a <code>Table</code>; <code>mask</code> is a mask the same length as <code>df</code>'s rows (typically built from a comparison, e.g. <code>df.x &gt; 0</code> or <code>df.site == "A"</code>), or a <code>List</code> of true/false such as <code>map</code> returns (<em>Changed in v0.4.51</em>). Returns a <code>Table</code> containing only the rows where <code>mask</code> is <code>true</code>. For a vector or list, a mask (<code>filter(x, x &gt; 2)</code>, <em>since v0.4.52</em>) or a function that says true or false (<code>filter(x, v =&gt; v &gt; 2)</code>). With a designed filter or with coefficients it is the digital filter of MATLAB and SciPy (<em>since v0.4.52</em>): <code>filter(design, x)</code> is <code>sosfilt(design, x)</code>, and <code>filter(b, a, x)</code> is <code>lfilter(b, a, x)</code>.</td></tr>
-<tr><td><code>sort_by</code></td><td><code>sort_by(df, "col", [descending])</code></td><td><code>df</code> is a <code>Table</code>; <code>"col"</code> is a <code>Str</code> column name; the optional direction is as for <code>sort</code>. Returns a <code>Table</code> sorted by that one column.</td></tr>
-<tr><td><code>group_by_agg</code></td><td><code>group_by_agg(df, "group_col", "value_col", "agg")</code></td><td><code>df</code> is a <code>Table</code>; <code>"group_col"</code>/<code>"value_col"</code> are <code>Str</code> column names; <code>agg</code> is a <code>Str</code> naming the aggregate (<code>"mean"</code> by default, plus <code>"sum"</code>, <code>"min"</code>, <code>"max"</code>, <code>"count"</code>, etc.). Returns a <code>Table</code>: one row per distinct value of <code>group_col</code>, with <code>value_col</code> aggregated.</td></tr>
+<tr><td><code>sort_by</code> <br> <em>Changed in v0.4.53</em></td><td><code>sort_by(df, columns, [descending=false])</code></td><td>The rows of the table <code>df</code> in the order of a column, or of several: <code>sort_by(t, ["g", "v"])</code> sorts by <code>v</code> where <code>g</code> is equal. <code>descending=true</code> is for all of them, <code>descending=[true, false]</code> has one for each. Equal rows keep their order, and missing cells come last whichever way.</td></tr>
+<tr><td><code>group_by_agg</code> <br> <em>Changed in v0.4.53</em></td><td><code>group_by_agg(df, groups, values, [agg="mean"], [on_invalid="propagate"])</code></td><td>One row for each group: <code>group_by_agg(t, "g", "v", "sum")</code> has the columns <code>g</code> and <code>sum_v</code>. <code>groups</code> is a column or several. <code>agg</code> is <code>"mean"</code>, <code>"sum"</code>, <code>"count"</code> (cells that are not missing), <code>"min"</code>, <code>"max"</code>, <code>"median"</code>, <code>"std"</code>, <code>"var"</code>, <code>"first"</code>, <code>"last"</code>, <code>"nunique"</code> (how many different ones), or your own function, <code>x =&gt; max(x) - min(x)</code>. A record in place of <code>values</code> does several at once, <code>{v = ("mean", "std"), id = "count"}</code>, and with names of your own, <code>{low = ("v", "min"), high = ("v", "max")}</code>. A missing value makes the number of its group missing, also for <code>"std"</code>, <code>"first"</code>, <code>"last"</code> and your own function; <code>on_invalid="ignore"</code> leaves it out, <code>"error"</code> stops at it. The groups come in the order in which they first appear, and numbers stay numbers. <code>std</code> divides by <code>n - 1</code> as the function <code>std</code> does (by <code>n</code> until v0.4.52).</td></tr>
+<tr><td><code>pivot</code> <br> <em>Added in v0.4.53</em></td><td><code>pivot(df, rows, columns, values, [agg], [fill=])</code></td><td>From long to wide: a row for each value of the column <code>rows</code>, a column for each value of <code>columns</code>, and in the cells what <code>values</code> holds there; rows and columns are sorted. Where two rows of <code>df</code> fall into one cell, <code>agg</code> says what to do with them (as in <code>group_by_agg</code>); without it that is an error. <code>fill</code> stands where nothing fell, otherwise the cell is missing. <code>rows</code> may be several columns.</td></tr>
+<tr><td><code>melt</code> <br> <em>Added in v0.4.53</em></td><td><code>melt(df, keep, [columns], [name="variable"], [value="value"])</code></td><td>From wide to long, the way back from <code>pivot</code>: the columns <code>keep</code> stay, every other one (or only those of <code>columns</code>) becomes rows, its name in the column <code>name</code> and its cells in <code>value</code>.</td></tr>
+<tr><td><code>rename</code> <br> <em>Added in v0.4.53</em></td><td><code>rename(df, "old", "new")</code></td><td>A table with another name for a column, or for several: <code>rename(t, {v = "voltage", i = "current"})</code>.</td></tr>
+<tr><td><code>dropna</code> <br> <em>Added in v0.4.53</em></td><td><code>dropna(df, [columns])</code></td><td>Without the rows that have a missing cell (<code>nan</code>, or an empty text), in any column or in those named. A vector loses its <code>nan</code>, a list its missing entries.</td></tr>
 <tr><td><code>describe</code></td><td><code>describe(df)</code></td><td><code>df</code> is a <code>Table</code>. Pandas-style <code>describe()</code>: returns a <code>Table</code> with one row per summary statistic (<code>count</code>, <code>mean</code>, <code>std</code>, <code>min</code>, <code>25%</code>, <code>50%</code>, <code>75%</code>, <code>max</code>) and one column per NUMERIC column of <code>df</code> (text columns are skipped). <code>NaN</code> is left out and <code>count</code> is the number of values left; a column with nothing but <code>NaN</code> gives count 0 and <code>NaN</code> elsewhere (<em>Changed in v0.4.51</em>: <code>NaN</code> used to be counted and to make the other numbers wrong). Returns a <code>Table</code>, 8 rows by however many numeric columns <code>df</code> has.</td></tr>
 </table></div>
 <p>A <code>Table</code> is where several parallel columns of data live together as one value — the shape almost every real dataset actually arrives in. The example below builds one from three columns (two numeric, one broadcast string), asks it its own shape, filters it down to the rows that satisfy a condition, narrows to a subset of columns, and finally runs <code>describe</code> for a quick statistical summary of every numeric column at once:</p>
@@ -636,23 +641,148 @@ std    1.581139  15.811388
 min           1         10
 25%           2         20
     ... 3 more lines</pre></div></div>
+<h3>Rows and columns in brackets: <code>t[rows, columns]</code></h3>
+<p><em>Added in v0.4.53.</em></p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">table</span>(<span class="a">id</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>], <span class="a">v</span>=[<span class="n">2.5</span>, nan, <span class="n">0.5</span>, <span class="n">7</span>], <span class="a">g</span>=[<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"a"</span>, <span class="s">"b"</span>])
+
+<span class="f">print</span>(t[t.v &gt; <span class="n">1</span>])                       <span class="c"># the rows where v is above 1</span>
+<span class="f">print</span>(t[(t.v &gt; <span class="n">1</span>) <span class="k">and</span> (t.g == <span class="s">"a"</span>)])    <span class="c"># two conditions</span>
+<span class="f">print</span>(t[<span class="n">0</span>:<span class="n">1</span>])                           <span class="c"># the first two rows</span>
+<span class="f">print</span>(t[[<span class="s">"g"</span>, <span class="s">"id"</span>]])                   <span class="c"># two columns</span>
+<span class="f">print</span>(t[t.g == <span class="s">"b"</span>, [<span class="s">"id"</span>, <span class="s">"v"</span>]])       <span class="c"># rows and columns</span>
+<span class="f">print</span>(t[<span class="s">"v"</span>])                           <span class="c"># one column, as t.v</span>
+<span class="f">print</span>(t[<span class="n">2</span>, <span class="s">"v"</span>])                        <span class="c"># one cell: 0.5</span>
+<span class="f">print</span>(t[<span class="k">end</span>].id)                        <span class="c"># one row: 4</span>
+
+t[<span class="f">isnan</span>(t.v), <span class="s">"v"</span>] = <span class="n">0</span>                 <span class="c"># write into cells</span>
+t[<span class="n">0</span>:<span class="n">1</span>, <span class="s">"id"</span>] += <span class="n">10</span>
+t[<span class="s">"max temp"</span>] = <span class="n">21</span>                      <span class="c"># a column with a name that is no identifier</span>
+<span class="f">print</span>(t)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>id    v  g
+--  ---  -
+ 1  2.5  a
+ 4    7  b
+id    v  g
+--  ---  -
+ 1  2.5  a
+id    v  g
+--  ---  -
+ 1  2.5  a
+ 2  NaN  b
+g  id
+-  --
+a   1
+    ... 16 more lines</pre></div></div>
+<p>One text in brackets is a column, one number a row, a condition or a range several rows. A name or a row that does not exist is an error; a range that goes past the last row stops there, <code>t[0:9]</code> of a table with four rows is all of it.</p>
+<p>Several columns are written with one value for all, one value for each column, or a matrix with a row for each row:</p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">table</span>(<span class="a">id</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="a">v</span>=[<span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>], <span class="a">g</span>=[<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>])
+t[t.id &gt; <span class="n">1</span>, [<span class="s">"id"</span>, <span class="s">"v"</span>]] = [<span class="n">20</span>, <span class="n">50</span>]      <span class="c"># id = 20 and v = 50 in both rows</span>
+t[<span class="n">0</span>:<span class="n">1</span>, [<span class="s">"id"</span>, <span class="s">"v"</span>]] = [<span class="n">1</span>, <span class="n">2</span>; <span class="n">3</span>, <span class="n">4</span>]       <span class="c"># a row for each row</span>
+t[<span class="n">2</span>, :] = [<span class="n">9</span>, <span class="n">9</span>, <span class="s">"z"</span>]                    <span class="c"># a whole row</span>
+<span class="f">print</span>(t)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>id  v  g
+--  -  -
+ 1  2  a
+ 3  4  b
+ 9  9  z</pre></div></div>
+<p>After <code>t.index("g")</code> the rows are looked up by their label: <code>t["a"]</code> are the rows of <code>a</code>, <code>t["a", "v"]</code> their values, and <code>t[["c", "a"], "v"]</code> those of several labels. <code>t[end]</code> is the last row with an index, too. One text in brackets is then always a label; a column is <code>t.v</code>.</p>
+<h3>True/false columns</h3>
+<p><em>Added in v0.4.53.</em> A column made from a condition stays true/false, and picks rows:</p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">table</span>(<span class="a">v</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="a">name</span>=[<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>])
+t.hot = t.v &gt; <span class="n">1</span>
+<span class="f">print</span>(t[t.hot, <span class="s">"name"</span>])          <span class="c"># ("b", "c")</span>
+<span class="f">print</span>(t[<span class="k">not</span> t.hot, <span class="s">"name"</span>])      <span class="c"># ("a")</span>
+<span class="f">print</span>(<span class="f">sum</span>(t.hot))                <span class="c"># 2: true counts as 1</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>("b", "c")
+("a")
+2</pre></div></div>
+<p>It keeps that through <code>sort_by</code>, <code>join</code>, <code>vstack</code> and the other table functions, and in <code>save</code> and <code>.json</code> files. A CSV file holds 1 and 0; such a column is one of numbers, and the condition is <code>t[t.hot == 1]</code>. (<code>t[t.hot]</code> would name the rows 1 and 0, so it is an error that says this.)</p>
+<h3>Two tables: <code>join</code>, <code>vstack</code>, <code>hstack</code></h3>
+<p><em>Added in v0.4.53.</em></p>
+<div class="example hasout"><pre class="hl"><code>runs = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">1</span>, <span class="n">3</span>], <span class="a">force</span>=[<span class="n">10.1</span>, <span class="n">9.8</span>, <span class="n">10.4</span>, <span class="n">9.9</span>])
+parts = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">1</span>, <span class="n">2</span>], <span class="a">material</span>=[<span class="s">"steel"</span>, <span class="s">"brass"</span>])
+
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>))                <span class="c"># the rows with a partner</span>
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>, <span class="a">how</span>=<span class="s">"left"</span>))    <span class="c"># all of runs; no partner: an empty cell</span>
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>, <span class="a">how</span>=<span class="s">"anti"</span>))    <span class="c"># those without a partner</span>
+
+more = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">2</span>], <span class="a">force</span>=[<span class="n">9.7</span>])
+<span class="f">print</span>([runs; more])                              <span class="c"># rows below rows, as vstack(runs, more)</span>
+<span class="f">print</span>(<span class="f">append</span>(runs, {<span class="a">part</span> = <span class="n">3</span>, <span class="a">force</span> = <span class="n">10.0</span>}))    <span class="c"># one row more</span>
+<span class="f">print</span>(<span class="f">hstack</span>(runs, <span class="f">table</span>(<span class="a">day</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>])))     <span class="c"># columns beside columns</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>part  force  material
+----  -----  --------
+   1   10.1  steel   
+   2    9.8  brass   
+   1   10.4  steel   
+part  force  material
+----  -----  --------
+   1   10.1  steel   
+   2    9.8  brass   
+   1   10.4  steel   
+   3    9.9          
+part  force
+----  -----
+   3    9.9
+    ... 20 more lines</pre></div></div>
+<div class="tablewrap"><table>
+<tr><td>Function</td><td>What it does with tables</td></tr>
+<tr><td><code>join(a, b, [key], [how="inner"])</code></td><td>Brings the rows together that agree in <code>key</code>, a column or several; without it, in all columns that both have. <code>left_on="id", right_on="number"</code> for a key with two names. <code>how</code> is <code>"inner"</code>, <code>"left"</code> or <code>"right"</code> (all rows of that table), <code>"outer"</code> (all of both) or <code>"anti"</code> (rows of <code>a</code> without a partner). A name that both tables have gets <code>_right</code> in the second one, or <code>suffix=</code>. A missing key has no partner. A key that is there more than once in both tables multiplies the rows, and no agreement at all gives an empty table; a note says so.</td></tr>
+<tr><td><code>vstack(a, b, ...)</code>, <code>[a; b]</code></td><td>Rows below rows. The columns are matched by name; one that a table does not have is an error, and <code>fill=true</code> leaves its cells empty.</td></tr>
+<tr><td><code>hstack(a, b, ...)</code></td><td>Columns beside columns. The tables need the same number of rows, and no name twice.</td></tr>
+<tr><td><code>append(a, row)</code></td><td>One row more, from a record; or the rows of another table.</td></tr>
+<tr><td><code>unique(t, [columns])</code>, <code>distinct(t, [columns])</code></td><td>The first row of each kind, in all columns or in those named. <code>distinct</code> keeps the order of the rows, <code>unique</code> sorts them.</td></tr>
+<tr><td><code>fillna(t, value)</code></td><td>Missing cells get <code>value</code>: a number is for the columns of numbers, a text for those of text. <code>fillna(t, {v = 0, name = "?"})</code> has one for each column.</td></tr>
+</table></div>
+<h3>Groups, wide and long tables</h3>
+<p><em>Changed in v0.4.53.</em></p>
+<div class="example hasout"><pre class="hl"><code>log = <span class="f">table</span>(<span class="a">day</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">2</span>], <span class="a">sensor</span>=[<span class="s">"in"</span>, <span class="s">"out"</span>, <span class="s">"in"</span>, <span class="s">"out"</span>, <span class="s">"out"</span>], <span class="a">temp</span>=[<span class="n">20</span>, <span class="n">11</span>, <span class="n">21</span>, <span class="n">12</span>, <span class="n">14</span>])
+
+<span class="f">print</span>(<span class="f">group_by_agg</span>(log, <span class="s">"sensor"</span>, <span class="s">"temp"</span>))                        <span class="c"># the mean of each sensor</span>
+<span class="f">print</span>(<span class="f">group_by_agg</span>(log, <span class="s">"sensor"</span>, {<span class="a">low</span> = (<span class="s">"temp"</span>, <span class="s">"min"</span>), <span class="a">high</span> = (<span class="s">"temp"</span>, <span class="s">"max"</span>)}))
+
+wide = <span class="f">pivot</span>(log, <span class="s">"day"</span>, <span class="s">"sensor"</span>, <span class="s">"temp"</span>, <span class="s">"mean"</span>)               <span class="c"># a row for each day, a column for each sensor</span>
+<span class="f">print</span>(wide)
+<span class="f">print</span>(<span class="f">melt</span>(wide, <span class="s">"day"</span>, <span class="a">name</span>=<span class="s">"sensor"</span>, <span class="a">value</span>=<span class="s">"temp"</span>))             <span class="c"># and back</span>
+<span class="f">print</span>(<span class="f">sort_by</span>(log, [<span class="s">"sensor"</span>, <span class="s">"temp"</span>], <span class="a">descending</span>=[<span class="k">false</span>, <span class="k">true</span>]))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>sensor  mean_temp
+------  ---------
+in           20.5
+out     12.333333
+sensor  low  high
+------  ---  ----
+in       20    21
+out      11    14
+day  in  out
+---  --  ---
+  1  20   11
+  2  21   13
+day  sensor  temp
+---  ------  ----
+    ... 11 more lines</pre></div></div>
+<p>Checked against pandas 3.0 on random tables with missing cells: 672 results of <code>sort_by</code>, <code>group_by_agg</code>, <code>join</code>, <code>pivot</code>, <code>melt</code>, <code>vstack</code>, <code>unique</code>, <code>dropna</code> and <code>fillna</code> are the same. Only the <code>std</code> of a group with one row differs: 0 here, missing in pandas.</p>
 <h3>Writing a column: <code>df.col = values</code></h3>
 <p><em>Added in v0.4.51.</em></p>
 <div class="example hasout"><pre class="hl"><code>T = <span class="f">table</span>(<span class="a">site</span>=(<span class="s">"a "</span>, <span class="s">"b"</span>), <span class="a">temp</span>=[<span class="n">10</span>, <span class="n">20</span>])
 T.temp = T.temp * <span class="n">9</span>/<span class="n">5</span> + <span class="n">32</span>      <span class="c"># replaced; the column keeps its place</span>
-T.hot = T.temp &gt; <span class="n">60</span>             <span class="c"># new column, added at the end (stored as 0/1)</span>
+T.hot = T.temp &gt; <span class="n">60</span>             <span class="c"># new column, added at the end (true/false)</span>
 T.site = <span class="f">map</span>(T.site, trim)      <span class="c"># a text column</span>
 T.run = <span class="n">7</span>                       <span class="c"># one value for every row</span>
 T.temp += <span class="n">1</span>                     <span class="c"># also -= *= /= .*= ./= ^=</span>
 <span class="f">print</span>(T)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>site  temp  hot  run
-----  ----  ---  ---
-a       51    0    7
-b       69    1    7</pre></div></div>
+<div class="out"><span class="lbl">output</span><pre>site  temp    hot  run
+----  ----  -----  ---
+a       51  false    7
+b       69   true    7</pre></div></div>
 <p>The values are a numeric <code>Vec</code>, a mask, a <code>List</code> (all strings, or all numbers), or one number, true/false or string that is repeated for every row. The new values may be of another type than the old ones. A table without columns takes its row count from the first column.</p>
 <p>The variable gets a new table: after <code>U = T</code>, writing <code>T.x</code> leaves <code>U</code> alone. Inside a function it changes the local copy unless <code>global T</code> is declared, as <code>v[i] = x</code> does, and a <code>const</code> table is refused. The row index is kept.</p>
-<p><code>op=</code> needs a column of numbers that already exists. A name that is not an identifier (<code>"max temp"</code>) is written with <code>insert_column(T, "max temp", v, replace=true)</code>. <code>T["temp"]</code> is not a column: brackets on a table pick rows, so <code>T["temp"] = v</code> is an error that says so. A wrong number of values is an error and leaves the table as it was. Arrays with units are refused, as in <code>insert_column</code>.</p>
+<p><code>op=</code> needs a column of numbers that already exists. A name that is not an identifier is written in brackets, <code>T<a href="spec.html#11-assignment">"max temp"] = v</code> (<em>since v0.4.53</em>). Single cells work as well, <code>T.temp[0] = 5</code> and <code>T.temp[T.temp &gt; 60] = 60</code> (<em>since v0.4.53</em>; see [parts of parts</a>). A wrong number of values is an error and leaves the table as it was. Arrays with units are refused, as in <code>insert_column</code>.</p>
 <h3><code>df.nrows</code> / <code>df.ncols</code> — property-style row/column count</h3>
 <p><code>df.nrows</code> and <code>df.ncols</code> read as plain (no-parens) properties, returning exactly what <code>nrow(df)</code>/<code>ncol(df)</code> compute — pure sugar, same values. A real column literally named <code>nrows</code>/<code>ncols</code> always takes priority: <code>df.col</code> column access is tried first, so the property is only a fallback for the (overwhelmingly common) case where no such column exists.</p>
 <div class="example hasout"><pre class="hl"><code>df = <span class="f">DataFrame</span>(<span class="a">x</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>], <span class="a">y</span>=[<span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>])
@@ -1022,7 +1152,7 @@ id  name
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

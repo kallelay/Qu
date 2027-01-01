@@ -681,7 +681,7 @@ fn xml_node_to_table(n: &XmlNode) -> R<Value> {
             return e(format!("parse_xml: <columns> contains a non-<column> element `<{}>`", c.tag));
         }
         match c.attr("kind")? {
-            "num" => columns.push(Column::Num(Vec::new())),
+            "num" => columns.push(Column::Num(Vec::new().into())),
             "str" => columns.push(Column::Str(Vec::new())),
             other => return e(format!("parse_xml: table column `{}` has unknown kind `{other}` (expected `num` or `str`)", c.text)),
         }
@@ -899,7 +899,7 @@ mod tests {
     fn table_round_trips_with_kind_preserved() {
         let t = Table::from_columns(vec![
             ("name".to_string(), Column::Str(vec!["Alice".to_string(), "007".to_string()])),
-            ("age".to_string(), Column::Num(vec![30.0, 25.0])),
+            ("age".to_string(), Column::Num(vec![30.0, 25.0].into())),
         ])
         .unwrap();
         match rt(Value::Table(Arc::new(t))) {

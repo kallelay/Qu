@@ -30,6 +30,9 @@ pub struct Print<'a> {
     pub paper: Option<(f64, f64)>,
     /// In mm, on all four sides.
     pub margin: f64,
+    /// Whether the script names the margin. If not, and it names no paper
+    /// either, a margin in the page's `@page` rule counts.
+    pub margin_asked: bool,
     /// Seconds to wait after the page has loaded, for one that draws later.
     pub wait: f64,
     /// Seconds for everything.
@@ -48,6 +51,20 @@ pub struct Printed {
     pub pdf: Vec<u8>,
     pub remarks: Vec<String>,
 }
+
+/// Adds the rule for the paper. A rule of the page marked `!important` would
+/// still win, so what it says about the same things goes first; the browser
+/// does not show the rules of a style sheet from another address.
+const PAPER: &str = "(() => {
+    const clear = rules => { for (const r of rules) {
+        if (r instanceof CSSPageRule) for (const p of PARTS) r.style.removeProperty(p);
+        else try { clear(r.cssRules || r.styleSheet.cssRules) } catch {}
+    } };
+    for (const s of [...document.styleSheets, ...document.adoptedStyleSheets]) try { clear(s.cssRules) } catch {}
+    const s = new CSSStyleSheet();
+    s.replaceSync(RULE);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+})()";
 
 pub fn print(job: &Print<'_>, stop: &dyn Fn() -> bool) -> Result<Printed, String> {
     let limits = Limits { until: Instant::now() + Duration::from_secs_f64(job.timeout), timeout: job.timeout, stop };
@@ -87,15 +104,34 @@ pub fn print(job: &Print<'_>, stop: &dyn Fn() -> bool) -> Result<Printed, String
     let whole = |mm: f64| (points(mm) - 1e-6).ceil();
     let (width, height) = job.paper.unwrap_or((210.0, 297.0));
     let margin = points(job.margin);
-    let spare = whole(width) - points(width);
-    let right = if spare > 1e-3 { (margin + spare).ceil() } else { margin };
+    let spare = (whole(width) - points(width)).max(0.0);
+    // What the script asks for counts more than an `@page` rule of the page:
+    // the browser would put a page of another size in the middle of the paper,
+    // turn it or shrink it. A rule of its own says it, as only that one takes
+    // parts of a point.
+    let mut rule = String::new();
+    if job.paper.is_some() {
+        rule += &format!("size: {}pt {}pt !important; ", whole(width), whole(height));
+    }
+    if job.paper.is_some() || job.margin_asked {
+        rule += &format!("margin: {margin:.4}pt {:.4}pt {margin:.4}pt {margin:.4}pt !important", margin + spare);
+        // A sheet made by a script is allowed also where the page forbids
+        // styles in the text.
+        let add = PAPER
+            .replace("RULE", &json!(format!("@page {{ {rule} }}")).to_string())
+            .replace("PARTS", if job.paper.is_some() { "['size', 'margin']" } else { "['margin']" });
+        let done = page.ask("Runtime.evaluate", json!({ "expression": add }))?;
+        if !done["exceptionDetails"].is_null() {
+            return Err(format!("the paper could not be set: {}", done["exceptionDetails"]["exception"]["description"].as_str().unwrap_or("no reason given")));
+        }
+    }
     let got = page.ask(
         "Page.printToPDF",
         json!({
             "paperWidth": whole(width) / 72.0, "paperHeight": whole(height) / 72.0,
             "marginTop": margin / 72.0, "marginBottom": margin / 72.0,
-            "marginLeft": margin / 72.0, "marginRight": right / 72.0,
-            "printBackground": true, "preferCSSPageSize": job.paper.is_none(),
+            "marginLeft": margin / 72.0, "marginRight": (margin + spare) / 72.0,
+            "printBackground": true, "preferCSSPageSize": true,
         }),
     )?;
     let pdf = got["data"].as_str().map(crate::bytes_ops::from_base64).transpose()?.unwrap_or_default();

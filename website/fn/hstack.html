@@ -80,7 +80,7 @@
 <div class="ioitem"><code>b</code> <span class="iotype">&mdash;</span><span class="iodesc">b]<code> vertically).</code></span></div>
 <div class="ioitem"><code>...</code> <span class="iotype">repeatable</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>Mat</code> <span class="iotype">CMat</span><span class="iodesc">or <code>CMat</code> if any input was complex</span></div>
-</td><td>Returns a <code>Mat</code> (or <code>CMat</code> if any input was complex).</td></tr>
+</td><td>Returns a <code>Mat</code> (or <code>CMat</code> if any input was complex). Tables are stacked by the names of their columns (<em>Added in v0.4.53</em>), see [tables](collections-strings.md#two-tables-join-vstack-hstack).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -88,6 +88,33 @@
 <span class="f">print</span>(<span class="f">hstack</span>((<span class="s">"a"</span>,), (<span class="s">"b"</span>,)))       <span class="c"># expected a number, found list</span>
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/agent-guide.html">agent-guide</a></p>
+<div class="example hasout"><pre class="hl"><code>runs = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">1</span>, <span class="n">2</span>, <span class="n">1</span>, <span class="n">3</span>], <span class="a">force</span>=[<span class="n">10.1</span>, <span class="n">9.8</span>, <span class="n">10.4</span>, <span class="n">9.9</span>])
+parts = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">1</span>, <span class="n">2</span>], <span class="a">material</span>=[<span class="s">"steel"</span>, <span class="s">"brass"</span>])
+
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>))                <span class="c"># the rows with a partner</span>
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>, <span class="a">how</span>=<span class="s">"left"</span>))    <span class="c"># all of runs; no partner: an empty cell</span>
+<span class="f">print</span>(<span class="f">join</span>(runs, parts, <span class="s">"part"</span>, <span class="a">how</span>=<span class="s">"anti"</span>))    <span class="c"># those without a partner</span>
+
+more = <span class="f">table</span>(<span class="a">part</span>=[<span class="n">2</span>], <span class="a">force</span>=[<span class="n">9.7</span>])
+<span class="f">print</span>([runs; more])                              <span class="c"># rows below rows, as vstack(runs, more)</span>
+<span class="f">print</span>(<span class="f">append</span>(runs, {<span class="a">part</span> = <span class="n">3</span>, <span class="a">force</span> = <span class="n">10.0</span>}))    <span class="c"># one row more</span>
+<span class="f">print</span>(<span class="f">hstack</span>(runs, <span class="f">table</span>(<span class="a">day</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>])))     <span class="c"># columns beside columns</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>part  force  material
+----  -----  --------
+   1   10.1  steel   
+   2    9.8  brass   
+   1   10.4  steel   
+part  force  material
+----  -----  --------
+   1   10.1  steel   
+   2    9.8  brass   
+   1   10.4  steel   
+   3    9.9          
+part  force
+----  -----
+   3    9.9
+    ... 20 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 <div class="example hasout"><pre class="hl"><code>n_per_class = <span class="n">60</span>
 c0x = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">1</span>)
 c0y = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">2</span>)
@@ -148,7 +175,7 @@ training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../d
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -71,3 +71,26 @@ print(pdf.extract_text(b))
         }
     }
 }
+
+/// The browser puts a page with a size of its own in the middle of the paper,
+/// shrinks it or turns it: what the script asks for has to count more.
+#[test]
+fn the_size_asked_for_counts_more_than_a_rule_of_the_page() {
+    let src = r#"
+import pdf
+for rule in ["", "@page{{size:82mm 36mm}}", "@page{{size:A4 landscape !important}}", "@page{{size:100mm 120mm; margin:7mm}}"]
+  b = pdf.from_html("<style>{rule}body{{margin:0}}svg{{display:block;width:100%}}</style><svg viewBox='0 0 82 36'><rect x='20' y='10' width='30' height='5'/></svg>", width=82, height=36)
+  s = pdf.page_size(b, 1)
+  c = pdf.content_box(b, 1)
+  k = 25.4 / 72
+  print(pdf.page_count(b), round(s.width * k * 10) / 10, round(s.height * k * 10) / 10, max(abs([c.x0 * k - 20, (pdf.media_box(b, 1).y1 - c.y1) * k - 10, (c.x1 - c.x0) * k - 30])) < 0.03)
+end
+b = pdf.from_html("<style>@page{{size:80mm 50mm; margin:20mm !important}}body{{margin:0}}svg{{display:block}}</style><svg width='10mm' height='10mm'><rect width='10mm' height='10mm'/></svg>", margin=5)
+print(round(pdf.page_size(b, 1).width * 25.4 / 72), round(pdf.content_box(b, 1).x0 * 25.4 / 72))
+"#;
+    match run(src) {
+        Err(m) if m.contains("none was found") => eprintln!("skipped: no browser here"),
+        Err(m) => panic!("{m}"),
+        Ok(out) => assert_eq!(out.lines().collect::<Vec<_>>(), ["1 82 36 true", "1 82 36 true", "1 82 36 true", "1 82 36 true", "80 5"], "{out}"),
+    }
+}

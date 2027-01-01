@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>cross_val(fit, X, y, [extra...], [folds=5], [shuffle=true], [seed=], [metric="auto"])</code></pre>
 <p class="fnnote">Input: fit, X, y, extra..., folds, shuffle, seed, metric &middot; Output: result</p>
 <h2>What it is</h2>
-<p>k-fold cross-validation of anything that fits a model. <code>fit</code> is a function you wrote, <code>fit(X, y, extra...)</code>, returning a model; or a model builder passed by name, such as <code>knn_model</code>, with its extra arguments after <code>y</code> (<code>cross_val(knn_model, X, y, 3)</code>). Each fold fits on the other folds and scores on the held-out one: by the model's own <code>score</code> for <code>metric="auto"</code>, else by the named metric, one of <code>accuracy</code>, <code>f1</code>, <code>precision</code>, <code>recall</code>, <code>r2</code>, <code>rmse</code>, <code>mae</code>, <code>mse</code>, <code>roc_auc</code>, <code>brier</code>, on <code>(actual, predict(X))</code>.</p>
+<p>k-fold cross-validation of anything that fits a model. <code>fit</code> is a function you wrote, <code>fit(X, y, extra...)</code>, returning a model; or a model builder passed by name, such as <code>knn_model</code>, with its extra arguments after <code>y</code> (<code>cross_val(knn_model, X, y, 3)</code>). Each fold fits on the other folds and scores on the held-out one: by the model's own <code>score</code> for <code>metric="auto"</code>, else by the named metric, one of <code>accuracy</code>, <code>f1</code>, <code>precision</code>, <code>recall</code>, <code>r2</code>, <code>rmse</code>, <code>mae</code>, <code>mse</code>, <code>roc_auc</code>, <code>brier</code>, on <code>(actual, predict(X))</code>; since v0.4.53 <code>roc_auc</code> and <code>brier</code> use the probabilities of a classifier with two classes, the larger label being the one asked about (<code>roc_auc</code> of an SVM: the distance to the boundary; <code>brier</code> needs a model with probabilities).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -103,7 +103,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

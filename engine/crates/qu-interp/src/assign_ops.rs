@@ -1,7 +1,7 @@
 //! Writing into a value a variable holds: a table column (`T.col = v`), and
 //! one entry of a dict or record (`d[key] = v`, `r.field = v`).
 
-use crate::table::Column;
+use crate::table::{Column, Nums};
 use crate::*;
 
 /// The column that `v` describes. `who` starts the error messages. `rows` is
@@ -14,17 +14,18 @@ pub(crate) fn value_to_column(who: &str, v: &Value, rows: Option<usize>) -> R<Co
         })
     };
     Ok(match v {
-        Value::Vec(xs) => Column::Num(xs.to_vec()),
-        Value::Mask(m) => Column::Num(m.iter().map(|&b| b as u8 as f64).collect()),
-        Value::Num(x) => Column::Num(vec![*x; repeat()?]),
-        Value::Bool(b) => Column::Num(vec![*b as u8 as f64; repeat()?]),
+        Value::Vec(xs) => Column::Num(xs.to_vec().into()),
+        Value::Mask(m) => Column::Num(m.as_slice().into()),
+        Value::Num(x) => Column::Num(vec![*x; repeat()?].into()),
+        Value::Bool(b) => Column::Num(vec![*b; repeat()?].as_slice().into()),
         Value::Str(s) => Column::Str(vec![s.to_string(); repeat()?]),
         Value::Unit(_, tag) | Value::Quantity(_, tag) => {
             return e(unit_ops::refusal(who, tag));
         }
         // A list of numbers is what `map` returns.
         Value::List(items) if !items.is_empty() && items.iter().all(|v| matches!(v, Value::Num(_) | Value::Bool(_))) => {
-            Column::Num(items.iter().map(|v| v.as_num().unwrap_or(f64::NAN)).collect())
+            let logical = items.iter().all(|v| matches!(v, Value::Bool(_)));
+            Column::Num(items.iter().map(|v| v.as_num().unwrap_or(f64::NAN)).collect::<Nums>().as_logical(logical))
         }
         Value::List(items) => {
             let mut strs = Vec::with_capacity(items.len());
@@ -44,7 +45,7 @@ pub(crate) fn value_to_column(who: &str, v: &Value, rows: Option<usize>) -> R<Co
 }
 
 /// The keys of a dict or record, for a message.
-fn key_list<'a>(keys: impl Iterator<Item = &'a str>) -> String {
+pub(crate) fn key_list<'a>(keys: impl Iterator<Item = &'a str>) -> String {
     let mut shown: Vec<&str> = keys.take(21).collect();
     if shown.is_empty() {
         return "no keys".to_string();
@@ -104,7 +105,7 @@ impl Interp {
         }
     }
 
-    fn assign_table_column(&mut self, name: &str, field: &str, op: &str, rhs: &Expr) -> R<()> {
+    pub(crate) fn assign_table_column(&mut self, name: &str, field: &str, op: &str, rhs: &Expr) -> R<()> {
         let v = self.eval(rhs)?;
         // Read after `rhs`, which may itself have rewritten `name`.
         let Some(Value::Table(t)) = self.var_get(name) else {
@@ -115,7 +116,7 @@ impl Interp {
             v
         } else {
             let current = match t.col(field) {
-                Some(Column::Num(xs)) => Value::Vec(Arc::new(xs.clone())),
+                Some(Column::Num(xs)) => Value::Vec(Arc::new(xs.to_vec())),
                 Some(Column::Str(_)) => {
                     return e(format!(
                         "{name}.{field} {op}= ...: `{field}` is a text column -- write \

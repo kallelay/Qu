@@ -2,6 +2,7 @@ C
 activation
 adc_bits
 after
+agg
 align
 all
 allow
@@ -62,6 +63,7 @@ case
 case_sensitive
 categories
 causal
+center
 changed_only
 channel
 checkpoint
@@ -85,6 +87,7 @@ contains
 contamination
 copy
 copy_file
+correction
 corrupt
 count
 cpha
@@ -98,6 +101,7 @@ criterion
 cross_val
 cs
 cs_active
+cut
 cv_folds
 cwd
 d
@@ -108,10 +112,12 @@ data
 data_bits
 date
 db
+ddof
 debias
 decay
 decimal
 decimate
+decision
 decrease_factor
 default
 degree
@@ -157,6 +163,7 @@ epsilon
 equal
 equal_axes
 equal_nan
+equal_var
 error
 error_dot
 error_style
@@ -220,6 +227,7 @@ hi
 high
 hop
 horizon
+how
 hysteresis
 id
 images
@@ -249,6 +257,7 @@ keywords
 kind
 kv_heads
 l1_ratio
+l2
 label
 label_pos
 labels
@@ -324,6 +333,7 @@ momentum
 mosi
 move_file
 ms
+mu
 must_match
 n
 n_bins
@@ -360,6 +370,7 @@ on_exists
 on_full
 on_invalid
 opacity
+optimize
 optimizer
 order
 orientation
@@ -379,6 +390,7 @@ pad
 padding
 page
 pages
+paired
 parent
 parity
 password
@@ -400,6 +412,7 @@ precond
 prefix
 preserve_perms
 preserve_times
+proba
 process_noise
 process_read_line
 process_spawn
@@ -413,6 +426,7 @@ quality
 r
 radius
 rain
+range
 rate
 realtime
 rect
@@ -479,6 +493,7 @@ skip
 slope
 slopes
 smooth
+smoothing
 snr
 sort
 source

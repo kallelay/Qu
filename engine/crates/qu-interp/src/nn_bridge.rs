@@ -660,7 +660,7 @@ pub(crate) fn score(interp: &mut Interp, model: &ModelHandle, data: &Value, y: O
         (Some(_), _, _) => (Value::Nothing, Value::Nothing),
         (None, x, Some(y)) => (x.clone(), y.clone()),
         (None, Value::List(pair), None) if pair.len() == 2 => (pair[0].clone(), pair[1].clone()),
-        _ => return e("expected a dataset, or X and Y"),
+        _ => return e("expected a dataset, or X and Y. As one value write (X, Y) with round brackets, as in validation=(X, Y): [X, Y] is one matrix of both"),
     };
     let n = match &source {
         Some(s) => s.len(),

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>quick_mlp — Qu function reference</title>
-<meta name="description" content="quick_mlp(X, y, [seed=], [epochs=]) in the Qu programming language. Fits a single-hidden-layer multilayer perceptron in one call on an N -row, D -column…">
+<meta name="description" content="quick_mlp(X, y, [seed=], [epochs=200], [lr=0.01], [kind=], [n_classes=]) in the Qu programming language. Fits a neural network with one hidden layer of…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/quick_mlp.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="quick_mlp — Qu function reference">
-<meta property="og:description" content="quick_mlp(X, y, [seed=], [epochs=]) in the Qu programming language. Fits a single-hidden-layer multilayer perceptron in one call on an N -row, D -column…">
+<meta property="og:description" content="quick_mlp(X, y, [seed=], [epochs=200], [lr=0.01], [kind=], [n_classes=]) in the Qu programming language. Fits a neural network with one hidden layer of…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/quick_mlp.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="quick_mlp — Qu function reference">
-<meta name="twitter:description" content="quick_mlp(X, y, [seed=], [epochs=]) in the Qu programming language. Fits a single-hidden-layer multilayer perceptron in one call on an N -row, D -column…">
+<meta name="twitter:description" content="quick_mlp(X, y, [seed=], [epochs=200], [lr=0.01], [kind=], [n_classes=]) in the Qu programming language. Fits a neural network with one hidden layer of…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"quick_mlp","item":"https://qu.kallelay.com/fn/quick_mlp.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"quick_mlp","description":"quick_mlp(X, y, [seed=], [epochs=]) in the Qu programming language. Fits a single-hidden-layer multilayer perceptron in one call on an N -row, D -column…","url":"https://qu.kallelay.com/fn/quick_mlp.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"quick_mlp","description":"quick_mlp(X, y, [seed=], [epochs=200], [lr=0.01], [kind=], [n_classes=]) in the Qu programming language. Fits a neural network with one hidden layer of…","url":"https://qu.kallelay.com/fn/quick_mlp.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,20 +68,22 @@
 <h1>quick_mlp</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>quick_mlp(X, y, [seed=], [epochs=])</code></pre>
-<p class="fnnote">Input: X, y, seed, epochs &middot; Output: result</p>
+<pre class="fnsig"><code>quick_mlp(X, y, [seed=], [epochs=200], [lr=0.01], [kind=], [n_classes=])</code></pre>
+<p class="fnnote">Input: X, y, seed, epochs, lr, kind, n_classes &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Fits a single-hidden-layer multilayer perceptron in one call on an <code>N</code>-row, <code>D</code>-column feature matrix <code>X</code> and a length-<code>N</code> target vector <code>y</code> (or an <code>(N, n_classes)</code> one-hot matrix for multi-class <code>y</code>), with an optional integer <code>seed=</code>, <code>epochs</code> (integer, default 200), and an implied hidden width of <code>clamp(2*D, 8, 64)</code>.</p>
+<p>Fits a neural network with one hidden layer of <code>clamp(2*D, 8, 64)</code> units in one call, on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>. <code>kind</code> is <code>"regression"</code> or <code>"classification"</code> as in <code>tree_model</code>. For numbers it returns a fitted <code>sequential</code> model whose <code>.predict</code> gives numbers. For labels (since v0.4.53) <code>.predict</code> gives labels, <code>.predict(X, proba=true)</code> the probabilities and <code>.score(X, y)</code> the share that is right; <code>net</code> is the <code>sequential</code> model inside. A <code>y</code> with a column for each class (one-hot) gives the <code>sequential</code> model itself, whose <code>.predict</code> gives the last layer before the softmax. It learns on columns (and numbers) with mean 0 and deviation 1, and the network you get back takes and gives the original units. <code>.fit(X, y, [epochs=100])</code> trains it further, in the same way. <code>loss_history</code> has one value per epoch.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = quick_mlp(X, y, [seed=], [epochs=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix or vector</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">matrix or vector</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>seed</code> <span class="iotype">matrix or vector, optional</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>epochs</code> <span class="iotype">matrix or vector, optional</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Model or vector</span></div>
-</td><td>Returns an already-fitted <code>kind="sequential"</code> Model with a <code>loss_history</code> field (a length-<code>epochs</code> vector) plus <code>.predict</code>.</td></tr>
+<tr><td class="iocode"><code>quick_mlp(X, y, [seed=], [epochs=200], [lr=0.01], [kind=], [n_classes=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Fits a neural network with one hidden layer of <code>clamp(2*D, 8, 64)</code> units in one call, on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> target <code>y</code>.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>epochs</code> <span class="iotype">optional (default <code>200</code>)</span><span class="iodesc"><code>.fit(X, y, [epochs=100])</code> trains it further, in the same way.</span></div>
+<div class="ioitem"><code>lr</code> <span class="iotype">optional (default <code>0.01</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">optional</span><span class="iodesc"><code>kind</code> is <code>"regression"</code> or <code>"classification"</code> as in <code>tree_model</code>.</span></div>
+<div class="ioitem"><code>n_classes</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>For numbers it returns a fitted <code>sequential</code> model whose <code>.predict</code> gives numbers. It learns on columns (and numbers) with mean 0 and deviation 1, and the network you get back takes and gives the original units. <code>loss_history</code> has one value per epoch.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -139,7 +141,7 @@ net2 = net2.<span class="f">fit</span>(Xxor, Yxor, <span class="a">epochs</span>
 n2 = <span class="f">length</span>(net2.loss_history)
 <span class="f">print</span>(<span class="s">"compile + fit(lr_adaptive): loss {round(net2.loss_history[0], 4)} -&gt; {round(net2.loss_history[n2 - 1], 4)}"</span>)
 
-quick = <span class="f">quick_mlp</span>(Xxor, Yxor, <span class="a">seed</span> = <span class="n">3</span>)
+quick = <span class="f">quick_mlp</span>(Xxor, Yxor, <span class="a">kind</span> = <span class="s">"regression"</span>, <span class="a">seed</span> = <span class="n">3</span>)
 nq = <span class="f">length</span>(quick.loss_history)
 <span class="f">print</span>(<span class="s">"quick_mlp: loss {round(quick.loss_history[0], 4)} -&gt; {round(quick.loss_history[nq - 1], 4)}"</span>)
 </code></pre>
@@ -149,9 +151,9 @@ nesterov_sgd -&gt; 0.715, adamw -&gt; 0.9495, nadam -&gt; 0.9263
 adamax -&gt; 0.95, rmsprop -&gt; 0.8419, adagrad -&gt; 0.95, adadelta -&gt; 0.9996
 compile + fit(lr_plateau): loss 3.3387 -&gt; 0.0201
 compile + fit(lr_adaptive): loss 0.3219 -&gt; 0.0002
-quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+quick_mlp: loss 1.1099 -&gt; 0.0012</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
-<p><code>quick_mlp(X, Y, [n_classes=], [seed=], [epochs=], [lr=])</code> — Tier 1 ("super easy") of the 3-tier Sequential API (2026-08-26): one call, sane defaults, ALREADY FITTED on return. Builds a single-hidden-layer <code>mlp_classifier</code>-shaped net (hidden size auto-picked as 2x the input feature count, clamped to <code>[8, 64]</code> — enough capacity for small/medium tabular inputs without an unbounded parameter count on wide <code>X</code>) and trains it with <code>adam</code> (lr 0.01 by default) rather than plain SGD, since Adam converges faster/better in almost all cases — loss numbers measured against the old hardcoded-SGD <code>.fit()</code> on the same task. <code>n_classes</code> is read from <code>Y</code>'s own shape when not given explicitly: a <code>Mat</code>'s column count (one-hot labels, <code>loss="cross_entropy"</code>) or <code>1</code> for a <code>Vec</code>/<code>Num</code> (a single continuous regression target, <code>loss="mse"</code>). Epoch count is a FIXED, documented default (200) rather than true loss-plateau early stopping — <code>sequential_fit</code>'s epoch loop has no early-exit hook today, and adding one is a bigger, separate change than this task's "one call, sane defaults" scope; 200 is enough for Adam to converge on the small classification tasks this was verified against, and <code>epochs=</code>/<code>lr=</code> are still accepted here to override it.</p>
+<p><code>quick_mlp(X, Y, [n_classes=], [seed=], [epochs=], [lr=])</code> — Tier 1 ("super easy") of the 3-tier Sequential API (2026-08-26): one call, sane defaults, ALREADY FITTED on return. Builds a single-hidden-layer <code>mlp_classifier</code>-shaped net (hidden size auto-picked as 2x the input feature count, clamped to <code>[8, 64]</code> — enough capacity for small/medium tabular inputs without an unbounded parameter count on wide <code>X</code>) and trains it with <code>adam</code> (lr 0.01 by default) rather than plain SGD, since Adam converges faster/better in almost all cases — loss numbers measured against the old hardcoded-SGD <code>.fit()</code> on the same task. <code>n_classes</code> is read from <code>Y</code>'s own shape when not given explicitly: a <code>Mat</code>'s column count (one-hot labels, <code>loss="cross_entropy"</code>). A target with one value per row is labels or numbers by the rule of the other models (<code>resolve_model_kind</code>, <code>kind=</code>); labels give a model whose <code>predict</code> gives labels, see <code>proba::labelled_network</code>. Epoch count is a FIXED, documented default (200) rather than true loss-plateau early stopping — <code>sequential_fit</code>'s epoch loop has no early-exit hook today, and adding one is a bigger, separate change than this task's "one call, sane defaults" scope; 200 is enough for Adam to converge on the small classification tasks this was verified against, and <code>epochs=</code>/<code>lr=</code> are still accepted here to override it.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
@@ -164,7 +166,7 @@ quick_mlp: loss 3.1877 -&gt; 0.0922</pre></div></div><p class="fnfrom">from <a h
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

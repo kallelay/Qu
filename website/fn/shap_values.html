@@ -76,7 +76,7 @@
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = shap_values(model, X, [background=], [output=], [method="auto"], [samples=100], [max_background=100], [seed=])</code></td><td><div class="ioitem"><code>model</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = shap_values(model, X, [background=], [output=], [method="auto"], [samples=100], [max_background=100], [seed=])</code></td><td><div class="ioitem"><code>model</code> <span class="iotype">&mdash;</span><span class="iodesc">Returns a record with <code>values</code> (rows by columns), <code>base</code> (the average background prediction), <code>prediction</code>, <code>importance</code> (mean absolute value per column), <code>method</code>, <code>background</code> and, for a model that learned from a table, <code>features</code>.</span></div>
 <div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Shapley values of each row of <code>X</code>: how much each feature moved the prediction away from the average prediction over <code>background</code> (default <code>X</code>.</span></div>
 <div class="ioitem"><code>background</code> <span class="iotype">optional</span><span class="iodesc">as for <code>X</code> above</span></div>
 <div class="ioitem"><code>output</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
@@ -87,7 +87,7 @@
 </td><td><div class="ioitem"><code>values</code> <span class="iotype">&mdash;</span><span class="iodesc">rows by columns</span></div>
 <div class="ioitem"><code>base</code> <span class="iotype">&mdash;</span><span class="iodesc">the average background prediction</span></div>
 <div class="ioitem"><code>importance</code> <span class="iotype">&mdash;</span><span class="iodesc">mean absolute value per column</span></div>
-</td><td>Returns a record with <code>values</code> (rows by columns), <code>base</code> (the average background prediction), <code>prediction</code>, <code>importance</code> (mean absolute value per column), <code>method</code> and <code>background</code>. <code>values</code> of a row plus <code>base</code> equal its prediction. <code>method="auto"</code> is exact for up to 8 columns (every subset is tried; <code>"exact"</code> allows up to 12) and otherwise samples <code>samples</code> feature orderings with their reverses, which is approximate. <code>background</code> is cut to at most <code>max_background</code> rows. This is the interventional kind of SHAP, so correlated features share credit. <em>(Added in v0.4.35)</em></td></tr>
+</td><td>Returns a record with <code>values</code> (rows by columns), <code>base</code> (the average background prediction), <code>prediction</code>, <code>importance</code> (mean absolute value per column), <code>method</code>, <code>background</code> and, for a model that learned from a table, <code>features</code>. One point may be a plain vector if <code>background</code> is given. <code>values</code> of a row plus <code>base</code> equal its prediction. <code>method="auto"</code> is exact for up to 8 columns (every subset is tried; <code>"exact"</code> allows up to 12) and otherwise samples <code>samples</code> feature orderings with their reverses, which is approximate. <code>background</code> is cut to at most <code>max_background</code> rows. This is the interventional kind of SHAP, so correlated features share credit. <em>(Added in v0.4.35)</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -109,7 +109,7 @@ l = <span class="f">lime_explain</span>(forest, X, <span class="n">0</span>)    
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

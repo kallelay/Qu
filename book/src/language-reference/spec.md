@@ -699,6 +699,32 @@ unambiguous). **`++`/`--` are NOT supported** — `x++` is a parse error
 that names `x += 1`; there is no increment/decrement operator,
 statement-only or otherwise.
 
+Parts of parts (*added in v0.4.53*): fields, elements and cells can follow each
+other in any depth, with `=` and every compound form:
+
+```qu
+r = {x = [1, 2, 3], limits = {low = 0, high = 9}}
+r.x[1] = 50                       # an element of a field
+r.limits.high += 1                # a field of a field
+
+dots = [{x = 1, y = 2}, {x = 3, y = 4}]
+dots[1].x = 10                    # a field of an element
+
+t = table(v=[1, 2, 3], name=["a", "b", "c"])
+t.v[t.v > 1] = 0                  # cells of a column
+t[2].v = 8                        # the same for a row
+
+d = dict()
+d["a"] = [1, 2, 3]
+d["a"][0] = 7
+print(r, dots, t.v, d)
+```
+
+The last name may be new (`r.limits.mid = 5`); every part before it has to be
+there, and the message names the one that is not. An error leaves the value as it
+was. Values are copied, not shared, as everywhere: after `c = r`, writing `r.x[1]`
+leaves `c` alone.
+
 An argument of the wrong kind is an error, never the default: `quantile(x,
 "0.9")` says that the probability is a number, and `tree_model(X, y, max_depth=-1)`
 that a count is a whole number from 0 on. `none` counts as left out
@@ -2833,62 +2859,43 @@ matching the 0.1 `data table` behavior.
 
 ### 36.2 Selection and filtering
 
-Row filtering uses the LINQ-style query syntax reserved in §19, now active for
-frames:
+*In this form since v0.4.53.*
 
 ```qu
-good =
-    from r in df
-    where r.ok and r.v > 0.9
-    select r
+df = table(t=[0, 0.1, 0.2, 0.3], v=[1.0, 0.98, 0.95, 0.99], ok=[1, 1, 0, 1])
+pair = df[["t", "v"]]             # two columns: a frame
+hot = df[df.v > 0.97]             # a condition: the rows where it holds
+good = df[(df.ok == 1) and (df.v > 0.98), "t"]   # one column of some rows: an array
+first = df[0:1]                   # zero-based, both ends included: two rows
+df[df.ok == 0, "v"] = nan         # writes cells
 ```
-
-Column projection and boolean masks:
-
-```qu
-sub = df[["t", "v"]]              # projection to two columns -> frame
-hot = df[df.v > 0.97]            # boolean row mask -> frame
-```
-
-Slicing follows array rules (zero-based, both ends included): `df[0:99]` is the
-first 100 rows as a frame.
 
 ### 36.3 Group, aggregate, join
 
 ```qu
-by_batch =
-    df
-    |> group by batch
-    |> aggregate mean(v) as v_mean, std(v) as v_std, count() as n
+df = table(batch=["a", "b", "a"], v=[1.0, 2.0, 3.0])
+by_batch = group_by_agg(df, "batch", {v_mean = ("v", "mean"), v_std = ("v", "std"), n = ("v", "count")})
+
+info = table(batch=["a", "c"], site=["x", "y"])
+merged = join(df, info, "batch", how="left")
 ```
 
-The `|>` pipe is the single left-to-right dataflow pipe from §13 level 10, now
-defined for frames. Bare `|` is not a data pipeline; it remains available for
-domain operators such as parallel circuit composition (§48.3).
-Each stage takes a frame and returns a frame.
-
-Joins:
-
-```qu
-merged = join left=orders right=customers on order.cust_id == customer.id kind=inner
-```
-
-`kind` is one of `inner`, `left`, `right`, `outer`. Join is a pure expression and
-must be optimizable; it may not hide a side-effecting loop.
+`how` is one of `"inner"`, `"left"`, `"right"`, `"outer"` and `"anti"`.
 
 ### 36.4 Reshape and missing data
 
 ```qu
-long = pivot_longer(df, keep="t", into=("channel", "value"))
-wide = pivot_wider(long, names="channel", values="value")
+df = table(t=[1, 1, 2], channel=["p", "q", "p"], v=[5.0, 6.0, 7.0])
+wide = pivot(df, "t", "channel", "v")
+long = melt(wide, "t", name="channel", value="v")
 
-df2 = dropna(df)                 # drop rows containing nan
-df3 = fillna(df, 0.0)            # replace nan with a value
+df2 = dropna(long)               # drop rows with a missing cell
+df3 = fillna(long, 0.0)          # replace a missing cell
 ```
 
-Missing numeric data is represented by `nan`; missing strings by the empty-optional
-value `none`. Reductions over columns respect a `skipna` policy (default `true` for
-frame aggregations, `false` for raw array reductions, so array math stays exact).
+Missing numbers are `nan`, missing texts are empty. An aggregate of a group with
+a missing value is missing, as for an array; `on_invalid="ignore"` leaves the
+missing values out.
 
 ### 36.5 Frame I/O
 

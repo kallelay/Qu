@@ -148,7 +148,7 @@
 <p>Open the ML tab. The default example, <em>Two Gaussian blobs</em>, is already loaded; press <strong>Run</strong>. A random forest is trained on 75% of the rows and the rest is held out: accuracy, a confusion matrix, ROC and PR curves and the feature importances appear in a second or two. Switch the example to <em>XOR</em>, run again, and then pick <em>Logistic regression</em>: accuracy falls to about 50%, because no straight line separates the quadrants. Switch to <em>Compare models</em>, tick logistic regression, k-nearest neighbours, a tree, a forest and an SVM, and Run: the linear model is ranked last.</p>
 <h2 id="s63">The generated script of a regression run</h2>
 <p>This is what the panel writes for the <em>Noisy linear (regression)</em> example with <em>Linear regression (OLS)</em> (the target is <code>y = 3 x1 - 2 x2 + 1 + noise</code> with noise standard deviation 0.5, so the best possible R-squared is 13 / 13.25 = 0.981). The panel puts a block of small <code>ml_</code> helper functions first (they print the <code>@ml</code> lines the panel parses and handle missing values and encoding); below is the part that is specific to the run. It was run with the real engine (the full script, helpers included, and trimmed here of the lines that only feed the pictures) and prints <code>r2 0.983</code>, <code>rmse 0.474</code>, <code>mae 0.389</code>, and an importance of about 1.47, 0.57 and 0.00 for <code>x1</code>, <code>x2</code> and <code>x3</code>: the irrelevant column gets none.</p>
-<div class="example"><pre class="hl"><code><span class="c"># ---- Data: built-in example "Noisy linear (regression)" (generated here, seeded)</span>
+<div class="example norun"><pre class="hl"><code><span class="c"># ---- Data: built-in example "Noisy linear (regression)" (generated here, seeded)</span>
 ml_x = <span class="f">randn</span>(<span class="n">300</span>, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">51</span>)
 ml_y = <span class="n">3</span> * ml_x[:, <span class="n">0</span>] - <span class="n">2</span> * ml_x[:, <span class="n">1</span>] + <span class="n">1</span> + <span class="n">0.5</span> * <span class="f">randn</span>(<span class="n">300</span>, <span class="a">seed</span> = <span class="n">52</span>)
 ml_t = <span class="f">table</span>(<span class="a">x1</span> = ml_x[:, <span class="n">0</span>], <span class="a">x2</span> = ml_x[:, <span class="n">1</span>], <span class="a">x3</span> = ml_x[:, <span class="n">2</span>], <span class="a">y</span> = ml_y)
@@ -207,11 +207,10 @@ ml_imp = <span class="f">permutation_importance</span>(ml_model, Xte, yte, <span
 <p>Change <code>ols_model</code> to <code>ridge_model(X, y, 1)</code>, or to a forest, and Run again: the script is yours.</p>
 <h2 id="s122">Engine facts worth knowing</h2>
 <ul>
-<li><code>accuracy</code> as a builtin, and <code>cross_val(..., metric = "accuracy")</code>, treat any prediction other than exactly 0 or 1 as a score to threshold at 0.5, so both are wrong for classes numbered 2 and up. The lab computes accuracy itself (<code>sum(y == p) / length(y)</code>) and, for the model comparison with more than two classes, ranks by macro F1 and says so.</li>
-<li><code>logistic_model</code> and <code>svm_model</code> take exactly two classes; the panel refuses them for a target with more, before running.</li>
+<li><code>logistic_model</code>, <code>svm_model</code> and <code>svr_model</code> scale the columns themselves; the lab's own scaling changes nothing for them.</li>
 <li>A table's text column reads into a list of strings, and a blank cell in a numeric column turns the whole column into text; the script's <code>ml_num</code> turns such columns back into numbers with <code>NaN</code> for blanks.</li>
 <li><code>permutation_importance</code> needs a model with a <code>score</code>; for naive Bayes, LDA, QDA and PLS the script falls back to a small shuffle-and-rescore helper.</li>
-<li>ROC and PR curves need scores. Logistic regression, LDA, naive Bayes and the network have them (computed from the fitted model's fields); the other models return labels only, and the panel says that the curve then has a single operating point.</li>
+<li>ROC and PR curves need to know how sure a model is. Every classifier in the lab says so with <code>predict(X, proba = true)</code>; the support-vector machine gives its distance to the boundary instead (<code>decision = true</code>), and the neural network the numbers of its last layer, which <code>softmax_rows</code> turns into probabilities.</li>
 </ul>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="studio-loop-tab.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Studio: the Loop tab</span></a><a class="next" href="contributing-examples.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">Contributing Examples</span></a></nav>
 </main>
@@ -224,7 +223,7 @@ ml_imp = <span class="f">permutation_importance</span>(ml_model, Xte, yte, <span
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

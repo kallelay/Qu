@@ -46,7 +46,7 @@ complex value/array.
 | `fix` <br> *Added in v0.4.12* | `fix(x)` | Rounds toward zero (`fix(-2.7)` is `-2`, `fix(2.7)` is `2`); the MATLAB name for `trunc`. Elementwise on a scalar, `Vec` or `Mat`. |
 | `rem` <br> *Added in v0.4.12* | `rem(a, b)` | Remainder with the sign of the **dividend** (MATLAB `rem`, C `fmod`): `rem(-7, 3)` is `-1`, `rem(7, -3)` is `1`. The `mod` operator is the other convention — sign of the **divisor**: `-7 mod 3` is `2`. `rem(x, 0)` is `NaN`. Same broadcasting as `atan2`. |
 | `maximum`, `minimum` <br> *Added in v0.4.12* | `maximum(a, b)` | Elementwise larger/smaller of two arguments — exactly `max(a, b)` / `min(a, b)` (which already worked elementwise), under the names NumPy users type. A `NaN` operand loses to the number, as in the two-argument `max`: `maximum([1, nan], [3, 4])` is `[3, 4]`. With one argument it is `max(a)`, the largest value (*since v0.4.52*). |
-| `isnan`, `isinf`, `isfinite` <br> *Added in v0.4.12* | `isnan(x)` | A scalar gives a `bool`; a `Vec`/`Signal` gives a `mask`, so `x[isfinite(x)]` drops the bad samples and `sum(isnan(x))` counts them; a `Mat` gives a flat column-major `mask` (use `any`/`sum`). `isinf` is true for `±inf`, `isfinite` is false for `NaN` and `±inf`. A complex element counts if either part qualifies. A string is an **error**. |
+| `isnan`, `isinf`, `isfinite` <br> *Added in v0.4.12* | `isnan(x)` | A scalar gives a `bool`; a `Vec`/`Signal` gives a `mask`, so `x[isfinite(x)]` drops the bad samples and `sum(isnan(x))` counts them; a `Mat` gives a matrix of 0 and 1 (*Changed in v0.4.53*; before, a flat mask), so `T[isnan(T)] = 0` fills the gaps. `isinf` is true for `±inf`, `isfinite` is false for `NaN` and `±inf`. A complex element counts if either part qualifies. A string is an **error**. |
 | `log`, `ln` | `ln(x, [base])` | Natural logarithm, elementwise (`log` is an alias for `ln` — it is **not** base-10; see `log10` for that). `log(8, 2)` is the logarithm to base 2, `3`. `x` is a scalar, `Vec`, or `Mat`/`Signal`; a non-positive element gives `NaN`/`-inf` rather than an error. Returns the same shape as `x`. |
 | `log1p` | `log1p(x)` | `ln(1 + x)`, computed so it stays accurate for `x` near zero (`log1p(1e-15)` does not underflow to exactly `0`, unlike naively computing `1.0 + x` first). `x` is a scalar, `Vec`, or `Mat`/`Signal`. Returns exactly the same type and shape as `x`. |
 | `log10`, `log2` | `log10(x)` | Base-10 / base-2 logarithm, elementwise, same domain behavior as `ln` on a non-positive element. `x` is a scalar, `Vec`, or `Mat`/`Signal`. Returns exactly the same type and shape as `x`. |
@@ -226,6 +226,7 @@ reductions below (`sum`, `prod`, `mean`, `std`, `var`, `max`, `min`,
 keyword when `x` is a `Mat`: `axis=0` collapses each column to one number
 (a length-`cols` `Vec`), `axis=1` collapses each row (a length-`rows`
 `Vec`), instead of flattening the whole matrix to a single scalar.
+[`axis=` for other functions](#one-column-or-one-row-at-a-time-axis) lists the rest.
 
 `mean`, `min`, `max`, `sum`, `std`, `var`, `median`, `quantile`, `argmin`,
 and `argmax` also accept `on_invalid=` — R's `na.rm=` for a NaN or
@@ -248,13 +249,13 @@ independently within each row/column, not across the whole matrix.
 |---|---|---|
 | `sum` | `sum(x, [axis=], [on_invalid=])` | Sum of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal` (real; additionally accepts a `CVec`/`CMat` and returns a `Complex` in that case). A boolean mask counts as 0/1, so `sum(x <= c)` is the number of elements satisfying the condition (`0` for an all-false or empty mask). With no other argument, reduces to one scalar `Num` (or `Complex`). On a `Mat`, the optional `axis=` keyword (`0` or `1`) reduces along just that dimension instead, returning a `Vec` of length `cols` (`axis=0`) or `rows` (`axis=1`). `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro) controls NaN/Inf handling, including for a `CVec`'s complex elements — a NaN/Inf in either the real or the imaginary part counts. Returns a scalar `Num` — a `Complex` where `sum` reduced a `CVec`/`CMat` — or that `Vec` under `axis=`. |
 | `prod` | `prod(x)` | Product of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`, real only (unlike `sum`, does not accept a `CVec`/`CMat`). A boolean mask counts as 0/1, like every numeric reduction. With no other argument, reduces to one scalar `Num`. On a `Mat`, the optional `axis=` keyword (`0` or `1`) reduces along just that dimension instead, returning a `Vec` of length `cols`/`rows`. `prod` does NOT accept `on_invalid=` — that keyword was added to `sum` and the other nine reductions listed in this section's intro, not to `prod`. Returns a scalar `Num`, or that `Vec` under `axis=`. |
-| `cumprod` <br> *Added in v0.4.12* | `cumprod(x)` | Running product, same type/length as `x` (`cumprod([1, 2, 3, 4])` is `[1, 2, 6, 24]`); a `Signal` stays a `Signal`; a `Mat` is read column-major and comes back as a `Vec`, exactly like `cumsum`. `NaN` propagates from where it appears. `axis=` is an **error**. |
-| `mean` | `mean(x, [axis=], [on_invalid=])` | Arithmetic mean of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`. A boolean mask counts as 0/1, so `mean(x <= c)` is the fraction of elements satisfying the condition (an empirical CDF at `c`). With no other argument, flattens `x` to one scalar `Num` (errors on an empty vector). On a `Mat`, the optional `axis=` keyword (`0` or `1`) computes the mean along just that dimension, returning a length-`cols` or length-`rows` `Vec` — see `row_mean` below for a dedicated column-`Mat`-returning version of the row case. `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro) controls NaN/Inf handling; under `"ignore"` the divisor is the count of elements that survive filtering, not the original length. Returns a scalar `Num` with no `axis=`, or that `Vec` with one. |
+| `cumprod` <br> *Added in v0.4.12* | `cumprod(x)` | Running product, same type/length as `x` (`cumprod([1, 2, 3, 4])` is `[1, 2, 6, 24]`); a `Signal` stays a `Signal`; a `Mat` is read column-major and comes back as a `Vec`, exactly like `cumsum`. `NaN` propagates from where it appears. With `axis=0` it runs down each column of a `Mat`, with `axis=1` along each row (*Added in v0.4.53*). |
+| `mean` <br> *Changed in v0.4.53* | `mean(x, [axis=], [on_invalid=], [weights=])` | Arithmetic mean of every element of `x` — a scalar, `Vec`, or `Mat`/`Signal`. A boolean mask counts as 0/1, so `mean(x <= c)` is the fraction of elements satisfying the condition (an empirical CDF at `c`). With no other argument, flattens `x` to one scalar `Num` (errors on an empty vector). On a `Mat`, the optional `axis=` keyword (`0` or `1`) computes the mean along just that dimension, returning a length-`cols` or length-`rows` `Vec` — see `row_mean` below for a dedicated column-`Mat`-returning version of the row case. `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro) controls NaN/Inf handling; under `"ignore"` the divisor is the count of elements that survive filtering, not the original length. Returns a scalar `Num` with no `axis=`, or that `Vec` with one. Complex values have a complex mean, of a matrix also *since v0.4.53*. |
 | `max`, `min` | `max(x, [on_invalid=])` or `max(a, b)` | One argument reduces `x` (a scalar, `Vec`, or `Mat`/`Signal`) to its largest/smallest element, a scalar `Num`, and accepts `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro). Two arguments `a`, `b` (matching or broadcastable shapes) instead compare elementwise and keep the larger/smaller of each pair — the "clip" idiom, e.g. `max(x, 0)`; `on_invalid=` does not apply to this two-argument form. In the one-argument form on a `Mat`, the optional `axis=` keyword (`0` or `1`) reduces along just that dimension instead, returning a length-`cols`/`rows` `Vec` rather than a single scalar. |
 | `argmin`, `argmax` | `argmin(x, [on_invalid=])` | 0-based index of the first-occurring minimum/maximum element of `x` (a scalar, `Vec`, or `Mat`/`Signal`, flattened). Returns a scalar `Num` index. `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro) controls NaN/Inf handling; under `"ignore"` the returned index still refers to a position in the original, unfiltered `x` (or, under `axis=`, the original row/column), so it can be used to index straight back into the caller's own data. On a `Mat`, the optional `axis=` keyword (`0` or `1`) instead returns the index of the extremum *within* each column or row — a `Vec` of length `cols`/`rows`, each entry an index into that column/row rather than into the flattened matrix. |
 | `median` | `median(x, [axis=], [on_invalid=])` | Middle order statistic of `x` (a scalar, `Vec`, or `Mat`/`Signal`, flattened): the middle element for an odd-length input, the average of the two middle elements when `len(x)` is even. `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro) controls NaN/Inf handling. On a `Mat`, the optional `axis=` keyword (`0` or `1`) computes the median along just that dimension instead of flattening. Returns a scalar `Num` with no `axis=`, or a length-`cols`/`rows` `Vec` with one. |
 | `quantile` | `quantile(x, q, [on_invalid=])` | Linear-interpolation quantile (NumPy's default `interpolation="linear"` method). `x` is a scalar, `Vec`, or `Mat`/`Signal` (flattened); `q` is a scalar rank in `[0, 1]` (`0.5` is the median), interpolated between the two nearest order statistics when it doesn't land exactly on one. `on_invalid=` (`"propagate"`/`"ignore"`/`"error"`, see this section's intro) controls NaN/Inf handling. On a `Mat`, the optional `axis=` keyword (`0` or `1`) reduces along just that dimension instead of flattening. Returns a scalar `Num` with no `axis=`, or a length-`cols`/`rows` `Vec` with one. |
-| `percentile` | `percentile(x, p)` | Same computation as `quantile`, with `p` on a `0..100` scale instead of `0..1` (`p=50` is the median). `x` is a scalar, `Vec`, or `Mat`/`Signal`; `p` must lie in `[0, 100]` or the call errors. Returns a scalar `Num`. |
+| `percentile` | `percentile(x, p, [axis=])` | Same computation as `quantile`, with `p` on a `0..100` scale instead of `0..1` (`p=50` is the median). `x` is a scalar, `Vec`, or `Mat`/`Signal`; `p` must lie in `[0, 100]` or the call errors. Returns a scalar `Num`. |
 | `iqr` | `iqr(x)` | Interquartile range: `percentile(x,75) - percentile(x,25)` — a spread measure robust to outliers, unlike `std`/`var`. `x` is a scalar, `Vec`, or `Mat`/`Signal`. Returns a scalar `Num`. |
 | `argmedian` | `argmedian(x)` | Index into `x` (a `Vec` or flattened `Mat`/`Signal`) of the element sitting at the median position. Because an even-length `x` has no single median element, this returns the lower of the two middle indices — a deliberate, documented tie-break (NumPy has no `argmedian`, precisely for this reason). Returns a scalar `Num` index (0-based). |
 | `argquantile` | `argquantile(x, q)` | Index into `x` (a `Vec` or flattened `Mat`/`Signal`) nearest the `q`-quantile rank, computed as `round(q*(n-1))` where `n = len(x)`; `q` is a scalar in `[0, 1]`. Unlike `quantile`, which may interpolate between two elements, this always lands on a real element of `x`. Returns a scalar `Num` index (0-based). |
@@ -357,7 +358,7 @@ print("lse={lse(v)}")
 | `ones` | `ones(n)` / `ones(rows, cols)` | A vector or matrix of ones, with the same shape rules as `zeros` above, a pair included. Returns a length-`n` `Vec` for `ones(n)`, or a `rows×cols` `Mat` for `ones(rows, cols)`. **N-d arrays are an error (v0.4.21):** `zeros(2, 3, 4)` or `zeros([2, 3, 4])` used to return a 2x3 matrix, silently dropping the third size; Qu has vectors and 2-D matrices only, so more than two sizes now stops with "N-d arrays are not supported". Keep a list of matrices for a stack. |
 | `eye`, `identity` | `eye(rows, [cols])` | The identity matrix: ones on the diagonal, zeros elsewhere. `eye(3)` is 3×3, `eye(2, 3)` is 2×3 (*`cols` added in v0.4.52*). Both are whole numbers, 0 or more. `identity` is an alias for `eye`. Returns a `Mat`. |
 | `reshape` | `reshape(x, r, c)` | Reinterprets a value as a matrix of a given shape. The shape may be a pair, `reshape(x, (2, 3))`, and one of the two sizes may be `-1` or `[]`, for as many as fit (*since v0.4.52*). `x` is the value being reshaped, a scalar, `Vec` or `Mat`; `r` (number) is the row count of the result; `c` (number) is the column count, and `r * c` must equal the number of elements `x` holds. This is a genuine element relayout (column-major) when `x` is a scalar or `Vec`, or when `x` is already an `r×c` `Mat`; when `x` is a `Mat` with one dimension equal to `1` it is also a real reshape. **Reshaping a matrix that has more than one row *and* more than one column into a different two-dimensional shape does not relayout the data** — it falls through to a broadcast check instead and errors unless the two shapes are broadcast-compatible, a real, confirmed engine limitation rather than a documentation simplification. `expr -> (r, c)` is postfix-style sugar for exactly this call — see below. |
-| `hstack`, `vstack` | `hstack(a, b, ...)` | Named equivalents of bracket-literal block concatenation (`[a, b]` horizontally / `[a; b]` vertically). Each of the 2+ required arguments is a scalar, `Vec`, or `Mat` (real or complex — any complex argument makes the whole result complex); `hstack` needs matching row counts, `vstack` needs matching column counts. Returns a `Mat` (or `CMat` if any input was complex). |
+| `hstack`, `vstack` | `hstack(a, b, ...)` | Named equivalents of bracket-literal block concatenation (`[a, b]` horizontally / `[a; b]` vertically). Each of the 2+ required arguments is a scalar, `Vec`, or `Mat` (real or complex — any complex argument makes the whole result complex); `hstack` needs matching row counts, `vstack` needs matching column counts. Returns a `Mat` (or `CMat` if any input was complex). Tables are stacked by the names of their columns (*Added in v0.4.53*), see [tables](collections-strings.md#two-tables-join-vstack-hstack). |
 | `repmat` <br> *Added in v0.4.12* | `repmat(A, m, n)` | Tiles `A` `m` times down and `n` times across: `repmat([1, 2; 3, 4], 2, 3)` is `4×6`. `repmat(A, n)` is `repmat(A, n, n)` (MATLAB), `repmat(A, [m, n])` also works. A bare `Vec` tiles as a **row** (like `hstack`), so `repmat([1, 2], 1, 3)` is `[1, 2, 1, 2, 1, 2]` and `repmat([1, 2], 2, 1)` is a `2×2` `Mat`; a scalar gives a `Vec`/`Mat` of copies; a string repeats (`repmat("ab", 3)` is `"ababab"`). Counts must be positive whole numbers, else an **error**; a complex array is an **error**. |
 | `tril`, `triu` <br> *Added in v0.4.12* | `tril(A, k)` | Lower/upper triangle of `A`, other entries set to `0`. `k` (default `0`) shifts the diagonal: `tril(A, -1)` is strictly lower, `triu(A, 1)` strictly upper. `A` is a `Mat` (a `Vec` is a column); `k` must be a whole number; complex is an **error**. |
 | `cat` | `cat(dim, a, b, ...)` | MATLAB-style concatenation: `dim` (a scalar, `1` or `2`) selects the axis, then the 2+ remaining arguments (same shape rules as `hstack`/`vstack`) are joined along it — `dim=1` vertical (same as `vstack`), `dim=2` horizontal (same as `hstack`). Returns a `Mat`. Taking the axis first means `cat` is the one array builtin you cannot write as `a.cat(b)` or `a |> cat(...)` — the receiver would land in the axis slot. Use `hstack`/`vstack` for those forms; they do the same job with the array first. |
@@ -505,9 +506,78 @@ print(flip(M, 1))   # [3, 4; 1, 2] -- rows reversed
 
 | Function | Signature | Description |
 |---|---|---|
-| `where` | `where(mask)` or `where(cond, a, b)` | One argument `mask` (a `Vec`/`Mat` of booleans, typically produced by a comparison like `x < 0`) returns a `Vec` of the 0-based indices where it is true. Three arguments — `cond` (a boolean mask), `a`, `b` (scalars or arrays broadcastable to `cond`'s shape) — instead select elementwise: `a`'s value where `cond` is true, `b`'s otherwise (NumPy's `where(cond, a, b)`), returning the same shape as `cond`. |
+| `where` | `where(mask)` or `where(cond, a, b)` | A matrix gives the places of its elements counted down the columns, as `M[k]` reads them; `ind2sub` turns them into rows and columns. One argument `mask` (a `Vec`/`Mat` of booleans, typically produced by a comparison like `x < 0`) returns a `Vec` of the 0-based indices where it is true. Three arguments — `cond` (a boolean mask), `a`, `b` (scalars or arrays broadcastable to `cond`'s shape) — instead select elementwise: `a`'s value where `cond` is true, `b`'s otherwise (NumPy's `where(cond, a, b)`), returning the same shape as `cond`. |
 | `nnz` <br> *Added in v0.4.12* | `nnz(x)` | Number of nonzero elements of a scalar, `Vec`, `Mat` or `mask`: `nnz([0, 1, nan, 0, 2])` is `3` (`NaN` is nonzero, as in MATLAB). |
 | `find` | `find(mask)` or `find(collection, fnName)` | One argument: identical to `where(mask)` — the indices where a boolean `mask` is true, as a `Vec`. Two arguments: `collection` (any indexable/iterable value) and `fnName` (a `Str` naming an already-defined one-argument predicate function); returns the first element of `collection` for which that predicate is truthy. |
+
+| `sub2ind` <br> *Added in v0.4.53* | `sub2ind(size, r, c)` | The place of row `r` and column `c` when the elements of a matrix are counted down its columns, the `k` of `M[k]`. `size` is the matrix itself or `[rows, cols]`; `r` and `c` are numbers or vectors, both from 0. `sub2ind([2, 3], 1, 2)` is `5`. A place outside of the matrix is an error. |
+| `ind2sub` <br> *Added in v0.4.53* | `ind2sub(size, k)` | The other way round: a record with `row` and `col`, numbers or vectors as `k` is. `ind2sub(M, argmax(M))` says where the largest element is. |
+| `accumarray` <br> *Added in v0.4.53* | `accumarray(index, values, [f], [size=], [fill=0])` | Adds up the `values` that share an index: `accumarray([0, 2, 0], [5, 7, 1])` is `[6, 0, 7]`. Positions count from 0. An `index` with two columns, `[r; c]'` of two vectors, gives a matrix. `f` is another function of the values of a group that gives one number (`max`, `mean`, `v => length(v)`). `values` may be one number for all. One pair is a row and a column when `values` is a vector of one value or `size` has two entries: `accumarray([2, 1], [5])`. `fill` stands where no value fell, `size` (a number, or `[rows, cols]`) makes the result larger than the largest index asks for. Values may have a unit. For groups with names use `group_by_agg` on a table. |
+
+### A condition on a matrix
+
+Changed in v0.4.53.
+
+A comparison of a matrix gives a matrix of 0 and 1, and that selects and
+assigns as a mask does for a vector. What is selected comes as a vector, down
+the columns:
+
+```qu
+M = [1, 5, 2; 8, 3, 9]
+print(M > 4)                   # [0, 1, 0; 1, 0, 1]
+print(M[M > 4])                # [8, 5, 9]
+print(sum(M > 4))              # 3 -- how many
+print(M[M[:, 0] > 4, :])       # [8, 3, 9] -- the rows that begin with more than 4
+print(ind2sub(M, argmax(M)))   # {row = 1, col = 2}
+print(where(M > 4, M, 0))      # [0, 5, 0; 8, 0, 9]
+M[M > 4] = 0
+print(M)                       # [1, 0, 2; 0, 3, 0]
+
+T = [20.1, nan; 19.8, 21.5]
+T[isnan(T)] = 0
+print(T)                       # [20.1, 0; 19.8, 21.5]
+```
+
+The condition must have the size of the matrix. An `if` wants one
+answer: `if any(M > 100)`.
+
+A part of a condition is a condition, too, also after `flipud`, `repmat`,
+`reshape` or a transpose: with `c = M > 4`, `M[c[:, 0], :]` are the rows that
+begin with more than 4. A calculation makes numbers of it (`c * 1`), and so
+does writing a number into it.
+
+`M[c] = B` with a matrix `B` of the same size puts each element of `B` in the
+place that it has in `B`.
+
+### One column or one row at a time: `axis=`
+
+Changed in v0.4.53.
+
+`axis=0` goes down each column, `axis=1` along each row. It works for `sum`,
+`mean` and the other reductions, and for these functions of one row of numbers:
+
+| | |
+|---|---|
+| one number each | `all`, `any`, `nnz`, `norm`, `rms`, `mode`, `skewness`, `kurtosis`, `iqr`, `percentile`, `logsumexp`, `trapz` |
+| in order, running | `sort`, `argsort`, `cumsum`, `cumprod`, `cummax`, `cummin`, `cumtrapz`, `diff`, `gradient` |
+| scaled | `softmax`, `normalize`, `standardize`, `detrend`, `unwrap` |
+| filtered, transformed | `smooth`, `savgol`, `median_filter`, `rolling_mean`, `filter`, `filtfilt`, `fft`, `ifft`, `hilbert` |
+
+```qu
+M = [1, 5, 2; 8, 3, 9]
+print(sum(M, axis=0))          # [9, 8, 11]
+print(sort(M, axis=1))         # [1, 2, 5; 3, 8, 9]
+print(cumsum(M, axis=0))       # [1, 5, 2; 9, 8, 11]
+print(any(M > 8, axis=1))      # [F, T]
+print(fft([1, 2; 3, 4], axis=0))   # [4, 6; -2, -2]
+```
+
+One number for each row or column makes a vector; a row of numbers for each
+makes a matrix that lies the way `M` does. Without `axis=` most of them take the
+whole matrix as one row of numbers, read down the columns: `cumsum(M)` and
+`sort(M)` do. The axis is always given by name: `sum(M, 1)` and `max(M, [], 1)`
+of other languages end with an error that says so, because those languages do
+not count the axes alike.
 
 #### Overloads: `where`
 
@@ -712,6 +782,9 @@ print("values={rc.values}  condition={round(rc.condition, 3)}  rank={rc.rank}")
 | `logm` <br> *Added in v0.4.14* | `logm(A)` | Principal matrix logarithm of a dense real square matrix, the inverse of `expm`: `expm(logm(A)) = A`. Inverse scaling and squaring on the complex Schur form (repeated triangular square roots until the matrix is within 0.25 of the identity, then the degree-7 Padé approximant in Gauss-Legendre partial-fraction form, the diagonal taken from the exact logarithms of the eigenvalues); `expm(logm(A))` reproduces `A` to about 1e-11 even with eigenvalues from `1e-3` to `1e3`. A real `Mat` when `A` has no eigenvalue on the closed negative real axis; **with a negative real eigenvalue the principal logarithm is complex and a complex matrix is returned** (`logm([-1 0; 0 1])` has `pi*j` in the corner). Errors: a singular matrix (a zero eigenvalue, where no logarithm exists), a non-square, empty or non-finite matrix, a complex matrix. |
 | `sylvester` <br> *Added in v0.4.14* | `sylvester(A, B, C)` | Solves the Sylvester equation `A X + X B = C` for `X`, with `A` `n×n`, `B` `m×m` and `C` `n×m` (real matrices; `X` is `n×m`). Bartels-Stewart on the complex Schur forms of `A` and `B`, `O(n³ + m³ + nm(n+m))`, dense with no size limit other than memory. The solution is unique exactly when no eigenvalue of `A` is the negative of an eigenvalue of `B`. Errors: non-square `A` or `B`, a `C` of the wrong shape (the message gives the expected `n×m`), a non-finite entry, complex input, and `A` and `-B` sharing an eigenvalue to working precision (no unique solution). |
 | `lyap` <br> *Added in v0.4.14* | `lyap(A, Q)` | Solves the continuous Lyapunov equation `A X + X A' + Q = 0` for `X`, with `A` and `Q` real `n×n`. `X` is symmetric when `Q` is, and positive semidefinite when `Q` is and `A` is stable (all eigenvalues in the open left half-plane), which is the controllability Gramian of `A, B` for `Q = B*B'`. Same algorithm and cost as `sylvester(A, A', -Q)`. Errors: non-square `A`, a `Q` of a different size, complex input, and any pair of eigenvalues of `A` with `l1 + l2 = 0` (for example poles on the imaginary axis), where the solution is not unique. |
+| `blkdiag` <br> *Added in v0.4.53* | `blkdiag(A, B, ...)` | The matrices along the diagonal of a larger one, zeros elsewhere: `blkdiag([1, 2; 3, 4], 5)` is `[1, 2, 0; 3, 4, 0; 0, 0, 5]`. A list of matrices works, too, and `[]` is left out, so that a loop can begin with it. |
+| `magic` <br> *Added in v0.4.53* | `magic(n)` | The `n×n` magic square of MATLAB: `1` to `n²`, with the same sum in every row, column and diagonal. `n = 2` has none and is an error. |
+| `hadamard` <br> *Added in v0.4.53* | `hadamard(n)` | A matrix of `1` and `-1` whose rows are at right angles, so `H * H'` is `n` times `eye(n)`. There is one for 1, 2, every multiple of 4 that is a prime number plus 1, and the doubles of these: 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 60, 64, 68 and so on. Another `n` is an error. |
 | `kron` <br> *Added in v0.4.12* | `kron(A, B)` | Kronecker product: every `A[i,j]` replaced by the block `A[i,j]·B`, so an `m×n` and a `p×q` input give `mp×nq`. Two vectors give a `Vec`; a `Vec` next to a `Mat` is a column. Complex is an **error**. |
 | `outer` <br> *Added in v0.4.12* | `outer(u, v)` | Outer product `u·vᵀ`: a `len(u)×len(v)` `Mat` of `u[i]·v[j]`, whatever the orientation of the two vectors. Empty or complex input is an **error**. |
 | `cross` <br> *Added in v0.4.12* | `cross(a, b)` | Cross product of two 3-element vectors, returned as a `Vec`: `cross([1, 0, 0], [0, 1, 0])` is `[0, 0, 1]`. Any other length is an **error** ("needs two 3-element vectors"). |

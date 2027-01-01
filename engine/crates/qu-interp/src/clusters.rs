@@ -77,6 +77,15 @@ struct Run {
     cost: f64,
 }
 
+/// No distance reaches a row with a nan.
+pub(super) fn all_finite(name: &str, x: &Matrix) -> R<()> {
+    let bad = |r: &usize| (0..x.cols()).any(|c| !x.get(*r, c).unwrap_or(0.0).is_finite());
+    match (0..x.rows()).find(bad) {
+        Some(r) => e(format!("{name}: row {r} of X has a nan or inf, so it is at no distance from any other row -- remove such rows first")),
+        None => Ok(()),
+    }
+}
+
 /// Groups the rows of `x` around `k` centres.
 pub(super) fn fit(kind: Kind, x: &Matrix, k: usize, how: &Options) -> R<Clusters> {
     let (n, d) = x.shape();

@@ -255,7 +255,7 @@ pub fn call(f: &str, args: &[Value], enabled: &mut bool) -> R<Value> {
             let t = table::Table::from_columns(vec![
                 ("version".into(), table::Column::Str(ids)),
                 ("saved".into(), table::Column::Str(times)),
-                ("bytes".into(), table::Column::Num(sizes)),
+                ("bytes".into(), table::Column::Num(sizes.into())),
             ])
             .map_err(|msg| EvalError { msg })?;
             Ok(Value::Table(Arc::new(t)))

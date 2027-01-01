@@ -99,6 +99,15 @@ gate('ML lab engine gate', () => {
     }
   });
 
+  it('every classifier takes three classes, and the comparison ranks them by accuracy', () => {
+    for (const model of ['logistic', 'knn', 'tree', 'forest', 'bayes', 'lda', 'qda', 'svm']) {
+      const r = must(run(holdout(ex('blobs3'), model)));
+      expect(metric(r, 'accuracy'), `${model} accuracy`).toBeGreaterThan(0.9);
+    }
+    const c = must(run(ex('blobs3', { mode: 'compare', compare: { models: ['logistic', 'svm', 'forest'], folds: 4, metric: 'accuracy' } })));
+    for (const m of rankCompare(c.res.compare, 'accuracy', 'classification')) expect(m.mean, m.id).toBeGreaterThan(0.9);
+  });
+
   it('the neural network also separates the blobs (and streams a training curve)', () => {
     const r = must(run(holdout(ex('blobs2'), 'net')));
     expect(metric(r, 'accuracy')).toBeGreaterThan(0.95);
@@ -218,7 +227,7 @@ gate('ML lab engine gate', () => {
   });
 
   it('the ROC-AUC the script reports equals one computed independently from the scores it printed', () => {
-    for (const model of ['logistic', 'lda', 'bayes', 'net']) {
+    for (const model of ['logistic', 'knn', 'tree', 'forest', 'bayes', 'lda', 'qda', 'svm', 'net']) {
       const r = must(run(holdout(ex('moons'), model)));
       const y = r.res.series.y_true;
       const s = r.res.series.y_score;
@@ -226,10 +235,8 @@ gate('ML lab engine gate', () => {
       expect(y.length).toBeLessThanOrEqual(77);
       expect(s.length).toBe(y.length);
       expect(metric(r, 'roc_auc'), model).toBeCloseTo(aucFromScores(y, s), 5);
+      expect(r.res.notes.join(' '), model).not.toMatch(/only returns labels/);
     }
-    // a model with only hard labels still gets a (degenerate) ROC and says so
-    const r = must(run(holdout(ex('moons'), 'knn')));
-    expect(r.res.notes.join(' ')).toMatch(/only returns labels/);
   });
 
   it('the confusion matrix counts every test row', () => {
@@ -280,7 +287,6 @@ gate('ML lab engine gate', () => {
     const reg = ex('mixed', { task: 'regression', model: 'ols', target: 'segment', features: ['age', 'income'] });
     expect(validateMl(reg)).toMatch(/Regression needs a numeric target/);
     expect(validateMl({ ...base, model: 'logistic', ...{} , target: 'label' })).toBeNull();
-    expect(validateMl(holdout(ex('blobs3'), 'svm'))).toMatch(/exactly two classes/);
     expect(validateMl({ ...base, features: [] })).toMatch(/at least one feature/);
   });
 

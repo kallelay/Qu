@@ -56,10 +56,8 @@ describe('validateMl', () => {
     expect(validateMl(s)).toMatch(/looks continuous/);
   });
 
-  it('checks the class count against binary-only models and one-class targets', () => {
-    expect(validateMl(ex('blobs3', { model: 'svm' }))).toMatch(/exactly two classes/);
-    expect(validateMl(ex('blobs3', { model: 'logistic' }))).toMatch(/exactly two classes/);
-    expect(validateMl(ex('blobs3', { model: 'forest' }))).toBeNull();
+  it('takes three classes for every classifier and refuses a target with one', () => {
+    for (const model of ['svm', 'logistic', 'forest']) expect(validateMl(ex('blobs3', { model })), model).toBeNull();
     const s = ex('blobs2');
     const meta = { ...s.meta, columns: s.meta.columns.map((c) => (c.name === 'label' ? { ...c, levels: ['0'] } : c)) };
     expect(validateMl({ ...s, meta })).toMatch(/at least two classes/);
@@ -81,7 +79,7 @@ describe('validateMl', () => {
     expect(validateMl({ ...s, tune: { enabled: true, ranges: { 'knn.k': '1, x' } } })).toMatch(/numbers separated by commas/);
     expect(validateMl({ ...s, tune: { enabled: true, ranges: { 'knn.k': '1, 2.5' } } })).toMatch(/whole numbers/);
     expect(validateMl({ ...s, tune: { enabled: true, ranges: {} } })).toBeNull();
-    expect(validateMl({ ...s, model: 'logistic', tune: { enabled: true, ranges: {} } })).toMatch(/nothing to tune/);
+    expect(validateMl({ ...s, model: 'lda', tune: { enabled: true, ranges: {} } })).toMatch(/nothing to tune/);
     expect(validateMl({ ...s, tune: { enabled: true, ranges: {} }, eval: { ...s.eval, method: 'cv' } })).toMatch(/hold-out/);
     expect(validateMl({ ...s, mode: 'compare', compare: { models: ['knn'], folds: 5, metric: 'accuracy' } })).toMatch(/at least two/);
     expect(validateMl({ ...s, mode: 'compare', compare: { models: ['knn', 'forest'], folds: 5, metric: 'r2' } })).toMatch(/metric that fits/);
@@ -92,9 +90,9 @@ describe('validateMl', () => {
     expect(validateMl({ ...net, net: { ...net.net, reportEvery: 500 } })).toMatch(/Report every/);
   });
 
-  it('refuses cross_val accuracy for more than two classes (the engine mislabels it)', () => {
+  it('compares by accuracy and F1 for more than two classes', () => {
     const s = ex('blobs3', { mode: 'compare', compare: { models: ['knn', 'forest'], folds: 4, metric: 'accuracy' } });
-    expect(validateMl(s)).toMatch(/F1/);
+    expect(validateMl(s)).toBeNull();
     expect(validateMl({ ...s, compare: { ...s.compare, metric: 'f1' } })).toBeNull();
   });
 

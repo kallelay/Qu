@@ -379,8 +379,59 @@ in such a function.
 qu build smoothing.qu
 ```
 
-makes `smoothing.exe`, which runs on a PC without Qu. For a page, keep its folder
-beside the program.
+makes `smoothing.exe`, one file that runs on a PC without Qu. What the program needs
+goes in with it: the scripts it imports, the folder or the page of
+`open_app("app")`, and every file named by `program_file("data/table.csv")`. A script or a module
+with a mistake in it is reported, and no program is made.
+*Files since v0.4.53; before, the page's folder had to lie beside the program.*
+
+| Option | Meaning |
+|---|---|
+| `-o tool.exe` | another name or place for the program. Only a program is replaced; a file of another kind with that name is an error |
+| `--with file`, `--with folder` | one more file or folder, as often as needed. It keeps the name it has as seen from the script; one from somewhere else keeps its own name |
+| `--icon tool.ico` | the icon, an `.ico` file or a `.png` of at most 256 x 256. Without it: `<script>.ico` beside the script, else the `favicon.ico` of the page |
+| `--name "Smoothing"`, `--version 1.2.0` | what Windows shows in the file's properties and in the Task Manager. The settings of the program and what its page saved are kept under this name; without it, that of the script |
+| `--target linux` | a program for another system: `linux`, `linux-arm64`, `linux-static` (needs no libraries of the system), `windows` or `windows-arm64`. The `qu` of that system is loaded once from the release of the same version and kept |
+| `--qu file` | begin with this `qu`, or the one in this archive of a release, instead of loading it |
+| `--console`, `--no-console` | with or without a console window, see below |
+
+`qu build` prints what is inside, and a note for everything it could not take in:
+
+- a name that is calculated, like `program_file("day_{n}.csv")` or
+  `open_app(page=p)`. Add these files with `--with`.
+- a name that leads to nothing, or out of the script's folder.
+- a picture, style or script that a page names in `src`, `href` or `url(...)` and
+  that is not there.
+
+Hidden files are left out. A single page (`open_app("tool.html")`, or
+`program_file` of an `.html` file) brings the files it names and its
+`favicon.ico`, not the whole folder it lies in. Two files
+that would have the same name in the program are an error.
+
+The program uses only what it carries: a page or a file of the same name that
+lies beside it is not taken. To use one from there, write
+`path_join(program_folder(), "table.csv")`.
+
+At the first start the program writes its files into a folder of the user
+(`Qu\programs` in the local application data of Windows). A new version gets a
+folder of its own, and the old one is removed once no program uses it. What the
+page saved in `localStorage` stays, as long as the program keeps its name and its
+folder. A file in that folder that somebody changed is put right at the next start,
+so write into `user_folder("settings")` instead. A program that was copied only in
+part says so when it starts.
+
+`exit(3)` ends the program with the code 3.
+
+| Function | Signature | Description |
+|---|---|---|
+| `program_file` | `program_file(name)` | The full path of a file or folder that belongs to the program: inside the built program, else beside the script. `name` is as seen from the script, like `"data/table.csv"`. An error when there is none. The file is for reading: the next version of the program has its own again. *Added in v0.4.53* |
+| `program_folder` | `program_folder()` | The folder in which the script or the built program lies; at the prompt the current folder. *Added in v0.4.53* |
+| `user_folder` | `user_folder([name="home"])` | A folder of the user, asked from the system: `"home"`, `"documents"`, `"desktop"`, `"downloads"`, `"pictures"`, `"music"`, `"videos"`, `"temp"`, or `"settings"`, a folder for the settings of this program, which is made when it is missing. *Added in v0.4.53* |
+
+```qu,no-run
+table = read_csv(program_file("data/table.csv"))
+write_text(path_join(user_folder("settings"), "last.txt"), "table.csv")
+```
 
 On Windows, a program with `open_app` or `Frame` has no console window beside its
 own one. `--console` keeps it, for a program that prints progress or that a batch

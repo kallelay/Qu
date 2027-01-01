@@ -415,7 +415,20 @@ runs = <span class="f">insert_column</span>(runs, <span class="s">"reduction"</s
       1     0.412     0.24   0.417476
       2     0.508    0.301    0.40748
       3     0.377    0.219   0.419098</pre></div></div>
-<p>A column is read with <code>runs.crest_opt</code> and added with <code>insert_column</code>, which returns a new table rather than modifying the one you had.</p>
+<p>A column is read with <code>runs.treated</code> and added with <code>runs.day = 2</code>, or with <code>insert_column</code>, which returns a new table and leaves the one you had alone. One cell is <code>runs.treated[0] = 0.25</code>. Rows are picked by a condition:</p>
+<div class="example hasout"><pre class="hl"><code><span class="f">print</span>(runs[runs.reduction &gt; <span class="n">0.41</span>])
+<span class="f">print</span>(<span class="f">sort_by</span>(runs, <span class="s">"treated"</span>))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>channel  baseline  treated  reduction
+-------  --------  -------  ---------
+      1     0.412     0.24   0.417476
+      3     0.377    0.219   0.419098
+channel  baseline  treated  reduction
+-------  --------  -------  ---------
+      3     0.377    0.219   0.419098
+      1     0.412     0.24   0.417476
+      2     0.508    0.301    0.40748</pre></div></div>
+<p>Two tables with a column in common go together with <code>join(a, b, "channel")</code>, and <code>group_by_agg(runs, "day", "treated")</code> gives a mean for each day. More: <a href="collections-strings.html#data-frames--tables">Data frames and tables</a>.</p>
 <p><code>write_csv(runs, "runs.csv")</code> writes it out; <code>read_csv("runs.csv")</code> reads one back, including the <code>#</code> provenance headers instruments like to emit (<code>read_csv(path, comment = "#")</code>).</p>
 <h2 id="s317">9. Where to go next</h2>
 <ul>
@@ -436,7 +449,7 @@ runs = <span class="f">insert_column</span>(runs, <span class="s">"reduction"</s
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

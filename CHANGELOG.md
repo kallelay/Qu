@@ -10,6 +10,84 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.53]
+
+### Added
+
+- **Statistical tests in one call**: `ttest(a, b)`, `anova(a, b, c)`, `compare_groups`, `ranksum`, `signrank`, `kruskal`, `levene`, `shapiro`, `kstest`, `chi2test`, `fisher_exact` and `corr_test`. Each gives a record with `p`, `significant`, the size of the effect and the name of the test. Units stay, and a missing value is an error, not a row left out in silence. `adjust_p` corrects the p-values of many tests, and `bootstrap(x, median)` gives limits for any number computed from data.
+- **A condition selects and assigns in a matrix**: `M[M > 4]`, `M[M > 4] = 0`, `where(M > 4)`. These were errors. `ind2sub(M, argmax(M))` says in which row and column the largest element is.
+- **`axis=0` and `axis=1` for 35 more functions**, among them `sort`, `cumsum`, `diff`, `any`, `norm`, `percentile`, `filter`, `smooth` and `fft`; `sum` and `mean` take it for complex matrices, too.
+- **Rows, columns and cells of a table in brackets**: `t[t.v > 1]`, `t[0:9]`, `t[["a", "b"]]`, `t[t.v > 1, "name"]`, `t["max temp"]`; and writing, `t[isnan(t.v), "v"] = 0`.
+- **`join(a, b, "id")` brings two tables together by a key**, with `how="inner"`, `"left"`, `"right"`, `"outer"` or `"anti"`. A note says when no row agrees, or when rows are multiplied.
+- **`pivot` and `melt`** turn a long table into a wide one and back; `rename`, `dropna`, and for tables also `vstack`, `hstack`, `append`, `unique`, `distinct` and `fillna`. `[a; b]` puts one table below the other.
+- **`group_by_agg` groups by several columns and computes several numbers at once**: `group_by_agg(t, ["day", "site"], {low = ("temp", "min"), high = ("temp", "max")})`, with your own functions, too. `sort_by` takes several columns, each with its direction.
+- `table([{a = 1, b = "x"}, ...])` from records, `table(M, ["a", "b"])` from a matrix.
+- **Parts of parts are written directly**: `r.x[1] = 5`, `dots[2].x += 1`, `t.v[t.v > 9] = 9`, `d["a"][0] = 1`, in any depth. These were errors, and the way round them was to take the part out, change it and put it back.
+- **A table column made from a condition stays true/false**: after `t.hot = t.v > 1`, `t[t.hot]` picks the rows. It was stored as 1 and 0.
+- **CSV files with texts in quotes**, as spreadsheets write them: `"Smith, J"`, `"he said ""hi"""`, line breaks inside. `read_csv` stopped at them or kept the quote characters; `write_csv` puts quotes where they are needed.
+- **Counting and grouping**: `histcounts` (a histogram as numbers), `crosstab`, `accumarray`, and `mean(x, weights=w)`.
+- **`distances(X, Y)`** between points with nine measures or your own function; `linkage` and `dendrogram` show how clusters merge, `agglomerative(X, height=2)` cuts the tree at a distance.
+- `mean` and `sum` of complex matrices, and `filter`, `filter_ba`, `filtfilt` and `sosfilt` of complex values.
+- `filtfilt(b, a, x)` with coefficients, as `filter(b, a, x)`.
+- `qqplot` (is it normal?), `corr(x, y, method="spearman")` and `"kendall"`, `integral3`, `blkdiag`, `magic`, `hadamard`, `sub2ind`, `ind2sub`.
+- **`qu build` puts the whole program into one file.** The page of `open_app` and the files of `program_file("data/table.csv")` go in by themselves, others with `--with`. What cannot be taken in is said.
+- **`qu build --icon --name --version`** give the program its own icon, and the name and version that Windows shows.
+- **`qu build --target linux`** makes a program for another system: Linux (also arm64 and static) and Windows, each from the other. The `qu` of that system comes from the release of the same version, or from a file with `--qu`.
+- **`program_file`, `program_folder` and `user_folder`**: the files that belong to a program, the folder it lies in, and the folders of the user (`user_folder("documents")`, `user_folder("settings")`).
+- **`predict(X, proba=true)`: how sure a classifier is.** For `logistic_model`, `naive_bayes_model`, `lda_model`, `qda_model`, `knn_model`, trees, forests, boosting, `quick_mlp` and `gmm_model`. Two classes give one number per row, ready for `roc_curve`; more give a column for each entry of `m.classes`, and `gmm_model` one for each group. An SVM gives its distance to the boundary with `decision=true`.
+- **`logistic_model` takes any number of classes**, not only two, and `svr_model` has `kernel="rbf"` and `"poly"` for curves.
+- **`quick_mlp(X, y)` learns labels**: with `y = [0, 1, 1, 2, ...]` or `kind="classification"`, `predict` gives labels and `score` the share that is right. `kind="regression"` keeps them as numbers.
+- **`gaussian_process(X, y)` finds its length scale, height and noise itself.** `length_scale=`, `sigma_f=` and `noise=` set them, `optimize=false` keeps the ones given.
+
+### Changed
+
+- **`group_by_agg`: `"std"` divides by n - 1**, as the function `std` does; it divided by n. `"count"` counts the cells that are not missing. A column of numbers that names the groups stays a column of numbers; it became text.
+- `sort_by(t, "v", descending=true)` keeps the order of equal rows; it turned it round.
+- `[a; b]` of two tables is one table. It was a list of the two.
+- **A misspelt option of a table function is an error**: `join(a, b, "id", hwo="outer")`, `append(t, row, zzz=1)`. So is one argument too many. Both were ignored.
+- `std` and `var` of a single missing value are missing; they were 0.
+- `isnan(M)`, `isinf(M)` and `isfinite(M)` of a matrix give a matrix of 0 and 1, not a flat mask. `M[isnan(M)] = 0` works as before.
+- **A program made with `qu build` shows only the page that it carries**, not one that lies beside it. For that one write `open_app(path_join(program_folder(), "app"))`.
+- An error in a program made with `qu build` names the script and the line, as `qu run` does.
+- **`qu build` replaces only a program.** `-o data.csv` or `-o script.qu` overwrote that file. A script or a module with a mistake in it is reported before anything is written.
+- `exit(3)` ends a program made with `qu build` with the code 3. It was shown as an error.
+- **`logistic_model` has a penalty, `l2=1`**, as in scikit-learn; `l2=0` turns it off. The coefficients differ a little from those of 0.4.52. `svr_model` finds its answer by itself: `learning_rate=` and `n_iter=` change nothing any more, and a note says so.
+
+### Fixed
+
+- **Explanations look up columns by name, too**: `shap_values`, `lime_explain`, `partial_dependence` and `permutation_importance` with the columns in another order, and pipelines. A column that is missing is an error that names it.
+- **`sort_by` of a column with a missing value ended the program.** Missing cells come last now.
+- **`group_by_agg` with a misspelt aggregate gave a column of `nan`**, without a word. It is an error that lists the names.
+- `group_by_agg` put numbers into one group that agree in six digits only.
+- **`M[:] = B` and `M[0:3] = B` with a matrix `B` put the elements in the wrong places**, rows for columns. `M[0:1, 0:1] = B` was right.
+- **A part of a condition picked the elements 0 and 1**: with `c = M > 2`, `x[c[:, 0]]` read the numbers of the first column as places. It selects now.
+- `inverse_transform` of a scaler read a table by the places of its columns, not by their names.
+- `logsumexp([nan])` was `-inf`.
+- **`read_csv` wrote numbers in a column of texts anew**: `007` above `abc` became `7`. The cells stay as they are written.
+- `read_csv` of a file with carriage returns alone, as old programs write them, gave a table without rows; the mark that some programs put in front of a file became part of the first name.
+- **`hist` counted missing values (`nan`) in the first bin.** It leaves them out now and says how many.
+- `sum(M, 1)`, `max(M, [], 1)` and `fft(M)` say how Qu writes it: `sum(M, axis=0)`.
+- **A model that learned from a table took the columns of the next table by their place.** With the same columns in another order `predict` gave wrong numbers without a word. Columns are found by their names now, others may stand beside them, and a missing one is an error.
+- **Models did not learn from columns of different size.** With columns such as 0.001 and 5000 beside each other, `svr_model` gave numbers far from the data, `svm_model` with a curved kernel put nearly all rows into one class, `quick_mlp` could miss the target by thousands, and `gaussian_process` never fitted its length scale. They bring the columns to one size inside now, and the model still takes and gives the original units. On 14 data sets SVM, SVR and logistic regression agree with scikit-learn on scaled columns to 3 decimals, one set of 14 to 0.002.
+- **`cross_val` with `metric="roc_auc"` or `"brier"` scored the labels, not the probabilities**, so the value was too low.
+- **`naive_bayes_model` with a column that is constant in one class** gave that column all the weight. `smoothing=` sets the share of the variance of the whole column that is added.
+- **A missing value in the data of `tree_model`, `random_forest_model` or `naive_bayes_model` could end the program**, or spoil the model without a word. It is an error now that names the row. A new row with a missing value gets `nan` from `predict`; it got a label like every other row. `relu(nan)` is `nan`, not 0.
+- **`tree_model` and `random_forest_model` rounded the labels**: with 0.5 and 1.5 they answered 1 and 2.
+- **`lda_model` with columns of very different size** left the smaller column out (accuracy 0.72 instead of 0.93 in a test with sizes 0.001 and 1000).
+- **`gradient_boosting_model` hardly learned a rare class.** Its leaves are the ones of Friedman (2001) now. `n_trees` is 100 when it is not given, here and in `random_forest_model`.
+- **`grid_search` could name a setting whose score is `nan` as the best one**, if it came first.
+- **Trees, forests and boosting learned nothing from a small target**, such as a current in microamperes given in amperes: a gain below 1e-12 counted as none. They also learn a balanced `a xor b` now, where the first question alone gains nothing.
+- **`knn_model`, trees, forests, boosting and `quick_mlp` averaged the labels -1 and 1.** They are classes now, and other targets with a few whole numbers, such as 3 and 7, get a note. `cross_val`, `grid_search` and `learning_curve` decide by the metric and by the whole target, not by each fold.
+- **`lda_model` and `qda_model` took a constant column such as 0.3 for a real one**, because of its rounding errors.
+- **`knn_model` with a missing value could end the program**; it and `dbscan` name the row now.
+- **`gmm_model(...).log_likelihood` is the number that the handbook promises**; the values of every step are in `log_likelihood_history`.
+- **`gaussian_process` learned nothing from exact data**, such as the results of a simulation: the search for its parameters failed without a word and kept the values it had begun with. The cause was in `minimize` with `method="lbfgs"`, which could give back a point worse than its start; it does not any more.
+- **More training ruined the network of `quick_mlp`** when the columns were not of size 1. `m.fit(X, y, epochs=50)` goes on where `quick_mlp` ended, also for labels.
+- **A second `.fit` forgot the loss and the optimizer of `compile`** and went on with the mean squared error and `sgd`.
+- `metric=` of `cross_val`, `grid_search` and `learning_curve` no longer turns a classifier into a regression that the fit function trains on labels of its own.
+- `gaussian_process`: the variance of a row with a missing value is `nan`, not 0, which means certain.
+- **`pdf.from_html(src, width=, height=)` for a page with an `@page` rule of its own**: the figure could sit 0.25 mm too low, or be shrunk or turned without a word. The size that you ask for counts now, and so does `margin=`.
+
 ## [0.4.52]
 
 ### Added

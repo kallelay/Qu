@@ -450,8 +450,8 @@ export const MlLabPanel: React.FC<MlLabPanelProps> = ({ theme, invoke, onOpenInE
     </div>
   );
 
-  const tp = sup && spec.mode === 'single' && spec.model !== 'net' ? tunableParams(spec.model) : [];
-  const compareList = MODELS.filter((m) => m.comparable && m.tasks.includes(spec.task) && (!m.binaryOnly || classes.length === 2));
+  const tp = sup && spec.mode === 'single' && spec.model !== 'net' ? tunableParams(spec) : [];
+  const compareList = MODELS.filter((m) => m.comparable && m.tasks.includes(spec.task));
   const compareMetrics = sup ? COMPARE_METRICS[spec.task as 'classification' | 'regression'].filter((m) => !(m.id === 'roc_auc' && classes.length !== 2) && !(m.id === 'accuracy' && spec.task === 'classification' && classes.length > 2)) : [];
 
   // -------- results
@@ -475,7 +475,7 @@ export const MlLabPanel: React.FC<MlLabPanelProps> = ({ theme, invoke, onOpenInE
   const epochX = ev.map((e) => e.epoch);
   const centersProjected = undefined;
   void centersProjected;
-  const tunedNames = rs.model ? tunableParams(rs.model).map((p) => p.label) : [];
+  const tunedNames = rs.model ? tunableParams(rs).map((p) => p.label) : [];
 
   const scoreHist = useMemo(() => {
     if (!S.scores) return null;

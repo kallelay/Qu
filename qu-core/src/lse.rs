@@ -12,6 +12,10 @@ pub fn logsumexp(values: &[f64]) -> f64 {
     if values.is_empty() {
         return f64::NEG_INFINITY;
     }
+    // `f64::max` passes over nan, so nothing but nan was -inf.
+    if values.iter().any(|v| v.is_nan()) {
+        return f64::NAN;
+    }
     let m = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     if !m.is_finite() {
         return m; // all -inf (or a +inf present): propagate directly

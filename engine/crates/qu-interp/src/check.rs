@@ -8,7 +8,7 @@
 
 use crate::{builtin_docs::BUILTIN_DOCS, name_hints, nearest_name, param_names, similar_builtins, Interp, BUILTIN_NAMES, MODULE_EXPORTS};
 use qu_lexer::{Tok, Token};
-use qu_syntax::{Arg, Expr, FnBody, Idx, ImportSource, OnCount, OnTrigger, Param, Stmt, WatchKind};
+use qu_syntax::{Arg, Expr, FnBody, Idx, ImportSource, OnCount, OnTrigger, Param, PathStep, Stmt, WatchKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -53,7 +53,7 @@ pub struct Finding {
 /// MATLAB users write `append(result, x)` on its own line, and it did nothing
 /// without a word.
 pub(crate) const GIVES_A_COPY: &[&str] = &[
-    "append", "prepend", "insert", "sort", "sort_by", "reverse", "unique", "shuffle", "drop", "select", "rename", "fillna", "replace", "upper",
+    "append", "prepend", "insert", "sort", "sort_by", "reverse", "unique", "shuffle", "drop", "select", "rename", "fillna", "dropna", "replace", "upper",
     "lower", "trim", "flip", "roll",
 ];
 
@@ -397,6 +397,7 @@ impl Names {
                 Stmt::Global(names) => names.iter().for_each(|n| self.bind(n)),
                 Stmt::Assign { name, .. }
                 | Stmt::IndexAssign { name, .. }
+                | Stmt::PathAssign { name, .. }
                 | Stmt::Deferred { name, .. }
                 | Stmt::LazyAssign { name, .. }
                 | Stmt::RefAssign { name, .. }
@@ -568,6 +569,14 @@ fn each_expr(s: &Stmt, f: &mut dyn FnMut(&Expr)) {
             indices.iter().for_each(|i| each_index(i, f));
             f(rhs);
         }
+        Stmt::PathAssign { path, rhs, .. } => {
+            for step in path {
+                if let PathStep::Index(indices) = step {
+                    indices.iter().for_each(|i| each_index(i, f));
+                }
+            }
+            f(rhs);
+        }
         Stmt::Assert { cond, msg, .. } => {
             f(cond);
             msg.iter().for_each(f);
@@ -660,7 +669,7 @@ fn each_index(i: &Idx, f: &mut dyn FnMut(&Expr)) {
 }
 
 /// The parts of an expression, one level down.
-fn each_part(e: &Expr, f: &mut dyn FnMut(&Expr)) {
+pub(crate) fn each_part(e: &Expr, f: &mut dyn FnMut(&Expr)) {
     match e {
         Expr::Lambda { params, body } => {
             params.iter().filter_map(|p| p.default.as_ref()).for_each(&mut *f);

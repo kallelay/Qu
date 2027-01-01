@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>where — Qu function reference</title>
-<meta name="description" content="where(mask) or where(cond, a, b) in the Qu programming language. One argument mask (a Vec / Mat of booleans, typically produced by a comparison like x &lt; 0)…">
+<meta name="description" content="where(mask) or where(cond, a, b) in the Qu programming language. A matrix gives the places of its elements counted down the columns, as M[k] reads them…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/where.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="where — Qu function reference">
-<meta property="og:description" content="where(mask) or where(cond, a, b) in the Qu programming language. One argument mask (a Vec / Mat of booleans, typically produced by a comparison like x &lt; 0)…">
+<meta property="og:description" content="where(mask) or where(cond, a, b) in the Qu programming language. A matrix gives the places of its elements counted down the columns, as M[k] reads them…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/where.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="where — Qu function reference">
-<meta name="twitter:description" content="where(mask) or where(cond, a, b) in the Qu programming language. One argument mask (a Vec / Mat of booleans, typically produced by a comparison like x &lt; 0)…">
+<meta name="twitter:description" content="where(mask) or where(cond, a, b) in the Qu programming language. A matrix gives the places of its elements counted down the columns, as M[k] reads them…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"where","item":"https://qu.kallelay.com/fn/where.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"where","description":"where(mask) or where(cond, a, b) in the Qu programming language. One argument mask (a Vec / Mat of booleans, typically produced by a comparison like x \u003c 0)…","url":"https://qu.kallelay.com/fn/where.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"where","description":"where(mask) or where(cond, a, b) in the Qu programming language. A matrix gives the places of its elements counted down the columns, as M[k] reads them…","url":"https://qu.kallelay.com/fn/where.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,9 +71,9 @@
 <pre class="fnsig"><code>where(mask)</code> or <code>where(cond, a, b)</code></pre>
 <p class="fnnote">Input: mask &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>One argument <code>mask</code> (a <code>Vec</code>/<code>Mat</code> of booleans, typically produced by a comparison like <code>x &lt; 0</code>) returns a <code>Vec</code> of the 0-based indices where it is true. Three arguments — <code>cond</code> (a boolean mask), <code>a</code>, <code>b</code> (scalars or arrays broadcastable to <code>cond</code>'s shape) — instead select elementwise: <code>a</code>'s value where <code>cond</code> is true, <code>b</code>'s otherwise (NumPy's <code>where(cond, a, b)</code>), returning the same shape as <code>cond</code>.</p>
+<p>A matrix gives the places of its elements counted down the columns, as <code>M[k]</code> reads them; <code>ind2sub</code> turns them into rows and columns. One argument <code>mask</code> (a <code>Vec</code>/<code>Mat</code> of booleans, typically produced by a comparison like <code>x &lt; 0</code>) returns a <code>Vec</code> of the 0-based indices where it is true. Three arguments — <code>cond</code> (a boolean mask), <code>a</code>, <code>b</code> (scalars or arrays broadcastable to <code>cond</code>'s shape) — instead select elementwise: <code>a</code>'s value where <code>cond</code> is true, <code>b</code>'s otherwise (NumPy's <code>where(cond, a, b)</code>), returning the same shape as <code>cond</code>.</p>
 <h2>Overloads</h2>
-<p class="ioacross"><code>mask</code> can be Vec, Mat, boolean, or scalar; <code>cond</code> can be boolean or scalar; <code>a</code> can be Vec, Mat, or boolean; <code>b</code> can be boolean or scalar.</p>
+<p class="ioacross"><code>mask</code> can be matrix, Vec, Mat, boolean, or scalar; <code>cond</code> can be boolean or scalar; <code>a</code> can be Vec, Mat, or boolean; <code>b</code> can be boolean or scalar.</p>
 <p class="fnnote">2 forms. Each carries its own inputs, outputs and worked example &mdash; pick the tab for the one you are calling.</p>
 <div class="typetabs">
 <input type="radio" name="typetab" id="tt-where-0" checked>
@@ -86,7 +86,7 @@
 <div class="panel">
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = where(mask)</code></td><td><div class="ioitem"><code>mask</code> <span class="iotype">Vec, Mat, boolean, or scalar</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = where(mask)</code></td><td><div class="ioitem"><code>mask</code> <span class="iotype">matrix, Vec, Mat, boolean, or scalar</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>mask</code> <span class="iotype">Vec or Mat</span><span class="iodesc">a <code>Vec</code>/<code>Mat</code></span></div>
 </td><td>Indices where the boolean <code>mask</code> (a <code>Vec</code>/<code>Mat</code>) is true, as a <code>Vec</code> — the 1-argument form.</td></tr>
 </table></div>
@@ -225,6 +225,28 @@ v = <span class="f">rlkk_validate</span>(Z, freqs, <span class="a">lambda</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[0, 2]
 [1, 0, 1]</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
+<div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>; <span class="n">8</span>, <span class="n">3</span>, <span class="n">9</span>]
+<span class="f">print</span>(M &gt; <span class="n">4</span>)                   <span class="c"># [0, 1, 0; 1, 0, 1]</span>
+<span class="f">print</span>(M[M &gt; <span class="n">4</span>])                <span class="c"># [8, 5, 9]</span>
+<span class="f">print</span>(<span class="f">sum</span>(M &gt; <span class="n">4</span>))              <span class="c"># 3 -- how many</span>
+<span class="f">print</span>(M[M[:, <span class="n">0</span>] &gt; <span class="n">4</span>, :])       <span class="c"># [8, 3, 9] -- the rows that begin with more than 4</span>
+<span class="f">print</span>(<span class="f">ind2sub</span>(M, <span class="f">argmax</span>(M)))   <span class="c"># {row = 1, col = 2}</span>
+<span class="f">print</span>(<span class="f">where</span>(M &gt; <span class="n">4</span>, M, <span class="n">0</span>))      <span class="c"># [0, 5, 0; 8, 0, 9]</span>
+M[M &gt; <span class="n">4</span>] = <span class="n">0</span>
+<span class="f">print</span>(M)                       <span class="c"># [1, 0, 2; 0, 3, 0]</span>
+
+T = [<span class="n">20.1</span>, nan; <span class="n">19.8</span>, <span class="n">21.5</span>]
+T[<span class="f">isnan</span>(T)] = <span class="n">0</span>
+<span class="f">print</span>(T)                       <span class="c"># [20.1, 0; 19.8, 21.5]</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>[0, 1, 0; 1, 0, 1]
+[8, 5, 9]
+3
+[8, 3, 9]
+{row = 1, col = 2}
+[0, 5, 0; 8, 0, 9]
+[1, 0, 2; 0, 3, 0]
+[20.1, 0; 19.8, 21.5]</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
 <div class="example hasout"><pre class="hl"><code><span class="c">## periodic_profile: a burst that recurs every 2 seconds, folded onto one cycle</span>
 fs = <span class="n">200</span>
 n = <span class="n">0</span>:<span class="n">1</span>:<span class="n">1999</span>          <span class="c"># 10 seconds</span>
@@ -291,7 +313,7 @@ monthly_profile: 12 bins, values = [0.258528, 0.701187, 0.950701, 0.941434, 0.71
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

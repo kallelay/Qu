@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>naive_bayes_model — Qu function reference</title>
-<meta name="description" content="naive_bayes_model(X, y) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and a length- N categorical/integer target…">
+<meta name="description" content="naive_bayes_model(X, y, [smoothing=1e-3]) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and the N class labels y.…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/naive_bayes_model.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="naive_bayes_model — Qu function reference">
-<meta property="og:description" content="naive_bayes_model(X, y) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and a length- N categorical/integer target…">
+<meta property="og:description" content="naive_bayes_model(X, y, [smoothing=1e-3]) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and the N class labels y.…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/naive_bayes_model.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="naive_bayes_model — Qu function reference">
-<meta name="twitter:description" content="naive_bayes_model(X, y) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and a length- N categorical/integer target…">
+<meta name="twitter:description" content="naive_bayes_model(X, y, [smoothing=1e-3]) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and the N class labels y.…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"naive_bayes_model","item":"https://qu.kallelay.com/fn/naive_bayes_model.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"naive_bayes_model","description":"naive_bayes_model(X, y) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and a length- N categorical/integer target…","url":"https://qu.kallelay.com/fn/naive_bayes_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"naive_bayes_model","description":"naive_bayes_model(X, y, [smoothing=1e-3]) in the Qu programming language. Gaussian naive Bayes classifier on an N -row, D -column X and the N class labels y.…","url":"https://qu.kallelay.com/fn/naive_bayes_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,18 +68,18 @@
 <h1>naive_bayes_model</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>naive_bayes_model(X, y)</code></pre>
-<p class="fnnote">Input: X, y &middot; Output: result</p>
+<pre class="fnsig"><code>naive_bayes_model(X, y, [smoothing=1e-3])</code></pre>
+<p class="fnnote">Input: X, y, smoothing &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Gaussian naive Bayes classifier on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> categorical/integer target <code>y</code>, scored in log space so a product of small per-feature densities cannot underflow.</p>
+<p>Gaussian naive Bayes classifier on an <code>N</code>-row, <code>D</code>-column <code>X</code> and the <code>N</code> class labels <code>y</code>. Fields <code>classes</code>, <code>means</code>, <code>variances</code> (with the smoothing), <code>priors</code>. <code>smoothing</code> adds this share of a column's own variance to that of every class, so that a column which is almost constant in one class does not decide alone. <code>.predict(X)</code> gives labels, <code>.predict(X, proba=true)</code> probabilities; it defines <code>predict</code> but not <code>score</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = naive_bayes_model(X, y)</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Record or vector</span></div>
-</td><td>Returns a fitted model Record whose <code>.predict(Xnew)</code> gives a length-<code>M</code> label vector; it defines <code>predict</code> but not <code>score</code>.</td></tr>
+<tr><td class="iocode"><code>naive_bayes_model(X, y, [smoothing=1e-3])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Gaussian naive Bayes classifier on an <code>N</code>-row, <code>D</code>-column <code>X</code> and the <code>N</code> class labels <code>y</code>.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>smoothing</code> <span class="iotype">optional (default <code>1e-3</code>)</span><span class="iodesc"><code>smoothing</code> adds this share of a column's own variance to that of every class, so that a column which is almost constant in one class does not decide alone.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -199,7 +199,7 @@ bayes: 0.917
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

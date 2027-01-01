@@ -102,7 +102,7 @@ fn regions(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         rt.columns
             .into_iter()
             .filter(|(name, _)| keep(name))
-            .map(|(name, vals)| (name, Column::Num(vals)))
+            .map(|(name, vals)| (name, Column::Num(vals.into())))
             .collect(),
     )
     .map_err(|msg| EvalError {

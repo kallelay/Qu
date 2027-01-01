@@ -251,7 +251,11 @@ fn data_round_trips_by_ending() {
     }
     let f = p(&d, "x.npy");
     assert!(err(&format!("{KINDS}\nwrite_data(\"{f}\", s)")).contains("sample rate"));
-    assert!(err(&format!("{KINDS}\nwrite_data(\"{}\", t)", p(&d, "bad.csv"))).contains(".json"));
+    // A comma and a line break in a text are put in quotes.
+    let f = p(&d, "quoted.csv");
+    let it = run(&format!("{KINDS}\nwrite_data(\"{f}\", t)\nwrite_data(\"{f}\", t, append=true)\nback = read_data(\"{f}\")\ntwice = vstack(t, t)"));
+    assert_eq!(exact(&it, "twice"), exact(&it, "back"));
+    assert!(err(&format!("t = table(id = (\"007\",))\nwrite_data(\"{}\", t)", p(&d, "bad.csv"))).contains(".json"));
     assert!(err(&format!("t = table(id = (\"007\",))\nwrite_data(\"{}\", t)", p(&d, "bad.csv"))).contains("id"));
     assert!(err(&format!("write_data(\"{}\", [1])", p(&d, "x.mat"))).contains("not written"));
     assert!(err(&format!("write_data(\"{}\", [1])", p(&d, "x.dat"))).contains(".bin"));

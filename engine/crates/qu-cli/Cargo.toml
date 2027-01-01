@@ -13,6 +13,10 @@ path = "src/main.rs"
 qu-lexer = { path = "../qu-lexer" }
 qu-syntax = { path = "../qu-syntax" }
 qu-interp = { path = "../qu-interp" }
+# `qu build --target`: the `qu` of another system out of a release. Both are
+# in the tree already, through qu-interp.
+qu-archive = { path = "../qu-archive" }
+ureq = "3"
 
 # `qu mcp` speaks JSON-RPC. Hand-rolling a JSON *parser* to avoid one
 # dependency would be a worse trade than it looks: qu-interp already

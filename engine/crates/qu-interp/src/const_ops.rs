@@ -61,6 +61,7 @@ impl Interp {
             Stmt::Assign { name, .. }
             | Stmt::FieldAssign { name, .. }
             | Stmt::IndexAssign { name, .. }
+            | Stmt::PathAssign { name, .. }
             | Stmt::Deferred { name, .. }
             | Stmt::LazyAssign { name, .. }
             | Stmt::Declare { name, .. }

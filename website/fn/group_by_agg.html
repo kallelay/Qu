@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>group_by_agg — Qu function reference</title>
-<meta name="description" content="group_by_agg(df, &quot;group_col&quot;, &quot;value_col&quot;, &quot;agg&quot;) in the Qu programming language. df is a Table; &quot;group_col&quot; / &quot;value_col&quot; are Str column names; agg is a Str…">
+<meta name="description" content="group_by_agg(df, groups, values, [agg=&quot;mean&quot;], [on_invalid=&quot;propagate&quot;]) in the Qu programming language. One row for each group: group_by_agg(t, &quot;g&quot;, &quot;v&quot;…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/group_by_agg.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="group_by_agg — Qu function reference">
-<meta property="og:description" content="group_by_agg(df, &quot;group_col&quot;, &quot;value_col&quot;, &quot;agg&quot;) in the Qu programming language. df is a Table; &quot;group_col&quot; / &quot;value_col&quot; are Str column names; agg is a Str…">
+<meta property="og:description" content="group_by_agg(df, groups, values, [agg=&quot;mean&quot;], [on_invalid=&quot;propagate&quot;]) in the Qu programming language. One row for each group: group_by_agg(t, &quot;g&quot;, &quot;v&quot;…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/group_by_agg.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="group_by_agg — Qu function reference">
-<meta name="twitter:description" content="group_by_agg(df, &quot;group_col&quot;, &quot;value_col&quot;, &quot;agg&quot;) in the Qu programming language. df is a Table; &quot;group_col&quot; / &quot;value_col&quot; are Str column names; agg is a Str…">
+<meta name="twitter:description" content="group_by_agg(df, groups, values, [agg=&quot;mean&quot;], [on_invalid=&quot;propagate&quot;]) in the Qu programming language. One row for each group: group_by_agg(t, &quot;g&quot;, &quot;v&quot;…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"group_by_agg","item":"https://qu.kallelay.com/fn/group_by_agg.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"group_by_agg","description":"group_by_agg(df, \"group_col\", \"value_col\", \"agg\") in the Qu programming language. df is a Table; \"group_col\" / \"value_col\" are Str column names; agg is a Str…","url":"https://qu.kallelay.com/fn/group_by_agg.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"group_by_agg","description":"group_by_agg(df, groups, values, [agg=\"mean\"], [on_invalid=\"propagate\"]) in the Qu programming language. One row for each group: group_by_agg(t, \"g\", \"v\"…","url":"https://qu.kallelay.com/fn/group_by_agg.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,26 +68,48 @@
 <h1>group_by_agg</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/collections-strings.html">Collections & strings</a></p>
-<pre class="fnsig">result = <code>group_by_agg(df, "group_col", "value_col", "agg")</code></pre>
-<p class="fnnote">Input: df, "group_col", "value_col", "agg" &middot; Output: result</p>
+<pre class="fnsig"><code>group_by_agg(df, groups, values, [agg="mean"], [on_invalid="propagate"])</code></pre>
+<p class="fnnote">Input: df, groups, values, agg, on_invalid &middot; Output: no output</p>
 <h2>What it is</h2>
-<p><code>df</code> is a <code>Table</code>; <code>"group_col"</code>/<code>"value_col"</code> are <code>Str</code> column names; <code>agg</code> is a <code>Str</code> naming the aggregate (<code>"mean"</code> by default, plus <code>"sum"</code>, <code>"min"</code>, <code>"max"</code>, <code>"count"</code>, etc.).</p>
+<p>One row for each group: <code>group_by_agg(t, "g", "v", "sum")</code> has the columns <code>g</code> and <code>sum_v</code>. <code>groups</code> is a column or several. <code>agg</code> is <code>"mean"</code>, <code>"sum"</code>, <code>"count"</code> (cells that are not missing), <code>"min"</code>, <code>"max"</code>, <code>"median"</code>, <code>"std"</code>, <code>"var"</code>, <code>"first"</code>, <code>"last"</code>, <code>"nunique"</code> (how many different ones), or your own function, <code>x =&gt; max(x) - min(x)</code>. A record in place of <code>values</code> does several at once, <code>{v = ("mean", "std"), id = "count"}</code>, and with names of your own, <code>{low = ("v", "min"), high = ("v", "max")}</code>. A missing value makes the number of its group missing, also for <code>"std"</code>, <code>"first"</code>, <code>"last"</code> and your own function; <code>on_invalid="ignore"</code> leaves it out, <code>"error"</code> stops at it. The groups come in the order in which they first appear, and numbers stay numbers. <code>std</code> divides by <code>n - 1</code> as the function <code>std</code> does (by <code>n</code> until v0.4.52).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = group_by_agg(df, "group_col", "value_col", "agg")</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table</span><span class="iodesc"><code>df</code> is a <code>Table</code>.</span></div>
-<div class="ioitem"><code>"group_col"</code> <span class="iotype">Str</span><span class="iodesc"><code>"group_col"</code>/<code>"value_col"</code> are <code>Str</code> column names.</span></div>
-<div class="ioitem"><code>"value_col"</code> <span class="iotype">Str</span><span class="iodesc">as for <code>"group_col"</code> above</span></div>
-<div class="ioitem"><code>"agg"</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
-</td><td>Returns a <code>Table</code>: one row per distinct value of <code>group_col</code>, with <code>value_col</code> aggregated.</td></tr>
+<tr><td class="iocode"><code>group_by_agg(df, groups, values, [agg="mean"], [on_invalid="propagate"])</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>groups</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>groups</code> is a column or several.</span></div>
+<div class="ioitem"><code>values</code> <span class="iotype">&mdash;</span><span class="iodesc">A record in place of <code>values</code> does several at once, <code>{v = ("mean", "std"), id = "count"}</code>, and with names of your own, <code>{low = ("v", "min"), high = ("v", "max")}</code>.</span></div>
+<div class="ioitem"><code>agg</code> <span class="iotype">optional (default <code>"mean"</code>)</span><span class="iodesc"><code>agg</code> is <code>"mean"</code>, <code>"sum"</code>, <code>"count"</code> (cells that are not missing), <code>"min"</code>, <code>"max"</code>, <code>"median"</code>, <code>"std"</code>, <code>"var"</code>, <code>"first"</code>, <code>"last"</code>, <code>"nunique"</code> (how many different ones), or your own function, <code>x =&gt; max(x) - min(x)</code>.</span></div>
+<div class="ioitem"><code>on_invalid</code> <span class="iotype">optional (default <code>"propagate"</code>)</span><span class="iodesc"><code>on_invalid="ignore"</code> leaves it out, <code>"error"</code> stops at it.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>One row for each group: <code>group_by_agg(t, "g", "v", "sum")</code> has the columns <code>g</code> and <code>sum_v</code>. <code>std</code> divides by <code>n - 1</code> as the function <code>std</code> does (by <code>n</code> until v0.4.52).</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/collections-strings.html">Collections & strings</a> chapter is where one belongs.</p>
-<h2>How it works</h2>
-<p><code>group_by_agg(table, "group_col", "value_col", "agg")</code> — the original single-<code>(col,agg)</code> form, unchanged — OR <code>group_by_agg(table, "group_col", [(col1,"agg1"), (col2,"agg2"), ...])</code> — a single call computing every listed <code>(column, aggregate)</code> pair in one pass over the table (<code>Table::group_by_agg_multi</code>; see its doc comment for why that's genuinely one pass, not the single-spec reduction called once per spec). The spec-list argument is a parenthesized <code>Value::List</code> of 2-element <code>Value::List</code> pairs, matching <code>drop</code>'s own "single list argument for several at once" convention (<code>[...]</code> is always a numeric literal in Qu, so a bracketed pair list isn't an option — see <code>drop</code>'s doc comment above).</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
+<p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>log = <span class="f">table</span>(<span class="a">day</span>=[<span class="n">1</span>, <span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">2</span>], <span class="a">sensor</span>=[<span class="s">"in"</span>, <span class="s">"out"</span>, <span class="s">"in"</span>, <span class="s">"out"</span>, <span class="s">"out"</span>], <span class="a">temp</span>=[<span class="n">20</span>, <span class="n">11</span>, <span class="n">21</span>, <span class="n">12</span>, <span class="n">14</span>])
+
+<span class="f">print</span>(<span class="f">group_by_agg</span>(log, <span class="s">"sensor"</span>, <span class="s">"temp"</span>))                        <span class="c"># the mean of each sensor</span>
+<span class="f">print</span>(<span class="f">group_by_agg</span>(log, <span class="s">"sensor"</span>, {<span class="a">low</span> = (<span class="s">"temp"</span>, <span class="s">"min"</span>), <span class="a">high</span> = (<span class="s">"temp"</span>, <span class="s">"max"</span>)}))
+
+wide = <span class="f">pivot</span>(log, <span class="s">"day"</span>, <span class="s">"sensor"</span>, <span class="s">"temp"</span>, <span class="s">"mean"</span>)               <span class="c"># a row for each day, a column for each sensor</span>
+<span class="f">print</span>(wide)
+<span class="f">print</span>(<span class="f">melt</span>(wide, <span class="s">"day"</span>, <span class="a">name</span>=<span class="s">"sensor"</span>, <span class="a">value</span>=<span class="s">"temp"</span>))             <span class="c"># and back</span>
+<span class="f">print</span>(<span class="f">sort_by</span>(log, [<span class="s">"sensor"</span>, <span class="s">"temp"</span>], <span class="a">descending</span>=[<span class="k">false</span>, <span class="k">true</span>]))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>sensor  mean_temp
+------  ---------
+in           20.5
+out     12.333333
+sensor  low  high
+------  ---  ----
+in       20    21
+out      11    14
+day  in  out
+---  --  ---
+  1  20   11
+  2  21   13
+day  sensor  temp
+---  ------  ----
+    ... 11 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/collections-strings.html">collections-strings</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -99,7 +121,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

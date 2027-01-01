@@ -74,12 +74,23 @@ impl Predictor {
         Ok(Predictor { model, output })
     }
 
+    /// The names of the `d` columns, if the model learned from a table. The
+    /// answers have the order of these, whatever order X has.
+    fn names(&self, d: usize) -> Option<Value> {
+        match &self.model {
+            Value::Model(m) => match m.field("feature_names") {
+                Some(names @ Value::List(l)) if l.len() == d => Some(names.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     fn call(&self, interp: &mut Interp, who: &str, x: Matrix) -> R<Vec<f64>> {
         let n = x.rows();
-        let xv = Value::Mat(Arc::new(x));
         let out = match &self.model {
-            Value::Model(_) => interp.call_builtin("predict", vec![self.model.clone(), xv], None, Vec::new())?,
-            other => interp.call_fn_args(other, vec![xv])?,
+            Value::Model(m) => interp.call_builtin("predict", vec![self.model.clone(), as_learned(m, x)], None, Vec::new())?,
+            other => interp.call_fn_args(other, vec![Value::Mat(Arc::new(x))])?,
         };
         let (cols, data): (usize, Vec<Vec<f64>>) = match &out {
             Value::Mat(m) => {
@@ -212,10 +223,17 @@ fn shap_sampled(interp: &mut Interp, p: &Predictor, x: &[f64], bg: &Matrix, orde
 
 fn shap_values(interp: &mut Interp, args: &[Value], style: &[(String, Value)], seed: Option<u64>) -> R<Value> {
     let p = Predictor::new("shap_values", arg_get(args, 0), style)?;
-    let x = matrix_of("shap_values", arg_get(args, 1), "the rows to explain, X")?;
+    let mut x = matrix_of("shap_values", arg_get(args, 1), "the rows to explain, X")?;
+    let bg_given = style_entry(style, "background").map(|(_, v)| matrix_of("shap_values", Some(v), "background=")).transpose()?;
+    // One point may be a plain vector, as for `predict`.
+    if let (Some(Value::Vec(point)), Some(bg)) = (arg_get(args, 1), &bg_given) {
+        if bg.cols() > 1 && point.len() == bg.cols() {
+            x = Matrix::from_col_major(1, point.len(), point.to_vec());
+        }
+    }
     let d = x.cols();
-    let bg_all = match style_entry(style, "background") {
-        Some((_, v)) => matrix_of("shap_values", Some(v), "background=")?,
+    let bg_all = match bg_given {
+        Some(m) => m,
         None if x.rows() >= 5 => x.clone(),
         None => return e("shap_values: with fewer than 5 rows to explain, pass background= (your training data); the rows themselves are no baseline"),
     };
@@ -253,14 +271,16 @@ fn shap_values(interp: &mut Interp, args: &[Value], style: &[(String, Value)], s
         rows.push(if exact { shap_exact(interp, &p, &xr, &bg)? } else { shap_sampled(interp, &p, &xr, &bg, samples, &mut rng)? });
     }
     let importance: Vec<f64> = (0..d).map(|j| rows.iter().map(|r| r[j].abs()).sum::<f64>() / rows.len() as f64).collect();
-    Ok(record(vec![
+    let mut out = vec![
         ("values", Value::Mat(Arc::new(rows_to_matrix(rows)?))),
         ("base", Value::Num(base_value)),
         ("prediction", nums(predictions)),
         ("importance", nums(importance)),
         ("method", text(if exact { "exact" } else { "sampling" })),
         ("background", Value::Num(bg.rows() as f64)),
-    ]))
+    ];
+    out.extend(p.names(d).map(|names| ("features", names)));
+    Ok(record(out))
 }
 
 // ----------------------------------------------------------------------- LIME
@@ -405,7 +425,7 @@ fn lime_explain(interp: &mut Interp, args: &[Value], style: &[(String, Value)], 
     let mut order: Vec<usize> = chosen.clone();
     order.sort_by(|&a, &b| weights[b].abs().partial_cmp(&weights[a].abs()).unwrap_or(std::cmp::Ordering::Equal));
     let slopes: Vec<f64> = (0..d).map(|j| weights[j] / sd[j]).collect();
-    Ok(record(vec![
+    let mut out = vec![
         ("weights", nums(weights)),
         ("slopes", nums(slopes)),
         ("intercept", Value::Num(intercept)),
@@ -414,7 +434,9 @@ fn lime_explain(interp: &mut Interp, args: &[Value], style: &[(String, Value)], 
         ("r2", Value::Num(r2)),
         ("order", nums(order.into_iter().map(|i| i as f64).collect())),
         ("row", nums(instance)),
-    ]))
+    ];
+    out.extend(p.names(d).map(|names| ("features", names)));
+    Ok(record(out))
 }
 
 // ---------------------------------------------------------- partial dependence
@@ -424,6 +446,16 @@ fn partial_dependence(interp: &mut Interp, args: &[Value], style: &[(String, Val
     let x = matrix_of("partial_dependence", arg_get(args, 1), "the data, X")?;
     let (n, d) = x.shape();
     let feature = match arg_get(args, 2) {
+        Some(Value::Str(name)) => match p.names(d) {
+            Some(Value::List(names)) => match names.iter().position(|n| matches!(n, Value::Str(n) if n == name)) {
+                Some(i) => i,
+                None => {
+                    let known = names.iter().map(display_value).collect::<Vec<_>>().join(", ");
+                    return e(format!("partial_dependence: the model learned from the columns {known}, not from `{name}`"));
+                }
+            },
+            _ => return e(format!("partial_dependence: the model did not learn from a table, so it knows no column `{name}` -- give its number")),
+        },
         Some(v) => v.as_index().map_err(|msg| EvalError { msg })?,
         None => return e("partial_dependence(model, X, feature): needs the column to vary"),
     };
@@ -454,12 +486,16 @@ fn partial_dependence(interp: &mut Interp, args: &[Value], style: &[(String, Val
     let preds = p.call(interp, "partial_dependence", rows_to_matrix(all)?)?;
     let average: Vec<f64> = (0..grid_n).map(|g| preds[g * rows_n..(g + 1) * rows_n].iter().sum::<f64>() / rows_n as f64).collect();
     let ice: Vec<Vec<f64>> = (0..rows_n).map(|r| (0..grid_n).map(|g| preds[g * rows_n + r]).collect()).collect();
-    Ok(record(vec![
+    let mut out = vec![
         ("feature", Value::Num(feature as f64)),
         ("grid", nums(grid)),
         ("average", nums(average)),
         ("ice", Value::Mat(Arc::new(rows_to_matrix(ice)?))),
-    ]))
+    ];
+    if let Some(Value::List(names)) = p.names(d) {
+        out.push(("name", names[feature].clone()));
+    }
+    Ok(record(out))
 }
 
 // ------------------------------------------------- mutual information and mRMR
@@ -574,7 +610,7 @@ fn mrmr(args: &[Value], style: &[(String, Value)]) -> R<Value> {
 
 // ----------------------------------------------------------------------- plots
 
-fn names_for(style: &[(String, Value)], d: usize) -> R<Vec<String>> {
+fn names_for(style: &[(String, Value)], result: &Value, d: usize) -> R<Vec<String>> {
     match style_str_list(style, "names") {
         Some(r) => {
             let names = r?;
@@ -583,7 +619,10 @@ fn names_for(style: &[(String, Value)], d: usize) -> R<Vec<String>> {
             }
             Ok(names)
         }
-        None => Ok((0..d).map(|i| format!("x{i}")).collect()),
+        None => match field(result, "features") {
+            Some(Value::List(names)) if names.len() == d => Ok(names.iter().map(display_value).collect()),
+            _ => Ok((0..d).map(|i| format!("x{i}")).collect()),
+        },
     }
 }
 
@@ -605,7 +644,7 @@ fn plot_shap(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> 
     let Some(Value::Vec(imp)) = field(r, "importance") else {
         return e("plot_shap: the result has no importance; pass the result of shap_values(...)");
     };
-    let names = names_for(style, imp.len())?;
+    let names = names_for(style, r, imp.len())?;
     let top = (style_num(style, "top").unwrap_or(10.0) as usize).max(1);
     let mut order: Vec<usize> = (0..imp.len()).collect();
     order.sort_by(|&a, &b| imp[b].partial_cmp(&imp[a]).unwrap_or(std::cmp::Ordering::Equal));
@@ -619,7 +658,7 @@ fn plot_lime(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> 
     let (Some(Value::Vec(w)), Some(Value::Vec(order))) = (field(r, "weights"), field(r, "order")) else {
         return e("plot_lime: the explanation has no weights; pass the result of lime_explain(...)");
     };
-    let names = names_for(style, w.len())?;
+    let names = names_for(style, r, w.len())?;
     let top = (style_num(style, "top").unwrap_or(10.0) as usize).max(1);
     let shown: Vec<usize> = order.iter().take(top).map(|&i| i as usize).collect();
     let default = match (field(r, "prediction"), field(r, "local_prediction")) {

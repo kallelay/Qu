@@ -196,7 +196,7 @@ state = state.<span class="f">update</span>([<span class="n">1</span>], [<span c
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>estimate [1], covariance [0.5]</pre></div></div>
 <p>The equations are the standard ones with no shortcuts: <code>x' = F*x</code>, <code>P' = F*P*F' + Q</code> for the time update; innovation <code>y = z - H*x</code>, gain <code>K = P*H'*(H*P*H'+R)^-1</code>, corrected <code>x' = x + K*y</code>, <code>P' = (I-K*H)*P</code> for the measurement update. A tracking loop reads as one:</p>
-<div class="example"><pre class="hl"><code><span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_steps - <span class="n">1</span>
+<div class="example norun"><pre class="hl"><code><span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> n_steps - <span class="n">1</span>
     state = state.<span class="f">predict</span>(F, Q)
     state = state.<span class="f">update</span>(H, measurements[i], R)
 <span class="k">end</span> <span class="k">for</span>
@@ -358,7 +358,7 @@ parallel <span class="k">for</span> i <span class="k">in</span> <span class="n">
 <p><code>semaphore</code>/<code>semaphore_acquire</code>/<code>semaphore_release</code> bound a resource; <code>channel_send</code>/<code>channel_recv</code> pass values between workers; <code>queue</code>, <code>fifo</code> and <code>double_buffer</code> are the buffering structures.</p>
 <h2 id="s225">5. Serial ports</h2>
 <p>Real UART/RS-232/USB-serial I/O, through the OS.</p>
-<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example norun"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="f">print</span>(<span class="s">"found {length(ports)} port(s): {ports}"</span>)
 
 conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">115200</span>, <span class="a">timeout_ms</span> = <span class="n">1000</span>)
@@ -367,8 +367,7 @@ line = <span class="f">read_line</span>(conn) ?? <span class="s">"(timed out)"</
 <span class="f">print</span>(line)
 <span class="f">close</span>(conn)
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>found 2 port(s): ("COM1", "COM3")
-(timed out)</pre></div></div>
+</div>
 <p><code>serial_open(port, baud, [data_bits=8, stop_bits=1, parity="none", timeout_ms=1000])</code> opens the port and errors clearly, naming it, when it does not exist or the OS refuses it. Every blocking read is bounded by <code>timeout_ms</code>, and a read that times out with nothing collected returns <code>none</code> rather than blocking forever or claiming end-of-file — the two are different, and a device that is simply slow must not look like a device that has hung up. <code>?? default</code> is how you handle it in one line.</p>
 <p>A port takes the same readers and writers as a file: <code>read_line</code>, <code>read_bytes</code>, <code>read_float</code>, <code>read_int</code>, <code>write</code>, <code>write_line</code>, <code>write_float</code> and the rest. A fixed-size read gives the whole value or <code>none</code>.</p>
 <p>No hardware? <code>serial_mock</code> answers like a device would (v0.4.32):</p>
@@ -406,7 +405,7 @@ port = <span class="f">serial_mock</span>(device)
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

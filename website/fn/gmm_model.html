@@ -84,7 +84,7 @@
 <div class="ioitem"><code>covariances</code> <span class="iotype">matrix</span><span class="iodesc">one <code>(D, D)</code> matrix per component</span></div>
 <div class="ioitem"><code>weights</code> <span class="iotype">&mdash;</span><span class="iodesc">length-<code>k</code> mixing proportions</span></div>
 <div class="ioitem"><code>log_likelihood</code> <span class="iotype">number</span><span class="iodesc">a number, the total training log-likelihood</span></div>
-</td><td>Returns a fitted model Record with fields <code>means</code> (<code>(k, D)</code>), <code>covariances</code> (one <code>(D, D)</code> matrix per component), <code>weights</code> (length-<code>k</code> mixing proportions), and <code>log_likelihood</code> (a number, the total training log-likelihood).</td></tr>
+</td><td>Returns a fitted model Record with fields <code>means</code> (<code>(k, D)</code>), <code>covariances</code> (one <code>(D, D)</code> matrix per component), <code>weights</code> (length-<code>k</code> mixing proportions), <code>log_likelihood</code> (a number, the total training log-likelihood) and <code>log_likelihood_history</code> (its value at the start and after every step of EM; until v0.4.52 that was <code>log_likelihood</code>).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -93,6 +93,16 @@ gm = <span class="f">gmm_model</span>(Gs, <span class="n">2</span>, <span class=
 <span class="f">print</span>(<span class="s">"gmm score is total log-likelihood: {round(gm.score(Gs), 2)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>gmm score is total log-likelihood: -127.81</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example hasout"><pre class="hl"><code>m = <span class="f">logistic_model</span>(s.X_train, s.y_train)
+p = m.<span class="f">predict</span>(s.X_test, <span class="a">proba</span> = <span class="k">true</span>)
+r = <span class="f">roc_curve</span>(s.y_test, p)
+<span class="f">print</span>(<span class="s">"AUC {round(r.auc, 3)}, first row {round(p[0], 3)}"</span>)
+
+mix = <span class="f">gmm_model</span>([<span class="f">randn</span>(<span class="n">50</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">7</span>); <span class="f">randn</span>(<span class="n">50</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">8</span>) + <span class="n">3</span>], <span class="n">2</span>, <span class="a">seed</span> = <span class="n">1</span>)
+<span class="f">print</span>(<span class="f">round</span>(mix.<span class="f">predict</span>([<span class="n">1.5</span>, <span class="n">1.5</span>], <span class="a">proba</span> = <span class="k">true</span>), <span class="n">2</span>))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>AUC 1, first row 0.626
+[0.54, 0.46]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>km = <span class="f">kmedians_model</span>(G, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
 kd = <span class="f">kmedoids_model</span>(G, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
 gm = <span class="f">gmm_model</span>(G, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
@@ -113,11 +123,11 @@ svr = <span class="f">svr_model</span>(X, y)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>kmedians label for row 0: 0
 kmedoids label for row 0: 0
-gmm log-likelihood: [-448.7, -448.7, -448.7, -448.7]
+gmm log-likelihood: -448.7
 gradient boosting r2: 0.953
 svm accuracy:      0.995
 logistic accuracy: 0.995
-svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>gmm_model(X, k, [seed=], [max_iter=])</code> — Gaussian Mixture Model fit via Expectation-Maximization. Warm-started from <code>kmeans_fit</code>'s own hard partition (reusing its <code>seed=</code> convention) rather than a separate k-means++/random init, since a k-means solution is already a good starting guess for where the Gaussian components should sit and this avoids keeping a second, independent init scheme in sync. Each EM iteration's total log-likelihood is tracked in <code>.log_likelihood</code> (a real, checkable EM invariant — it never decreases) and the loop stops early once it stops improving, or after <code>max_iter</code> (default 100). <code>.predict (Xnew)</code> is the hard <code>argmax</code>-responsibility cluster assignment; <code>.score(Xnew)</code> is the total log-likelihood of <code>Xnew</code> under the fitted mixture — see <code>gmm_evaluate</code>'s own doc comment for both.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -132,7 +142,7 @@ svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistic
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

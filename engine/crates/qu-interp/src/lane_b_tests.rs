@@ -325,7 +325,7 @@ fn fft_dct_conv_refuse_a_matrix_instead_of_flattening_it() {
     // Old: fft([1,2;3,4]) returned the transform of the flattened 4-vector.
     for call in ["fft(A)", "ifft(A)", "rfft(A)", "dct(A)", "idct(A)", "conv(A, [1, 1])", "conv([1, 1], A)"] {
         let m = err_of(&format!("A = [1,2;3,4]\ny = {call}"));
-        assert!(m.contains("matrix input (2x2) is not supported yet"), "{call}: {m}");
+        assert!(m.contains("takes one signal, and this is a 2x2 matrix"), "{call}: {m}");
     }
     // A column or row stored as a matrix is still a vector.
     let it = run_ok("c = zeros(4, 1)\ny = fft(c)\nz = fft([1,2,3,4])");

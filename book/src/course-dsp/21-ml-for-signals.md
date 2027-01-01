@@ -66,7 +66,8 @@ feature on comparable footing before fitting, not of collecting more data.
 
 Two classes of synthetic signal: a 100 Hz tone in noise and a 250 Hz tone
 in noise, 60 examples each, 40% noise. Extract one feature — the frequency
-of each signal's strongest spectral peak, in raw hertz — and fit:
+of each signal's strongest spectral peak, in raw hertz — and fit it with the
+gradient descent from above, 1000 steps of size 0.1:
 
 ```qu
 seed(42)
@@ -97,15 +98,27 @@ for i in 0 to per_class - 1
     row = row + 1
 end for
 
+function descend(X, y, rate, steps)
+    w = zeros(cols(X))
+    b = 0
+    for k in 1 to steps
+        p = 1 / (1 + exp(-(X * w + b)))
+        w = w - rate * (X' * (p - y)) / length(y)
+        b = b - rate * mean(p - y)
+    end for
+    return {w = w, b = b}
+end function
+accuracy_of(m, X, y) := mean((X * m.w + m.b > 0) == (y == 1))
+
 s = train_test_split(X, y, test_size = 0.3, seed = 7)
-m = logistic_model(s.X_train, s.y_train)
-print("raw-Hz peak frequency, test accuracy: {round(m.score(s.X_test, s.y_test), 4)}")
-print("coef: {round(m.coef, 4)}, intercept: {round(m.intercept, 4)}")
+m = descend(s.X_train, s.y_train, 0.1, 1000)
+print("raw-Hz peak frequency, test accuracy: {round(accuracy_of(m, s.X_test, s.y_test), 4)}")
+print("w: {round(m.w, 4)}, b: {round(m.b, 4)}")
 ```
 
 ```
 raw-Hz peak frequency, test accuracy: 0.4722
-coef: [10.6641], intercept: -20.7316
+w: [10.6641], b: -20.7316
 ```
 
 47% — worse than a coin flip, on a problem where the two classes sit at
@@ -118,21 +131,21 @@ unit conversion:
 ```qu
 Xs = standardize(X)
 s2 = train_test_split(Xs, y, test_size = 0.3, seed = 7)
-m2 = logistic_model(s2.X_train, s2.y_train)
-print("standardize(X), test accuracy: {round(m2.score(s2.X_test, s2.y_test), 4)}")
-print("coef: {round(m2.coef, 4)}, intercept: {round(m2.intercept, 4)}")
+m2 = descend(s2.X_train, s2.y_train, 0.1, 1000)
+print("standardize(X), test accuracy: {round(accuracy_of(m2, s2.X_test, s2.y_test), 4)}")
+print("w: {round(m2.w, 4)}, b: {round(m2.b, 4)}")
 
 mu = mean(X)
 sigma = std(X)
-boundary_raw = -m.intercept / m.coef[0]
-boundary_scaled_in_hz = mu + (-m2.intercept / m2.coef[0]) * sigma
+boundary_raw = -m.b / m.w[0]
+boundary_scaled_in_hz = mu + (-m2.b / m2.w[0]) * sigma
 print("unscaled decision boundary: {round(boundary_raw,2)} Hz")
 print("standardized decision boundary, mapped back: {round(boundary_scaled_in_hz,2)} Hz")
 ```
 
 ```
 standardize(X), test accuracy: 1
-coef: [4.5811], intercept: 0.0245
+w: [4.5811], b: 0.0245
 unscaled decision boundary: 1.94 Hz
 standardized decision boundary, mapped back: 175.38 Hz
 ```
@@ -165,11 +178,25 @@ a number a broken system could still produce by chance. The standardized
 boundary sits cleanly between the two clusters, precisely where a person
 looking at the scatter would draw it by hand.
 
-Both fits used exactly the same model, `logistic_model`, on exactly the
-same fifteen-word difference in preprocessing. The lesson is not that
-scaling is a checkbox: it is that "the classes are obviously different" and
-"the optimizer can find that difference" are separate claims, and only
-testing the fit — not eyeballing the data — tells them apart.
+Both fits used exactly the same descent; the only difference is one line of
+preprocessing. The lesson is not that scaling is a checkbox: it is that "the
+classes are obviously different" and "the optimizer can find that difference"
+are separate claims, and only testing the fit — not eyeballing the data —
+tells them apart.
+
+Qu's own `logistic_model` scales the columns itself (*since v0.4.53*) and
+takes the raw hertz as they are:
+
+```qu
+q = logistic_model(s.X_train, s.y_train)
+print("logistic_model on raw Hz, test accuracy: {round(q.score(s.X_test, s.y_test), 4)}")
+print("boundary: {round(-q.intercept / q.coef[0], 2)} Hz")
+```
+
+```
+logistic_model on raw Hz, test accuracy: 1
+boundary: 175.21 Hz
+```
 
 ### What was assumed away
 

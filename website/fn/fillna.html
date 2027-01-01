@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>fillna — Qu function reference</title>
-<meta name="description" content="fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix by value, leaving every other entry, inf…">
+<meta name="description" content="fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix, or every missing cell of a table…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/fillna.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="fillna — Qu function reference">
-<meta property="og:description" content="fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix by value, leaving every other entry, inf…">
+<meta property="og:description" content="fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix, or every missing cell of a table…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/fillna.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="fillna — Qu function reference">
-<meta name="twitter:description" content="fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix by value, leaving every other entry, inf…">
+<meta name="twitter:description" content="fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix, or every missing cell of a table…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"fillna","item":"https://qu.kallelay.com/fn/fillna.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"fillna","description":"fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix by value, leaving every other entry, inf…","url":"https://qu.kallelay.com/fn/fillna.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"fillna","description":"fillna(x, value) in the Qu programming language. Replaces every NaN (the missing-value marker) in a vector or matrix, or every missing cell of a table…","url":"https://qu.kallelay.com/fn/fillna.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -71,13 +71,13 @@
 <pre class="fnsig"><code>fillna(x, value)</code></pre>
 <p class="fnnote">Input: x, value &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Replaces every <code>NaN</code> (the missing-value marker) in a vector or matrix by <code>value</code>, leaving every other entry, <code>inf</code> included, untouched. For a matrix <code>value</code> is a single number or a vector with one number per column. A <code>Signal</code> keeps its <code>Fs</code>. For time series use <code>fill_missing</code>, which interpolates instead. Errors: a vector <code>x</code> with a vector <code>value</code>, a per-column <code>value</code> of the wrong length, complex input.</p>
+<p>Replaces every <code>NaN</code> (the missing-value marker) in a vector or matrix, or every missing cell of a table (<em>since v0.4.53</em>, <code>value</code> then may be a record with one for each column), by <code>value</code>, leaving every other entry, <code>inf</code> included, untouched. For a matrix <code>value</code> is a single number or a vector with one number per column. A <code>Signal</code> keeps its <code>Fs</code>. For time series use <code>fill_missing</code>, which interpolates instead. Errors: a vector <code>x</code> with a vector <code>value</code>, a per-column <code>value</code> of the wrong length, complex input.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>fillna(x, value)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">vector</span><span class="iodesc">Errors: a vector <code>x</code> with a vector <code>value</code>, a per-column <code>value</code> of the wrong length, complex input.</span></div>
-<div class="ioitem"><code>value</code> <span class="iotype">vector or matrix</span><span class="iodesc">Replaces every <code>NaN</code> (the missing-value marker) in a vector or matrix by <code>value</code>, leaving every other entry, <code>inf</code> included, untouched.</span></div>
+<div class="ioitem"><code>value</code> <span class="iotype">vector or matrix</span><span class="iodesc">Replaces every <code>NaN</code> (the missing-value marker) in a vector or matrix, or every missing cell of a table (<em>since v0.4.53</em>, <code>value</code> then may be a record with one for each column), by <code>value</code>, leaving every other entry, <code>inf</code> included, untouched.</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td>A <code>Signal</code> keeps its <code>Fs</code>. For time series use <code>fill_missing</code>, which interpolates instead.</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -91,7 +91,7 @@ m = <span class="f">logistic_model</span>(Xf, yna)
 <span class="f">print</span>(<span class="f">fillna</span>([<span class="n">1</span>, nan, <span class="n">3</span>], <span class="n">0</span>))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 10; 4, 12; 3, 14; 5, 14; 7, 16; 4, 18]
-train accuracy: 0.667
+train accuracy: 1
 [1, 0, 3]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 </main>
 </div>
@@ -104,7 +104,7 @@ train accuracy: 0.667
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -404,7 +404,7 @@ f2_b = <span class="n">800</span> + <span class="n">40</span> * <span class="f">
 </svg></figure></div>
 <p>Both classes separate cleanly on either feature alone. The scales themselves — not the data, not the model family — are what a gradient descent fit is sensitive to, and fixing it is a matter of putting every feature on comparable footing before fitting, not of collecting more data.</p>
 <h2 id="s26">In Qu</h2>
-<p>Two classes of synthetic signal: a 100 Hz tone in noise and a 250 Hz tone in noise, 60 examples each, 40% noise. Extract one feature — the frequency of each signal's strongest spectral peak, in raw hertz — and fit:</p>
+<p>Two classes of synthetic signal: a 100 Hz tone in noise and a 250 Hz tone in noise, 60 examples each, 40% noise. Extract one feature — the frequency of each signal's strongest spectral peak, in raw hertz — and fit it with the gradient descent from above, 1000 steps of size 0.1:</p>
 <div class="example hasout"><pre class="hl"><code><span class="f">seed</span>(<span class="n">42</span>)
 fs = <span class="n">2000</span>
 N = <span class="n">256</span>
@@ -433,36 +433,48 @@ row = <span class="n">0</span>
     row = row + <span class="n">1</span>
 <span class="k">end</span> <span class="k">for</span>
 
+<span class="k">function</span> <span class="f">descend</span>(X, y, rate, steps)
+    w = <span class="f">zeros</span>(<span class="f">cols</span>(X))
+    b = <span class="n">0</span>
+    <span class="k">for</span> k <span class="k">in</span> <span class="n">1</span> <span class="k">to</span> steps
+        p = <span class="n">1</span> / (<span class="n">1</span> + <span class="f">exp</span>(-(X * w + b)))
+        w = w - rate * (X' * (p - y)) / <span class="f">length</span>(y)
+        b = b - rate * <span class="f">mean</span>(p - y)
+    <span class="k">end</span> <span class="k">for</span>
+    <span class="k">return</span> {w = w, b = b}
+<span class="k">end</span> <span class="k">function</span>
+<span class="f">accuracy_of</span>(m, X, y) := <span class="f">mean</span>((X * m.w + m.b &gt; <span class="n">0</span>) == (y == <span class="n">1</span>))
+
 s = <span class="f">train_test_split</span>(X, y, <span class="a">test_size</span> = <span class="n">0.3</span>, <span class="a">seed</span> = <span class="n">7</span>)
-m = <span class="f">logistic_model</span>(s.X_train, s.y_train)
-<span class="f">print</span>(<span class="s">"raw-Hz peak frequency, test accuracy: {round(m.score(s.X_test, s.y_test), 4)}"</span>)
-<span class="f">print</span>(<span class="s">"coef: {round(m.coef, 4)}, intercept: {round(m.intercept, 4)}"</span>)
+m = <span class="f">descend</span>(s.X_train, s.y_train, <span class="n">0.1</span>, <span class="n">1000</span>)
+<span class="f">print</span>(<span class="s">"raw-Hz peak frequency, test accuracy: {round(accuracy_of(m, s.X_test, s.y_test), 4)}"</span>)
+<span class="f">print</span>(<span class="s">"w: {round(m.w, 4)}, b: {round(m.b, 4)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>raw-Hz peak frequency, test accuracy: 0.4722
-coef: [10.6641], intercept: -20.7316</pre></div></div>
+w: [10.6641], b: -20.7316</pre></div></div>
 <pre><code>raw-Hz peak frequency, test accuracy: 0.4722
-coef: [10.6641], intercept: -20.7316
+w: [10.6641], b: -20.7316
 </code></pre>
 <p>47% — worse than a coin flip, on a problem where the two classes sit at 100 Hz and 250 Hz with zero overlap. The peak frequencies really do separate perfectly; a raw hertz value of order 100–250 is exactly the "feature 2" situation from Part 1, and the fit never converged anywhere near a sane boundary. The fix is Qu's <code>standardize</code>, not a hand-picked unit conversion:</p>
 <div class="example hasout"><pre class="hl"><code>Xs = <span class="f">standardize</span>(X)
 s2 = <span class="f">train_test_split</span>(Xs, y, <span class="a">test_size</span> = <span class="n">0.3</span>, <span class="a">seed</span> = <span class="n">7</span>)
-m2 = <span class="f">logistic_model</span>(s2.X_train, s2.y_train)
-<span class="f">print</span>(<span class="s">"standardize(X), test accuracy: {round(m2.score(s2.X_test, s2.y_test), 4)}"</span>)
-<span class="f">print</span>(<span class="s">"coef: {round(m2.coef, 4)}, intercept: {round(m2.intercept, 4)}"</span>)
+m2 = <span class="f">descend</span>(s2.X_train, s2.y_train, <span class="n">0.1</span>, <span class="n">1000</span>)
+<span class="f">print</span>(<span class="s">"standardize(X), test accuracy: {round(accuracy_of(m2, s2.X_test, s2.y_test), 4)}"</span>)
+<span class="f">print</span>(<span class="s">"w: {round(m2.w, 4)}, b: {round(m2.b, 4)}"</span>)
 
 mu = <span class="f">mean</span>(X)
 sigma = <span class="f">std</span>(X)
-boundary_raw = -m.intercept / m.coef[<span class="n">0</span>]
-boundary_scaled_in_hz = mu + (-m2.intercept / m2.coef[<span class="n">0</span>]) * sigma
+boundary_raw = -m.b / m.w[<span class="n">0</span>]
+boundary_scaled_in_hz = mu + (-m2.b / m2.w[<span class="n">0</span>]) * sigma
 <span class="f">print</span>(<span class="s">"unscaled decision boundary: {round(boundary_raw,2)} Hz"</span>)
 <span class="f">print</span>(<span class="s">"standardized decision boundary, mapped back: {round(boundary_scaled_in_hz,2)} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>standardize(X), test accuracy: 1
-coef: [4.5811], intercept: 0.0245
+w: [4.5811], b: 0.0245
 unscaled decision boundary: 1.94 Hz
 standardized decision boundary, mapped back: 175.38 Hz</pre></div></div>
 <pre><code>standardize(X), test accuracy: 1
-coef: [4.5811], intercept: 0.0245
+w: [4.5811], b: 0.0245
 unscaled decision boundary: 1.94 Hz
 standardized decision boundary, mapped back: 175.38 Hz
 </code></pre>
@@ -674,7 +686,17 @@ jitter1 = <span class="n">1</span> + <span class="n">0.05</span> * <span class="
 <text x="153.83" y="153.41" font-size="16.2" text-anchor="start" fill="#222">standardized boundary</text>
 </svg></figure></div>
 <p>The unscaled boundary sits off the left edge of the data entirely — a model that, in effect, never separated anything, despite 47% looking like a number a broken system could still produce by chance. The standardized boundary sits cleanly between the two clusters, precisely where a person looking at the scatter would draw it by hand.</p>
-<p>Both fits used exactly the same model, <code>logistic_model</code>, on exactly the same fifteen-word difference in preprocessing. The lesson is not that scaling is a checkbox: it is that "the classes are obviously different" and "the optimizer can find that difference" are separate claims, and only testing the fit — not eyeballing the data — tells them apart.</p>
+<p>Both fits used exactly the same descent; the only difference is one line of preprocessing. The lesson is not that scaling is a checkbox: it is that "the classes are obviously different" and "the optimizer can find that difference" are separate claims, and only testing the fit — not eyeballing the data — tells them apart.</p>
+<p>Qu's own <code>logistic_model</code> scales the columns itself (<em>since v0.4.53</em>) and takes the raw hertz as they are:</p>
+<div class="example hasout"><pre class="hl"><code>q = <span class="f">logistic_model</span>(s.X_train, s.y_train)
+<span class="f">print</span>(<span class="s">"logistic_model on raw Hz, test accuracy: {round(q.score(s.X_test, s.y_test), 4)}"</span>)
+<span class="f">print</span>(<span class="s">"boundary: {round(-q.intercept / q.coef[0], 2)} Hz"</span>)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>logistic_model on raw Hz, test accuracy: 1
+boundary: 175.21 Hz</pre></div></div>
+<pre><code>logistic_model on raw Hz, test accuracy: 1
+boundary: 175.21 Hz
+</code></pre>
 <h3>What was assumed away</h3>
 <p><code>Xs</code> and every array before it lived as ordinary 64-bit floating point numbers, computed by an FFT and a sigmoid that assumed as many bits and as much power as anyone likes to spend on each one. That assumption is free on a laptop and is not free on a hearing-aid chip, a satellite, or a battery-powered vibration logger running for a year on one cell. Lesson 22 removes it, and asks what happens to a filter — or a classifier's arithmetic — once it has to run in fixed point.</p>
 <nav class="pager" aria-label="Previous and next chapter"><a class="prev" href="dsp-20-sparse-compressed-sensing.html" rel="prev"><span class="dir">&larr; Previous</span><span class="ttl">Sparse and Compressed Sensing</span></a><a class="next" href="dsp-22-dsp-hardware-fixed-point.html" rel="next"><span class="dir">Next &rarr;</span><span class="ttl">DSP Hardware and Fixed Point</span></a></nav>
@@ -688,7 +710,7 @@ jitter1 = <span class="n">1</span> + <span class="n">0.05</span> * <span class="
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

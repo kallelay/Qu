@@ -573,6 +573,10 @@ column; `t as matrix` gives the matrix itself. A column of text stops with an
 error that names it: leave it out with `t.drop("name")`, or keep only some
 columns with `t.select("a", "b")`. *Added in v0.4.52.*
 
+Records make a table, too, a row for each: `table([{a = 1, b = "x"}, {a = 2, b = "y"}])`.
+A field that a record does not have is a missing cell. `table(M, ["a", "b"])`
+gives the columns of a matrix names. *Added in v0.4.53.*
+
 ```qu
 t = table(width=[1, 2, 9, 10], height=[1, 1, 8, 9], kind=["a", "a", "b", "b"])
 X = t.drop("kind")
@@ -591,10 +595,14 @@ print(X as matrix)
 | `nrow` | `nrow(df)` | `df` is a `Table`. Returns a `number`: the row count. `df.nrows` is property-style sugar for this — see below. |
 | `ncol` | `ncol(df)` | `df` is a `Table`. Returns a `number`: the column count. `df.ncols` is property-style sugar for this — see below. |
 | `head` | `head(df, [n=5])` | `df` is a `Table`; optional `n` (number of rows, default 5). Returns a `Table`: the first `n` rows. |
-| `select` | `select(df, "col", ...)` | `df` is a `Table`; each remaining argument is a `Str` column name. Returns a `Table` containing only the named columns, in the order given. |
+| `select` | `select(df, "col", ...)` | `df` is a `Table`; each remaining argument is a `Str` column name. Returns a `Table` containing only the named columns, in the order given. `df[["a", "b"]]` does the same. |
 | `filter` | `filter(df, mask)`, `filter(xs, f)`, `filter(design, x)`, `filter(b, a, x)` | Keeps what passes: rows of a table or elements of a vector or list. `df` is a `Table`; `mask` is a mask the same length as `df`'s rows (typically built from a comparison, e.g. `df.x > 0` or `df.site == "A"`), or a `List` of true/false such as `map` returns (*Changed in v0.4.51*). Returns a `Table` containing only the rows where `mask` is `true`. For a vector or list, a mask (`filter(x, x > 2)`, *since v0.4.52*) or a function that says true or false (`filter(x, v => v > 2)`). With a designed filter or with coefficients it is the digital filter of MATLAB and SciPy (*since v0.4.52*): `filter(design, x)` is `sosfilt(design, x)`, and `filter(b, a, x)` is `lfilter(b, a, x)`. |
-| `sort_by` | `sort_by(df, "col", [descending])` | `df` is a `Table`; `"col"` is a `Str` column name; the optional direction is as for `sort`. Returns a `Table` sorted by that one column. |
-| `group_by_agg` | `group_by_agg(df, "group_col", "value_col", "agg")` | `df` is a `Table`; `"group_col"`/`"value_col"` are `Str` column names; `agg` is a `Str` naming the aggregate (`"mean"` by default, plus `"sum"`, `"min"`, `"max"`, `"count"`, etc.). Returns a `Table`: one row per distinct value of `group_col`, with `value_col` aggregated. |
+| `sort_by` <br> *Changed in v0.4.53* | `sort_by(df, columns, [descending=false])` | The rows of the table `df` in the order of a column, or of several: `sort_by(t, ["g", "v"])` sorts by `v` where `g` is equal. `descending=true` is for all of them, `descending=[true, false]` has one for each. Equal rows keep their order, and missing cells come last whichever way. |
+| `group_by_agg` <br> *Changed in v0.4.53* | `group_by_agg(df, groups, values, [agg="mean"], [on_invalid="propagate"])` | One row for each group: `group_by_agg(t, "g", "v", "sum")` has the columns `g` and `sum_v`. `groups` is a column or several. `agg` is `"mean"`, `"sum"`, `"count"` (cells that are not missing), `"min"`, `"max"`, `"median"`, `"std"`, `"var"`, `"first"`, `"last"`, `"nunique"` (how many different ones), or your own function, `x => max(x) - min(x)`. A record in place of `values` does several at once, `{v = ("mean", "std"), id = "count"}`, and with names of your own, `{low = ("v", "min"), high = ("v", "max")}`. A missing value makes the number of its group missing, also for `"std"`, `"first"`, `"last"` and your own function; `on_invalid="ignore"` leaves it out, `"error"` stops at it. The groups come in the order in which they first appear, and numbers stay numbers. `std` divides by `n - 1` as the function `std` does (by `n` until v0.4.52). |
+| `pivot` <br> *Added in v0.4.53* | `pivot(df, rows, columns, values, [agg], [fill=])` | From long to wide: a row for each value of the column `rows`, a column for each value of `columns`, and in the cells what `values` holds there; rows and columns are sorted. Where two rows of `df` fall into one cell, `agg` says what to do with them (as in `group_by_agg`); without it that is an error. `fill` stands where nothing fell, otherwise the cell is missing. `rows` may be several columns. |
+| `melt` <br> *Added in v0.4.53* | `melt(df, keep, [columns], [name="variable"], [value="value"])` | From wide to long, the way back from `pivot`: the columns `keep` stay, every other one (or only those of `columns`) becomes rows, its name in the column `name` and its cells in `value`. |
+| `rename` <br> *Added in v0.4.53* | `rename(df, "old", "new")` | A table with another name for a column, or for several: `rename(t, {v = "voltage", i = "current"})`. |
+| `dropna` <br> *Added in v0.4.53* | `dropna(df, [columns])` | Without the rows that have a missing cell (`nan`, or an empty text), in any column or in those named. A vector loses its `nan`, a list its missing entries. |
 | `describe` | `describe(df)` | `df` is a `Table`. Pandas-style `describe()`: returns a `Table` with one row per summary statistic (`count`, `mean`, `std`, `min`, `25%`, `50%`, `75%`, `max`) and one column per NUMERIC column of `df` (text columns are skipped). `NaN` is left out and `count` is the number of values left; a column with nothing but `NaN` gives count 0 and `NaN` elsewhere (*Changed in v0.4.51*: `NaN` used to be counted and to make the other numbers wrong). Returns a `Table`, 8 rows by however many numeric columns `df` has. |
 
 A `Table` is where several parallel columns of data live together as one
@@ -614,6 +622,113 @@ print(xy)
 print(describe(df))
 ```
 
+### Rows and columns in brackets: `t[rows, columns]`
+
+*Added in v0.4.53.*
+
+```qu
+t = table(id=[1, 2, 3, 4], v=[2.5, nan, 0.5, 7], g=["a", "b", "a", "b"])
+
+print(t[t.v > 1])                       # the rows where v is above 1
+print(t[(t.v > 1) and (t.g == "a")])    # two conditions
+print(t[0:1])                           # the first two rows
+print(t[["g", "id"]])                   # two columns
+print(t[t.g == "b", ["id", "v"]])       # rows and columns
+print(t["v"])                           # one column, as t.v
+print(t[2, "v"])                        # one cell: 0.5
+print(t[end].id)                        # one row: 4
+
+t[isnan(t.v), "v"] = 0                 # write into cells
+t[0:1, "id"] += 10
+t["max temp"] = 21                      # a column with a name that is no identifier
+print(t)
+```
+
+One text in brackets is a column, one number a row, a condition or a range
+several rows. A name or a row that does not exist is an error; a range that goes
+past the last row stops there, `t[0:9]` of a table with four rows is all of it.
+
+Several columns are written with one value for all, one value for each column,
+or a matrix with a row for each row:
+
+```qu
+t = table(id=[1, 2, 3], v=[4, 5, 6], g=["a", "b", "c"])
+t[t.id > 1, ["id", "v"]] = [20, 50]      # id = 20 and v = 50 in both rows
+t[0:1, ["id", "v"]] = [1, 2; 3, 4]       # a row for each row
+t[2, :] = [9, 9, "z"]                    # a whole row
+print(t)
+```
+
+After `t.index("g")` the rows are looked up by their label: `t["a"]` are the rows
+of `a`, `t["a", "v"]` their values, and `t[["c", "a"], "v"]` those of several
+labels. `t[end]` is the last row with an index, too. One text in brackets is then
+always a label; a column is `t.v`.
+
+### True/false columns
+
+*Added in v0.4.53.* A column made from a condition stays true/false, and picks rows:
+
+```qu
+t = table(v=[1, 2, 3], name=["a", "b", "c"])
+t.hot = t.v > 1
+print(t[t.hot, "name"])          # ("b", "c")
+print(t[not t.hot, "name"])      # ("a")
+print(sum(t.hot))                # 2: true counts as 1
+```
+
+It keeps that through `sort_by`, `join`, `vstack` and the other table functions,
+and in `save` and `.json` files. A CSV file holds 1 and 0; such a column is one of
+numbers, and the condition is `t[t.hot == 1]`. (`t[t.hot]` would name the rows 1
+and 0, so it is an error that says this.)
+
+### Two tables: `join`, `vstack`, `hstack`
+
+*Added in v0.4.53.*
+
+```qu
+runs = table(part=[1, 2, 1, 3], force=[10.1, 9.8, 10.4, 9.9])
+parts = table(part=[1, 2], material=["steel", "brass"])
+
+print(join(runs, parts, "part"))                # the rows with a partner
+print(join(runs, parts, "part", how="left"))    # all of runs; no partner: an empty cell
+print(join(runs, parts, "part", how="anti"))    # those without a partner
+
+more = table(part=[2], force=[9.7])
+print([runs; more])                              # rows below rows, as vstack(runs, more)
+print(append(runs, {part = 3, force = 10.0}))    # one row more
+print(hstack(runs, table(day=[1, 1, 2, 2])))     # columns beside columns
+```
+
+| Function | What it does with tables |
+|---|---|
+| `join(a, b, [key], [how="inner"])` | Brings the rows together that agree in `key`, a column or several; without it, in all columns that both have. `left_on="id", right_on="number"` for a key with two names. `how` is `"inner"`, `"left"` or `"right"` (all rows of that table), `"outer"` (all of both) or `"anti"` (rows of `a` without a partner). A name that both tables have gets `_right` in the second one, or `suffix=`. A missing key has no partner. A key that is there more than once in both tables multiplies the rows, and no agreement at all gives an empty table; a note says so. |
+| `vstack(a, b, ...)`, `[a; b]` | Rows below rows. The columns are matched by name; one that a table does not have is an error, and `fill=true` leaves its cells empty. |
+| `hstack(a, b, ...)` | Columns beside columns. The tables need the same number of rows, and no name twice. |
+| `append(a, row)` | One row more, from a record; or the rows of another table. |
+| `unique(t, [columns])`, `distinct(t, [columns])` | The first row of each kind, in all columns or in those named. `distinct` keeps the order of the rows, `unique` sorts them. |
+| `fillna(t, value)` | Missing cells get `value`: a number is for the columns of numbers, a text for those of text. `fillna(t, {v = 0, name = "?"})` has one for each column. |
+
+### Groups, wide and long tables
+
+*Changed in v0.4.53.*
+
+```qu
+log = table(day=[1, 1, 2, 2, 2], sensor=["in", "out", "in", "out", "out"], temp=[20, 11, 21, 12, 14])
+
+print(group_by_agg(log, "sensor", "temp"))                        # the mean of each sensor
+print(group_by_agg(log, "sensor", {low = ("temp", "min"), high = ("temp", "max")}))
+
+wide = pivot(log, "day", "sensor", "temp", "mean")               # a row for each day, a column for each sensor
+print(wide)
+print(melt(wide, "day", name="sensor", value="temp"))             # and back
+print(sort_by(log, ["sensor", "temp"], descending=[false, true]))
+```
+
+Checked against pandas 3.0 on random tables with missing cells: 672 results of
+`sort_by`, `group_by_agg`, `join`, `pivot`, `melt`, `vstack`, `unique`, `dropna`
+and `fillna` are the same. Only the `std` of a group with one row differs: 0
+here, missing in pandas.
+
 ### Writing a column: `df.col = values`
 
 *Added in v0.4.51.*
@@ -621,7 +736,7 @@ print(describe(df))
 ```qu
 T = table(site=("a ", "b"), temp=[10, 20])
 T.temp = T.temp * 9/5 + 32      # replaced; the column keeps its place
-T.hot = T.temp > 60             # new column, added at the end (stored as 0/1)
+T.hot = T.temp > 60             # new column, added at the end (true/false)
 T.site = map(T.site, trim)      # a text column
 T.run = 7                       # one value for every row
 T.temp += 1                     # also -= *= /= .*= ./= ^=
@@ -638,9 +753,9 @@ Inside a function it changes the local copy unless `global T` is declared, as
 `v[i] = x` does, and a `const` table is refused. The row index is kept.
 
 `op=` needs a column of numbers that already exists. A name that is not an
-identifier (`"max temp"`) is written with
-`insert_column(T, "max temp", v, replace=true)`. `T["temp"]` is not a column:
-brackets on a table pick rows, so `T["temp"] = v` is an error that says so.
+identifier is written in brackets, `T["max temp"] = v` (*since v0.4.53*).
+Single cells work as well, `T.temp[0] = 5` and `T.temp[T.temp > 60] = 60`
+(*since v0.4.53*; see [parts of parts](../language-reference/spec.md#11-assignment)).
 A wrong number of values is an error and leaves the table as it was. Arrays
 with units are refused, as in `insert_column`.
 

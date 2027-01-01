@@ -140,7 +140,7 @@ pub(crate) fn encode(who: &str, signals: &[(String, Vec<f64>)], format: Format) 
     check_trace(who, signals)?;
     match format {
         Format::Csv => {
-            let cols = signals.iter().map(|(k, v)| (k.clone(), Column::Num(v.clone()))).collect();
+            let cols = signals.iter().map(|(k, v)| (k.clone(), Column::Num(v.clone().into()))).collect();
             Ok(Table::from_columns(cols).map_err(|m| format!("{who}: {m}"))?.to_csv().into_bytes())
         }
         Format::Npz => {
@@ -161,7 +161,7 @@ pub(crate) fn decode(who: &str, path: &str, bytes: &[u8], format: Format) -> Res
             let mut out = Vec::with_capacity(t.ncols());
             for name in t.column_names() {
                 match t.col(name) {
-                    Some(Column::Num(v)) => out.push((name.to_string(), v.clone())),
+                    Some(Column::Num(v)) => out.push((name.to_string(), v.to_vec())),
                     _ => return Err(format!("{who}: `{path}`: column `{name}` is not numeric, so this is not a trace")),
                 }
             }
@@ -235,7 +235,7 @@ fn named_signals(who: &str, what: &str, v: &Value) -> R<Vec<(String, Vec<f64>)>>
             let mut out = Vec::with_capacity(t.ncols());
             for name in t.column_names() {
                 match t.col(name) {
-                    Some(Column::Num(x)) => out.push((name.to_string(), x.clone())),
+                    Some(Column::Num(x)) => out.push((name.to_string(), x.to_vec())),
                     _ => return fail(format!("{who}: {what}: column `{name}` is text, but every signal of a trace must be numeric")),
                 }
             }

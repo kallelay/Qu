@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>logistic_model — Qu function reference</title>
-<meta name="description" content="logistic_model(X, y) in the Qu programming language. Binary logistic regression on an N -row, D -column X and a length- N 0/1 target y.">
+<meta name="description" content="logistic_model(X, y, [l2=1], [scale=true], [max_iter=100]) in the Qu programming language. Logistic regression on an N -row, D -column X and the N class…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/logistic_model.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="logistic_model — Qu function reference">
-<meta property="og:description" content="logistic_model(X, y) in the Qu programming language. Binary logistic regression on an N -row, D -column X and a length- N 0/1 target y.">
+<meta property="og:description" content="logistic_model(X, y, [l2=1], [scale=true], [max_iter=100]) in the Qu programming language. Logistic regression on an N -row, D -column X and the N class…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/logistic_model.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="logistic_model — Qu function reference">
-<meta name="twitter:description" content="logistic_model(X, y) in the Qu programming language. Binary logistic regression on an N -row, D -column X and a length- N 0/1 target y.">
+<meta name="twitter:description" content="logistic_model(X, y, [l2=1], [scale=true], [max_iter=100]) in the Qu programming language. Logistic regression on an N -row, D -column X and the N class…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"logistic_model","item":"https://qu.kallelay.com/fn/logistic_model.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"logistic_model","description":"logistic_model(X, y) in the Qu programming language. Binary logistic regression on an N -row, D -column X and a length- N 0/1 target y.","url":"https://qu.kallelay.com/fn/logistic_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"logistic_model","description":"logistic_model(X, y, [l2=1], [scale=true], [max_iter=100]) in the Qu programming language. Logistic regression on an N -row, D -column X and the N class…","url":"https://qu.kallelay.com/fn/logistic_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,18 +68,20 @@
 <h1>logistic_model</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig">result = <code>logistic_model(X, y)</code></pre>
-<p class="fnnote">Input: X, y &middot; Output: result</p>
+<pre class="fnsig"><code>logistic_model(X, y, [l2=1], [scale=true], [max_iter=100])</code></pre>
+<p class="fnnote">Input: X, y, l2, scale, max_iter &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Binary logistic regression on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> 0/1 target <code>y</code>.</p>
+<p>Logistic regression on an <code>N</code>-row, <code>D</code>-column <code>X</code> and the <code>N</code> class labels <code>y</code>, two or more. <code>l2</code> is the penalty on large coefficients; <code>l2=0</code> gives the maximum-likelihood fit. The columns are scaled inside the model; <code>coef</code> and <code>intercept</code> are in the units of the data (for more than two classes one row per entry of <code>classes</code>). <code>.predict(X)</code> gives labels, <code>.predict(X, proba=true)</code> probabilities, <code>.score(X, y)</code> the accuracy.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = logistic_model(X, y)</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
-</td><td><div class="ioitem"><code>result</code> <span class="iotype">Record</span></div>
-</td><td>Returns a fitted model Record with <code>.predict</code>/<code>.score</code>, <code>.score</code> giving classification accuracy.</td></tr>
+<tr><td class="iocode"><code>logistic_model(X, y, [l2=1], [scale=true], [max_iter=100])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc">Logistic regression on an <code>N</code>-row, <code>D</code>-column <code>X</code> and the <code>N</code> class labels <code>y</code>, two or more.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>l2</code> <span class="iotype">optional (default <code>1</code>)</span><span class="iodesc"><code>l2</code> is the penalty on large coefficients.</span></div>
+<div class="ioitem"><code>scale</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>max_iter</code> <span class="iotype">optional (default <code>100</code>)</span><span class="iogap">not documented yet</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>The columns are scaled inside the model; <code>coef</code> and <code>intercept</code> are in the units of the data (for more than two classes one row per entry of <code>classes</code>).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -92,7 +94,7 @@ m = <span class="f">logistic_model</span>(Xf, yna)
 <span class="f">print</span>(<span class="f">fillna</span>([<span class="n">1</span>, nan, <span class="n">3</span>], <span class="n">0</span>))
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>[1, 10; 4, 12; 3, 14; 5, 14; 7, 16; 4, 18]
-train accuracy: 0.667
+train accuracy: 1
 [1, 0, 3]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>Xc2 = <span class="f">randn</span>(<span class="n">60</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">63</span>)
 yc2 = <span class="f">zeros</span>(<span class="n">60</span>)
@@ -105,6 +107,16 @@ lgm = <span class="f">logistic_model</span>(Xc2, yc2)
 <span class="f">print</span>(<span class="s">"classification score is accuracy: {round(lgm.score(Xc2, yc2), 4)}"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>classification score is accuracy: 1</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+<div class="example hasout"><pre class="hl"><code>m = <span class="f">logistic_model</span>(s.X_train, s.y_train)
+p = m.<span class="f">predict</span>(s.X_test, <span class="a">proba</span> = <span class="k">true</span>)
+r = <span class="f">roc_curve</span>(s.y_test, p)
+<span class="f">print</span>(<span class="s">"AUC {round(r.auc, 3)}, first row {round(p[0], 3)}"</span>)
+
+mix = <span class="f">gmm_model</span>([<span class="f">randn</span>(<span class="n">50</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">7</span>); <span class="f">randn</span>(<span class="n">50</span>, <span class="n">2</span>, <span class="a">seed</span> = <span class="n">8</span>) + <span class="n">3</span>], <span class="n">2</span>, <span class="a">seed</span> = <span class="n">1</span>)
+<span class="f">print</span>(<span class="f">round</span>(mix.<span class="f">predict</span>([<span class="n">1.5</span>, <span class="n">1.5</span>], <span class="a">proba</span> = <span class="k">true</span>), <span class="n">2</span>))
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>AUC 1, first row 0.626
+[0.54, 0.46]</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <div class="example hasout"><pre class="hl"><code>km = <span class="f">kmedians_model</span>(G, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
 kd = <span class="f">kmedoids_model</span>(G, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
 gm = <span class="f">gmm_model</span>(G, <span class="n">3</span>, <span class="a">seed</span> = <span class="n">5</span>)
@@ -125,14 +137,11 @@ svr = <span class="f">svr_model</span>(X, y)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>kmedians label for row 0: 0
 kmedoids label for row 0: 0
-gmm log-likelihood: [-448.7, -448.7, -448.7, -448.7]
+gmm log-likelihood: -448.7
 gradient boosting r2: 0.953
 svm accuracy:      0.995
 logistic accuracy: 0.995
-svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<h2>How it works</h2>
-<p><code>logistic_model(X, y, [learning_rate=0.1], [n_iter=1000])</code> — see <code>logistic_fit_model</code>'s own doc comment for the algorithm (plain gradient descent, hand-derived gradient — not autodiff, unlike <code>curve_fit</code>) and its scope limits.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
+svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -144,7 +153,7 @@ svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistic
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

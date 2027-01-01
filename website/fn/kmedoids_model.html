@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>kmedoids_model(X, k, [seed=0], [init="kmeans++"], [n_init=10], [max_iter=300])</code></pre>
 <p class="fnnote">Input: X, k, seed, init, n_init, max_iter &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Like <code>kmeans_model</code>, with the same options, but every centre is one of the rows of <code>X</code>, never an average: the row with the smallest sum of Euclidean distances to its cluster. Fields as <code>kmeans_model</code>, plus <code>medoid_indices</code> (the rows); <code>inertia</code> is the sum of the distances. <em>Changed in v0.4.52: as <code>kmeans</code>.</em></p>
+<p>Like <code>kmeans_model</code>, with the same options, but every centre is one of the rows of <code>X</code>, never an average: the row with the smallest sum of Euclidean distances to its cluster. Fields as <code>kmeans_model</code>, plus <code>medoid_indices</code> (the rows); <code>inertia</code> is the sum of the distances. <em>Changed in v0.4.52</em></p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -82,7 +82,7 @@
 <div class="ioitem"><code>init</code> <span class="iotype">optional (default <code>"kmeans++"</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>n_init</code> <span class="iotype">optional (default <code>10</code>)</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>max_iter</code> <span class="iotype">optional (default <code>300</code>)</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>Fields as <code>kmeans_model</code>, plus <code>medoid_indices</code> (the rows); <code>inertia</code> is the sum of the distances. <em>Changed in v0.4.52: as <code>kmeans</code>.</em>.</td></tr>
+</td><td><span class="ionone">not documented yet</span></td><td>Fields as <code>kmeans_model</code>, plus <code>medoid_indices</code> (the rows); <code>inertia</code> is the sum of the distances. <em>Changed in v0.4.52</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -106,11 +106,11 @@ svr = <span class="f">svr_model</span>(X, y)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>kmedians label for row 0: 0
 kmedoids label for row 0: 0
-gmm log-likelihood: [-448.7, -448.7, -448.7, -448.7]
+gmm log-likelihood: -448.7
 gradient boosting r2: 0.953
 svm accuracy:      0.995
 logistic accuracy: 0.995
-svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
+svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
 <h2>How it works</h2>
 <p><code>kmedoids_model(X, k, [seed=])</code> — PAM (Partitioning Around Medoids). The property that actually distinguishes this from <code>kmeans_model</code>/<code>kmedians_model</code> above: every cluster center (medoid) is an ACTUAL row of <code>X</code>, never a computed average or median — see <code>kmedoids_fit</code>'s own doc comment for the swap procedure. <code>centers</code> holds those real rows (so <code>.predict</code> works exactly like <code>kmeans_model</code>'s nearest-centroid assignment, unchanged, since the "real point" property only matters at fit time); <code>medoid_indices</code> additionally exposes which row of the original <code>X</code> each medoid came from, for scripts (and this pass's own tests) that want to check that property directly rather than re-deriving it.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -125,7 +125,7 @@ svr r2: 0.596</pre></div></div><p class="fnfrom">from <a href="../docs/statistic
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -123,6 +123,15 @@ pub fn lower_is_better(metric: &str) -> bool {
     matches!(metric, "rmse" | "mae" | "mse" | "brier")
 }
 
+/// Whether a metric is one of classes or one of a quantity; `"auto"` is neither.
+pub fn of_classes(metric: &str) -> Option<bool> {
+    match metric {
+        "accuracy" | "f1" | "precision" | "recall" | "roc_auc" | "brier" => Some(true),
+        "r2" | "rmse" | "mae" | "mse" => Some(false),
+        _ => None,
+    }
+}
+
 /// Metrics `cross_val` and `grid_search` accept besides `"auto"` (the model's
 /// own `score`).
 pub const METRICS: &[&str] = &["accuracy", "f1", "precision", "recall", "r2", "rmse", "mae", "mse", "roc_auc", "brier"];

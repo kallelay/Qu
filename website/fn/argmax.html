@@ -94,6 +94,28 @@ peak     = <span class="f">argmax</span>(spectrum)
 <span class="f">print</span>(<span class="s">"largest component at {freqs[peak]:.1f} Hz"</span>)
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>largest component at 50.0 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/from-zero.html">from-zero</a></p>
+<div class="example hasout"><pre class="hl"><code>M = [<span class="n">1</span>, <span class="n">5</span>, <span class="n">2</span>; <span class="n">8</span>, <span class="n">3</span>, <span class="n">9</span>]
+<span class="f">print</span>(M &gt; <span class="n">4</span>)                   <span class="c"># [0, 1, 0; 1, 0, 1]</span>
+<span class="f">print</span>(M[M &gt; <span class="n">4</span>])                <span class="c"># [8, 5, 9]</span>
+<span class="f">print</span>(<span class="f">sum</span>(M &gt; <span class="n">4</span>))              <span class="c"># 3 -- how many</span>
+<span class="f">print</span>(M[M[:, <span class="n">0</span>] &gt; <span class="n">4</span>, :])       <span class="c"># [8, 3, 9] -- the rows that begin with more than 4</span>
+<span class="f">print</span>(<span class="f">ind2sub</span>(M, <span class="f">argmax</span>(M)))   <span class="c"># {row = 1, col = 2}</span>
+<span class="f">print</span>(<span class="f">where</span>(M &gt; <span class="n">4</span>, M, <span class="n">0</span>))      <span class="c"># [0, 5, 0; 8, 0, 9]</span>
+M[M &gt; <span class="n">4</span>] = <span class="n">0</span>
+<span class="f">print</span>(M)                       <span class="c"># [1, 0, 2; 0, 3, 0]</span>
+
+T = [<span class="n">20.1</span>, nan; <span class="n">19.8</span>, <span class="n">21.5</span>]
+T[<span class="f">isnan</span>(T)] = <span class="n">0</span>
+<span class="f">print</span>(T)                       <span class="c"># [20.1, 0; 19.8, 21.5]</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>[0, 1, 0; 1, 0, 1]
+[8, 5, 9]
+3
+[8, 3, 9]
+{row = 1, col = 2}
+[0, 5, 0; 8, 0, 9]
+[1, 0, 2; 0, 3, 0]
+[20.1, 0; 19.8, 21.5]</pre></div></div><p class="fnfrom">from <a href="../docs/core-math.html">core-math</a></p>
 <div class="example hasout"><pre class="hl"><code>rt_n = <span class="n">0</span>:<span class="n">1023</span>
 rt_x = (<span class="n">1</span> + <span class="n">0.5</span>*<span class="f">cos</span>(<span class="n">2</span>*pi*<span class="n">2</span>*rt_n/<span class="n">1024</span>)) .* <span class="f">cos</span>(<span class="n">2</span>*pi*<span class="n">128</span>*rt_n/<span class="n">1024</span>)
 
@@ -110,50 +132,6 @@ rt_f = ((<span class="n">0</span>:<span class="n">1023</span>) - <span class="n"
 <div class="out"><span class="lbl">output</span><pre>round trip error: 0
 envelope range: 0.5 to 1.5
 strongest negative frequency: -125 Hz</pre></div></div><p class="fnfrom">from <a href="../docs/signal-processing.html">signal-processing</a></p>
-<div class="example hasout"><pre class="hl"><code>n_per_class = <span class="n">60</span>
-c0x = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">1</span>)
-c0y = <span class="f">normal</span>(<span class="n">0</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">2</span>)
-c1x = <span class="f">normal</span>(<span class="n">4</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">3</span>)
-c1y = <span class="f">normal</span>(<span class="n">4</span>, <span class="n">0.6</span>, n_per_class, <span class="a">seed</span>=<span class="n">4</span>)
-
-Xc0 = <span class="f">hstack</span>(<span class="f">reshape</span>(c0x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c0y, n_per_class, <span class="n">1</span>))
-Xc1 = <span class="f">hstack</span>(<span class="f">reshape</span>(c1x, n_per_class, <span class="n">1</span>), <span class="f">reshape</span>(c1y, n_per_class, <span class="n">1</span>))
-Xc = <span class="f">vstack</span>(Xc0, Xc1)             <span class="c"># (120, 2)</span>
-
-n = <span class="n">2</span> * n_per_class
-idx = <span class="n">0</span> <span class="k">to</span> n - <span class="n">1</span>
-y = <span class="f">floor</span>(idx / n_per_class)      <span class="c"># 0 for the first 60 rows, 1 for the last 60</span>
-
-<span class="k">function</span> <span class="f">one_hot</span>(labels, rows, k)
-    m = <span class="f">zeros</span>(rows, k)
-    <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> rows - <span class="n">1</span>
-        m[i, labels[i]] = <span class="n">1</span>
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="k">return</span> m
-<span class="k">end</span> <span class="k">function</span>
-
-Y = <span class="f">one_hot</span>(y, n, <span class="n">2</span>)
-
-net = <span class="f">mlp_classifier</span>(<span class="n">2</span>, [<span class="n">8</span>], <span class="n">2</span>, <span class="a">seed</span>=<span class="n">42</span>)
-trained = net.<span class="f">fit</span>(Xc, Y, <span class="a">epochs</span>=<span class="n">200</span>, <span class="a">lr</span>=<span class="n">0.1</span>, <span class="a">loss</span>=<span class="s">"cross_entropy"</span>)
-
-<span class="k">function</span> <span class="f">accuracy</span>(model, X, Ytrue, rows)
-    logits = model.<span class="f">predict</span>(X)
-    correct = <span class="n">0</span>
-    <span class="k">for</span> i = <span class="n">0</span> <span class="k">to</span> rows - <span class="n">1</span>
-        <span class="k">if</span> <span class="f">argmax</span>(logits[i, :]) == <span class="f">argmax</span>(Ytrue[i, :]) <span class="k">then</span>
-            correct = correct + <span class="n">1</span>
-        <span class="k">end</span> <span class="k">if</span>
-    <span class="k">end</span> <span class="k">for</span>
-    <span class="k">return</span> correct / rows
-<span class="k">end</span> <span class="k">function</span>
-
-acc = <span class="f">accuracy</span>(trained, Xc, Y, n)
-<span class="f">print</span>(<span class="s">"training accuracy = {acc:.4f}"</span>)
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>warning: function `one_hot` replaces the builtin `one_hot`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning one_hot` before it if the override is deliberate
-warning: function `accuracy` replaces the builtin `accuracy`; the builtin is no longer reachable by this name in this script. Rename your function, or write `ignore warning accuracy` before it if the override is deliberate
-training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
 <h2>How it works</h2>
 <p>Index of the extremum WITHIN the row or column, which is what "argmax along an axis" means everywhere else -- <code>on_invalid="ignore"</code> must still land on a position in the ORIGINAL row/column, not a filtered one, same reasoning as <code>arg_extremum_on_invalid</code>'s flat-array version. <code>propagate</code> (the default) gives the first NaN's index, like the flat scan.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -170,7 +148,7 @@ training accuracy = 1.0000</pre></div></div><p class="fnfrom">from <a href="../d
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

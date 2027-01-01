@@ -3,7 +3,7 @@
 //! constant everywhere it was used).
 //!
 //! **Why this exists.** Every GPU-dispatch decision point in `lib.rs`
-//! (`tensor_binop_forward`'s tracked matmul, `gram_matrix`, `svm_cross_term`)
+//! (`tensor_binop_forward`'s tracked matmul, `gram_matrix`)
 //! used to compare `m*n*k` against a single hardcoded `1 << 27` guess. That
 //! number came from ONE session's measurement on ONE machine — real GPU/CPU
 //! relative speed varies hugely by hardware (a fast CPU + slow/integrated
@@ -17,7 +17,7 @@
 //!   that never touches a GPU-eligible op (the overwhelming majority: this
 //!   whole module only compiles under `--features gpu` to begin with) never
 //!   pays the probe's cost. First call is typically the first tracked
-//!   `param()`-matmul, `gram_matrix`/`svm_cross_term` invocation, or an
+//!   `param()`-matmul, `gram_matrix` invocation, or an
 //!   explicit `gpu_matmul(...)` call.
 //! - **Once per PROCESS, not per `Interp`**: `spawn(...)` (see `lib.rs`'s
 //!   `"spawn"` builtin) creates a brand-new `Interp::new()` on its own OS
@@ -40,8 +40,8 @@
 //!   compiled in at all), [`probe`] caches `context: None` and
 //!   `crossover: usize::MAX` (i.e. "never worth it") ONCE, the same as any
 //!   other result — every caller's own `Option`-returning dispatch check
-//!   (`try_gpu_tracked_matmul` returning `None`, `gram_matrix`/
-//!   `svm_cross_term`'s own `if let Some(ctx) = ...`) already falls back to
+//!   (`try_gpu_tracked_matmul` returning `None`, `gram_matrix`'s
+//!   own `if let Some(ctx) = ...`) already falls back to
 //!   the plain CPU path on `None`, so this never crashes or hangs the
 //!   interpreter, and never re-attempts the failed probe on a later call.
 //!

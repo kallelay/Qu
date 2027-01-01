@@ -147,19 +147,15 @@ the script is yours.
 
 ## Engine facts worth knowing
 
-- `accuracy` as a builtin, and `cross_val(..., metric = "accuracy")`, treat
-  any prediction other than exactly 0 or 1 as a score to threshold at 0.5, so
-  both are wrong for classes numbered 2 and up. The lab computes accuracy
-  itself (`sum(y == p) / length(y)`) and, for the model comparison with more
-  than two classes, ranks by macro F1 and says so.
-- `logistic_model` and `svm_model` take exactly two classes; the panel
-  refuses them for a target with more, before running.
+- `logistic_model`, `svm_model` and `svr_model` scale the columns
+  themselves; the lab's own scaling changes nothing for them.
 - A table's text column reads into a list of strings, and a blank cell in a
   numeric column turns the whole column into text; the script's `ml_num`
   turns such columns back into numbers with `NaN` for blanks.
 - `permutation_importance` needs a model with a `score`; for naive Bayes, LDA,
   QDA and PLS the script falls back to a small shuffle-and-rescore helper.
-- ROC and PR curves need scores. Logistic regression, LDA, naive Bayes and
-  the network have them (computed from the fitted model's fields); the other
-  models return labels only, and the panel says that the curve then has a
-  single operating point.
+- ROC and PR curves need to know how sure a model is. Every classifier in
+  the lab says so with `predict(X, proba = true)`; the support-vector machine
+  gives its distance to the boundary instead (`decision = true`), and the
+  neural network the numbers of its last layer, which `softmax_rows` turns into
+  probabilities.

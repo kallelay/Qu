@@ -104,6 +104,18 @@ pub(crate) fn scrambled_target(f: &str, args: &[Value]) -> Option<String> {
     ))
 }
 
+/// `y = ["cat", "dog", ...]`: the models count with numbers.
+pub(crate) fn text_target(f: &str, args: &[Value]) -> Option<String> {
+    let at = of(f)?.forms.iter().find_map(|form| form.windows(2).position(|w| w == ["X", "y"]))? + 1;
+    let Some(Value::List(y)) = args.get(at) else { return None };
+    if !y.iter().any(|v| matches!(v, Value::Str(_))) {
+        return None;
+    }
+    Some(format!(
+        "{f}: `y` holds text, and each class must be a number here. Write `c = label_encode(y)` and use `c.codes` as `y`; `label_decode(model.predict(X), c.classes)` gives the names back"
+    ))
+}
+
 /// A target of one row for data of many rows: the network layers would take
 /// the whole row for every sample.
 pub(crate) fn target_in_a_row(f: &str, args: &mut [Value]) {

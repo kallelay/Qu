@@ -71,12 +71,12 @@
 <pre class="fnsig"><code>isnan(x)</code></pre>
 <p class="fnnote">Input: x &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>A scalar gives a <code>bool</code>; a <code>Vec</code>/<code>Signal</code> gives a <code>mask</code>, so <code>x[isfinite(x)]</code> drops the bad samples and <code>sum(isnan(x))</code> counts them; a <code>Mat</code> gives a flat column-major <code>mask</code> (use <code>any</code>/<code>sum</code>). <code>isinf</code> is true for <code>±inf</code>, <code>isfinite</code> is false for <code>NaN</code> and <code>±inf</code>. A complex element counts if either part qualifies. A string is an <strong>error</strong>.</p>
+<p>A scalar gives a <code>bool</code>; a <code>Vec</code>/<code>Signal</code> gives a <code>mask</code>, so <code>x[isfinite(x)]</code> drops the bad samples and <code>sum(isnan(x))</code> counts them; a <code>Mat</code> gives a matrix of 0 and 1 (<em>Changed in v0.4.53</em>; before, a flat mask), so <code>T[isnan(T)] = 0</code> fills the gaps. <code>isinf</code> is true for <code>±inf</code>, <code>isfinite</code> is false for <code>NaN</code> and <code>±inf</code>. A complex element counts if either part qualifies. A string is an <strong>error</strong>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>isnan(x)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">scalar, bool, Vec, Signal, Mat, or string</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>isnan(x)</code></td><td><div class="ioitem"><code>x</code> <span class="iotype">scalar, bool, Vec, Signal, Mat, matrix, or string</span><span class="iogap">not documented yet</span></div>
 </td><td><span class="ionone">not documented yet</span></td><td><code>isinf</code> is true for <code>±inf</code>, <code>isfinite</code> is false for <code>NaN</code> and <code>±inf</code>. A complex element counts if either part qualifies. A string is an <strong>error</strong>.</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -94,7 +94,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

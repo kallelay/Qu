@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>read_csv(path, [headers=true], [sep=","], [decimal="."])</code></pre>
 <p class="fnnote">Input: path, headers, sep, decimal &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Reads a CSV file into a <code>Table</code>. <code>path</code> (string) is the file to read. <code>headers</code> (boolean, optional, default <code>true</code>) — <code>false</code> treats the first line as data instead of column names (columns are then auto-named <code>col1</code>, <code>col2</code>, ...). <code>sep</code> (string, optional, default <code>","</code>) is the field delimiter. <code>decimal</code> (string, optional, default <code>"."</code>) is the decimal-point marker (e.g. <code>sep=";", decimal=","</code> for the European convention).</p>
+<p>Reads a CSV file into a <code>Table</code>. <code>path</code> (string) is the file to read. <code>headers</code> (boolean, optional, default <code>true</code>) — <code>false</code> treats the first line as data instead of column names (columns are then auto-named <code>col1</code>, <code>col2</code>, ...). <code>sep</code> (string, optional, default <code>","</code>) is the field delimiter. <code>decimal</code> (string, optional, default <code>"."</code>) is the decimal-point marker (e.g. <code>sep=";", decimal=","</code> for the European convention). Fields in quotes, as spreadsheets write them, may hold the delimiter, line breaks and <code>""</code> for a quote (<em>since v0.4.53</em>; <code>"Smith, J"</code> was an error before).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -85,12 +85,12 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
-<div class="example"><pre class="hl"><code>file = <span class="f">pick_file</span>(<span class="a">types</span>=[<span class="s">"csv"</span>, <span class="s">"txt"</span>], <span class="a">title</span>=<span class="s">"Measurement"</span>)
+<div class="example norun"><pre class="hl"><code>file = <span class="f">pick_file</span>(<span class="a">types</span>=[<span class="s">"csv"</span>, <span class="s">"txt"</span>], <span class="a">title</span>=<span class="s">"Measurement"</span>)
 <span class="k">if</span> file != <span class="k">none</span>
     T = <span class="f">read_csv</span>(file)
 <span class="k">end</span>
 </code></pre>
-</div><p class="fnfrom">from <a href="../docs/windows-forms.html">windows-forms</a></p>
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/windows-forms.html">windows-forms</a></p>
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">read_csv</span>(path, <span class="a">headers</span> = <span class="k">true</span>)
 <span class="f">print</span>(<span class="s">"rows: {nrow(t)}"</span>)
 <span class="f">print</span>(<span class="f">head</span>(t, <span class="n">2</span>))
@@ -100,6 +100,10 @@ name  score
 ----  -----
 a         1
 b         4</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
+<div class="example norun"><pre class="hl"><code>table = <span class="f">read_csv</span>(<span class="f">program_file</span>(<span class="s">"data/table.csv"</span>))
+<span class="f">write_text</span>(<span class="f">path_join</span>(<span class="f">user_folder</span>(<span class="s">"settings"</span>), <span class="s">"last.txt"</span>), <span class="s">"table.csv"</span>)
+</code></pre>
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/windows-forms.html">windows-forms</a></p>
 <div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">load_and_process</span>(path)
     <span class="f">profiling_mode</span>(<span class="k">true</span>)
     data = <span class="f">read_csv</span>(path, <span class="a">headers</span>=<span class="k">true</span>)
@@ -119,33 +123,6 @@ b         4</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide
 <span class="k">end</span> <span class="k">function</span>
 </code></pre>
 </div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
-<div class="example hasout"><pre class="hl"><code>measurements = <span class="f">table</span>(
-    <span class="a">x</span> = [-<span class="n">1.5</span>, <span class="n">0.5</span>, <span class="n">2.0</span>, -<span class="n">0.25</span>, <span class="n">3.75</span>],
-    <span class="a">sensor</span> = [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"a"</span>, <span class="s">"c"</span>, <span class="s">"b"</span>]
-)
-<span class="f">write_csv</span>(measurements, <span class="s">"measurements.csv"</span>)
-
-df = <span class="f">read_csv</span>(<span class="s">"measurements.csv"</span>)
-<span class="f">print</span>(<span class="f">nrow</span>(df))
-<span class="f">print</span>(<span class="f">describe</span>(df))
-<span class="f">write_csv</span>(<span class="f">filter</span>(df, df.x &gt; <span class="n">0</span>), <span class="s">"positive_only.csv"</span>)
-<span class="f">print</span>(<span class="f">read_all_text</span>(<span class="s">"positive_only.csv"</span>))
-</code></pre>
-<div class="out"><span class="lbl">output</span><pre>5
-stat         x
------  -------
-count        5
-mean       0.9
-std    2.03562
-min       -1.5
-25%      -0.25
-50%        0.5
-75%          2
-max       3.75
-x,sensor
-0.5,b
-2,a
-    ... 1 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <h2>How it works</h2>
 <p><code>read_csv(path, [headers=], [sep=], [decimal=])</code> — <code>headers</code> (default <code>true</code>) treats the first line as data instead of column names when <code>false</code> (columns auto-named <code>col1</code>, <code>col2</code>, ...); <code>sep</code> (default <code>","</code>) is the field delimiter; <code>decimal</code> (default <code>"."</code>) is the decimal-point marker (<code>","</code> for the European convention). See <code>Table::from_csv_opts</code>'s own doc comment for the motivating <code>sep=";"</code> + <code>decimal=","</code> case and why there's no implicit per-field decimal auto-detection.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -160,7 +137,7 @@ x,sensor
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.52 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

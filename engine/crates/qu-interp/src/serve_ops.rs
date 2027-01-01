@@ -207,15 +207,9 @@ pub fn open_app(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) 
         Some(_) => text_arg(args, 0)?,
         None => ".".to_string(),
     };
-    // A program is started from anywhere, its surface lies beside it: looked
-    // for there first, or a folder of the same name that happens to be in the
-    // current one would show another program's page.
-    if Path::new(&dir).is_relative() {
-        if let Some(near) = interp.script_folder().map(|d| d.join(&dir)).filter(|p| p.exists()) {
-            dir = near.to_string_lossy().into_owned();
-        }
-    }
     let mut page = text(WHO, style, "page")?;
+    let (found, mut home) = crate::program_ops::surface(interp, WHO, &dir, page.as_deref().unwrap_or_default())?;
+    dir = found.to_string_lossy().into_owned();
     // `open_app("tool.html")`: that page of its folder
     let file = Path::new(&dir);
     if file.is_file() {
@@ -227,6 +221,7 @@ pub fn open_app(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) 
             Some(p) if !p.as_os_str().is_empty() => p.to_string_lossy().into_owned(),
             _ => ".".to_string(),
         };
+        home = home.and_then(|h| h.parent().map(Path::to_path_buf));
     }
     let page = page.unwrap_or_default();
     let page = page.trim_start_matches('/');
@@ -242,14 +237,17 @@ pub fn open_app(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) 
         return e(format!("{WHO}: the default browser cannot be hidden -- leave out browser= or hidden="));
     }
     let mut site = site(WHO, &dir, style, MAX_APP_BODY)?;
+    // What the page saves belongs to the program, not to the folder that this
+    // version of it was unpacked to.
+    let home = home.unwrap_or_else(|| site.root.clone());
     let start = resolve(&site.root, &format!("/{}", percent_decode(page.split(['?', '#']).next().unwrap_or(""), false).unwrap_or_default()));
     if !matches!(start, Resolved::File(_)) {
         return e(format!("{WHO}: there is no {} in `{dir}`", if page.is_empty() { "index.html" } else { page }));
     }
     refuse_second(interp, WHO)?;
 
-    let (listener, slot) = stable_listener(WHO, &site.root)?;
-    let running = app_window::running_file(&app_window::profile_dir(&site.root, 0), Path::new(&interp.script_name), page);
+    let (listener, slot) = stable_listener(WHO, &home)?;
+    let running = app_window::running_file(&app_window::profile_dir(&home, 0), Path::new(&interp.script_name), page);
     if single && !hidden && slot != 0 && app_window::show_running(&running) {
         return Ok(Value::Nothing);
     }
@@ -263,7 +261,7 @@ pub fn open_app(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) 
         if query.is_empty() { "" } else { "&" }
     );
     site.guard = Some(Guard { port, key });
-    let look = Look { url: &url, width, height, hidden, profile: app_window::profile_dir(&site.root, slot) };
+    let look = Look { url: &url, width, height, hidden, profile: app_window::profile_dir(&home, slot) };
     let (mut window, note) = Window::open(&browser, &look).map_err(|m| EvalError { msg: format!("{WHO}: {m}") })?;
     if !hidden && (single || slot == 0) {
         app_window::note_running(&running, window.process());
@@ -656,7 +654,8 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-fn percent_decode(s: &str, plus_is_space: bool) -> Option<String> {
+/// `a%20b` -> `a b`. `None`: not written correctly.
+pub fn percent_decode(s: &str, plus_is_space: bool) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

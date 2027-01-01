@@ -3018,7 +3018,7 @@ version = "0.1.0"
 
 [[package]]
 name = "qu-studio"
-version = "0.4.52"
+version = "0.4.53"
 dependencies = [
  "base64 0.22.1",
  "env_logger",

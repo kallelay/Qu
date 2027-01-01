@@ -30,6 +30,9 @@ use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
 mod channel;
 mod clusters;
+mod gp_search;
+mod proba;
+mod logistic;
 pub mod check;
 pub mod common;
 pub mod console;
@@ -226,12 +229,18 @@ pub mod ml_honesty;
 pub mod regions_ops;
 pub mod distributions;
 mod everyday;
+mod tally_ops;
+mod place_ops;
+mod table_ops;
+mod hypothesis;
+mod hypothesis_math;
 pub(crate) mod fit_stats;
 pub mod multivariate;
 pub mod native_ops;
 pub mod sparse_ops;
 pub mod interp_ops;
 pub mod lti_ops;
+mod axis_ops;
 mod basics_ops;
 mod linalg_ops;
 mod matfun_ops;
@@ -249,6 +258,7 @@ mod sig_ops;
 mod pdf_ops;
 mod solver_ops;
 mod special_ops;
+mod svm;
 #[cfg(any(feature = "docx", feature = "pptx", feature = "xlsx"))]
 pub mod office_ops;
 pub mod surgery_ops;
@@ -285,6 +295,8 @@ mod figure_ops;
 pub mod script_ops;
 mod form_window;
 mod pick_ops;
+/// The files of a program and the folders of its user (v0.4.53).
+pub mod program_ops;
 #[cfg(feature = "pdf")]
 mod web_print;
 #[cfg(windows)]
@@ -434,7 +446,7 @@ pub mod tensor_backend_tensorflow;
 /// Lazy, process-global, real-measured CPU-vs-GPU crossover probe (feature
 /// `gpu`, see `Cargo.toml`'s own comment) — replaces the old hardcoded
 /// `GPU_GRAM_THRESHOLD` guess everywhere a GPU-dispatch decision point used
-/// it (`try_gpu_tracked_matmul`/`gram_matrix`/`svm_cross_term` below). Kept
+/// it (`try_gpu_tracked_matmul`/`gram_matrix` below). Kept
 /// in its own module for the same "minimize collision with concurrent work
 /// on this file" reasoning as `fs_ops`/`queue_pool`/`h5_model` above — see
 /// that module's own doc comment for the full design (why process-global
@@ -2827,6 +2839,8 @@ struct Block {
     rows: usize,
     cols: usize,
     data: Vec<f64>,
+    /// A plain vector: a row, unless it stands beside columns of its length.
+    vector: bool,
 }
 
 /// Whether one bracket-literal cell can take part in a *numeric* `[...]`
@@ -2896,16 +2910,17 @@ fn value_to_block(v: &Value) -> R<Block> {
             // element order (`data[0 + c*1] == data[c]`), so no reshaping
             // is needed here.
             data: xs.as_ref().clone(),
+            vector: true,
         }),
         Value::Mat(m) => {
             let (rows, cols) = m.shape();
             // `Matrix::as_slice()` is already this exact column-major
             // layout -- a single contiguous copy, not a per-row gather.
-            Ok(Block { rows, cols, data: m.as_slice().to_vec() })
+            Ok(Block { rows, cols, data: m.as_slice().to_vec(), vector: false })
         }
         other => {
             let n = other.as_num().map_err(|msg| EvalError { msg })?;
-            Ok(Block { rows: 1, cols: 1, data: vec![n] })
+            Ok(Block { rows: 1, cols: 1, data: vec![n], vector: false })
         }
     }
 }
@@ -2919,7 +2934,15 @@ fn value_to_block(v: &Value) -> R<Block> {
 /// each block's columns are already stored one after another, so the
 /// combined column-major buffer is just every block's buffer end to end, in
 /// order -- no per-row indexing needed.
-fn hconcat_blocks(blocks: Vec<Block>) -> R<Block> {
+///
+/// A plain vector beside a block of several rows is a column when it has as
+/// many values, as in `[ones(n, 1), x]`; as a row it could not stand there.
+fn hconcat_blocks(mut blocks: Vec<Block>) -> R<Block> {
+    if let Some(tall) = blocks.iter().map(|b| b.rows).find(|r| *r > 1) {
+        for b in blocks.iter_mut().filter(|b| b.vector && b.cols == tall) {
+            (b.rows, b.cols) = (tall, 1);
+        }
+    }
     let first = &blocks[0];
     let rows = first.rows;
     for b in &blocks[1..] {
@@ -2937,7 +2960,7 @@ fn hconcat_blocks(blocks: Vec<Block>) -> R<Block> {
         data.extend_from_slice(&b.data);
         cols += b.cols;
     }
-    Ok(Block { rows, cols, data })
+    Ok(Block { rows, cols, data, vector: false })
 }
 
 /// Stacked concatenation (`[a; b]`, `vstack`) -- every block must have the
@@ -2972,7 +2995,7 @@ fn vconcat_blocks(blocks: Vec<Block>) -> R<Block> {
             row_offset += b.rows;
         }
     }
-    Ok(Block { rows: total_rows, cols, data })
+    Ok(Block { rows: total_rows, cols, data, vector: false })
 }
 
 /// Collapse an assembled block back to a `Value` using the same convention
@@ -4377,6 +4400,8 @@ pub struct Interp {
     /// the same place in the source but capturing different values stay
     /// separate callables.
     lambda_seq: usize,
+    /// The whole target while a model is fitted on parts of it.
+    whole_target: Option<WholeTarget>,
     /// Functions made by `compose`/`partial`/`memoize` (algo_ops.rs): they have
     /// no source body, so they are answered before dispatch like `lambdas`.
     native_fns: FastMap<String, algo_ops::NativeFn>,
@@ -5148,6 +5173,31 @@ fn boolean_index_message(b: bool) -> String {
     )
 }
 
+/// A matrix as the index is a condition for each element, as `M > 4` gives
+/// it; positions are a vector. `shape` is the matrix that is indexed, or
+/// `None` for a vector or one dimension, which take a single row or column.
+///
+/// Until v0.4.53 `M[M > 4]` was "expected a number, found matrix", although
+/// `x[x > 4]` and `M[7]` both worked.
+fn mask_cells(m: &Matrix, shape: Option<(usize, usize)>, len: usize) -> R<Vec<usize>> {
+    let (r, c) = (m.rows(), m.cols());
+    let fits = match shape {
+        Some((rows, cols)) => (r, c) == (rows, cols) || (r == 1 || c == 1) && (rows == 1 || cols == 1) && m.len() == len,
+        None => (r == 1 || c == 1) && m.len() == len,
+    };
+    if !m.as_slice().iter().all(|x| *x == 0.0 || *x == 1.0) {
+        return e("a matrix as an index is a condition for each element, such as `M[M > 4]` -- this one holds other numbers than 0 and 1. For positions use a vector: `p[:]` is one");
+    }
+    if !fits {
+        let of = match shape {
+            Some((rows, cols)) => format!("a {rows}x{cols} matrix"),
+            None => format!("{len} elements"),
+        };
+        return e(format!("the condition is {r}x{c}, but it has to choose from {of}"));
+    }
+    Ok(m.as_slice().iter().enumerate().filter(|(_, x)| **x != 0.0).map(|(i, _)| i).collect())
+}
+
 /// Turn already-evaluated index positions into a [`Sel`] -- the ordinary,
 /// unit-blind, "these are positions in a buffer of length `len`" reading
 /// that every container in the language has always had.
@@ -5174,6 +5224,7 @@ fn sel_from_values(idx: EvaluatedIdx, len: usize) -> R<Sel> {
             Value::Vec(sel) => sel.iter().map(|x| position(&Value::Num(*x))).collect::<R<_>>().map(Sel::Many),
             // v0.4.40: `true` used to read as position 1 and `false` as 0.
             Value::Bool(b) => e(boolean_index_message(b)),
+            Value::Mat(m) if m.len() != 1 => mask_cells(&m, None, len).map(Sel::Many),
             other => Ok(Sel::Scalar(position(&other)?)),
         },
         EvaluatedIdx::Slice { lo, hi, step } => {
@@ -6987,6 +7038,7 @@ impl Interp {
             methods: FastMap::default(),
             lambdas: FastMap::default(),
             lambda_seq: 0,
+            whole_target: None,
             native_fns: FastMap::default(),
             comb_limit: algo_ops::DEFAULT_LIMIT,
             dispatch_cache: FastMap::default(),
@@ -9182,6 +9234,7 @@ impl Interp {
                 self.partial_write = before;
                 r
             }
+            Stmt::PathAssign { name, path, op, rhs } => self.exec_path_assign(name, path, op, rhs),
             Stmt::Backend(name) => {
                 self.backend = name.clone();
                 Ok(())
@@ -11368,19 +11421,24 @@ impl Interp {
                 return e(msg);
             }
             let items: Vec<Value> = cells.into_iter().flatten().collect();
+            // Rows below rows, as `[a; b]` is for matrices.
+            if nrows > 1 && items.iter().all(|v| matches!(v, Value::Table(_))) {
+                let tables = items.iter().filter_map(|v| if let Value::Table(t) = v { Some(t.as_ref()) } else { None }).collect();
+                return Ok(Value::Table(Arc::new(table_ops::vstack("[a; b]", tables, false)?)));
+            }
             return Ok(Value::List(Arc::new(items)));
         }
 
         // A literal made only of booleans is a mask (v0.4.28), so that
         // `s[[true, false, false]]` selects instead of indexing 1, 0, 0. An
         // empty `[]` cell takes no side, so `flags = [flags, x > 0]` can start
-        // from `[]`. A two-dimensional one stays a 0/1 matrix, as a matrix
-        // comparison is: there is no 2-D mask.
-        let boolean = cells.iter().flatten().any(|v| matches!(v, Value::Bool(_) | Value::Mask(_)))
+        // from `[]`. A two-dimensional one is a condition, as a matrix
+        // comparison is.
+        let boolean = cells.iter().flatten().any(|v| matches!(v, Value::Bool(_) | Value::Mask(_)) || is_condition(v))
             && cells.iter().flatten().all(|v| match v {
                 Value::Bool(_) | Value::Mask(_) => true,
                 Value::Vec(xs) => xs.is_empty(),
-                _ => false,
+                v => is_condition(v),
             });
         for v in cells.iter_mut().flatten() {
             if matches!(v, Value::Mask(_)) {
@@ -11436,7 +11494,7 @@ impl Interp {
         let m = Matrix::from_rows(&grid).map_err(|se| EvalError {
             msg: se.to_string(),
         })?;
-        Ok(Value::Mat(Arc::new(m)))
+        Ok(Value::Mat(Arc::new(if boolean { m.into_logical() } else { m })))
     }
 
     /// Apply an `as vector(...)` / `as matrix(...)` orientation contract,
@@ -11724,10 +11782,7 @@ impl Interp {
             // return, so there was no real gap here to leave erroring, just
             // a stale case that hadn't been wired to it yet).
             (Value::Table(t), _) => match t.col(name) {
-                Some(Column::Num(v)) => Ok(Value::Vec(Arc::new(v.to_vec()))),
-                Some(Column::Str(v)) => {
-                    Ok(Value::List(Arc::new(v.iter().cloned().map(|arg0: std::string::String| Value::Str(arg0.into())).collect())))
-                }
+                Some(c) => Ok(table_ops::column_value(c)),
                 // `df.nrows`/`df.ncols` — property-style row/column count
                 // (§ ergonomic API layer, 2026-08-31), same values as
                 // `nrow(df)`/`ncol(df)`. A real column literally named
@@ -12767,12 +12822,7 @@ impl Interp {
             Some(Value::Dict(_) | Value::Record(_)) => {
                 return self.exec_entry_assign(name, indices, op, rhs).map(drop)
             }
-            Some(Value::Table(_)) => {
-                return e(format!(
-                    "{name}[...] picks rows; to write a column use {name}.temp = values, or \
-                     insert_column({name}, \"name\", values, replace=true)"
-                ))
-            }
+            Some(Value::Table(_)) => return self.assign_table_cells(name, indices, op, rhs),
             Some(other) => {
                 return e(format!(
                     "cannot index-assign into `{name}` ({})",
@@ -12962,9 +13012,6 @@ impl Interp {
         rhs: &Expr,
         typed: Option<(Sigil, bool)>,
     ) -> R<()> {
-        if !op.is_empty() && op != "=" {
-            return e(format!("`{op}` is not supported on a list element -- write `{name}[i] = {name}[i] ...` instead"));
-        }
         if indices.len() != 1 {
             return e("a list takes one index: xs[i] = value");
         }
@@ -12985,6 +13032,15 @@ impl Interp {
                 v
             }
             None => v,
+        };
+        let v = match (op, self.var_get(name)) {
+            ("" | "=", _) => v,
+            (".", _) => return e(format!("`.=` does not work on one element of a list: write `{name}[i] = f({name}[i])`")),
+            (_, Some(Value::List(xs))) if pos < xs.len() => {
+                let old = xs[pos].clone();
+                self.binop(op, old, v)?
+            }
+            _ => v,
         };
         match self.var_take(name) {
             Some(Value::List(mut arc)) => {
@@ -13136,7 +13192,7 @@ impl Interp {
             _ => unreachable!("caller already checked Value::CMat"),
         };
         let cells: Vec<(usize, usize)> = match indices.len() {
-            1 => match self.resolve_sel(&indices[0], mlen)? {
+            1 => match self.resolve_cells(&indices[0], rows, cols)? {
                 Sel::Scalar(i) => vec![(i % rows, i / rows)],
                 Sel::Many(idxs) => idxs.into_iter().map(|i| (i % rows, i / rows)).collect(),
             },
@@ -13178,7 +13234,10 @@ impl Interp {
                         cells.len()
                     ));
                 }
-                {
+                if indices.len() == 1 {
+                    // One index goes down the columns, and so does the source.
+                    src.as_slice().to_vec()
+                } else {
                     // The target cells are visited row-major, so read the
                     // source row-major too: as_slice() is column-major and
                     // wrote every 2-D block transposed.
@@ -13210,7 +13269,9 @@ impl Interp {
                         cells.len()
                     ));
                 }
-                {
+                if indices.len() == 1 {
+                    src.as_slice().iter().map(|&x| Complex64::new(x, 0.0)).collect()
+                } else {
                     // The target cells are visited row-major, so read the
                     // source row-major too: as_slice() is column-major and
                     // wrote every 2-D block transposed.
@@ -13303,7 +13364,7 @@ impl Interp {
         let cells: Vec<(usize, usize)> = match indices.len() {
             1 => {
                 // flat column-major addressing
-                match self.resolve_sel(&indices[0], mlen)? {
+                match self.resolve_cells(&indices[0], rows, cols)? {
                     Sel::Scalar(i) => vec![(i % rows, i / rows)],
                     Sel::Many(idxs) => idxs.into_iter().map(|i| (i % rows, i / rows)).collect(),
                 }
@@ -13361,6 +13422,7 @@ impl Interp {
             None => self.eval(rhs)?,
         };
         unit_ops::refuse_unit_into_plain(name, &rhs_v)?;
+        let flags = op.is_empty() && (matches!(rhs_v, Value::Bool(_) | Value::Mask(_)) || is_condition(&rhs_v));
         let rhs_v = demask(rhs_v);
         let rhs_v = match typed {
             Some((s, true)) if op.is_empty() => suffix::convert(Some(name), rhs_v, s)?,
@@ -13386,7 +13448,10 @@ impl Interp {
                         cells.len()
                     ));
                 }
-                {
+                if indices.len() == 1 {
+                    // One index goes down the columns, and so does the source.
+                    src.as_slice().to_vec()
+                } else {
                     // The target cells are visited row-major, so read the
                     // source row-major too: as_slice() is column-major and
                     // wrote every 2-D block transposed.
@@ -13455,6 +13520,8 @@ impl Interp {
             }
         };
         let mut mutate_err = None;
+        // A condition stays one while true/false is written into it.
+        let flags = flags && m.is_logical();
         for (&(r, c), &value) in cells.iter().zip(repl.iter()) {
             if let Err(se) = m.set(r, c, value) {
                 mutate_err = Some(idx_err(se));
@@ -13464,7 +13531,7 @@ impl Interp {
         // Write the (possibly partially mutated) result back BEFORE
         // propagating any error — `name` must never be left pointing at the
         // `var_take` placeholder.
-        self.var_put(name, Value::Mat(Arc::new(m)));
+        self.var_put(name, Value::Mat(Arc::new(if flags { m.into_logical() } else { m })));
         if let Some(err) = mutate_err {
             return Err(err);
         }
@@ -13484,6 +13551,19 @@ impl Interp {
     /// `index_len_stack`'s own doc comment for why this is a stack.
     fn resolve_sel(&mut self, idx: &Idx, len: usize) -> R<Sel> {
         let ev = self.eval_idx(idx, len)?;
+        self.sel_checked(ev, len)
+    }
+
+    /// The one index of a `rows` x `cols` matrix: flat column-major positions,
+    /// or a condition of the same shape.
+    pub(crate) fn resolve_cells(&mut self, idx: &Idx, rows: usize, cols: usize) -> R<Sel> {
+        match self.eval_idx(idx, rows * cols)? {
+            EvaluatedIdx::Expr(Value::Mat(m)) if m.len() != 1 => mask_cells(&m, Some((rows, cols)), rows * cols).map(Sel::Many),
+            ev => self.sel_checked(ev, rows * cols),
+        }
+    }
+
+    fn sel_checked(&mut self, ev: EvaluatedIdx, len: usize) -> R<Sel> {
         // Only a sampled signal or spectrum knows what a unit in an index
         // means (an instant or a frequency). Everywhere else the unit used
         // to be dropped and the bare number taken as a position, so
@@ -13851,7 +13931,14 @@ impl Interp {
                     }
                 }
             }
-            Value::Mat(m) => self.index_matrix(&m, indices),
+            Value::Mat(m) => {
+                let part = self.index_matrix(&m, indices)?;
+                Ok(match part {
+                    Value::Num(x) if m.is_logical() => Value::Bool(x != 0.0),
+                    part if m.is_logical() => remask(part),
+                    part => part,
+                })
+            }
             Value::CMat(m) => self.index_cmatrix(&m, indices),
             // `list[i]` — 0-based, same convention as everywhere else;
             // `resolve_sel` gives this a mask/vector/slice selection for
@@ -13877,75 +13964,10 @@ impl Interp {
                     }
                 }
             }
-            // `table[key]` (§ table row index, 2026-08-26) — a ROW lookup,
-            // not a column lookup (that's kept on the existing `.colname`
-            // dot-access, so a column named e.g. `"abc"` never collides
-            // with an index label `"abc"`; flagged as the one real
-            // ambiguity in this design, open question left in BACKLOG.md
-            // for whether `table["abc"]` should ever also reach a column).
-            // Deliberately does NOT go through `resolve_sel` like every
-            // other indexable type above: `resolve_sel` only ever produces
-            // a NUMERIC selection (`as_index`-based), but a custom string
-            // index needs the key compared against column values directly.
-            //
-            // Under the default index (`t.index_col_name()` is `None`), the
-            // key IS the row position — same "just a number" meaning
-            // `Vec`/`Mat`/`List` indexing already has. Under a custom index
-            // (`index by`/`.index("col")`), the key is looked up against
-            // that column's values; duplicate matches are allowed (see
-            // `Table::rows_by_index`'s own doc comment) and return every
-            // matching row, not just the first — a single match returns a
-            // bare `Value::Record`, more than one returns a `Value::List`
-            // of them (documented dual-return shape, since it's slightly
-            // unusual). `.at(i)` (a builtin, not bracket syntax) is the
-            // ALWAYS-positional escape hatch once a custom index is set.
-            Value::Table(t) => {
-                if indices.len() != 1 {
-                    return e(
-                        "a table takes a single index — a row position under the default index, \
-                         or a label under a custom index (`.index(\"col\")`); use `.at(i)` for \
-                         positional access regardless of index",
-                    );
-                }
-                let Idx::Expr(ex) = &indices[0] else {
-                    return e(
-                        "table indexing takes one key (a row position or label), not a slice — \
-                         use `.head(n)`/`.filter(...)` for ranges",
-                    );
-                };
-                let key = self.eval(ex)?;
-                match t.index_col_name() {
-                    None => match &key {
-                        Value::Num(_) => {
-                            let i = key.as_index().map_err(|m| EvalError { msg: m })?;
-                            let row = t.row_at(i).map_err(|msg| EvalError { msg })?;
-                            Ok(table_row_record(row))
-                        }
-                        other => e(format!(
-                            "table has the default numeric row index (0, 1, 2, ...); `{}` is not \
-                             a valid row position — call `.index(\"col\")` first to look rows up \
-                             by a string label",
-                            other.type_name()
-                        )),
-                    },
-                    Some(col_name) => {
-                        let col_name = col_name.to_string();
-                        let cell = match &key {
-                            Value::Num(n) => Cell::Num(*n),
-                            Value::Str(s) => Cell::Str(s.to_string()),
-                            other => {
-                                return e(format!(
-                                    "table index must be a number or a string label, found {} \
-                                     (indexed by `{col_name}`)",
-                                    other.type_name()
-                                ))
-                            }
-                        };
-                        let rows = t.rows_by_index(&col_name, &cell).map_err(|msg| EvalError { msg })?;
-                        Ok(table_rows_value(&t, &rows))
-                    }
-                }
-            }
+            // `t[2]`, `t["v"]`, `t[t.v > 1]`, `t[0:9, "v"]` -- `table_ops.rs`.
+            // Under a custom index (`t.index("col")`) a number or a text is a
+            // label of a row: one row for one match, a list for several.
+            Value::Table(t) => self.index_table(&t, indices),
             // `record["field"]` -- the same lookup as `record.field`, but
             // with the name computed at runtime.
             //
@@ -14028,7 +14050,7 @@ impl Interp {
         match indices.len() {
             1 => {
                 let flat = m.as_slice();
-                match self.resolve_sel(&indices[0], flat.len())? {
+                match self.resolve_cells(&indices[0], m.rows(), m.cols())? {
                     Sel::Scalar(i) => {
                         flat.get(i)
                             .copied()
@@ -14094,7 +14116,7 @@ impl Interp {
         match indices.len() {
             1 => {
                 let flat = m.as_slice();
-                match self.resolve_sel(&indices[0], flat.len())? {
+                match self.resolve_cells(&indices[0], m.rows(), m.cols())? {
                     Sel::Scalar(i) => flat
                         .get(i)
                         .copied()
@@ -14703,7 +14725,7 @@ impl Interp {
     /// `tensor_binop`'s forward-value computation, split out so a tracked
     /// `"*"` (matmul) on two large matrices can, only when built with
     /// `--features gpu`, route through the same `qu_gpu::GpuContext` the
-    /// `gpu_matmul` builtin/`gram_matrix`/`svm_cross_term` already use —
+    /// `gpu_matmul` builtin/`gram_matrix` already use —
     /// above `gpu_probe::probe()`'s own real measured crossover, same
     /// dispatch/readback-overhead rationale as those two. Falls back to
     /// the ordinary CPU `binop` on any GPU error, below the threshold, or
@@ -14744,7 +14766,7 @@ impl Interp {
     /// still runs (including for the "shapes don't even agree" case: this
     /// deliberately returns `None` rather than raising, and leaves that
     /// error to the CPU path, which already has the right message).
-    /// Mirrors `gram_matrix`/`svm_cross_term`'s existing GPU-dispatch shape
+    /// Mirrors `gram_matrix`'s existing GPU-dispatch shape
     /// almost line for line (same crate, same established pattern) — see
     /// `gpu_probe`'s own module doc comment for where the crossover this
     /// now uses comes from (a real measured probe, not a hardcoded guess).
@@ -16343,6 +16365,43 @@ impl Interp {
         fold_of
     }
 
+    /// How good a fitted model is on rows that it has not seen.
+    pub(crate) fn held_out_score(&mut self, model: Value, x: Value, y: Value, metric: &str) -> R<Value> {
+        if metric == "auto" {
+            return self.apply("score", vec![model, x, y], Vec::new());
+        }
+        // These two measure how sure a model is, not which class it names:
+        // with labels an AUC knows a single threshold.
+        if let (Value::Model(m), "roc_auc" | "brier") = (&model, metric) {
+            if let Some((sure, larger)) = proba::score(self, m, &x, metric)? {
+                let is_larger = to_vec(&y)?.iter().map(|v| f64::from(u8::from((v - larger).abs() < 1e-9))).collect();
+                return self.apply(metric, vec![Value::Vec(Arc::new(is_larger)), sure], Vec::new());
+            }
+        }
+        let predicted = self.apply("predict", vec![model, x], Vec::new())?;
+        self.apply(metric, vec![y, predicted], Vec::new())
+    }
+
+    /// Fits on parts of `y` that all decide between classes and a quantity in
+    /// the same way: by the metric, else by the whole `y`. A fold without class
+    /// 1 of 0, 1, 2 would be learned as a quantity on its own.
+    pub(crate) fn on_parts_of<T>(&mut self, y: &[f64], metric: &str, work: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let mut values = y.to_vec();
+        values.sort_by(f64::total_cmp);
+        let whole = WholeTarget { y: y.to_vec(), values, part: y.to_vec(), classes: ml_eval::of_classes(metric), said: false };
+        let before = self.whole_target.replace(whole);
+        let out = work(self);
+        self.whole_target = before;
+        out
+    }
+
+    /// The target that the function to be fitted gets next, within `on_parts_of`.
+    pub(crate) fn next_part(&mut self, y: &Value) {
+        if let (Some(whole), Value::Vec(y)) = (self.whole_target.as_mut(), y) {
+            whole.part = y.to_vec();
+        }
+    }
+
     /// One score per fold: fit on the other folds with the user's function
     /// (`fit(X, y, extra...)`, plus `param` as a last argument when searching),
     /// then score on the held-out fold -- by the model's own `score` for
@@ -16367,18 +16426,14 @@ impl Interp {
             let x_test = select_rows_value(x, &test_idx)?;
             let y_train = Value::Vec(Arc::new(train_idx.iter().map(|&r| y[r]).collect()));
             let y_test = Value::Vec(Arc::new(test_idx.iter().map(|&r| y[r]).collect()));
+            self.next_part(&y_train);
             let mut argv = vec![x_train, y_train];
             argv.extend(extra.iter().cloned());
             if let Some(p) = param {
                 argv.push(p.clone());
             }
             let model = self.apply(fit, argv, Vec::new())?;
-            let value = if metric == "auto" {
-                self.apply("score", vec![model, x_test, y_test], Vec::new())?
-            } else {
-                let predicted = self.apply("predict", vec![model, x_test], Vec::new())?;
-                self.apply(metric, vec![y_test, predicted], Vec::new())?
-            };
+            let value = self.held_out_score(model, x_test, y_test, metric)?;
             scores.push(value.as_num().map_err(|msg| EvalError {
                 msg: format!("cross-validation: the score of fold {} is not a number ({msg})", fold + 1),
             })?);
@@ -16418,7 +16473,7 @@ impl Interp {
     /// overload set with a single frozen body. Only a lambda is entered
     /// into `lambdas`, and only the first time it is passed somewhere that
     /// needs a name.
-    fn register_callable(&mut self, f: &Arc<FuncValue>) -> Arc<FuncValue> {
+    pub(crate) fn register_callable(&mut self, f: &Arc<FuncValue>) -> Arc<FuncValue> {
         if f.name.is_some() {
             return Arc::clone(f);
         }
@@ -16776,7 +16831,7 @@ impl Interp {
                     .into_iter()
                     .map(|(name, col)| {
                         let col = match col {
-                            SheetColumn::Num(xs) => table::Column::Num(xs),
+                            SheetColumn::Num(xs) => table::Column::Num(xs.into()),
                             SheetColumn::Str(ss) => table::Column::Str(ss),
                         };
                         (name, col)
@@ -16799,7 +16854,7 @@ impl Interp {
                     .filter_map(|name| {
                         t.col(&name).map(|c| {
                             let col = match c {
-                                table::Column::Num(xs) => SheetColumn::Num(xs.clone()),
+                                table::Column::Num(xs) => SheetColumn::Num(xs.to_vec()),
                                 table::Column::Str(ss) => SheetColumn::Str(ss.clone()),
                             };
                             (name, col)
@@ -17200,11 +17255,11 @@ impl Interp {
                     page_index.push(row.page.map(|p| p as f64).unwrap_or(f64::NAN));
                 }
                 let columns = vec![
-                    ("index".to_string(), table::Column::Num(index)),
-                    ("level".to_string(), table::Column::Num(level)),
-                    ("parent_index".to_string(), table::Column::Num(parent_index)),
+                    ("index".to_string(), table::Column::Num(index.into())),
+                    ("level".to_string(), table::Column::Num(level.into())),
+                    ("parent_index".to_string(), table::Column::Num(parent_index.into())),
                     ("title".to_string(), table::Column::Str(title)),
-                    ("page_index".to_string(), table::Column::Num(page_index)),
+                    ("page_index".to_string(), table::Column::Num(page_index.into())),
                 ];
                 Ok(Value::Table(Arc::new(
                     table::Table::from_columns(columns).map_err(|msg| EvalError { msg })?,
@@ -17778,7 +17833,7 @@ impl Interp {
             let cols: Vec<(String, table::Column)> = rt
                 .columns
                 .into_iter()
-                .map(|(name, vals)| (name, table::Column::Num(vals)))
+                .map(|(name, vals)| (name, table::Column::Num(vals.into())))
                 .collect();
             let t = table::Table::from_columns(cols).map_err(|msg| EvalError { msg })?;
             return Ok(Value::Table(Arc::new(t)));
@@ -18353,7 +18408,15 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     .bundle_root
                     .as_deref()
                     .and_then(|root| Self::bundle_key(root, full))
-                    .filter(|k| self.bundled_sources.contains_key(k));
+                    .and_then(|k| {
+                        if self.bundled_sources.contains_key(&k) {
+                            return Some(k);
+                        }
+                        // Two spellings of one file on Windows; `qu build`
+                        // has seen to it that they are one.
+                        let low = k.to_lowercase();
+                        self.bundled_sources.keys().find(|b| b.to_lowercase() == low).cloned()
+                    });
                 if bundled.is_none() {
                     // Before anything is asked of the system about this name.
                     crate::qfs::may_open(full).map_err(|err| EvalError { msg: format!("import \"{path}\": {err}") })?;
@@ -19348,11 +19411,37 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 "{f}: kind=\"{other}\" is not a model kind -- use \"classification\" or \"regression\""
             )),
             None => {
-                let inferred = looks_like_class_labels(y);
+                // A part of a target follows the whole one, unless the script
+                // made something else of it.
+                let mut whole = self.whole_target.take();
+                let (by_metric, quiet, inferred, few) = match whole.as_mut() {
+                    Some(w) if w.handed_out(y) => {
+                        let quiet = std::mem::replace(&mut w.said, true);
+                        (w.classes, quiet, looks_like_class_labels(&w.y), few_whole_numbers(&w.y))
+                    }
+                    Some(w) if w.has_labels(y) => (None, std::mem::replace(&mut w.said, true), true, None),
+                    _ => (None, false, looks_like_class_labels(y), few_whole_numbers(y)),
+                };
+                self.whole_target = whole;
+                if let Some(classes) = by_metric {
+                    return Ok(classes);
+                }
+                if quiet {
+                    return Ok(inferred);
+                }
                 if inferred {
                     let _ = writeln!(
                         self.out,
                         "  note: {f} inferred kind=\"classification\" from whole-number labels -- pass kind=\"regression\" if this target is continuous"
+                    );
+                } else if let Some(few) = few {
+                    // 3 and 7 may be two classes or two levels. Neither is
+                    // chosen without a word.
+                    let few: Vec<String> = few.iter().map(|v| v.to_string()).collect();
+                    let _ = writeln!(
+                        self.out,
+                        "  note: {f} takes y as a quantity, although it holds only the numbers {} -- pass kind=\"classification\" if they are labels",
+                        few.join(", ")
                     );
                 }
                 Ok(inferred)
@@ -19541,7 +19630,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 axis = None;
             }
         }
-        let (args, style) = self.place_named_args(f, args, style)?;
+        let (args, style, learned_from) = self.place_named_args(f, args, style)?;
         reject_unknown_kwargs(f, &style)?;
         // `length(x)` / `str(x)` are called in the hot position of loops, and
         // the general builtin path (unit unwrapping, the keyword/argument
@@ -19640,6 +19729,33 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // the tell: a note that an instance was fixed is not evidence
             // the class was. See `AXIS_HONOURING` below for the guard that
             // makes the next omission loud instead of plausible.
+            // A table of numbers goes where a matrix goes.
+            f if axis.is_some()
+                && args.iter().any(|a| matches!(a, Value::Table(_)))
+                && (axis_ops::ALONG.contains(&f) || AXIS_HONOURING.contains(&f)) =>
+            {
+                let mut args = args;
+                for a in args.iter_mut() {
+                    if let Value::Table(t) = a {
+                        let m = t.to_matrix().map_err(|msg| EvalError { msg: format!("{f}: {msg}") })?;
+                        *a = Value::Mat(Arc::new(m));
+                    }
+                }
+                self.call_named(f, args, seed, axis, style)
+            }
+            f if axis.is_some()
+                && (axis_ops::ALONG.contains(&f)
+                    || f == "mean" && style.iter().any(|(k, _)| k == "weights")
+                    || AXIS_HONOURING.contains(&f) && axis_ops::is_complex_grid(args.first())) =>
+            {
+                self.along_axis(f, args, axis.unwrap_or(0), seed, style)
+            }
+            // Through the ordinary call, which refuses what the function does
+            // not read.
+            f if axis.is_none() && table_ops::takes(f, &args) => self.call_builtin(f, args, seed, style),
+            f if axis.is_none() && matches!(args.last(), Some(Value::Num(_))) && axis_ops::axis_by_place(f, &args).is_some() => {
+                e(axis_ops::axis_by_place(f, &args).unwrap_or_default())
+            }
             f if axis.is_some() && AXIS_HONOURING.contains(&f) => {
                 if let Some((m, unit)) = args.first().and_then(unit_ops::matrix_and_unit) {
                     // `quantile`/`argquantile` take a second positional
@@ -19755,7 +19871,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                  ignored, giving you the flattened answer instead of one per row or column. \
                  Drop it, or reduce along the axis yourself."
             )),
-            _ => self.call_builtin_unwrapping_units(f, args, seed, style),
+            _ => Ok(keep_column_names(self.call_builtin_unwrapping_units(f, args, seed, style)?, learned_from)),
         }
     }
 
@@ -19937,6 +20053,8 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             // stop for an answer of the person at this computer
             "pick_file",
             "pick_folder",
+            // makes a folder for "settings"
+            "user_folder",
             "python_exec",
             // `js_exec`/`matlab_exec` run a guest interpreter on the same
             // contract `python_exec` does and were simply missed when this
@@ -20121,6 +20239,13 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     /// argument order, see `collections::callable_pair` -- says it the
     /// same way and shares the same once-per-run set. `key` is not shown;
     /// it only has to be unique per distinct warning.
+    /// Options of a solver that is gone. They still work, as nothing.
+    fn no_longer_needed(&mut self, style: &[(String, Value)], who: &str, options: &[&str]) {
+        for o in options.iter().filter(|o| style_entry(style, o).is_some()) {
+            self.warn_once(&format!("{who}:{o}"), &format!("note: {who} finds the best values by itself now; `{o}=` is not needed any more and changes nothing"));
+        }
+    }
+
     pub(crate) fn warn_once(&mut self, key: &str, msg: &str) {
         if let Some(hushed) = &mut self.hushed {
             *hushed |= !self.warned_deprecated.contains(key);
@@ -20474,7 +20599,12 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
 
     /// Builtins that only reorder, pick or repeat elements: given a mask,
     /// they give a mask back.
-    const KEEPS_MASK: &'static [&'static str] = &["sort", "unique", "shuffle", "flip", "roll", "repeat", "tile", "head", "tail"];
+    const KEEPS_MASK: &'static [&'static str] = &[
+        "sort", "unique", "shuffle", "flip", "roll", "repeat", "tile", "head", "tail",
+        // of a matrix
+        "circshift", "diag", "flatten", "fliplr", "flipud", "permute", "ravel", "repmat", "reshape", "rot90", "squeeze", "to_vec",
+        "transpose", "tril", "triu",
+    ];
 
     /// A builtin handed a mask: it counts as a 0/1 vector wherever the
     /// builtin has no use of its own for a mask.
@@ -20489,8 +20619,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     ];
 
     /// `linspace(0, 1, n=5)`: an argument that the handbook names and the
-    /// builtin takes by place goes to its place (`param_names`).
-    fn place_named_args(&mut self, f: &str, mut args: Vec<Value>, mut style: Vec<(String, Value)>) -> R<(Vec<Value>, Vec<(String, Value)>)> {
+    /// builtin takes by place goes to its place (`param_names`). The table
+    /// comes back that a model would learn from.
+    fn place_named_args(&mut self, f: &str, mut args: Vec<Value>, mut style: Vec<(String, Value)>) -> R<(Vec<Value>, Vec<(String, Value)>, Option<Arc<Table>>)> {
         let kind_at = filter_kind_first(f, &mut args, &mut style);
         // NumPy's `trapz(y, x=x)`.
         if matches!(f, "trapz" | "cumtrapz" | "simpson") && args.len() == 1 {
@@ -20511,6 +20642,11 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
             }
         }
         param_names::target_in_a_row(f, &mut args);
+        self.columns_by_name(f, &mut args, &mut style)?;
+        let learned_from = match args.get(usize::from(f == "fit")) {
+            Some(Value::Table(t)) => Some(t.clone()),
+            _ => None,
+        };
         if TABLE_AS_MATRIX.contains(&f) {
             for v in args.iter_mut() {
                 if let Value::Table(t) = v {
@@ -20518,27 +20654,35 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                 }
             }
         }
-        if let Some(msg) = param_names::scrambled_target(f, &args) {
+        if let Some(msg) = param_names::scrambled_target(f, &args).or_else(|| param_names::text_target(f, &args)) {
             return e(msg);
         }
         if let Some(at) = kind_at {
             default_filter_rate(f, at, &mut args)?;
         }
-        Ok((args, style))
+        Ok((args, style, learned_from))
     }
 
     fn call_builtin(&mut self, f: &str, args: Vec<Value>, seed: Option<u64>, style: Vec<(String, Value)>) -> R<Value> {
-        let (args, style) = self.place_named_args(f, args, style)?;
+        let (args, style, learned_from) = self.place_named_args(f, args, style)?;
+        let names = if f == "fit" { names_before(&args) } else { None };
+        let out = keep_column_names(self.call_builtin_placed(f, args, seed, style)?, learned_from);
+        Ok(names.map_or(out.clone(), |names| with_column_names(out, names)))
+    }
+
+    fn call_builtin_placed(&mut self, f: &str, args: Vec<Value>, seed: Option<u64>, style: Vec<(String, Value)>) -> R<Value> {
         // A named option holding true/false (`desc=[true, false]`) is read as
         // a number vector: option readers have no mask arm and would take the
-        // whole mask for one flag.
-        let style: Vec<(String, Value)> = style.into_iter().map(|(k, v)| (k, demask(v))).collect();
+        // whole mask for one flag. In `table(hot=mask)` it is a column.
+        let style: Vec<(String, Value)> = if f == "table" { style } else { style.into_iter().map(|(k, v)| (k, demask(v))).collect() };
         // `write_data` stores a mask as a mask, and must not be retried with
         // numbers when it refuses one.
+        let of_a_matrix = args.first().is_some_and(is_condition) && Self::KEEPS_MASK.contains(&f);
         if f == "write_data" || !args.iter().any(|a| matches!(a, Value::Mask(_))) {
-            return self.call_builtin_checked(f, args, seed, style);
+            let out = self.call_builtin_checked(f, args, seed, style)?;
+            return Ok(if of_a_matrix { remask(out) } else { out });
         }
-        let mask_first = matches!(args.first(), Some(Value::Mask(_)));
+        let mask_first = matches!(args.first(), Some(Value::Mask(_))) || of_a_matrix;
         // Adding true/false to a mask leaves it a mask; adding a number does not.
         let added = match f {
             "append" => args.get(1),
@@ -20676,6 +20820,9 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
                     }
                 }
             }
+        }
+        if matches!(args.first(), Some(Value::Table(_) | Value::List(_))) && table_ops::takes(f, &args) || table_ops::NAMES.contains(&f) {
+            return table_ops::call(self, f, &args, &style);
         }
         // elementwise math (scalar or vector)
         let e1 = |g: fn(f64) -> f64, a: &Value| map1(a.clone(), g);
@@ -22351,7 +22498,7 @@ self.eval_grad(loss, wrt)
                     // be *equal length* to the input, not broadcastable —
                     // broke `relu` on every plain `Value::Vec` input except
                     // a length-1 one.
-                    self.binop_ew_named(f64::max, v.clone(), Value::Num(0.0))
+                    self.binop_ew_named(|a, b| if a.is_nan() { a } else { a.max(b) }, v.clone(), Value::Num(0.0))
                 }
             }
             // `dropout(x, rate)` — inverted dropout (survivors scaled by
@@ -22840,8 +22987,10 @@ self.eval_grad(loss, wrt)
             // loss numbers measured against the old hardcoded-SGD `.fit()`
             // on the same task. `n_classes` is read from `Y`'s own shape
             // when not given explicitly: a `Mat`'s column count (one-hot
-            // labels, `loss="cross_entropy"`) or `1` for a `Vec`/`Num`
-            // (a single continuous regression target, `loss="mse"`).
+            // labels, `loss="cross_entropy"`). A target with one value per
+            // row is labels or numbers by the rule of the other models
+            // (`resolve_model_kind`, `kind=`); labels give a model whose
+            // `predict` gives labels, see `proba::labelled_network`.
             // Epoch count is a FIXED, documented default (200) rather than
             // true loss-plateau early stopping — `sequential_fit`'s epoch
             // loop has no early-exit hook today, and adding one is a
@@ -22864,21 +23013,52 @@ self.eval_grad(loss, wrt)
                 if in_dim == 0 {
                     return e("quick_mlp: X must have at least one feature column");
                 }
-                let n_classes = if let Some(n) = style_num(&style, "n_classes") {
-                    n as usize
-                } else {
-                    match &y_val {
-                        Value::Mat(m) => m.cols(),
-                        Value::Vec(_) | Value::Num(_) => 1,
-                        other => return e(format!(
-                            "quick_mlp: Y must be a matrix, vector, or number, found {}",
-                            other.type_name()
-                        )),
-                    }
-                };
-                if n_classes == 0 {
+                let wanted = style_count(&style, "n_classes");
+                if wanted == Some(0) {
                     return e("quick_mlp: n_classes must be at least 1");
                 }
+                if wanted.is_some_and(|n| n > 1) && style_str(&style, "kind").as_deref() == Some("regression") {
+                    return e("quick_mlp: n_classes= counts classes, and kind=\"regression\" has none -- leave one of the two out");
+                }
+                // One label for each row, or a column for each class.
+                let labels = match &y_val {
+                    Value::Mat(m) if m.cols() > 1 => None,
+                    Value::Mat(_) | Value::Vec(_) | Value::Num(_) => Some(to_vec(&y_val)?),
+                    other => return e(format!(
+                        "quick_mlp: Y must be a matrix, vector, or number, found {}",
+                        other.type_name()
+                    )),
+                };
+                let classes = match &labels {
+                    Some(y) => proba::classes_for_network(f, y, wanted, |y| self.resolve_model_kind(f, y, &style))?,
+                    None if wanted.is_some_and(|n| matches!(&y_val, Value::Mat(m) if m.cols() != n)) => {
+                        return e("quick_mlp: Y has a column for each class, and n_classes says another number");
+                    }
+                    None if style_str(&style, "kind").is_some_and(|k| k != "classification") => {
+                        return e("quick_mlp: a Y with several columns is one column for each class; it learns one number per row, not several");
+                    }
+                    None => None,
+                };
+                let y_val = match (&classes, &labels) {
+                    (Some(classes), Some(y)) => {
+                        let x = x_val.to_matrix().map_err(|msg| EvalError { msg })?;
+                        svm::sound(f, &x, y)?;
+                        let at = |v: &f64| classes.iter().position(|c| (c - v).abs() < 1e-9).unwrap_or(0) as f64;
+                        Value::Vec(Arc::new(y.iter().map(at).collect()))
+                    }
+                    (None, None) => {
+                        let x = x_val.to_matrix().map_err(|msg| EvalError { msg })?;
+                        let rows = if let Value::Mat(m) = &y_val { m.rows() } else { 0 };
+                        svm::sound(f, &x, &vec![0.0; rows])?;
+                        y_val
+                    }
+                    _ => y_val,
+                };
+                let n_classes = match (&classes, &y_val) {
+                    (Some(classes), _) => classes.len(),
+                    (None, Value::Mat(m)) if m.cols() > 1 => m.cols(),
+                    _ => 1,
+                };
                 let hidden = (in_dim * 2).clamp(8, 64);
                 let loss_kind = if n_classes > 1 { "cross_entropy" } else { "mse" };
                 let dl1 = self.call_builtin(
@@ -22902,11 +23082,41 @@ self.eval_grad(loss, wrt)
                 let lr = style_num(&style, "lr").unwrap_or(0.01);
                 let opt = self.call_builtin("adam", Vec::new(), None, vec![("lr".to_string(), Value::Num(lr))])?;
                 let epochs = style_num(&style, "epochs").unwrap_or(200.0);
-                self.call_builtin("fit", vec![model, x_val, y_val], None, vec![
+                // Learn on columns with mean 0 and deviation 1, and hand the
+                // network back for the columns as they are: with raw ones
+                // Adam's steps of 0.01 end nowhere near the answer.
+                let x = x_val.to_matrix().map_err(|msg| EvalError { msg })?;
+                let scale = svm::Scale::of(&x, true);
+                let rows: Vec<Vec<f64>> = scale.rows(&x).chunks(in_dim).map(<[f64]>::to_vec).collect();
+                let near = Matrix::from_rows(&rows).map_err(|se| EvalError { msg: se.to_string() })?;
+                let (y_near, mean, spread) = if loss_kind == "mse" {
+                    let y = to_vec(&y_val)?;
+                    svm::sound(f, &x, &y)?;
+                    let (mean, spread) = svm::mean_and_spread(&y);
+                    let y: Vec<f64> = y.iter().map(|v| (v - mean) / spread).collect();
+                    let n = y.len();
+                    let y = match &y_val {
+                        Value::Mat(_) => Value::Mat(Arc::new(Matrix::from_col_major(n, 1, y))),
+                        _ => Value::Vec(Arc::new(y)),
+                    };
+                    (y, mean, spread)
+                } else {
+                    (y_val, 0.0, 1.0)
+                };
+                let fitted = self.call_builtin("fit", vec![model, Value::Mat(Arc::new(near)), y_near], None, vec![
                     ("epochs".to_string(), Value::Num(epochs)),
                     ("loss".to_string(), Value::Str(loss_kind.to_string().into())),
-                    ("optimizer".to_string(), opt),
-                ])
+                    ("optimizer".to_string(), opt.clone()),
+                ])?;
+                let net = Scaling { x: scale, mean, spread }.trained(&fitted)?;
+                let mut net = (*as_model(&net)?).clone();
+                set_or_push_field(&mut net.fields, "loss", Value::Str(loss_kind.to_string().into()));
+                set_or_push_field(&mut net.fields, "optimizer", opt);
+                let net = Value::Model(Arc::new(net));
+                match classes {
+                    Some(classes) => proba::labelled_network(net, classes, in_dim),
+                    None => Ok(net),
+                }
             }
             // `simple_cnn(input_shape, n_classes, [seed=])` — `input_shape`
             // is `[height, width]` (single-channel images only, matching
@@ -23048,9 +23258,7 @@ self.eval_grad(loss, wrt)
             // convenience loop). `kernel` is always a plain `Vec` (one
             // shared 1-D filter). Multi-channel/2-D convolution, stride,
             // and padding are real, larger follow-ups — not attempted
-            // here to avoid the same risk a rushed kernelized-SVR-dual
-            // solver would have carried (see `svr_fit_model`'s own doc
-            // comment for that reasoning applied to a different feature).
+            // here.
             // `y[i] = sum_k x[i+k] * kernel[k]`, `i` ranging over
             // `0..=(length(x)-length(kernel))` — output is `length(x) -
             // length(kernel) + 1` long. Gradient-checked against finite
@@ -26578,6 +26786,32 @@ self.eval_grad(loss, wrt)
             // unchanged) — see `OnInvalid`'s doc comment for the three
             // values and `apply_on_invalid`/`arg_extremum_on_invalid` for
             // where each reduction below applies it.
+            "sum" | "mean" if matches!(arg0(&args)?, Value::CMat(_) | Value::Complex(_)) && (f == "sum" || style_entry(&style, "weights").is_none()) => {
+                let all = match arg0(&args)? {
+                    Value::CMat(m) => m.as_slice().to_vec(),
+                    Value::Complex(z) => vec![*z],
+                    _ => Vec::new(),
+                };
+                let args = vec![Value::CVec(Arc::new(all))];
+                self.call_named(f, args, None, None, style)
+            }
+            "mean" if matches!(arg0(&args)?, Value::CVec(_)) && style_entry(&style, "weights").is_none() => {
+                let xs = match arg0(&args)? {
+                    Value::CVec(xs) if matches!(parse_on_invalid("mean", &style)?, OnInvalid::Ignore) => {
+                        xs.iter().copied().filter(|c| c.re.is_finite() && c.im.is_finite()).collect()
+                    }
+                    Value::CVec(xs) => xs.to_vec(),
+                    _ => Vec::new(),
+                };
+                if xs.is_empty() {
+                    return e("mean of empty vector");
+                }
+                if let (OnInvalid::Error, Some((i, kind))) = (parse_on_invalid("mean", &style)?, first_invalid_complex(&xs)) {
+                    return e(format!("mean: input contains {kind} at index {i} -- pass on_invalid=\"ignore\" to skip invalid values"));
+                }
+                let part = |g: fn(&Complex64) -> f64| kmean(&xs.iter().map(g).collect::<Vec<f64>>());
+                Ok(Value::Complex(Complex64::new(part(|c| c.re), part(|c| c.im))))
+            }
             "sum" => match arg0(&args)? {
                 Value::CVec(xs) => match parse_on_invalid("sum", &style)? {
                     OnInvalid::Propagate => Ok(Value::Complex(
@@ -26607,6 +26841,37 @@ self.eval_grad(loss, wrt)
                 }
             },
             "prod" => Ok(Value::Num(to_vec(arg0(&args)?)?.iter().product())),
+            "mean" if style_entry(&style, "weights").is_some() => {
+                let mut x = to_vec(arg0(&args)?)?;
+                let mut w = match style_entry(&style, "weights") {
+                    Some((_, v)) => to_vec(v).map_err(|err| EvalError { msg: format!("mean: weights=: {}", err.msg) })?,
+                    None => Vec::new(),
+                };
+                if w.len() != x.len() {
+                    return e(format!("mean: {} values but {} weight{}", x.len(), w.len(), if w.len() == 1 { "" } else { "s" }));
+                }
+                if let Some(i) = w.iter().position(|v| !(*v >= 0.0 && v.is_finite())) {
+                    return e(format!("mean: weight {i} is {} -- weights are numbers from 0 on", fmt_num(w[i])));
+                }
+                let invalid = parse_on_invalid("mean", &style)?;
+                if let (OnInvalid::Error, Some((i, kind))) = (&invalid, first_invalid(&x)) {
+                    return e(format!("mean: input contains {kind} at index {i} -- pass on_invalid=\"ignore\" to skip invalid values"));
+                }
+                if matches!(invalid, OnInvalid::Ignore) {
+                    let good: Vec<bool> = x.iter().map(|v| v.is_finite()).collect();
+                    let mut keep = good.iter();
+                    x.retain(|_| *keep.next().unwrap_or(&true));
+                    let mut keep = good.iter();
+                    w.retain(|_| *keep.next().unwrap_or(&true));
+                }
+                let all: f64 = w.iter().sum();
+                if all == 0.0 {
+                    return e("mean: the weights sum to 0");
+                }
+                // A value of weight 0 does not count, not even a missing one.
+                let sum: f64 = x.iter().zip(&w).filter(|(_, w)| **w > 0.0).map(|(x, w)| x * w).sum();
+                Ok(Value::Num(sum / all))
+            }
             "mean" => {
                 let xs = apply_on_invalid("mean", to_cow(arg0(&args)?)?, &style)?;
                 if xs.is_empty() {
@@ -29599,7 +29864,28 @@ self.eval_grad(loss, wrt)
                         y.len()
                     ));
                 }
-                let (classes, means, variances, priors) = naive_bayes_fit(&x, &y)?;
+                svm::sound(f, &x, &y)?;
+                let smoothing = style_num_checked(&style, "smoothing", 1e-3, f)?;
+                if !(smoothing >= 0.0) {
+                    return e(format!("naive_bayes_model: smoothing={smoothing} must not be negative"));
+                }
+                let (classes, means, mut variances, priors) = naive_bayes_fit(&x, &y)?;
+                // Added to every variance: a column that is
+                // almost constant within a class would decide alone. A share
+                // of the column's own spread, so that units do not matter.
+                let floor: Vec<f64> = (0..x.cols())
+                    .map(|j| {
+                        let v: Vec<f64> = (0..x.rows()).map(|r| x.get(r, j).unwrap_or(0.0)).collect();
+                        // A constant column gets the same width in every class.
+                        svm::level(&v).1.map_or(1.0, |s| (smoothing * s * s).max(1e-300))
+                    })
+                    .collect();
+                for c in 0..variances.rows() {
+                    for (j, extra) in floor.iter().enumerate() {
+                        let own = variances.get(c, j).unwrap_or(0.0);
+                        let _ = variances.set(c, j, own + extra);
+                    }
+                }
                 let fields = vec![
                     ("classes".to_string(), Value::Vec(Arc::new(classes))),
                     ("means".to_string(), Value::Mat(Arc::new(means))),
@@ -29668,6 +29954,7 @@ self.eval_grad(loss, wrt)
                 let min_samples = arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: "dbscan(X, eps, min_samples) needs 3 arguments".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
+                clusters::all_finite(f, &x)?;
                 let labels = dbscan_fit(&x, eps_v, min_samples)?;
                 Ok(Value::Vec(Arc::new(labels)))
             }
@@ -29892,7 +30179,8 @@ self.eval_grad(loss, wrt)
                     // Qu has no 3-D tensor to hold `k` matrices directly.
                     ("covariances".to_string(), Value::Mat(Arc::new(covariances))),
                     ("weights".to_string(), Value::Vec(Arc::new(weights))),
-                    ("log_likelihood".to_string(), Value::Vec(Arc::new(log_likelihood))),
+                    ("log_likelihood".to_string(), Value::Num(log_likelihood.last().copied().unwrap_or(f64::NAN))),
+                    ("log_likelihood_history".to_string(), Value::Vec(Arc::new(log_likelihood))),
                 ];
                 Ok(Value::Model(Arc::new(ModelHandle::new("gmm", fields))))
             }
@@ -29976,13 +30264,12 @@ self.eval_grad(loss, wrt)
             // does. Shipping the mean without the variance would be
             // shipping an expensive interpolator.
             //
-            // `length_scale=` defaults to the median pairwise distance in
-            // `X` (see `median_pairwise_distance` for why a hard-coded 1.0
-            // is a unit-dependent trap), `sigma_f=` (the prior standard
-            // deviation, default 1) scales the variance, and `noise=`
-            // (default 1e-8) is the jitter/observation-noise added to the
-            // kernel diagonal — raise it for noisy measurements. `kernel=`
-            // is `"rbf"` (default) or `"matern32"`.
+            // `length_scale=` (one number, or one per column), `sigma_f=` (the
+            // prior standard deviation) and `noise=` (the variance of the
+            // measurement noise) are found from the data when they are not
+            // given -- see `gp_search.rs`. `optimize=false` takes the fixed
+            // values of before v0.4.53: median distance, 1 and 1e-8.
+            // `kernel=` is `"rbf"` (default) or `"matern32"`.
             "gaussian_process" => {
                 let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
                 let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
@@ -30004,28 +30291,58 @@ self.eval_grad(loss, wrt)
                         "gaussian_process: kernel must be \"rbf\" or \"matern32\", not \"{kernel}\""
                     ));
                 }
-                let rows: Vec<Vec<f64>> = (0..n).map(|r| matrix_row(&x, r)).collect();
-                let length_scale = match style_entry(&style, "length_scale") {
-                    None => median_pairwise_distance(&rows),
-                    Some((_, v)) => v.as_num().map_err(|_| EvalError {
-                        msg: format!("gaussian_process: length_scale must be a number, found {}", v.type_name()),
-                    })?,
+                svm::sound(f, &x, &y)?;
+                let d = x.cols();
+                let length = match style_entry(&style, "length_scale") {
+                    None => None,
+                    Some((_, v)) => {
+                        let l = to_vec(v).map_err(|_| EvalError {
+                            msg: format!("gaussian_process: length_scale must be a number, or one per column, found {}", v.type_name()),
+                        })?;
+                        if l.len() != 1 && l.len() != d {
+                            return e(format!("gaussian_process: length_scale has {} values, X has {d} columns -- give one number, or one per column", l.len()));
+                        }
+                        if let Some(bad) = l.iter().find(|l| !(**l > 0.0)) {
+                            return e(format!("gaussian_process: length_scale={bad} must be positive"));
+                        }
+                        Some((0..d).map(|j| l[j % l.len()]).collect::<Vec<f64>>())
+                    }
                 };
-                if !(length_scale > 0.0) {
-                    return e(format!("gaussian_process: length_scale={length_scale} must be positive"));
+                let height = match style_entry(&style, "sigma_f") {
+                    None => None,
+                    Some(_) => Some(style_num_checked(&style, "sigma_f", 1.0, f)?),
+                };
+                if let Some(h) = height.filter(|h| !(*h > 0.0)) {
+                    return e(format!("gaussian_process: sigma_f={h} must be positive"));
                 }
-                let sigma_f = style_num_checked(&style, "sigma_f", 1.0, "gaussian_process")?;
-                if !(sigma_f > 0.0) {
-                    return e(format!("gaussian_process: sigma_f={sigma_f} must be positive"));
+                let noise = match style_entry(&style, "noise") {
+                    None => None,
+                    Some(_) => Some(style_num_checked(&style, "noise", 0.0, f)?),
+                };
+                if let Some(v) = noise.filter(|v| !(*v >= 0.0)) {
+                    return e(format!("gaussian_process: noise={v} must not be negative"));
                 }
-                let noise = style_num_checked(&style, "noise", 1e-8, "gaussian_process")?;
-                if noise < 0.0 {
-                    return e(format!("gaussian_process: noise={noise} must not be negative"));
+                let search = option_flag(f, &style, "optimize", true)?;
+                let missing = length.is_none() || height.is_none() || noise.is_none();
+                let varies = gp_search::varies(&y);
+                if search && missing && !varies {
+                    self.warn_once(
+                        "gp:flat",
+                        "note: gaussian_process has seen one value of y only, which says nothing about how far the curve swings or over which distance. It takes sigma_f=1 and the median distance of the rows; give sigma_f= and length_scale= if you know better.",
+                    );
                 }
-                let (l, alpha, y_mean, lml, used_noise) =
-                    gp_fit(&rows, &y, &kernel, length_scale, sigma_f, noise)?;
-                let (fitted, fitted_var) =
-                    gp_posterior(&rows, &l, &alpha, y_mean, &x, &kernel, length_scale, sigma_f)?;
+                let (length, sigma_f, noise) = if search && missing && varies {
+                    let found = gp_search::search(&x, &y, kernel == "rbf", &gp_search::Given { length, height, noise }, seed.unwrap_or(0));
+                    (found.length, found.height, found.noise)
+                } else {
+                    let rows: Vec<Vec<f64>> = (0..n).map(|r| matrix_row(&x, r)).collect();
+                    (length.unwrap_or_else(|| vec![median_pairwise_distance(&rows); d]), height.unwrap_or(1.0), noise.unwrap_or(1e-8))
+                };
+                let near = gp_rows(&x, &length);
+                let rows: Vec<Vec<f64>> = (0..n).map(|r| matrix_row(&near, r)).collect();
+                let (l, alpha, y_mean, lml, used_noise) = gp_fit(&rows, &y, &kernel, 1.0, sigma_f, noise)?;
+                let (fitted, fitted_var) = gp_posterior(&rows, &l, &alpha, y_mean, &near, &kernel, 1.0, sigma_f)?;
+                let length_scale = if length.iter().all(|l| *l == length[0]) { Value::Num(length[0]) } else { Value::Vec(Arc::new(length)) };
                 let fields = vec![
                     ("x".to_string(), Value::Mat(Arc::new(x.clone()))),
                     ("y".to_string(), Value::Vec(Arc::new(y))),
@@ -30033,7 +30350,7 @@ self.eval_grad(loss, wrt)
                     ("alpha".to_string(), Value::Vec(Arc::new(alpha))),
                     ("y_mean".to_string(), Value::Num(y_mean)),
                     ("kernel".to_string(), Value::Str(kernel.into())),
-                    ("length_scale".to_string(), Value::Num(length_scale)),
+                    ("length_scale".to_string(), length_scale),
                     ("sigma_f".to_string(), Value::Num(sigma_f)),
                     ("noise".to_string(), Value::Num(used_noise)),
                     ("log_marginal_likelihood".to_string(), Value::Num(lml)),
@@ -30213,6 +30530,7 @@ self.eval_grad(loss, wrt)
                 if y.len() != x.rows() {
                     return e(format!("tree_model: X has {} rows but y has {} elements", x.rows(), y.len()));
                 }
+                svm::sound(f, &x, &y)?;
                 let classification = self.resolve_model_kind(f, &y, &style)?;
                 let max_depth = style_count(&style, "max_depth").unwrap_or(DEFAULT_MAX_DEPTH);
                 let min_samples_split = style_count(&style, "min_samples_split").unwrap_or(2);
@@ -30247,14 +30565,16 @@ self.eval_grad(loss, wrt)
             "random_forest_model" => {
                 let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
                 let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "random_forest_model(X, y, n_trees) needs at least 3 arguments".into(),
+                    msg: "random_forest_model(X, y, [n_trees=100]) needs at least 2 arguments".into(),
                 })?)?;
                 if y.len() != x.rows() {
                     return e(format!("random_forest_model: X has {} rows but y has {} elements", x.rows(), y.len()));
                 }
-                let n_trees = arg_get(&args, 2).ok_or_else(|| EvalError {
-                    msg: "random_forest_model(X, y, n_trees) needs a tree count as the third argument".into(),
-                })?.as_index().map_err(|msg| EvalError { msg })?;
+                svm::sound(f, &x, &y)?;
+                let n_trees = match arg_get(&args, 2) {
+                    None | Some(Value::Nothing) => 100,
+                    Some(v) => v.as_index().map_err(|msg| EvalError { msg: format!("random_forest_model: n_trees: {msg}") })?,
+                };
                 if n_trees == 0 {
                     return e("random_forest_model: n_trees must be at least 1");
                 }
@@ -30312,6 +30632,9 @@ self.eval_grad(loss, wrt)
                     (if classification { "accuracy" } else { "r2" }).to_string(),
                     Value::Num(diagnostic),
                 ));
+                if classification {
+                    fields.push(("classes".to_string(), Value::Vec(Arc::new(proba::labels_in(&y)))));
+                }
                 let kind = if classification { "random_forest_classification" } else { "random_forest_regression" };
                 Ok(Value::Model(Arc::new(ModelHandle::new(kind, fields))))
             }
@@ -30343,14 +30666,16 @@ self.eval_grad(loss, wrt)
             "gradient_boosting_model" => {
                 let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
                 let y_raw = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "gradient_boosting_model(X, y, n_trees) needs at least 3 arguments".into(),
+                    msg: "gradient_boosting_model(X, y, [n_trees=100]) needs at least 2 arguments".into(),
                 })?)?;
                 if y_raw.len() != x.rows() {
                     return e(format!("gradient_boosting_model: X has {} rows but y has {} elements", x.rows(), y_raw.len()));
                 }
-                let n_trees = arg_get(&args, 2).ok_or_else(|| EvalError {
-                    msg: "gradient_boosting_model(X, y, n_trees) needs a tree count as the third argument".into(),
-                })?.as_index().map_err(|msg| EvalError { msg })?;
+                svm::sound(f, &x, &y_raw)?;
+                let n_trees = match arg_get(&args, 2) {
+                    None | Some(Value::Nothing) => 100,
+                    Some(v) => v.as_index().map_err(|msg| EvalError { msg: format!("gradient_boosting_model: n_trees: {msg}") })?,
+                };
                 if n_trees == 0 {
                     return e("gradient_boosting_model: n_trees must be at least 1");
                 }
@@ -30393,7 +30718,22 @@ self.eval_grad(loss, wrt)
                     };
                     let mut builder = TreeBuilder::new(&x, &residual, false, max_depth, 2, None, &mut dummy_rng);
                     builder.build_node(&all_rows, 0);
-                    let tree = builder.finish();
+                    let mut tree = builder.finish();
+                    if classification {
+                        // The step that lowers the loss of a leaf is the sum of
+                        // its residuals over the sum of p (1 - p) (Friedman,
+                        // Ann. Stat. 29, 2001, algorithm 5). The mean residual,
+                        // as until v0.4.52, is far too small for a rare class.
+                        let mut sums = vec![(0.0, 0.0); tree.value.len()];
+                        for i in 0..n {
+                            let p = 1.0 / (1.0 + (-running[i]).exp());
+                            let at = &mut sums[proba::leaf(&tree, &matrix_row(&x, i))];
+                            *at = (at.0 + residual[i], at.1 + p * (1.0 - p));
+                        }
+                        for (value, (up, bend)) in tree.value.iter_mut().zip(sums) {
+                            *value = if bend > 1e-150 { up / bend } else { 0.0 };
+                        }
+                    }
                     for i in 0..n {
                         running[i] += learning_rate * tree_predict_row(&tree, &matrix_row(&x, i));
                     }
@@ -30437,105 +30777,78 @@ self.eval_grad(loss, wrt)
                 if classification {
                     fields.push(("neg_label".to_string(), Value::Num(neg_label)));
                     fields.push(("pos_label".to_string(), Value::Num(pos_label)));
+                    fields.push(("classes".to_string(), Value::Vec(Arc::new(vec![neg_label, pos_label]))));
                 }
                 let kind = if classification { "gradient_boosting_classification" } else { "gradient_boosting_regression" };
                 Ok(Value::Model(Arc::new(ModelHandle::new(kind, fields))))
             }
-            // `svm_model(X, y, kernel=, C=, gamma=)` — binary-classification
-            // support vector machine, fit via `svm_smo_fit`'s simplified SMO
-            // (Andrew Ng's CS229 "Simplified SMO" notes — a textbook
-            // dual-coordinate-ascent solver, chosen over full Platt SMO's
-            // heuristic working-set selection because it's straightforward
-            // to verify against a written reference and needs no general QP
-            // dependency). `kernel="linear"` (default) or `"rbf"` (`gamma=`
-            // controls width, default `1/n_features` — the standard
-            // heuristic scikit-learn's own default used before "scale");
-            // `"poly"` (`degree=`/`coef0=`, defaults 3/1) is a stretch-goal
-            // third kernel, exercised far less than the required linear/rbf
-            // pair. `y` must have exactly two distinct values (mapped to
-            // -1/+1 internally, smaller value -> -1); multi-class
-            // (one-vs-rest) wasn't built this pass — see `svm_fit_model`'s
-            // own doc comment. The training kernel (Gram) matrix's `X @ X^T`
-            // cross term is computed via `svm_cross_term`, GPU-accelerated
-            // through the same `gpu_matmul`/`qu_gpu::GpuContext` path when
-            // this crate is built with `--features gpu` (plain CPU matmul
-            // otherwise) — see that function's own doc comment.
+            // Support vector machines -- see `svm.rs`.
             "svm_model" => {
-                let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "svm_model(X, y) needs 2 arguments".into(),
-                })?)?;
-                let kernel = style_str(&style, "kernel").unwrap_or_else(|| "linear".to_string());
-                if !matches!(kernel.as_str(), "linear" | "rbf" | "poly") {
+                let (x, y) = learning_data(&args, f)?;
+                svm::classify(&x, &y, &svm_options(&style, f)?)
+            }
+            "svr_model" => {
+                let (x, y) = learning_data(&args, f)?;
+                let options = svm_options(&style, f)?;
+                let epsilon = match style_entry(&style, "epsilon") {
+                    None => None,
+                    Some(_) => Some(style_num_checked(&style, "epsilon", 0.0, f)?),
+                };
+                if epsilon.is_some_and(|eps| !(eps >= 0.0)) {
+                    return e("svr_model: epsilon must be 0 or larger");
+                }
+                self.no_longer_needed(&style, f, &["learning_rate", "n_iter"]);
+                svm::regress(&x, &y, epsilon, &options)
+            }
+            // The probability of each class -- see `logistic.rs`.
+            "logistic_model" => {
+                let (x, y) = learning_data(&args, f)?;
+                svm::sound(f, &x, &y)?;
+                let l2 = style_num_checked(&style, "l2", 1.0, f)?;
+                if !(l2 >= 0.0 && l2.is_finite()) {
+                    return e(format!("logistic_model: l2={l2} must be 0 or larger"));
+                }
+                let scale = option_flag(f, &style, "scale", true)?;
+                let max_iter = style_count(&style, "max_iter").unwrap_or(100).max(1);
+                self.no_longer_needed(&style, f, &["learning_rate", "n_iter"]);
+                let classes = svm::classes_of(&y);
+                if classes.len() < 2 {
+                    return e("logistic_model: y has only one value -- a classifier needs rows of two classes or more");
+                }
+                if classes.len() > 20 && classes.len() * 2 > y.len() {
                     return e(format!(
-                        "svm_model: unknown kernel `{kernel}` — expected \"linear\", \"rbf\", or \"poly\""
+                        "logistic_model: y has {} different values in {} rows, so it looks like a measured quantity, not like classes -- for that there are `ols_model` and `ridge_model`",
+                        classes.len(),
+                        y.len()
                     ));
                 }
-                let c = style_num(&style, "C").unwrap_or(1.0);
-                if !(c > 0.0) {
-                    return e("svm_model: C must be positive");
+                let class: Vec<usize> = y.iter().map(|v| svm::position(&classes, *v)).collect();
+                let fit = logistic::fit(&x, &class, classes.len(), l2, scale, max_iter)?;
+                if l2 == 0.0 && fit.certain {
+                    self.warn_once(
+                        "logistic:certain",
+                        "note: logistic_model with l2=0 gives some rows a probability of 0 or 1: the classes can be separated, and the coefficients have no finite best value. Leave l2 at 1 for useful numbers.",
+                    );
                 }
-                let gamma = style_num(&style, "gamma").unwrap_or_else(|| {
-                    let d = x.cols();
-                    if d > 0 { 1.0 / d as f64 } else { 1.0 }
-                });
-                let degree = style_num(&style, "degree").unwrap_or(3.0);
-                let coef0 = style_num(&style, "coef0").unwrap_or(1.0);
-                let mut classes: Vec<f64> = y.clone();
-                classes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-                classes.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-                if classes.len() > 2 {
-                    svm_fit_multiclass(self, &x, &y, &classes, &kernel, c, gamma, degree, coef0, seed.unwrap_or(0))
-                } else {
-                    svm_fit_model(self, &x, &y, &kernel, c, gamma, degree, coef0, seed.unwrap_or(0))
+                let two = classes.len() == 2;
+                let mut fields = vec![
+                    ("coef".to_string(), if two {
+                        Value::Vec(Arc::new(fit.coef[0].clone()))
+                    } else {
+                        Value::Mat(Arc::new(Matrix::from_rows(&fit.coef).map_err(|se| EvalError { msg: se.to_string() })?))
+                    }),
+                    ("intercept".to_string(), if two { Value::Num(fit.intercept[0]) } else { Value::Vec(Arc::new(fit.intercept)) }),
+                    ("classes".to_string(), Value::Vec(Arc::new(classes.clone()))),
+                ];
+                if two {
+                    fields.push(("neg_label".to_string(), Value::Num(classes[0])));
+                    fields.push(("pos_label".to_string(), Value::Num(classes[1])));
                 }
-            }
-            // `logistic_model(X, y, [learning_rate=0.1], [n_iter=1000])` —
-            // see `logistic_fit_model`'s own doc comment for the algorithm
-            // (plain gradient descent, hand-derived gradient — not
-            // autodiff, unlike `curve_fit`) and its scope limits.
-            "logistic_model" => {
-                let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "logistic_model(X, y) needs 2 arguments".into(),
-                })?)?;
-                let lr = style_num(&style, "learning_rate").unwrap_or(0.1);
-                if !(lr > 0.0) {
-                    return e("logistic_model: learning_rate must be positive");
-                }
-                let n_iter = style_count(&style, "n_iter").unwrap_or(1000);
-                if n_iter == 0 {
-                    return e("logistic_model: n_iter must be at least 1");
-                }
-                logistic_fit_model(&x, &y, lr, n_iter)
-            }
-            // `svr_model(X, y, [C=], [epsilon=], [learning_rate=],
-            // [n_iter=])` — see `svr_fit_model`'s own doc comment for the
-            // algorithm (linear-kernel, primal subgradient descent) and
-            // why it's scoped that way rather than a kernelized dual SMO
-            // solver.
-            "svr_model" => {
-                let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
-                let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "svr_model(X, y) needs 2 arguments".into(),
-                })?)?;
-                let c = style_num(&style, "C").unwrap_or(1.0);
-                if !(c > 0.0) {
-                    return e("svr_model: C must be positive");
-                }
-                let epsilon = style_num(&style, "epsilon").unwrap_or(0.1);
-                if epsilon < 0.0 {
-                    return e("svr_model: epsilon must be non-negative");
-                }
-                let lr = style_num(&style, "learning_rate").unwrap_or(0.01);
-                if !(lr > 0.0) {
-                    return e("svr_model: learning_rate must be positive");
-                }
-                let n_iter = style_count(&style, "n_iter").unwrap_or(1000);
-                if n_iter == 0 {
-                    return e("svr_model: n_iter must be at least 1");
-                }
-                svr_fit_model(&x, &y, c, epsilon, lr, n_iter)
+                fields.push(("l2".to_string(), Value::Num(l2)));
+                fields.push(("n_iter".to_string(), Value::Num((fit.losses.len() - 1) as f64)));
+                fields.push(("converged".to_string(), Value::Bool(fit.converged)));
+                fields.push(("train_loss_history".to_string(), Value::Vec(Arc::new(fit.losses))));
+                Ok(Value::Model(Arc::new(ModelHandle::new("logistic", fields))))
             }
             // `predict(model, Xnew)` — callable as `model.predict(Xnew)`
             // via the existing `recv.method(args)` sugar. Dispatches on
@@ -30558,6 +30871,9 @@ self.eval_grad(loss, wrt)
                     let xnew = arg_get(&args, 1).ok_or_else(|| EvalError {
                         msg: "predict(net, X) needs a model and an input".into(),
                     })?.clone();
+                    if let Some(k) = ["proba", "decision"].into_iter().find(|k| style_entry(&style, k).is_some()) {
+                        return e(format!("predict: a network gives the numbers of its last layer and takes no `{k}=`. For classes that is softmax_rows(net.predict(X)); quick_mlp(X, y) with a label for each row knows `proba=true`"));
+                    }
                     return sequential_predict(self, &m, &xnew);
                 }
                 // `net.predict(X)` for the two model-zoo kinds that can't
@@ -30633,7 +30949,27 @@ self.eval_grad(loss, wrt)
                 // returns an `(M, 2)` matrix (column 0 mean, column 1
                 // variance); anything else falls through to the plain mean
                 // vector every other regressor returns.
-                if m.kind == "gaussian_process" {
+                let proba = option_flag(f, &style, "proba", false)?;
+                let decision = option_flag(f, &style, "decision", false)?;
+                let variance = option_flag(f, &style, "variance", false)?;
+                if variance && (proba || decision) {
+                    return e("predict: `variance=` belongs to a gaussian_process, `proba=` and `decision=` to a classifier -- ask for one of them");
+                }
+                // Behind the steps of a pipeline there may be one as well.
+                let (m, args) = if variance && m.kind == "pipeline_fitted" {
+                    let (inner, x) = last_model(self, &m, arg_get(&args, 1).unwrap_or(&Value::Nothing))?;
+                    (inner.clone(), vec![Value::Model(inner), x])
+                } else {
+                    (m, args)
+                };
+                if variance && m.kind != "gaussian_process" {
+                    return e(format!(
+                        "predict: `variance=` belongs to a gaussian_process, which says how sure it is of a number; this is a {} model{}",
+                        m.kind,
+                        if m.field("classes").is_some() { ". A classifier says how sure it is with `proba=true`" } else { "" }
+                    ));
+                }
+                if m.kind == "gaussian_process" && !proba && !decision {
                     let mut xnew = arg_get(&args, 1).ok_or_else(|| EvalError {
                         msg: "predict(gp, Xnew) needs a model and an input".into(),
                     })?.to_matrix().map_err(|msg| EvalError { msg })?;
@@ -30641,9 +30977,8 @@ self.eval_grad(loss, wrt)
                     if matches!(arg_get(&args, 1), Some(Value::Vec(_))) && gp_predict_parts(&m, &xnew).is_err() {
                         xnew = xnew.transpose();
                     }
-                    let want_var = matches!(style_entry(&style, "variance"), Some((_, v)) if truthy(v));
                     let (means, vars) = gp_predict_parts(&m, &xnew)?;
-                    if !want_var {
+                    if !variance {
                         return Ok(Value::Vec(Arc::new(means)));
                     }
                     let rows: Vec<Vec<f64>> =
@@ -30654,6 +30989,25 @@ self.eval_grad(loss, wrt)
                 let xnew_val = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "predict(model, X) needs a model and an input".into(),
                 })?;
+                // How sure, instead of which: see `proba.rs`. The steps of a
+                // pipeline come first.
+                if proba || decision {
+                    let (m, x) = last_model(self, &m, xnew_val)?;
+                    let answer = |x: &Matrix| {
+                        if proba {
+                            return proba::predict(&m, x);
+                        }
+                        if m.kind != "svm" {
+                            return e(format!("predict: `decision=true` is the distance to the boundary of an SVM with two classes, not of a {} model", m.kind));
+                        }
+                        Ok(Value::Vec(Arc::new(svm::decide(&m, x)?)))
+                    };
+                    let xm = x.to_matrix().map_err(|msg| EvalError { msg })?;
+                    return match (answer(&xm), &x) {
+                        (Err(refused), Value::Vec(p)) if p.len() > 1 && refused.msg.contains("feature") => answer(&xm.transpose()),
+                        (out, _) => out,
+                    };
+                }
                 model_predict(self, &m, xnew_val)
             }
             // `update(state, ...)` — callable as `state.update(...)`. The
@@ -30835,6 +31189,9 @@ self.eval_grad(loss, wrt)
                 // BACKLOG.md's "single-param-blob limitation" entry).
                 if spec.kind == "sequential" {
                     return sequential_fit(self, &spec, &args, &style);
+                }
+                if spec.kind == "mlp_classification" {
+                    return proba::fit_labelled(self, &spec, &args, &style);
                 }
                 // `net.fit(X, y, [epochs=], [lr=])` for the two model-zoo
                 // kinds outside `sequential`'s layer protocol — see
@@ -31853,10 +32210,10 @@ self.eval_grad(loss, wrt)
                 }
 
                 let columns = vec![
-                    ("byte".to_string(), Column::Num(bytes)),
+                    ("byte".to_string(), Column::Num(bytes.into())),
                     ("hex".to_string(), Column::Str(hexes)),
-                    ("start".to_string(), Column::Num(starts)),
-                    ("valid".to_string(), Column::Num(valids)),
+                    ("start".to_string(), Column::Num(starts.into())),
+                    ("valid".to_string(), Column::Num(valids.into())),
                     ("error".to_string(), Column::Str(errors)),
                 ];
                 Ok(Value::Table(Arc::new(
@@ -32037,15 +32394,15 @@ self.eval_grad(loss, wrt)
                 // for the same reason a partial UART frame is.
 
                 let mut columns = vec![
-                    ("frame".to_string(), Column::Num(frames)),
-                    ("start".to_string(), Column::Num(starts)),
+                    ("frame".to_string(), Column::Num(frames.into())),
+                    ("start".to_string(), Column::Num(starts.into())),
                 ];
                 if mosi_lv.is_some() {
-                    columns.push(("mosi".to_string(), Column::Num(mosi_bytes)));
+                    columns.push(("mosi".to_string(), Column::Num(mosi_bytes.into())));
                     columns.push(("mosi_hex".to_string(), Column::Str(mosi_hexes)));
                 }
                 if miso_lv.is_some() {
-                    columns.push(("miso".to_string(), Column::Num(miso_bytes)));
+                    columns.push(("miso".to_string(), Column::Num(miso_bytes.into())));
                     columns.push(("miso_hex".to_string(), Column::Str(miso_hexes)));
                 }
                 Ok(Value::Table(Arc::new(
@@ -33844,10 +34201,29 @@ self.eval_grad(loss, wrt)
             // from `xcorr` (a full lag-by-lag correlation *vector*): this
             // is the single zero-lag, normalized-to-[-1,1] scalar summary.
             "corr" => {
-                let x = to_vec(arg0(&args)?)?;
-                let y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
-                    msg: "corr(x, y) needs 2 arguments".into(),
+                let mut x = to_vec(arg0(&args)?)?;
+                let mut y = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
+                    msg: "corr(x, y) needs 2 arguments -- between the columns of a matrix: `corrcoef(X)`".into(),
                 })?)?;
+                match style_str(&style, "method").as_deref() {
+                    None | Some("pearson") => {}
+                    Some(method @ ("spearman" | "kendall")) => {
+                        if x.len() != y.len() || x.len() < 2 {
+                            return e(format!("corr: x has {} values, y {} -- both have the same number, 2 or more", x.len(), y.len()));
+                        }
+                        // As in the plain correlation: a missing value has no rank.
+                        if x.iter().chain(&y).any(|v| v.is_nan()) {
+                            return Ok(Value::Num(f64::NAN));
+                        }
+                        x.iter_mut().chain(&mut y).for_each(|v| *v += 0.0);
+                        if method == "kendall" {
+                            return Ok(Value::Num(hypothesis_math::kendall(&x, &y, hypothesis_math::Tail::Both).0));
+                        }
+                        let ranks = |v: &[f64]| hypothesis_math::ranks2(v).0.into_iter().map(|r| r as f64).collect::<Vec<_>>();
+                        (x, y) = (ranks(&x), ranks(&y));
+                    }
+                    Some(other) => return e(format!("corr: method=\"{other}\" is not known -- \"pearson\", \"spearman\" or \"kendall\"")),
+                }
                 numeric::transforms::corr(&x, &y)
                     .map(Value::Num)
                     .map_err(|ne| EvalError { msg: ne.to_string() })
@@ -34521,6 +34897,20 @@ self.eval_grad(loss, wrt)
             // recurrence cannot represent the poles precisely. That is why
             // `butter` returns sections. This says so rather than refusing,
             // because a ported script is usually right about what it wants.
+            // The coefficients are real, so the two parts do not mix.
+            "filter_ba" | "lfilter" | "filtfilt" | "sosfilt" if matches!(args.last(), Some(Value::CVec(_))) => {
+                mark_all_args_read();
+                let Some(Value::CVec(z)) = args.last() else { unreachable!("tested one line above") };
+                let mut part = |g: fn(&Complex64) -> f64| -> R<Vec<f64>> {
+                    let mut call = args.clone();
+                    if let Some(x) = call.last_mut() {
+                        *x = Value::Vec(Arc::new(z.iter().map(g).collect()));
+                    }
+                    to_vec(&self.call_named(f, call, None, None, style.clone())?)
+                };
+                let (re, im) = (part(|c| c.re)?, part(|c| c.im)?);
+                Ok(Value::CVec(Arc::new(re.into_iter().zip(im).map(|(re, im)| Complex64::new(re, im)).collect())))
+            }
             "filter_ba" | "lfilter" => {
                 let b = to_vec(arg0(&args)?)?;
                 let a = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
@@ -34601,6 +34991,24 @@ self.eval_grad(loss, wrt)
             // distortion entirely, the standard offline-analysis choice.
             // Same `Signal`-`Fs`-preserving convention as `sosfilt` above.
             "filtfilt" => {
+                // `filtfilt(b, a, x)`, as in MATLAB and SciPy.
+                if let [b, a, x_arg] = args.as_slice() {
+                    mark_all_args_read();
+                    let of = |what: &str, v: &Value| to_vec(v).map_err(|err| EvalError { msg: format!("filtfilt(b, a, x): {what}: {}", err.msg) });
+                    let (b, a, x) = (of("b", b)?, of("a", a)?, of("x", x_arg)?);
+                    if b.is_empty() || !a.first().is_some_and(|a| *a != 0.0) {
+                        return e("filtfilt(b, a, x): b has one coefficient or more, and a[0] is not 0");
+                    }
+                    let pad = 3 * a.len().max(b.len());
+                    if !x.is_empty() && x.len() <= pad {
+                        return e(format!("filtfilt: the signal has {} samples but this filter pads each end by {pad}, so it needs more than {pad}", x.len()));
+                    }
+                    if a.len().max(b.len()) > 9 && a.len() > 1 {
+                        let msg = "filtfilt(b, a, x) with more than 9 coefficients loses accuracy -- `filtfilt(butter(...), x)` works in sections and does not";
+                        self.warn_once("filtfilt-direct", msg);
+                    }
+                    return Ok(same_rate_as(x_arg, numeric::filter::ba_filtfilt(&b, &a, &x)));
+                }
                 let repr = filter_repr_from_value(arg0(&args)?)?;
                 let x_arg = arg_get(&args, 1).ok_or_else(|| EvalError {
                     msg: "filtfilt(filt, x) needs 2 arguments".into(),
@@ -37715,6 +38123,8 @@ self.eval_grad(loss, wrt)
                 Ok(shape_random_output(rows, cols, out))
             }
             // isin/union/shuffle/roll/cummax/... -- `everyday.rs`
+            f if hypothesis::NAMES.contains(&f) => hypothesis::call(self, f, &args, seed, &style),
+            f if tally_ops::NAMES.contains(&f) => tally_ops::call(self, f, &args, &style),
             f if everyday::NAMES.contains(&f) => {
                 let mut local;
                 let rng: &mut Rng = match seed {
@@ -39564,7 +39974,14 @@ self.eval_grad(loss, wrt)
             // which takes already-aggregated (x, height) pairs.
             "hist" | "histogram" => {
                 self.figures += 1;
-                let samples = to_vec(arg0(&args)?)?;
+                let mut samples = to_vec(arg0(&args)?)?;
+                // A missing value was counted in the first bin until v0.4.53.
+                let all = samples.len();
+                samples.retain(|v| v.is_finite());
+                if samples.len() < all {
+                    let n = all - samples.len();
+                    self.warn_once(&format!("{f}-missing"), &format!("{f} leaves out {n} value{} that {} missing (nan) or infinite.", if n == 1 { "" } else { "s" }, if n == 1 { "is" } else { "are" }));
+                }
                 let bins = count_at(&args, 1)
                     .or_else(|| style_count(&style, "bins"))
                     .unwrap_or_else(|| ((samples.len() as f64).sqrt().ceil() as usize).max(1));
@@ -40376,9 +40793,19 @@ self.eval_grad(loss, wrt)
                             ),
                         });
                 }
+                match arg_get(&args, 0) {
+                    Some(Value::List(rows)) if style.is_empty() && rows.iter().all(|r| matches!(r, Value::Record(_) | Value::Dict(_))) => {
+                        return Ok(Value::Table(Arc::new(table_ops::from_records(f, rows)?)));
+                    }
+                    Some(Value::Mat(m)) if style.is_empty() => {
+                        return Ok(Value::Table(Arc::new(table_ops::from_matrix(f, m, arg_get(&args, 1))?)));
+                    }
+                    _ => {}
+                }
                 if style.is_empty() {
                     return e(format!(
-                        "{f}(name=values, ...) needs at least one named column, or one string of CSV text -- {f}(\"a, b\n1, 2\")"
+                        "{f}(name=values, ...) needs at least one named column, a list of records -- {f}([{{a = 1, b = 2}}, {{a = 3, b = 4}}]) --, \
+                         a matrix, or one string of CSV text -- {f}(\"a, b\\n1, 2\")"
                     ));
                 }
                 // The keyword NAMES are the column names -- caller's
@@ -40386,7 +40813,7 @@ self.eval_grad(loss, wrt)
                 mark_style_read_all();
                 // a scalar column (a constant label, say) broadcasts to the
                 // row count set by whichever columns are actual vectors.
-                enum Spec { Vec(Vec<f64>), Str(String), StrVec(Vec<String>) }
+                enum Spec { Vec(Vec<f64>, bool), Str(String), StrVec(Vec<String>) }
                 let mut specs = Vec::with_capacity(style.len());
                 for (name, value) in &style {
                     let spec = match value {
@@ -40411,21 +40838,28 @@ self.eval_grad(loss, wrt)
                                     .collect(),
                             )
                         }
-                        other => Spec::Vec(to_vec(other)?),
+                        other => {
+                            let logical = match other {
+                                Value::Mask(_) | Value::Bool(_) => true,
+                                Value::List(items) => !items.is_empty() && items.iter().all(|v| matches!(v, Value::Bool(_))),
+                                _ => false,
+                            };
+                            Spec::Vec(to_vec(other)?, logical)
+                        }
                     };
                     specs.push((name.clone(), spec));
                 }
                 let nrows = specs.iter().filter_map(|(_, s)| match s {
-                    Spec::Vec(v) => Some(v.len()),
+                    Spec::Vec(v, _) => Some(v.len()),
                     Spec::StrVec(v) => Some(v.len()),
                     Spec::Str(_) => None,
                 }).max().unwrap_or(1);
                 let mut columns = Vec::with_capacity(specs.len());
                 for (name, spec) in specs {
                     let column = match spec {
-                        Spec::Vec(v) if v.len() == nrows => Column::Num(v),
-                        Spec::Vec(v) if v.len() == 1 => Column::Num(vec![v[0]; nrows]),
-                        Spec::Vec(v) => return e(format!("table: column `{name}` has {} rows, expected {nrows}", v.len())),
+                        Spec::Vec(v, logical) if v.len() == nrows => Column::Num(table::Nums::from(v).as_logical(logical)),
+                        Spec::Vec(v, logical) if v.len() == 1 => Column::Num(table::Nums::from(vec![v[0]; nrows]).as_logical(logical)),
+                        Spec::Vec(v, _) => return e(format!("table: column `{name}` has {} rows, expected {nrows}", v.len())),
                         Spec::Str(s) => Column::Str(vec![s; nrows]),
                         Spec::StrVec(v) if v.len() == nrows => Column::Str(v),
                         Spec::StrVec(v) if v.len() == 1 => Column::Str(vec![v[0].clone(); nrows]),
@@ -40528,17 +40962,9 @@ self.eval_grad(loss, wrt)
                 // seven `#` lines naming the run and its SNR), and without
                 // this the first of them is read as the column names and
                 // every number after it fails to parse.
-                let text = match style_str(&style, "comment") {
-                    Some(marker) if !marker.is_empty() => text
-                        .lines()
-                        .filter(|l| !l.trim_start().starts_with(&marker))
-                        .collect::<Vec<&str>>()
-                        .join("
-"),
-                    _ => text,
-                };
+                let comment = style_str(&style, "comment").unwrap_or_default();
                 Ok(Value::Table(Arc::new(
-                    Table::from_csv_opts(&text, headers, &sep, &decimal).map_err(|msg| EvalError { msg })?,
+                    Table::from_csv_without(&text, headers, &sep, &decimal, &comment).map_err(|msg| EvalError { msg })?,
                 )))
             }
             // `read_mat(path)` -- a MATLAB Level 5 `.mat` file, as a record
@@ -40651,7 +41077,7 @@ self.eval_grad(loss, wrt)
                 let Value::Table(t) = arg0(&args)? else {
                     return e("select(table, \"col\", ...) needs a table as its first argument");
                 };
-                let names: Vec<String> = arg_all(&args)[1..].iter().map(display_value).collect();
+                let names = table_ops::names_from(f, &args, 1)?;
                 Ok(Value::Table(Arc::new(t.select(&names).map_err(|msg| EvalError { msg })?)))
             }
             "filter" => {
@@ -40675,7 +41101,10 @@ self.eval_grad(loss, wrt)
                     mark_all_args_read();
                     return self.call_named("sosfilt", args, None, None, style);
                 }
-                if args.len() == 3 && args.iter().all(|a| matches!(a, Value::Num(_) | Value::Vec(_) | Value::Mat(_) | Value::Signal(..))) {
+                if let (3, Some(Value::Table(_))) = (args.len(), args.last()) {
+                    return e("filter(b, a, x): x is a table -- `filter(b, a, t, axis=0)` filters each of its columns");
+                }
+                if args.len() == 3 && args.iter().all(|a| matches!(a, Value::Num(_) | Value::Vec(_) | Value::Mat(_) | Value::Signal(..) | Value::CVec(_))) {
                     mark_all_args_read();
                     return self.call_named("lfilter", args, None, None, style);
                 }
@@ -40732,53 +41161,6 @@ self.eval_grad(loss, wrt)
                     _ => return e("filter(table, mask) needs a logical mask as its second argument, e.g. filter(df, df.x > 0)"),
                 };
                 Ok(Value::Table(Arc::new(t.filter_mask(mask).map_err(|msg| EvalError { msg })?)))
-            }
-            "sort_by" => {
-                let Value::Table(t) = arg0(&args)? else {
-                    return e("sort_by(table, \"col\", [descending]) needs a table as its first argument");
-                };
-                let col = text_arg(&args, 1)?;
-                // Keyword and positional spellings, checked by one rule.
-                let descending = sort_descending(f, &args, 2, &style)?;
-                Ok(Value::Table(Arc::new(t.sort_by(&col, descending).map_err(|msg| EvalError { msg })?)))
-            }
-            // `group_by_agg(table, "group_col", "value_col", "agg")` — the
-            // original single-`(col,agg)` form, unchanged — OR
-            // `group_by_agg(table, "group_col", [(col1,"agg1"), (col2,"agg2"), ...])`
-            // — a single call computing every listed `(column, aggregate)`
-            // pair in one pass over the table (`Table::group_by_agg_multi`;
-            // see its doc comment for why that's genuinely one pass, not the
-            // single-spec reduction called once per spec). The spec-list
-            // argument is a parenthesized `Value::List` of 2-element
-            // `Value::List` pairs, matching `drop`'s own "single list
-            // argument for several at once" convention (`[...]` is always a
-            // numeric literal in Qu, so a bracketed pair list isn't an
-            // option — see `drop`'s doc comment above).
-            "group_by_agg" => {
-                let Value::Table(t) = arg0(&args)? else {
-                    return e("group_by_agg(table, \"group_col\", \"value_col\", \"agg\") needs a table as its first argument");
-                };
-                let group_col = text_arg(&args, 1)?;
-                let specs: Vec<(String, String)> = match arg_get(&args, 2) {
-                    Some(Value::List(items)) => items
-                        .iter()
-                        .map(|item| match item {
-                            Value::List(pair) if pair.len() == 2 => {
-                                Ok((display_value(&pair[0]), display_value(&pair[1])))
-                            }
-                            other => e(format!(
-                                "group_by_agg: each aggregate spec must be a (column, aggregate) pair, found {}",
-                                other.type_name()
-                            )),
-                        })
-                        .collect::<R<Vec<_>>>()?,
-                    _ => {
-                        let value_col = text_arg(&args, 2)?;
-                        let agg = arg_get(&args, 3).map(display_value).unwrap_or_else(|| "mean".to_string());
-                        vec![(value_col, agg)]
-                    }
-                };
-                Ok(Value::Table(Arc::new(t.group_by_agg_multi(&group_col, &specs).map_err(|msg| EvalError { msg })?)))
             }
             // `data.drop("col")` / `data.drop(("col1", "col2"))` — a new
             // `Table` with the named column(s) removed (see `Table::drop`'s
@@ -40957,6 +41339,7 @@ self.eval_grad(loss, wrt)
                 for (k, v) in fields.iter() {
                     let cell = match v {
                         Value::Num(n) => Cell::Num(*n),
+                        Value::Bool(b) => Cell::Bool(*b),
                         Value::Str(s) => Cell::Str(s.to_string()),
                         other => {
                             return e(format!(
@@ -41055,7 +41438,7 @@ self.eval_grad(loss, wrt)
                     if xs.is_empty() {
                         let mut stats = vec![f64::NAN; stat_names.len()];
                         stats[0] = 0.0;
-                        columns.push((name.clone(), Column::Num(stats)));
+                        columns.push((name.clone(), Column::Num(stats.into())));
                         continue;
                     }
                     let stats = vec![
@@ -41068,7 +41451,7 @@ self.eval_grad(loss, wrt)
                         quantile_of(xs, 0.75)?,
                         xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
                     ];
-                    columns.push((name.clone(), Column::Num(stats)));
+                    columns.push((name.clone(), Column::Num(stats.into())));
                 }
                 Ok(Value::Table(Arc::new(Table::from_columns(columns).map_err(|msg| EvalError { msg })?)))
             }
@@ -41144,7 +41527,7 @@ self.eval_grad(loss, wrt)
             }
             // `sns_bar(df, groupcol, valuecol, [agg])` — aggregates
             // (`mean` by default) `valuecol` within each `groupcol` value
-            // and plots the result as real bars (reuses `Table::group_by_agg`).
+            // and plots the result as real bars.
             "sns_bar" => {
                 let Value::Table(t) = arg0(&args)? else {
                     return e("sns_bar(df, groupcol, valuecol, [agg]) needs a table as its first argument");
@@ -41152,10 +41535,9 @@ self.eval_grad(loss, wrt)
                 let group_col = text_arg(&args, 1)?;
                 let value_col = text_arg(&args, 2)?;
                 let agg = arg_get(&args, 3).map(display_value).unwrap_or_else(|| "mean".to_string());
-                let grouped = t.group_by_agg(&group_col, &value_col, &agg).map_err(|msg| EvalError { msg })?;
-                let n = grouped.nrows();
-                let x: Vec<f64> = (0..n).map(|i| i as f64).collect();
-                let y = grouped.col_num(&format!("{agg}_{value_col}")).map_err(|msg| EvalError { msg })?.to_vec();
+                let t = Arc::clone(t);
+                let y = table_ops::grouped(self, f, &t, &group_col, &value_col, &agg)?;
+                let x: Vec<f64> = (0..y.len()).map(|i| i as f64).collect();
                 let panel = self.figure.panel_for_new_series();
                 panel.series.push(plotting::Series { x, y, label: None, marker: "bar".into(), color: None, ..Default::default() });
                 self.figures += 1;
@@ -43231,7 +43613,7 @@ self.eval_grad(loss, wrt)
                 }
                 let x_mat = x_val.to_matrix().map_err(|msg| EvalError { msg })?;
                 let (n, d) = x_mat.shape();
-                let baseline = model_score(self, &m, &x_val, Some(&y_val))?.as_num().map_err(|msg| EvalError { msg })?;
+                let baseline = model_score(self, &m, &as_learned(&m, x_mat.clone()), Some(&y_val))?.as_num().map_err(|msg| EvalError { msg })?;
                 let mut rng = Rng::new(seed.unwrap_or(0));
                 let mut importances = Vec::with_capacity(d);
                 for col in 0..d {
@@ -43243,7 +43625,7 @@ self.eval_grad(loss, wrt)
                             let src = x_mat.get(perm[r], col).unwrap_or(0.0);
                             let _ = perturbed.set(r, col, src);
                         }
-                        let score = model_score(self, &m, &Value::Mat(Arc::new(perturbed)), Some(&y_val))?
+                        let score = model_score(self, &m, &as_learned(&m, perturbed), Some(&y_val))?
                             .as_num()
                             .map_err(|msg| EvalError { msg })?;
                         drop_sum += baseline - score;
@@ -43440,7 +43822,9 @@ self.eval_grad(loss, wrt)
                 let shuffle = style_num(&style, "shuffle").map(|v| v != 0.0).unwrap_or(true);
                 let metric = cv_metric_arg(&style, "cross_val")?;
                 let fold_of = self.cv_fold_assignment(n, k, seed, shuffle);
-                let scores = self.cv_scores(&fit, &all[3..], &all[1], &y, &fold_of, k, &metric, None)?;
+                let scores = self.on_parts_of(&y, &metric, |me| {
+                    me.cv_scores(&fit, &all[3..], &all[1], &y, &fold_of, k, &metric, None)
+                })?;
                 Ok(cv_summary(&scores, k, &metric))
             }
             // `learning_curve(fit, X, y, [extra...], [sizes=], [folds=5],
@@ -43496,38 +43880,44 @@ self.eval_grad(loss, wrt)
                 let mut all_params: Vec<Value> = Vec::with_capacity(total);
                 let mut means: Vec<f64> = Vec::with_capacity(total);
                 let mut best: Option<(usize, f64)> = None;
-                for combo in 0..total {
-                    // mixed radix: the LAST name in the grid varies fastest
-                    let mut rem = combo;
-                    let mut picks = vec![0usize; axes.len()];
-                    for a in (0..axes.len()).rev() {
-                        picks[a] = rem % axes[a].1.len();
-                        rem /= axes[a].1.len();
+                self.on_parts_of(&y, &metric, |me| {
+                    for combo in 0..total {
+                        // mixed radix: the LAST name in the grid varies fastest
+                        let mut rem = combo;
+                        let mut picks = vec![0usize; axes.len()];
+                        for a in (0..axes.len()).rev() {
+                            picks[a] = rem % axes[a].1.len();
+                            rem /= axes[a].1.len();
+                        }
+                        let params: Vec<(String, Value)> = axes
+                            .iter()
+                            .zip(&picks)
+                            .map(|((name, vals), &i)| (name.clone(), vals[i].clone()))
+                            .collect();
+                        let p = Value::Record(Arc::new(params));
+                        let scores = me.cv_scores(&fit, &[], &all[1], &y, &fold_of, k, &metric, Some(&p))?;
+                        let (mean, std) = ml_eval::mean_std(&scores);
+                        let better = match best {
+                            // A score that is no number is not the best one.
+                            None => !mean.is_nan(),
+                            Some((_, b)) => (lower && mean < b) || (!lower && mean > b),
+                        };
+                        if better {
+                            best = Some((combo, mean));
+                        }
+                        means.push(mean);
+                        rows.push(Value::Record(Arc::new(vec![
+                            ("params".to_string(), p.clone()),
+                            ("mean".to_string(), Value::Num(mean)),
+                            ("std".to_string(), Value::Num(std)),
+                        ])));
+                        all_params.push(p);
                     }
-                    let params: Vec<(String, Value)> = axes
-                        .iter()
-                        .zip(&picks)
-                        .map(|((name, vals), &i)| (name.clone(), vals[i].clone()))
-                        .collect();
-                    let p = Value::Record(Arc::new(params));
-                    let scores = self.cv_scores(&fit, &[], &all[1], &y, &fold_of, k, &metric, Some(&p))?;
-                    let (mean, std) = ml_eval::mean_std(&scores);
-                    let better = match best {
-                        None => true,
-                        Some((_, b)) => (lower && mean < b) || (!lower && mean > b),
-                    };
-                    if better {
-                        best = Some((combo, mean));
-                    }
-                    means.push(mean);
-                    rows.push(Value::Record(Arc::new(vec![
-                        ("params".to_string(), p.clone()),
-                        ("mean".to_string(), Value::Num(mean)),
-                        ("std".to_string(), Value::Num(std)),
-                    ])));
-                    all_params.push(p);
-                }
-                let (bi, bs) = best.expect("a grid has at least one combination");
+                    Ok(())
+                })?;
+                let Some((bi, bs)) = best else {
+                    return e("grid_search: every setting has the score nan, so none is the best -- look at one of them with cross_val");
+                };
                 Ok(Value::Record(Arc::new(vec![
                     ("best_params".to_string(), all_params[bi].clone()),
                     ("best_score".to_string(), Value::Num(bs)),
@@ -45670,6 +46060,7 @@ self.eval_grad(loss, wrt)
                 let k = arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: "knn_model(X, y, k) needs a neighbor count as the third argument".into(),
                 })?.as_index().map_err(|msg| EvalError { msg })?;
+                svm::sound(f, &x, &y)?;
                 if k == 0 || k > x.rows() {
                     return e(format!("knn_model: k={k} must be between 1 and the number of rows ({})", x.rows()));
                 }
@@ -45682,13 +46073,16 @@ self.eval_grad(loss, wrt)
                 } else {
                     "regression".to_string()
                 };
-                let fields = vec![
-                    ("x".to_string(), Value::Mat(Arc::new(x))),
-                    ("y".to_string(), Value::Vec(Arc::new(y))),
+                let mut fields = vec![
                     ("k".to_string(), Value::Num(k as f64)),
                     ("metric".to_string(), Value::Str(metric.into())),
-                    ("kind".to_string(), Value::Str(kind.into())),
                 ];
+                if kind == "classification" {
+                    fields.push(("classes".to_string(), Value::Vec(Arc::new(proba::labels_in(&y)))));
+                }
+                fields.push(("kind".to_string(), Value::Str(kind.into())));
+                fields.push(("x".to_string(), Value::Mat(Arc::new(x))));
+                fields.push(("y".to_string(), Value::Vec(Arc::new(y))));
                 Ok(Value::Model(Arc::new(ModelHandle::new("knn", fields))))
             }
             // `kmedians_model(X, k, [seed=])` — `kmeans_model`'s robust-to-
@@ -46088,6 +46482,10 @@ self.eval_grad(loss, wrt)
             "figure_data" => figure_ops::figure_data(self, arg_all(&args), &style),
             "pick_file" => pick_ops::pick_file(self, arg_all(&args), &style),
             "pick_folder" => pick_ops::pick_folder(self, arg_all(&args), &style),
+            // v0.4.53, `program_ops.rs`.
+            "program_file" => program_ops::program_file(self, arg_all(&args)),
+            "program_folder" => program_ops::program_folder(self),
+            "user_folder" => program_ops::user_folder(self, arg_all(&args)),
             "stop_server" => serve_ops::stop_server(self),
             "page_send" => serve_ops::page_send(self, arg_all(&args)),
             "http_reply" => serve_ops::http_reply(arg_all(&args), &style),
@@ -46226,6 +46624,23 @@ self.eval_grad(loss, wrt)
                 self.note(&format!("{who}: {n} {s} at {axis} <= 0 {was} not on a log axis and left out"));
             }
         }
+    }
+
+    /// The text that a string in a script stands for, `None` when a part of it
+    /// is calculated: `"day_{n}.csv"`.
+    pub fn plain_text(raw: &str) -> Option<String> {
+        let mut rest = raw.chars().peekable();
+        while let Some(c) = rest.next() {
+            match c {
+                '\\' => drop(rest.next()),
+                '{' => drop(rest.next_if_eq(&'{')?),
+                _ => {}
+            }
+        }
+        if !raw.contains(['\\', '$', '{', '}']) {
+            return Some(raw.to_string());
+        }
+        Interp::new().interpolate(raw).ok()
     }
 
     fn interpolate(&mut self, raw: &str) -> R<String> {
@@ -46555,6 +46970,7 @@ self.eval_grad(loss, wrt)
 fn cell_to_value(c: Cell) -> Value {
     match c {
         Cell::Num(n) => Value::Num(n),
+        Cell::Bool(b) => Value::Bool(b),
         Cell::Str(s) => Value::Str(s.into()),
     }
 }
@@ -48872,6 +49288,10 @@ fn to_cow(v: &Value) -> R<Cow<'_, [f64]>> {
                 None => e("expected a numeric vector, found list".to_string()),
             }
         }
+        Value::Table(t) => {
+            let one = t.column_names().into_iter().find(|n| t.col_num(n).is_ok()).map_or(String::new(), |n| format!(", as in `t.{n}`"));
+            e(format!("expected a numeric vector, found table -- take one column{one}, or all of them: `t as matrix`"))
+        }
         other => e(format!(
             "expected a numeric vector, found {}",
             other.type_name()
@@ -49269,16 +49689,11 @@ fn histogram_bins(samples: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
     if samples.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let lo = samples.iter().cloned().fold(f64::INFINITY, f64::min);
-    let hi = samples.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let width = if (hi - lo).abs() < 1e-15 { 1.0 } else { (hi - lo) / bins as f64 };
-    let mut counts = vec![0.0; bins];
-    for &s in samples {
-        let idx = (((s - lo) / width) as usize).min(bins - 1);
-        counts[idx] += 1.0;
-    }
-    let centers: Vec<f64> = (0..bins).map(|i| lo + width * (i as f64 + 0.5)).collect();
-    (centers, counts)
+    // The same bins that `histcounts` gives as numbers.
+    let Ok((lo, hi)) = tally_ops::spread(samples) else { return (Vec::new(), Vec::new()) };
+    let edges = tally_ops::even_edges(lo, hi, bins);
+    let centers = edges.windows(2).map(|w| 0.5 * (w[0] + w[1])).collect();
+    (centers, tally_ops::count_into(samples, &edges))
 }
 
 /// Refuse a marker the renderer has no glyph for: it would draw a line.
@@ -49948,6 +50363,11 @@ fn pdf_required_num(args: &[Value], idx: usize, short: &str, name: &str) -> R<f6
     }
 }
 
+/// An option that is `true` or `false`; `usual` when it is not given.
+pub(crate) fn option_flag(f: &str, style: &[(String, Value)], key: &str, usual: bool) -> R<bool> {
+    style_entry(style, key).map_or(Ok(usual), |(_, v)| yes_or_no(f, key, v))
+}
+
 /// `true`, `false`, 1 or 0; `invert=1` used to count as not given.
 pub(crate) fn yes_or_no(f: &str, name: &str, v: &Value) -> R<bool> {
     match v {
@@ -50014,10 +50434,13 @@ fn reject_matrix_input(f: &str, v: &Value) -> R<()> {
     };
     if let Some((r, c)) = dims {
         if r > 1 && c > 1 {
+            let how = if axis_ops::ALONG.contains(&f) {
+                format!("`{f}(M, axis=0)` takes each column, `{f}(M, axis=1)` each row")
+            } else {
+                format!("Apply {f} to one column at a time (a loop over M[:, k])")
+            };
             return e(format!(
-                "{f}: matrix input ({r}x{c}) is not supported yet -- it would be flattened into one long signal. \
-                 Apply {f} to one column at a time (a loop over A[:, k]), or flatten on purpose with reshape(A, 1, {})",
-                r * c
+                "{f} takes one signal, and this is a {r}x{c} matrix: {how}; `{f}(M[:])` makes one long signal of it"
             ));
         }
     }
@@ -50678,6 +51101,33 @@ fn reject_unknown_kwargs(f: &str, style: &[(String, Value)]) -> R<()> {
     Ok(())
 }
 
+/// See `Interp::on_parts_of`.
+struct WholeTarget {
+    y: Vec<f64>,
+    /// The same, sorted.
+    values: Vec<f64>,
+    /// The part of it that is being fitted.
+    part: Vec<f64>,
+    /// What the metric says, if it says anything.
+    classes: Option<bool>,
+    said: bool,
+}
+
+impl WholeTarget {
+    /// Is `y` the part that was handed out, or a choice of its rows? The metric
+    /// speaks of these, not of a target that the function made itself, such as
+    /// `(y > 0) * 1` for a first stage, though 0 and 1 may occur in the whole.
+    fn handed_out(&self, y: &[f64]) -> bool {
+        let mut part = self.part.iter();
+        y.iter().all(|v| part.any(|p| p == v))
+    }
+
+    /// Only labels of the whole, in whatever order: rows drawn with repeats.
+    fn has_labels(&self, y: &[f64]) -> bool {
+        looks_like_class_labels(&self.y) && y.iter().all(|v| self.values.binary_search_by(|p| p.total_cmp(v)).is_ok())
+    }
+}
+
 /// Does this target look like class labels rather than a continuous value?
 ///
 /// `knn_model`, `tree_model` and `random_forest_model` defaulted to
@@ -50691,7 +51141,9 @@ fn reject_unknown_kwargs(f: &str, style: &[(String, Value)]) -> R<()> {
 /// The test is deliberately narrow, because guessing wrong the other way
 /// (treating a continuous target as classes) is just as damaging. Labels
 /// must be CLASS INDICES: consecutive whole numbers from 0 or from 1, at
-/// least two of them, at most ten, with repeats.
+/// least two of them, at most ten, with repeats; or the pair -1 and 1 of the
+/// textbooks on support vector machines. Other targets with few whole numbers
+/// are taken as quantities, with a note (`few_whole_numbers`).
 ///
 /// "Consecutive from 0 or 1" is what does the work. A step function
 /// regression target of `[0, 0, ..., 10, 10, ...]` is whole-numbered and
@@ -50700,34 +51152,33 @@ fn reject_unknown_kwargs(f: &str, style: &[(String, Value)]) -> R<()> {
 /// tree-regression test. Real labels are `0,1`, or `1,2,3`; they are not
 /// `0,10`.
 fn looks_like_class_labels(y: &[f64]) -> bool {
+    let Some(found) = few_whole_numbers(y) else { return false };
+    let base = found[0];
+    found == [-1.0, 1.0] || ((base == 0.0 || base == 1.0) && found.iter().enumerate().all(|(i, v)| *v == base + i as f64))
+}
+
+/// The different values of a target that holds 2 to 10 whole numbers with
+/// repeats, sorted.
+fn few_whole_numbers(y: &[f64]) -> Option<Vec<f64>> {
     if y.len() < 4 {
-        return false;
+        return None;
     }
     let mut distinct: Vec<f64> = Vec::new();
     for &v in y {
-        if !v.is_finite() || (v - v.round()).abs() > 1e-9 || v < 0.0 {
-            return false;
+        if !v.is_finite() || (v - v.round()).abs() > 1e-9 {
+            return None;
         }
-        if !distinct.iter().any(|d| (d - v).abs() < 1e-9) {
+        // + 0.0 makes 0 of -0.
+        let v = v.round() + 0.0;
+        if !distinct.contains(&v) {
             distinct.push(v);
             if distinct.len() > 10 {
-                return false;
+                return None;
             }
         }
     }
-    if distinct.len() < 2 || distinct.len() >= y.len() {
-        return false;
-    }
-    distinct.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    // Consecutive, starting at 0 or 1.
-    let base = distinct[0];
-    if base > 1.0 {
-        return false;
-    }
-    distinct
-        .iter()
-        .enumerate()
-        .all(|(i, v)| (v - (base + i as f64)).abs() < 1e-9)
+    distinct.sort_by(f64::total_cmp);
+    (distinct.len() >= 2 && distinct.len() < y.len()).then_some(distinct)
 }
 
 /// Every builtin name, for `help` / `apropos` / `builtins`.
@@ -50923,11 +51374,11 @@ pub fn input_is_taken() {
 }
 
 pub const BUILTIN_NAMES: &[&str] = &[
-    "DataFrame", "Frame", "StreamFile", "StreamURL", "ablation_study", "abs", "accessed_at", "accuracy",
+    "DataFrame", "Frame", "StreamFile", "StreamURL", "ablation_study", "abs", "accessed_at", "accumarray", "accuracy",
     "acf", "acos", "acosh", "adabelief", "adadelta", "adagrad", "adam", "adamax", "adamw", "adaptive_threshold",
     "adc", "add", "add_edge", "add_marker", "add_node", "add_noise", "add_region",
-    "ademamix", "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
-    "after_last", "agglomerative", "algorigram", "all", "allpass", "and", "angle", "animate", "annotate", "any",
+    "ademamix", "adjust_p", "affine_identity", "affine_rotate", "affine_scale", "affine_shear", "affine_translate", "after",
+    "after_last", "agglomerative", "algorigram", "all", "allpass", "and", "angle", "animate", "annotate", "anova", "any",
     "append", "append_all", "append_entry", "append_text", "apply", "apply_calibration", "apply_calibration_curve",
     "apply_edits", "apply_gain", "apply_offset", "apropos", "ar_model", "arc", "archive", "archive_defaults", "area", "arg",
     "argmax", "argmean", "argmedian", "argmin", "argquantile", "argsort", "argv", "arima", "arrow",
@@ -50938,28 +51389,28 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "bessely", "beta", "betacdf", "betafit", "betainc", "betainv",
     "betapdf", "betarnd", "betastat", "bin2dec", "binary_dataset", "bincount", "binocdf", "binofit", "binoinv", "binomial",
     "binopdf", "binornd", "binostat", "bitand", "bitcmp", "bitor", "bitshift", "bitxor", "blackman",
-    "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
-    "bode_phase", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
+    "blkdiag", "blob_stats", "block_process", "blocks", "blur", "blur_backdrop", "bode", "bode_magnitude",
+    "bode_phase", "bootstrap", "bootstrap_ci", "box", "boxplot", "brier", "bubble", "builtins", "butter",
     "buttord", "bvp", "bvp_eval", "bwareaopen", "bwlabel", "byte_stream", "bytes_read", "bytes_write", "cache_clear", "cache_info", "calculate", "calibrate", "cancel", "cancelled", "capacitor",
     "capitalize", "capture", "care", "cartesian", "casefold", "cast", "cat", "cbrt", "cd", "ceil", "channel",
     "channel_dropped", "channel_len", "channel_recv", "channel_send", "channel_try_recv", "chars", "cheb1ord",
     "cheb2ord", "chebdiff", "cheby1", "cheby2", "check_grads", "checkpoint", "chi2cdf", "chi2inv", "chi2pdf", "chi2rnd",
-    "chi2stat", "chirp", "chisquare", "choice", "chol", "chr", "circle", "circshift", "circuit", "circuit_fit",
+    "chi2stat", "chi2test", "chirp", "chisquare", "choice", "chol", "chr", "circle", "circshift", "circuit", "circuit_fit",
     "circuit_impedance", "clahe", "clamp", "classification_report", "clear_bit", "clip", "close", "cm", "cmyk", "codepoints",
-    "coherence", "colnames", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compile", "complex", "compose", "compress_bytes", "cond",
+    "coherence", "colnames", "colorbar", "colormap", "cols", "combinations", "combinatorics_limit", "compare", "compare_groups", "compile", "complex", "compose", "compress_bytes", "cond",
     "conformal", "confusion_matrix", "conj", "contains", "contour", "contourf", "conv", "conv1d",
-    "conv2d", "conv_layer", "convert_unit", "copy_file", "corr", "corr_heatmap", "corrcoef", "corrmat",
+    "conv2d", "conv_layer", "convert_unit", "copy_file", "corr", "corr_heatmap", "corr_test", "corrcoef", "corrmat",
     "corrplot", "cos", "cosh", "coth", "count", "cov", "coverage", "cpe", "cqt", "crc", "crc32",
     "crc_check", "crc_value", "create_file", "created_at", "crest_factor", "crop", "cross", "cross_val",
-    "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
+    "crosstab", "cs_guarantee", "cs_recover", "csch", "csd", "csv2json", "csv2xml", "csvify", "ctranspose", "cubic_hermite", "cubic_spline",
     "cummax", "cummin", "cumprod", "cumsum", "cumtrapz", "cur_dir", "curve_fit", "cut", "cv_stability", "cwt",
     "daily_profile", "dataset_batch", "db", "db2mag", "db2pow", "db_power", "dbfs", "dbscan", "dct", "dec2bin",
     "dec2hex", "decode_can", "decode_i2c", "decode_spi", "decode_uart", "decompress_bytes", "deconv", "dedent", "deg2rad", "delay",
-    "delta_e", "denoise", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
+    "delta_e", "dendrogram", "denoise", "dense", "dense_layer", "describe", "det", "detect_saturation", "detrend",
     "device_used", "dft", "diag", "diagram_pipeline", "dict", "diff", "diff_lines", "dir",
-    "dir_exists", "disk", "disp", "distinct", "distort", "div", "dominant_frequency", "donut",
+    "dir_exists", "disk", "disp", "distances", "distinct", "distort", "div", "dominant_frequency", "donut",
     "dot", "double_buffer", "downsample", "dqn", "draw_arrow", "draw_circle", "draw_line", "draw_rect",
-    "draw_scale_bar", "drop", "drop_row", "dropout", "dropout_layer", "duration", "duty_cycle",
+    "draw_scale_bar", "drop", "drop_row", "dropna", "dropout", "dropout_layer", "duration", "duty_cycle",
     "dwt", "ecdf", "echo", "eda", "edge_detect", "edges", "eig", "elapsed", "elastic_net_model", "elediv", "elemul",
     "elepow", "ellip", "ellipke", "ellipord", "ellipse", "embedding_layer", "emd", "emf", "end_time", "ends_with",
     "energy",
@@ -50974,7 +51425,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "fill_missing", "fillna", "filter", "filter_ba", "filter_from_sos", "filter_from_tf", "filter_from_zpk",
     "filter_info", "filter_init", "filter_next", "filtfilt", "find", "find_clipping", "find_edges",
     "find_hex", "find_missing", "find_outliers", "find_peaks", "find_pulses", "find_trigger",
-    "find_zero_crossings", "findpeaks", "finv", "fir1", "firls", "firpm", "first", "fit",
+    "find_zero_crossings", "findpeaks", "finv", "fir1", "firls", "firpm", "first", "fisher_exact", "fit",
     "fit_scaler", "fix", "flat_map", "flatten", "flip", "fliplr", "flipud", "float_range", "floor", "fminbnd", "fold", "fontfamily",
     "fontsize", "fopen", "foreground_mask", "format", "forward", "fpdf", "frame_stats", "freqz", "frnd", "fsolve",
     "fstat",
@@ -50985,29 +51436,29 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "goertzel", "goertzel_freq", "gpu_matmul", "gpu_probe_info", "grad", "gradient",
     "gradient_boosting_model", "graph", "grayscale", "grep", "grid", "grid_search", "gridworld_env",
     "group_by_agg", "group_delay", "groupbar", "gru_cell", "gru_forward", "gru_init", "gru_layer", "gunzip", "gzip", "h5info",
-    "h5read", "hamming", "hamming74_decode", "hamming74_encode", "hampel", "handler_stats", "hankel", "hann",
+    "h5read", "hadamard", "hamming", "hamming74_decode", "hamming74_encode", "hampel", "handler_stats", "hankel", "hann",
     "has_edge", "has_key", "havriliak_negami", "head", "heatmap", "help", "hessian", "hex2dec",
-    "hex_decode", "hex_encode", "hexbin", "hexdump", "high_time", "hilb", "hilbert", "hist", "histeq",
+    "hex_decode", "hex_encode", "hexbin", "hexdump", "high_time", "hilb", "hilbert", "hist", "histcounts", "histeq",
     "histogram", "hit_miss", "hline", "hmm", "hourly_profile", "hsl", "hstack", "hsv", "html2md",
     "http_file", "http_get", "http_reply", "huffman_decode", "huffman_encode", "hum", "hurst_exponent", "hygecdf", "hygeinv",
     "hygepdf", "hygernd", "hygestat", "hypot", "ica", "ica_model", "idct", "identity", "idft",
     "idwt", "idx_dataset", "ifft", "ifftshift", "im", "imadjust", "imag", "image", "image_folder_dataset", "image_from_matrix", "image_new",
     "image_regions", "imagesc", "imbothat", "imclose", "imdilate", "imequalize", "imerode",
     "imfilter", "imhist", "imnoise", "imopen", "impedance", "impedance_from_reflection", "impulse",
-    "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "indent",
+    "impute", "impz", "imrotate", "imscale", "imshow", "imtophat", "imtranslate", "imwarp", "inch", "ind2sub", "indent",
     "index", "index_of", "indexof", "inductor", "input", "insert", "insert_column", "insert_row", "int_range", "integral2",
-    "interp1", "interp2", "interp_eval", "interpolate_at", "interpolate_nan", "intersect", "inv", "inverse_transform", "invert",
+    "integral3", "interp1", "interp2", "interp_eval", "interpolate_at", "interpolate_nan", "intersect", "inv", "inverse_transform", "invert",
     "invhilb", "iqr", "irfft", "is_clipped", "is_empty", "is_full", "is_readonly", "is_stable", "isbanded",
     "isdiag", "isfinite", "isin", "isinf", "isnan", "isolation_forest", "isposdef", "isprime", "issymmetric",
     "istft", "istril", "istriu", "items", "jacobian", "join", "js_exec",
     "json2csv", "json2xml", "json_delete", "json_get", "json_set", "jsonify", "k_fold", "kaiser",
     "kaiserord", "kalman_init", "kapur_threshold", "keys", "kfold", "kill", "kmeans",
     "kmeans_centers", "kmeans_model", "kmedians_model", "kmedoids_model", "knn_model", "kron",
-    "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lamb", "lasso_model", "last", "last_index_of", "layer_norm", "layernorm_layer", "lcase", "lcm",
-    "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levenshtein",
+    "kruskal", "kstest", "kurtosis", "lab", "label_blobs", "label_decode", "label_encode", "lamb", "lasso_model", "last", "last_index_of", "layer_norm", "layernorm_layer", "lcase", "lcm",
+    "lda_model", "learning_curve", "least_squares", "left", "legend", "legendre", "len", "length", "levene", "levenshtein",
     "lfilter",
     "lgamma", "like", "lime_explain", "line", "line_at", "line_col", "line_count", "line_delete", "line_insert",
-    "line_range", "line_set", "linearize", "lines", "linked_list", "linprog",
+    "line_range", "line_set", "linearize", "lines", "linkage", "linked_list", "linprog",
     "linspace", "lion", "list_archive", "list_dir", "list_files",
     "listdir", "listen_pool", "llm_load", "lms_init", "ln", "load", "load_figure", "load_image", "load_library",
     "load_model", "load_sim", "load_svg", "load_weights", "log", "log10", "log1p", "log2", "log_loss", "logistic_model", "loglog", "logm",
@@ -51016,11 +51467,11 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "lstm_init", "lstm_layer", "lstsq", "lti_bode", "lti_c2d", "lti_d2c", "lti_dcgain", "lti_feedback",
     "lti_freqresp", "lti_impulse", "lti_is_stable", "lti_lsim", "lti_margin", "lti_parallel",
     "lti_poles", "lti_series", "lti_ss", "lti_step", "lti_tf", "lti_to_ss", "lti_to_tf",
-    "lti_to_zpk", "lti_zeros", "lti_zpk", "ltrim", "lu", "lyap", "mae", "mag2db", "magnitude",
+    "lti_to_zpk", "lti_zeros", "lti_zpk", "ltrim", "lu", "lyap", "mae", "mag2db", "magic", "magnitude",
     "make_file",
     "make_optimizer", "map", "markers", "markov_chain", "matlab_exec", "matmul", "max", "maximum", "maxpool2d",
     "maxpool_layer", "md2html", "mean", "mean_shift", "measure_snr", "medfilt", "medfilt2", "median", "median_filter",
-    "mel_spectrogram", "mem_usage", "memoize", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
+    "mel_spectrogram", "melt", "mem_usage", "memoize", "meshgrid", "metadata", "mid", "min", "minimize", "minimum",
     "minutely_profile", "mirror", "mismatch_loss", "mkdir", "mlp_classifier", "mm", "mmap_len",
     "mmap_open", "mmap_read", "mod", "mode", "modified_at", "monte_carlo", "monthly_profile",
     "move", "move_file", "mrmr", "mse", "mtimes", "mul", "multi_head_attention", "multi_otsu", "multisine",
@@ -51037,20 +51488,20 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "path_normalize", "path_parent", "path_relative_to", "path_split_ext", "path_stem", "pause", "pca",
     "pca_components", "pca_explained_variance", "pca_model", "pchip", "peak", "peek", "peek_byte",
     "peek_char", "peek_line", "percentile", "periodic_profile", "periodogram",
-    "permutation_importance", "permutations", "phase", "phase_delay", "pick_file", "pick_folder", "pid_init", "pie", "pinv", "pipeline", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_lime", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_shap", "plot_tune", "pls_model",
+    "permutation_importance", "permutations", "phase", "phase_delay", "pick_file", "pick_folder", "pid_init", "pie", "pinv", "pipeline", "pivot", "plot", "plot_compare", "plot_confusion", "plot_history", "plot_lime", "plot_pr", "plot_pred_vs_true", "plot_residuals", "plot_rewards", "plot_roc", "plot_shap", "plot_tune", "pls_model",
     "pmap", "point", "poisscdf", "poissfit", "poissinv", "poisson", "poisspdf", "poissrnd",
     "poisstat", "polarplot", "poles", "poly", "polyder", "polyfit", "polygon", "polyint", "polynomial_features", "polyval",
     "pool", "pop", "pop_back", "pop_front", "porous", "pos_of", "positional_layer", "pow", "pow2db", "powerset", "ppo", "pr_curve",
     "preciseTimer", "precision", "predict", "primes", "print", "printf", "printtex", "process",
     "process_is_running", "process_kill", "process_pid", "process_poll", "process_read",
     "process_read_line", "process_read_stderr", "process_spawn", "process_wait", "process_write", "processor", "prod", "profile_end",
-    "profile_start", "profile_stats", "profiling_mode", "progress", "proper", "psd", "pt",
+    "profile_start", "profile_stats", "profiling_mode", "program_file", "program_folder", "progress", "proper", "psd", "pt",
     "pulse_frequency", "pulse_period", "pulse_width", "pump_watches", "push", "push_all", "push_back",
     "push_front", "pwd", "pwl", "pwm", "python_exec", "pzplot", "q_learning", "qam_demodulate",
-    "qam_modulate", "qda_model", "qr", "quad", "quad_info", "quadprog",
+    "qam_modulate", "qda_model", "qqplot", "qr", "quad", "quad_info", "quadprog",
     "quantile", "quantile_normalize",
     "queue", "quick_mlp", "qwen_layer", "r2", "rad2deg", "radam", "raincloud", "rand", "randi", "randn", "random_forest_model",
-    "random_walk", "randperm", "range", "range_decode", "range_encode", "rank", "rans_decode", "rans_encode",
+    "random_walk", "randperm", "range", "range_decode", "range_encode", "rank", "ranksum", "rans_decode", "rans_encode",
     "rcond", "re", "read", "read_all", "read_all_text", "read_array", "read_bin", "read_bit", "read_byte",
     "read_bytes", "read_char", "read_chars", "read_csv", "read_data", "read_double", "read_entry", "read_float", "read_frame", "read_input",
     "read_int", "read_int16", "read_int32", "read_int64", "read_int8", "read_line", "read_mat", "read_npy",
@@ -51059,7 +51510,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "reflection_coefficient", "regex_count", "regex_find", "regex_find_all", "regex_groups",
     "regex_match", "regex_replace", "regex_split", "regionprops", "regions", "reinforce", "relu", "rem", "remez",
     "remove", "remove_dir", "remove_file", "remove_nan", "remove_noise", "remove_outliers",
-    "remove_small_blobs", "rename_file", "repeat_str", "replace", "replace_bytes",
+    "remove_small_blobs", "rename", "rename_file", "repeat_str", "replace", "replace_bytes",
     "replace_outliers", "repmat", "resample_int", "resample_to", "reset", "reshape", "residual_acf",
     "residual_layer", "resistor", "resize", "resnet", "restart", "restore", "restore_version", "return_loss", "reverse", "reverse_bytes",
     "rewind", "rfe", "rfft", "rgb", "rgba", "ridge", "ridge_model", "right", "ring", "ring_overflow", "rise_time",
@@ -51073,8 +51524,8 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "seek", "select", "semaphore", "semaphore_acquire", "semaphore_available", "semaphore_release",
     "semilogx", "semilogy", "separable_conv_layer", "sequential", "sequential_split", "serial_flush", "serial_mock", "serial_open", "serial_pair", "serial_ports",
     "series", "serve", "set", "set_bit", "set_metadata", "set_start_time", "setdiff", "setenv", "sfdr", "sgd", "sha256", "shap_values",
-    "shape", "sharpen", "shell", "shortest_path", "shuffle", "sigma_delta", "sigmoid", "sign", "signal",
-    "signal_slice_time", "signal_summary", "signal_unit", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
+    "shape", "shapiro", "sharpen", "shell", "shortest_path", "shuffle", "sigma_delta", "sigmoid", "sign", "signal",
+    "signal_slice_time", "signal_summary", "signal_unit", "signrank", "silhouette", "silhouette_score", "similar", "simple_cnn", "simple_rnn_classifier", "simpson",
     "simulate", "sin", "sinad", "sinad_estimate", "sinc", "sine", "sinh", "size", "sizeof", "skewness",
     "sleep", "slice_at", "smc_init", "smith", "smooth", "smoothmax", "snr", "sns_bar", "sns_box",
     "sns_scatter", "softmax", "softmax_rows", "solve", "sort", "sort_by", "sortperm", "sosfilt", "spawn",
@@ -51084,7 +51535,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "standardize",
     "start", "start_time", "starts_with", "stationary", "std", "ste", "steer_delays", "stem",
     "step", "step_info", "stepz", "stft", "stop", "stop_grad", "stop_server", "str", "stratified_split",
-    "strip_ansi", "subplot", "substr", "subtract", "sum", "summary", "svd", "svdvals", "svm_model",
+    "strip_ansi", "sub2ind", "subplot", "substr", "subtract", "sum", "summary", "svd", "svdvals", "svm_model",
     "svr_model", "swap", "swap_endian", "sweep", "sylvester", "sysid", "sysinfo", "table", "tail",
     "take", "tan",
     "tanh", "tape_reset", "tcdf", "tcp_accept", "tcp_close", "tcp_connect", "tcp_listen",
@@ -51095,10 +51546,10 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "toupper", "tpdf", "trace", "trace_diff", "trace_load", "trace_save", "track", "train_loop",
     "train_test_split", "train_val_test_split", "transfer_function", "transform",
     "transformer_block", "transformer_layer", "transpose", "trapz", "tree_model", "triangle", "tril", "trim", "triu",
-    "trnd", "tsne", "tstat", "tune", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
+    "trnd", "tsne", "tstat", "ttest", "tune", "tv_denoise", "type", "ucase", "ui_button", "ui_checkbox", "ui_number",
     "ui_select", "ui_slider", "ui_text", "undershoot", "unidcdf", "unidinv", "unidpdf", "unidrnd",
     "unidstat", "unifcdf", "unifinv", "unifit", "uniform", "unifpdf", "unifrnd", "unifstat",
-    "union", "unique", "unit_scale", "units", "unpack", "unsetenv", "unwrap", "update", "update_plot", "upper", "upsample", "val",
+    "union", "unique", "unit_scale", "units", "unpack", "unsetenv", "unwrap", "update", "update_plot", "upper", "upsample", "user_folder", "val",
     "value_and_grad", "value_counts", "values", "vander", "vanicek", "var", "verify_archive", "verify_signal", "vgg_net", "violin", "viterbi",
     "vline", "vmap", "vmd", "voronoi", "vstack", "vswr", "wait_any", "warburg", "warburg_open", "warburg_short",
     "warn", "waterfall", "wblcdf", "wblfit", "wblinv", "wblpdf", "wblrnd", "wblstat", "welch",
@@ -52336,7 +52787,8 @@ fn arg_order_statistic(xs: &[f64], q: f64, round_to_lower: bool) -> R<usize> {
 /// `var(x)` and `std(x)` can't silently drift to different conventions.
 fn variance(xs: &[f64]) -> f64 {
     if xs.len() < 2 {
-        return 0.0;
+        // One value has no spread, a missing one no answer.
+        return xs.first().map_or(0.0, |x| x - x);
     }
     // Two-pass with a compensated mean, plus the corrected-two-pass term
     // `(sum d)^2 / n`, which removes what is left of the mean's own
@@ -53166,12 +53618,12 @@ fn matrix_binop(op: &str, a: Value, b: Value) -> R<Value> {
         // to do with it (`where(cond, a, b)`, multiplying it in) need the
         // rows and columns back. 1.0/0.0 also matches what MATLAB's own
         // comparison returns for a matrix.
-        "==" => matrix_ew(a, b, |x, y| (x == y) as i32 as f64),
-        "!=" => matrix_ew(a, b, |x, y| (x != y) as i32 as f64),
-        "<" => matrix_ew(a, b, |x, y| (x < y) as i32 as f64),
-        ">" => matrix_ew(a, b, |x, y| (x > y) as i32 as f64),
-        "<=" => matrix_ew(a, b, |x, y| (x <= y) as i32 as f64),
-        ">=" => matrix_ew(a, b, |x, y| (x >= y) as i32 as f64),
+        "==" => matrix_ew(a, b, |x, y| (x == y) as i32 as f64).map(logic_ops::as_boolean),
+        "!=" => matrix_ew(a, b, |x, y| (x != y) as i32 as f64).map(logic_ops::as_boolean),
+        "<" => matrix_ew(a, b, |x, y| (x < y) as i32 as f64).map(logic_ops::as_boolean),
+        ">" => matrix_ew(a, b, |x, y| (x > y) as i32 as f64).map(logic_ops::as_boolean),
+        "<=" => matrix_ew(a, b, |x, y| (x <= y) as i32 as f64).map(logic_ops::as_boolean),
+        ">=" => matrix_ew(a, b, |x, y| (x >= y) as i32 as f64).map(logic_ops::as_boolean),
         _ => e(format!("operator `{op}` is not supported on matrices")),
     }
 }
@@ -53629,7 +54081,7 @@ fn naive_bayes_fit(x: &Matrix, y: &[f64]) -> R<(Vec<f64>, Matrix, Matrix, Vec<f6
             let mean = vals.iter().sum::<f64>() / count as f64;
             let var = vals.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / count as f64;
             means[ci][j] = mean;
-            variances[ci][j] = var.max(1e-9);
+            variances[ci][j] = var;
         }
     }
     Ok((
@@ -53718,6 +54170,31 @@ fn cluster_options(style: &[(String, Value)], seed: Option<u64>) -> R<clusters::
         n_init: style_count(style, "n_init").unwrap_or(usual.n_init),
         max_iter: style_count(style, "max_iter").unwrap_or(usual.max_iter),
         init,
+    })
+}
+
+/// `X` and `y` of a model that learns from both.
+fn learning_data(args: &[Value], who: &str) -> R<(Matrix, Vec<f64>)> {
+    let x = arg0(args)?.to_matrix().map_err(|msg| EvalError { msg })?;
+    let y = arg_get(args, 1).ok_or_else(|| EvalError { msg: format!("{who}(X, y) needs 2 arguments") })?;
+    Ok((x, to_vec(y)?))
+}
+
+fn svm_options(style: &[(String, Value)], who: &str) -> R<svm::Options> {
+    let c = style_num_checked(style, "C", 1.0, who)?;
+    if !(c > 0.0 && c.is_finite()) {
+        return e(format!("{who}: C must be positive"));
+    }
+    Ok(svm::Options {
+        kernel: style_str(style, "kernel").unwrap_or_else(|| "linear".to_string()),
+        c,
+        gamma: match style_entry(style, "gamma") {
+            None => None,
+            Some(_) => Some(style_num_checked(style, "gamma", 1.0, who)?),
+        },
+        degree: style_num_checked(style, "degree", 3.0, who)?,
+        coef0: style_num_checked(style, "coef0", 1.0, who)?,
+        scale: option_flag(who, style, "scale", true)?,
     })
 }
 
@@ -54008,7 +54485,8 @@ fn gmm_fit(x: &Matrix, k: usize, seed: u64, max_iter: usize) -> R<(Matrix, Matri
     let mut ll_history: Vec<f64> = Vec::new();
     let mut resp = vec![vec![0.0; k]; n];
 
-    for _ in 0..max_iter {
+    // One more look than steps: the last one belongs to the model that comes back.
+    for step in 0..=max_iter {
         let chols: Vec<Matrix> = covs
             .iter()
             .map(|c| regularized_cholesky(c, REG))
@@ -54034,6 +54512,9 @@ fn gmm_fit(x: &Matrix, k: usize, seed: u64, max_iter: usize) -> R<(Matrix, Matri
             if (total_ll - prev).abs() < TOL * (1.0 + total_ll.abs()) {
                 break;
             }
+        }
+        if step == max_iter {
+            break;
         }
 
         for c in 0..k {
@@ -54068,6 +54549,25 @@ fn gmm_fit(x: &Matrix, k: usize, seed: u64, max_iter: usize) -> R<(Matrix, Matri
     let covs_mat = Matrix::from_rows(&cov_rows).map_err(|se| EvalError { msg: se.to_string() })?;
 
     Ok((means_mat, covs_mat, weights, ll_history))
+}
+
+/// How much of each row belongs to each component.
+fn gmm_shares(x: &Matrix, means: &Matrix, covariances: &Matrix, weights: &[f64]) -> R<Vec<Vec<f64>>> {
+    let (k, d) = (weights.len(), means.cols());
+    if x.cols() != d {
+        return e(format!("predict: model was fit on {d} feature(s), input has {}", x.cols()));
+    }
+    let chols = (0..k).map(|c| regularized_cholesky(&gmm_component_cov(covariances, c, d), 1e-6)).collect::<R<Vec<_>>>()?;
+    let centers: Vec<Vec<f64>> = (0..k).map(|c| matrix_row(means, c)).collect();
+    Ok((0..x.rows())
+        .map(|r| {
+            let row = matrix_row(x, r);
+            let logs: Vec<f64> = (0..k).map(|c| weights[c].max(1e-300).ln() + gmm_log_density(&row, &centers[c], &chols[c])).collect();
+            let top = logs.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            let sum: f64 = logs.iter().map(|v| (v - top).exp()).sum();
+            logs.iter().map(|v| (v - top).exp() / sum).collect()
+        })
+        .collect())
 }
 
 /// `model.predict`/`.score` for a `"gmm"` model: evaluates every row of
@@ -54178,8 +54678,7 @@ fn pairwise_sqdist_via_matmul(interp: &mut Interp, x: &Matrix) -> R<Matrix> {
 }
 
 /// `X * X^T` — the Gram matrix `pairwise_sqdist_via_matmul`'s cross term
-/// needs (also reused by `svm_cross_term`, an unrelated caller with the
-/// same "small matmul, GPU dispatch is pure overhead" shape). Only worth
+/// needs. Only worth
 /// an actual GPU round trip above the `gpu_probe` module's measured
 /// crossover; below it, without `--features gpu`, or if the GPU context
 /// failed to initialize, this is plain `Matrix::matmul`. DBSCAN (neighbor
@@ -54863,13 +55362,15 @@ struct TreeBuilder<'a> {
     max_features: Option<usize>,
     rng: &'a mut Rng,
     out: TreeArrays,
-    /// Classification only: `y[i].round()` remapped to a dense `0..n_classes`
+    /// Classification only: the label remapped to a dense `0..n_classes`
     /// index, precomputed once so `best_split`'s per-split-point class-count
     /// bookkeeping is plain array indexing instead of a `HashMap` lookup (and
     /// building a fresh `HashMap` from scratch, as the old impurity-from-
     /// scratch scan did, at every one of the O(n) candidate thresholds).
     class_of: Vec<usize>,
     n_classes: usize,
+    /// The labels, sorted.
+    labels: Vec<f64>,
 }
 
 impl<'a> TreeBuilder<'a> {
@@ -54882,18 +55383,9 @@ impl<'a> TreeBuilder<'a> {
         max_features: Option<usize>,
         rng: &'a mut Rng,
     ) -> Self {
-        let (class_of, n_classes) = if classification {
-            let mut classes: Vec<i64> = y.iter().map(|&v| v.round() as i64).collect();
-            classes.sort_unstable();
-            classes.dedup();
-            let class_of = y
-                .iter()
-                .map(|&v| classes.binary_search(&(v.round() as i64)).unwrap())
-                .collect();
-            (class_of, classes.len())
-        } else {
-            (Vec::new(), 0)
-        };
+        let labels = if classification { proba::labels_in(y) } else { Vec::new() };
+        let class_of = if classification { y.iter().map(|&v| svm::position(&labels, v)).collect() } else { Vec::new() };
+        let n_classes = labels.len();
         TreeBuilder {
             x,
             y,
@@ -54911,6 +55403,7 @@ impl<'a> TreeBuilder<'a> {
             },
             class_of,
             n_classes,
+            labels,
         }
     }
 
@@ -54934,7 +55427,7 @@ impl<'a> TreeBuilder<'a> {
         self.out.children_right.push(-1.0);
         self.out.value.push(self.leaf_value(indices));
 
-        if depth >= self.max_depth || indices.len() < self.min_samples_split || self.is_pure(indices) {
+        if depth >= self.max_depth || indices.len() < self.min_samples_split {
             return node_id;
         }
         if let Some((feat, threshold, left, right)) = self.best_split(indices) {
@@ -54950,15 +55443,13 @@ impl<'a> TreeBuilder<'a> {
 
     fn leaf_value(&self, indices: &[usize]) -> f64 {
         if self.classification {
-            majority_class(indices.iter().map(|&i| self.y[i]))
+            let mut counts = vec![0usize; self.n_classes];
+            indices.iter().for_each(|&i| counts[self.class_of[i]] += 1);
+            // At a tie the smallest label, for determinism.
+            self.labels[(0..self.n_classes).fold(0, |best, c| if counts[c] > counts[best] { c } else { best })]
         } else {
             indices.iter().map(|&i| self.y[i]).sum::<f64>() / indices.len() as f64
         }
-    }
-
-    fn is_pure(&self, indices: &[usize]) -> bool {
-        let first = self.y[indices[0]];
-        indices.iter().all(|&i| (self.y[i] - first).abs() < 1e-12)
     }
 
     /// The candidate feature columns to try at this node: every column
@@ -55003,21 +55494,28 @@ impl<'a> TreeBuilder<'a> {
     /// forests were disproportionately slower than regression ones before
     /// this rewrite.
     ///
-    /// Returns `None` if no split actually improves on the parent's own
-    /// impurity (e.g. every candidate feature is constant on `indices`, or
-    /// the best split would leave one side empty).
+    /// Returns `None` if the rows agree already or no feature tells them
+    /// apart. The best split is taken even if it gains nothing yet: with
+    /// `y = a xor b` no single question helps, the second one does.
     fn best_split(&mut self, indices: &[usize]) -> Option<(usize, f64, Vec<usize>, Vec<usize>)> {
         let n = indices.len();
-        let parent_impurity = self.impurity(indices);
+        // Agree means: up to rounding errors, whatever the unit of `y` is.
+        let most = if self.classification { 0.0 } else { indices.iter().fold(0.0f64, |m, &i| m.max(self.y[i].abs())) };
+        if self.impurity(indices).sqrt() <= 16.0 * f64::EPSILON * most {
+            return None;
+        }
         let mut best: Option<(usize, f64, f64)> = None; // (feature, threshold, weighted_impurity)
 
         // Totals over the full `indices` set — the same regardless of which
         // feature we're scanning (only the visiting order changes), so
         // computed once and reused as the sweep's starting point for every
         // feature below.
+        // Counted from the mean of the node: the squares of 1e9 + 0.5 have no
+        // digits left for the 0.5.
+        let middle = if self.classification { 0.0 } else { indices.iter().map(|&i| self.y[i]).sum::<f64>() / n as f64 };
         let (total_sum, total_sq) = if !self.classification {
-            let sum: f64 = indices.iter().map(|&i| self.y[i]).sum();
-            let sq: f64 = indices.iter().map(|&i| self.y[i] * self.y[i]).sum();
+            let sum: f64 = indices.iter().map(|&i| self.y[i] - middle).sum();
+            let sq: f64 = indices.iter().map(|&i| (self.y[i] - middle).powi(2)).sum();
             (sum, sq)
         } else {
             (0.0, 0.0)
@@ -55078,7 +55576,7 @@ impl<'a> TreeBuilder<'a> {
                 let mut left_sum = 0.0f64;
                 let mut left_sq = 0.0f64;
                 for i in 1..n {
-                    let yv = self.y[sorted[i - 1]];
+                    let yv = self.y[sorted[i - 1]] - middle;
                     left_sum += yv;
                     left_sq += yv * yv;
 
@@ -55099,10 +55597,8 @@ impl<'a> TreeBuilder<'a> {
                 }
             }
         }
-        let (feat, threshold, weighted) = best?;
-        if weighted >= parent_impurity - 1e-12 {
-            return None; // no candidate split actually helps
-        }
+        let (feat, threshold, _) = best?;
+
         let left: Vec<usize> = indices.iter().copied().filter(|&i| self.x.get(i, feat).unwrap_or(0.0) <= threshold).collect();
         let right: Vec<usize> = indices.iter().copied().filter(|&i| self.x.get(i, feat).unwrap_or(0.0) > threshold).collect();
         if left.is_empty() || right.is_empty() {
@@ -55138,19 +55634,18 @@ impl<'a> TreeBuilder<'a> {
 
 /// The most frequent value in `labels` (a classification leaf's
 /// prediction, or a forest's majority vote across trees); ties broken by
-/// the smallest label, for determinism. Labels are rounded to the nearest
-/// integer first — classification targets are class ids, not continuous
-/// values, matching this whole family's `kind="classification"` contract.
+/// the smallest label, for determinism.
 fn majority_class(labels: impl Iterator<Item = f64>) -> f64 {
-    let mut counts: HashMap<i64, usize> = HashMap::new();
-    for l in labels {
-        *counts.entry(l.round() as i64).or_insert(0) += 1;
+    let mut votes: Vec<f64> = labels.collect();
+    votes.sort_by(f64::total_cmp);
+    let (mut best, mut most, mut run) = (0.0, 0, 0);
+    for (i, v) in votes.iter().enumerate() {
+        run = if i > 0 && (v - votes[i - 1]).abs() < 1e-9 { run + 1 } else { 1 };
+        if run > most {
+            (best, most) = (*v, run);
+        }
     }
-    counts
-        .into_iter()
-        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
-        .map(|(label, _)| label as f64)
-        .unwrap_or(0.0)
+    best
 }
 
 /// Walks `tree` from the root (node 0) for one input row, following
@@ -55843,7 +56338,7 @@ fn tree_model_handle(tree: &TreeArrays, x: &Matrix, y: &[f64], classification: b
     let n = x.rows();
     let predictions: Vec<f64> = (0..n).map(|r| tree_predict_row(tree, &matrix_row(x, r))).collect();
     let diagnostic = training_diagnostic(y, &predictions, classification);
-    let fields = vec![
+    let mut fields = vec![
         ("feature".to_string(), Value::Vec(Arc::new(tree.feature.clone()))),
         ("threshold".to_string(), Value::Vec(Arc::new(tree.threshold.clone()))),
         ("children_left".to_string(), Value::Vec(Arc::new(tree.children_left.clone()))),
@@ -55858,6 +56353,11 @@ fn tree_model_handle(tree: &TreeArrays, x: &Matrix, y: &[f64], classification: b
             Value::Num(diagnostic),
         ),
     ];
+    if classification {
+        let classes = proba::labels_in(y);
+        fields.push(("leaf_share".to_string(), Value::Mat(Arc::new(proba::leaf_share(tree, x, y, &classes)))));
+        fields.push(("classes".to_string(), Value::Vec(Arc::new(classes))));
+    }
     ModelHandle::new(if classification { "tree_classification" } else { "tree_regression" }, fields)
 }
 
@@ -56481,7 +56981,7 @@ fn scale_value_one_shot(method: &str, x: &Value) -> R<Value> {
                 match t.col(name).expect("column_names only lists columns that exist") {
                     Column::Num(v) => {
                         let p = scaler::fit_column(method, v)?;
-                        columns.push((name.to_string(), Column::Num(scaler::transform_column(&p, v))));
+                        columns.push((name.to_string(), Column::Num(scaler::transform_column(&p, v).into())));
                     }
                     Column::Str(v) => columns.push((name.to_string(), Column::Str(v.clone()))),
                 }
@@ -58019,6 +58519,9 @@ fn value_to_json(v: &Value) -> R<serde_json::Value> {
             for name in t.column_names() {
                 let col = t.col(name).expect("column_names() only returns real columns");
                 let entry = match col {
+                    // The field "logical" is new in 0.4.53; without it the
+                    // column is numbers, as an older Qu reads it.
+                    Column::Num(v) if v.is_logical() => json!({"kind": "num", "logical": true, "v": f64_vec_to_json(v)}),
                     Column::Num(v) => json!({"kind": "num", "v": f64_vec_to_json(v)}),
                     Column::Str(v) => json!({"kind": "str", "v": v}),
                 };
@@ -58299,7 +58802,10 @@ fn json_to_value(j: &serde_json::Value) -> R<Value> {
                     .as_str()
                     .ok_or_else(|| EvalError { msg: "load: malformed table column".into() })?;
                 let col = match col_kind {
-                    "num" => Column::Num(as_f64_vec(field(col_json, "v")?)?),
+                    "num" => {
+                        let logical = col_json.get("logical").and_then(|v| v.as_bool()).unwrap_or(false);
+                        Column::Num(table::Nums::from(as_f64_vec(field(col_json, "v")?)?).as_logical(logical))
+                    }
                     "str" => Column::Str(
                         field(col_json, "v")?
                             .as_array()
@@ -59231,10 +59737,21 @@ fn gp_posterior(
         means.push(mean);
         // Clamped at zero: the true posterior variance cannot be negative,
         // and a tiny negative value here is round-off in the subtraction,
-        // not information.
-        vars.push(var.max(0.0));
+        // not information. A missing value stays one: 0 would say "certain".
+        vars.push(if var.is_nan() { var } else { var.max(0.0) });
     }
     Ok((means, vars))
+}
+
+/// The columns in units of their length scales.
+fn gp_rows(x: &Matrix, length: &[f64]) -> Matrix {
+    let mut out = x.clone();
+    for r in 0..x.rows() {
+        for (c, l) in length.iter().enumerate() {
+            let _ = out.set(r, c, x.get(r, c).unwrap_or(0.0) / l);
+        }
+    }
+    out
 }
 
 /// Unpacks a `"gaussian_process"` handle and evaluates its posterior at
@@ -59263,10 +59780,12 @@ fn gp_predict_parts(m: &ModelHandle, xnew: &Matrix) -> R<(Vec<f64>, Vec<f64>)> {
         Some(Value::Str(s)) => s.to_string(),
         _ => "rbf".to_string(),
     };
-    let length_scale = m.field("length_scale").expect("gaussian_process model always has length_scale").as_num().unwrap_or(1.0);
+    let given = to_vec(m.field("length_scale").expect("gaussian_process model always has length_scale"))?;
+    let length: Vec<f64> = (0..train.cols()).map(|j| given[j % given.len()]).collect();
+    let (train, xnew) = (gp_rows(&train, &length), gp_rows(xnew, &length));
     let sigma_f = m.field("sigma_f").expect("gaussian_process model always has sigma_f").as_num().unwrap_or(1.0);
     let train_rows: Vec<Vec<f64>> = (0..train.rows()).map(|r| matrix_row(&train, r)).collect();
-    gp_posterior(&train_rows, &l, &alpha, y_mean, xnew, &kernel, length_scale, sigma_f)
+    gp_posterior(&train_rows, &l, &alpha, y_mean, &xnew, &kernel, 1.0, sigma_f)
 }
 
 /// `||X - W H||_F`, the Frobenius reconstruction error NMF minimizes.
@@ -59810,6 +60329,120 @@ fn seq_field(v: &Value, name: &str) -> R<Value> {
             "sequential: expected a layer-spec record (from dense_layer/dropout_layer), found {}",
             other.type_name()
         )),
+    }
+}
+
+/// How the columns were scaled that a network learnt on. Its weights are for
+/// the columns as they come; `fit` needs the scaling to go on as before, or it
+/// ruins the network: a step that is small for columns of size 1 is not for
+/// those of size 1000.
+struct Scaling {
+    x: svm::Scale,
+    mean: f64,
+    spread: f64,
+}
+
+impl Scaling {
+    /// The one that a network carries. `labels`: y is no quantity.
+    fn of(net: &ModelHandle, labels: bool) -> R<Option<Self>> {
+        let Some(s) = net.field("scaling") else { return Ok(None) };
+        let read = |name: &str| -> R<Vec<f64>> { to_vec(&seq_field(s, name)?) };
+        let x = svm::Scale { center: read("x_mean")?, spread: read("x_spread")? };
+        let (mean, spread) = if labels { (0.0, 1.0) } else { (read("y_mean")?[0], read("y_spread")?[0]) };
+        Ok(Some(Scaling { x, mean, spread }))
+    }
+
+    fn field(&self) -> Value {
+        Value::Record(Arc::new(vec![
+            ("x_mean".to_string(), Value::Vec(Arc::new(self.x.center.clone()))),
+            ("x_spread".to_string(), Value::Vec(Arc::new(self.x.spread.clone()))),
+            ("y_mean".to_string(), Value::Num(self.mean)),
+            ("y_spread".to_string(), Value::Num(self.spread)),
+        ]))
+    }
+
+    /// The rows as the network learns them. Those of another width stay as they
+    /// are: the layers say what is wrong.
+    fn rows(&self, x: Value) -> R<Value> {
+        let Ok(m) = x.to_matrix() else { return Ok(x) };
+        if m.cols() != self.x.center.len() {
+            return Ok(x);
+        }
+        let rows: Vec<Vec<f64>> = self.x.rows(&m).chunks(m.cols()).map(<[f64]>::to_vec).collect();
+        Ok(Value::Mat(Arc::new(Matrix::from_rows(&rows).map_err(|se| EvalError { msg: se.to_string() })?)))
+    }
+
+    fn target(&self, y: Value) -> Value {
+        let near = |v: f64| (v - self.mean) / self.spread;
+        match y {
+            Value::Mat(m) => Value::Mat(Arc::new(m.map(near))),
+            Value::Vec(v) => Value::Vec(Arc::new(v.iter().map(|v| near(*v)).collect())),
+            Value::Num(v) => Value::Num(near(v)),
+            other => other,
+        }
+    }
+
+    /// Weights for scaled columns as weights for the columns as they come, or
+    /// the other way round.
+    fn weights(&self, params: &[Value], back: bool) -> R<Vec<Value>> {
+        let mut params = params.to_vec();
+        let read = |v: &Value| -> R<(Matrix, Vec<f64>)> {
+            Ok((seq_field(v, "w")?.to_matrix().map_err(|msg| EvalError { msg })?, to_vec(&seq_field(v, "b")?)?))
+        };
+        let write = |w: Matrix, b: Vec<f64>| {
+            Value::Record(Arc::new(vec![("w".to_string(), Value::Mat(Arc::new(w))), ("b".to_string(), Value::Vec(Arc::new(b)))]))
+        };
+        let dense = |v: &Value| seq_field(v, "w").is_ok();
+        let (Some(first), Some(last)) = (params.iter().position(dense), params.iter().rposition(dense)) else {
+            return e("fit: the network has no weights");
+        };
+        let (mut w, mut b) = read(&params[first])?;
+        for k in 0..w.cols() {
+            let column: Vec<f64> = (0..w.rows()).map(|j| w.get(j, k).unwrap_or(0.0)).collect();
+            let (column, bias) = if back { self.x.undo(&column, b[k]) } else { self.x.redo(&column, b[k]) };
+            b[k] = bias;
+            column.iter().enumerate().for_each(|(j, v)| drop(w.set(j, k, *v)));
+        }
+        params[first] = write(w, b);
+        let (w, b) = read(&params[last])?;
+        let (mean, spread) = (self.mean, self.spread);
+        params[last] = if back {
+            write(w.map(|v| v * spread), b.iter().map(|v| v * spread + mean).collect())
+        } else {
+            write(w.map(|v| v / spread), b.iter().map(|v| (v - mean) / spread).collect())
+        };
+        Ok(params)
+    }
+
+    /// The network with the weights of the other kind.
+    fn network(&self, net: &ModelHandle, back: bool) -> R<ModelHandle> {
+        let Some(Value::List(params)) = net.field("params") else { return e("fit: the network has no params") };
+        let mut fields = net.fields.clone();
+        set_or_push_field(&mut fields, "params", Value::List(Arc::new(self.weights(params, back)?)));
+        Ok(ModelHandle::new(&net.kind, fields))
+    }
+
+    /// A trained network for the columns as they come, with the loss in the
+    /// units of y.
+    fn trained(&self, net: &Value) -> R<Value> {
+        let net = as_model(net)?;
+        let mut net = self.network(&net, true)?;
+        if let Some(history) = net.field("loss_history") {
+            let history = to_vec(history)?.iter().map(|v| v * self.spread * self.spread).collect();
+            set_or_push_field(&mut net.fields, "loss_history", Value::Vec(Arc::new(history)));
+        }
+        set_or_push_field(&mut net.fields, "scaling", self.field());
+        Ok(Value::Model(Arc::new(net)))
+    }
+}
+
+/// What `compile` and `quick_mlp` say about the training, for the network that
+/// `fit` gives back: the next `fit` goes on in the same way.
+fn keep_training_fields(spec: &ModelHandle, fields: &mut Vec<(String, Value)>) {
+    for name in ["loss", "optimizer", "metrics", "_engine"] {
+        if let Some(v) = spec.field(name) {
+            set_or_push_field(fields, name, v.clone());
+        }
     }
 }
 
@@ -60958,6 +61591,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     if huber_delta <= 0.0 || !huber_delta.is_finite() {
         return e("fit: delta must be a positive number");
     }
+    let raw_delta = huber_delta;
     if (loss_kind == "huber" || loss_kind == "bce") && (style_str(style, "backend").as_deref() == Some("pytorch")) {
         return e(format!("fit: backend=\"pytorch\" supports loss \"mse\" and \"cross_entropy\" only (got \"{loss_kind}\") — use backend=\"native\""));
     }
@@ -60970,6 +61604,19 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     } else {
         y_val
     };
+    // A network that learnt on scaled columns goes on with them: from here on
+    // everything is scaled, and what goes out is scaled back.
+    let scaling = Scaling::of(spec, matches!(loss_kind.as_str(), "cross_entropy" | "bce"))?;
+    let near_spec;
+    let (spec, x_val, y_val, huber_delta, unit) = match &scaling {
+        Some(s) => {
+            near_spec = s.network(spec, false)?;
+            let (x, y) = if source.is_some() { (x_val, y_val) } else { (s.rows(x_val)?, s.target(y_val)) };
+            (&near_spec, x, y, huber_delta / s.spread, s.spread * s.spread)
+        }
+        None => (spec, x_val, y_val, huber_delta, 1.0),
+    };
+    let finish = |net: Value| -> R<Value> { scaling.as_ref().map_or(Ok(net.clone()), |s| s.trained(&net)) };
     // `backend="native"|"pytorch"` (§ Python interop, 2026-08-26 — Ahmed:
     // "Model.run(backend=PyTorch (QuTorch, Native))"). A DIFFERENT knob from
     // `engine="native"|"torch"` just below (that one is `compile(...)`-time,
@@ -60994,7 +61641,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         return e("fit: datasets train on the native backend only");
     }
     if backend == "pytorch" {
-        return sequential_fit_pytorch(interp, spec, &x_val, &y_val, epochs, &loss_kind, style);
+        return finish(sequential_fit_pytorch(interp, spec, &x_val, &y_val, epochs, &loss_kind, style)?);
     }
     // `_engine="torch"` (2026-08-26, `backend-torch` vertical slice) —
     // attached by `compile(..., engine="torch")` (see its own doc comment;
@@ -61011,7 +61658,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         if b == "torch" {
             #[cfg(feature = "backend-torch")]
             {
-                return sequential_fit_torch(interp, spec, &x_val, &y_val, epochs, &loss_kind, style);
+                return finish(sequential_fit_torch(interp, spec, &x_val, &y_val, epochs, &loss_kind, style)?);
             }
             #[cfg(not(feature = "backend-torch"))]
             {
@@ -61023,8 +61670,18 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     // comment for the 3-step priority order, and for how `lr_adaptive`/
     // `lr_plateau` resolve to a (base, lr, ...) tuple just like `sgd`/
     // `adam` PLUS an optional `LrController`.
-    let opt_val = style_entry(&style, "optimizer").map(|(_, v)| v.clone())
-        .or_else(|| spec.field("optimizer").cloned());
+    let opt_val = style_entry(&style, "optimizer").map(|(_, v)| v.clone()).or_else(|| {
+        // The one of `compile` or `quick_mlp`, with the rate of this call.
+        let kept = spec.field("optimizer").cloned()?;
+        match (&kept, style_num(style, "lr")) {
+            (Value::Model(m), Some(lr)) => {
+                let mut m = (**m).clone();
+                set_or_push_field(&mut m.fields, "lr", Value::Num(lr));
+                Some(Value::Model(Arc::new(m)))
+            }
+            _ => Some(kept),
+        }
+    });
     let mut modern_rule: Option<optim::Rule> = None;
     let (base, mut lr, opt_beta1, opt_beta2, opt_eps, opt_decay, opt_extra, controller): (SequentialFitBase, f64, f64, f64, f64, f64, f64, Option<LrController>) = match opt_val {
         Some(Value::Model(m)) if m.kind == "sgd" || m.kind == "adam" => {
@@ -61225,15 +61882,16 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     let mut best = f64::INFINITY;
     let mut best_params: Option<Vec<Value>> = None;
     let mut stale = 0usize;
-    let snapshot = |params: &[Value]| -> ModelHandle {
+    let snapshot = |params: &[Value]| -> R<ModelHandle> {
+        let params = scaling.as_ref().map_or_else(|| Ok(params.to_vec()), |s| s.weights(params, true))?;
         let mut fields = vec![
             ("layers".to_string(), Value::List(layers.clone())),
-            ("params".to_string(), Value::List(Arc::new(params.to_vec()))),
+            ("params".to_string(), Value::List(Arc::new(params))),
         ];
         if let Some(shape) = spec.field("input_shape") {
             fields.push(("input_shape".to_string(), shape.clone()));
         }
-        ModelHandle::new("sequential", fields)
+        Ok(ModelHandle::new("sequential", fields))
     };
     let native = match spec.field("input_shape") {
         Some(shape) => {
@@ -61270,7 +61928,10 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
                     Some(src) => {
                         let (xb, yb) = src.batch(idx, Some(&mut interp.rng))?;
                         let yb = if loss_kind == "cross_entropy" { sequential_labels_to_one_hot(spec, &xb, yb)? } else { yb };
-                        (xb, yb)
+                        match &scaling {
+                            Some(s) => (s.rows(xb)?, s.target(yb)),
+                            None => (xb, yb),
+                        }
                     }
                     None => (seq_take_rows(&x_val, idx)?, seq_take_rows(&y_val, idx)?),
                 }
@@ -61454,7 +62115,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             lr_history.truncate(lr_start);
             lr_history.push(last);
         }
-        let train_loss = loss_history.last().copied().unwrap_or(f64::NAN);
+        let train_loss = unit * loss_history.last().copied().unwrap_or(f64::NAN);
         let mut monitored = train_loss;
         let mut report = if progress_bar {
             let done = (ep + 1) as f64 / epochs as f64;
@@ -61464,7 +62125,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
             format!("epoch {}/{epochs}  loss {train_loss:.4}", ep + 1)
         };
         if let Some(data) = &validation {
-            let s = nn_bridge::score(interp, &snapshot(&current_params), data, None, &loss_kind, huber_delta)?;
+            let s = nn_bridge::score(interp, &snapshot(&current_params)?, data, None, &loss_kind, raw_delta)?;
             monitored = s.loss;
             val_loss_history.push(s.loss);
             report.push_str(&format!("  val_loss {:.4}", s.loss));
@@ -61499,7 +62160,7 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
         }
         // The checkpoint always holds the best weights seen so far.
         if let (Some(path), true) = (&checkpoint, improved) {
-            let model = Value::Model(Arc::new(snapshot(&current_params)));
+            let model = Value::Model(Arc::new(snapshot(&current_params)?));
             interp.call_builtin("save_weights", vec![model, Value::Str(path.clone().into())], None, Vec::new())?;
         }
         if patience.is_some_and(|p| stale >= p) {
@@ -61523,7 +62184,8 @@ fn sequential_fit(interp: &mut Interp, spec: &ModelHandle, args: &[Value], style
     if let Some(shape) = spec.field("input_shape") {
         new_fields.push(("input_shape".to_string(), shape.clone()));
     }
-    Ok(Value::Model(Arc::new(ModelHandle::new("sequential", new_fields))))
+    keep_training_fields(spec, &mut new_fields);
+    finish(Value::Model(Arc::new(ModelHandle::new("sequential", new_fields))))
 }
 
 /// `X`/`Y` (or a fitted layer's `w`) as a real `Matrix`, ROW-per-sample —
@@ -61836,12 +62498,13 @@ fn sequential_fit_pytorch(
         ])));
     }
     let lr_history = vec![lr; loss_history.len()];
-    let new_fields = vec![
+    let mut new_fields = vec![
         ("layers".to_string(), Value::List(layers)),
         ("params".to_string(), Value::List(Arc::new(new_params))),
         ("loss_history".to_string(), Value::Vec(Arc::new(loss_history))),
         ("lr_history".to_string(), Value::Vec(Arc::new(lr_history))),
     ];
+    keep_training_fields(spec, &mut new_fields);
     Ok(Value::Model(Arc::new(ModelHandle::new("sequential", new_fields))))
 }
 
@@ -61991,12 +62654,13 @@ fn sequential_fit_torch(
         let b_val = Value::Vec(Arc::new(result.b[i].clone()));
         new_params.push(Value::Record(Arc::new(vec![("w".to_string(), w_val), ("b".to_string(), b_val)])));
     }
-    let new_fields = vec![
+    let mut new_fields = vec![
         ("layers".to_string(), Value::List(layers)),
         ("params".to_string(), Value::List(Arc::new(new_params))),
         ("loss_history".to_string(), Value::Vec(Arc::new(result.loss_history))),
         ("lr_history".to_string(), Value::Vec(Arc::new(vec![lr; epochs]))),
     ];
+    keep_training_fields(spec, &mut new_fields);
     Ok(Value::Model(Arc::new(ModelHandle::new("sequential", new_fields))))
 }
 
@@ -63387,531 +64051,8 @@ fn pca_project(x: &Matrix, mean: &[f64], components: &Matrix) -> R<Matrix> {
     Matrix::from_rows(&rows).map_err(|se| EvalError { msg: se.to_string() })
 }
 
-/// Evaluates one of the three kernels `svm_model` supports directly on a
-/// pair of raw feature vectors. Used only for a *new* point at
-/// `.predict` time (against the stored support vectors) — the SMO fit
-/// loop itself never calls this, since it indexes into
-/// `svm_gram_matrix`'s precomputed `n x n` training-set kernel matrix
-/// instead of recomputing `K(x_i, x_j)` from scratch on every sweep.
-fn svm_kernel(kernel: &str, gamma: f64, degree: f64, coef0: f64, a: &[f64], b: &[f64]) -> f64 {
-    match kernel {
-        "rbf" => {
-            let dist2: f64 = a.iter().zip(b).map(|(u, v)| (u - v) * (u - v)).sum();
-            (-gamma * dist2).exp()
-        }
-        "poly" => {
-            let dot: f64 = a.iter().zip(b).map(|(u, v)| u * v).sum();
-            (gamma * dot + coef0).powf(degree)
-        }
-        _ => a.iter().zip(b).map(|(u, v)| u * v).sum(), // "linear"
-    }
-}
-
-/// `X @ X^T` (the `n x n` cross-product term `svm_gram_matrix` builds
-/// every supported kernel from). GPU-accelerated via the same
-/// `qu_gpu::GpuContext` the `gpu_matmul` builtin uses when this crate is
-/// built with `--features gpu`, falling back to the ordinary CPU
-/// `Matrix::matmul` on any GPU error, below the `gpu_probe` module's
-/// measured crossover (same rationale as `gram_matrix`'s own doc comment:
-/// dispatch/readback overhead swamps a small matmul, and most `svm_model`
-/// calls — including every one of this file's own unit tests — are
-/// exactly that small), or when the feature isn't compiled in. Unlike
-/// `gpu_matmul` itself — a separate, explicitly-named, opt-in builtin,
-/// never a transparent backend swap for `*` — this is an internal
-/// implementation detail of `svm_model`: no existing operator's output or
-/// precision contract changes, so picking GPU vs. CPU here is a pure
-/// performance decision, not a semantics one. Deliberately NOT attempted:
-/// moving the SMO loop itself onto the GPU — each alpha update reads the
-/// immediately-preceding one, so it's sequential by construction and
-/// wouldn't benefit from it.
-#[cfg(feature = "gpu")]
-fn svm_cross_term(_interp: &mut Interp, x: &Matrix) -> R<Matrix> {
-    let (n, k) = x.shape();
-    let xt = x.transpose();
-    let work = n.saturating_mul(n).saturating_mul(k);
-    let probe = gpu_probe::probe();
-    if probe.should_use_gpu(work) {
-        if let Some(ctx) = probe.context.as_ref() {
-            let to_row_major_f32 = |mat: &Matrix| -> Vec<f32> {
-                let (r, c) = mat.shape();
-                (0..r).flat_map(|row| (0..c).map(move |col| (row, col)))
-                    .map(|(row, col)| mat.get(row, col).unwrap_or(0.0) as f32)
-                    .collect()
-            };
-            let a_f32 = to_row_major_f32(x);
-            let b_f32 = to_row_major_f32(&xt);
-            if let Ok(raw) = ctx.matmul(&a_f32, n, k, &b_f32, n) {
-                gpu_probe::record_dispatch();
-                let rows: Vec<Vec<f64>> = (0..n)
-                    .map(|r| raw[r * n..(r + 1) * n].iter().map(|&v| v as f64).collect())
-                    .collect();
-                if let Ok(m) = Matrix::from_rows(&rows) {
-                    return Ok(m);
-                }
-            }
-        }
-    }
-    x.matmul(&xt).map_err(|se| EvalError { msg: se.to_string() })
-}
-
-#[cfg(not(feature = "gpu"))]
-fn svm_cross_term(_interp: &mut Interp, x: &Matrix) -> R<Matrix> {
-    let xt = x.transpose();
-    x.matmul(&xt).map_err(|se| EvalError { msg: se.to_string() })
-}
-
-/// The full `n x n` training-set kernel (Gram) matrix `svm_smo_fit` reads
-/// from repeatedly — computed once upfront (via `svm_cross_term`, see its
-/// own doc comment for the GPU path), rather than recomputing `K(x_i,
-/// x_j)` on every SMO sweep. All three kernels are functions of the same
-/// cross-product term: `a.b` itself for `"linear"`; `(gamma*a.b +
-/// coef0)^degree` for `"poly"`; and for `"rbf"`, the identity `||a-b||^2
-/// = ||a||^2 + ||b||^2 - 2*a.b` turns the pairwise squared-distance
-/// matrix into the same cross term plus the cross term's own diagonal.
-fn svm_gram_matrix(interp: &mut Interp, x: &Matrix, kernel: &str, gamma: f64, degree: f64, coef0: f64) -> R<Matrix> {
-    let (n, _d) = x.shape();
-    let cross = svm_cross_term(interp, x)?;
-    match kernel {
-        "linear" => Ok(cross),
-        "poly" => Ok(cross.map(|v| (gamma * v + coef0).powf(degree))),
-        _ => {
-            let norms: Vec<f64> = (0..n).map(|i| cross.get(i, i).unwrap_or(0.0)).collect();
-            let mut out = Matrix::zeros(n, n);
-            for i in 0..n {
-                for j in 0..n {
-                    let dist2 = (norms[i] + norms[j] - 2.0 * cross.get(i, j).unwrap_or(0.0)).max(0.0);
-                    let _ = out.set(i, j, (-gamma * dist2).exp());
-                }
-            }
-            Ok(out)
-        }
-    }
-}
-
-/// Binary-classification SVM dual, solved via the "Simplified SMO"
-/// algorithm (Andrew Ng's CS229 supplementary notes, "The Simplified SMO
-/// Algorithm" handout — the standard textbook coordinate-ascent solver
-/// for the SVM dual that needs no general QP dependency, chosen over full
-/// Platt SMO's heuristic working-set/second-alpha selection because it's
-/// straightforward to verify against a written reference). Each sweep
-/// scans every `i`, and for any KKT-violating `alpha_i` (beyond `tol`)
-/// pairs it with a randomly chosen `j != i`, solves that 2-variable
-/// sub-problem in closed form (`eta = 2*K(i,j) - K(i,i) - K(j,j)`, then
-/// clips the unconstrained update to `[L, H]`, the box-plus-diagonal-line
-/// region `0 <= alpha <= C` and `sum_i alpha_i*y_i = 0` imply), and
-/// recomputes `b` from whichever of the two updated alphas still sits
-/// strictly inside `(0, C)` (averaging both candidates if both — or
-/// neither — do, the standard tie-break). Terminates after `max_passes`
-/// consecutive full sweeps make no change, or reports `converged = false`
-/// if a hard sweep cap is hit first (guards against pathological
-/// oscillation; not observed on any of this session's test data).
-/// `gram[i][j]` must already be `K(x_i, x_j)` — see `svm_gram_matrix`.
-/// Returns `(alpha, b, converged)`; `alpha[i]` is clipped to `[0, C]` but
-/// not yet multiplied by `y[i]`.
-///
-/// Maintains an *error cache* `e_cache[i] = decision(i) - y[i]` for every
-/// point instead of recomputing `decision(i)` (a scan over every nonzero
-/// `alpha[j]`, i.e. O(n) by itself) on every single KKT check — the
-/// original version called that scan twice (for `e_i` and `e_j`) inside a
-/// loop over every `i` in every sweep, making each sweep O(n^2) even when
-/// almost nothing violates KKT anymore (the common case as SMO nears
-/// convergence). Standard libsvm-style trick: whenever `alpha[i]`/
-/// `alpha[j]`/`b` actually change, every point's cached error shifts by a
-/// known closed-form delta (`y[i]*delta_i*K(i,m) + y[j]*delta_j*K(j,m) +
-/// delta_b`, since `decision(m) = sum_k alpha_k*y_k*K(k,m) + b` and only
-/// `alpha[i]`, `alpha[j]`, `b` moved) — updating the whole cache is O(n),
-/// but only pays that cost once per *accepted* update, not once per KKT
-/// check. A full sweep is now O(n) to scan for violations plus O(n) per
-/// accepted update, instead of unconditionally O(n^2).
-fn svm_smo_fit(gram: &Matrix, y: &[f64], c: f64, seed: u64) -> (Vec<f64>, f64, bool) {
-    let n = y.len();
-    let tol = 1e-3;
-    let max_passes = 20;
-    let max_sweeps = 2000;
-    let mut alpha = vec![0.0; n];
-    let mut b = 0.0_f64;
-    let mut rng = Rng::new(seed);
-    let k = |i: usize, j: usize| gram.get(i, j).unwrap_or(0.0);
-
-    let mut passes = 0usize;
-    let mut sweeps = 0usize;
-    let mut converged = true;
-    if n < 2 {
-        return (alpha, b, converged);
-    }
-    // alpha starts all-zero and b starts at 0, so decision(m) = 0 for
-    // every m before the first update — the same starting point
-    // `decision(&alpha, b, idx) - y[idx]` used to compute from scratch.
-    let mut e_cache: Vec<f64> = y.iter().map(|&yi| -yi).collect();
-    while passes < max_passes {
-        if sweeps >= max_sweeps {
-            converged = false;
-            break;
-        }
-        sweeps += 1;
-        let mut num_changed = 0usize;
-        for i in 0..n {
-            let e_i = e_cache[i];
-            let violates = (y[i] * e_i < -tol && alpha[i] < c) || (y[i] * e_i > tol && alpha[i] > 0.0);
-            if !violates {
-                continue;
-            }
-            let mut j = i;
-            while j == i {
-                j = (rng.next_u64() as usize) % n;
-            }
-            let e_j = e_cache[j];
-            let (alpha_i_old, alpha_j_old) = (alpha[i], alpha[j]);
-            let (lo, hi) = if (y[i] - y[j]).abs() > 1e-12 {
-                ((alpha_j_old - alpha_i_old).max(0.0), (c + alpha_j_old - alpha_i_old).min(c))
-            } else {
-                ((alpha_i_old + alpha_j_old - c).max(0.0), (alpha_i_old + alpha_j_old).min(c))
-            };
-            if (hi - lo).abs() < 1e-12 {
-                continue;
-            }
-            let kii = k(i, i);
-            let kjj = k(j, j);
-            let kij = k(i, j);
-            let eta = 2.0 * kij - kii - kjj;
-            if eta >= 0.0 {
-                continue;
-            }
-            let mut a_j = alpha_j_old - y[j] * (e_i - e_j) / eta;
-            a_j = a_j.clamp(lo, hi);
-            if (a_j - alpha_j_old).abs() < 1e-7 {
-                continue;
-            }
-            let a_i = alpha_i_old + y[i] * y[j] * (alpha_j_old - a_j);
-            alpha[i] = a_i;
-            alpha[j] = a_j;
-
-            let b1 = b - e_i - y[i] * (a_i - alpha_i_old) * kii - y[j] * (a_j - alpha_j_old) * kij;
-            let b2 = b - e_j - y[i] * (a_i - alpha_i_old) * kij - y[j] * (a_j - alpha_j_old) * kjj;
-            let b_new = if a_i > 1e-9 && a_i < c - 1e-9 {
-                b1
-            } else if a_j > 1e-9 && a_j < c - 1e-9 {
-                b2
-            } else {
-                (b1 + b2) / 2.0
-            };
-            let delta_b = b_new - b;
-            b = b_new;
-
-            let delta_i = a_i - alpha_i_old;
-            let delta_j = a_j - alpha_j_old;
-            for m in 0..n {
-                e_cache[m] += y[i] * delta_i * k(i, m) + y[j] * delta_j * k(j, m) + delta_b;
-            }
-            num_changed += 1;
-        }
-        if num_changed == 0 {
-            passes += 1;
-        } else {
-            passes = 0;
-        }
-    }
-    (alpha, b, converged)
-}
-
-/// `svm_model(X, y, kernel=, C=, gamma=)`'s implementation: maps `y`'s two
-/// distinct values to -1/+1 (the smaller value -> -1) so `svm_smo_fit`
-/// always sees canonical labels regardless of what the caller used (0/1,
-/// -1/+1, or any other two distinct numbers), fits via `svm_smo_fit`, and
-/// wraps the support vectors (rows with `alpha > 1e-8`) plus their dual
-/// coefficients (`alpha_i * y_i`, sklearn's own `dual_coef_` convention)
-/// into a `"svm"`-kind `Value::Model`. Binary-only by construction — the
-/// `svm_model` builtin itself routes a >2-class `y` to
-/// [`svm_fit_multiclass`] before ever reaching this function, so the
-/// "exactly 2 classes" check below is a direct-call safeguard, not the
-/// live multi-class gate anymore.
-fn svm_fit_model(
-    interp: &mut Interp,
-    x: &Matrix,
-    y_raw: &[f64],
-    kernel: &str,
-    c: f64,
-    gamma: f64,
-    degree: f64,
-    coef0: f64,
-    seed: u64,
-) -> R<Value> {
-    let (n, d) = x.shape();
-    if y_raw.len() != n {
-        return e(format!("svm_model: X has {n} rows but y has {} elements", y_raw.len()));
-    }
-    let mut classes: Vec<f64> = y_raw.to_vec();
-    classes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    classes.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-    if classes.len() != 2 {
-        return e(format!(
-            "svm_fit_model: y must have exactly 2 distinct classes, found {} \
-             (svm_model itself routes >2 classes to one-vs-rest before calling this)",
-            classes.len()
-        ));
-    }
-    let (neg_label, pos_label) = (classes[0], classes[1]);
-    let y: Vec<f64> = y_raw
-        .iter()
-        .map(|&v| if (v - pos_label).abs() <= (v - neg_label).abs() { 1.0 } else { -1.0 })
-        .collect();
-
-    let gram = svm_gram_matrix(interp, x, kernel, gamma, degree, coef0)?;
-    let (alpha, b, converged) = svm_smo_fit(&gram, &y, c, seed);
-
-    let sv_thresh = 1e-8;
-    let mut sv_rows: Vec<Vec<f64>> = Vec::new();
-    let mut dual_coef: Vec<f64> = Vec::new();
-    for i in 0..n {
-        if alpha[i] > sv_thresh {
-            sv_rows.push(matrix_row(x, i));
-            dual_coef.push(alpha[i] * y[i]);
-        }
-    }
-    let n_support = dual_coef.len();
-    let support_vectors = if sv_rows.is_empty() {
-        Matrix::zeros(0, d)
-    } else {
-        Matrix::from_rows(&sv_rows).map_err(|se| EvalError { msg: se.to_string() })?
-    };
-
-    let fields = vec![
-        ("support_vectors".to_string(), Value::Mat(Arc::new(support_vectors))),
-        ("dual_coef".to_string(), Value::Vec(Arc::new(dual_coef))),
-        ("bias".to_string(), Value::Num(b)),
-        ("kernel".to_string(), Value::Str(kernel.to_string().into())),
-        ("gamma".to_string(), Value::Num(gamma)),
-        ("degree".to_string(), Value::Num(degree)),
-        ("coef0".to_string(), Value::Num(coef0)),
-        ("c".to_string(), Value::Num(c)),
-        ("neg_label".to_string(), Value::Num(neg_label)),
-        ("pos_label".to_string(), Value::Num(pos_label)),
-        ("n_support".to_string(), Value::Num(n_support as f64)),
-        ("converged".to_string(), Value::Bool(converged)),
-    ];
-    Ok(Value::Model(Arc::new(ModelHandle::new("svm", fields))))
-}
-
-/// `svm_model`'s multi-class path (one-vs-rest, added 2026-08-25 — the gap
-/// `svm_fit_model`'s own earlier doc comment flagged as scoped out):
-/// `svm_model` itself routes here whenever `y` has more than 2 distinct
-/// classes. Trains `k` independent binary SVMs via the existing, already-
-/// verified [`svm_fit_model`] — class `c` vs "everything else", canonical
-/// labels {+1, -1} so `svm_fit_model`'s own 2-class check is always
-/// satisfied — one clean reuse rather than a second solver. `.predict`
-/// (in `model_predict`) evaluates every sub-model's raw decision function
-/// (not just its sign) on each new row and picks the class whose
-/// classifier is most confident (largest decision value) — the standard
-/// one-vs-rest aggregation rule, not majority vote (which can tie whenever
-/// k > 2 and every classifier says "not me").
-fn svm_fit_multiclass(
-    interp: &mut Interp,
-    x: &Matrix,
-    y_raw: &[f64],
-    classes: &[f64],
-    kernel: &str,
-    c: f64,
-    gamma: f64,
-    degree: f64,
-    coef0: f64,
-    seed: u64,
-) -> R<Value> {
-    let mut models = Vec::with_capacity(classes.len());
-    for (i, &class_label) in classes.iter().enumerate() {
-        let y_binary: Vec<f64> = y_raw
-            .iter()
-            .map(|&v| if (v - class_label).abs() < 1e-9 { 1.0 } else { -1.0 })
-            .collect();
-        // Every other class is guaranteed present (classes.len() > 2 to
-        // get here), so y_binary always has exactly the two values
-        // {-1.0, 1.0} — svm_fit_model's own 2-class check can't fail here.
-        let model = svm_fit_model(interp, x, &y_binary, kernel, c, gamma, degree, coef0, seed.wrapping_add(i as u64))?;
-        models.push(model);
-    }
-    let fields = vec![
-        ("classes".to_string(), Value::Vec(Arc::new(classes.to_vec()))),
-        ("models".to_string(), Value::List(Arc::new(models))),
-        ("kernel".to_string(), Value::Str(kernel.to_string().into())),
-    ];
-    Ok(Value::Model(Arc::new(ModelHandle::new("svm_multiclass", fields))))
-}
-
-/// `logistic_model(X, y, [learning_rate=], [n_iter=])` — binary logistic
-/// regression fit by plain (batch, full-dataset) gradient descent on
-/// binary cross-entropy loss. Not autodiff-based, unlike `curve_fit`:
-/// `curve_fit` needs the tape because its loss is built from a *user-
-/// supplied* Qu function it can't know the derivative of in advance; here
-/// the loss is fixed and its gradient has a standard closed form
-/// (`grad_w = X^T @ (sigmoid(Xw+b) - y) / n`, `grad_b = mean(sigmoid(Xw+b)
-/// - y)`), so hand-deriving it is simpler and faster than routing through
-/// the interpreter's tape for a builtin implemented in Rust. `y` must have
-/// exactly 2 distinct values, mapped to canonical 0/1 the same way
-/// `svm_fit_model` maps to -1/+1 (smaller value -> 0). No internal feature
-/// standardization: on poorly-scaled raw features, gradient descent can
-/// converge slowly or not at all within `n_iter` at the default
-/// `learning_rate` — same honestly-scoped limitation as `tsne`'s default
-/// `max_iter` (works reliably on the common case, not guaranteed on a
-/// pathological one; scale features first, or raise `n_iter=`/lower
-/// `learning_rate=`, if it doesn't).
-fn logistic_fit_model(x: &Matrix, y_raw: &[f64], lr: f64, n_iter: usize) -> R<Value> {
-    let (n, d) = x.shape();
-    if y_raw.len() != n {
-        return e(format!("logistic_model: X has {n} rows but y has {} elements", y_raw.len()));
-    }
-    let mut classes: Vec<f64> = y_raw.to_vec();
-    classes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    classes.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-    if classes.len() != 2 {
-        return e(format!(
-            "logistic_model: y must have exactly 2 distinct classes, found {} \
-             (multinomial/softmax logistic regression isn't implemented)",
-            classes.len()
-        ));
-    }
-    let (neg_label, pos_label) = (classes[0], classes[1]);
-    let y01: Vec<f64> = y_raw
-        .iter()
-        .map(|&v| if (v - pos_label).abs() <= (v - neg_label).abs() { 1.0 } else { 0.0 })
-        .collect();
-
-    let rows: Vec<Vec<f64>> = (0..n).map(|r| matrix_row(x, r)).collect();
-    let mut w = vec![0.0; d];
-    let mut b = 0.0f64;
-    let mut loss_history = Vec::with_capacity(n_iter);
-    for _ in 0..n_iter {
-        let mut grad_w = vec![0.0; d];
-        let mut grad_b = 0.0f64;
-        let mut loss = 0.0f64;
-        for i in 0..n {
-            let z: f64 = rows[i].iter().zip(&w).map(|(xi, wi)| xi * wi).sum::<f64>() + b;
-            let p = 1.0 / (1.0 + (-z).exp());
-            let err = p - y01[i];
-            for j in 0..d {
-                grad_w[j] += err * rows[i][j];
-            }
-            grad_b += err;
-            let p_clamped = p.clamp(1e-12, 1.0 - 1e-12);
-            loss -= y01[i] * p_clamped.ln() + (1.0 - y01[i]) * (1.0 - p_clamped).ln();
-        }
-        for j in 0..d {
-            w[j] -= lr * grad_w[j] / n as f64;
-        }
-        b -= lr * grad_b / n as f64;
-        loss_history.push(loss / n as f64);
-    }
-
-    let fields = vec![
-        ("coef".to_string(), Value::Vec(Arc::new(w))),
-        ("intercept".to_string(), Value::Num(b)),
-        ("neg_label".to_string(), Value::Num(neg_label)),
-        ("pos_label".to_string(), Value::Num(pos_label)),
-        ("learning_rate".to_string(), Value::Num(lr)),
-        ("n_iter".to_string(), Value::Num(n_iter as f64)),
-        ("train_loss_history".to_string(), Value::Vec(Arc::new(loss_history))),
-    ];
-    Ok(Value::Model(Arc::new(ModelHandle::new("logistic", fields))))
-}
-
-/// `svr_model(X, y, [C=1.0], [epsilon=0.1], [learning_rate=0.01],
-/// [n_iter=1000])` — epsilon-insensitive support vector regression,
-/// linear kernel only, trained by primal subgradient descent rather than
-/// solving the dual via SMO. `svm_model`'s classification path solves the
-/// dual because the classification dual (one Lagrange multiplier per
-/// point, box + one equality constraint) is exactly what `svm_smo_fit`
-/// already implements and this session verified. SVR's dual needs a
-/// *second* multiplier per point (`alpha_i`, `alpha_i*`) and a genuinely
-/// different SMO derivation to handle the epsilon-tube's dead zone
-/// correctly (Shevade et al. 2000) — a real second solver, not a small
-/// extension of the existing one, and not something to ship without the
-/// same verification rigor the classification fix got. Primal subgradient
-/// descent sidesteps that: minimizes `0.5*||w||^2 + C*mean_i(max(0,
-/// |w.x_i+b - y_i| - epsilon))` directly — points already inside the
-/// epsilon-tube contribute a zero subgradient; points outside push `w`/`b`
-/// by `+-x_i`/`+-1` (whichever side of the tube they landed on). Same
-/// deliberate scope-narrowing `logistic_model` already uses (no kernel,
-/// no internal feature standardization — reliable on the common
-/// roughly-scaled case, not guaranteed on a pathological one).
-fn svr_fit_model(x: &Matrix, y: &[f64], c: f64, epsilon: f64, lr: f64, n_iter: usize) -> R<Value> {
-    let (n, d) = x.shape();
-    if y.len() != n {
-        return e(format!("svr_model: X has {n} rows but y has {} elements", y.len()));
-    }
-    let rows: Vec<Vec<f64>> = (0..n).map(|r| matrix_row(x, r)).collect();
-    let mut w = vec![0.0; d];
-    let mut b = 0.0f64;
-    let mut loss_history = Vec::with_capacity(n_iter);
-    for _ in 0..n_iter {
-        let mut hinge_grad_w = vec![0.0; d];
-        let mut hinge_grad_b = 0.0f64;
-        let mut hinge_loss = 0.0f64;
-        for i in 0..n {
-            let f: f64 = rows[i].iter().zip(&w).map(|(xi, wi)| xi * wi).sum::<f64>() + b;
-            let residual = f - y[i];
-            if residual > epsilon {
-                for j in 0..d {
-                    hinge_grad_w[j] += rows[i][j];
-                }
-                hinge_grad_b += 1.0;
-                hinge_loss += residual - epsilon;
-            } else if residual < -epsilon {
-                for j in 0..d {
-                    hinge_grad_w[j] -= rows[i][j];
-                }
-                hinge_grad_b -= 1.0;
-                hinge_loss += -residual - epsilon;
-            }
-        }
-        for j in 0..d {
-            w[j] -= lr * (w[j] + c * hinge_grad_w[j] / n as f64);
-        }
-        b -= lr * (c * hinge_grad_b / n as f64);
-        loss_history.push(0.5 * w.iter().map(|wi| wi * wi).sum::<f64>() + c * hinge_loss / n as f64);
-    }
-
-    let predictions = linear_predict_rows(x, &w, b);
-    let r2 = training_diagnostic(y, &predictions, false);
-    let fields = vec![
-        ("coef".to_string(), Value::Vec(Arc::new(w))),
-        ("intercept".to_string(), Value::Num(b)),
-        ("c".to_string(), Value::Num(c)),
-        ("epsilon".to_string(), Value::Num(epsilon)),
-        ("learning_rate".to_string(), Value::Num(lr)),
-        ("n_iter".to_string(), Value::Num(n_iter as f64)),
-        ("train_loss_history".to_string(), Value::Vec(Arc::new(loss_history))),
-        ("r2".to_string(), Value::Num(r2)),
-    ];
-    Ok(Value::Model(Arc::new(ModelHandle::new("svr", fields))))
-}
-
-/// The SVM decision function evaluated at one row: `sum_i dual_coef_i *
-/// K(support_vector_i, row) + bias` — positive means `pos_label`,
-/// otherwise `neg_label`. Shared by `.predict` in `model_predict`.
-fn svm_decide(
-    sv_rows: &[Vec<f64>],
-    dual_coef: &[f64],
-    bias: f64,
-    kernel: &str,
-    gamma: f64,
-    degree: f64,
-    coef0: f64,
-    row: &[f64],
-) -> f64 {
-    sv_rows
-        .iter()
-        .zip(dual_coef)
-        .map(|(svr, &a)| a * svm_kernel(kernel, gamma, degree, coef0, svr, row))
-        .sum::<f64>()
-        + bias
-}
-
-/// `knn_model`'s own `.predict` rule for one new row: rank every training
-/// row by distance (squared L2 by default, or L1 when `manhattan` — the
-/// squaring on L2 doesn't change the ranking `k`-nearest cares about, so
-/// the `sqrt` is skipped), keep the `k` closest, then combine their
-/// labels: majority vote when `classification` (ties broken toward
-/// whichever label is seen first scanning nearest-to-farthest — i.e. the
-/// closer label wins a tie), plain average otherwise.
-fn knn_predict_row(row: &[f64], train_rows: &[Vec<f64>], train_y: &[f64], k: usize, manhattan: bool, classification: bool) -> f64 {
+/// The k nearest training rows, nearest first.
+fn knn_neighbours(row: &[f64], train_rows: &[Vec<f64>], k: usize, manhattan: bool) -> Vec<usize> {
     let mut dists: Vec<(f64, usize)> = train_rows
         .iter()
         .enumerate()
@@ -63925,7 +64066,18 @@ fn knn_predict_row(row: &[f64], train_rows: &[Vec<f64>], train_y: &[f64], k: usi
         })
         .collect();
     dists.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    let neighbors: Vec<f64> = dists.iter().take(k).map(|&(_, i)| train_y[i]).collect();
+    dists.iter().take(k).map(|d| d.1).collect()
+}
+
+/// `knn_model`'s own `.predict` rule for one new row: rank every training
+/// row by distance (squared L2 by default, or L1 when `manhattan` — the
+/// squaring on L2 doesn't change the ranking `k`-nearest cares about, so
+/// the `sqrt` is skipped), keep the `k` closest, then combine their
+/// labels: majority vote when `classification` (ties broken toward
+/// whichever label is seen first scanning nearest-to-farthest — i.e. the
+/// closer label wins a tie), plain average otherwise.
+fn knn_predict_row(row: &[f64], train_rows: &[Vec<f64>], train_y: &[f64], k: usize, manhattan: bool, classification: bool) -> f64 {
+    let neighbors: Vec<f64> = knn_neighbours(row, train_rows, k, manhattan).into_iter().map(|i| train_y[i]).collect();
     if classification {
         // tally in nearest-first order, replacing the running winner only
         // on a STRICT count increase — so a tie keeps whichever label was
@@ -64381,6 +64533,192 @@ fn circuit_fit_model(
     Value::Model(Arc::new(ModelHandle::new("circuit_fit", fields)))
 }
 
+/// Notes the columns of the table that a model learned from.
+fn keep_column_names(out: Value, learned_from: Option<Arc<Table>>) -> Value {
+    let (Value::Model(m), Some(t)) = (&out, learned_from) else { return out };
+    if m.kind == "dataset" || m.field("feature_names").is_some() {
+        return out;
+    }
+    let names = t.column_names().iter().map(|n| Value::Str(n.to_string().into())).collect();
+    with_column_names(out.clone(), Value::List(Arc::new(names)))
+}
+
+fn with_column_names(out: Value, names: Value) -> Value {
+    match &out {
+        Value::Model(m) if m.kind != "dataset" && m.field("feature_names").is_none() => {
+            let mut fields = m.fields.clone();
+            fields.push(("feature_names".to_string(), names));
+            Value::Model(Arc::new(ModelHandle { fields, ..(**m).clone() }))
+        }
+        _ => out,
+    }
+}
+
+/// `m.fit(X, y)` goes on with a model that knows its columns: a matrix with
+/// as many columns has them in the same order.
+fn names_before(args: &[Value]) -> Option<Value> {
+    let (Some(Value::Model(m)), Some(Value::Mat(x))) = (args.first(), args.get(1)) else { return None };
+    match m.field("feature_names") {
+        Some(names @ Value::List(l)) if l.len() == x.cols() => Some(names.clone()),
+        _ => None,
+    }
+}
+
+/// The rows as the model gets them from a script: a pipeline that learned
+/// from a table has stages that may ask for its columns by name.
+fn as_learned(m: &ModelHandle, x: Matrix) -> Value {
+    if let ("pipeline_fitted", Some(Value::List(names))) = (m.kind.as_str(), m.field("feature_names")) {
+        if names.len() == x.cols() {
+            let columns = names.iter().enumerate().map(|(c, n)| (display_value(n), table::Column::Num(matrix_col(&x, c).into()))).collect();
+            if let Ok(t) = Table::from_columns(columns) {
+                return Value::Table(Arc::new(t));
+            }
+        }
+    }
+    Value::Mat(Arc::new(x))
+}
+
+/// These hand the table that comes after the model to it as X.
+const TAKES_X: &[&str] = &[
+    "predict", "score", "transform", "fit", "shap_values", "partial_dependence", "permutation_importance", "lime_explain",
+];
+
+/// The columns that a model learned from, by their names in its order.
+/// `Err` names the first one that the table does not have.
+fn known_columns(m: &ModelHandle, t: &Arc<Table>) -> Result<Arc<Table>, String> {
+    let Some(Value::List(names)) = m.field("feature_names") else { return Ok(t.clone()) };
+    let names: Vec<String> = names.iter().filter_map(|n| if let Value::Str(s) = n { Some(s.to_string()) } else { None }).collect();
+    let have = t.column_names();
+    if have == names {
+        return Ok(t.clone());
+    }
+    match names.iter().find(|n| !have.contains(&n.as_str())) {
+        Some(gone) => Err(gone.clone()),
+        None => t.select(&names).map(Arc::new).map_err(|_| names[0].clone()),
+    }
+}
+
+fn no_such_column(f: &str, m: &ModelHandle, t: &Table, gone: &str) -> EvalError {
+    let names = match m.field("feature_names") {
+        Some(Value::List(names)) => names.iter().map(display_value).collect::<Vec<_>>().join(", "),
+        _ => String::new(),
+    };
+    EvalError { msg: format!("{f}: the model learned from the columns {names}, and this table has no `{gone}` (it has: {})", t.column_names().join(", ")) }
+}
+
+/// Are these the same numbers and texts? A missing value is like another one.
+fn same_data(a: &Value, b: &Value) -> bool {
+    let same = |x: &[f64], y: &[f64]| x.len() == y.len() && x.iter().zip(y).all(|(p, q)| p == q || p.is_nan() && q.is_nan());
+    match (a, b) {
+        (Value::Table(s), Value::Table(t)) => {
+            s.column_names() == t.column_names()
+                && s.column_names().iter().all(|n| match (s.col(n), t.col(n)) {
+                    (Some(table::Column::Num(x)), Some(table::Column::Num(y))) => same(x, y),
+                    (Some(table::Column::Str(x)), Some(table::Column::Str(y))) => x == y,
+                    _ => false,
+                })
+        }
+        _ => match (a.to_matrix(), b.to_matrix()) {
+            (Ok(x), Ok(y)) => x.shape() == y.shape() && same(x.as_slice(), y.as_slice()),
+            _ => false,
+        },
+    }
+}
+
+impl Interp {
+    /// `m.predict(t)` for a model that learned from a table: it gets its
+    /// columns by their names, in the order it knows. By place, a table with
+    /// the same columns in another order gave a wrong answer without a word.
+    fn columns_by_name(&mut self, f: &str, args: &mut [Value], style: &mut [(String, Value)]) -> R<()> {
+        let Some(Value::Model(m)) = args.first() else { return Ok(()) };
+        let m = m.clone();
+        // A scaler gives back what it took, so the way back has the same columns.
+        let takes = TAKES_X.contains(&f) || f == "inverse_transform" && m.kind == "scaler";
+        if let Some(Value::Table(t)) = args.get(1) {
+            match known_columns(&m, t) {
+                Ok(known) => args[1] = Value::Table(known),
+                Err(_) if !takes => {}
+                Err(gone) if m.kind == "pipeline_fitted" => {
+                    let t = t.clone();
+                    args[1] = Value::Table(self.without_unused(f, &m, &t, &gone)?);
+                }
+                Err(gone) => return Err(no_such_column(f, &m, t, &gone)),
+            }
+        }
+        if takes {
+            for (_, v) in style.iter_mut().filter(|(k, _)| k == "background") {
+                if let Value::Table(t) = v {
+                    let known = known_columns(&m, t).map_err(|gone| no_such_column(&format!("{f}: background="), &m, t, &gone))?;
+                    *v = Value::Table(known);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A pipeline may have learned from a table with columns that its first
+    /// stage leaves out, such as the target or a number of the row. New rows
+    /// do not need those. Whether a stage looks at a column shows when it
+    /// holds something else: then the rows for the model change.
+    fn without_unused(&mut self, f: &str, m: &Arc<ModelHandle>, t: &Arc<Table>, gone: &str) -> R<Arc<Table>> {
+        let refused = || no_such_column(f, m, t, gone);
+        let Some(Value::List(names)) = m.field("feature_names") else { return Ok(t.clone()) };
+        // Values that a stage may ask for: counts, codes, years, small and large
+        // ones, a missing one. Few rows are repeated, so that each has had all of them.
+        let mut tried: Vec<f64> = (-20..=260).map(f64::from).chain((1900..2100).map(f64::from)).collect();
+        for x in [0.5, 1e-6, 1e-3, 1e3, 1e4, 1e6, 1e12] {
+            tried.extend([x, -x]);
+        }
+        tried.push(f64::NAN);
+        let n = t.nrows();
+        let filled = |rows: usize, shift: usize| -> R<Arc<Table>> {
+            let columns = names.iter().map(display_value).map(|name| {
+                let column = match t.col(&name) {
+                    Some(c) if rows == n => c.clone(),
+                    Some(table::Column::Num(v)) => table::Column::Num((0..rows).map(|i| v[i % n]).collect()),
+                    Some(table::Column::Str(v)) => table::Column::Str((0..rows).map(|i| v[i % n].clone()).collect()),
+                    None => table::Column::Num((0..rows).map(|i| tried[(i / n.max(1) + i % n.max(1) + shift) % tried.len()]).collect()),
+                };
+                (name, column)
+            });
+            Ok(Arc::new(Table::from_columns(columns.collect()).map_err(|_| refused())?))
+        };
+        let rows = match n {
+            0 => 0,
+            1..=200 => n * tried.len(),
+            _ => n * tried.len().div_ceil(n),
+        };
+        let mut before: Option<Value> = None;
+        for shift in [0, 1, 97, 281] {
+            let out = replay_pipeline_stages(self, m, Value::Table(filled(rows, shift)?)).map_err(|_| refused())?;
+            if before.as_ref().is_some_and(|first| !same_data(first, &out)) {
+                return Err(refused());
+            }
+            before = before.or(Some(out));
+        }
+        filled(n, 0)
+    }
+}
+
+/// The model that answers and what it gets: a fitted pipeline changes the
+/// rows before its model sees them.
+fn last_model(interp: &mut Interp, m: &Arc<ModelHandle>, x: &Value) -> R<(Arc<ModelHandle>, Value)> {
+    if m.kind != "pipeline_fitted" {
+        return Ok((m.clone(), x.clone()));
+    }
+    let x = replay_pipeline_stages(interp, m, x.clone())?;
+    let Some(inner) = m.field("model") else {
+        return e("predict: the pipeline has no model");
+    };
+    let inner = as_model(inner)?;
+    // The rows of a stage may have their columns in another order, too.
+    let x = match &x {
+        Value::Table(t) => Value::Table(known_columns(&inner, t).map_err(|gone| no_such_column("predict", &inner, t, &gone))?),
+        _ => x,
+    };
+    last_model(interp, &inner, &x)
+}
+
 /// How many values a network of plain layers takes per point.
 fn network_inputs(m: &ModelHandle) -> Option<usize> {
     if m.field("input_shape").is_some() {
@@ -64399,13 +64737,50 @@ fn network_inputs(m: &ModelHandle) -> Option<usize> {
 /// model of several features it can only be one point, so it is read as a row.
 fn model_predict(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Value> {
     let out = predict_rows(interp, m, xnew_val);
-    match (&out, xnew_val) {
+    match (out, xnew_val) {
         (Err(refused), Value::Vec(point)) if point.len() > 1 && refused.msg.contains("feature") => {
             let row = Value::Mat(Arc::new(Matrix::from_col_major(1, point.len(), point.to_vec())));
-            predict_rows(interp, m, &row)
+            Ok(without_gaps(m, &row, predict_rows(interp, m, &row)?))
         }
-        _ => out,
+        (out, _) => Ok(without_gaps(m, xnew_val, out?)),
     }
+}
+
+/// The answer for a row with a missing value is missing as well. A comparison
+/// with nan is always false, so a tree went right, a vote named the smallest
+/// label and a cluster search the first group, all without a word.
+fn without_gaps(m: &ModelHandle, x: &Value, out: Value) -> Value {
+    let chooses = m.field("classes").is_some()
+        || matches!(m.kind.as_str(), "knn" | "kmeans" | "kmedians" | "kmedoids" | "gmm" | "isolation_forest")
+        || ["svm", "tree_", "random_forest_", "gradient_boosting_"].iter().any(|k| m.kind.starts_with(k));
+    let (true, Value::Vec(v), Ok(x)) = (chooses, &out, x.to_matrix()) else { return out };
+    let gaps = proba::gaps(&x);
+    if v.len() != x.rows() || !gaps.contains(&true) {
+        return out;
+    }
+    Value::Vec(Arc::new(v.iter().zip(gaps).map(|(v, gap)| if gap { f64::NAN } else { *v }).collect()))
+}
+
+/// The class probabilities of a `logistic_model`: for two classes one number
+/// per row, that of the larger label.
+fn logistic_probabilities(m: &ModelHandle, x: &Matrix) -> R<Vec<Vec<f64>>> {
+    let coef = match m.field("coef").expect("logistic model always has coef") {
+        Value::Mat(w) => (0..w.rows()).map(|c| matrix_row(w, c)).collect(),
+        one => vec![to_vec(one)?],
+    };
+    let intercept = to_vec(m.field("intercept").expect("logistic model always has intercept"))?;
+    if x.cols() != coef[0].len() {
+        return e(format!("predict: model was fit on {} feature(s), input has {}", coef[0].len(), x.cols()));
+    }
+    Ok((0..x.rows())
+        .map(|r| {
+            let row = matrix_row(x, r);
+            let mut p: Vec<f64> =
+                coef.iter().zip(&intercept).map(|(w, b)| row.iter().zip(w).map(|(x, w)| x * w).sum::<f64>() + b).collect();
+            logistic::probabilities(&mut p);
+            p
+        })
+        .collect())
 }
 
 fn predict_rows(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Value> {
@@ -64437,7 +64812,15 @@ fn predict_rows(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Val
         // how those coefficients were fit (subgradient descent, not
         // least-squares), but prediction itself is the same `X @ coef +
         // intercept` either way.
-        "ols" | "ridge" | "lasso" | "elastic_net" | "svr" => {
+        "svr" => {
+            let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
+            Ok(Value::Vec(Arc::new(svm::decide(m, &xnew)?)))
+        }
+        "mlp_classification" => {
+            let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
+            proba::likeliest(m, &xnew)
+        }
+        "ols" | "ridge" | "lasso" | "elastic_net" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
             let coef = to_vec(m.field("coef").expect("ols/ridge/svr model always has coef"))?;
             let intercept = m
@@ -64587,160 +64970,31 @@ fn predict_rows(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Val
         "naive_bayes" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
             let classes = to_vec(m.field("classes").expect("naive_bayes model always has classes"))?;
-            let means = match m.field("means") {
-                Some(Value::Mat(mm)) => mm.clone(),
-                _ => return e("naive_bayes model is missing its means field"),
-            };
-            let variances = match m.field("variances") {
-                Some(Value::Mat(vv)) => vv.clone(),
-                _ => return e("naive_bayes model is missing its variances field"),
-            };
-            let priors = to_vec(m.field("priors").expect("naive_bayes model always has priors"))?;
-            if xnew.cols() != means.cols() {
-                return e(format!(
-                    "predict: model was fit on {} feature(s), input has {}",
-                    means.cols(),
-                    xnew.cols()
-                ));
-            }
-            let d = means.cols();
-            let predictions: Vec<f64> = (0..xnew.rows())
-                .map(|r| {
-                    let row = matrix_row(&xnew, r);
-                    let mut best_class = classes[0];
-                    let mut best_log_post = f64::NEG_INFINITY;
-                    for (ci, &c) in classes.iter().enumerate() {
-                        let mut log_post = priors[ci].max(1e-300).ln();
-                        for j in 0..d {
-                            let mu = means.get(ci, j).unwrap_or(0.0);
-                            let var = variances.get(ci, j).unwrap_or(1e-9);
-                            let diff = row[j] - mu;
-                            log_post += -0.5 * (2.0 * std::f64::consts::PI * var).ln() - (diff * diff) / (2.0 * var);
-                        }
-                        if log_post > best_log_post {
-                            best_log_post = log_post;
-                            best_class = c;
-                        }
-                    }
-                    best_class
-                })
-                .collect();
-            Ok(Value::Vec(Arc::new(predictions)))
+            let best = |s: &Vec<f64>| (0..s.len()).rev().max_by(|a, b| s[*a].total_cmp(&s[*b])).unwrap_or(0);
+            Ok(Value::Vec(Arc::new(proba::bayes_scores(m, &xnew)?.iter().map(|s| classes[best(s)]).collect())))
         }
         "svm" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
-            let sv = match m.field("support_vectors") {
-                Some(Value::Mat(sv)) => sv.clone(),
-                _ => return e("svm model is missing its support_vectors field"),
-            };
-            if xnew.cols() != sv.cols() {
-                return e(format!(
-                    "predict: model was fit on {} feature(s), input has {}",
-                    sv.cols(),
-                    xnew.cols()
-                ));
-            }
-            let dual_coef = to_vec(m.field("dual_coef").expect("svm model always has dual_coef"))?;
-            let bias = m.field("bias").expect("svm model always has bias").as_num().unwrap_or(0.0);
-            let kernel = match m.field("kernel") {
-                Some(Value::Str(s)) => s.clone(),
-                _ => "linear".to_string().into(),
-            };
-            let gamma = m.field("gamma").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-            let degree = m.field("degree").and_then(|v| v.as_num().ok()).unwrap_or(3.0);
-            let coef0 = m.field("coef0").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-            let neg_label = m.field("neg_label").and_then(|v| v.as_num().ok()).unwrap_or(-1.0);
-            let pos_label = m.field("pos_label").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-            let sv_rows: Vec<Vec<f64>> = (0..sv.rows()).map(|r| matrix_row(&sv, r)).collect();
-            let predictions: Vec<f64> = (0..xnew.rows())
-                .map(|r| {
-                    let row = matrix_row(&xnew, r);
-                    let decision = svm_decide(&sv_rows, &dual_coef, bias, &kernel, gamma, degree, coef0, &row);
-                    if decision >= 0.0 { pos_label } else { neg_label }
-                })
-                .collect();
-            Ok(Value::Vec(Arc::new(predictions)))
+            let label = |name: &str, usual: f64| m.field(name).and_then(|v| v.as_num().ok()).unwrap_or(usual);
+            let (neg, pos) = (label("neg_label", -1.0), label("pos_label", 1.0));
+            Ok(Value::Vec(Arc::new(svm::decide(m, &xnew)?.into_iter().map(|v| if v >= 0.0 { pos } else { neg }).collect())))
         }
-        // `svm_multiclass.predict(Xnew)` — one-vs-rest: evaluate every
-        // sub-model's raw decision value on each new row (not its sign —
-        // the *margin* is what ranks classes against each other) and pick
-        // the class whose classifier is most confident. See
-        // `svm_fit_multiclass`'s own doc comment.
+        // One machine per pair of classes, and each has a vote.
         "svm_multiclass" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
             let classes = to_vec(m.field("classes").expect("svm_multiclass model always has classes"))?;
-            let models = match m.field("models") {
-                Some(Value::List(l)) => l.clone(),
-                _ => return e("svm_multiclass model is missing its models field"),
+            let Some(Value::List(models)) = m.field("models") else {
+                return e("svm_multiclass model is missing its models field");
             };
-            let mut subs = Vec::with_capacity(models.len());
-            for mv in models.iter() {
-                let sm = as_model(mv)?;
-                let sv = match sm.field("support_vectors") {
-                    Some(Value::Mat(sv)) => sv.clone(),
-                    _ => return e("svm_multiclass: a sub-model is missing support_vectors"),
-                };
-                if xnew.cols() != sv.cols() {
-                    return e(format!(
-                        "predict: model was fit on {} feature(s), input has {}",
-                        sv.cols(),
-                        xnew.cols()
-                    ));
-                }
-                let dual_coef = to_vec(sm.field("dual_coef").expect("svm sub-model always has dual_coef"))?;
-                let bias = sm.field("bias").expect("svm sub-model always has bias").as_num().unwrap_or(0.0);
-                let kernel = match sm.field("kernel") {
-                    Some(Value::Str(s)) => s.clone(),
-                    _ => "linear".to_string().into(),
-                };
-                let gamma = sm.field("gamma").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let degree = sm.field("degree").and_then(|v| v.as_num().ok()).unwrap_or(3.0);
-                let coef0 = sm.field("coef0").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-                let sv_rows: Vec<Vec<f64>> = (0..sv.rows()).map(|r| matrix_row(&sv, r)).collect();
-                subs.push((sv_rows, dual_coef, bias, kernel, gamma, degree, coef0));
-            }
-            let predictions: Vec<f64> = (0..xnew.rows())
-                .map(|r| {
-                    let row = matrix_row(&xnew, r);
-                    let mut best_idx = 0usize;
-                    let mut best_val = f64::NEG_INFINITY;
-                    for (idx, (sv_rows, dual_coef, bias, kernel, gamma, degree, coef0)) in subs.iter().enumerate() {
-                        let decision = svm_decide(sv_rows, dual_coef, *bias, kernel, *gamma, *degree, *coef0, &row);
-                        if decision > best_val {
-                            best_val = decision;
-                            best_idx = idx;
-                        }
-                    }
-                    classes[best_idx]
-                })
-                .collect();
-            Ok(Value::Vec(Arc::new(predictions)))
+            let models = models.iter().map(as_model).collect::<R<Vec<_>>>()?;
+            Ok(Value::Vec(Arc::new(svm::vote(&classes, &models, &xnew)?)))
         }
-        // `logistic.predict(Xnew)` — threshold `sigmoid(Xnew*coef +
-        // intercept)` at 0.5, mapping back to the original two label
-        // values the same way `svm`'s `neg_label`/`pos_label` fields do.
         "logistic" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
-            let coef = to_vec(m.field("coef").expect("logistic model always has coef"))?;
-            let intercept = m.field("intercept").expect("logistic model always has intercept").as_num().unwrap_or(0.0);
-            if xnew.cols() != coef.len() {
-                return e(format!(
-                    "predict: model was fit on {} feature(s), input has {}",
-                    coef.len(),
-                    xnew.cols()
-                ));
-            }
-            let neg_label = m.field("neg_label").and_then(|v| v.as_num().ok()).unwrap_or(0.0);
-            let pos_label = m.field("pos_label").and_then(|v| v.as_num().ok()).unwrap_or(1.0);
-            let predictions: Vec<f64> = (0..xnew.rows())
-                .map(|r| {
-                    let row = matrix_row(&xnew, r);
-                    let z: f64 = row.iter().zip(&coef).map(|(xi, wi)| xi * wi).sum::<f64>() + intercept;
-                    let p = 1.0 / (1.0 + (-z).exp());
-                    if p >= 0.5 { pos_label } else { neg_label }
-                })
-                .collect();
-            Ok(Value::Vec(Arc::new(predictions)))
+            let classes = to_vec(m.field("classes").expect("logistic model always has classes"))?;
+            let p = logistic_probabilities(m, &xnew)?;
+            let best = |p: &Vec<f64>| if let [one] = p[..] { usize::from(one >= 0.5) } else { (0..p.len()).rev().max_by(|a, b| p[*a].total_cmp(&p[*b])).unwrap_or(0) };
+            Ok(Value::Vec(Arc::new(p.iter().map(|p| classes[best(p)]).collect())))
         }
         // `tree_model` — walk the flat array representation directly (see
         // `TreeArrays`'s own doc comment). Regression and classification
@@ -65195,7 +65449,7 @@ fn model_score(interp: &mut Interp, m: &ModelHandle, x_val: &Value, y_arg: Optio
             }
             Ok(Value::Num(training_diagnostic(&y, &predictions, false)))
         }
-        "tree_classification" | "random_forest_classification" | "gradient_boosting_classification" => {
+        "tree_classification" | "random_forest_classification" | "gradient_boosting_classification" | "mlp_classification" => {
             let y = to_vec(y_arg.ok_or_else(|| EvalError {
                 msg: format!("score: a `{}` model needs y as a third argument", m.kind),
             })?)?;
@@ -65721,13 +65975,13 @@ fn particle_tracker_transition_matrix(d: usize, dt: f64) -> Matrix {
 /// [`particle_tracker_transition_matrix`]. `n` independent, identical
 /// rows — an embarrassingly parallel, GPU-shaped workload IN PRINCIPLE —
 /// so this reuses the exact same `qu_gpu::GpuContext::matmul` entry point
-/// and process-global `gpu_probe` crossover `gpu_matmul`/`svm_cross_term`
+/// and process-global `gpu_probe` crossover `gpu_matmul`/`gram_matrix`
 /// already use, rather than adding a second, purpose-built compute shader:
 /// expressing the motion update as a matmul lets it ride the existing,
 /// already-measured dispatch machinery. Falls back to plain CPU
 /// `Matrix::matmul` below the measured crossover, on any GPU error, or
 /// when this crate isn't built with `--features gpu` — the same three-way
-/// fallback `svm_cross_term` uses, see its own doc comment.
+/// fallback `gram_matrix` uses, see its own doc comment.
 ///
 /// **Measured, not assumed** (this machine, RTX 5080 / Ryzen 9700X, see
 /// `benchmarks/particle_filter_gpu/README.md` for the full run): this
@@ -67109,10 +67363,8 @@ fn as_mask(v: &Value) -> R<Vec<bool>> {
     match v {
         Value::Mask(m) => Ok(m.clone()),
         Value::Vec(xs) => Ok(xs.iter().map(|x| *x != 0.0).collect()),
-        // `X * weights > 0` is a matrix of one column.
-        Value::Mat(m) if m.rows() == 1 || m.cols() == 1 => {
-            Ok(m.as_slice().iter().map(|x| *x != 0.0).collect())
-        }
+        // Column by column, the positions that `M[k]` takes.
+        Value::Mat(m) => Ok(m.as_slice().iter().map(|x| *x != 0.0).collect()),
         other => e(format!("expected a mask, found {}", other.type_name())),
     }
 }
@@ -67317,8 +67569,22 @@ fn comprehension_result(items: Vec<Value>) -> Value {
 fn remask(v: Value) -> Value {
     match v {
         Value::Vec(xs) if xs.iter().all(|&x| x == 0.0 || x == 1.0) => Value::Mask(xs.iter().map(|&x| x != 0.0).collect()),
+        Value::Mat(m) if m.as_slice().iter().all(|&x| x == 0.0 || x == 1.0) => as_condition(m),
         other => other,
     }
+}
+
+/// A matrix of 0 and 1 as the answer of a condition: its rows, columns and
+/// elements are true/false and choose, as the mask of a vector does.
+fn as_condition(m: Arc<Matrix>) -> Value {
+    if m.is_logical() {
+        return Value::Mat(m);
+    }
+    Value::Mat(Arc::new(Arc::try_unwrap(m).unwrap_or_else(|m| (*m).clone()).into_logical()))
+}
+
+fn is_condition(v: &Value) -> bool {
+    matches!(v, Value::Mat(m) if m.is_logical())
 }
 
 fn truthy(v: &Value) -> bool {
@@ -69368,6 +69634,9 @@ id = o.id"#);
         // tree-regression test uses, and an earlier heuristic broke it.
         assert!(!looks_like_class_labels(&[0.0, 0.0, 0.0, 10.0, 10.0, 10.0]));
         assert!(!looks_like_class_labels(&[2.0, 5.0, 2.0, 5.0, 2.0, 5.0]));
+        assert!(looks_like_class_labels(&[-1.0, 1.0, -1.0, 1.0]));
+        assert!(!looks_like_class_labels(&[-1.0, 0.0, -1.0, 0.0]));
+        assert_eq!(few_whole_numbers(&[7.0, 3.0, 3.0, 7.0]), Some(vec![3.0, 7.0]));
     }
 
     #[test]
@@ -79122,7 +79391,7 @@ c = rgba(255, 0, 0, 128)");
                 .fold(f64::INFINITY, f64::min);
             assert!(nearest < 1.0, "no fitted mean within 1.0 of true center {true_center:?}, means={means}");
         }
-        let ll = to_vec(m.field("log_likelihood").unwrap()).unwrap();
+        let ll = to_vec(m.field("log_likelihood_history").unwrap()).unwrap();
         assert!(ll.len() >= 2, "expected more than one EM iteration on overlapping data, got {}", ll.len());
         for pair in ll.windows(2) {
             assert!(pair[1] >= pair[0] - 1e-6, "log-likelihood decreased: {} -> {}", pair[0], pair[1]);
@@ -79145,8 +79414,7 @@ c = rgba(255, 0, 0, 128)");
         assert_ne!(label_hi[0], label_lo[0], "points near opposite blobs must get different hard assignments");
         let score = num(&it, "score_val");
         let m = model_of(&it, "m");
-        let ll = to_vec(m.field("log_likelihood").unwrap()).unwrap();
-        let last_train_ll = *ll.last().unwrap();
+        let last_train_ll = m.field("log_likelihood").unwrap().as_num().unwrap();
         assert!(
             (score - last_train_ll).abs() < 1e-6,
             "score(X) on the training set should match the final training log-likelihood: {score} vs {last_train_ll}"
@@ -98141,7 +98409,7 @@ end tune");
         let it = run("a = find([1; -2; 3] > 0)\nb = find([1, -2, 3] > 0)\n");
         assert_eq!(vec_of(&it, "a"), [0.0, 2.0]);
         assert_eq!(vec_of(&it, "b"), [0.0, 2.0]);
-        assert!(run_err("find([1, 2; 3, 4] > 1)\n").msg.contains("mask"));
+        assert_eq!(vec_of(&run("a = find([1, 2; 3, 4] > 1)"), "a"), [1.0, 2.0, 3.0]);
         let it = run(&format!("{head}a = ablation_study(X, y)\n"));
         assert!(vec_of(&it, "a")[0] > 0.5, "all zero before v0.4.52");
     }
@@ -100732,7 +101000,7 @@ s = jsonify(Z)");
     /// silent wrong answer; refusing is what makes the next omission loud.
     #[test]
     fn a_builtin_that_cannot_reduce_an_axis_refuses_it_rather_than_dropping_it() {
-        let err = run_err("rms([1, 2; 3, 4], axis=0)");
+        let err = run_err("trace([1, 2; 3, 4], axis=0)");
         assert!(err.msg.contains("`axis=` is not supported here"), "got: {}", err.msg);
         assert!(
             err.msg.contains("accepted and then ignored"),
