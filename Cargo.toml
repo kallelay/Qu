@@ -63,5 +63,5 @@ rayon = "1.10"
 matrixmultiply = "0.3"
 
 # For qu-gpu (WebGPU)
-wgpu = "30.0"
+wgpu = "31.0"
 bytemuck = "1.14"

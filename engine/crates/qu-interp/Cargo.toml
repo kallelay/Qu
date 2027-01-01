@@ -124,7 +124,7 @@ qu-gpu = { path = "../../../qu-gpu", optional = true }
 # `LIBTORCH_USE_PYTORCH=1` env var -- see `tch`'s own README) at BUILD and
 # RUN time, same class of "needs a system library" as `gpu`'s wgpu driver
 # requirement, just more so (no software-only fallback the way wgpu has one).
-tch = { version = "0.27", optional = true }
+tch = { version = "0.28", optional = true }
 # Optional, default-off, same "keep the crate dependency-free by default"
 # policy as `tch` above: enable with `--features backend-tensorflow` for a
 # THIRD `TensorBackend` (`TensorFlowBackend`, `tensor_backend_tensorflow.rs`
@@ -223,7 +223,7 @@ serialport = "4"
 # library, no build-time codegen, and no platform restriction (works on
 # wasm32 same as every other always-on dependency here), so there's no
 # "keep the default build free of this" reason to hide it behind a flag.
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 # JPEG read/write for `load_image`/`save_image` (2026-09-23). Before this
 # pass those two builtins handled exactly two formats -- PNG and BMP, both
@@ -307,8 +307,8 @@ qu-pptx = { path = "../qu-pptx", optional = true }
 # shows its own window with them. The loader is linked in, so there is no DLL
 # to ship; a PC without the WebView2 runtime uses an installed browser.
 [target.'cfg(windows)'.dependencies]
-webview2-com = "0.19.1"
-windows = { version = "0.39", features = [
+webview2-com = "0.39.1"
+windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",
@@ -335,7 +335,7 @@ llm = ["dep:qu-llm"]
 
 [dev-dependencies]
 # Interpreter tests for `import pdf` build tiny PDFs with the same library qu-pdf uses.
-lopdf = "0.47"
+lopdf = "0.48"
 # tests/archives.rs builds encrypted zips and deflate/gzip bombs with the
 # same libraries qu-archive reads them with.
 zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto"] }
