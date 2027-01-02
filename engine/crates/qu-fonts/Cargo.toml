@@ -7,8 +7,8 @@ description = "Letters that no font of Qu has, from the fonts of the computer: f
 
 [dependencies]
 # Pure Rust. Both read a font with the same `read-fonts`, so keep them in step.
-skrifa = { version = "0.49", default-features = false, features = ["std"] }
-harfrust = { version = "0.15", default-features = false, features = ["std"] }
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+harfrust = { version = "0.16", default-features = false, features = ["std"] }
 # Which letters of a line run from right to left.
 unicode-bidi = { version = "0.3.18", default-features = false, features = ["std", "hardcoded-data"] }
 unicode-width = "0.2"
