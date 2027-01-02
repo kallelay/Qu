@@ -71,13 +71,13 @@
 <pre class="fnsig"><code>fontsize(n)</code> / <code>fontsize(tick=, label=, title=)</code></pre>
 <p class="fnnote">Input: n &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Sets tick, label and title text to one size <code>n</code>; named arguments <code>tick=</code>, <code>label=</code>, <code>title=</code> set each on its own (and win over <code>n</code>). A bare number is in canvas units of 0.1 mm (about 0.28 pt), not points: for a size in points write <code>fontsize(pt(10))</code> or <code>fontsize(tick=pt(8), label=pt(10))</code>.</p>
+<p>Sets tick, label and title text to one size <code>n</code>; named arguments <code>tick=</code>, <code>label=</code>, <code>title=</code> set each on its own (and win over <code>n</code>). A bare number is in canvas units of 0.1 mm (about 0.28 pt), not points: for a size in points write <code>fontsize(pt(10))</code> or <code>fontsize(tick=pt(8), label=pt(10))</code>. Without it the numbers and the legend have 21.6 units, the labels of the axes 24 and the title 26.4 <em>(v0.4.54; 16.2, 18 and 21.6 before)</em>, in a grid of two rows or columns 0.85 of it and in a larger one 0.75; the themes for print have sizes of their own.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
 <tr><td class="iocode"><code>fontsize(n) / fontsize(tick=, label=, title=)</code></td><td><div class="ioitem"><code>n</code> <span class="iotype">number</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">no output</span></td><td>A bare number is in canvas units of 0.1 mm (about 0.28 pt), not points: for a size in points write <code>fontsize(pt(10))</code> or <code>fontsize(tick=pt(8), label=pt(10))</code>.</td></tr>
+</td><td><span class="ionone">no output</span></td><td>A bare number is in canvas units of 0.1 mm (about 0.28 pt), not points: for a size in points write <code>fontsize(pt(10))</code> or <code>fontsize(tick=pt(8), label=pt(10))</code>. Without it the numbers and the legend have 21.6 units, the labels of the axes 24 and the title 26.4 <em>(v0.4.54; 16.2, 18 and 21.6 before)</em>, in a grid of two rows or columns 0.85 of it and in a larger one 0.75; the themes for print have sizes of their own.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -191,7 +191,7 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

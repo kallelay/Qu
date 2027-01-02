@@ -764,9 +764,14 @@ enum Band {
     AxisLabel,
     /// A colour scale, its numbers and its own label.
     Colorbar,
-    /// An outside legend or an outside zoom inset.
-    Panel,
+    /// A zoom inset beside the plot.
+    Inset,
+    /// A legend beside the plot, further out than all others.
+    Legend,
 }
+
+/// Between a zoom inset beside the plot and what is next to it.
+const INSET_GAP: f64 = 16.0;
 
 /// The things stacked outside ONE side of the plot area, innermost first.
 ///
@@ -967,6 +972,23 @@ pub fn face_metrics(font_family: &str) -> Option<&'static pdf_font::FontMetrics>
     cache.iter().find(|(n, _)| font_family.contains(n)).map(|(_, m)| m)
 }
 
+/// The face that the title of a figure is measured in. A title larger than the
+/// labels is bold, and the bold letters of Latin Modern are 10 to 15 % wider: a
+/// long title ran over the edge of the page. Those of Inter and Source Serif
+/// are 3 % wider, for which there is room at the edge.
+fn title_metrics(fig: &Figure) -> Option<&'static pdf_font::FontMetrics> {
+    static BOLD: std::sync::OnceLock<Vec<(&'static str, pdf_font::FontMetrics)>> = std::sync::OnceLock::new();
+    let bold = BOLD.get_or_init(|| {
+        [("Latin Modern Roman", LATIN_MODERN_ROMAN_BOLD_OTF), ("Latin Modern Sans", LATIN_MODERN_SANS_BOLD_OTF)]
+            .into_iter()
+            .filter_map(|(name, bytes)| pdf_font::parse(bytes).map(|m| (name, m)))
+            .collect()
+    });
+    let larger = fig.title_size > fig.label_size + 1e-9;
+    let own = bold.iter().find(|(n, _)| larger && fig.font_family.contains(n)).map(|(_, m)| m);
+    own.or_else(|| face_metrics(&fig.font_family))
+}
+
 /// Rendered width of a string, measured against the face when it is one Qu
 /// ships and estimated otherwise.
 ///
@@ -1016,7 +1038,7 @@ fn text_width(text: &str, size: f64) -> f64 {
             'f' | 't' | 'r' | 'J' => 0.42,
             'm' | 'M' | 'W' | 'w' => 0.88,
             'A'..='Z' => 0.70,
-            _ => 0.56,
+            _ => qu_fonts::width::of_an_em(c).unwrap_or(0.56),
         })
         .sum::<f64>()
         * size
@@ -1584,6 +1606,13 @@ impl Dash {
         }
         s
     }
+    /// The pattern as it is `length` further along the line.
+    fn from(&self, length: f64) -> Dash {
+        // an odd count repeats to make an even one
+        let period = self.pattern.iter().sum::<f64>() * if self.pattern.len() % 2 == 1 { 2.0 } else { 1.0 };
+        let offset = if period > 0.0 { (self.offset + length) % period } else { self.offset };
+        Dash { offset, pattern: self.pattern.clone() }
+    }
     fn new(offset: f64, pattern: &[f64]) -> Self {
         Dash { offset, pattern: pattern.to_vec() }
     }
@@ -1895,6 +1924,7 @@ pub const MARKER_EDGE_W: f64 = 1.6;
 /// indistinguishable from each other.
 const LEGEND_SWATCH_W: f64 = 20.0;
 const LEGEND_TEXT_GAP: f64 = 6.0;
+#[cfg(test)]
 const LEGEND_GUTTER: f64 = LEGEND_SWATCH_W + LEGEND_TEXT_GAP;
 /// Inner margin. Was 10, about 0.8x the legend's own type size, which read
 /// as a loose box with a lot of white around a short label; ggplot2 sets
@@ -1909,25 +1939,13 @@ const LEGEND_PAD: f64 = 7.0;
 /// on one line is `(a+b)/c`, never `a+b/c`. A lone letter, digit or
 /// already-bracketed group needs nothing, and bracketing it anyway
 /// (`(1)/(2)`) makes the common case unreadable.
-fn bracket_if_compound(s: &str) -> String {
-    let t = s.trim();
-    let atomic = t.chars().count() <= 1
-        || t.chars().all(|c| c.is_alphanumeric())
-        || (t.starts_with('(') && t.ends_with(')'))
-        || (t.starts_with('[') && t.ends_with(']'));
-    if atomic {
-        t.to_string()
-    } else {
-        format!("({t})")
-    }
-}
-
 /// Baseline-to-baseline spacing of a wrapped title, in multiples of its
 /// own size. Tighter than body text: two lines of a title are one heading,
 /// and should read as a block rather than as two sentences.
 const TITLE_LINE_PITCH: f64 = 1.12;
 
-/// Break `text` into lines no wider than `avail`, at spaces.
+/// Break `text` into lines no wider than `avail`, at spaces, and between two
+/// Chinese or Japanese characters, which have none.
 ///
 /// Never more than three lines, and never mid-word: a title that still does
 /// not fit is left to overflow, which is visible and fixable, where a
@@ -1940,7 +1958,7 @@ fn wrap_to_width(
     metrics: Option<&pdf_font::FontMetrics>,
 ) -> Vec<String> {
     const MAX_LINES: usize = 3;
-    if measure_text(text, size, metrics) <= avail {
+    if measure_label(text, size, metrics) <= avail {
         return vec![text.to_string()];
     }
     // Words, except that a `$...$` span is ONE word however many spaces
@@ -1950,45 +1968,31 @@ fn wrap_to_width(
     // `... $\Delta =` and `27\%$`, and the second line printed the
     // backslash.
     let mut words: Vec<String> = Vec::new();
-    let mut span: Option<String> = None;
-    for w in text.split_whitespace() {
-        // `\$` is a literal dollar and does not open or close anything.
-        let dollars = w
-            .char_indices()
-            .filter(|&(i, c)| c == '$' && !w[..i].ends_with('\\'))
-            .count();
-        match &mut span {
-            Some(acc) => {
-                acc.push(' ');
-                acc.push_str(w);
-                if dollars % 2 == 1 {
-                    words.push(span.take().unwrap());
-                }
+    let mut open = false;
+    for part in label_parts(text) {
+        let pieces: Vec<&str> = if part.formula { vec![part.raw] } else { part.raw.split(char::is_whitespace).collect() };
+        for (i, piece) in pieces.into_iter().enumerate() {
+            open &= i == 0;
+            match words.last_mut() {
+                _ if piece.is_empty() => continue,
+                Some(word) if open => word.push_str(piece),
+                _ => words.push(piece.to_string()),
             }
-            None => {
-                if dollars % 2 == 1 {
-                    span = Some(w.to_string());
-                } else {
-                    words.push(w.to_string());
-                }
-            }
+            open = true;
         }
-    }
-    // An unterminated span still has to reach the output.
-    if let Some(rest) = span {
-        words.push(rest);
     }
 
     let mut lines: Vec<String> = Vec::new();
     let mut current = String::new();
-    for word in &words {
-        let candidate =
-            if current.is_empty() { word.clone() } else { format!("{current} {word}") };
-        if measure_text(&candidate, size, metrics) <= avail || current.is_empty() {
+    // The parts of a word are set without a space between them.
+    let parts = words.iter().flat_map(|w| parts_of_a_word(w).into_iter().enumerate().map(|(i, p)| (if i == 0 { " " } else { "" }, p)));
+    for (space, word) in parts {
+        let candidate = if current.is_empty() { word.clone() } else { format!("{current}{space}{word}") };
+        if measure_label(&candidate, size, metrics) <= avail || current.is_empty() {
             current = candidate;
         } else if lines.len() + 1 < MAX_LINES {
             lines.push(std::mem::take(&mut current));
-            current = word.clone();
+            current = word;
         } else {
             // Out of lines: the rest goes on the last one and overflows.
             current = candidate;
@@ -2000,8 +2004,46 @@ fn wrap_to_width(
     if lines.is_empty() {
         vec![text.to_string()]
     } else {
+        if text.chars().any(qu_fonts::right_to_left) {
+            qu_fonts::one_direction(text, &mut lines, &without_markup);
+        }
         lines
     }
+}
+
+/// Where a word may be broken: between two Chinese or Japanese characters. A
+/// formula in it stays whole.
+fn parts_of_a_word(word: &str) -> Vec<String> {
+    const FORMULA: char = '\u{FFFC}';
+    let (mut plain, mut formulas) = (String::new(), Vec::new());
+    for part in label_parts(word) {
+        if part.formula {
+            plain.push(FORMULA);
+            formulas.push(part.raw);
+            continue;
+        }
+        let mut chars = part.raw.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '\\' && chars.next_if_eq(&'$').is_some() {
+                plain.push(FORMULA);
+                formulas.push("\\$");
+                continue;
+            }
+            plain.push(c);
+            if c == FORMULA {
+                formulas.push("\u{FFFC}");
+            }
+        }
+    }
+    let mut formulas = formulas.into_iter();
+    let back = |p: &str, formulas: &mut dyn Iterator<Item = &str>| {
+        let mut out = String::new();
+        for c in p.chars() {
+            if c == FORMULA { out.push_str(formulas.next().unwrap_or_default()) } else { out.push(c) }
+        }
+        out
+    };
+    qu_fonts::width::parts(&plain).into_iter().map(|p| back(p, &mut formulas)).collect()
 }
 
 /// The `(dash, gap)` a reference line is stroked with, or `None` for solid.
@@ -2042,73 +2084,156 @@ fn dash_pattern(dash: bool, dot: bool, width: f64) -> Option<Dash> {
     }
 }
 
-/// The height of a legend box holding `entries` rows-worth of labels.
+/// Where everything in a legend stands, from the upper left corner of its box.
 ///
-/// Split out from `legend_box_size` so a caller can ask what the box WOULD
-/// measure at a different column count or type size without building a
-/// whole hypothetical panel -- which is what `legend_fit_note` needs to
-/// avoid recommending a remedy that would not actually work.
-fn legend_box_height(
-    entries: usize,
-    columns: usize,
+/// One place decides, and both the box and what is in it follow: the padding
+/// is the space that is SEEN between the frame and the nearest letter, line or
+/// marker, and it is the same on all four sides. The two were laid out in two
+/// functions before (until v0.4.53): `padding=` moved the frame and not the
+/// entries, a title ran out of the box, a second column was as wide as the
+/// widest entry of all, and there was half as much room again above and below
+/// as on the left and on the right.
+struct LegendLayout {
+    w: f64,
+    h: f64,
+    /// Type size of the entries and of the title.
     size: f64,
-    has_title: bool,
-    padding: f64,
-    tick_scale: f64,
-    // Whether any entry carries a rule -- a radical's vinculum or an
-    // accent. Those sit above the cap height a row was sized for, so
-    // without the extra the first row's bar runs into the box border.
-    rules: bool,
-) -> f64 {
-    const ROW_H: f64 = 18.0;
-    let row_h = ROW_H * tick_scale * (size / (12.0 * tick_scale)).max(0.5);
-    let pad = LEGEND_PAD * tick_scale * padding.clamp(0.2, 4.0);
-    let rows = entries.div_ceil(columns.max(1));
-    let title_h = if has_title { row_h } else { 0.0 };
-    // A hat's apex is the tallest thing a label can carry (see
-    // `write_pdf_text_spans`), so the allowance is measured from that.
-    let headroom = if rules { 0.30 * size } else { 0.0 };
-    pad * 2.0 + title_h + row_h * rows as f64 + headroom
+    pad: f64,
+    /// Width of the samples (a piece of line, or a marker).
+    sample: f64,
+    /// Where the sample of each column begins.
+    columns: Vec<f64>,
+    rows: usize,
+    /// The middle of the title's row, and of the first row of entries.
+    title_y: f64,
+    first_y: f64,
+    pitch: f64,
 }
 
-/// Whether a label draws a rule over any of its runs.
-fn label_has_rule(label: &str) -> bool {
-    label.contains('$')
-        && parse_math_spans_for_pdf(label).iter().any(|r| r.over != Overline::None)
-}
-
-fn legend_box_size(panel: &Panel, tick_scale: f64, face: Option<&pdf_font::FontMetrics>) -> (f64, f64) {
-    const PAD: f64 = LEGEND_PAD;
-    let labels: Vec<&str> = panel.series.iter().filter_map(|s| s.label.as_deref()).collect();
-    if labels.is_empty() {
-        return (0.0, 0.0);
+impl LegendLayout {
+    fn of(panel: &Panel, tick_scale: f64, font_size: Option<f64>, columns: usize, face: Option<&pdf_font::FontMetrics>) -> Option<Self> {
+        let entries: Vec<(&Series, &str)> = panel.series.iter().filter_map(|s| legend_name(s).map(|l| (s, l))).collect();
+        if entries.is_empty() {
+            return None;
+        }
+        let size = font_size.unwrap_or(TICK_METRIC_BASELINE * tick_scale);
+        // In units of the type, so that a key in smaller type is a smaller key.
+        let unit = LEGEND_PAD * size / TICK_METRIC_BASELINE;
+        let pad = unit * panel.legend.padding.unwrap_or(1.0).clamp(0.2, 4.0);
+        let gap = LEGEND_TEXT_GAP * tick_scale;
+        // `columns=4` for five entries makes two rows, and two rows need three.
+        let rows = entries.len().div_ceil(columns.max(1));
+        let reaches: Vec<(f64, f64, f64)> = entries.iter().map(|(s, _)| sample_reach(s, tick_scale)).collect();
+        // Markers alone do not need the length of a line, and would stand
+        // further from the frame than the text on the other side.
+        let sample = reaches.iter().fold(0.0f64, |m, r| m.max(r.0 * 2.0));
+        let mut x = pad;
+        let mut starts = Vec::new();
+        let mut inner: f64 = 0.0;
+        for column in entries.chunks(rows) {
+            let widest = column.iter().map(|(_, l)| measure_label(l, size, face)).fold(0.0, f64::max);
+            starts.push(x);
+            inner = x - pad + sample + if widest > 0.0 { gap + widest } else { 0.0 };
+            // Twice the padding, as if each column had its own.
+            x = pad + inner + 2.0 * unit;
+        }
+        if let Some(title) = &panel.legend.title {
+            inner = inner.max(measure_label(title, size, face));
+        }
+        // How far the entries of a row reach above and below its middle.
+        let middle = BASELINE_CENTER * size;
+        let (mut first, mut last, mut tallest) = (0.0f64, 0.0f64, 0.0f64);
+        for (i, ((_, label), reach)) in entries.iter().zip(&reaches).enumerate() {
+            let (rise, fall) = label_rise_and_fall(label);
+            let (up, down) = ((rise * size - middle).max(reach.1), (fall * size + middle).max(reach.2));
+            if i % rows == 0 {
+                first = first.max(up);
+            }
+            if i % rows == rows - 1 {
+                last = last.max(down);
+            }
+            tallest = tallest.max(reach.1 + reach.2);
+        }
+        // In small type it is the samples that would touch.
+        let pitch = (1.5 * size).max(tallest + 3.0 * tick_scale);
+        let (title_y, first_y) = match &panel.legend.title {
+            Some(title) => {
+                let y = pad + label_rise_and_fall(title).0 * size - middle;
+                (y, y + pitch)
+            }
+            None => (0.0, pad + first),
+        };
+        Some(Self {
+            w: inner + 2.0 * pad,
+            h: first_y + pitch * (rows - 1) as f64 + last + pad,
+            size, pad, sample, columns: starts, rows, title_y, first_y, pitch,
+        })
     }
-    let size = panel.legend.font_size.unwrap_or(TICK_METRIC_BASELINE * tick_scale);
-    let pad = PAD * tick_scale * panel.legend.padding.unwrap_or(1.0).clamp(0.2, 4.0);
-    // Measured against the real face rather than the per-character
-    // estimate. The estimate runs about a fifth wide on ordinary lowercase
-    // -- "filtered" comes out 3.58 em against Latin Modern's actual 3.03 --
-    // and the whole difference showed up as dead space between the longest
-    // label and the right edge of the box.
-    let text_w = labels
-        .iter()
-        .map(|l| measure_label(l, size, face))
-        .fold(0.0f64, f64::max)
-        .max(6.0 * tick_scale);
-    let cols = panel.legend.columns.max(1);
-    let col_w = LEGEND_GUTTER * tick_scale + text_w;
-    (
-        pad * 2.0 + col_w * cols as f64 + 8.0 * tick_scale * (cols - 1) as f64,
-        legend_box_height(
-            labels.len(),
-            cols,
-            size,
-            panel.legend.title.is_some(),
-            panel.legend.padding.unwrap_or(1.0),
-            tick_scale,
-            labels.iter().any(|l| label_has_rule(l)),
-        ),
-    )
+}
+
+/// How far the sample of a series reaches from its middle: to each side, up
+/// and down. As `legend_ops` draws it.
+fn sample_reach(series: &Series, tick_scale: f64) -> (f64, f64, f64) {
+    let line = LEGEND_SWATCH_W / 2.0;
+    let (glyph, joined) = split_marker(&series.marker);
+    let edge = MARKER_EDGE_W / 2.0;
+    let (side, up, down) = match glyph {
+        "o" | "circle" => (3.5 + edge, 3.5 + edge, 3.5 + edge),
+        "." | "point" => (DOT_R + edge, DOT_R + edge, DOT_R + edge),
+        "x" | "+" => (4.0, 4.0, 4.0),
+        "band" => (line, 4.0, 4.0),
+        "bar" | "groupbar" | "stackbar" => (line, 5.0, 5.0),
+        "stem" => (2.2, 7.2, 5.0),
+        "line" => (line, 1.0, 1.0),
+        g if marker_polygon(g, 1.0).is_some() || marker_overlay(g, 1.0).is_some() => {
+            let points = marker_polygon(g, 4.0).unwrap_or_default().into_iter()
+                .chain(marker_overlay(g, 4.0).unwrap_or_default().into_iter().flat_map(|(a, b)| [a, b]));
+            points.fold((0.0f64, 0.0f64, 0.0f64), |m, (x, y)| (m.0.max(x.abs() + edge), m.1.max(edge - y), m.2.max(edge + y)))
+        }
+        _ => (line, 1.0, 1.0),
+    };
+    let side = if joined.is_some() { line } else { side };
+    (side * tick_scale, up * tick_scale, down * tick_scale)
+}
+
+/// How far a label reaches above and below its baseline, in em: the letters
+/// that are in it, with the accents, scripts and rules of a formula. At least
+/// the height of a capital, so that the keys of two panels with and without
+/// one begin at the same height.
+fn label_rise_and_fall(text: &str) -> (f64, f64) {
+    const CAPITAL: f64 = 0.72;
+    let letter = |c: char| -> (f64, f64) {
+        match c {
+            'g' | 'j' | 'p' | 'q' | 'y' | '\u{3b2}' | '\u{3b3}' | '\u{3b6}' | '\u{3b7}' | '\u{3bc}' | '\u{b5}' | '\u{3be}' | '\u{3c1}' | '\u{3c2}'
+            | '\u{3c6}' | '\u{3c7}' | '\u{3c8}' => (CAPITAL, 0.21),
+            '(' | ')' | '[' | ']' | '{' | '}' | '|' | '/' | '\\' => (0.75, 0.18),
+            ',' | ';' | '_' => (CAPITAL, 0.14),
+            '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{de}' => (0.93, 0.0),
+            // A mark above the letter before it.
+            '\u{300}'..='\u{315}' | '\u{33d}'..='\u{346}' | '\u{20d0}'..='\u{20d7}' => (CAPITAL + 0.22, 0.0),
+            c if (c as u32) < 0x590 => (CAPITAL, 0.0),
+            c => match qu_fonts::width::of_an_em(c) {
+                // Chinese, Japanese and Korean fill their square.
+                Some(w) if w >= 1.0 => (0.86, 0.1),
+                Some(_) => (0.86, 0.26),
+                None => (CAPITAL, 0.0),
+            },
+        }
+    };
+    let whole = |text: &str| text.chars().map(letter).fold((CAPITAL, 0.0f64), |m, l| (m.0.max(l.0), m.1.max(l.1)));
+    if !text.contains('$') {
+        return whole(text);
+    }
+    parse_math_spans_for_pdf(text).iter().filter(|r| !r.text.trim().is_empty()).fold((CAPITAL, 0.0), |m, r| {
+        let (rise, fall) = whole(&r.text);
+        let rule = if matches!(r.over, Overline::None | Overline::Under) { 0.0 } else { 0.22 };
+        let under = if r.over == Overline::Under { 0.16 } else { 0.0 };
+        (m.0.max((rise + rule) * r.scale - r.dy), m.1.max(fall.max(under) * r.scale + r.dy))
+    })
+}
+
+fn legend_box_size(panel: &Panel, columns: usize, tick_scale: f64, face: Option<&pdf_font::FontMetrics>) -> (f64, f64) {
+    LegendLayout::of(panel, tick_scale, panel.legend.font_size, columns, face).map_or((0.0, 0.0), |l| (l.w, l.h))
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -2334,12 +2459,11 @@ pub struct InsetZoom {
     /// single-pass layout can't do — ask for `outside: true` explicitly
     /// once you know the interior will be crowded.
     pub outside: bool,
-    /// `zoom_inset(..., clip=true)` — the "clip" sibling: instead of
-    /// replaying only whole data points that fall inside the zoom box
-    /// (`Best`/default "zoom" style, which can chord straight across a
-    /// dip that briefly leaves the box, and never quite reaches the box's
-    /// own border), line/marker-line series are hard-clipped against the
-    /// box edges with real segment-rectangle clipping (Liang-Barsky, see
+    /// What `zoom_inset` does unless `clip=false`: instead of replaying
+    /// only whole data points that fall inside the zoom box (which can
+    /// chord straight across a dip that briefly leaves the box, and never
+    /// quite reaches the box's own border), line/marker-line series are
+    /// hard-clipped against the box edges with real segment-rectangle clipping (Liang-Barsky, see
     /// `clip_polyline_to_rect`) so the drawn path touches the border
     /// exactly where the true curve crosses it, with no bleed past it and
     /// no straight-line shortcut across an excluded interior dip.
@@ -2727,6 +2851,7 @@ impl Figure {
             ));
         }
         self.grid = Some((rows, cols));
+        self.apply_auto_type_scale();
         let cell = index - 1;
         let layer = self.current_layer;
         self.current = match self
@@ -2867,7 +2992,7 @@ impl Figure {
         // does nothing at ordinary aspect ratios.
         let width_scale = self.width / DEFAULT_FIGURE_WIDTH;
         let height_scale = height / DEFAULT_FIGURE_HEIGHT;
-        let area_scale = width_scale.min(height_scale * 1.6);
+        let area_scale = width_scale.min(height_scale * 1.6) * grid_type_scale(self.grid);
         // EVERY print-ready theme gets the print type scale, not just the
         // one called "publication". `theme("nature")` was landing on the
         // screen scale, so a figure authored for a journal came out with
@@ -2933,6 +3058,8 @@ impl Figure {
         next.layers = self.layers;
         next.current_layer = 0;
         next.width_explicit = self.width_explicit;
+        // The next figure may have no grid, whose type is smaller.
+        next.apply_auto_type_scale();
         *self = next;
     }
 
@@ -2978,6 +3105,7 @@ impl Figure {
             return Err(format!("clear panel {rows}, {cols}, {index} is out of range"));
         }
         self.grid = Some((rows, cols));
+        self.apply_auto_type_scale();
         let cell = index - 1;
         match self.panels.iter().position(|p| p.grid_cell == Some(cell)) {
             Some(pos) => self.panels[pos] = Panel::with_slot(Direction::Vertical, Some(cell)),
@@ -3177,13 +3305,13 @@ fn stacked_bar_totals(panel: &Panel) -> Vec<f64> {
 /// The range of one axis, in the axis' own space (log10 on a log axis):
 /// the explicit limits where they were given, the data's otherwise. A limit
 /// at zero or below cannot be placed on a log axis, so the data decides that
-/// end. Data that lies wholly past the other limit cannot (the axis would run
-/// backwards); the axis is one decade long then.
+/// end, and `xlim(100, 0)` runs down from 100. Data that lies wholly past the
+/// other limit cannot; the axis is one decade long then.
 fn axis_range(lim: Option<(f64, f64)>, log: bool, auto: (f64, f64)) -> (f64, f64) {
     match lim {
         Some((a, b)) if log => match (a > 0.0, b > 0.0) {
             (true, true) => (a.log10(), b.log10()),
-            (true, false) => (a.log10(), if auto.1 > a.log10() { auto.1 } else { a.log10() + 1.0 }),
+            (true, false) => (a.log10(), if auto.0 < a.log10() { auto.0 } else { a.log10() - 1.0 }),
             (false, true) => (if auto.0 < b.log10() { auto.0 } else { b.log10() - 1.0 }, b.log10()),
             (false, false) => auto,
         },
@@ -3308,6 +3436,29 @@ pub fn parse_align(s: &str) -> Option<Anchor> {
 /// coordinate and the SVG/TikZ anchor to draw with — `lo` is the "low" end
 /// of the span (left for a horizontal title/xlabel, bottom for a rotated
 /// ylabel), `hi` the "high" end (right / top respectively).
+/// How far a title may run past the right edge of its plot: over the legend,
+/// the scale or the second axis that stands there, and is not as high.
+fn title_runs_on(panel: &Panel, right: &MarginStack) -> f64 {
+    if panel.title_align == Anchor::Start { right.total() } else { 0.0 }
+}
+
+/// The label of an axis, put at `at` and kept between `lo` and `hi`: moved
+/// aside as far as it needs, and then, if it is longer than that, set smaller.
+/// It ran out of the figure on both sides (until v0.4.53). Gives the place and
+/// the size.
+fn keep_label_between(text: &str, size: f64, at: f64, anchor: Anchor, lo: f64, hi: f64, face: Option<&pdf_font::FontMetrics>) -> (f64, f64) {
+    let long = measure_label(text, size, face);
+    let free = (hi - lo).max(1.0);
+    let size = if long > free { size * free / long } else { size };
+    let long = long.min(free);
+    let before = match anchor {
+        Anchor::Start => 0.0,
+        Anchor::Middle => long / 2.0,
+        Anchor::End => long,
+    };
+    (at.clamp(lo + before, (hi - long + before).max(lo + before)), size)
+}
+
 pub fn align_pos(align: Anchor, lo: f64, hi: f64) -> (f64, Anchor) {
     match align {
         Anchor::Start => (lo, Anchor::Start),
@@ -3374,7 +3525,7 @@ pub enum DrawOp {
     /// `write_tikz_op` draws a labeled placeholder instead of silently
     /// dropping the image, the same documented-gap approach `Figure.
     /// blur_backdrop` uses for its own TikZ-unsupported effect.
-    Image { x: f64, y: f64, w: f64, h: f64, href: String },
+    Image { x: f64, y: f64, w: f64, h: f64, image: Image },
     /// A `Circle`, but for a marker that represents one real data point
     /// worth hovering (a scatter/line-plot point) — carries `title`, the
     /// underlying data value(s) as text (e.g. `"x=3.2, y=17.05"`). In SVG
@@ -3544,6 +3695,18 @@ pub fn embeddable_math_font() -> (&'static str, &'static [u8], &'static str) {
     (MATH_FALLBACK_FONT_FAMILY, LATIN_MODERN_MATH_OTF, "opentype")
 }
 
+/// A family that Qu carries, written as it is called: `fontfamily("inter")`
+/// is the same as `fontfamily("Inter")`.
+pub(crate) fn carried_family(name: &str) -> String {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "inter" => "Inter".into(),
+        "latin modern roman" => "Latin Modern Roman".into(),
+        "latin modern sans" => "Latin Modern Sans".into(),
+        "source serif" | "source serif 4" => "Source Serif 4".into(),
+        _ => name.to_string(),
+    }
+}
+
 pub fn embeddable_font_for(font_family: &str) -> Option<(&'static str, &'static [u8], &'static str)> {
     if font_family.contains("Latin Modern Roman") {
         Some(("Latin Modern Roman", LATIN_MODERN_ROMAN_OTF, "opentype"))
@@ -3702,7 +3865,13 @@ const MINOR_GRID_LINE_WIDTH: f64 = 0.6;
 // the ticks left the ratio between them untouched. Publication comes down
 // to 6/7/8 pt in the same pass (see `PRINT_TICK_PT`), which closes the gap
 // from 1.71x to 1.31x rather than chasing one end of it.
-pub const DEFAULT_BASE_SIZE: f64 = 18.0;
+//
+// 24 in v0.4.54, with a title of 1.1: "font sizes small in axes and legends"
+// (Ahmed, 2027-01-02). The numbers of an axis were 1.8 % of the width of the
+// figure, its label 2 %; 10 pt type on the 420 to 460 pt wide figure that
+// other plotting programs draw is 2.2 to 2.4 %. They are 2.4 % and 2.7 % now,
+// and the title stays a step above the label.
+pub const DEFAULT_BASE_SIZE: f64 = 24.0;
 /// Small: tick labels, legend entries, captions.
 /// Raised from ggplot2's own `rel(0.8)` on 2026-09-09, on Ahmed's eye and
 /// confirmed against the numbers. Qu's default canvas is 900x600 -- much
@@ -3716,7 +3885,7 @@ pub const TYPE_SMALL: f64 = 0.9;
 /// Normal: axis titles, legend titles.
 pub const TYPE_NORMAL: f64 = 1.0;
 /// Large: the title.
-pub const TYPE_LARGE: f64 = 1.2;
+pub const TYPE_LARGE: f64 = 1.1;
 
 pub const DEFAULT_TICK_SIZE: f64 = DEFAULT_BASE_SIZE * TYPE_SMALL;
 
@@ -3735,6 +3904,22 @@ pub const DEFAULT_TICK_SIZE: f64 = DEFAULT_BASE_SIZE * TYPE_SMALL;
 /// exists to catch, and raising the default type scale walked straight into
 /// it.
 pub const TICK_METRIC_BASELINE: f64 = 12.8;
+/// The same for the axis label and the title: what the room for a second axis
+/// label and for the title was measured with.
+const LABEL_METRIC_BASELINE: f64 = 18.0;
+const TITLE_METRIC_BASELINE: f64 = 21.6;
+
+/// How much smaller the type is in a grid of panels: a step for two rows or
+/// two columns, another for three or more of either, as R does it (`par(mfrow=)`
+/// takes 0.83 and 0.66). Not as far as R: 0.75 of 24 is the size that such a
+/// grid had before v0.4.54.
+fn grid_type_scale(grid: Option<(usize, usize)>) -> f64 {
+    match grid {
+        Some((rows, cols)) if rows >= 3 || cols >= 3 => 0.75,
+        Some((rows, cols)) if rows * cols > 1 => 0.85,
+        _ => 1.0,
+    }
+}
 pub const DEFAULT_AXIS_LABEL_SIZE: f64 = DEFAULT_BASE_SIZE * TYPE_NORMAL;
 pub const DEFAULT_TITLE_SIZE: f64 = DEFAULT_BASE_SIZE * TYPE_LARGE;
 
@@ -4335,7 +4520,7 @@ pub fn fit_grid_height(fig: &Figure, width: f64, height: f64) -> f64 {
         return height;
     }
     let rows = rows as f64;
-    let chrome = MARGIN_TOP * (fig.title_size / DEFAULT_TITLE_SIZE)
+    let chrome = MARGIN_TOP * (fig.title_size / TITLE_METRIC_BASELINE)
         + MARGIN_BOTTOM * (fig.tick_size / TICK_METRIC_BASELINE);
     let cell = chrome / MAX_CHROME_SHARE;
     let needed = cell * rows + GAP * (rows + 1.0);
@@ -4398,15 +4583,33 @@ pub fn fit_grid_width(fig: &Figure, width: f64) -> f64 {
 /// so the main panel keeps the size it would have had with no inset at all
 /// and the magnifier is genuinely extra room rather than borrowed room.
 fn has_outside_lr_inset(fig: &Figure) -> bool {
-    fig.panels.iter().any(|p| {
-        p.inset.as_ref().is_some_and(|i| i.outside && matches!(legend_side(i.position), Side::Left | Side::Right))
-    })
+    fig.panels.iter().any(|p| outside_inset(p).is_some_and(|i| matches!(legend_side(i.position), Side::Left | Side::Right)))
 }
 
 fn has_outside_tb_inset(fig: &Figure) -> bool {
-    fig.panels.iter().any(|p| {
-        p.inset.as_ref().is_some_and(|i| i.outside && matches!(legend_side(i.position), Side::Top | Side::Bottom))
-    })
+    fig.panels.iter().any(|p| outside_inset(p).is_some_and(|i| matches!(legend_side(i.position), Side::Top | Side::Bottom)))
+}
+
+/// What is drawn without axes, and has nothing that `zoom_inset` could show.
+fn no_zoom(panel: &Panel) -> Option<&'static str> {
+    match panel {
+        p if p.heatmap.is_some() => Some("heat map"),
+        p if p.image.is_some() => Some("image"),
+        p if p.pie.is_some() => Some("pie chart"),
+        p if p.spider.is_some() => Some("spider chart"),
+        _ => None,
+    }
+}
+
+/// The inset that stands beside the plot, if one will be drawn.
+fn outside_inset(panel: &Panel) -> Option<&InsetZoom> {
+    panel.inset.as_ref().filter(|i| i.outside && no_zoom(panel).is_none())
+}
+
+/// What to say about a `zoom_inset` that is not in the figure.
+pub fn inset_note(fig: &Figure) -> Option<String> {
+    let what = fig.panels.iter().filter(|p| p.inset.is_some()).find_map(no_zoom)?;
+    Some(format!("zoom_inset shows lines and markers larger, and a {what} has none, so there is no inset in it"))
 }
 
 /// The width a Left/Right outside inset needs, computed once from the
@@ -4438,10 +4641,8 @@ fn fit_outside_inset_width(fig: &Figure, width: f64) -> f64 {
         let mut extra = 0.0_f64;
         for rect in &rects {
             let panel = &fig.panels[rect.panel];
-            if let Some(inset) = &panel.inset {
-                if inset.outside && matches!(legend_side(inset.position), Side::Left | Side::Right) {
-                    extra = extra.max(rect.w * 0.32 + 16.0);
-                }
+            if outside_inset(panel).is_some_and(|i| matches!(legend_side(i.position), Side::Left | Side::Right)) {
+                extra = extra.max(rect.w * 0.32 + 16.0);
             }
         }
         let next = DEFAULT_FIGURE_WIDTH + extra;
@@ -4472,10 +4673,8 @@ fn fit_outside_inset_height(fig: &Figure, width: f64, height: f64) -> f64 {
         let mut extra = 0.0_f64;
         for rect in &rects {
             let panel = &fig.panels[rect.panel];
-            if let Some(inset) = &panel.inset {
-                if inset.outside && matches!(legend_side(inset.position), Side::Top | Side::Bottom) {
-                    extra = extra.max(rect.h * 0.34 + 16.0);
-                }
+            if outside_inset(panel).is_some_and(|i| matches!(legend_side(i.position), Side::Top | Side::Bottom)) {
+                extra = extra.max(rect.h * 0.34 + 16.0);
             }
         }
         let next = DEFAULT_FIGURE_HEIGHT + extra;
@@ -4712,6 +4911,13 @@ pub fn colormap_color(name: &str, t: f64) -> String {
 
 pub(crate) fn hex_to_rgb(hex: &str) -> (u8, u8, u8) {
     let h = hex.trim_start_matches('#');
+    // `#444` is `#444444`. It was read as `#440000`: the words of a legend,
+    // the values on bars and some titles were dark red in a PNG and a PDF
+    // (until v0.4.53).
+    if let (3, Ok(short)) = (h.len(), u16::from_str_radix(h, 16)) {
+        let twice = |shift: u16| (short >> shift & 15) as u8 * 17;
+        return (twice(8), twice(4), twice(0));
+    }
     let r = u8::from_str_radix(h.get(0..2).unwrap_or("00"), 16).unwrap_or(0);
     let g = u8::from_str_radix(h.get(2..4).unwrap_or("00"), 16).unwrap_or(0);
     let b = u8::from_str_radix(h.get(4..6).unwrap_or("00"), 16).unwrap_or(0);
@@ -4720,6 +4926,18 @@ pub(crate) fn hex_to_rgb(hex: &str) -> (u8, u8, u8) {
 
 fn rgb_to_hex(r: u8, g: u8, b: u8) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// Where the value of a bar stands, and in what colour: above the bar, and in
+/// it where the frame is too near -- `ylim(0, 1)` with a bar at 0.98, where the
+/// frame cut it (until v0.4.53).
+fn bar_value_place(head: f64, foot: f64, frame_top: f64, size: f64, hatch: bool, color: &str, ink: &str) -> (f64, String) {
+    let above = head - 6.0;
+    let head = head.max(frame_top);
+    if above - size * 0.75 >= frame_top || foot - head < size * 1.3 {
+        return (above, ink.into());
+    }
+    (head + size * 1.05, if hatch { "#444444" } else { contrast_text_color(color) }.into())
 }
 
 /// Picks black or white text for legible contrast against a hex background —
@@ -4787,6 +5005,10 @@ pub struct Heatmap {
     /// treatment would render as unreadable text soup and a fine mesh
     /// instead of a smooth raster. `dense: true` skips both.
     pub dense: bool,
+    /// Whether the cells show their value: `None` writes the numbers when
+    /// all of them fit into their cells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub numbers: Option<bool>,
     /// Square cells, centred in whatever space the panel gives them.
     ///
     /// A correlation or confusion matrix is indexed by the SAME things
@@ -4859,12 +5081,17 @@ pub fn axis_tick_formatter_unscaled(values: &[f64], is_log: bool) -> Box<dyn Fn(
 /// A value with no short decimal form (`pi / 2`) is shown to about four
 /// significant digits.
 fn decimals_to_show(values: &[f64]) -> usize {
+    decimals_above_noise(values, 0.0)
+}
+
+/// As `decimals_to_show`, for values that a subtraction has left `noise` in.
+fn decimals_above_noise(values: &[f64], noise: f64) -> usize {
     let reads_as_itself = |d: i32, tolerance: f64| {
         let p = 10f64.powi(d);
         values
             .iter()
             .filter(|v| v.is_finite())
-            .all(|&v| ((v * p).round() / p - v).abs() <= tolerance * v.abs())
+            .all(|&v| ((v * p).round() / p - v).abs() <= (tolerance * v.abs()).max(noise))
     };
     (0..=6)
         .find(|&d| reads_as_itself(d, 1e-9))
@@ -4874,7 +5101,10 @@ fn decimals_to_show(values: &[f64]) -> usize {
 
 /// Labels for tick positions the script named (`xticks`, `yticks`, a
 /// colorbar's `ticks=`): each label says the number that was given.
-fn given_tick_formatter(values: &[f64], is_log: bool) -> (Box<dyn Fn(f64) -> String>, Option<i32>) {
+fn given_tick_formatter(values: &[f64], is_log: bool) -> (Box<dyn Fn(f64) -> String>, Option<Lift>) {
+    if let Some(far) = (!is_log).then(|| far_from_zero(values, true)).flatten() {
+        return far;
+    }
     if axis_multiplier(values, is_log).is_some() {
         return scaled_tick_formatter(values, is_log, true);
     }
@@ -4911,11 +5141,7 @@ fn tick_formatter(values: &[f64], given: bool) -> Box<dyn Fn(f64) -> String> {
             step = step.min(d);
         }
     }
-    let from_step = if step.is_finite() && step > 0.0 {
-        (-step.log10()).ceil().max(0.0) as usize
-    } else {
-        0
-    };
+    let from_step = if step.is_finite() && step > 0.0 { decimals_for_gap(step) } else { 0 };
     // Every tick must also be able to show ITSELF, which the gap alone does
     // not guarantee.
     //
@@ -4937,11 +5163,7 @@ fn tick_formatter(values: &[f64], given: bool) -> Box<dyn Fn(f64) -> String> {
         .map(|v| v.abs())
         .filter(|v| *v > 0.0)
         .fold(f64::INFINITY, f64::min);
-    let from_smallest = if min_abs.is_finite() {
-        (-min_abs.log10()).ceil().max(0.0) as usize
-    } else {
-        0
-    };
+    let from_smallest = if min_abs.is_finite() { decimals_for_gap(min_abs) } else { 0 };
     let decimals_needed = from_step.max(from_smallest);
 
     // Scientific when the magnitudes are extreme, or when staying decimal
@@ -4952,19 +5174,18 @@ fn tick_formatter(values: &[f64], given: bool) -> Box<dyn Fn(f64) -> String> {
         max_abs >= 1e5 || (max_abs > 0.0 && max_abs < 1e-3) || digits_limit > 4;
 
     if scientific {
-        if given {
-            let mantissas: Vec<f64> = finite
-                .iter()
-                .filter(|v| v.abs() >= 1e-300)
-                .map(|v| v / 10f64.powf(v.abs().log10().floor()))
-                .collect();
-            let digits = decimals_to_show(&mantissas).max(1);
-            return Box::new(move |v: f64| format_tick_scientific_digits(v, digits));
-        }
-        return Box::new(format_tick_scientific);
+        let mantissas: Vec<f64> = finite
+            .iter()
+            .filter(|v| v.abs() >= 1e-300)
+            .map(|v| v / 10f64.powf(v.abs().log10().floor()))
+            .collect();
+        let digits = decimals_to_show(&mantissas).max(1);
+        return Box::new(move |v: f64| format_tick_scientific_digits(v, digits));
     }
-    let shown = if given { decimals_to_show(&finite) } else { 0 };
-    let decimals = decimals_needed.max(shown).min(6);
+    // Automatic ticks too: a small panel keeps every third of 0, 0.5, 1, ...
+    // and 0, 1.5, 3 are far enough apart for no decimals. The tick at 1.5 was
+    // labelled 2 until v0.4.53.
+    let decimals = decimals_needed.max(decimals_above_noise(&finite, max_abs * 1e-14)).min(6);
     Box::new(move |v: f64| {
         if v.abs() < 1e-12 {
             return "0".to_string();
@@ -4977,6 +5198,117 @@ fn tick_formatter(values: &[f64], given: bool) -> Box<dyn Fn(f64) -> String> {
             s
         }
     })
+}
+
+/// What the numbers of an axis leave out and the end of the axis says once:
+/// a factor, and for numbers far from zero what has to be added.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Lift {
+    exp: i32,
+    add: f64,
+}
+
+/// The number that a tick label of this module says.
+fn says(text: &str) -> Option<f64> {
+    let text = text.trim_matches('$');
+    let Some((digits, exp)) = text.split_once("10^{") else { return text.parse().ok() };
+    let digits = match digits.trim_end_matches("\\times") {
+        "" => "1",
+        "-" => "-1",
+        d => d,
+    };
+    format!("{digits}e{}", exp.trim_end_matches('}')).parse().ok()
+}
+
+/// Whether each label says its value, and not one rounded to another. On a
+/// log axis no value is so small beside another that 0 would do for it.
+fn says_all(text: &dyn Fn(f64) -> String, values: &[f64], log: bool) -> bool {
+    let noise = if log { 0.0 } else { largest(values.iter().copied()) * 1e-3 };
+    values.iter().filter(|v| v.is_finite()).all(|&v| says(&text(v)).is_some_and(|s| (s - v).abs() <= 1e-9 * v.abs().max(noise)))
+}
+
+/// Every one of the numbers as it is, for a place without room for a `Lift`.
+/// Until v0.4.53 it was enough that no two labels were the same, and the line
+/// at 1.0005 in a `zoom_inset` had the number 1.001.
+fn full_tick_formatter(values: &[f64], log: bool) -> Box<dyn Fn(f64) -> String> {
+    let most = largest(values.iter().copied());
+    let usual = move |v: f64| format_tick_among(v, if log { v.abs() } else { most });
+    if says_all(&usual, values, log) {
+        return Box::new(usual);
+    }
+    let exact = tick_formatter(values, true);
+    if says_all(&exact, values, log) {
+        return exact;
+    }
+    let least = smallest_gap(values).map_or(0, decimals_for_gap).min(15);
+    let decimals = (least..=15).find(|&d| says_all(&|v| format!("{v:.d$}"), values, log)).unwrap_or(least);
+    Box::new(move |v: f64| format!("{v:.decimals$}"))
+}
+
+/// The labels of contour lines: in short form, unless two of them would be
+/// the same then.
+fn level_formatter(levels: &[f64]) -> Box<dyn Fn(f64) -> String> {
+    let most = largest(levels.iter().copied());
+    let usual = move |v: f64| format_tick_among(v, most);
+    let mut sorted = levels.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    sorted.dedup();
+    let texts: BTreeSet<String> = sorted.iter().map(|v| usual(*v)).collect();
+    if texts.len() == sorted.len() { Box::new(usual) } else { full_tick_formatter(levels, false) }
+}
+
+fn smallest_gap(values: &[f64]) -> Option<f64> {
+    let mut sorted: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    sorted.sort_by(f64::total_cmp);
+    sorted.windows(2).map(|p| p[1] - p[0]).filter(|d| *d > 1e-300).min_by(f64::total_cmp)
+}
+
+fn decimals_for_gap(gap: f64) -> usize {
+    // a gap of 1e-5 comes out of a subtraction as 0.9999999e-5
+    (-gap.log10() - 1e-6).ceil().max(0.0) as usize
+}
+
+/// Numbers that lie so close together, far from zero, that the usual label
+/// has too few digits to tell them apart: seconds since 1970, or 3.70001 V
+/// and 3.70002 V. Every tick of such an axis had the same label until
+/// v0.4.53. A few digits more are written as they are, and for many the part
+/// that all have in common stands once at the end of the axis, as in
+/// matplotlib.
+fn far_from_zero(values: &[f64], given: bool) -> Option<(Box<dyn Fn(f64) -> String>, Option<Lift>)> {
+    let finite = || values.iter().copied().filter(|v| v.is_finite());
+    let (most, gap) = (largest(finite()), smallest_gap(values)?);
+    let digits = decimals_for_gap(gap / 10f64.powf(most.log10().floor()));
+    let noise = most * 1e-14;
+    if digits <= if given { 6 } else { 5 } {
+        if given || !(0.1..1e4).contains(&most) {
+            return None;
+        }
+        let values: Vec<f64> = finite().collect();
+        let decimals = decimals_for_gap(gap).max(decimals_above_noise(&values, noise));
+        // as many digits as there is room for beside the axis
+        if decimals + most.log10().floor().max(0.0) as usize <= 5 {
+            return (decimals > 4).then(|| (Box::new(move |v: f64| format!("{v:.decimals$}")) as Box<dyn Fn(f64) -> String>, None));
+        }
+    }
+    let (low, high) = finite().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(v), h.max(v)));
+    let order = (high - low).log10().ceil() as i32;
+    let near = if low > 0.0 { low } else { high.min(0.0) };
+    let common = (near / 10f64.powi(order)).trunc();
+    // through text, which gives the number nearest to these digits
+    let add: f64 = format!("{common:.0}e{order}").parse().ok()?;
+    if add == 0.0 {
+        return None;
+    }
+    let rest: Vec<f64> = finite().map(|v| v - add).collect();
+    let exp = axis_multiplier(&rest, false).unwrap_or(0);
+    let scale = 10f64.powi(exp);
+    let scaled: Vec<f64> = rest.iter().map(|v| v / scale).collect();
+    let decimals = decimals_for_gap(gap / scale).max(decimals_above_noise(&scaled, noise / scale)).min(9);
+    let text = move |v: f64| {
+        let s = format!("{:.decimals$}", (v - add) / scale);
+        if s.trim_start_matches('-').chars().all(|c| c == '0' || c == '.') { "0".to_string() } else { s }
+    };
+    Some((Box::new(text), Some(Lift { exp, add })))
 }
 
 /// The shared power of ten to lift off an axis and print once at its end,
@@ -5029,8 +5361,19 @@ fn axis_multiplier(values: &[f64], is_log: bool) -> Option<i32> {
 /// The axis-end node for a multiplier, as `$...$` math markup so it is set
 /// by the same path as every other label -- a raised `<tspan>` in SVG, real
 /// LaTeX in TikZ.
-fn multiplier_label(exp: i32) -> String {
-    format!("$\\times10^{{{exp}}}$")
+fn multiplier_label(lift: Lift) -> String {
+    let factor = if lift.exp == 0 { String::new() } else { format!("\\times10^{{{}}}", lift.exp) };
+    if lift.add == 0.0 {
+        return format!("${factor}$");
+    }
+    let sign = if lift.add < 0.0 { '-' } else { '+' };
+    let number = format!("{:e}", lift.add.abs());
+    let (digits, exp) = number.split_once('e').unwrap_or((&number, "0"));
+    let number = match exp.parse::<i32>() {
+        Ok(-3..=6) => format!("{}", lift.add.abs()),
+        _ => format!("{digits}\\times10^{{{exp}}}"),
+    };
+    format!("${factor}{sign}{number}$")
 }
 
 /// `axis_tick_formatter`, plus the shared exponent it lifted out.
@@ -5042,7 +5385,7 @@ fn multiplier_label(exp: i32) -> String {
 pub fn axis_tick_formatter_scaled(
     values: &[f64],
     is_log: bool,
-) -> (Box<dyn Fn(f64) -> String>, Option<i32>) {
+) -> (Box<dyn Fn(f64) -> String>, Option<Lift>) {
     scaled_tick_formatter(values, is_log, false)
 }
 
@@ -5050,7 +5393,10 @@ fn scaled_tick_formatter(
     values: &[f64],
     is_log: bool,
     given: bool,
-) -> (Box<dyn Fn(f64) -> String>, Option<i32>) {
+) -> (Box<dyn Fn(f64) -> String>, Option<Lift>) {
+    if let Some(far) = (!is_log).then(|| far_from_zero(values, given)).flatten() {
+        return far;
+    }
     let Some(exp) = axis_multiplier(values, is_log) else {
         return (axis_tick_formatter(values), None);
     };
@@ -5086,12 +5432,8 @@ fn scaled_tick_formatter(
             step = step.min(d);
         }
     }
-    let decimals = if step.is_finite() && step > 0.0 {
-        ((-step.log10()).ceil().max(0.0) as usize).min(6)
-    } else {
-        0
-    };
-    let decimals = if given { decimals.max(decimals_to_show(&sorted)) } else { decimals };
+    let decimals = if step.is_finite() && step > 0.0 { decimals_for_gap(step).min(6) } else { 0 };
+    let decimals = decimals.max(decimals_to_show(&sorted));
     (
         Box::new(move |v: f64| {
             let m = v / scale;
@@ -5104,7 +5446,7 @@ fn scaled_tick_formatter(
                 s
             }
         }),
-        Some(exp),
+        Some(Lift { exp, add: 0.0 }),
     )
 }
 
@@ -5149,6 +5491,19 @@ fn format_tick_scientific_digits(v: f64, digits: usize) -> String {
 }
 
 pub fn format_tick(v: f64) -> String {
+    format_tick_among(v, 1.0)
+}
+
+fn largest(values: impl IntoIterator<Item = f64>) -> f64 {
+    values.into_iter().filter(|v| v.is_finite()).fold(0.0, |m: f64, v| m.max(v.abs()))
+}
+
+/// As `format_tick`, for one of several values: the largest of them says what
+/// is as good as zero. Beside 1 that is 1e-12, beside 5 pF it is a value.
+///
+/// Three significant digits at least, and three decimals: the number on a bar
+/// of 0.0015 was 0.002 until v0.4.53.
+fn format_tick_among(v: f64, largest: f64) -> String {
     if !v.is_finite() {
         return "-".to_string();
     }
@@ -5157,21 +5512,39 @@ pub fn format_tick(v: f64) -> String {
     // roughly f64 epsilon scale (~2.2e-16), not truly zero -- reported live
     // (2026-09-04): a wavelet-decomposition demo's y-axis showed
     // "-2.8e-16" instead of "0", which reads as spurious precision, not
-    // information. Snapping anything this close to zero to a clean "0"
-    // instead -- no realistic plotted quantity needs a tick distinguishing
-    // e.g. 1e-12 from zero, so this can't collide with real data.
-    if v.abs() < 1e-9 {
+    // information. Anything this close to zero, for the numbers it stands
+    // among, is a clean "0" instead. Until v0.4.53 the limit was 1e-9 for
+    // all, and the numbers of an axis in farad or ampere were "0", every one.
+    if v == 0.0 || v.abs() < 1e-9 * largest.min(1.0) {
         return "0".to_string();
     }
     if v.abs() < 1e-3 || v.abs() >= 1e5 {
-        return format_tick_scientific(v);
+        return format_tick_scientific_digits(v, 2);
     }
-    let rounded = (v * 1000.0).round() / 1000.0;
+    let unit = 10f64.powi((2 - v.abs().log10().floor() as i32).max(3));
+    let rounded = (v * unit).round() / unit;
     let mut s = format!("{rounded}");
     if s == "-0" {
         s = "0".to_string();
     }
     s
+}
+
+/// The number in a cell of a matrix whose largest is `largest`: with as many
+/// decimals as its neighbours, three, and more where all of them are small. A number on
+/// its own needs its three digits, 0.00313; here they only made the type of the
+/// whole matrix smaller.
+fn format_cell(v: f64, largest: f64) -> String {
+    if !v.is_finite() || !(1e-2..1e5).contains(&largest) {
+        return format_tick_among(v, largest);
+    }
+    let decimals = (3 - largest.log10().floor() as i32).clamp(3, 5) as usize;
+    let text = format!("{v:.decimals$}");
+    if text.trim_start_matches('-').chars().all(|c| c == '0' || c == '.') {
+        // as good as nothing, and nothing, are not the same
+        return if v == 0.0 || v.abs() < 1e-9 * largest { "0".into() } else { text.trim_start_matches('-').into() };
+    }
+    if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').into() } else { text }
 }
 
 /// Diagonal-stripe "hatch" fill for a bar rect, as a set of `DrawOp::Line`s
@@ -5209,7 +5582,8 @@ fn dashed_segment(x1: f64, y1: f64, x2: f64, y2: f64, color: &str) -> Vec<DrawOp
     const GAP: f64 = 4.0;
     let (dx, dy) = (x2 - x1, y2 - y1);
     let len = (dx * dx + dy * dy).sqrt();
-    if len < 1e-9 {
+    // one that leaves the page by far would be made of millions of dashes
+    if !(1e-9..1e5).contains(&len) {
         return Vec::new();
     }
     let (ux, uy) = (dx / len, dy / len);
@@ -5269,7 +5643,12 @@ fn break_spans(lo: f64, hi: f64, brk: (f64, f64)) -> Option<(f64, f64, f64)> {
 /// itself falls strictly inside the break — data plotted directly in the
 /// range a break exists to hide — lands at the zone's midpoint rather than
 /// being arbitrarily assigned to one side.
+///
+/// With `lo` above `hi` the axis runs backwards (`xlim(4000, 400)`).
 fn axis_frac(v: f64, lo: f64, hi: f64, brk: Option<(f64, f64)>) -> f64 {
+    if hi < lo {
+        return 1.0 - axis_frac(v, hi, lo, brk);
+    }
     if let Some(b) = brk {
         if let Some((left_frac, zone_frac, right_frac)) = break_spans(lo, hi, b) {
             let (blo, bhi) = b;
@@ -5289,6 +5668,9 @@ fn axis_frac(v: f64, lo: f64, hi: f64, brk: Option<(f64, f64)>) -> f64 {
 /// jag mark — `None` if there's no valid break to mark (mirrors
 /// `break_spans`).
 fn break_zone_center_frac(lo: f64, hi: f64, brk: (f64, f64)) -> Option<f64> {
+    if hi < lo {
+        return break_zone_center_frac(hi, lo, brk).map(|f| 1.0 - f);
+    }
     break_spans(lo, hi, brk).map(|(left_frac, zone_frac, _)| left_frac + zone_frac / 2.0)
 }
 
@@ -5347,11 +5729,12 @@ fn liang_barsky_clip(x0: f64, y0: f64, x1: f64, y1: f64, xmin: f64, xmax: f64, y
     Some((x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy))
 }
 
-/// Hard-clips a polyline (data-space points, in order) to a rectangle,
-/// segment by segment, returning the resulting run(s) of connected points
-/// still in data space — a curve that exits and re-enters the box produces
+/// Hard-clips a polyline (points in order) to a rectangle, segment by
+/// segment, returning the resulting run(s) of connected points. The points
+/// are those on the page: a straight line there is none in the data of a log
+/// axis. A curve that exits and re-enters the box produces
 /// more than one strip. Unlike filtering the point list down to "whole
-/// points inside the box" (`zoom_inset`'s default "zoom" style), every
+/// points inside the box" (`zoom_inset(..., clip=false)`), every
 /// returned point sits exactly on the rectangle's border wherever the true
 /// line crosses it, so the drawn path touches the border with no gap and no
 /// straight-line shortcut across an excluded interior dip.
@@ -5360,6 +5743,10 @@ fn clip_polyline_to_rect(points: &[(f64, f64)], xmin: f64, xmax: f64, ymin: f64,
     for w in points.windows(2) {
         let (x0, y0) = w[0];
         let (x1, y1) = w[1];
+        // a missing value, or one that a log axis has no place for, is a gap
+        if ![x0, y0, x1, y1].iter().all(|v| v.is_finite()) {
+            continue;
+        }
         if let Some((cx0, cy0, cx1, cy1)) = liang_barsky_clip(x0, y0, x1, y1, xmin, xmax, ymin, ymax) {
             // A data point landing exactly on the border (common when the
             // requested box edge coincides with a real sample) clips its
@@ -5500,6 +5887,7 @@ const MIN_TICK_GAP_X: f64 = 4.0;
 /// nothing logarithmic left to show and ordinary round numbers are better,
 /// which is what the caller's fallback gives.
 fn log_ticks(lo: f64, hi: f64, target: usize) -> Vec<f64> {
+    let (lo, hi) = if hi < lo { (hi, lo) } else { (lo, hi) };
     if !lo.is_finite() || !hi.is_finite() || hi <= lo {
         return vec![lo];
     }
@@ -5538,7 +5926,28 @@ fn log_ticks(lo: f64, hi: f64, target: usize) -> Vec<f64> {
     ticks
 }
 
+/// Where the ticks of an axis stand, and whether their numbers are written as
+/// those of a log axis. There the places are powers of ten, as `lo` and `hi`
+/// are. One that covers less than a third of a decade has round numbers:
+/// 10, 12, 14 and not 10, 11.22, 12.59, which were labelled 10, 11, 13 until
+/// v0.4.53. The right and the top axis had such places at any length.
+fn axis_ticks(lo: f64, hi: f64, log: bool) -> (Vec<f64>, bool) {
+    if !log {
+        return (nice_ticks(lo, hi, GRID_TICK_TARGET), false);
+    }
+    let decades = log_ticks(lo, hi, GRID_TICK_TARGET);
+    if !decades.is_empty() {
+        return (decades, true);
+    }
+    let (from, to) = (10f64.powf(lo.min(hi)), 10f64.powf(lo.max(hi)));
+    if !from.is_normal() || !to.is_finite() {
+        return (nice_ticks(lo, hi, GRID_TICK_TARGET), true);
+    }
+    (nice_ticks(from, to, GRID_TICK_TARGET).into_iter().filter(|v| *v > 0.0).map(f64::log10).collect(), false)
+}
+
 fn nice_ticks(lo: f64, hi: f64, count: usize) -> Vec<f64> {
+    let (lo, hi) = if hi < lo { (hi, lo) } else { (lo, hi) };
     if !lo.is_finite() || !hi.is_finite() || hi <= lo {
         return vec![lo];
     }
@@ -5669,6 +6078,143 @@ fn on_axis(v: f64, lo: f64, hi: f64) -> bool {
     v >= lo - slack && v <= hi + slack
 }
 
+/// Decimals for the place and size of a rectangle. Two are enough for a bar,
+/// but a row of 20 000 cells has cells of 0.025 units: rounded, each was a
+/// fifth too narrow, and finer ones had no width at all.
+fn rect_digits(w: f64, h: f64) -> usize {
+    if w.abs().min(h.abs()) < 2.0 { 6 } else { 2 }
+}
+
+/// How far beyond the page a line, an area or a mark is still drawn.
+const PAGE_MARGIN: f64 = 2000.0;
+
+/// Leaves out what is far from the page: `xlim` and `ylim` may show a small
+/// part of a line whose ends are metres or light years away. Viewers compute
+/// with 32-bit numbers and draw such a line with a wrong slope, TeX refuses
+/// the length, and the dashes of the whole line need gigabytes.
+fn near_the_page(ops: Vec<DrawOp>, width: f64, height: f64) -> Vec<DrawOp> {
+    let r = [-PAGE_MARGIN, -PAGE_MARGIN, width + PAGE_MARGIN, height + PAGE_MARGIN];
+    let near = |x: f64, y: f64| x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+    let mut out = Vec::with_capacity(ops.len());
+    for op in ops {
+        match op {
+            DrawOp::Line { x1, y1, x2, y2, color, width } if !near(x1, y1) || !near(x2, y2) => {
+                if let Some(((x1, y1), (x2, y2))) = part_inside((x1, y1), (x2, y2), &r) {
+                    out.push(DrawOp::Line { x1, y1, x2, y2, color, width });
+                }
+            }
+            DrawOp::DottedLine { x1, y1, x2, y2, color, width, dash } if !near(x1, y1) || !near(x2, y2) => {
+                if let Some((p, q)) = part_inside((x1, y1), (x2, y2), &r) {
+                    let dash = dash.from(distance((x1, y1), p));
+                    out.push(DrawOp::DottedLine { x1: p.0, y1: p.1, x2: q.0, y2: q.1, color, width, dash });
+                }
+            }
+            DrawOp::Polyline { points, color, width, dash } if !points.iter().all(|&(x, y)| near(x, y)) => {
+                let mut runs: Vec<(f64, Vec<(f64, f64)>)> = Vec::new();
+                let mut length = 0.0;
+                for w in points.windows(2) {
+                    if let Some((p, q)) = part_inside(w[0], w[1], &r) {
+                        match runs.last_mut() {
+                            Some((_, run)) if run.last() == Some(&p) => run.push(q),
+                            _ => runs.push((length + distance(w[0], p), vec![p, q])),
+                        }
+                    }
+                    length += distance(w[0], w[1]);
+                }
+                for (start, points) in runs {
+                    let dash = dash.as_ref().map(|d| d.from(start));
+                    out.push(DrawOp::Polyline { points, color: color.clone(), width, dash });
+                }
+            }
+            DrawOp::Polygon { points, fill, stroke, opacity, width } if !points.iter().all(|&(x, y)| near(x, y)) => {
+                let points = area_inside(points, &r);
+                if points.len() > 2 {
+                    out.push(DrawOp::Polygon { points, fill, stroke, opacity, width });
+                }
+            }
+            DrawOp::Rect { mut x, mut y, mut w, mut h, fill, stroke, opacity, radius } => {
+                if rect_inside(&mut x, &mut y, &mut w, &mut h, &r) {
+                    out.push(DrawOp::Rect { x, y, w, h, fill, stroke, opacity, radius });
+                }
+            }
+            DrawOp::TitledRect { mut x, mut y, mut w, mut h, fill, stroke, opacity, radius, title } => {
+                if rect_inside(&mut x, &mut y, &mut w, &mut h, &r) {
+                    out.push(DrawOp::TitledRect { x, y, w, h, fill, stroke, opacity, radius, title });
+                }
+            }
+            DrawOp::Circle { cx, cy, r: radius, .. } | DrawOp::TitledCircle { cx, cy, r: radius, .. } | DrawOp::Cross { cx, cy, r: radius, .. }
+                if radius < PAGE_MARGIN && !near(cx, cy) => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+/// Where the line from `a` to `b` crosses `bound` on the x axis (`axis` 0) or
+/// the y axis, counted from `a`, the end on the near side.
+fn crossing(a: (f64, f64), b: (f64, f64), axis: usize, bound: f64) -> (f64, f64) {
+    let far = |v: f64| v.clamp(-1e100, 1e100);
+    let (a, b) = ([a.0, a.1], [far(b.0), far(b.1)]);
+    let t = (bound - a[axis]) / (b[axis] - a[axis]);
+    let other = a[1 - axis] + t * (b[1 - axis] - a[1 - axis]);
+    if axis == 0 { (bound, other) } else { (other, bound) }
+}
+
+/// The sides of `r` as axis, place, and the sign of outside.
+fn sides(r: &[f64; 4]) -> [(usize, f64, f64); 4] {
+    [(0, r[0], -1.0), (0, r[2], 1.0), (1, r[1], -1.0), (1, r[3], 1.0)]
+}
+
+fn beyond(p: (f64, f64), (axis, bound, sign): (usize, f64, f64)) -> bool {
+    (if axis == 0 { p.0 } else { p.1 } - bound) * sign > 0.0
+}
+
+/// The part of the line from `a` to `b` that is in `r` (left, top, right, bottom).
+fn part_inside(mut a: (f64, f64), mut b: (f64, f64), r: &[f64; 4]) -> Option<((f64, f64), (f64, f64))> {
+    for side in sides(r) {
+        match (beyond(a, side), beyond(b, side)) {
+            (true, true) => return None,
+            (true, false) => a = crossing(b, a, side.0, side.1),
+            (false, true) => b = crossing(a, b, side.0, side.1),
+            _ => {}
+        }
+    }
+    Some((a, b))
+}
+
+/// The part of an area that is in `r` (Sutherland and Hodgman).
+fn area_inside(mut points: Vec<(f64, f64)>, r: &[f64; 4]) -> Vec<(f64, f64)> {
+    for side in sides(r) {
+        let mut kept = Vec::with_capacity(points.len() + 4);
+        for (i, &b) in points.iter().enumerate() {
+            let a = points[(i + points.len() - 1) % points.len()];
+            match (beyond(a, side), beyond(b, side)) {
+                (false, false) => kept.push(b),
+                (false, true) => kept.push(crossing(a, b, side.0, side.1)),
+                (true, false) => kept.extend([crossing(b, a, side.0, side.1), b]),
+                (true, true) => {}
+            }
+        }
+        points = kept;
+    }
+    points
+}
+
+/// Cuts a rectangle to `r`; `false` when nothing of it is there.
+fn rect_inside(x: &mut f64, y: &mut f64, w: &mut f64, h: &mut f64, r: &[f64; 4]) -> bool {
+    if *x >= r[0] && *y >= r[1] && *x + *w <= r[2] && *y + *h <= r[3] {
+        return true;
+    }
+    let (right, bottom) = ((*x + *w).min(r[2]), (*y + *h).min(r[3]));
+    (*x, *y) = (x.max(r[0]), y.max(r[1]));
+    (*w, *h) = (right - *x, bottom - *y);
+    *w > 0.0 && *h > 0.0
+}
+
 /// Drop marks placed at NaN or infinity, and break lines there.
 ///
 /// A missing sample has no position. SVG viewers ignore the bad attribute,
@@ -5677,7 +6223,12 @@ fn on_axis(v: f64, lo: f64, hi: f64) -> bool {
 fn drop_non_finite(ops: Vec<DrawOp>) -> Vec<DrawOp> {
     let ok = |v: &[f64]| v.iter().all(|a| a.is_finite());
     let mut out = Vec::with_capacity(ops.len());
-    for op in ops {
+    for mut op in ops {
+        // on an axis that runs backwards the far corner comes first
+        if let DrawOp::Rect { x, y, w, h, .. } | DrawOp::TitledRect { x, y, w, h, .. } = &mut op {
+            (*x, *w) = (x.min(*x + *w), w.abs());
+            (*y, *h) = (y.min(*y + *h), h.abs());
+        }
         let keep = match &op {
             DrawOp::Line { x1, y1, x2, y2, .. } | DrawOp::DottedLine { x1, y1, x2, y2, .. } => ok(&[*x1, *y1, *x2, *y2]),
             DrawOp::Rect { x, y, w, h, .. }
@@ -5707,6 +6258,180 @@ fn drop_non_finite(ops: Vec<DrawOp>) -> Vec<DrawOp> {
     out
 }
 
+/// What `panel_limits` finds: the limits of the bottom and the left axis (of a
+/// log axis: their logarithms), and where the bars stand.
+struct PanelLimits {
+    x: (f64, f64),
+    y: (f64, f64),
+    bar_centres: Vec<f64>,
+}
+
+/// The limits of a panel's axes, from what is in it or as the script gave
+/// them. The drawing asks here, and so does the choice of a place for the
+/// legend, which has to be made before the plot is laid out.
+fn panel_limits(panel: &Panel) -> PanelLimits {
+    // `stackbar` needs the axis extent to cover each index's *cumulative*
+    // stacked height, not each series' own (much smaller) y-range, or the
+    // top segments would run past the panel; `bar`/`stackbar` also need
+    // a visible zero baseline even if all values are positive.
+    let stack_totals = stacked_bar_totals(panel);
+    let has_bars = panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"));
+    let box_extent = panel.boxplots.iter().flat_map(|b| {
+        // The box as well as the whiskers: on a log axis a whisker that
+        // ends at zero is left out, and the box must still fit.
+        [b.whisker_lo, b.q1, b.median, b.q3, b.whisker_hi].into_iter().chain(b.outliers.iter().copied())
+    });
+    let rain_extent = panel.raincloud.iter().flat_map(|g| {
+        g.density_x.iter().copied()
+            .chain([g.box_stats.whisker_lo, g.box_stats.q1, g.box_stats.q3, g.box_stats.whisker_hi])
+            .chain(g.box_stats.outliers.iter().copied())
+            .chain(g.jitter.iter().map(|(_, v)| *v))
+    });
+    let shape_x = panel.shapes.iter().flat_map(|s| match s {
+        // The point itself too: on a log axis the end of a whisker that
+        // reaches zero is left out, and without a finite error there is
+        // no whisker at all.
+        Shape::ErrorBar { x, xerr, .. } => match xerr {
+            Some(e) => vec![x - e, *x, x + e],
+            None => vec![*x],
+        },
+        Shape::FillBetween { x, .. } => x.clone(),
+        Shape::Bubble { x, .. } => x.clone(),
+        // A contour is usually the whole figure, so its grid has to
+        // set the axis range. Without this a `contourf` on an
+        // otherwise-empty panel autoscales to nothing and renders off
+        // the visible area.
+        Shape::Contour { x, .. } => x.clone(),
+        // A drawn outline is content too. Without this a `polygon` on
+        // an otherwise-empty panel autoscaled to nothing, so the axis
+        // came out 0..1 and the shape was drawn outside it and
+        // clipped away -- the same failure the contour note above
+        // describes, and just as invisible: the figure renders, with
+        // axes, and nothing in it.
+        Shape::Curve { points, .. } => points.iter().map(|p| p.0).collect(),
+        // Same reason as a contour, and the same failure without it:
+        // a hexbin IS the figure, so its cells have to set the range.
+        // Left out, the panel autoscaled to 0..1 and every hexagon was
+        // stretched across the whole plot.
+        Shape::Hexbin { cx, dx, .. } => {
+            let lo = cx.iter().copied().fold(f64::INFINITY, f64::min);
+            let hi = cx.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            // Half a cell past the outermost centre, or the outer
+            // cells are sliced by the frame -- the same margin every
+            // category-standing shape needs.
+            if lo.is_finite() { vec![lo - dx / 2.0, hi + dx / 2.0] } else { Vec::new() }
+        }
+        _ => Vec::new(),
+    });
+    let shape_y = panel.shapes.iter().flat_map(|s| match s {
+        Shape::ErrorBar { y, err, .. } => vec![y - err, *y, y + err],
+        Shape::FillBetween { y_lo, y_hi, .. } => y_lo.iter().chain(y_hi).copied().collect(),
+        Shape::Bubble { y, .. } => y.clone(),
+        Shape::Contour { y, .. } => y.clone(),
+        Shape::Curve { points, .. } => points.iter().map(|p| p.1).collect(),
+        Shape::Hexbin { cy, dy, .. } => {
+            let lo = cy.iter().copied().fold(f64::INFINITY, f64::min);
+            let hi = cy.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            if lo.is_finite() { vec![lo - dy / 2.0, hi + dy / 2.0] } else { Vec::new() }
+        }
+        _ => Vec::new(),
+    });
+    // `xxaxis top` series are likewise excluded from the main (bottom)
+    // x-extent — see the matching `yyaxis`/`all_y` note just below.
+    // Half a category slot beyond the outermost bar centre, at each
+    // end. Computed from the bar series' own x values rather than
+    // assumed to be integers, so a bar chart plotted against real x
+    // gets a margin in its own units.
+    // Every distinct x a bar is centred on, in order. Used twice: to
+    // pad the axis so the outer bars are not cut in half, and to put
+    // the category labels UNDER THEIR OWN BARS rather than spread
+    // evenly across whatever the padded range turned out to be.
+    let bar_centres: Vec<f64> = {
+        let mut c: Vec<f64> = panel
+            .series
+            .iter()
+            .filter(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"))
+            .flat_map(|s| s.x.iter().copied())
+            .filter(|v| v.is_finite())
+            .collect();
+        c.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        c.dedup_by(|a, b| (*a - *b).abs() < 1e-12);
+        c
+    };
+    // Everything drawn as a shape STANDING ON a category needs the
+    // same margin, for the same reason: a bar, a box, a violin and a
+    // raincloud all have width, and an axis that stops at the
+    // outermost centre cuts the outermost shape in half. Bars were
+    // fixed first and the others had the identical defect.
+    let category_centres: Vec<f64> = {
+        let mut c: Vec<f64> = bar_centres.clone();
+        c.extend(panel.boxplots.iter().map(|b| b.x));
+        c.extend(panel.raincloud.iter().map(|g| g.x));
+        c.retain(|v| v.is_finite());
+        c.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        c.dedup_by(|a, b| (*a - *b).abs() < 1e-12);
+        c
+    };
+    let bar_pad: Vec<f64> = if !category_centres.is_empty() {
+        let centres = &category_centres;
+        let lo = centres.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = centres.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        if lo.is_finite() && hi.is_finite() {
+            // One slot is the gap between neighbouring centres; a
+            // single bar has no gap to measure, so it falls back to 1.
+            let n = centres.len().max(1);
+            let slot = if n > 1 && hi > lo { (hi - lo) / (n as f64 - 1.0) } else { 1.0 };
+            vec![lo - slot * 0.5, hi + slot * 0.5]
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
+    let all_x = panel
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !panel.is_top_axis(*i))
+        .flat_map(|(_, s)| s.x.iter().copied())
+        .chain(panel.boxplots.iter().map(|b| b.x))
+        .chain(panel.raincloud.iter().map(|g| g.x))
+        .chain(shape_x)
+        // A bar is drawn CENTRED on its x, so the first and last ones
+        // reach half a bar past the ends of the data. The extent knew
+        // only about the centres, so the axis stopped exactly at the
+        // middle of the outer bars and the spine cut both of them in
+        // half -- most visible on a stacked chart, where category A
+        // came out looking like a half-width column.
+        //
+        // Half a category slot each side, which is what matplotlib's
+        // categorical bar axis does: the outer bars get the same
+        // clearance from the frame as they have from each other.
+        .chain(bar_pad);
+    // `yyaxis right` series are excluded from the main (left) extent —
+    // they get their own scale entirely, computed separately below —
+    // but boxplots/raincloud/bars/shapes have no "which axis" concept
+    // of their own, so they stay associated with the left axis only.
+    let all_y = panel
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !panel.is_right_axis(*i))
+        .flat_map(|(_, s)| s.y.iter().copied())
+        .chain(stack_totals.iter().copied())
+        .chain(box_extent)
+        .chain(rain_extent)
+        .chain(shape_y)
+        .chain(if has_bars { Some(0.0) } else { None });
+    let log_x = panel.xscale == Scale::Log;
+    let log_y = panel.yscale == Scale::Log;
+    PanelLimits {
+        x: axis_range(panel.xlim, log_x, data_extent(all_x, log_x, !panel.tight)),
+        y: axis_range(panel.ylim, log_y, data_extent(all_y, log_y, !panel.tight)),
+        bar_centres,
+    }
+}
+
 pub fn build_draw_ops(fig: &Figure, width: f64, height: f64) -> Vec<DrawOp> {
     build_draw_ops_with_geometry(fig, width, height).0
 }
@@ -5719,6 +6444,27 @@ pub fn build_draw_ops_with_geometry(
     width: f64,
     height: f64,
 ) -> (Vec<DrawOp>, Vec<PanelGeom>) {
+    // How wide the numbers beside the y axis are is known once they are
+    // chosen, and they are chosen for a plot that is laid out. Where they are
+    // wider than their margin it is laid out again with a wider one: until
+    // v0.4.53 the label stood on the numbers, or the numbers began outside
+    // the figure.
+    match draw_pass(fig, width, height, None) {
+        Ok(done) => done,
+        Err(wider) => draw_pass(fig, width, height, Some(&wider)).unwrap_or_default(),
+    }
+}
+
+/// One pass of `build_draw_ops_with_geometry`. `wider` is what each panel gets
+/// in addition on its left; with `None`, a pass that finds a panel in need of
+/// that gives it back as its error.
+#[allow(clippy::type_complexity)]
+fn draw_pass(
+    fig: &Figure,
+    width: f64,
+    height: f64,
+    wider: Option<&[f64]>,
+) -> Result<(Vec<DrawOp>, Vec<PanelGeom>), Vec<f64>> {
     // Height 0 is the marker `figure_size("ieee1")` leaves behind: the
     // aspect depends on what is plotted, and nothing has been plotted yet
     // when `figure_size` runs.
@@ -5735,8 +6481,9 @@ pub fn build_draw_ops_with_geometry(
     let mut cell_scale: std::collections::HashMap<usize, (f64, f64, f64, f64)> =
         std::collections::HashMap::new();
     let rects = layout_panels(fig, width, height);
+    let mut short = vec![0.0f64; rects.len()];
 
-    for rect in &rects {
+    for (place, rect) in rects.iter().enumerate() {
         let panel = &fig.panels[rect.panel];
         let palette = resolve_palette(&panel.palette);
         // An `outside` legend reserves extra margin on whichever side it
@@ -5749,7 +6496,7 @@ pub fn build_draw_ops_with_geometry(
         // (the widest/tallest text living in that margin), top tracks title
         // size, right is unaffected (it only ever holds the right y-axis).
         let tick_scale = fig.tick_size / TICK_METRIC_BASELINE;
-        let title_scale = fig.title_size / DEFAULT_TITLE_SIZE;
+        let title_scale = fig.title_size / TITLE_METRIC_BASELINE;
         // Left and top are still plain totals: nothing stacks out there
         // yet beyond the axis furniture that already anchors correctly.
         // Right and bottom get their totals from their stacks below.
@@ -5764,6 +6511,7 @@ pub fn build_draw_ops_with_geometry(
             let typical = measure_text("-0.00", fig.tick_size, metrics);
             margin_left += (widest - typical).max(0.0);
         }
+        margin_left += wider.and_then(|w| w.get(place)).copied().unwrap_or(0.0);
         let (mut margin_right, mut margin_bottom);
         // The right and bottom sides as ORDERED STACKS, not just totals.
         // A total says how far the plot must shrink; it does not say where
@@ -5780,7 +6528,12 @@ pub fn build_draw_ops_with_geometry(
         // total but is not a band anything can be placed against.
         let mut stack_r = MarginStack::default();
         let mut stack_b = MarginStack::default();
-        stack_b.push(Band::Pad, MARGIN_BOTTOM * tick_scale);
+        // Left and top, for an inset and a legend out there: on the left they
+        // stand beyond the numbers and the label of the y axis, on top beyond
+        // those of a second x axis and under the title.
+        let mut stack_l = MarginStack::default();
+        let mut stack_t = MarginStack::default();
+        stack_l.push(Band::Pad, margin_left);
 
         // `yyaxis right` needs its own tick-label gutter on the right edge,
         // reserved up front the same way an outside legend is. It goes in
@@ -5790,9 +6543,18 @@ pub fn build_draw_ops_with_geometry(
         // Named ticks alone are enough to need the gutter: the axis is
         // drawn whether or not a series is scaled to it.
         if has_right_axis || panel.ytick2_positions.is_some() {
-            stack_r.push(Band::Ticks, 46.0);
+            // room for the type that is in it: these were 46 and 14 at any
+            // size, and the label stood on the numbers in larger type
+            let room = match &panel.ytick2_labels {
+                Some(labels) => {
+                    let widest = labels.iter().map(|l| measure_label(l, fig.tick_size, face_metrics(&fig.font_family))).fold(0.0, f64::max);
+                    (widest + 6.0 + fig.tick_size * 0.6).max(46.0)
+                }
+                None => 46.0 * tick_scale.max(1.0),
+            };
+            stack_r.push(Band::Ticks, room);
             if panel.ylabel2.is_some() {
-                stack_r.push(Band::AxisLabel, 14.0);
+                stack_r.push(Band::AxisLabel, 14.0 * (fig.label_size / LABEL_METRIC_BASELINE).max(1.0));
             }
         }
         // The colour scale takes a strip plus room for its numbers and
@@ -5811,38 +6573,37 @@ pub fn build_draw_ops_with_geometry(
         // two ended up sharing one strip with the label reading through the
         // legend's box.
         margin_right = MARGIN_RIGHT + stack_r.total();
+        let names = NamesBelow::of(panel, rect.w - margin_left - margin_right, margin_left, rect.h, fig.tick_size, face_metrics(&fig.font_family));
+        stack_b.push(Band::Pad, MARGIN_BOTTOM * tick_scale + names.more);
         margin_bottom = stack_b.total();
         // `xxaxis top` needs its own tick-label gutter above the plot.
         let has_top_axis = (0..panel.series.len()).any(|i| panel.is_top_axis(i));
         if has_top_axis {
-            margin_top += 24.0;
+            // room for the type that is in it: these were 24 and 14 at any size
+            stack_t.push(Band::Ticks, 24.0 * tick_scale.max(1.0));
             if panel.xlabel2.is_some() {
-                margin_top += 14.0;
+                stack_t.push(Band::AxisLabel, 14.0 * (fig.label_size / LABEL_METRIC_BASELINE).max(1.0));
             }
         }
         // `zoom_inset(..., outside=true)` reserves margin the same way an
         // outside legend does, so the inset renders entirely clear of the
         // plot area by construction rather than needing an overlap check.
-        if let Some(inset) = &panel.inset {
-            if inset.outside {
-                match legend_side(inset.position) {
-                    Side::Right => {
-                        stack_r.push(Band::Panel, rect.w * 0.32 + 16.0);
-                        margin_right = MARGIN_RIGHT + stack_r.total();
-                    }
-                    Side::Left => margin_left += rect.w * 0.32 + 16.0,
-                    Side::Top => margin_top += rect.h * 0.34 + 16.0,
-                    Side::Bottom => {
-                        stack_b.push(Band::Panel, rect.h * 0.34 + 16.0);
-                        margin_bottom = stack_b.total();
-                    }
-                }
+        if let Some(inset) = outside_inset(panel) {
+            match legend_side(inset.position) {
+                Side::Right => stack_r.push(Band::Inset, rect.w * 0.32 + INSET_GAP),
+                Side::Left => stack_l.push(Band::Inset, rect.w * 0.32 + INSET_GAP),
+                Side::Top => stack_t.push(Band::Inset, rect.h * 0.34 + INSET_GAP),
+                Side::Bottom => stack_b.push(Band::Inset, rect.h * 0.34 + INSET_GAP),
             }
+            margin_right = MARGIN_RIGHT + stack_r.total();
+            margin_bottom = stack_b.total();
         }
+        margin_left = stack_l.total();
+        margin_top += stack_t.total();
         // The legend, LAST of the things that shrink the plot, because it
         // is the only one whose placement depends on how big the plot ends
         // up being. This is the two-pass part: everything above fixes the
-        // plot box, `legend_must_go_outside` then asks whether a key can
+        // plot box, `legend_plan` then asks whether a key can
         // live inside a box that size, and only then is the margin for an
         // outside one reserved -- which is what an outside legend needs and
         // could not have before, since the reservation has to happen before
@@ -5850,30 +6611,37 @@ pub fn build_draw_ops_with_geometry(
         //
         // Explicitly outside stays exactly as it was; the decision only
         // ever promotes a legend that would otherwise sit on the data.
-        let legend_outside = panel.legend.visible
-            && (panel.legend.outside
-                || legend_must_go_outside(
-                    panel,
-                    (rect.w - margin_left - margin_right).max(0.0),
-                    (rect.h - margin_top - margin_bottom).max(0.0),
-                    tick_scale,
-                    face_metrics(&fig.font_family),
-                ));
+        //
+        // With the further lines of a long title, which are reserved below:
+        // without them there seemed to be room above the curves that there
+        // was not, and the legend stood on them.
+        let title_more = panel.title.as_deref().map_or(0.0, |t| {
+            let avail = (rect.w - margin_left - margin_right + title_runs_on(panel, &stack_r)).max(1.0);
+            (wrap_to_width(t, avail, fig.title_size, title_metrics(fig)).len().max(1) - 1) as f64 * fig.title_size * TITLE_LINE_PITCH
+        });
+        let plan = legend_plan(
+            panel,
+            (rect.w - margin_left - margin_right).max(0.0),
+            (rect.h - margin_top - margin_bottom - title_more).max(0.0),
+            tick_scale,
+            face_metrics(&fig.font_family),
+        );
+        let legend_outside = panel.legend.visible && plan.outside;
         if legend_outside {
-            let (box_w, box_h) = legend_box_size(panel, tick_scale, face_metrics(&fig.font_family));
+            let (box_w, box_h) = legend_box_size(panel, plan.columns, tick_scale, face_metrics(&fig.font_family));
             if box_w > 0.0 {
-                match legend_side(panel.legend.position) {
-                    Side::Right => {
-                        stack_r.push(Band::Panel, box_w + 16.0);
-                        margin_right = MARGIN_RIGHT + stack_r.total();
+                match plan.side {
+                    Side::Right => stack_r.push(Band::Legend, box_w + 16.0),
+                    Side::Left => stack_l.push(Band::Legend, box_w + 16.0),
+                    Side::Top => {
+                        stack_t.push(Band::Legend, box_h + 16.0);
+                        margin_top += box_h + 16.0;
                     }
-                    Side::Left => margin_left += box_w + 16.0,
-                    Side::Top => margin_top += box_h + 16.0,
-                    Side::Bottom => {
-                        stack_b.push(Band::Panel, box_h + 16.0);
-                        margin_bottom = stack_b.total();
-                    }
+                    Side::Bottom => stack_b.push(Band::Legend, box_h + 16.0),
                 }
+                margin_right = MARGIN_RIGHT + stack_r.total();
+                margin_bottom = stack_b.total();
+                margin_left = stack_l.total();
             }
         }
         // A title too long for its panel gets a SECOND LINE rather than a
@@ -5891,8 +6659,8 @@ pub fn build_draw_ops_with_geometry(
             .title
             .as_deref()
             .map(|t| {
-                let avail = (rect.w - margin_left - margin_right).max(1.0);
-                wrap_to_width(t, avail, fig.title_size, face_metrics(&fig.font_family)).len()
+                let avail = (rect.w - margin_left - margin_right + title_runs_on(panel, &stack_r)).max(1.0);
+                wrap_to_width(t, avail, fig.title_size, title_metrics(fig)).len()
             })
             .unwrap_or(1);
         if title_lines > 1 {
@@ -5933,7 +6701,9 @@ pub fn build_draw_ops_with_geometry(
         // not the other would leave every placement below pointing at an
         // offset inside a margin that no longer extends that far.
         stack_r.scale(fit_scale_h);
+        stack_l.scale(fit_scale_h);
         stack_b.scale(fit_scale_v);
+        stack_t.scale(fit_scale_v);
         let fit_scale = fit_scale_v.min(fit_scale_h);
         let tick_size = fig.tick_size * fit_scale;
         let label_size = fig.label_size * fit_scale;
@@ -6018,197 +6788,51 @@ pub fn build_draw_ops_with_geometry(
             continue;
         }
 
+        // The title of a chart without axes stands in the middle. Until
+        // v0.4.53 a long one was cut off at the edge of the figure; now it
+        // breaks into lines like any other.
+        let title_above = || {
+            let lines = panel.title.as_deref().map(|t| wrap_to_width(t, (right - left).max(1.0), title_size, title_metrics(fig))).unwrap_or_default();
+            lines.into_iter().enumerate().map(move |(i, text)| DrawOp::Text {
+                italic: false,
+                x: (left + right) / 2.0,
+                y: rect.top + 12.0 + i as f64 * title_size * TITLE_LINE_PITCH,
+                text,
+                size: title_size,
+                anchor: Anchor::Middle,
+                rotate: 0.0,
+                color: style.title_color.into(),
+            })
+        };
         if let Some(spider) = &panel.spider {
-            ops.extend(spider_ops(spider, left, top, right, bottom, palette, fig.tick_size, fig.label_size));
-            if let Some(t) = &panel.title {
-                ops.push(DrawOp::Text { italic: false, x: (left + right) / 2.0, y: rect.top + 12.0, text: t.clone(), size: title_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
-            }
+            ops.extend(spider_ops(spider, left, top, right, bottom, palette, fig.tick_size, fig.label_size, &text_ink));
+            ops.extend(title_above());
             continue; // spider charts don't mix with cartesian axes/series
         }
 
         if let Some(heatmap) = &panel.heatmap {
-            ops.extend(heatmap_ops(heatmap, left, top, right, bottom, tick_size, &text_ink));
-            if let Some(t) = &panel.title {
-                ops.push(DrawOp::Text { italic: false, x: (left + right) / 2.0, y: rect.top + 12.0, text: t.clone(), size: title_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
-            }
+            ops.extend(heatmap_ops(heatmap, left, top, right, bottom, tick_size, &text_ink, (rect.left + 4.0, rect.top + rect.h - 4.0)));
+            ops.extend(title_above());
             continue; // heatmaps don't mix with cartesian axes/series
         }
 
         if let Some(pie) = &panel.pie {
-            ops.extend(pie_ops(pie, left, top, right, bottom, palette, tick_size));
-            if let Some(t) = &panel.title {
-                ops.push(DrawOp::Text { italic: false, x: (left + right) / 2.0, y: rect.top + 12.0, text: t.clone(), size: title_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
-            }
+            ops.extend(pie_ops(pie, left, top, right, bottom, palette, tick_size, &text_ink));
+            ops.extend(title_above());
             continue; // pie/donut charts don't mix with cartesian axes/series
         }
 
         if let Some(image) = &panel.image {
             ops.extend(image_ops(image, left, top, right, bottom));
-            if let Some(t) = &panel.title {
-                ops.push(DrawOp::Text { italic: false, x: (left + right) / 2.0, y: rect.top + 12.0, text: t.clone(), size: title_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
-            }
+            ops.extend(title_above());
             continue; // an image panel (`imshow`) doesn't mix with cartesian axes/series
         }
 
-        // `stackbar` needs the axis extent to cover each index's *cumulative*
-        // stacked height, not each series' own (much smaller) y-range, or the
-        // top segments would run past the panel; `bar`/`stackbar` also need
-        // a visible zero baseline even if all values are positive.
-        let stack_totals = stacked_bar_totals(panel);
-        let has_bars = panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"));
-        let box_extent = panel.boxplots.iter().flat_map(|b| {
-            // The box as well as the whiskers: on a log axis a whisker that
-            // ends at zero is left out, and the box must still fit.
-            [b.whisker_lo, b.q1, b.median, b.q3, b.whisker_hi].into_iter().chain(b.outliers.iter().copied())
-        });
-        let rain_extent = panel.raincloud.iter().flat_map(|g| {
-            g.density_x.iter().copied()
-                .chain([g.box_stats.whisker_lo, g.box_stats.q1, g.box_stats.q3, g.box_stats.whisker_hi])
-                .chain(g.box_stats.outliers.iter().copied())
-                .chain(g.jitter.iter().map(|(_, v)| *v))
-        });
-        let shape_x = panel.shapes.iter().flat_map(|s| match s {
-            // The point itself too: on a log axis the end of a whisker that
-            // reaches zero is left out, and without a finite error there is
-            // no whisker at all.
-            Shape::ErrorBar { x, xerr, .. } => match xerr {
-                Some(e) => vec![x - e, *x, x + e],
-                None => vec![*x],
-            },
-            Shape::FillBetween { x, .. } => x.clone(),
-            Shape::Bubble { x, .. } => x.clone(),
-            // A contour is usually the whole figure, so its grid has to
-            // set the axis range. Without this a `contourf` on an
-            // otherwise-empty panel autoscales to nothing and renders off
-            // the visible area.
-            Shape::Contour { x, .. } => x.clone(),
-            // A drawn outline is content too. Without this a `polygon` on
-            // an otherwise-empty panel autoscaled to nothing, so the axis
-            // came out 0..1 and the shape was drawn outside it and
-            // clipped away -- the same failure the contour note above
-            // describes, and just as invisible: the figure renders, with
-            // axes, and nothing in it.
-            Shape::Curve { points, .. } => points.iter().map(|p| p.0).collect(),
-            // Same reason as a contour, and the same failure without it:
-            // a hexbin IS the figure, so its cells have to set the range.
-            // Left out, the panel autoscaled to 0..1 and every hexagon was
-            // stretched across the whole plot.
-            Shape::Hexbin { cx, dx, .. } => {
-                let lo = cx.iter().copied().fold(f64::INFINITY, f64::min);
-                let hi = cx.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                // Half a cell past the outermost centre, or the outer
-                // cells are sliced by the frame -- the same margin every
-                // category-standing shape needs.
-                if lo.is_finite() { vec![lo - dx / 2.0, hi + dx / 2.0] } else { Vec::new() }
-            }
-            _ => Vec::new(),
-        });
-        let shape_y = panel.shapes.iter().flat_map(|s| match s {
-            Shape::ErrorBar { y, err, .. } => vec![y - err, *y, y + err],
-            Shape::FillBetween { y_lo, y_hi, .. } => y_lo.iter().chain(y_hi).copied().collect(),
-            Shape::Bubble { y, .. } => y.clone(),
-            Shape::Contour { y, .. } => y.clone(),
-            Shape::Curve { points, .. } => points.iter().map(|p| p.1).collect(),
-            Shape::Hexbin { cy, dy, .. } => {
-                let lo = cy.iter().copied().fold(f64::INFINITY, f64::min);
-                let hi = cy.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                if lo.is_finite() { vec![lo - dy / 2.0, hi + dy / 2.0] } else { Vec::new() }
-            }
-            _ => Vec::new(),
-        });
-        // `xxaxis top` series are likewise excluded from the main (bottom)
-        // x-extent — see the matching `yyaxis`/`all_y` note just below.
-        // Half a category slot beyond the outermost bar centre, at each
-        // end. Computed from the bar series' own x values rather than
-        // assumed to be integers, so a bar chart plotted against real x
-        // gets a margin in its own units.
-        // Every distinct x a bar is centred on, in order. Used twice: to
-        // pad the axis so the outer bars are not cut in half, and to put
-        // the category labels UNDER THEIR OWN BARS rather than spread
-        // evenly across whatever the padded range turned out to be.
-        let bar_centres: Vec<f64> = {
-            let mut c: Vec<f64> = panel
-                .series
-                .iter()
-                .filter(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"))
-                .flat_map(|s| s.x.iter().copied())
-                .filter(|v| v.is_finite())
-                .collect();
-            c.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-            c.dedup_by(|a, b| (*a - *b).abs() < 1e-12);
-            c
-        };
-        // Everything drawn as a shape STANDING ON a category needs the
-        // same margin, for the same reason: a bar, a box, a violin and a
-        // raincloud all have width, and an axis that stops at the
-        // outermost centre cuts the outermost shape in half. Bars were
-        // fixed first and the others had the identical defect.
-        let category_centres: Vec<f64> = {
-            let mut c: Vec<f64> = bar_centres.clone();
-            c.extend(panel.boxplots.iter().map(|b| b.x));
-            c.extend(panel.raincloud.iter().map(|g| g.x));
-            c.retain(|v| v.is_finite());
-            c.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-            c.dedup_by(|a, b| (*a - *b).abs() < 1e-12);
-            c
-        };
-        let bar_pad: Vec<f64> = if !category_centres.is_empty() {
-            let centres = &category_centres;
-            let lo = centres.iter().copied().fold(f64::INFINITY, f64::min);
-            let hi = centres.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            if lo.is_finite() && hi.is_finite() {
-                // One slot is the gap between neighbouring centres; a
-                // single bar has no gap to measure, so it falls back to 1.
-                let n = centres.len().max(1);
-                let slot = if n > 1 && hi > lo { (hi - lo) / (n as f64 - 1.0) } else { 1.0 };
-                vec![lo - slot * 0.5, hi + slot * 0.5]
-            } else {
-                Vec::new()
-            }
-        } else {
-            Vec::new()
-        };
-        let all_x = panel
-            .series
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !panel.is_top_axis(*i))
-            .flat_map(|(_, s)| s.x.iter().copied())
-            .chain(panel.boxplots.iter().map(|b| b.x))
-            .chain(panel.raincloud.iter().map(|g| g.x))
-            .chain(shape_x)
-            // A bar is drawn CENTRED on its x, so the first and last ones
-            // reach half a bar past the ends of the data. The extent knew
-            // only about the centres, so the axis stopped exactly at the
-            // middle of the outer bars and the spine cut both of them in
-            // half -- most visible on a stacked chart, where category A
-            // came out looking like a half-width column.
-            //
-            // Half a category slot each side, which is what matplotlib's
-            // categorical bar axis does: the outer bars get the same
-            // clearance from the frame as they have from each other.
-            .chain(bar_pad);
-        // `yyaxis right` series are excluded from the main (left) extent —
-        // they get their own scale entirely, computed separately below —
-        // but boxplots/raincloud/bars/shapes have no "which axis" concept
-        // of their own, so they stay associated with the left axis only.
-        let all_y = panel
-            .series
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !panel.is_right_axis(*i))
-            .flat_map(|(_, s)| s.y.iter().copied())
-            .chain(stack_totals.iter().copied())
-            .chain(box_extent)
-            .chain(rain_extent)
-            .chain(shape_y)
-            .chain(if has_bars { Some(0.0) } else { None });
+        let PanelLimits { x: (mut xmin, mut xmax), y: (mut ymin, mut ymax), bar_centres, .. } = panel_limits(panel);
         let log_x = panel.xscale == Scale::Log;
         let log_y = panel.yscale == Scale::Log;
         let log_x2 = panel.xscale2.map_or(log_x, |s| s == Scale::Log);
         let log_y2 = panel.yscale2.map_or(log_y, |s| s == Scale::Log);
-        let (mut xmin, mut xmax) = axis_range(panel.xlim, log_x, data_extent(all_x, log_x, !panel.tight));
-        let (mut ymin, mut ymax) = axis_range(panel.ylim, log_y, data_extent(all_y, log_y, !panel.tight));
         if panel.axis_equal {
             // Equal SCALES, not equal ranges.
             //
@@ -6234,20 +6858,37 @@ pub fn build_draw_ops_with_geometry(
             // grid and margins are already built from.
             let (box_w, box_h) = (right - left, bottom - top);
             if box_w > 0.0 && box_h > 0.0 {
-                let (xspan, yspan) = (xmax - xmin, ymax - ymin);
+                let (xspan, yspan) = ((xmax - xmin).abs(), (ymax - ymin).abs());
                 if xspan > 0.0 && yspan > 0.0 {
                     let want_x = yspan * (box_w / box_h);
                     if want_x > xspan {
                         let xc = (xmax + xmin) / 2.0;
+                        let want_x = want_x.copysign(xmax - xmin);
                         xmin = xc - want_x / 2.0;
                         xmax = xc + want_x / 2.0;
                     } else {
-                        let want_y = xspan * (box_h / box_w);
+                        let want_y = (xspan * (box_h / box_w)).copysign(ymax - ymin);
                         let yc = (ymax + ymin) / 2.0;
                         ymin = yc - want_y / 2.0;
                         ymax = yc + want_y / 2.0;
                     }
                 }
+            }
+        }
+        // The values on the bars stand above them, and the highest stood on
+        // the frame.
+        let shown: Vec<f64> = panel.series.iter().enumerate()
+            .filter(|(i, s)| s.show_values && matches!(s.marker.as_str(), "bar" | "groupbar") && !panel.is_right_axis(*i))
+            .flat_map(|(_, s)| s.y.iter().copied())
+            .filter(|v| v.is_finite() && (!log_y || *v > 0.0))
+            .collect();
+        if !shown.is_empty() && panel.ylim.is_none() && !panel.tight && !panel.axis_equal {
+            let highest = shown.iter().copied().fold(if log_y { f64::MIN_POSITIVE } else { 0.0 }, f64::max);
+            let highest = if log_y { highest.log10() } else { highest };
+            // the 6 that it stands above the bar, a line, and as much air above
+            let share = (12.0 + tick_size * 0.75) / (bottom - top).max(1.0);
+            if share < 0.5 && highest > ymin {
+                ymax = ymax.max(ymin + (highest - ymin) / (1.0 - share));
             }
         }
         // Give an inside legend some sky to sit in, rather than letting it
@@ -6274,11 +6915,13 @@ pub fn build_draw_ops_with_geometry(
         // An adopted scale already carries whatever sky the first layer
         // made for its legend; running the headroom again on top would
         // grow the axis a second time and split the layers apart.
+        let mut sky = 1.0;
         if !adopted && !panel.axis_equal && !legend_outside {
             if let Some(room) = legend_headroom(
-                panel, left, top, right, bottom, xmin, xmax, ymin, ymax, tick_scale,
+                panel, plan.columns, left, top, right, bottom, xmin, xmax, ymin, ymax, tick_scale,
                 face_metrics(&fig.font_family),
             ) {
+                sky = (room - ymin) / (ymax - ymin);
                 ymax = room;
             }
         }
@@ -6304,7 +6947,8 @@ pub fn build_draw_ops_with_geometry(
         let (ymin2, ymax2) = if panel.ylim2.is_some() {
             axis_range(panel.ylim2, log_y2, data_extent(all_y_right.into_iter(), log_y2, !panel.tight))
         } else if has_right_axis {
-            data_extent(all_y_right.into_iter(), log_y2, !panel.tight)
+            let (lo, hi) = data_extent(all_y_right.into_iter(), log_y2, !panel.tight);
+            (lo, lo + (hi - lo) * sky)
         } else if panel.ytick2_positions.is_some() {
             // A right axis with named ticks and nothing plotted on it is a
             // SECOND READING of the left one -- tone count against a crest
@@ -6465,18 +7109,12 @@ pub fn build_draw_ops_with_geometry(
         // Explicit `yticks(...)` are taken as given -- NOT thinned. A
         // caller who named five positions meant those five; dropping one
         // for spacing would silently change what the axis says.
-        let y_major_ticks = match &panel.ytick_positions {
-            Some(at) => at.iter().map(|&v| tick_at(v, log_y)).collect(),
-            None => thin_ticks(
-                if log_y {
-                    let t = log_ticks(ymin, ymax, GRID_TICK_TARGET);
-                    if t.is_empty() { nice_ticks(ymin, ymax, GRID_TICK_TARGET) } else { t }
-                } else {
-                    nice_ticks(ymin, ymax, GRID_TICK_TARGET)
-                },
-                bottom - top,
-                tick_size * MIN_TICK_GAP_Y,
-            ),
+        let (y_major_ticks, y_as_log) = match &panel.ytick_positions {
+            Some(at) => (at.iter().map(|&v| tick_at(v, log_y)).collect(), log_y),
+            None => {
+                let (ticks, as_log) = axis_ticks(ymin, ymax, log_y);
+                (thin_ticks(ticks, bottom - top, tick_size * MIN_TICK_GAP_Y), as_log)
+            }
         };
         // One notation for the whole axis, decided from all of its ticks
         // at once -- see `axis_tick_formatter`. Formatting each tick alone
@@ -6493,7 +7131,7 @@ pub fn build_draw_ops_with_geometry(
         let (fmt_y, y_multiplier) = if y_given {
             given_tick_formatter(&y_values, log_y)
         } else {
-            axis_tick_formatter_scaled(&y_values, log_y)
+            axis_tick_formatter_scaled(&y_values, y_as_log)
         };
         // How far the y tick numbers actually reach to the left. The y
         // axis label used to be pinned to the figure's left edge instead,
@@ -6526,7 +7164,7 @@ pub fn build_draw_ops_with_geometry(
             });
         }
         let decoration_start = ops.len();
-        let mut widest_y_tick = 0.0f64;
+        let (mut widest_y_tick, mut widest_y2_tick) = (0.0f64, 0.0f64);
         for (idx, &raw) in y_major_ticks.iter().enumerate() {
             if let Some((blo, bhi)) = ybrk { if raw > blo && raw < bhi { continue; } }
             if panel.ytick_positions.is_some() && !on_axis(raw, ymin, ymax) { continue; }
@@ -6545,20 +7183,46 @@ pub fn build_draw_ops_with_geometry(
                 .as_ref()
                 .and_then(|l| l.get(idx).cloned())
                 .unwrap_or_else(|| fmt_y(value));
-            widest_y_tick = widest_y_tick.max(measure_text(&label, tick_size, face_metrics(&fig.font_family)));
+            widest_y_tick = widest_y_tick.max(measure_label(&label, tick_size, face_metrics(&fig.font_family)));
             ops.push(DrawOp::Text { italic: false, x: origin_px - half_line * 0.75 - tick_clearance, y: y + tick_size * BASELINE_CENTER, text: label, size: tick_size, anchor: Anchor::End, rotate: 0.0, color: if fig.publication && !has_right_axis { PUBLICATION_INK.to_string() } else { left_tick_color.clone() } });
         }
+        // above the numbers of an axis on top, and not beside the first of them
+        let lift_y = if has_top_axis { top - 10.0 - tick_size * 1.15 } else { top - tick_size * 0.6 };
         // The shared power of ten, printed once just past the top of the
         // axis (PGFPlots puts it at 1.03 of the axis height). Suppressed
         // when the user supplied their own `yticklabels` -- the multiplier
         // describes numbers this code formatted, and against someone else's
         // strings it would be a caption on the wrong picture.
+        let mut y_multiplier_from = f64::INFINITY;
         if let Some(exp) = y_multiplier {
             if panel.ytick_labels.is_none() {
                 let label = multiplier_label(exp);
-                widest_y_tick = widest_y_tick.max(measure_text(&label, tick_size, face_metrics(&fig.font_family)));
-                ops.push(DrawOp::Text { italic: false, x: origin_px - half_line * 0.75 - tick_clearance, y: top - tick_size * 0.6, text: label, size: tick_size, anchor: Anchor::End, rotate: 0.0, color: if fig.publication && !has_right_axis { PUBLICATION_INK.to_string() } else { left_tick_color.clone() } });
+                let wide = measure_label(&label, tick_size, face_metrics(&fig.font_family));
+                let end = origin_px - half_line * 0.75 - tick_clearance;
+                // one that says what to add is longer than the numbers, and
+                // may begin at the edge
+                let (x, anchor) = if exp.add != 0.0 && end - wide < rect.left { (rect.left + 2.0, Anchor::Start) } else { (end, Anchor::End) };
+                y_multiplier_from = if anchor == Anchor::Start { x } else { end - wide };
+                if exp.add == 0.0 {
+                    widest_y_tick = widest_y_tick.max(measure_label(&label, tick_size, face_metrics(&fig.font_family)));
+                }
+                ops.push(DrawOp::Text { italic: false, x, y: lift_y, text: label, size: tick_size, anchor, rotate: 0.0, color: if fig.publication && !has_right_axis { PUBLICATION_INK.to_string() } else { left_tick_color.clone() } });
             }
+        }
+        // A panel whose margins are cut to what its cell can give has no more.
+        if wider.is_none() && fit_scale_h >= 1.0 {
+            let numbers_left = origin_px - half_line * 0.75 - tick_clearance - widest_y_tick;
+            let edge = left - stack_l.extent(Band::Pad);
+            let need = if panel.ylabel.is_some() { edge + half_line * 2.5 } else { edge + 2.0 } - numbers_left;
+            if need > half_line * 0.4 {
+                short[place] = need.min(rect.w * 0.25);
+            }
+        }
+        // where the power of ten of the x axis begins, beside its label
+        let mut x_multiplier_from = f64::INFINITY;
+        // the next pass draws it all again
+        if short.iter().any(|&s| s > 0.0) {
+            continue;
         }
         if show_minor_grid {
             for raw in minor_tick_positions(&y_major_ticks, ymin, ymax, log_y) {
@@ -6570,35 +7234,36 @@ pub fn build_draw_ops_with_geometry(
         // right-side y ticks for `yyaxis right` series — mirrors the left
         // loop, positioned past the (already margin-reserved) right edge.
         if has_right_axis || panel.ytick2_positions.is_some() {
-            let right_ticks: Vec<f64> = match &panel.ytick2_positions {
-                Some(at) => at.iter().map(|&v| tick_at(v, log_y2)).collect(),
-                None => thin_ticks(
-                    nice_ticks(ymin2, ymax2, GRID_TICK_TARGET),
-                    bottom - top,
-                    tick_size * MIN_TICK_GAP_Y,
-                ),
+            let (right_ticks, y2_as_log) = match &panel.ytick2_positions {
+                Some(at) => (at.iter().map(|&v| tick_at(v, log_y2)).collect(), log_y2),
+                None => {
+                    let (ticks, as_log) = axis_ticks(ymin2, ymax2, log_y2);
+                    (thin_ticks(ticks, bottom - top, tick_size * MIN_TICK_GAP_Y), as_log)
+                }
             };
             // No shared exponent on this side, so each label is written in full.
-            let fmt_right: Box<dyn Fn(f64) -> String> = if panel.ytick2_positions.is_some() {
-                let drawn: Vec<f64> = right_ticks
-                    .iter()
-                    .filter(|&&r| on_axis(r, ymin2, ymax2))
-                    .map(|&r| if log_y2 { 10f64.powf(r) } else { r })
-                    .collect();
-                tick_formatter(&drawn, true)
-            } else {
-                Box::new(format_tick)
-            };
+            // Numbers far from zero are the exception.
+            let given = panel.ytick2_positions.is_some();
+            let drawn: Vec<f64> = right_ticks
+                .iter()
+                .filter(|&&r| !given || on_axis(r, ymin2, ymax2))
+                .map(|&r| if log_y2 { 10f64.powf(r) } else { r })
+                .collect();
+            let far = (!y2_as_log).then(|| far_from_zero(&drawn, given)).flatten();
+            let (fmt_right, lift_right) = far.unwrap_or_else(|| (if given && !log_y2 { tick_formatter(&drawn, true) } else { full_tick_formatter(&drawn, log_y2) }, None));
+            if let (Some(lift), None) = (lift_right, &panel.ytick2_labels) {
+                ops.push(DrawOp::Text { italic: false, x: right + 6.0, y: lift_y, text: multiplier_label(lift), size: tick_size, anchor: Anchor::Start, rotate: 0.0, color: right_tick_color.clone() });
+            }
             for (idx, raw) in right_ticks.into_iter().enumerate() {
                 if panel.ytick2_positions.is_some() && !on_axis(raw, ymin2, ymax2) { continue; }
-                let t = (ymax2 - raw) / (ymax2 - ymin2).max(1e-300);
-                let y = top + (bottom - top) * t;
+                let y = bottom - axis_frac(raw, ymin2, ymax2, None) * (bottom - top);
                 let value = if log_y2 { 10f64.powf(raw) } else { raw };
                 let label = panel
                     .ytick2_labels
                     .as_ref()
                     .and_then(|l| l.get(idx).cloned())
                     .unwrap_or_else(|| fmt_right(value));
+                widest_y2_tick = widest_y2_tick.max(measure_label(&label, tick_size, face_metrics(&fig.font_family)));
                 ops.push(DrawOp::Text { italic: false, x: right + 6.0, y: y + tick_size * BASELINE_CENTER, text: label, size: tick_size, anchor: Anchor::Start, rotate: 0.0, color: right_tick_color.clone() });
             }
         }
@@ -6621,9 +7286,9 @@ pub fn build_draw_ops_with_geometry(
                 }
                 None => vec![(xmin + xmax) / 2.0],
             };
-            for (label, &rawx) in labels.iter().zip(positions.iter()) {
+            for (i, (label, &rawx)) in labels.iter().zip(positions.iter()).enumerate() {
                 if panel.xtick_positions.is_some() && !on_axis(rawx, xmin, xmax) { continue; }
-                let x = left + (rawx - xmin) / (xmax - xmin).max(1e-300) * (right - left);
+                let x = left + axis_frac(rawx, xmin, xmax, None) * (right - left);
                 if show_grid {
                     ops.push(DrawOp::Line { x1: x, y1: top, x2: x, y2: bottom, color: grid_color.into(), width: grid_w });
                 }
@@ -6637,7 +7302,17 @@ pub fn build_draw_ops_with_geometry(
                 // the label crowding the bars rather than sitting clear
                 // of them. Same formula now, so category labels and
                 // numeric ones keep the same clearance at any size.
-                ops.push(DrawOp::Text { italic: false, x, y: origin_py + half_line * 1.75 + tick_clearance, text: label.clone(), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: if fig.publication && !has_top_axis { PUBLICATION_INK.to_string() } else { bottom_tick_color.clone() } });
+                if i % names.every != 0 { continue; }
+                let y = origin_py + half_line * 1.75 + tick_clearance;
+                let size = tick_size * names.scale;
+                let (x, y, anchor) = if names.tilt == 0.0 {
+                    (x, y, Anchor::Middle)
+                } else {
+                    // the end of the name is below its mark
+                    let tilt = names.tilt.to_radians();
+                    (x + size * BASELINE_CENTER * tilt.sin(), y - tick_size * 0.72 + size * BASELINE_CENTER * tilt.cos(), Anchor::End)
+                };
+                ops.push(DrawOp::Text { italic: false, x, y, text: label.clone(), size, anchor, rotate: -names.tilt, color: if fig.publication && !has_top_axis { PUBLICATION_INK.to_string() } else { bottom_tick_color.clone() } });
             }
         } else {
             // `x_break` (linear-scale only): ticks strictly inside the
@@ -6645,25 +7320,19 @@ pub fn build_draw_ops_with_geometry(
             // "//" jag — see the matching `y_break`/`ybrk` treatment above.
             let xbrk = if log_x { None } else { panel.x_break };
             // Explicit `xticks(...)` are taken as given, like `yticks`.
-            let x_major_ticks: Vec<f64> = match &panel.xtick_positions {
-                Some(at) => at.iter().map(|&v| tick_at(v, log_x)).filter(|&v| on_axis(v, xmin, xmax)).collect(),
-                None => thin_ticks(
-                    if log_x {
-                        let t = log_ticks(xmin, xmax, GRID_TICK_TARGET);
-                        if t.is_empty() { nice_ticks(xmin, xmax, GRID_TICK_TARGET) } else { t }
-                    } else {
-                        nice_ticks(xmin, xmax, GRID_TICK_TARGET)
-                    },
-                    right - left,
-                    tick_size * MIN_TICK_GAP_X,
-                ),
+            let (x_major_ticks, x_as_log): (Vec<f64>, bool) = match &panel.xtick_positions {
+                Some(at) => (at.iter().map(|&v| tick_at(v, log_x)).filter(|&v| on_axis(v, xmin, xmax)).collect(), log_x),
+                None => {
+                    let (ticks, as_log) = axis_ticks(xmin, xmax, log_x);
+                    (thin_ticks(ticks, right - left, tick_size * MIN_TICK_GAP_X), as_log)
+                }
             };
             let x_values: Vec<f64> =
                 x_major_ticks.iter().map(|&r| if log_x { 10f64.powf(r) } else { r }).collect();
             let (fmt_x, x_multiplier) = if panel.xtick_positions.is_some() {
                 given_tick_formatter(&x_values, log_x)
             } else {
-                axis_tick_formatter_scaled(&x_values, log_x)
+                axis_tick_formatter_scaled(&x_values, x_as_log)
             };
             for &rawx in &x_major_ticks {
                 if let Some((blo, bhi)) = xbrk { if rawx > blo && rawx < bhi { continue; } }
@@ -6684,6 +7353,7 @@ pub fn build_draw_ops_with_geometry(
             // the user supplied `xticklabels`, same reason as the y axis.
             if let Some(exp) = x_multiplier {
                 if panel.xtick_labels.is_none() {
+                    x_multiplier_from = right - measure_label(&multiplier_label(exp), tick_size, face_metrics(&fig.font_family));
                     ops.push(DrawOp::Text { italic: false, x: right, y: origin_py + half_line * 1.75 + tick_clearance + tick_size * 1.15, text: multiplier_label(exp), size: tick_size, anchor: Anchor::End, rotate: 0.0, color: if fig.publication && !has_top_axis { PUBLICATION_INK.to_string() } else { bottom_tick_color.clone() } });
                 }
             }
@@ -6700,10 +7370,34 @@ pub fn build_draw_ops_with_geometry(
         // No separate gridlines: gridlines always follow the primary
         // (bottom/left) axes, same convention as `yyaxis right`.
         if has_top_axis {
-            for rawx in nice_ticks(xmin2, xmax2, GRID_TICK_TARGET) {
-                let x = left + (rawx - xmin2) / (xmax2 - xmin2).max(1e-300) * (right - left);
+            let (all, as_log) = axis_ticks(xmin2, xmax2, log_x2);
+            let real = |r: f64| if log_x2 { 10f64.powf(r) } else { r };
+            let labels = |ticks: &[f64]| {
+                let values: Vec<f64> = ticks.iter().map(|&r| real(r)).collect();
+                let far = (!as_log).then(|| far_from_zero(&values, false)).flatten();
+                far.unwrap_or_else(|| (full_tick_formatter(&values, log_x2), None))
+            };
+            // As many as have room beside each other: these numbers are
+            // written in full, and may be longer than those below the plot.
+            let mut gap = tick_size * MIN_TICK_GAP_X;
+            let mut ticks = thin_ticks(all.clone(), right - left, gap);
+            let (mut fmt_top, mut lift) = labels(&ticks);
+            for _ in 0..4 {
+                let widest = ticks.iter().map(|&r| measure_label(&fmt_top(real(r)), tick_size, face_metrics(&fig.font_family))).fold(0.0, f64::max);
+                if widest + tick_size * 0.6 <= gap || ticks.len() <= 2 {
+                    break;
+                }
+                gap = widest + tick_size * 0.6;
+                ticks = thin_ticks(all.clone(), right - left, gap);
+                (fmt_top, lift) = labels(&ticks);
+            }
+            if let Some(lift) = lift {
+                ops.push(DrawOp::Text { italic: false, x: right, y: lift_y, text: multiplier_label(lift), size: tick_size, anchor: Anchor::End, rotate: 0.0, color: top_tick_color.clone() });
+            }
+            for rawx in ticks {
+                let x = left + axis_frac(rawx, xmin2, xmax2, None) * (right - left);
                 let valuex = if log_x2 { 10f64.powf(rawx) } else { rawx };
-                ops.push(DrawOp::Text { italic: false, x, y: top - 10.0, text: format_tick(valuex), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: top_tick_color.clone() });
+                ops.push(DrawOp::Text { italic: false, x, y: top - 10.0, text: fmt_top(valuex), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: top_tick_color.clone() });
             }
         }
         if origin_active {
@@ -6987,6 +7681,7 @@ pub fn build_draw_ops_with_geometry(
                     } else {
                         levels.clone()
                     };
+                    let level_text = level_formatter(&levels);
                     if *filled {
                         // Bands run between consecutive levels. The colour
                         // is taken at the band's midpoint rather than its
@@ -7077,7 +7772,7 @@ pub fn build_draw_ops_with_geometry(
                                     // Keep text upright: a label rotated
                                     // past vertical reads upside down.
                                     if angle > 90.0 { angle -= 180.0 } else if angle < -90.0 { angle += 180.0 }
-                                    let text = format!("{}{}", format_tick(lv), label_suffix);
+                                    let text = format!("{}{}", level_text(lv), label_suffix);
                                     // Measured before the string moves into
                                     // the draw op, since the break below is
                                     // sized from the text it makes room for.
@@ -7343,10 +8038,11 @@ pub fn build_draw_ops_with_geometry(
                         .as_ref()
                         .map(|c| apply_alpha(c, series.alpha))
                         .unwrap_or_else(|| color.clone());
+                    let (most_x, most_y) = (largest(series.x.iter().copied()), largest(series.y.iter().copied()));
                     for (&(px, py), (&xv, &yv)) in points.iter().zip(series.x.iter().zip(series.y.iter())) {
                         ops.push(DrawOp::TitledCircle {
                             cx: px, cy: py, r, fill: fill.clone(), stroke: Some(edge.clone()),
-                            title: format!("x={}, y={}", format_tick(xv), format_tick(yv)),
+                            title: format!("x={}, y={}", format_tick_among(xv, most_x), format_tick_among(yv, most_y)),
                         });
                     }
                 }
@@ -7432,11 +8128,12 @@ pub fn build_draw_ops_with_geometry(
                     let (_, zero_y) = to_px(0.0, 0.0);
                     let zy = zero_y.clamp(top, bottom);
                     let bar_w = (right - left) / points.len().max(1) as f64 * 0.6;
+                    let most = largest(series.y.iter().copied());
                     for ((&(px, py), &yval), &xv) in points.iter().zip(series.y.iter()).zip(series.x.iter()) {
                         let top_y = py.min(zy);
                         let bx = px - bar_w / 2.0;
                         let bh = (py - zy).abs();
-                        let title = format!("x={}, y={}", format_tick(xv), format_tick(yval));
+                        let title = format!("x={}, y={}", format_tick_among(xv, largest(series.x.iter().copied())), format_tick_among(yval, most));
                         if series.hatch {
                             ops.push(DrawOp::TitledRect { x: bx, y: top_y, w: bar_w, h: bh, fill: Some("#ffffff".into()), stroke: Some(color.clone()), opacity: 1.0, radius: 1.0, title });
                             ops.extend(hatch_lines(bx, top_y, bar_w, bh, &color));
@@ -7451,7 +8148,8 @@ pub fn build_draw_ops_with_geometry(
                             ops.push(DrawOp::TitledRect { x: bx, y: top_y, w: bar_w, h: bh, fill: Some(color.clone()), stroke: Some(color.clone()), opacity: 0.85, radius: 1.0, title });
                         }
                         if series.show_values {
-                            ops.push(DrawOp::Text { italic: false, x: px, y: top_y - 6.0, text: format_tick(yval), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
+                            let (y, ink) = bar_value_place(top_y, top_y + bh, top, tick_size, series.hatch, &color, &text_ink);
+                            ops.push(DrawOp::Text { italic: false, x: px, y, text: format_tick_among(yval, most), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: ink });
                         }
                     }
                 }
@@ -7460,6 +8158,7 @@ pub fn build_draw_ops_with_geometry(
                     let bar_w = (right - left) / points.len().max(1) as f64 / n as f64 * 0.8;
                     let offset = (groupbar_seen as f64 - (n as f64 - 1.0) / 2.0) * bar_w;
                     groupbar_seen += 1;
+                    let most = largest(series.y.iter().copied());
                     let (_, zero_y) = to_px(0.0, 0.0);
                     let zy = zero_y.clamp(top, bottom);
                     for (&(px, py), &yval) in points.iter().zip(series.y.iter()) {
@@ -7473,7 +8172,8 @@ pub fn build_draw_ops_with_geometry(
                             ops.push(DrawOp::Rect { x: bx, y: top_y, w: bar_w, h: bh, fill: Some(color.clone()), stroke: Some(color.clone()), opacity: 0.85, radius: 1.0 });
                         }
                         if series.show_values {
-                            ops.push(DrawOp::Text { italic: false, x: px + offset, y: top_y - 6.0, text: format_tick(yval), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
+                            let (y, ink) = bar_value_place(top_y, top_y + bh, top, tick_size, series.hatch, &color, &text_ink);
+                            ops.push(DrawOp::Text { italic: false, x: px + offset, y, text: format_tick_among(yval, most), size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: ink });
                         }
                     }
                 }
@@ -7562,27 +8262,41 @@ pub fn build_draw_ops_with_geometry(
             }
         }
 
+        // An inset beside the plot is outside of what the panel is cut off at.
+        let beside = panel.inset.as_ref().is_some_and(|i| i.outside);
+        if beside {
+            ops.push(DrawOp::ClipEnd);
+        }
         if let Some(inset) = &panel.inset {
             let (ix0, ix1) = (inset.x0.min(inset.x1), inset.x0.max(inset.x1));
             let (iy0, iy1) = (inset.y0.min(inset.y1), inset.y0.max(inset.y1));
             // A lower limit at zero or below is not on a log axis: the inset
             // starts where the axis does, instead of three hundred decades
             // further down.
-            let ix0 = if log_x && ix0 <= 0.0 { 10f64.powf(xmin) } else { ix0 };
-            let iy0 = if log_y && iy0 <= 0.0 { 10f64.powf(ymin) } else { iy0 };
+            let ix0 = if log_x && ix0 <= 0.0 { 10f64.powf(xmin.min(xmax)) } else { ix0 };
+            let iy0 = if log_y && iy0 <= 0.0 { 10f64.powf(ymin.min(ymax)) } else { iy0 };
             let (inset_left, inset_top, inset_w, inset_h, side) = if inset.outside {
                 // Guaranteed clear of every plotted point by construction —
                 // margin for this was already reserved before `left/right/
                 // top/bottom` were computed, so this box sits entirely
-                // outside the plot rect.
-                let box_w = rect.w * 0.32;
-                let box_h = rect.h * 0.34;
+                // outside the plot rect, and beyond the numbers and the label
+                // of an axis on that side.
                 let side = legend_side(inset.position);
+                let stack = match side {
+                    Side::Right => &stack_r,
+                    Side::Left => &stack_l,
+                    Side::Top => &stack_t,
+                    Side::Bottom => &stack_b,
+                };
+                let sideways = matches!(side, Side::Right | Side::Left);
+                let gap = INSET_GAP * if sideways { fit_scale_h } else { fit_scale_v };
+                let (away, room) = (stack.inner(Band::Inset).unwrap_or(0.0) + gap, stack.extent(Band::Inset) - gap);
+                let (box_w, box_h) = if sideways { (room, rect.h * 0.34) } else { (rect.w * 0.32, room) };
                 let (bx, by) = match side {
-                    Side::Right => (right + 16.0, (top + bottom) / 2.0 - box_h / 2.0),
-                    Side::Left => (left - box_w - 16.0, (top + bottom) / 2.0 - box_h / 2.0),
-                    Side::Top => ((left + right) / 2.0 - box_w / 2.0, top - box_h - 16.0),
-                    Side::Bottom => ((left + right) / 2.0 - box_w / 2.0, bottom + 16.0),
+                    Side::Right => (right + away, (top + bottom) / 2.0 - box_h / 2.0),
+                    Side::Left => (left - away - box_w, (top + bottom) / 2.0 - box_h / 2.0),
+                    Side::Top => ((left + right) / 2.0 - box_w / 2.0, top - away - box_h),
+                    Side::Bottom => ((left + right) / 2.0 - box_w / 2.0, bottom + away),
                 };
                 (bx, by, box_w, box_h, side)
             } else {
@@ -7630,8 +8344,13 @@ pub fn build_draw_ops_with_geometry(
                 let (ly0, ly1) = if log_y { (iy0.max(1e-300).log10(), iy1.max(1e-300).log10()) } else { (iy0, iy1) };
                 let xv = if log_x { x.max(1e-300).log10() } else { x };
                 let yv = if log_y { y.max(1e-300).log10() } else { y };
-                let px = inset_left + (xv - lx0) / (lx1 - lx0).max(1e-300) * inset_w;
-                let py = inset_bottom - (yv - ly0) / (ly1 - ly0).max(1e-300) * inset_h;
+                // the inset runs the way its panel does
+                let along = |v: f64, lo: f64, hi: f64, turned: bool| {
+                    let at = (v - lo) / (hi - lo).max(1e-300);
+                    if turned { 1.0 - at } else { at }
+                };
+                let px = inset_left + along(xv, lx0, lx1, xmax < xmin) * inset_w;
+                let py = inset_bottom - along(yv, ly0, ly1, ymax < ymin) * inset_h;
                 (px, py)
             };
             // Translucent (not opaque) so a curve that happens to pass under
@@ -7646,8 +8365,9 @@ pub fn build_draw_ops_with_geometry(
             // as "unlabeled decoration" rather than a real axis, so this
             // gives the inset the same "it's a real plot" cues (gridlines,
             // tick numbers) as the main panel, just minimal given the size.
-            let inset_grid_x: Vec<f64> = nice_ticks(ix0, ix1, 3).into_iter().filter(|&t| t > ix0 && t < ix1).collect();
-            let inset_grid_y: Vec<f64> = nice_ticks(iy0, iy1, 3).into_iter().filter(|&t| t > iy0 && t < iy1).collect();
+            let inside = |t: &f64, lo: f64, hi: f64| (t - lo).min(hi - t) > 1e-9 * (hi - lo);
+            let inset_grid_x: Vec<f64> = nice_ticks(ix0, ix1, 3).into_iter().filter(|t| inside(t, ix0, ix1)).collect();
+            let inset_grid_y: Vec<f64> = nice_ticks(iy0, iy1, 3).into_iter().filter(|t| inside(t, iy0, iy1)).collect();
             for &gx in &inset_grid_x {
                 let (px, _) = to_px_inset(gx, iy0);
                 ops.push(DrawOp::Line { x1: px, y1: inset_top, x2: px, y2: inset_bottom, color: GRID_COLOR.into(), width: 0.8 });
@@ -7677,17 +8397,23 @@ pub fn build_draw_ops_with_geometry(
                     .collect();
                 let dash = || line_dash.as_ref().map(|d| scaled_dash(d, 1.4));
                 if inset.clip && (glyph == "line" || joined.is_some()) {
-                    // `zoom_inset(..., clip=true)`'s whole reason to exist:
-                    // hard-clip the actual line geometry to the box border
-                    // (Liang-Barsky, in data space) instead of filtering to
+                    // Hard-clip the actual line geometry to the box border
+                    // (Liang-Barsky, on the page) instead of filtering to
                     // whole points already inside it — see `InsetZoom.clip`'s
                     // doc comment for how this differs from the "kept" path
                     // just above (which the marker branches below still use,
                     // since a single-point marker has no clipping to do).
-                    let data_points: Vec<(f64, f64)> = series.x.iter().zip(series.y.iter()).map(|(&x, &y)| (x, y)).collect();
-                    for strip in clip_polyline_to_rect(&data_points, ix0, ix1, iy0, iy1) {
-                        let px_strip: Vec<(f64, f64)> = strip.into_iter().map(|(x, y)| to_px_inset(x, y)).collect();
-                        ops.push(DrawOp::Polyline { points: px_strip, color: color.clone(), width: 1.4, dash: dash() });
+                    let on_page: Vec<(f64, f64)> = series
+                        .x
+                        .iter()
+                        .zip(series.y.iter())
+                        .map(|(&x, &y)| {
+                            let on = |v: f64, log: bool| v.is_finite() && (!log || v > 0.0);
+                            if on(x, log_x) && on(y, log_y) { to_px_inset(x, y) } else { (f64::NAN, f64::NAN) }
+                        })
+                        .collect();
+                    for strip in clip_polyline_to_rect(&on_page, inset_left, inset_right, inset_top, inset_bottom) {
+                        ops.push(DrawOp::Polyline { points: strip, color: color.clone(), width: 1.4, dash: dash() });
                     }
                     if glyph == "line" {
                         continue;
@@ -7758,20 +8484,26 @@ pub fn build_draw_ops_with_geometry(
             // overwhelm the inset's own size, placed just inside the
             // border so they never spill past the translucent card.
             let inset_tick_size = (tick_size * 0.68).max(8.0);
+            let (fmt_gx, fmt_gy) = (full_tick_formatter(&inset_grid_x, log_x), full_tick_formatter(&inset_grid_y, log_y));
             for &gx in &inset_grid_x {
                 let (px, _) = to_px_inset(gx, iy0);
-                ops.push(DrawOp::Text { italic: false, x: px, y: inset_bottom - 4.0, text: format_tick(gx), size: inset_tick_size, anchor: Anchor::Middle, rotate: 0.0, color: TICK_COLOR.into() });
+                ops.push(DrawOp::Text { italic: false, x: px, y: inset_bottom - 4.0, text: fmt_gx(gx), size: inset_tick_size, anchor: Anchor::Middle, rotate: 0.0, color: TICK_COLOR.into() });
             }
             for &gy in &inset_grid_y {
                 let (_, py) = to_px_inset(ix0, gy);
-                ops.push(DrawOp::Text { italic: false, x: inset_left + 4.0, y: py - 2.0, text: format_tick(gy), size: inset_tick_size, anchor: Anchor::Start, rotate: 0.0, color: TICK_COLOR.into() });
+                ops.push(DrawOp::Text { italic: false, x: inset_left + 4.0, y: py - 2.0, text: fmt_gy(gy), size: inset_tick_size, anchor: Anchor::Start, rotate: 0.0, color: TICK_COLOR.into() });
             }
             let (zx0, zy0) = to_px(ix0, iy0);
             let (zx1, zy1) = to_px(ix1, iy1);
-            let (zleft, zright) = (zx0.min(zx1), zx0.max(zx1));
-            let (ztop, zbottom) = (zy0.min(zy1), zy0.max(zy1));
-            ops.extend(dashed_rect_ops(zleft, ztop, zright - zleft, zbottom - ztop, BOX_COLOR));
+            let on_plot = zx0.max(zx1) >= left && zx0.min(zx1) <= right && zy0.max(zy1) >= top && zy0.min(zy1) <= bottom;
+            let (zleft, zright) = (zx0.min(zx1).max(left), zx0.max(zx1).min(right));
+            let (ztop, zbottom) = (zy0.min(zy1).max(top), zy0.max(zy1).min(bottom));
+            if on_plot {
+                ops.extend(dashed_rect_ops(zleft, ztop, zright - zleft, zbottom - ztop, BOX_COLOR));
+            }
             match side {
+                // a region beyond the axes has no place to lead to
+                _ if !on_plot => {}
                 Side::Right => {
                     ops.extend(dashed_segment(zright, ztop, inset_left, inset_top, BOX_COLOR));
                     ops.extend(dashed_segment(zright, zbottom, inset_left, inset_bottom, BOX_COLOR));
@@ -7791,7 +8523,9 @@ pub fn build_draw_ops_with_geometry(
             }
         }
 
-        ops.push(DrawOp::ClipEnd);
+        if !beside {
+            ops.push(DrawOp::ClipEnd);
+        }
 
         for callout in &panel.callouts {
             let (px, py) = to_px(callout.x, callout.y);
@@ -7806,7 +8540,7 @@ pub fn build_draw_ops_with_geometry(
                 // at arrived with a stem in someone else's ink -- and an
                 // annotation is one object, not a label that happens to sit
                 // near a line.
-                let ink = callout.color.clone().unwrap_or_else(|| "#333".into());
+                let ink = callout.color.clone().unwrap_or_else(|| if style.figure_fill.is_some() { text_ink.clone() } else { "#333333".into() });
                 ops.push(DrawOp::Line { x1: px, y1: py, x2: tpx, y2: tpy, color: ink.clone(), width: 1.2 });
                 // An arrowhead, because `arrow`/`arrowtext` promise one and
                 // drew a bare line. A line between two points does not say
@@ -7900,9 +8634,8 @@ pub fn build_draw_ops_with_geometry(
             // see. The extra line's room was reserved in the margin above
             // (see `wrap_to_width`'s caller), so the panel is already the
             // right height for it.
-            let metrics = face_metrics(&fig.font_family);
-            let avail = (right - left).max(1.0);
-            let lines = wrap_to_width(t, avail, title_size, metrics);
+            let avail = (right - left + title_runs_on(panel, &stack_r)).max(1.0);
+            let lines = wrap_to_width(t, avail, title_size, title_metrics(fig));
             // The block grows DOWNWARD from the single-line baseline, into
             // the margin reserved for it. Upward would be tidier against
             // the plot, and puts the first line off the top of the canvas:
@@ -7921,6 +8654,7 @@ pub fn build_draw_ops_with_geometry(
                 });
             }
         }
+        let mut x_label_from = f64::INFINITY;
         if let Some(t) = &panel.xlabel {
             // colored to match the bottom axis's series once a second
             // (top) x-axis exists — same "which axis does this belong to"
@@ -7934,7 +8668,11 @@ pub fn build_draw_ops_with_geometry(
             // which point measuring from the margin's foot walked the
             // label straight down into it.
             let label_y = bottom + stack_b.extent(Band::Pad) - half_line * 0.5;
-            ops.push(DrawOp::Text { italic: false, x: lx, y: label_y, text: t.clone(), size: label_size, anchor, rotate: 0.0, color });
+            let end = (rect.left + rect.w - 4.0).min(x_multiplier_from - half_line * 0.5);
+            let (lx, size) = keep_label_between(t, label_size, lx, anchor, rect.left + 4.0, end, face_metrics(&fig.font_family));
+            let long = measure_label(t, size, face_metrics(&fig.font_family));
+            x_label_from = match anchor { Anchor::Start => lx, Anchor::Middle => lx - long / 2.0, Anchor::End => lx - long };
+            ops.push(DrawOp::Text { italic: false, x: lx, y: label_y, text: t.clone(), size, anchor, rotate: 0.0, color });
         }
         // The colour scale strip. Drawn after the panel so it sits on top
         // of nothing, and before the labels so it shares their ink colour.
@@ -8056,6 +8794,7 @@ pub fn build_draw_ops_with_geometry(
                     cb.ticks.clone()
                 };
                 let fmt = tick_formatter(&ticks, !cb.ticks.is_empty());
+                let fmt = if cb.ticks.is_empty() && !says_all(&fmt, &ticks, false) { full_tick_formatter(&ticks, false) } else { fmt };
                 let span = (vhi - vlo).abs().max(1e-300);
                 for &tv in &ticks {
                     if tv < vlo - 1e-9 || tv > vhi + 1e-9 {
@@ -8106,14 +8845,24 @@ pub fn build_draw_ops_with_geometry(
             // off the canvas: with wide numbers the edge still wins, and
             // the margin is what has to grow, not the label that moves.
             let numbers_left = origin_px - half_line * 0.75 - tick_clearance - widest_y_tick;
-            let lx = (numbers_left - half_line).max(rect.left + half_line * 1.5);
-            ops.push(DrawOp::Text { italic: false, x: lx, y: ly, text: t.clone(), size: label_size, anchor, rotate: -90.0, color });
+            // The edge is that of the axis's own band: an inset or a legend may
+            // stand further out.
+            let edge = left - stack_l.extent(Band::Pad);
+            let lx = (numbers_left - half_line).max(edge + half_line * 1.5);
+            // it is read upwards: its beginning is its lower end
+            // and it ends above the label of the x axis, and below the power of
+            // ten, where those reach as far to the left
+            let foot = if x_label_from < lx + half_line { bottom + stack_b.extent(Band::Pad) - half_line * 0.5 - label_size * 1.05 } else { rect.top + rect.h - 4.0 };
+            let head = if y_multiplier_from < lx + half_line { lift_y + tick_size * 0.45 } else { rect.top + 4.0 };
+            let (from_foot, size) = keep_label_between(t, label_size, -ly, anchor, -foot, -head, face_metrics(&fig.font_family));
+            ops.push(DrawOp::Text { italic: false, x: lx, y: -from_foot, text: t.clone(), size, anchor, rotate: -90.0, color });
         }
         if let Some(t) = &panel.xlabel2 {
             // sits just above the top-axis tick numbers (drawn at `top -
             // 10.0`), safely below the title (pinned near `rect.top + 12`)
             // since `margin_top` already grew to make room for both.
-            ops.push(DrawOp::Text { italic: false, x: (left + right) / 2.0, y: top - 24.0, text: t.clone(), size: label_size, anchor: Anchor::Middle, rotate: 0.0, color: top_tick_color.clone() });
+            let y = top - (10.0 + tick_size * 0.95 + label_size * 0.25).max(24.0);
+            ops.push(DrawOp::Text { italic: false, x: (left + right) / 2.0, y, text: t.clone(), size: label_size, anchor: Anchor::Middle, rotate: 0.0, color: top_tick_color.clone() });
         }
         if let Some(t) = &panel.ylabel2 {
             // In the band it reserved, beside the numbers it names.
@@ -8124,32 +8873,54 @@ pub fn build_draw_ops_with_geometry(
             // from its own tick numbers with the colour scale's label in
             // between: the paper's regime map read as though "Tone count
             // K" named the colour scale, which it does not.
-            let lx = stack_r
-                .center(Band::AxisLabel)
-                .map_or(rect.left + rect.w - 12.0, |d| right + d);
+            // Further out if the numbers are wide, up to the next thing there.
+            let lx = stack_r.center(Band::AxisLabel).map_or(rect.left + rect.w - 12.0, |middle| {
+                let outer = middle + stack_r.extent(Band::AxisLabel) / 2.0;
+                let end = if stack_r.total() > outer + 1e-9 { right + outer } else { rect.left + rect.w };
+                let past = right + 6.0 + widest_y2_tick + label_size * 0.5;
+                (right + middle).max(past.min(end - label_size * 0.8))
+            });
             ops.push(DrawOp::Text { italic: false, x: lx, y: (top + bottom) / 2.0, text: t.clone(), size: label_size, anchor: Anchor::Middle, rotate: 90.0, color: right_tick_color.clone() });
         }
 
         if panel.legend.visible {
-            let points: Vec<(f64, f64)> = panel
-                .series
-                .iter()
-                .flat_map(|s| s.x.iter().zip(s.y.iter()).map(|(&x, &y)| to_px(x, y)))
-                .collect();
+            // the left axis as it is drawn, with its break; the second ones
+            // have none
+            let frame = legend_frame(panel, (left, top, right, bottom), (xmin, xmax), (ymin, ymax));
+            let obstacles = legend_obstacles(panel, right - left, 6.0 + tick_size * 0.75, |i, x, y| {
+                let (fx, fy) = frame(i, x, y);
+                let (px, py) = to_px(x, y);
+                (if i.is_some_and(|i| panel.is_top_axis(i)) { fx } else { px }, if i.is_some_and(|i| panel.is_right_axis(i)) { fy } else { py })
+            });
             ops.extend(legend_ops(
                 panel,
+                plan,
+                style.figure_fill.map(|f| (style.panel_fill.unwrap_or(f), style.label_color)),
                 left, top, right, bottom,
                 palette,
-                &points,
+                &obstacles,
                 (rect.left, rect.top, rect.w, rect.h),
                 tick_scale,
                 style.legend_frame,
                 face_metrics(&fig.font_family),
-                legend_outside,
+                legend_outside.then(|| {
+                    let (stack, shrink) = match plan.side {
+                        Side::Right => (&stack_r, fit_scale_h),
+                        Side::Left => (&stack_l, fit_scale_h),
+                        Side::Top => (&stack_t, fit_scale_v),
+                        Side::Bottom => (&stack_b, fit_scale_v),
+                    };
+                    (stack.inner(Band::Legend).unwrap_or(0.0), shrink)
+                }),
             ));
         }
     }
-    (drop_non_finite(ops), geometry)
+    if short.iter().any(|&s| s > 0.0) {
+        // panels above each other keep one left edge
+        let same = |a: &PanelRect, b: &PanelRect| (a.left - b.left).abs() < 0.5 && (a.w - b.w).abs() < 0.5;
+        return Err(rects.iter().map(|r| rects.iter().zip(&short).filter(|(o, _)| same(r, o)).map(|(_, &s)| s).fold(0.0, f64::max)).collect());
+    }
+    Ok((near_the_page(drop_non_finite(ops), width, height), geometry))
 }
 
 /// Renders the legend box. `LegendPosition::Best` scores each of the four
@@ -8217,8 +8988,6 @@ fn image_ops(img: &Image, left: f64, top: f64, right: f64, bottom: f64) -> Vec<D
     if img.width == 0 || img.height == 0 || right <= left || bottom <= top {
         return Vec::new();
     }
-    let bmp = crate::image::encode_bmp(img.width, img.height, &img.pixels);
-    let href = format!("data:image/bmp;base64,{}", base64_encode(&bmp));
     let avail_w = right - left;
     let avail_h = bottom - top;
     let img_aspect = img.width as f64 / img.height as f64;
@@ -8230,7 +8999,7 @@ fn image_ops(img: &Image, left: f64, top: f64, right: f64, bottom: f64) -> Vec<D
     };
     let x = left + (avail_w - w) / 2.0;
     let y = top + (avail_h - h) / 2.0;
-    vec![DrawOp::Image { x, y, w, h, href }]
+    vec![DrawOp::Image { x, y, w, h, image: img.clone() }]
 }
 
 /// A `rows x cols` grid of colored cells, scaled to `values`' own min/max
@@ -8244,6 +9013,7 @@ fn heatmap_ops(
     bottom: f64,
     tick_size: f64,
     ink: &str,
+    page: (f64, f64),
 ) -> Vec<DrawOp> {
     if hm.rows == 0 || hm.cols == 0 {
         return Vec::new();
@@ -8252,36 +9022,114 @@ fn heatmap_ops(
     // which is the room ten-unit text needs and nothing else. Render the
     // same figure at print size and the names ran into the grid.
     let type_scale = tick_size / TICK_METRIC_BASELINE;
-    let label_left = if hm.row_labels.is_empty() { 0.0 } else { 70.0 * type_scale };
-    let label_bottom = if hm.col_labels.is_empty() { 0.0 } else { 40.0 * type_scale };
-    let mut grid_left = left + label_left;
-    let mut grid_top = top;
-    let mut grid_right = right;
-    let mut grid_bottom = bottom - label_bottom;
-    if grid_right <= grid_left || grid_bottom <= grid_top {
-        return Vec::new();
-    }
-    let mut cell_w = (grid_right - grid_left) / hm.cols as f64;
-    let mut cell_h = (grid_bottom - grid_top) / hm.rows as f64;
-    if hm.square {
-        // One cell size for both axes, and the leftover split evenly, so
-        // the grid sits in the middle of the space rather than hard
-        // against the labels.
-        let cell = cell_w.min(cell_h);
-        let slack_x = (grid_right - grid_left) - cell * hm.cols as f64;
-        let slack_y = (grid_bottom - grid_top) - cell * hm.rows as f64;
-        grid_left += slack_x / 2.0;
-        grid_right -= slack_x / 2.0;
-        grid_top += slack_y / 2.0;
-        grid_bottom -= slack_y / 2.0;
-        cell_w = cell;
-        cell_h = cell;
+    let mut label_left = if hm.row_labels.is_empty() { 0.0 } else { (70.0 * type_scale).min((right - left) * 0.45) };
+    let mut label_bottom = if hm.col_labels.is_empty() { 0.0 } else { (40.0 * type_scale).min((bottom - top) * 0.45) };
+    let gap = tick_size * 0.6;
+    let beside = hm.row_labels.iter().map(|n| measure_label(n, tick_size, None)).fold(0.0, f64::max);
+    let below: Vec<(usize, f64)> = hm.col_labels.iter().enumerate().filter(|(_, n)| !n.is_empty())
+        .map(|(c, n)| (c, measure_label(n, tick_size, None))).collect();
+    // Level where they fit beside each other, else tilted, and steeper the
+    // closer they are; each ends below its column. They were at 30 degrees
+    // always, and the names of a large matrix stood on each other and in the
+    // cells (until v0.4.53).
+    let tilt_of = |cell_w: f64| -> f64 {
+        let pitch = below.windows(2).map(|w| (w[1].0 - w[0].0) as f64 * cell_w).fold(f64::INFINITY, f64::min);
+        if below.windows(2).all(|w| (w[0].1 + w[1].1) / 2.0 + tick_size * 0.5 <= (w[1].0 - w[0].0) as f64 * cell_w) {
+            return 0.0;
+        }
+        [30.0f64, 60.0].into_iter().find(|t| pitch * t.to_radians().sin() >= tick_size * 1.05).unwrap_or(90.0)
+    };
+    let (mut grid_left, mut grid_top, mut grid_bottom, mut cell_w, mut cell_h) = (left, top, bottom, 0.0, 0.0);
+    // Names longer than the room that is kept for them get more, up to 45 % of
+    // the panel, and become smaller beyond that: they ran out of the figure.
+    let mut name_size = tick_size;
+    for round in 0..8 {
+        grid_left = left + label_left;
+        grid_top = top;
+        grid_bottom = bottom - label_bottom;
+        if right <= grid_left || grid_bottom <= grid_top {
+            return Vec::new();
+        }
+        cell_w = (right - grid_left) / hm.cols as f64;
+        cell_h = (grid_bottom - grid_top) / hm.rows as f64;
+        if hm.square {
+            // One cell size for both axes, and the leftover split evenly, so
+            // the grid sits in the middle of the space rather than hard
+            // against the labels.
+            let cell = cell_w.min(cell_h);
+            let slack_x = (right - grid_left) - cell * hm.cols as f64;
+            let slack_y = (grid_bottom - grid_top) - cell * hm.rows as f64;
+            grid_left += slack_x / 2.0;
+            grid_top += slack_y / 2.0;
+            grid_bottom -= slack_y / 2.0;
+            cell_w = cell;
+            cell_h = cell;
+        }
+        let (sin, cos) = tilt_of(cell_w).to_radians().sin_cos();
+        let reach = below.iter().map(|(c, w)| w * cos - (*c as f64 + 0.5) * cell_w).fold(0.0, f64::max);
+        let reach = if sin == 0.0 { 0.0 } else { reach };
+        let deep = gap + below.iter().map(|(_, w)| w * sin).fold(tick_size, f64::max);
+        let (free_left, free_below) = (grid_left - page.0, page.1 - grid_bottom);
+        let (more_left, more_below) = ((beside + gap).max(reach) - free_left, deep - free_below);
+        if more_left <= 0.5 && more_below <= 0.5 {
+            break;
+        }
+        let (most_left, most_below) = ((right - left) * 0.45, (bottom - top) * 0.45);
+        if round == 7 || (more_left <= 0.5 || label_left >= most_left) && (more_below <= 0.5 || label_bottom >= most_below) {
+            let fit = ((free_left - gap) / beside.max(reach).max(0.1)).min((free_below - gap) / (deep - gap));
+            name_size = tick_size * fit.clamp(0.3, 1.0);
+            break;
+        }
+        if more_left > 0.5 {
+            label_left = (label_left + more_left * 1.2).min(most_left.max(label_left));
+        }
+        if more_below > 0.5 {
+            label_bottom = (label_bottom + more_below * 1.2).min(most_below.max(label_bottom));
+        }
     }
     // Cells and row labels are placed from the grid's own top edge, which
     // the square-cell centring above may have moved down.
     let top = grid_top;
     let (vmin, vmax) = hm.values.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| (lo.min(v), hi.max(v)));
     let span = if (vmax - vmin).abs() > vmin.abs().max(vmax.abs()) * 1e-12 { vmax - vmin } else { 1.0 };
+
+    // A number is bounded by its cell, and the bounds themselves track type:
+    // fixed 7..11 meant a print-size figure kept screen-size numbers. One
+    // size for the whole grid, small enough for the longest number. Below
+    // half the tick type nobody can read them, and written over each other
+    // they hide the colours: then the grid has none.
+    let wanted = (cell_h * 0.28).clamp(tick_size * 0.7, tick_size * 1.1);
+    let most = largest(hm.values.iter().copied());
+    let number_size = match (hm.dense, hm.numbers) {
+        (true, _) | (_, Some(false)) => None,
+        (_, Some(true)) => Some(wanted),
+        _ => {
+            let least = tick_size * 0.5;
+            let fits = |size: f64| size <= cell_h * 0.9;
+            let widest = if fits(least) && text_width("0", least) <= cell_w {
+                hm.values.iter().map(|&v| measure_label(&format_cell(v, most), 1.0, None)).fold(0.0, f64::max)
+            } else {
+                f64::INFINITY
+            };
+            let size = wanted.min(cell_h * 0.9).min(cell_w * 0.94 / widest);
+            (size >= least).then_some(size)
+        }
+    };
+    // lines between cells of a few units would be most of the picture
+    let lines = !hm.dense && cell_w.min(cell_h) >= 6.0;
+    // Names that would stand on each other: every second one, every third ...
+    // The axis of a spectrogram has empty names between its numbers.
+    let shown = |names: &[String], room: f64| -> Vec<usize> {
+        let mut last: Option<usize> = None;
+        let fits = |i: &usize| {
+            let free = last.is_none_or(|l| (i - l) as f64 * room >= tick_size * 1.05);
+            if free {
+                last = Some(*i);
+            }
+            free
+        };
+        (0..names.len()).filter(|i| !names[*i].is_empty()).filter(fits).collect()
+    };
 
     let mut ops = Vec::new();
     for r in 0..hm.rows {
@@ -8290,24 +9138,19 @@ fn heatmap_ops(
             let color = colormap_color(&hm.colormap, (v - vmin) / span);
             let x = grid_left + c as f64 * cell_w;
             let y = top + r as f64 * cell_h;
-            let stroke = if hm.dense { None } else { Some("#ffffff".into()) };
+            let stroke = lines.then(|| "#ffffff".to_string());
             let row_label = hm.row_labels.get(r).filter(|s| !s.is_empty());
             let col_label = hm.col_labels.get(c).filter(|s| !s.is_empty());
             let title = match (row_label, col_label) {
-                (Some(rl), Some(cl)) => format!("{rl}, {cl}: {}", format_tick(v)),
-                _ => format_tick(v),
+                (Some(rl), Some(cl)) => format!("{rl}, {cl}: {}", format_tick_among(v, most)),
+                _ => format_tick_among(v, most),
             };
             ops.push(DrawOp::TitledRect { x, y, w: cell_w, h: cell_h, fill: Some(color.clone()), stroke, opacity: 1.0, radius: 0.0, title });
-            if !hm.dense {
+            if let Some(value_size) = number_size {
                 let text_color = contrast_text_color(&color);
-                // The value in the cell is bounded by the cell, but the
-                // bounds themselves track type -- fixed 7..11 meant a
-                // print-size figure kept screen-size numbers.
-                let value_size = (cell_h * 0.28)
-                    .clamp(tick_size * 0.7, tick_size * 1.1);
                 ops.push(DrawOp::Text { italic: false,
                     x: x + cell_w / 2.0, y: y + cell_h / 2.0 + value_size * BASELINE_CENTER,
-                    text: format_tick(v), size: value_size,
+                    text: format_cell(v, most), size: value_size,
                     anchor: Anchor::Middle, rotate: 0.0, color: text_color.into(),
                 });
             }
@@ -8317,16 +9160,23 @@ fn heatmap_ops(
     // figure's tick type, not a fixed 10 units -- and their offsets from
     // the grid scale with them, or the text drifts into the cells at
     // large sizes and floats away at small ones.
-    let gap = tick_size * 0.6;
-    for (r, label) in hm.row_labels.iter().enumerate() {
-        if label.is_empty() { continue; }
+    for r in shown(&hm.row_labels, cell_h) {
+        let label = &hm.row_labels[r];
         let y = top + (r as f64 + 0.5) * cell_h;
-        ops.push(DrawOp::Text { italic: false, x: grid_left - gap, y: y + tick_size * BASELINE_CENTER, text: label.clone(), size: tick_size, anchor: Anchor::End, rotate: 0.0, color: ink.into() });
+        ops.push(DrawOp::Text { italic: false, x: grid_left - gap, y: y + name_size * BASELINE_CENTER, text: label.clone(), size: name_size, anchor: Anchor::End, rotate: 0.0, color: ink.into() });
     }
-    for (c, label) in hm.col_labels.iter().enumerate() {
-        if label.is_empty() { continue; }
+    let tilt = tilt_of(cell_w);
+    for c in shown(&hm.col_labels, cell_w) {
+        let label = &hm.col_labels[c];
         let x = grid_left + (c as f64 + 0.5) * cell_w;
-        ops.push(DrawOp::Text { italic: false, x, y: grid_bottom + gap + tick_size, text: label.clone(), size: tick_size, anchor: Anchor::Middle, rotate: -30.0, color: ink.into() });
+        let (sin, cos) = tilt.to_radians().sin_cos();
+        let (x, y, anchor) = if tilt == 0.0 {
+            (x, grid_bottom + gap + name_size * 0.75, Anchor::Middle)
+        } else {
+            // the middle of the last letter's height is below the column
+            (x + name_size * 0.35 * sin, grid_bottom + gap + name_size * 0.35 * cos, Anchor::End)
+        };
+        ops.push(DrawOp::Text { italic: false, x, y, text: label.clone(), size: name_size, anchor, rotate: -tilt, color: ink.into() });
     }
     ops
 }
@@ -8335,19 +9185,70 @@ fn heatmap_ops(
 /// many-sided `DrawOp::Polygon`s (straight segments along the arc) rather
 /// than a native circular-arc primitive — visually indistinguishable from a
 /// smooth arc once segment count scales with the wedge's own angle.
-fn pie_ops(pie: &PieChart, left: f64, top: f64, right: f64, bottom: f64, palette: &[&str], tick_size: f64) -> Vec<DrawOp> {
-    let total: f64 = pie.values.iter().sum();
+fn pie_ops(pie: &PieChart, left: f64, top: f64, right: f64, bottom: f64, palette: &[&str], tick_size: f64, ink: &str) -> Vec<DrawOp> {
+    let total: f64 = pie.values.iter().filter(|v| **v > 0.0 && v.is_finite()).sum();
     let cx = (left + right) / 2.0;
     let cy = (top + bottom) / 2.0;
-    let radius = (right - left).min(bottom - top) / 2.0 - 10.0;
-    if total <= 0.0 || radius <= 0.0 {
+    let full = (right - left).min(bottom - top) / 2.0 - 10.0;
+    if total <= 0.0 || full <= 0.0 {
         return Vec::new();
     }
+    let name_of = |i: usize| {
+        let name = pie.labels.get(i).filter(|n| !n.trim().is_empty())?;
+        Some(format!("{name} ({:.0}%)", pie.values[i] / total * 100.0))
+    };
+    // Where a name stands in its slice and how large: in the middle of a ring,
+    // which it crosses; in a pie further out, where a slice is wider. A little
+    // smaller if it would not stay inside. `None` for a slice too narrow for
+    // it: until v0.4.53 such a name lay across its neighbours.
+    let place = |radius: f64, text: &str, mid: f64, sweep: f64, most: f64| -> Option<(f64, f64, f64)> {
+        let inner = if pie.donut { radius * 0.5 } else { 0.0 };
+        let places: &[f64] = if pie.donut { &[0.75] } else { &[0.75, 0.7, 0.65, 0.6, 0.55] };
+        let wide = measure_label(text, 1.0, None);
+        (0..=4).map(|k| tick_size * (1.0 - 0.05 * k as f64)).filter(|s| *s <= most).flat_map(|size| places.iter().map(move |&r| (size, r))).find_map(|(size, r)| {
+            let (x, y) = (radius * r * mid.cos(), radius * r * mid.sin());
+            let (w, h) = (wide * size / 2.0 + size * 0.3, size * 0.4);
+            let inside = (-4..=4).flat_map(|k| [(w * k as f64 / 4.0, -h), (w * k as f64 / 4.0, h)]).chain([(-w, 0.0), (w, 0.0)]).all(|(dx, dy)| {
+                let (px, py) = (x + dx, y + dy);
+                let off = (py.atan2(px) - mid).rem_euclid(std::f64::consts::TAU);
+                let off = off.min(std::f64::consts::TAU - off);
+                (inner..=radius).contains(&px.hypot(py)) && (sweep > 6.28 || off <= sweep / 2.0)
+            });
+            inside.then_some((cx + x, cy + y, size))
+        })
+    };
+    // Those names stand beside the pie, which leaves them the room.
+    let gap = tick_size * 0.5;
+    let (mut radius, mut size) = (full, tick_size);
+    // in a smaller pie another name may no longer fit
+    for _ in 0..4 {
+        let (mut angle, mut smaller) = (-std::f64::consts::FRAC_PI_2, radius);
+        size = tick_size;
+        for (i, &v) in pie.values.iter().enumerate().filter(|(_, v)| **v > 0.0 && v.is_finite()) {
+            let sweep = v / total * std::f64::consts::TAU;
+            let mid = angle + sweep / 2.0;
+            angle += sweep;
+            let Some(text) = name_of(i) else { continue };
+            match place(radius, &text, mid, sweep, tick_size) {
+                // the names in the slices are all of one size
+                Some((_, _, s)) => size = size.min(s),
+                None => {
+                    let beside = (right - left) / 2.0 - measure_label(&text, tick_size, None) - gap;
+                    smaller = smaller.min(full - tick_size * 1.2).min(beside).max(full * 0.5);
+                }
+            }
+        }
+        if smaller >= radius {
+            break;
+        }
+        radius = smaller;
+    }
+    let mut outside: Vec<(f64, String)> = Vec::new();
     let inner_radius = if pie.donut { radius * 0.5 } else { 0.0 };
     let mut ops = Vec::new();
     let mut angle = -std::f64::consts::FRAC_PI_2;
     for (i, &v) in pie.values.iter().enumerate() {
-        if v <= 0.0 {
+        if !(v > 0.0 && v.is_finite()) {
             continue;
         }
         let sweep = v / total * std::f64::consts::TAU;
@@ -8367,16 +9268,55 @@ fn pie_ops(pie: &PieChart, left: f64, top: f64, right: f64, bottom: f64, palette
         }
         let text_color = contrast_text_color(&color);
         ops.push(DrawOp::Polygon { width: MARKER_EDGE_W, points, fill: Some(color), stroke: Some("#ffffff".into()), opacity: 1.0 });
-        if let Some(label) = pie.labels.get(i) {
-            let mid_angle = angle + sweep / 2.0;
-            let label_r = (radius + inner_radius) / 2.0 + (radius - inner_radius) * 0.25;
-            let (lx, ly) = (cx + label_r * mid_angle.cos(), cy + label_r * mid_angle.sin());
-            ops.push(DrawOp::Text { italic: false,
-                x: lx, y: ly, text: format!("{label} ({:.0}%)", v / total * 100.0),
-                size: tick_size, anchor: Anchor::Middle, rotate: 0.0, color: text_color.into(),
-            });
+        if let Some(text) = name_of(i) {
+            let mid = angle + sweep / 2.0;
+            match place(radius, &text, mid, sweep, size) {
+                Some((x, y, size)) => ops.push(DrawOp::Text { italic: false,
+                    x, y: y + size * BASELINE_CENTER, text,
+                    size, anchor: Anchor::Middle, rotate: 0.0, color: text_color.into(),
+                }),
+                None => outside.push((mid, text)),
+            }
         }
         angle += sweep;
+    }
+    // Smaller if there are more of them than lines, and one that is longer than
+    // the room beside the pie.
+    let most = [1.0, -1.0].map(|side| outside.iter().filter(|(mid, _)| (mid.cos() >= 0.0) == (side > 0.0)).count());
+    let room = (right - left) / 2.0 - radius - gap;
+    let name_size = tick_size.min((bottom - top) / (most[0].max(most[1]).max(1) as f64 * 1.15));
+    for side in [1.0, -1.0] {
+        let mut names: Vec<(f64, f64, &String)> = outside.iter()
+            .filter(|(mid, _)| (mid.cos() >= 0.0) == (side > 0.0))
+            .map(|(mid, text)| (cy + (radius + gap) * mid.sin(), *mid, text))
+            .collect();
+        names.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // one below the other, and all of them in the panel
+        let (pitch, half) = (name_size * 1.15, name_size * 0.45);
+        let mut free = top + half;
+        for name in &mut names {
+            name.0 = name.0.max(free);
+            free = name.0 + pitch;
+        }
+        let mut free = bottom - half;
+        for name in names.iter_mut().rev() {
+            name.0 = name.0.min(free);
+            free = name.0 - pitch;
+        }
+        for (y, mid, text) in names {
+            // the corner nearest to the pie is clear of it
+            let near = ((y - cy).abs() - half).max(0.0);
+            let x = cx + side * ((radius + gap).powi(2) - near * near).max(0.0).sqrt();
+            let (ex, ey) = (cx + (radius + 1.0) * mid.cos(), cy + (radius + 1.0) * mid.sin());
+            if (x - ex).hypot(y - ey) > name_size {
+                ops.push(DrawOp::Line { x1: ex, y1: ey, x2: x - side * name_size * 0.15, y2: y, color: ink.into(), width: 1.0 });
+            }
+            let size = name_size.min(room / measure_label(text, 1.0, None).max(0.1));
+            ops.push(DrawOp::Text { italic: false,
+                x, y: y + size * BASELINE_CENTER, text: text.clone(),
+                size, anchor: if side > 0.0 { Anchor::Start } else { Anchor::End }, rotate: 0.0, color: ink.into(),
+            });
+        }
     }
     ops
 }
@@ -8390,7 +9330,7 @@ fn pie_ops(pie: &PieChart, left: f64, top: f64, right: f64, bottom: f64, palette
 /// only at the one canvas those numbers were chosen against: on a 4-inch
 /// figure the spoke names came out too small to read, and a radar chart
 /// whose axes cannot be read is a shape with no meaning.
-fn spider_ops(spider: &SpiderChart, left: f64, top: f64, right: f64, bottom: f64, palette: &[&str], tick_size: f64, label_size: f64) -> Vec<DrawOp> {
+fn spider_ops(spider: &SpiderChart, left: f64, top: f64, right: f64, bottom: f64, palette: &[&str], tick_size: f64, label_size: f64, ink: &str) -> Vec<DrawOp> {
     let n = spider
         .categories
         .len()
@@ -8400,10 +9340,25 @@ fn spider_ops(spider: &SpiderChart, left: f64, top: f64, right: f64, bottom: f64
     }
     let cx = (left + right) / 2.0;
     let cy = (top + bottom) / 2.0;
-    let radius = (right - left).min(bottom - top) / 2.0 - 20.0;
+    let named = spider.categories.iter().any(|c| !c.trim().is_empty());
+    let mut radius = (right - left).min(bottom - top) / 2.0 - if named { (8.0 + label_size).max(20.0) } else { 20.0 };
     if radius <= 0.0 {
         return Vec::new();
     }
+    // smaller where the names beside it need the room, but not below half
+    let least = radius / 2.0;
+    for (i, name) in spider.categories.iter().enumerate() {
+        let aside = (2.0 * std::f64::consts::PI * i as f64 / n as f64).sin().abs();
+        if aside > 0.1 {
+            radius = radius.min((((right - left) / 2.0 - measure_label(name, label_size, None)) / aside - 8.0).max(least));
+        }
+    }
+    // and then the names are smaller, all of them
+    let label_size = spider.categories.iter().enumerate().fold(label_size, |size, (i, name)| {
+        let aside = (2.0 * std::f64::consts::PI * i as f64 / n as f64).sin().abs();
+        let room = if aside > 0.1 { (right - left) / 2.0 - aside * (radius + 8.0) } else { right - left };
+        size.min(room / measure_label(name, 1.0, None).max(0.1))
+    });
     let max_val = spider
         .max
         .unwrap_or_else(|| spider.series.iter().flat_map(|s| s.y.iter().copied()).fold(0.0_f64, f64::max))
@@ -8424,8 +9379,9 @@ fn spider_ops(spider: &SpiderChart, left: f64, top: f64, right: f64, bottom: f64
         // matplotlib/plotly radar charts label their one shared radial axis.
         let (lx, ly) = point_at(0, r);
         ops.push(DrawOp::Text { italic: false,
-            x: lx + 4.0, y: ly - 2.0,
-            text: format_tick(max_val * ring as f64 / 4.0),
+            // below its ring: above the outermost one stands a name
+            x: lx + 4.0, y: ly + tick_size * 0.95,
+            text: format_tick_among(max_val * ring as f64 / 4.0, max_val),
             size: tick_size, anchor: Anchor::Start, rotate: 0.0, color: TICK_COLOR.into(),
         });
     }
@@ -8433,8 +9389,17 @@ fn spider_ops(spider: &SpiderChart, left: f64, top: f64, right: f64, bottom: f64
         let (ex, ey) = point_at(i, radius);
         ops.push(DrawOp::Line { x1: cx, y1: cy, x2: ex, y2: ey, color: "#8888882a".into(), width: 1.0 });
         if let Some(label) = spider.categories.get(i) {
-            let (lx, ly) = point_at(i, radius + 12.0);
-            ops.push(DrawOp::Text { italic: false, x: lx, y: ly, text: label.clone(), size: label_size, anchor: Anchor::Middle, rotate: 0.0, color: "#444".into() });
+            // Beside its spoke, not across it: a name on the left ends there
+            // and one on the right begins there. They stood in the middle of
+            // the end of the spoke, and half of a name lay in the chart (until
+            // v0.4.53).
+            let (lx, ly) = point_at(i, radius + 8.0);
+            let (right, down) = ((lx - cx) / (radius + 8.0), (ly - cy) / (radius + 8.0));
+            let anchor = if right > 0.1 { Anchor::Start } else if right < -0.1 { Anchor::End } else { Anchor::Middle };
+            // its middle on the level of the end, above it at the top and
+            // below it at the foot
+            let y = ly + label_size * (BASELINE_CENTER + 0.4 * down);
+            ops.push(DrawOp::Text { italic: false, x: lx, y, text: label.clone(), size: label_size, anchor, rotate: 0.0, color: ink.into() });
         }
     }
     for (si, series) in spider.series.iter().enumerate() {
@@ -8453,42 +9418,65 @@ fn spider_ops(spider: &SpiderChart, left: f64, top: f64, right: f64, bottom: f64
 
 fn legend_ops(
     panel: &Panel,
+    plan: LegendPlan,
+    // Ground and ink, for a theme that has a ground of its own: dark letters
+    // on white in a dark figure were a hole in it (until v0.4.53).
+    colors: Option<(&str, &str)>,
     left: f64,
     top: f64,
     right: f64,
     bottom: f64,
     palette: &[&str],
-    points: &[(f64, f64)],
+    obstacles: &[[f64; 4]],
     outer: (f64, f64, f64, f64),
     tick_scale: f64,
     frame: Option<&'static str>,
     face: Option<&'static pdf_font::FontMetrics>,
     // The layout pass decided this legend goes outside -- either the script
-    // said so, or `legend_must_go_outside` found it could not fit inside
+    // said so, or `legend_plan` found it could not fit inside
     // without covering data. Passed in rather than re-read off the panel,
     // because the margin that makes room for it was reserved on this same
-    // decision and the two must agree.
-    outside: bool,
+    // decision and the two must agree. The numbers are how far from the plot
+    // that margin begins, and how much smaller it is than what it was asked
+    // to be.
+    outside: Option<(f64, f64)>,
 ) -> Vec<DrawOp> {
     let labeled: Vec<(&Series, usize)> = panel
         .series
         .iter()
         .enumerate()
-        .filter(|(_, s)| s.label.is_some())
+        .filter(|(_, s)| legend_name(s).is_some())
         .map(|(i, s)| (s, i))
         .collect();
     if labeled.is_empty() {
         return Vec::new();
     }
-    let row_h = 18.0 * tick_scale;
-    let pad = LEGEND_PAD * tick_scale;
-    let (box_w, box_h) = legend_box_size(panel, tick_scale, face);
+    // In a small panel the margins are narrower than what was asked for, and
+    // all that stands in them is set smaller. So is this, or it covered the
+    // inset or the label beside it (until v0.4.53).
+    let shrink = outside.map_or(1.0, |(_, shrink)| shrink);
+    let tick_scale = tick_scale * shrink;
+    let font_size = panel.legend.font_size.map(|s| s * shrink);
+    let Some(mut layout) = LegendLayout::of(panel, tick_scale, font_size, plan.columns, face) else {
+        return Vec::new();
+    };
+    // A key larger than its plot is set smaller, down to half: a long name in
+    // a small panel ran over its neighbours. Not if its size was asked for.
+    let mut tick_scale = tick_scale;
+    if outside.is_none() && font_size.is_none() {
+        let room = ((right - left - 8.0) / layout.w).min((bottom - top - 8.0) / layout.h);
+        if room < 1.0 {
+            tick_scale *= room.max(0.5);
+            layout = LegendLayout::of(panel, tick_scale, None, plan.columns, face).unwrap_or(layout);
+        }
+    }
+    let (box_w, box_h) = (layout.w, layout.h);
 
-    let (bx, by) = if outside {
-        outside_position(legend_side(panel.legend.position), left, top, right, bottom, outer, box_w, box_h)
+    let (bx, by) = if let Some((away, _)) = outside {
+        outside_position(plan.side, left, top, right, bottom, outer, box_w, box_h, away)
     } else {
         let position = if panel.legend.position == LegendPosition::Best {
-            best_corner(left, top, right, bottom, box_w, box_h, points)
+            best_corner(left, top, right, bottom, box_w, box_h, obstacles)
         } else {
             panel.legend.position
         };
@@ -8509,7 +9497,7 @@ fn legend_ops(
         y: by,
         w: box_w,
         h: box_h,
-        fill: Some("#ffffff".into()),
+        fill: Some(colors.map_or("#ffffff", |c| c.0).into()),
         // Solid `#cccccc` instead of the old alpha-blended `#8888888a`
         // (2026-09-03 ggplot2-inspired pass) -- a crisp, deliberate border
         // rather than a semi-transparent one whose rendered color shifts
@@ -8526,49 +9514,38 @@ fn legend_ops(
     }];
     // Legend text used to be a hardcoded 10.5px no matter what `fontsize(...)`
     // set for the rest of the figure -- a script that bumped every other
-    // font for a presentation still got a barely-legible legend. Scaling by
-    // the same `tick_scale` as the box above keeps it consistent;
-    // `tick_scale = 1.0` reproduces `12.0` (bumped from `10.5`, 2026-09-03
-    // ggplot2-inspired pass, for a more legible default legend).
-    let text_size = panel.legend.font_size.unwrap_or(TICK_METRIC_BASELINE * tick_scale);
-    // Same pitch rule as `legend_box_size`, which sized the box this is
-    // being laid out inside; the two must agree or entries overflow it.
-    let row_h = row_h * (text_size / (12.0 * tick_scale)).max(0.5);
-    let cols = panel.legend.columns.max(1);
-    let rows_per_col = labeled.len().div_ceil(cols);
-    let col_w = (box_w - pad * 2.0) / cols as f64;
-    let mut title_offset = 0.0;
+    // font for a presentation still got a barely-legible legend. It follows
+    // `tick_scale` like the box around it (see `LegendLayout`).
+    let text_size = layout.size;
     if let Some(t) = &panel.legend.title {
         ops.push(DrawOp::Text { italic: false,
-            x: bx + pad,
-            y: by + pad + row_h * 0.75,
+            x: bx + layout.pad,
+            y: by + layout.title_y + BASELINE_CENTER * text_size,
             text: t.clone(),
-            // Set at the entry size but bold, so it reads as a heading
-            // without making the key taller than it needs to be.
             size: text_size,
             anchor: Anchor::Start,
             rotate: 0.0,
-            color: "#111".into(),
+            color: colors.map_or("#111", |c| c.1).into(),
         });
-        title_offset = row_h;
     }
     for (slot, (series, index)) in labeled.iter().enumerate() {
         // Column-major: entries read DOWN each column, the way a printed
         // key does, not left-to-right across rows.
-        let (col, row) = (slot / rows_per_col, slot % rows_per_col);
-        let bx = bx + col as f64 * col_w;
-        let y = by + pad + title_offset + row_h * row as f64 + row_h / 2.0;
+        let (col, row) = (slot / layout.rows, slot % layout.rows);
+        // The sample goes from `x1` to `x2`, around `cx`.
+        let x1 = bx + layout.columns[col];
+        let x2 = x1 + layout.sample;
+        let y = by + layout.first_y + layout.pitch * row as f64;
         let color = series_color(&series.color, *index, palette);
         // The swatch matches the series' own marker instead of always
         // drawing a plain line, so a `stem`/`o`/`square` series reads
         // correctly in the legend rather than looking like a line series.
-        let cx = bx + pad + LEGEND_SWATCH_W / 2.0 * tick_scale;
+        let cx = (x1 + x2) / 2.0;
         // The swatch has to show whatever the series shows, joining line
         // included -- a key that draws a bare marker for a joined series
         // is a key to a different figure.
         let (glyph, joined) = split_marker(&series.marker);
         if let Some(dash) = joined.clone() {
-            let (x1, x2) = (bx + pad, bx + pad + LEGEND_SWATCH_W * tick_scale);
             // The sample is drawn at the series' OWN width. It was a
             // fixed 1.6, so a key put every series on the same weight --
             // and weight is one of the three things separating four
@@ -8620,7 +9597,6 @@ fn legend_ops(
             // a key to something the figure does not contain.
             "band" => {
                 let h = 4.0 * tick_scale;
-                let (x1, x2) = (bx + pad, bx + pad + LEGEND_SWATCH_W * tick_scale);
                 ops.push(DrawOp::Polygon {
                     width: MARKER_EDGE_W,
                     points: vec![(x1, y - h), (x2, y - h), (x2, y + h), (x1, y + h)],
@@ -8674,23 +9650,22 @@ fn legend_ops(
             // this swatch alone.
             "bar" | "groupbar" | "stackbar" => {
                 let h = 5.0 * tick_scale;
-                let (x1, x2) = (bx + pad, bx + pad + LEGEND_SWATCH_W * tick_scale);
                 ops.push(DrawOp::Rect {
                     x: x1, y: y - h, w: x2 - x1, h: h * 2.0,
                     fill: Some(color.clone()), stroke: Some(color), opacity: 0.85, radius: 1.0,
                 });
             }
             _ if joined.is_some() => {}
-            _ => ops.push(DrawOp::Line { x1: bx + pad, y1: y, x2: bx + pad + LEGEND_SWATCH_W * tick_scale, y2: y, color, width: 2.2 }),
+            _ => ops.push(DrawOp::Line { x1, y1: y, x2, y2: y, color, width: 2.2 }),
         }
         ops.push(DrawOp::Text { italic: false,
-            x: bx + pad + LEGEND_GUTTER * tick_scale,
-            y: y + 3.5,
+            x: x2 + LEGEND_TEXT_GAP * tick_scale,
+            y: y + BASELINE_CENTER * text_size,
             text: series.label.clone().unwrap_or_default(),
             size: text_size,
             anchor: Anchor::Start,
             rotate: 0.0,
-            color: "#222".into(),
+            color: colors.map_or("#222", |c| c.1).into(),
         });
     }
     ops
@@ -8711,12 +9686,16 @@ fn inside_position(position: LegendPosition, left: f64, top: f64, right: f64, bo
 /// Places the legend box in the margin strip reserved for it by
 /// `build_draw_ops` (see `panel.legend.outside`), centered along the axis
 /// perpendicular to its side and clamped to the panel's own outer rect.
-fn outside_position(side: Side, left: f64, top: f64, right: f64, bottom: f64, outer: (f64, f64, f64, f64), box_w: f64, box_h: f64) -> (f64, f64) {
+///
+/// `away`: how far from the plot its own band begins. What the axes and an
+/// inset have on that side stands before it, and the title stands beyond it.
+#[allow(clippy::too_many_arguments)]
+fn outside_position(side: Side, left: f64, top: f64, right: f64, bottom: f64, outer: (f64, f64, f64, f64), box_w: f64, box_h: f64, away: f64) -> (f64, f64) {
     let (ox, oy, ow, oh) = outer;
     match side {
-        Side::Right => (right + 8.0, ((top + bottom) / 2.0 - box_h / 2.0).clamp(oy + 4.0, (oy + oh - box_h - 4.0).max(oy + 4.0))),
+        Side::Right => (right + away + 8.0, ((top + bottom) / 2.0 - box_h / 2.0).clamp(oy + 4.0, (oy + oh - box_h - 4.0).max(oy + 4.0))),
         Side::Left => (ox + 4.0, ((top + bottom) / 2.0 - box_h / 2.0).clamp(oy + 4.0, (oy + oh - box_h - 4.0).max(oy + 4.0))),
-        Side::Top => (((left + right) / 2.0 - box_w / 2.0).clamp(ox + 4.0, (ox + ow - box_w - 4.0).max(ox + 4.0)), oy + 4.0),
+        Side::Top => (((left + right) / 2.0 - box_w / 2.0).clamp(ox + 4.0, (ox + ow - box_w - 4.0).max(ox + 4.0)), (top - away - 8.0 - box_h).max(oy + 4.0)),
         Side::Bottom => (((left + right) / 2.0 - box_w / 2.0).clamp(ox + 4.0, (ox + ow - box_w - 4.0).max(ox + 4.0)), oy + oh - box_h - 4.0),
     }
 }
@@ -8739,7 +9718,101 @@ const LEGEND_MAX_SHARE: f64 = 0.3;
 /// the legend's own inner padding. Touching is not "clear".
 const LEGEND_CLEARANCE: f64 = 2.0;
 
-/// Whether a legend nobody asked to move has to move anyway.
+/// How names stand below an axis (`xticklabels`, the bars of a chart) when
+/// they are wider than the room between two of them: a little smaller, or
+/// tilted, or not all of them. They were written over each other (until
+/// v0.4.53).
+#[derive(Clone, Copy, Debug)]
+struct NamesBelow {
+    /// Of the type size of the numbers.
+    scale: f64,
+    /// In degrees, upwards.
+    tilt: f64,
+    /// One of so many is written.
+    every: usize,
+    /// What they need below the plot beyond one line.
+    more: f64,
+}
+
+impl NamesBelow {
+    fn of(panel: &Panel, plot_w: f64, left: f64, panel_h: f64, size: f64, face: Option<&pdf_font::FontMetrics>) -> Self {
+        let plain = Self { scale: 1.0, tilt: 0.0, every: 1, more: 0.0 };
+        let Some(labels) = panel.xtick_labels.as_ref().filter(|l| l.len() > 1 && plot_w > 0.0) else {
+            return plain;
+        };
+        let wide: Vec<f64> = labels.iter().map(|l| measure_label(l, size, face)).collect();
+        // An axis is a twentieth longer than its data at both ends.
+        const AIR: f64 = 1.1;
+        // The room from one name to the next.
+        let slot = match &panel.xtick_positions {
+            Some(at) => {
+                let log = panel.xscale == Scale::Log;
+                let place = |v: f64| if log { v.log10() } else { v };
+                let mut at: Vec<f64> = at.iter().take(labels.len()).map(|&v| place(v)).filter(|v| v.is_finite()).collect();
+                at.sort_by(f64::total_cmp);
+                at.dedup();
+                let all = at.iter().copied().chain(panel.series.iter().flat_map(|s| s.x.iter().map(|&v| place(v)))).filter(|v| v.is_finite());
+                let (lo, hi) = match panel.xlim {
+                    Some((lo, hi)) => (place(lo), place(hi)),
+                    None => all.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v))),
+                };
+                let gap = at.windows(2).map(|p| p[1] - p[0]).fold(f64::INFINITY, f64::min);
+                if !(gap.is_finite() && hi > lo) {
+                    return plain;
+                }
+                // what stands on a name has half a slot beyond the last one
+                let wide = panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"))
+                    || !panel.boxplots.is_empty() || !panel.raincloud.is_empty();
+                let span = (hi - lo).max(gap * (at.len() - 1) as f64) + if wide && panel.xlim.is_none() { gap } else { 0.0 };
+                plot_w * gap / if panel.xlim.is_some() || panel.tight { span } else { span * AIR }
+            }
+            // each bar has a slot, and names without bars go from end to end
+            None if panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar")) => plot_w / (labels.len() as f64 * AIR),
+            None => plot_w / (labels.len() - 1) as f64,
+        };
+        // Two neighbours are half of each apart, and a space.
+        let need = wide.windows(2).map(|p| (p[0] + p[1]) / 2.0).fold(0.0, f64::max) + size * 0.45;
+        if need <= slot {
+            return plain;
+        }
+        if need * 0.8 <= slot {
+            return Self { scale: slot / need, ..plain };
+        }
+        let widest = wide.iter().copied().fold(0.0, f64::max);
+        // The first may not reach over the edge of the figure, and a name may
+        // not stand on the next. Rather a little smaller than steeper.
+        let bars = panel.series.iter().any(|s| matches!(s.marker.as_str(), "bar" | "stackbar" | "groupbar"));
+        let before = left + if bars { slot / 2.0 + plot_w * (1.0 - 1.0 / AIR) / 2.0 } else { 0.0 };
+        let fits = |tilt: f64| {
+            let t = tilt.to_radians();
+            (before / (wide[0] * t.cos()).max(1.0)).min(slot * t.sin() / (size * 1.15)).min(1.0)
+        };
+        let tilt = [35.0f64, 60.0].into_iter().find(|&t| fits(t) >= 0.8).unwrap_or(90.0);
+        let sin = tilt.to_radians().sin();
+        let mut scale = fits(tilt).clamp(0.7, 1.0);
+        // Names may not take the figure from the curves.
+        let most = panel_h * 0.35;
+        if widest * scale * sin > most {
+            scale = (most / (widest * sin)).clamp(0.5, 1.0);
+        }
+        Self {
+            scale,
+            tilt,
+            every: (size * scale * 1.05 / (slot * sin)).ceil().max(1.0) as usize,
+            more: (widest * scale * sin - size * 0.35).max(0.0),
+        }
+    }
+}
+
+/// Where a legend goes, and in how many columns: see `legend_plan`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LegendPlan {
+    outside: bool,
+    side: Side,
+    columns: usize,
+}
+
+/// Decides whether a legend nobody gave a place to has to leave the plot.
 ///
 /// The second half of the two-pass placement. The first pass fixes the
 /// plot box (every other thing that shrinks it having been reserved);
@@ -8749,29 +9822,57 @@ const LEGEND_CLEARANCE: f64 = 2.0;
 /// An outside legend must be paid for BEFORE the layout, and whether it
 /// is needed can only be known FROM the layout.
 ///
-/// Two ways in. The box can be too tall for `legend_headroom` to buy room
+/// Two ways out. The box can be too tall for `legend_headroom` to buy room
 /// for, which needs no data at all -- only the box against the plot. Or
 /// the script can have pinned the range itself, in which case nothing may
 /// stretch it and going outside is the only way left; that one is checked
 /// against the actual data, so a pinned panel with a free corner is left
 /// alone.
 ///
-/// A legend already marked `outside` never reaches here: this only ever
-/// promotes one that would otherwise sit on the data.
-fn legend_must_go_outside(
+/// Before it goes, more columns are tried (since v0.4.54): beside a small
+/// panel the key took more room than the curves were left with, where the same
+/// entries in one row would have fitted above them. And if it must go, it goes
+/// below where it would take more than a third of the width beside, unless
+/// that costs a quarter more of the height than of the width: curves are read
+/// along x, and a plot that is low is better than one that is narrow.
+fn legend_plan(
     panel: &Panel,
     plot_w: f64,
     plot_h: f64,
     tick_scale: f64,
     face: Option<&'static pdf_font::FontMetrics>,
-) -> bool {
+) -> LegendPlan {
+    let legend = &panel.legend;
+    let asked = legend.columns.max(1);
+    let side = legend_side(legend.position);
+    let inside = |columns: usize| LegendPlan { outside: false, side, columns };
+    if legend.outside {
+        // Above or below, and nothing said of columns: beside each other if
+        // they would take more than a third of the height.
+        let size = |columns: usize| legend_box_size(panel, columns, tick_scale, face);
+        let entries = panel.series.iter().filter(|s| legend_name(s).is_some()).count();
+        let mut columns = asked;
+        if asked == 1 && matches!(side, Side::Top | Side::Bottom) && plot_w > 0.0 {
+            while columns < entries && size(columns).1 > plot_h / 3.0 && size(columns + 1).0 <= plot_w {
+                columns += 1;
+            }
+        }
+        return LegendPlan { outside: true, side, columns };
+    }
     if !legend_is_placed_automatically(panel) || !(plot_w > 0.0 && plot_h > 0.0) {
-        return false;
+        return inside(asked);
     }
-    let (box_w, box_h) = legend_box_size(panel, tick_scale, face);
+    let size = |columns: usize| legend_box_size(panel, columns, tick_scale, face);
+    let (box_w, box_h) = size(asked);
     if box_w <= 0.0 {
-        return false;
+        return inside(asked);
     }
+    let limits = panel_limits(panel);
+    if limits.x.0 == limits.x.1 || limits.y.0 == limits.y.1 {
+        return inside(asked);
+    }
+    let over = 6.0 + TICK_METRIC_BASELINE * tick_scale * 0.75;
+    let obstacles = legend_obstacles(panel, plot_w, over, legend_frame(panel, (0.0, 0.0, plot_w, plot_h), limits.x, limits.y));
     // Nothing to fix unless the key would actually land on something.
     //
     // Checking the SIZE first was wrong, and wrong in the direction that
@@ -8779,17 +9880,37 @@ fn legend_must_go_outside(
     // empty -- a decay curve, the commonest figure there is -- was taken
     // out of the axes for no reason at all, narrowing the panel to solve a
     // problem it did not have.
-    if !legend_overlaps_inside(panel, plot_w, plot_h, box_w, box_h) {
-        return false;
+    if !legend_overlaps_inside(&obstacles, plot_w, plot_h, box_w, box_h) {
+        return inside(asked);
     }
-    // It overlaps. Can `legend_headroom` clear it by making sky?
-    let band = box_h + LEGEND_CLEARANCE * LEGEND_PAD * tick_scale;
-    if band > plot_h * LEGEND_MAX_SHARE {
-        return true; // too big -- the sky would cost more than the overlap
+    // It overlaps. Can `legend_headroom` clear it by making sky? Not if the
+    // sky would cost more than the overlap, and not if the script fixed the
+    // range itself, in which case nothing may stretch it.
+    let pinned = panel.ylim.is_some() || panel.tight;
+    let sky = |h: f64| !pinned && h + LEGEND_CLEARANCE * LEGEND_PAD * tick_scale <= plot_h * LEGEND_MAX_SHARE;
+    if sky(box_h) {
+        return inside(asked);
     }
-    // Room enough, unless the script fixed the range itself, in which case
-    // nothing may stretch it and out is the only way left.
-    panel.ylim.is_some() || panel.tight
+    let entries = panel.series.iter().filter(|s| legend_name(s).is_some()).count();
+    // `columns=2` was asked for: two it stays.
+    let most = if asked == 1 { entries } else { asked };
+    let free = (asked + 1..=most).find(|&c| {
+        let (w, h) = size(c);
+        w <= plot_w - 16.0 && (sky(h) || !legend_overlaps_inside(&obstacles, plot_w, plot_h, w, h))
+    });
+    if let Some(columns) = free {
+        return inside(columns);
+    }
+    let beside = LegendPlan { outside: true, side, columns: asked };
+    if box_w + 16.0 <= plot_w / 3.0 {
+        return beside;
+    }
+    match (asked..=most).rev().find(|&c| size(c).0 <= plot_w) {
+        Some(columns) if (size(columns).1 + 16.0) / plot_h < 1.25 * (box_w + 16.0) / plot_w => {
+            LegendPlan { outside: true, side: Side::Bottom, columns }
+        }
+        _ => beside,
+    }
 }
 
 /// Whether Qu gets to choose where this legend goes.
@@ -8807,44 +9928,14 @@ fn legend_is_placed_automatically(panel: &Panel) -> bool {
 /// Would the best inside placement cover data, at the limits the panel
 /// has now?
 ///
-/// Normalised to the plot box, so it answers before any pixel rect exists
-/// -- only the box's SIZE is needed, not where it sits on the canvas.
-/// Scores the same points `legend_ops` will (series only: that is what
-/// `best_corner` is given there) through `best_corner` itself, so the
-/// question asked here and the placement made later cannot drift.
-fn legend_overlaps_inside(panel: &Panel, plot_w: f64, plot_h: f64, box_w: f64, box_h: f64) -> bool {
-    let raw: Vec<(f64, f64)> = panel
-        .series
-        .iter()
-        .flat_map(|s| s.x.iter().zip(s.y.iter()).map(|(&x, &y)| (x, y)))
-        .collect();
-    if raw.is_empty() {
-        return false;
-    }
-    let log_x = panel.xscale == Scale::Log;
-    let log_y = panel.yscale == Scale::Log;
-    // `data_extent` takes raw values and returns limits already in log
-    // space when asked, so the points have to be transformed to match.
-    let (xmin, xmax) = axis_range(panel.xlim, log_x, data_extent(raw.iter().map(|p| p.0), log_x, !panel.tight));
-    let (ymin, ymax) = axis_range(panel.ylim, log_y, data_extent(raw.iter().map(|p| p.1), log_y, !panel.tight));
-    if !(xmax > xmin && ymax > ymin) {
-        return false;
-    }
-    let axis = |v: f64, log: bool, lo: f64| if log { if v > 0.0 { v.log10() } else { lo } } else { v };
-    let points: Vec<(f64, f64)> = raw
-        .iter()
-        .map(|&(x, y)| {
-            (
-                (axis(x, log_x, xmin) - xmin) / (xmax - xmin) * plot_w,
-                plot_h - (axis(y, log_y, ymin) - ymin) / (ymax - ymin) * plot_h,
-            )
-        })
-        .collect();
-    let corner = best_corner(0.0, 0.0, plot_w, plot_h, box_w, box_h, &points);
+/// In the plot box alone, so it answers before any pixel rect exists -- only
+/// the box's SIZE is needed, not where it sits on the canvas. Through the
+/// same obstacles and `best_corner` as `legend_ops`, so the question asked
+/// here and the placement made later cannot drift.
+fn legend_overlaps_inside(obstacles: &[[f64; 4]], plot_w: f64, plot_h: f64, box_w: f64, box_h: f64) -> bool {
+    let corner = best_corner(0.0, 0.0, plot_w, plot_h, box_w, box_h, obstacles);
     let (bx, by) = inside_position(corner, 0.0, 0.0, plot_w, plot_h, box_w, box_h);
-    points
-        .iter()
-        .any(|&(px, py)| px >= bx && px <= bx + box_w && py >= by && py <= by + box_h)
+    legend_covers(bx, by, box_w, box_h, obstacles) > 0.0
 }
 
 /// Raise a panel's upper y limit so an inside legend sits ABOVE the data
@@ -8873,6 +9964,7 @@ fn legend_overlaps_inside(panel: &Panel, plot_w: f64, plot_h: f64, box_w: f64, b
 #[allow(clippy::too_many_arguments)]
 fn legend_headroom(
     panel: &Panel,
+    columns: usize,
     left: f64,
     top: f64,
     right: f64,
@@ -8888,10 +9980,10 @@ fn legend_headroom(
         return None;
     }
     let (plot_w, plot_h) = (right - left, bottom - top);
-    if !(plot_w > 0.0 && plot_h > 0.0) || !(ymax > ymin) || !(xmax > xmin) {
+    if !(plot_w > 0.0 && plot_h > 0.0) || !(ymax > ymin) || xmax == xmin {
         return None;
     }
-    let (box_w, box_h) = legend_box_size(panel, tick_scale, face);
+    let (box_w, box_h) = legend_box_size(panel, columns, tick_scale, face);
     if box_w <= 0.0 {
         return None;
     }
@@ -8900,33 +9992,14 @@ fn legend_headroom(
         return None;
     }
 
-    // The same points, in the same box, that `legend_ops` will score --
+    // The same obstacles, in the same box, that `legend_ops` will score --
     // taken through `best_corner` itself so the question asked here and
     // the placement made there cannot drift apart.
-    let log_y = panel.yscale == Scale::Log;
-    let log_x = panel.xscale == Scale::Log;
-    let to_px = |x: f64, y: f64| -> (f64, f64) {
-        let x = if log_x { if x > 0.0 { x.log10() } else { xmin } } else { x };
-        let y = if log_y { if y > 0.0 { y.log10() } else { ymin } } else { y };
-        (
-            left + (x - xmin) / (xmax - xmin) * plot_w,
-            bottom - (y - ymin) / (ymax - ymin) * plot_h,
-        )
-    };
-    let points: Vec<(f64, f64)> = panel
-        .series
-        .iter()
-        .flat_map(|s| s.x.iter().zip(s.y.iter()).map(|(&x, &y)| to_px(x, y)))
-        .collect();
-    if points.is_empty() {
-        return None;
-    }
-    let corner = best_corner(left, top, right, bottom, box_w, box_h, &points);
+    let over = 6.0 + TICK_METRIC_BASELINE * tick_scale * 0.75;
+    let obstacles = legend_obstacles(panel, plot_w, over, legend_frame(panel, (left, top, right, bottom), (xmin, xmax), (ymin, ymax)));
+    let corner = best_corner(left, top, right, bottom, box_w, box_h, &obstacles);
     let (bx, by) = inside_position(corner, left, top, right, bottom, box_w, box_h);
-    let covered = points
-        .iter()
-        .any(|&(px, py)| px >= bx && px <= bx + box_w && py >= by && py <= by + box_h);
-    if !covered {
+    if legend_covers(bx, by, box_w, box_h, &obstacles) == 0.0 {
         return None;
     }
 
@@ -8934,7 +10007,7 @@ fn legend_headroom(
     // how far down it has to be for the band to be clear -- both as a
     // fraction of the plot height, so the arithmetic is the same whatever
     // the units.
-    let data_top = points.iter().fold(f64::INFINITY, |m, &(_, py)| m.min(py));
+    let data_top = obstacles.iter().fold(f64::INFINITY, |m, o| m.min(o[1]).min(o[3]));
     let t = (data_top - top) / plot_h;
     let b = band / plot_h;
     if !(t < b) {
@@ -8949,6 +10022,37 @@ fn legend_headroom(
     Some(ymin + span)
 }
 
+/// What to say about commands in formulas that Qu does not know.
+pub fn formula_note(path: &str) -> Option<String> {
+    let names: Vec<String> = unknown_commands().iter().map(|n| format!("`\\{n}`")).collect();
+    let (is, stand) = if names.len() == 1 { ("is not a command", "its name stands") } else { ("are not commands", "their names stand") };
+    (!names.is_empty()).then(|| {
+        format!("{} {is} that Qu knows in a formula, so {stand} in {path} as text. A .tikz file leaves the formulas to LaTeX", names.join(", "))
+    })
+}
+
+/// What to say about the fonts of a PNG or PDF: characters that no font has
+/// (there is `?` for them), and a folder of fonts that has none.
+pub fn font_notes(missing: &std::collections::BTreeSet<char>, path: &str) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let Some(folder) = qu_fonts::empty_folder() {
+        notes.push(format!("the environment variable QU_FONTS names the folder {}, and there is no font in it that Qu can use (.ttf, .otf, .ttc or .otc, whole, and allowed in a document)", folder.display()));
+    }
+    if missing.is_empty() {
+        return notes;
+    }
+    let shown: Vec<String> = missing.iter().take(8).map(|c| format!("`{c}`")).collect();
+    let more = if missing.len() > 8 { ", ..." } else { "" };
+    let shown = shown.join(", ");
+    let (who, then) = if qu_fonts::is_off() {
+        ("Qu has no font", "Without QU_FONTS=none it looks into those of this computer")
+    } else {
+        ("neither Qu nor this computer has a font", "Install one, or name its folder in the environment variable QU_FONTS")
+    };
+    notes.push(format!("{who} with {shown}{more}, so {path} shows `?` there. {then}; an .svg or .html file uses the fonts of the computer it is opened on"));
+    notes
+}
+
 /// Why a visible inside legend still sits on the data, if it does.
 ///
 /// `legend_headroom` clears the ordinary case by making sky above the
@@ -8961,7 +10065,7 @@ pub fn legend_fit_note(fig: &Figure, width: f64, height: f64) -> Option<String> 
     let width = resolved_width(fig, width);
     let height = resolved_height(fig, width, height);
     let tick_scale = fig.tick_size / TICK_METRIC_BASELINE;
-    let title_scale = fig.title_size / DEFAULT_TITLE_SIZE;
+    let title_scale = fig.title_size / TITLE_METRIC_BASELINE;
     let face = face_metrics(&fig.font_family);
     let multi = fig.panels.len() > 1;
     for rect in layout_panels(fig, width, height) {
@@ -8972,7 +10076,7 @@ pub fn legend_fit_note(fig: &Figure, width: f64, height: f64) -> Option<String> 
         // Name the panel when there is more than one, or the reader has a
         // complaint about a figure and no idea which sixth of it to look at.
         let which = if multi { format!("panel {}: ", rect.panel + 1) } else { String::new() };
-        let (box_w, box_h) = legend_box_size(panel, tick_scale, face);
+        let (box_w, box_h) = legend_box_size(panel, panel.legend.columns, tick_scale, face);
         if box_w <= 0.0 {
             continue;
         }
@@ -8983,7 +10087,7 @@ pub fn legend_fit_note(fig: &Figure, width: f64, height: f64) -> Option<String> 
         // legend quietly left inside where it fits is not news.
         let plot_w = rect.w - MARGIN_LEFT * tick_scale - MARGIN_RIGHT;
         let plot_h = rect.h - MARGIN_TOP * title_scale - MARGIN_BOTTOM * tick_scale;
-        if !legend_must_go_outside(panel, plot_w, plot_h, tick_scale, face) {
+        if !legend_plan(panel, plot_w, plot_h, tick_scale, face).outside {
             continue;
         }
         // Only ever offer a remedy that would actually work. Recommending
@@ -9010,19 +10114,11 @@ pub fn legend_fit_note(fig: &Figure, width: f64, height: f64) -> Option<String> 
         let smaller = if pinned {
             None
         } else {
-            let entries = panel.series.iter().filter(|s| s.label.is_some()).count();
+            let entries = panel.series.iter().filter(|s| legend_name(s).is_some()).count();
             let size = panel.legend.font_size.unwrap_or(TICK_METRIC_BASELINE * tick_scale);
-            let padding = panel.legend.padding.unwrap_or(1.0);
-            let has_title = panel.legend.title.is_some();
             let budget = plot_h * LEGEND_MAX_SHARE - LEGEND_CLEARANCE * LEGEND_PAD * tick_scale;
-            let rules = panel
-                .series
-                .iter()
-                .filter_map(|s| s.label.as_deref())
-                .any(label_has_rule);
             let fits = |cols: usize, size: f64| {
-                legend_box_height(entries, cols, size, has_title, padding, tick_scale, rules)
-                    <= budget
+                LegendLayout::of(panel, tick_scale, Some(size), cols, face).is_some_and(|l| l.h <= budget && l.w <= plot_w - 16.0)
             };
             (panel.legend.columns.max(1) + 1..=entries.max(1))
                 .find(|&c| fits(c, size))
@@ -9045,7 +10141,170 @@ pub fn legend_fit_note(fig: &Figure, width: f64, height: f64) -> Option<String> 
     None
 }
 
-fn best_corner(left: f64, top: f64, right: f64, bottom: f64, box_w: f64, box_h: f64, points: &[(f64, f64)]) -> LegendPosition {
+/// What a series is called in the legend. One with an empty name has no entry:
+/// it was a line without words (until v0.4.53).
+fn legend_name(series: &Series) -> Option<&str> {
+    series.label.as_deref().filter(|l| !l.trim().is_empty())
+}
+
+/// What a legend must not cover, in pixels: the pieces of the curves, the
+/// bars, the stems; a marker is a piece without length.
+///
+/// These were the points of the series alone (until v0.4.53), and a line from
+/// one end of the plot to the other, or a bar that ends above the legend, has
+/// none under it.
+///
+/// `place` maps a point of a series, or of a shape (`None`); `over` is what stands above a bar with
+/// its value on it.
+fn legend_obstacles(panel: &Panel, plot_w: f64, over: f64, place: impl Fn(Option<usize>, f64, f64) -> (f64, f64)) -> Vec<[f64; 4]> {
+    let mut out: Vec<[f64; 4]> = Vec::new();
+    let mut add = |a: (f64, f64), b: (f64, f64)| {
+        if a.0.is_finite() && a.1.is_finite() && b.0.is_finite() && b.1.is_finite() {
+            out.push([a.0, a.1, b.0, b.1]);
+        }
+    };
+    let groups = panel.series.iter().filter(|s| s.marker == "groupbar").count().max(1);
+    let mut group = 0;
+    let mut stacked: Vec<f64> = Vec::new();
+    for (i, s) in panel.series.iter().enumerate() {
+        let (glyph, from_marker) = split_marker(&s.marker);
+        let n = s.x.len().min(s.y.len());
+        let i = Some(i);
+        let at = |k: usize| place(i, s.x[k], s.y[k]);
+        match glyph {
+            "bar" | "groupbar" | "stackbar" => {
+                let each = plot_w / n.max(1) as f64;
+                let (half, aside) = if glyph == "groupbar" {
+                    let w = each / groups as f64 * 0.8;
+                    group += 1;
+                    (w / 2.0, (group as f64 - 1.0 - (groups as f64 - 1.0) / 2.0) * w)
+                } else {
+                    (each * 0.3, 0.0)
+                };
+                if glyph == "stackbar" && stacked.len() < n {
+                    stacked.resize(n, 0.0);
+                }
+                for k in 0..n {
+                    let base = if glyph == "stackbar" { stacked[k] } else { 0.0 };
+                    let foot = place(i, s.x[k], base);
+                    let head = place(i, s.x[k], base + s.y[k]);
+                    if glyph == "stackbar" {
+                        stacked[k] += s.y[k];
+                    }
+                    let head = if s.show_values { (head.0, head.1.min(foot.1) - over) } else { head };
+                    for dx in [aside - half, aside, aside + half] {
+                        add((foot.0 + dx, foot.1), (head.0 + dx, head.1));
+                    }
+                    add((head.0 + aside - half, head.1), (head.0 + aside + half, head.1));
+                }
+            }
+            "stem" => (0..n).for_each(|k| add(place(i, s.x[k], 0.0), at(k))),
+            "step" | "stair" => {
+                for k in 1..n {
+                    let (a, b) = (at(k - 1), at(k));
+                    add(a, (b.0, a.1));
+                    add((b.0, a.1), b);
+                }
+            }
+            _ => {
+                let joined = joining_line(s, glyph, from_marker).is_some();
+                // points on one and the same pixel are one
+                let mut last: Option<(f64, f64)> = None;
+                for k in 0..n {
+                    let p = at(k);
+                    if !(p.0.is_finite() && p.1.is_finite()) {
+                        last = None;
+                        continue;
+                    }
+                    if last.is_some_and(|l| (l.0 - p.0).abs() < 0.5 && (l.1 - p.1).abs() < 0.5) {
+                        continue;
+                    }
+                    if !joined || last.is_none() {
+                        add(p, p);
+                    }
+                    if let (true, Some(l)) = (joined, last) {
+                        add(l, p);
+                    }
+                    last = Some(p);
+                }
+            }
+        }
+    }
+    let mut path = |x: &[f64], y: &[f64]| {
+        let at: Vec<(f64, f64)> = x.iter().zip(y).map(|(&x, &y)| place(None, x, y)).collect();
+        at.windows(2).for_each(|w| add(w[0], w[1]));
+    };
+    for shape in &panel.shapes {
+        match shape {
+            Shape::ErrorBar { x, y, err, .. } => path(&[*x, *x], &[y - err, y + err]),
+            Shape::FillBetween { x, y_lo, y_hi, .. } => {
+                path(x, y_lo);
+                path(x, y_hi);
+            }
+            Shape::Curve { points, .. } => {
+                let (x, y): (Vec<f64>, Vec<f64>) = points.iter().copied().unzip();
+                path(&x, &y);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// How much of that lies under a box: lengths, and eight for a marker.
+fn legend_covers(bx: f64, by: f64, box_w: f64, box_h: f64, obstacles: &[[f64; 4]]) -> f64 {
+    let (x_end, y_end) = (bx + box_w, by + box_h);
+    let mut sum = 0.0;
+    for &[x1, y1, x2, y2] in obstacles {
+        if x1.max(x2) < bx || x1.min(x2) > x_end || y1.max(y2) < by || y1.min(y2) > y_end {
+            continue;
+        }
+        let (dx, dy) = (x2 - x1, y2 - y1);
+        if dx == 0.0 && dy == 0.0 {
+            sum += 8.0;
+            continue;
+        }
+        // the part of the piece from `t0` to `t1` is in the box
+        let (mut t0, mut t1) = (0.0f64, 1.0f64);
+        for (from, step, lo, hi) in [(x1, dx, bx, x_end), (y1, dy, by, y_end)] {
+            if step != 0.0 {
+                let (a, b) = ((lo - from) / step, (hi - from) / step);
+                t0 = t0.max(a.min(b));
+                t1 = t1.min(a.max(b));
+            }
+        }
+        if t1 > t0 {
+            sum += (t1 - t0) * dx.hypot(dy);
+        }
+    }
+    sum
+}
+
+/// Where the points of series `i` are, for a panel laid out between `left` and
+/// `bottom` with the limits `x` and `y` (of a log axis: their logarithms). The
+/// second axes take theirs from the panel, as the drawing does.
+fn legend_frame(panel: &Panel, (left, top, right, bottom): (f64, f64, f64, f64), x: (f64, f64), y: (f64, f64)) -> impl Fn(Option<usize>, f64, f64) -> (f64, f64) + '_ {
+    let second = |lim: Option<(f64, f64)>, log: bool, on: &dyn Fn(usize) -> bool, of: fn(&Series) -> &Vec<f64>| {
+        let values = panel.series.iter().enumerate().filter(|(i, _)| on(*i)).flat_map(|(_, s)| of(s).iter().copied());
+        axis_range(lim, log, data_extent(values, log, !panel.tight))
+    };
+    let (log_x, log_y) = (panel.xscale == Scale::Log, panel.yscale == Scale::Log);
+    let (log_x2, log_y2) = (panel.xscale2.unwrap_or(panel.xscale) == Scale::Log, panel.yscale2.unwrap_or(panel.yscale) == Scale::Log);
+    let x2 = second(panel.xlim2, log_x2, &|i| panel.is_top_axis(i), |s| &s.x);
+    let y2 = second(panel.ylim2, log_y2, &|i| panel.is_right_axis(i), |s| &s.y);
+    move |i, px, py| {
+        let (x, log_x) = if i.is_some_and(|i| panel.is_top_axis(i)) { (x2, log_x2) } else { (x, log_x) };
+        let (y, log_y) = if i.is_some_and(|i| panel.is_right_axis(i)) { (y2, log_y2) } else { (y, log_y) };
+        // what is not on a log axis stands at its foot, as the foot of a bar
+        let on = |v: f64, log: bool, lo: f64| if !log { v } else if v > 0.0 { v.log10() } else { lo };
+        (
+            left + (on(px, log_x, x.0) - x.0) / (x.1 - x.0) * (right - left),
+            bottom - (on(py, log_y, y.0) - y.0) / (y.1 - y.0) * (bottom - top),
+        )
+    }
+}
+
+fn best_corner(left: f64, top: f64, right: f64, bottom: f64, box_w: f64, box_h: f64, obstacles: &[[f64; 4]]) -> LegendPosition {
     const CANDIDATES: [LegendPosition; 8] = [
         LegendPosition::TopRight,
         LegendPosition::TopLeft,
@@ -9059,14 +10318,12 @@ fn best_corner(left: f64, top: f64, right: f64, bottom: f64, box_w: f64, box_h: 
     CANDIDATES
         .iter()
         .copied()
-        .min_by_key(|&pos| {
+        .map(|pos| {
             let (bx, by) = inside_position(pos, left, top, right, bottom, box_w, box_h);
-            points
-                .iter()
-                .filter(|&&(px, py)| px >= bx && px <= bx + box_w && py >= by && py <= by + box_h)
-                .count()
+            (pos, legend_covers(bx, by, box_w, box_h, obstacles))
         })
-        .unwrap_or(LegendPosition::TopRight)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(LegendPosition::TopRight, |(pos, _)| pos)
 }
 
 // -------------------------------------------------------------- renderers
@@ -9360,14 +10617,38 @@ fn latex_symbol(name: &str) -> Option<&'static str> {
         "pm" => "\u{00B1}", "mp" => "\u{2213}", "times" => "\u{00D7}", "cdot" => "\u{22C5}",
         "div" => "\u{00F7}", "infty" => "\u{221E}", "leq" => "\u{2264}", "geq" => "\u{2265}",
         "neq" => "\u{2260}", "approx" => "\u{2248}", "equiv" => "\u{2261}", "sim" => "\u{223C}",
+        "le" => "\u{2264}", "ge" => "\u{2265}", "ne" => "\u{2260}", "cong" => "\u{2245}",
+        "asymp" => "\u{224D}", "parallel" => "\u{2225}", "perp" => "\u{22A5}", "angle" => "\u{2220}",
+        "mid" => "\u{2223}", "vert" => "|", "Vert" => "\u{2016}",
+        "lvert" => "|", "rvert" => "|", "lVert" => "\u{2016}", "rVert" => "\u{2016}", "colon" => ":",
+        "langle" => "\u{27E8}", "rangle" => "\u{27E9}", "lfloor" => "\u{230A}", "rfloor" => "\u{230B}",
+        "lceil" => "\u{2308}", "rceil" => "\u{2309}", "lbrace" => "{", "rbrace" => "}",
+        "hbar" => "\u{210F}", "Re" => "Re", "Im" => "Im", "aleph" => "\u{2135}", "AA" => "\u{00C5}",
+        "dagger" => "\u{2020}", "bullet" => "\u{2022}", "ast" => "\u{2217}", "star" => "\u{22C6}",
+        "triangle" => "\u{25B3}", "top" => "\u{22A4}", "therefore" => "\u{2234}",
+        "oplus" => "\u{2295}", "otimes" => "\u{2297}", "odot" => "\u{2299}",
+        "varrho" => "\u{03F1}", "varsigma" => "\u{03C2}", "varpi" => "\u{03D6}", "Upsilon" => "\u{03A5}",
+        "oint" => "\u{222E}", "iint" => "\u{222C}", "imath" => "\u{0131}", "jmath" => "\u{0237}",
+        "dots" => "\u{2026}", "dotsc" => "\u{2026}", "dotsb" => "\u{22EF}", "vdots" => "\u{22EE}",
+        // not an em space, which few text faces have
+        "quad" => "\u{00A0}\u{00A0}\u{00A0}",
+        "qquad" => "\u{00A0}\u{00A0}\u{00A0}\u{00A0}\u{00A0}\u{00A0}",
         "propto" => "\u{221D}", "partial" => "\u{2202}", "nabla" => "\u{2207}", "sum" => "\u{2211}",
         "int" => "\u{222B}", "sqrt" => "\u{221A}", "circ" => "\u{00B0}", "degree" => "\u{00B0}",
         "rightarrow" => "\u{2192}", "leftarrow" => "\u{2190}", "cdots" => "\u{22EF}", "ldots" => "\u{2026}",
         // Arrows a caption actually reaches for, beyond the two above.
         "to" => "\u{2192}", "uparrow" => "\u{2191}", "downarrow" => "\u{2193}",
-        "leftrightarrow" => "\u{2194}", "Rightarrow" => "\u{21D2}",
+        "leftrightarrow" => "\u{2194}", "Rightarrow" => "\u{21D2}", "implies" => "\u{21D2}",
+        "Leftarrow" => "\u{21D0}", "Leftrightarrow" => "\u{21D4}", "iff" => "\u{21D4}",
+        "gets" => "\u{2190}", "longrightarrow" => "\u{2192}", "longleftarrow" => "\u{2190}",
+        "mapsto" => "\u{21A6}", "nearrow" => "\u{2197}", "searrow" => "\u{2198}",
         // Relations and set notation that turn up in a figure legend.
         "ll" => "\u{226A}", "gg" => "\u{226B}", "simeq" => "\u{2243}",
+        "notin" => "\u{2209}", "subset" => "\u{2282}", "supset" => "\u{2283}",
+        "subseteq" => "\u{2286}", "supseteq" => "\u{2287}", "cup" => "\u{222A}", "cap" => "\u{2229}",
+        "emptyset" => "\u{2205}", "varnothing" => "\u{2205}", "setminus" => "\u{2216}",
+        "wedge" => "\u{2227}", "land" => "\u{2227}", "vee" => "\u{2228}", "lor" => "\u{2228}",
+        "neg" => "\u{00AC}", "lnot" => "\u{00AC}",
         "in" => "\u{2208}", "forall" => "\u{2200}", "exists" => "\u{2203}",
         "prod" => "\u{220F}", "prime" => "\u{2032}", "ell" => "\u{2113}",
         "varepsilon" => "\u{03B5}", "vartheta" => "\u{03D1}", "varphi" => "\u{03D5}",
@@ -9379,10 +10660,36 @@ fn latex_symbol(name: &str) -> Option<&'static str> {
         // of the unknown-macro fallback.
         "ln" => "ln", "log" => "log", "exp" => "exp", "det" => "det",
         "min" => "min", "max" => "max", "arg" => "arg", "sin" => "sin",
-        "cos" => "cos", "tan" => "tan", "lim" => "lim", "mathrm" => "",
-        "text" => "", "mathbf" => "", "mathit" => "", "mathcal" => "",
+        "cos" => "cos", "tan" => "tan", "lim" => "lim", "cot" => "cot", "sec" => "sec", "csc" => "csc",
+        "sinh" => "sinh", "cosh" => "cosh", "tanh" => "tanh", "coth" => "coth",
+        "arcsin" => "arcsin", "arccos" => "arccos", "arctan" => "arctan",
+        "sup" => "sup", "inf" => "inf", "dim" => "dim", "ker" => "ker", "gcd" => "gcd", "Pr" => "Pr",
+        "mathrm" | "text" | "mathbf" | "mathit" | "mathcal" | "mathbb" | "mathsf" | "mathtt" | "mathfrak"
+        | "mathscr" | "boldsymbol" | "bm" | "operatorname" | "textrm" | "textbf" | "textit" | "textsf"
+        | "texttt" | "mbox" | "mathnormal" => "",
         _ => return None,
     })
+}
+
+/// What says how large something is set, which a line of text does not need:
+/// `\left(` is a bracket, and `\displaystyle` is nothing at all.
+fn draws_nothing(name: &str) -> bool {
+    matches!(
+        name,
+        "left" | "right" | "middle" | "big" | "Big" | "bigg" | "Bigg" | "bigl" | "bigr" | "Bigl" | "Bigr" | "biggl"
+            | "biggr" | "Biggl" | "Biggr" | "displaystyle" | "textstyle" | "scriptstyle" | "limits" | "nolimits"
+    )
+}
+
+thread_local! {
+    /// The commands in formulas that Qu does not know, since `savefig` began.
+    static UNKNOWN_COMMANDS: std::cell::RefCell<BTreeSet<String>> = const { std::cell::RefCell::new(BTreeSet::new()) };
+}
+
+/// The commands that Qu did not know in the formulas drawn since the last
+/// call. Their names stand in the figure as words.
+pub fn unknown_commands() -> BTreeSet<String> {
+    UNKNOWN_COMMANDS.take()
 }
 
 /// A combining mark for the accent macros, applied to the character that
@@ -9399,6 +10706,7 @@ fn latex_rule_accent(name: &str) -> Option<Overline> {
     Some(match name {
         "hat" | "widehat" => Overline::Hat,
         "bar" | "overline" => Overline::Bar,
+        "underline" => Overline::Under,
         _ => return None,
     })
 }
@@ -9408,7 +10716,12 @@ fn latex_accent(name: &str) -> Option<char> {
         "tilde" | "widetilde" => '\u{0303}',
         "dot" => '\u{0307}',
         "ddot" => '\u{0308}',
-        "vec" => '\u{20D7}',
+        "vec" | "overrightarrow" => '\u{20D7}',
+        "acute" => '\u{0301}',
+        "grave" => '\u{0300}',
+        "breve" => '\u{0306}',
+        "check" => '\u{030C}',
+        "mathring" => '\u{030A}',
         _ => return None,
     })
 }
@@ -9431,7 +10744,8 @@ fn latex_escape(c: char) -> Option<&'static str> {
         '}' => "}",
         // LaTeX's thin/medium/thick spaces and its negative space. A
         // legend written `$\pm$\,s.e.` expects a gap, not "±s.e.".
-        ',' | ';' | ':' | ' ' => "\u{2009}",
+        ',' | ';' | ':' | ' ' | '>' => "\u{2009}",
+        '|' => "\u{2016}",
         '!' => "",
         _ => return None,
     })
@@ -9581,10 +10895,26 @@ fn read_math_token(chars: &[char]) -> (String, usize) {
             let (text, n) = read_balanced_group(chars, '(', ')');
             (text, skip + n)
         }
+        // A command with the groups that belong to it: `R_\mathrm{ct}` was an
+        // R and a "ct" of the same size on the same line, and `x^\frac{1}{2}`
+        // was "x/12" (until v0.4.53).
         Some('\\') => {
-            let mut j = 1;
-            while j < chars.len() && chars[j].is_ascii_alphabetic() {
-                j += 1;
+            let name: String = chars[1..].iter().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let mut j = 1 + name.len();
+            if name.is_empty() {
+                j = chars.len().min(2);
+            }
+            if name == "sqrt" && chars.get(j) == Some(&'[') {
+                j += read_balanced_group(&chars[j..], '[', ']').1;
+            }
+            let groups = match name.as_str() {
+                "frac" | "dfrac" | "tfrac" | "cfrac" | "binom" | "dbinom" | "tbinom" => 2,
+                "sqrt" => 1,
+                n if latex_accent(n).is_some() || latex_rule_accent(n).is_some() || latex_symbol(n) == Some("") => 1,
+                _ => 0,
+            };
+            for _ in 0..groups {
+                j += read_math_token(&chars[j..]).1;
             }
             (chars[..j].iter().collect(), skip + j)
         }
@@ -9608,12 +10938,15 @@ fn read_math_token(chars: &[char]) -> (String, usize) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Overline {
     None,
-    /// A horizontal rule spanning the run: a radical's vinculum, and
-    /// `\overline`/`ar`.
+    /// The rule of `\overline` and `\bar`.
     Bar,
-    /// A chevron: `\hat`/`\widehat`. Drawn as a bar in SVG, where the
-    /// browser lays the text out and the exact extent of a run is not
-    /// ours to know; drawn as a real chevron in PDF, where it is.
+    /// The rule of a root, over all that is under it.
+    Root,
+    /// The rule of `\underline`.
+    Under,
+    /// `\hat` and `\widehat`: a chevron over the run in a PDF. An SVG, where
+    /// the browser lays out the text and the width of a run is not known, has
+    /// the sign for it.
     Hat,
 }
 
@@ -9634,16 +10967,99 @@ pub struct MathRun {
     /// A maths variable, set italic.
     pub italic: bool,
     pub over: Overline,
+    /// The rule over the run before this one goes on over this one.
+    pub joined: bool,
 }
 
 impl MathRun {
     fn plain(text: String, italic: bool) -> Self {
-        Self { text, dy: 0.0, scale: 1.0, italic, over: Overline::None }
+        Self { text, dy: 0.0, scale: 1.0, italic, over: Overline::None, joined: false }
     }
 }
 
 fn parse_math_spans(math: &str) -> Vec<MathRun> {
-    parse_math_runs(math, false)
+    parse_math_runs(&with_single_backslashes(math), false, false)
+}
+
+/// A piece of a label: a formula without its dollar signs, or text.
+struct LabelPart<'a> {
+    formula: bool,
+    text: String,
+    /// As it is written, dollar signs included.
+    raw: &'a str,
+}
+
+/// Cuts a label into its text and its formulas.
+///
+/// Outside of a formula `\$` is a dollar sign, and so is a `$` that nothing
+/// closes. Until v0.4.53 both were left out, and "5 $ and 6 $" was the formula
+/// " and " between two numbers.
+fn label_parts(text: &str) -> Vec<LabelPart<'_>> {
+    let closing = |s: &str| {
+        let mut escaped = false;
+        s.char_indices().find_map(|(i, c)| {
+            let literal = std::mem::take(&mut escaped);
+            escaped = c == '\\' && !literal;
+            (c == '$' && !literal).then_some(i)
+        })
+    };
+    let digit = |s: &str| s.starts_with(|c: char| c.is_ascii_digit());
+    let mut parts = Vec::new();
+    let mut plain = String::new();
+    let (mut from, mut at) = (0, 0);
+    while at < text.len() {
+        let rest = &text[at..];
+        // the string "\\$5" of Qu has both of its backslashes here
+        let slashes = rest.len() - rest.trim_start_matches('\\').len();
+        if (1..=2).contains(&slashes) && rest[slashes..].starts_with('$') {
+            plain.push('$');
+            at += slashes + 1;
+            continue;
+        }
+        let formula = rest.strip_prefix('$').and_then(|inner| {
+            // `$$x$$` is a formula too
+            let twice = inner.strip_prefix('$').filter(|b| closing(b).is_some_and(|end| b[end..].starts_with("$$")));
+            let (marks, body) = twice.map_or((1, inner), |b| (2, b));
+            let end = closing(body)?;
+            // "$5 and $6" are two prices
+            let prices = digit(body) && body[..end].ends_with(' ') && digit(&body[end + 1..]);
+            (!prices).then_some((body[..end].to_string(), 2 * marks + end))
+        });
+        if let Some((body, len)) = formula {
+            if !plain.is_empty() {
+                parts.push(LabelPart { formula: false, text: std::mem::take(&mut plain), raw: &text[from..at] });
+            }
+            parts.push(LabelPart { formula: true, text: body, raw: &rest[..len] });
+            at += len;
+            from = at;
+            continue;
+        }
+        let c = rest.chars().next().unwrap_or_default();
+        plain.push(c);
+        at += c.len_utf8();
+    }
+    if !plain.is_empty() {
+        parts.push(LabelPart { formula: false, text: plain, raw: &text[from..] });
+    }
+    parts
+}
+
+/// A string of Qu keeps both backslashes of `"$\\hat Z$"`, which other languages
+/// need there. In a formula on one line, two before a command are one.
+fn with_single_backslashes(math: &str) -> String {
+    let mut out = String::with_capacity(math.len());
+    let mut chars = math.chars().peekable();
+    while let Some(c) = chars.next() {
+        out.push(c);
+        if c == '\\' && chars.peek() == Some(&'\\') {
+            chars.next();
+            // and `\\` at the end, or before a space, is a line break
+            if !chars.peek().is_some_and(|n| n.is_ascii_alphabetic() || ",;:!%|{}&#_".contains(*n)) {
+                out.push('\\');
+            }
+        }
+    }
+    out
 }
 
 /// Whether a character set in maths is a variable, and so italic.
@@ -9673,7 +11089,12 @@ fn push_runs(
     upright: bool,
     over: Overline,
 ) {
-    for r in parse_math_runs(token, upright) {
+    push_parsed(spans, cur, cur_italic, parse_math_runs(token, upright, false), over);
+}
+
+fn push_parsed(spans: &mut Vec<MathRun>, cur: &mut String, cur_italic: &mut bool, runs: Vec<MathRun>, over: Overline) {
+    let mut joined = false;
+    for mut r in runs {
         let simple = r.dy == 0.0 && r.scale == 1.0 && r.over == Overline::None;
         // A run that is merely more text in the same style joins the one
         // being accumulated; anything with its own geometry -- a script, a
@@ -9685,23 +11106,155 @@ fn push_runs(
             *cur_italic = r.italic;
             cur.push_str(&r.text);
         } else {
-            // An outer rule wins: `\sqrt{\hat{x}}` is under the radical's
-            // bar, and nesting two rules on one run would draw them at the
-            // same height.
-            let inner = if over == Overline::None { r.over } else { over };
-            spans.push(MathRun { over: inner, ..r });
+            // `\sqrt{\hat{x}}` has two things over its letter. The rule of
+            // the root is drawn, and the hat is a sign on the letter.
+            if over != Overline::None {
+                if !r.joined {
+                    r.text = with_sign(&r.text, r.over);
+                }
+                r.over = over;
+                r.joined = joined;
+                joined = true;
+            }
+            spans.push(r);
             *cur_italic = false;
         }
     }
 }
 
+/// A hat or a bar as a sign on the middle letter of the text.
+fn with_sign(text: &str, over: Overline) -> String {
+    let sign = match over {
+        Overline::Hat => '\u{0302}',
+        Overline::Bar => '\u{0304}',
+        _ => return text.to_string(),
+    };
+    let letters = text.chars().filter(|c| !qu_fonts::accent(*c)).count();
+    let (mut out, mut nth) = (String::new(), 0);
+    for c in text.chars() {
+        out.push(c);
+        if !qu_fonts::accent(c) {
+            nth += 1;
+            if nth == letters.div_ceil(2) {
+                out.push(sign);
+            }
+        }
+    }
+    out
+}
+
+/// Whether half of a fraction needs brackets when the fraction stands on one
+/// line: `\frac{a+b}{c}` is `(a+b)/c`. What is under a rule of its own, or
+/// raised or lowered, belongs to what it stands at.
+fn is_compound(runs: &[MathRun], above: bool) -> bool {
+    let text: String = runs
+        .iter()
+        .filter(|r| r.dy == 0.0)
+        .map(|r| if matches!(r.over, Overline::None | Overline::Under) { r.text.as_str() } else { "x" })
+        .collect();
+    // the space that ends the name of a command is none in the formula
+    let text = text.replace("\u{2202} ", "\u{2202}").replace("\u{2207} ", "\u{2207}");
+    let text = text.trim();
+    // `-t/5` is the same whatever the sign belongs to
+    let text = if above { text.trim_start_matches('\u{2212}').trim_start() } else { text };
+    let single = |c: char| c.is_alphanumeric() || qu_fonts::accent(c) || "\u{221A}.'\u{2032}\u{2202}\u{2207}\u{221E}%\u{00B0}".contains(c);
+    if text.chars().all(single) {
+        return false;
+    }
+    // one pair of brackets round everything
+    let mut depth = 0;
+    let closes = text.char_indices().find_map(|(i, c)| {
+        depth += match c {
+            '(' | '[' => 1,
+            ')' | ']' => -1,
+            _ => 0,
+        };
+        (depth == 0).then_some(i + c.len_utf8())
+    });
+    !(text.starts_with(['(', '[']) && closes == Some(text.len()))
+}
+
+/// Whether what follows a fraction is multiplied with it, as in
+/// `\frac{a}{b}c`, or raises it. On one line that is `(a/b)c`. `before` is the
+/// formula up to the fraction: it says whether a `|` opens or closes.
+fn goes_on(before: &[char], rest: &[char]) -> bool {
+    let opens = || {
+        let text: String = before.iter().collect();
+        (text.matches('|').count() + text.matches("\\vert").count() + text.matches("\\Vert").count()) % 2 == 0
+    };
+    let mut at = 0;
+    loop {
+        match &rest[at..] {
+            [] => return false,
+            [c, ..] if c.is_whitespace() || *c == '~' => at += 1,
+            ['\\', ',' | ';' | ':' | '!' | '>' | ' ', ..] => at += 2,
+            ['\\', '{', ..] => return true,
+            ['|', ..] | ['\\', '|', ..] => return opens(),
+            ['\\', name @ ..] => {
+                let name: String = name.iter().take_while(|c| c.is_ascii_alphabetic()).collect();
+                match name.as_str() {
+                    "right" | "bigr" | "Bigr" | "biggr" | "Biggr" | "middle" => return false,
+                    "vert" | "Vert" => return opens(),
+                    "langle" | "lvert" | "lVert" | "lfloor" | "lceil" | "lbrace" | "infty" => return true,
+                    "sum" | "prod" | "int" | "iint" | "oint" | "binom" | "dbinom" | "tbinom" => return true,
+                    "mbox" => return false,
+                    n if n.starts_with("text") => return false,
+                    n if draws_nothing(n) => at += 1 + n.len(),
+                    n => {
+                        return latex_accent(n).is_some()
+                            || latex_rule_accent(n).is_some()
+                            || n.ends_with("frac")
+                            || latex_symbol(n).is_some_and(|s| s.chars().all(|c| c.is_alphabetic() || "\u{221A}\u{2202}\u{2207}".contains(c)))
+                    }
+                }
+            }
+            [c, ..] => return c.is_alphanumeric() || "^_([{'!".contains(*c),
+        }
+    }
+}
+
+/// Whether a formula goes on with a letter, a digit or a group of them, which
+/// stand a little apart from the name of a function: `\sin\theta`.
+fn a_letter_comes(rest: &[char]) -> bool {
+    match rest {
+        ['{', inner @ ..] => a_letter_comes(inner),
+        ['\\', name @ ..] => {
+            let name: String = name.iter().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let symbol = latex_symbol(&name);
+            name == "sqrt"
+                || latex_accent(&name).is_some()
+                || latex_rule_accent(&name).is_some()
+                // the name of a function brings its own space
+                || name != "operatorname" && symbol.is_some_and(|s| s.chars().all(|c| c.is_alphabetic() && !c.is_ascii()))
+        }
+        [c, ..] => c.is_alphanumeric(),
+        [] => false,
+    }
+}
+
+/// Whether a formula goes on with a fraction that begins with a digit.
+fn fraction_with_a_digit(rest: &[char]) -> bool {
+    match rest {
+        [c, rest @ ..] if c.is_whitespace() || *c == '{' => fraction_with_a_digit(rest),
+        ['\\', name @ ..] => {
+            let word: String = name.iter().take_while(|c| c.is_ascii_alphabetic()).collect();
+            matches!(word.as_str(), "frac" | "dfrac" | "tfrac" | "cfrac")
+                && read_math_token(&name[word.len()..]).0.trim_start().starts_with(|c: char| c.is_ascii_digit())
+        }
+        _ => false,
+    }
+}
+
 /// `parse_math_spans`, plus the `upright` flag that `\mathrm{...}` sets on
-/// everything inside it.
-fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
+/// everything inside it, and `held`: what stands before or behind this group
+/// holds on to all of it, as in `{\frac{a}{b}}^2`. A fraction that is the whole
+/// group has brackets then.
+fn parse_math_runs(math: &str, upright: bool, held: bool) -> Vec<MathRun> {
     const SUP_DY: f64 = -0.35;
     const SUB_DY: f64 = 0.25;
     const SCRIPT_SCALE: f64 = 0.72;
     let chars: Vec<char> = math.chars().collect();
+    let mut upright = upright;
     let mut spans: Vec<MathRun> = Vec::new();
     // The run being accumulated, and whether it is italic. A run is
     // flushed whenever the italic flag changes, so `$T_{\mathrm{rec}}$`
@@ -9725,9 +11278,28 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
             }
         };
     }
+    // The name of a function was the last thing but scripts and spaces, or a
+    // sign such as the nabla: it is for all of a fraction that follows,
+    // `\sin\frac{x}{2}`. `apart` says that nothing but scripts came since a name.
+    let (mut named, mut apart) = (false, false);
     while i < chars.len() {
+        let (after_name, close) = (std::mem::take(&mut named), std::mem::take(&mut apart));
+        if close && a_letter_comes(&chars[i..]) {
+            push_text!(spans, cur, cur_italic, "\u{2009}", true);
+        }
+        // Whether a fraction from here on, or a group, needs brackets for what
+        // is before it.
+        let holds = |spans: &[MathRun], cur: &str| -> bool {
+            let mut back = cur.chars().rev().chain(spans.iter().rev().flat_map(|r| r.text.chars().rev())).peekable();
+            let gap = back.peek().is_some_and(|c| c.is_whitespace());
+            let Some(c) = back.find(|c| !c.is_whitespace()) else { return false };
+            // `10\frac{1}{T}` is not 101/T
+            let digits = fraction_with_a_digit(&chars[i..]) && (c.is_numeric() || !gap && (c.is_alphabetic() || ")]'\u{2032}".contains(c)));
+            matches!(c, '/' | '\u{00F7}') || digits
+        };
         match chars[i] {
             c @ ('^' | '_') => {
+                (named, apart) = (after_name, close);
                 if !cur.is_empty() {
                     spans.push(MathRun::plain(std::mem::take(&mut cur), cur_italic));
                     cur_italic = false;
@@ -9748,20 +11320,23 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                 // Recursed rather than flattened, so a subscript keeps its
                 // own styling: `Z_k` italicises the k, `\Delta_{\mathrm{real}}`
                 // does not.
-                for r in parse_math_runs(&token, upright) {
-                    spans.push(MathRun {
-                        text: expand_script_macros(&r.text),
-                        dy,
-                        scale,
-                        italic: r.italic,
-                        over: r.over,
-                    });
+                // A script of a script is smaller again, and at its own
+                // height: 10^{x^2} is not 10^{x2}.
+                for r in parse_math_runs(&token, upright, false) {
+                    spans.push(MathRun { text: expand_script_macros(&r.text), dy: dy + r.dy * scale, scale: scale * r.scale, ..r });
                 }
+            }
+            // a space where LaTeX does not break the line
+            '~' => {
+                named = after_name;
+                push_text!(spans, cur, cur_italic, "\u{00A0}", true);
+                i += 1;
             }
             '\\' => {
                 // A non-alphabetic character after the backslash is an
                 // escape (`\%`, `\,`), not a macro name.
                 if let Some(rep) = chars.get(i + 1).copied().and_then(latex_escape) {
+                    named = after_name && matches!(rep, "" | "\u{2009}");
                     push_text!(spans, cur, cur_italic, rep, true);
                     i += 2;
                     continue;
@@ -9771,6 +11346,19 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                     j += 1;
                 }
                 let name: String = chars[i + 1..j].iter().collect();
+
+                if draws_nothing(&name) {
+                    (named, apart) = (after_name, close);
+                    // `\left.` is a bracket that is not there
+                    i = j + usize::from(matches!(name.as_str(), "left" | "right") && chars.get(j) == Some(&'.'));
+                    continue;
+                }
+                // `{\rm Hz}`: all that follows in the group
+                if matches!(name.as_str(), "rm" | "bf" | "sf" | "tt") {
+                    upright = true;
+                    i = j + chars[j..].iter().take_while(|c| c.is_whitespace()).count();
+                    continue;
+                }
 
                 // An accent applies to whatever follows, so it has to be
                 // handled before the symbol table: `\hat{x}` is a mark over
@@ -9797,8 +11385,13 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                     push_runs(&mut spans, &mut cur, &mut cur_italic, &token, upright, Overline::None);
                     // The small marks -- a tilde, a dot, an arrow -- stay
                     // combining characters: they are not rules, and the
-                    // face that carries Greek carries these too.
-                    push_text!(spans, cur, cur_italic, mark.to_string(), true);
+                    // face that carries Greek carries these too. One stands
+                    // in the run of its letter, or a browser sets it beside
+                    // the letter.
+                    match spans.last_mut().filter(|_| cur.is_empty()) {
+                        Some(r) => r.text.push(mark),
+                        None => cur.push(mark),
+                    }
                     i = j + consumed;
                     continue;
                 }
@@ -9829,33 +11422,97 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                     // reads as a function applied to 2L as readily as the
                     // root of it -- and a figure caption sitting beside a
                     // typeset equation was visibly not the same expression.
+                    //
+                    // `\sqrt[3]{x}`: the number stands small before the sign.
+                    if chars.get(j) == Some(&'[') {
+                        let (degree, consumed) = read_balanced_group(&chars[j..], '[', ']');
+                        if !cur.is_empty() {
+                            spans.push(MathRun::plain(std::mem::take(&mut cur), cur_italic));
+                            cur_italic = false;
+                        }
+                        for r in parse_math_runs(&degree, upright, false) {
+                            spans.push(MathRun { dy: SUP_DY + r.dy * SCRIPT_SCALE, scale: SCRIPT_SCALE * r.scale, ..r });
+                        }
+                        j += consumed;
+                    }
                     let (token, consumed) = read_math_token(&chars[j..]);
                     push_text!(spans, cur, cur_italic, "\u{221A}", true);
-                    push_runs(&mut spans, &mut cur, &mut cur_italic, &token, upright, Overline::Bar);
+                    push_runs(&mut spans, &mut cur, &mut cur_italic, &token, upright, Overline::Root);
                     i = j + consumed;
                     continue;
                 }
-                if name == "frac" {
+                // `n` raised and `k` lowered between brackets
+                if matches!(name.as_str(), "binom" | "dbinom" | "tbinom") {
+                    let (n, c1) = read_math_token(&chars[j..]);
+                    let (k, c2) = read_math_token(&chars[j + c1..]);
+                    push_runs(&mut spans, &mut cur, &mut cur_italic, &format!("({{}}^{{{n}}}_{{{k}}})"), upright, Overline::None);
+                    i = j + c1 + c2;
+                    continue;
+                }
+                if name == "mathbb" {
+                    let (token, consumed) = read_math_token(&chars[j..]);
+                    let double = |c| "CHNPQRZ".find(c).and_then(|at| "\u{2102}\u{210D}\u{2115}\u{2119}\u{211A}\u{211D}\u{2124}".chars().nth(at)).unwrap_or(c);
+                    push_text!(spans, cur, cur_italic, token.chars().map(double).collect::<String>(), true);
+                    i = j + consumed;
+                    continue;
+                }
+                if matches!(name.as_str(), "frac" | "dfrac" | "tfrac" | "cfrac") {
                     let (num, c1) = read_math_token(&chars[j..]);
                     let (den, c2) = read_math_token(&chars[j + c1..]);
-                    let (num, den) = (expand_math_group(&num), expand_math_group(&den));
-                    let frac = match (num.as_str(), den.as_str()) {
-                        ("1", "2") => "\u{00BD}".to_string(),
-                        ("1", "3") => "\u{2153}".to_string(),
-                        ("2", "3") => "\u{2154}".to_string(),
-                        ("1", "4") => "\u{00BC}".to_string(),
-                        ("3", "4") => "\u{00BE}".to_string(),
-                        // Written on ONE line, so precedence has to be
-                        // restored with brackets that the stacked form
-                        // carries for free. `\frac{a+b}{c}` came out as
-                        // "a+b/c", which does not merely look plainer than
-                        // a real fraction -- it says something else: a
-                        // reader parses it as a + b/c. Bracket either half
-                        // that is more than a single symbol.
-                        _ => format!("{}/{}", bracket_if_compound(&num), bracket_if_compound(&den)),
-                    };
-                    push_text!(spans, cur, cur_italic, &frac, false);
+                    let (begins, before) = (i, holds(&spans, &cur));
                     i = j + c1 + c2;
+                    let whole = match (num.trim(), den.trim()) {
+                        ("1", "2") => "\u{00BD}",
+                        ("1", "3") => "\u{2153}",
+                        ("2", "3") => "\u{2154}",
+                        ("1", "4") => "\u{00BC}",
+                        ("3", "4") => "\u{00BE}",
+                        _ => "",
+                    };
+                    if !whole.is_empty() {
+                        if close {
+                            push_text!(spans, cur, cur_italic, "\u{2009}", true);
+                        }
+                        push_text!(spans, cur, cur_italic, whole, true);
+                        continue;
+                    }
+                    // Written on ONE line, so precedence has to be restored
+                    // with brackets that the stacked form carries for free.
+                    // `\frac{a+b}{c}` came out as "a+b/c", which does not
+                    // merely look plainer than a real fraction -- it says
+                    // something else: a reader parses it as a + b/c. Bracket
+                    // either half that is more than a single symbol.
+                    //
+                    // The halves keep their runs: `\frac{x_1^2}{\hat y}` was
+                    // "x12/y" until v0.4.53.
+                    let blank = |c: &[char]| c.iter().all(|c| c.is_whitespace());
+                    let alone = blank(&chars[..begins]) && blank(&chars[i..]);
+                    let round = after_name || before || goes_on(&chars[..begins], &chars[i..]) || held && alone;
+                    if round {
+                        push_text!(spans, cur, cur_italic, "(", true);
+                    }
+                    for (half, above) in [(&num, true), (&den, false)] {
+                        let runs = parse_math_runs(half, upright, false);
+                        let brackets = is_compound(&runs, above);
+                        if above {
+                            // `\frac{d}{dt}` is for what follows
+                            let text: String = runs.iter().filter(|r| r.dy == 0.0).map(|r| r.text.as_str()).collect();
+                            named = matches!(text.trim(), "d" | "D" | "\u{2202}" | "\u{2207}");
+                        }
+                        if !above {
+                            push_text!(spans, cur, cur_italic, "/", true);
+                        }
+                        if brackets {
+                            push_text!(spans, cur, cur_italic, "(", true);
+                        }
+                        push_parsed(&mut spans, &mut cur, &mut cur_italic, runs, Overline::None);
+                        if brackets {
+                            push_text!(spans, cur, cur_italic, ")", true);
+                        }
+                    }
+                    if round {
+                        push_text!(spans, cur, cur_italic, ")", true);
+                    }
                     continue;
                 }
 
@@ -9865,14 +11522,15 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                 // exactly that reason. Only when something precedes it
                 // that would collide -- not at the start of a span, and
                 // not after a space or an opening bracket.
-                const OPERATORS: [&str; 11] = [
-                    "ln", "log", "exp", "det", "min", "max", "arg", "sin", "cos", "tan", "lim",
-                ];
-                if OPERATORS.contains(&name.as_str())
-                    && cur.chars().last().is_some_and(|c| c.is_alphanumeric())
-                {
+                let operator = name == "operatorname"
+                    || !matches!(name.as_str(), "Re" | "Im")
+                        && latex_symbol(&name).is_some_and(|s| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphabetic()));
+                let before = cur.chars().last().or_else(|| spans.last().and_then(|r| r.text.chars().last()));
+                if operator && before.is_some_and(|c| c.is_alphanumeric() || c == ')') {
                     push_text!(spans, cur, cur_italic, "\u{2009}", true);
                 }
+                named = operator || matches!(name.as_str(), "Delta" | "partial" | "nabla");
+                apart = operator;
                 match latex_symbol(&name) {
                     // A font-selection macro (`\mathrm`, `\text`) maps to
                     // the empty string: this renderer has one face, so the
@@ -9884,12 +11542,13 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                         // but it is precisely the instruction that its group is
                         // NOT variables, so the group is re-parsed upright.
                         let (token, consumed) = read_math_token(&chars[j..]);
+                        let held = after_name || holds(&spans, &cur) || goes_on(&chars[..i], &chars[j + consumed..]);
                         if !cur.is_empty() {
                             spans.push(MathRun::plain(std::mem::take(&mut cur), cur_italic));
                             cur_italic = false;
                         }
-                        for r in parse_math_runs(&token, true) {
-                            spans.push(MathRun { italic: false, ..r });
+                        for r in parse_math_runs(&token, name != "mathit", held) {
+                            spans.push(r);
                         }
                         i = j + consumed;
                         continue;
@@ -9898,9 +11557,23 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                     // variable, and an operator NAME (`min`, `ln`) is upright
                     // by the same rule that makes `\mathrm` upright.
                     Some(rep) => push_text!(spans, cur, cur_italic, rep, true),
-                    None => push_text!(spans, cur, cur_italic, &name, true),
+                    None => {
+                        push_text!(spans, cur, cur_italic, &name, true);
+                        if !name.is_empty() {
+                            UNKNOWN_COMMANDS.with_borrow_mut(|u| u.insert(name));
+                        }
+                    }
                 }
                 i = j;
+            }
+            // Braces group, and are not drawn. Those of `\{` are.
+            '{' => {
+                let (token, consumed) = read_balanced_group(&chars[i..], '{', '}');
+                let blank = |c: &[char]| c.iter().all(|c| c.is_whitespace());
+                let whole = held && blank(&chars[..i]) && blank(&chars[i + consumed..]);
+                let held = whole || after_name || holds(&spans, &cur) || goes_on(&chars[..i], &chars[i + consumed..]);
+                push_parsed(&mut spans, &mut cur, &mut cur_italic, parse_math_runs(&token, upright, held), Overline::None);
+                i += consumed;
             }
             // A binary operator is set with a true minus and a thin space
             // either side, which is what makes `L - ln K` read as typeset
@@ -9930,6 +11603,7 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
                 i += 1;
             }
             c => {
+                named = after_name && c.is_whitespace();
                 push_text!(spans, cur, cur_italic, c.to_string(), false);
                 i += 1;
             }
@@ -9956,53 +11630,72 @@ fn parse_math_runs(math: &str, upright: bool) -> Vec<MathRun> {
 /// empty tspan is silently dropped and everything after it stays visually
 /// stuck at the raised/lowered position — the bug this function exists to
 /// avoid).
-/// `push_tspan` for a run that may be italic -- a maths variable.
-fn push_tspan_styled(
-    out: &mut String,
-    prev_dy: &mut f64,
-    dy: f64,
-    size: Option<f64>,
-    text: &str,
-    italic: bool,
-    over: Overline,
-) {
-    if !italic && over == Overline::None {
-        return push_tspan(out, prev_dy, dy, size, text);
-    }
-    let delta = dy - *prev_dy;
-    *prev_dy = dy;
-    let dy_attr = if delta.abs() > 1e-9 { format!(" dy=\"{delta:.3}em\"") } else { String::new() };
-    let size_attr = match size {
-        Some(s) => format!(" font-size=\"{s:.2}\""),
-        None => String::new(),
-    };
-    let style_attr = if italic { " font-style=\"italic\"" } else { "" };
-    // `text-decoration: overline` is exactly a vinculum, and the browser
-    // measures the run for us -- which matters here because SVG text is
-    // laid out by the renderer, so the extent of a span is not something
-    // this writer knows. A chevron would need that extent, so a hat is
-    // set as a bar in SVG and as a real chevron in the PDF, where the
-    // geometry is ours.
-    let over_attr = match over {
-        Overline::None => "",
-        Overline::Bar | Overline::Hat => " text-decoration=\"overline\"",
-    };
-    let _ = write!(
-        out,
-        "<tspan{dy_attr}{size_attr}{style_attr}{over_attr}>{}</tspan>",
-        xml_escape(text)
-    );
+/// An accent as a sign of its own, how large it is set, and how wide it is
+/// then, in em.
+fn sign_of(accent: char) -> Option<(&'static str, f64, f64)> {
+    Some(match accent {
+        '\u{20D7}' => ("\u{2192}", 0.6, 0.55),
+        '\u{0302}' => ("\u{02C6}", 1.0, 0.4),
+        '\u{0303}' => ("\u{02DC}", 1.0, 0.4),
+        '\u{0307}' => ("\u{02D9}", 1.0, 0.3),
+        '\u{0308}' => ("\u{00A8}", 1.0, 0.4),
+        '\u{0301}' => ("\u{00B4}", 1.0, 0.3),
+        '\u{0300}' => ("\u{0060}", 1.0, 0.3),
+        '\u{0306}' => ("\u{02D8}", 1.0, 0.4),
+        '\u{030C}' => ("\u{02C7}", 1.0, 0.4),
+        '\u{030A}' => ("\u{02DA}", 1.0, 0.35),
+        _ => return None,
+    })
 }
 
-fn push_tspan(out: &mut String, prev_dy: &mut f64, dy: f64, size: Option<f64>, text: &str) {
+/// Cuts a run where a browser would set an accent wrongly: an arrow, which the
+/// font of a text seldom has, and any accent over a letter that is not a Latin
+/// one. Gives the texts, each with the sign to stand over its last letter.
+fn accents_apart(text: &str) -> Vec<(String, Option<char>)> {
+    let (mut parts, mut now) = (Vec::new(), String::new());
+    for c in text.chars() {
+        let before = now.chars().last();
+        let latin = before.is_some_and(|b| (b as u32) < 0x250 || qu_fonts::accent(b));
+        if before.is_some() && sign_of(c).is_some() && (c == '\u{20D7}' || !latin) {
+            parts.push((std::mem::take(&mut now), Some(c)));
+        } else {
+            now.push(c);
+        }
+    }
+    if !now.is_empty() || parts.is_empty() {
+        parts.push((now, None));
+    }
+    parts
+}
+
+/// `along` moves the text along the line first, in px like `dy`. In `em` both
+/// would be measured in the size of the tspan itself: an exponent stood lower
+/// than in a PDF, and the text after it below the line (until v0.4.53).
+#[allow(clippy::too_many_arguments)]
+fn push_tspan(out: &mut String, prev_dy: &mut f64, along: f64, dy: f64, size: Option<f64>, text: &str, italic: bool, over: Overline) {
     let delta = dy - *prev_dy;
     *prev_dy = dy;
-    let dy_attr = if delta.abs() > 1e-9 { format!(" dy=\"{delta:.3}em\"") } else { String::new() };
-    let size_attr = match size {
-        Some(s) => format!(" font-size=\"{s:.2}\""),
-        None => String::new(),
-    };
-    let _ = write!(out, "<tspan{dy_attr}{size_attr}>{}</tspan>", xml_escape(text));
+    out.push_str("<tspan");
+    if along.abs() > 0.005 {
+        let _ = write!(out, " dx=\"{along:.2}\"");
+    }
+    if delta.abs() > 0.005 {
+        let _ = write!(out, " dy=\"{delta:.2}\"");
+    }
+    if let Some(s) = size {
+        let _ = write!(out, " font-size=\"{s:.2}\"");
+    }
+    if italic {
+        out.push_str(" font-style=\"italic\"");
+    }
+    // A rule over the text is exactly what `text-decoration` draws, and the
+    // browser measures the run for us.
+    out.push_str(match over {
+        Overline::None | Overline::Hat => "",
+        Overline::Bar | Overline::Root => " text-decoration=\"overline\"",
+        Overline::Under => " text-decoration=\"underline\"",
+    });
+    let _ = write!(out, ">{}</tspan>", xml_escape(text));
 }
 
 fn render_math_svg(text: &str, base_size: f64) -> String {
@@ -10010,38 +11703,74 @@ fn render_math_svg(text: &str, base_size: f64) -> String {
         return xml_escape(text);
     }
     let mut out = String::new();
-    let mut chars = text.chars().peekable();
-    let mut plain = String::new();
     // Tracked across the *whole* string, not reset at each `$...$` boundary
     // — see `push_tspan`.
     let mut prev_dy = 0.0f64;
-    while let Some(c) = chars.next() {
-        if c != '$' {
-            plain.push(c);
+    // ... and how far the next text has to move along the line.
+    let mut along = 0.0f64;
+    // A formula in an Arabic or Hebrew label keeps its order.
+    let keep = text.chars().any(qu_fonts::right_to_left);
+    for part in label_parts(text) {
+        if !part.formula {
+            push_tspan(&mut out, &mut prev_dy, along, 0.0, None, &part.text, false, Overline::None);
+            along = 0.0;
             continue;
         }
-        if !plain.is_empty() {
-            push_tspan(&mut out, &mut prev_dy, 0.0, None, &plain);
-            plain.clear();
+        if keep {
+            out.push(qu_fonts::KEEP);
         }
-        let mut math = String::new();
-        for c2 in chars.by_ref() {
-            if c2 == '$' {
-                break;
-            }
-            math.push(c2);
-        }
-        for r in parse_math_spans(&math) {
+        let runs = parse_math_spans(&part.text);
+        for (i, r) in runs.iter().enumerate() {
             let font_size = (base_size * r.scale).max(1.0);
-            push_tspan_styled(
-                &mut out, &mut prev_dy, r.dy, Some(font_size), &r.text, r.italic, r.over,
-            );
+            let dy = r.dy * base_size;
+            let mut text = r.text.clone();
+            if r.over == Overline::Hat && !r.joined {
+                let group = &runs[i..i + 1 + runs[i + 1..].iter().take_while(|r| r.joined).count()];
+                let letters = || group.iter().flat_map(|r| r.text.chars()).filter(|c| !qu_fonts::accent(*c));
+                if letters().count() == 1 {
+                    text = with_sign(&text, r.over);
+                } else {
+                    // Over the middle of a group by its width, as far as that
+                    // is known here. What follows stands where it did.
+                    let wide: f64 = group.iter().map(|r| text_width(&r.text, base_size * r.scale)).sum();
+                    let (hat, up) = (0.4 * font_size, if letters().any(is_tall) { -0.2 * font_size } else { 0.0 });
+                    push_tspan(&mut out, &mut prev_dy, along + (wide - hat) / 2.0, dy + up, Some(font_size), "\u{02C6}", false, Overline::None);
+                    along = -(wide + hat) / 2.0;
+                }
+            }
+            for (part, accent) in accents_apart(&text) {
+                push_tspan(&mut out, &mut prev_dy, along, dy, Some(font_size), &part, r.italic, r.over);
+                along = 0.0;
+                let (Some((sign, scale, wide)), Some(letter)) = (accent.and_then(sign_of), part.chars().last()) else { continue };
+                // an arrow stands on the line, the other signs above it
+                let up = if is_tall(letter) { 0.2 } else { 0.0 } + if scale < 1.0 { 0.45 } else { 0.0 };
+                let (letter, sign_wide) = (text_width(&letter.to_string(), font_size), wide * font_size);
+                push_tspan(&mut out, &mut prev_dy, -(letter + sign_wide) / 2.0, dy - up * font_size, Some(scale * font_size), sign, false, Overline::None);
+                along = (letter - sign_wide) / 2.0;
+            }
         }
-    }
-    if !plain.is_empty() {
-        push_tspan(&mut out, &mut prev_dy, 0.0, None, &plain);
+        if keep {
+            out.push(qu_fonts::KEEP_END);
+        }
     }
     out
+}
+
+/// The characters of a label that are drawn.
+fn without_markup(text: &str) -> String {
+    parse_math_spans_for_pdf(text).into_iter().map(|r| r.text).collect()
+}
+
+/// A label that begins with an Arabic or Hebrew letter runs from right to left
+/// as a whole: in `الزمن (s)` the unit stands at the left. A browser takes an
+/// SVG text for one from left to right unless it is told, and `direction`
+/// would also turn `text-anchor` round. These two signs do not.
+fn in_reading_order(text: &str, set: String) -> String {
+    // nothing below these letters, and nearly every label is that
+    if text.chars().all(|c| (c as u32) < 0x590) {
+        return set;
+    }
+    if qu_fonts::runs_right_to_left(&without_markup(text)) { format!("\u{2067}{set}\u{2069}") } else { set }
 }
 
 /// `bold_above`: text LARGER than this is a label or a title and is set in
@@ -10159,11 +11888,12 @@ pub(crate) fn write_svg_op(out: &mut String, op: &DrawOp, bold_above: f64) {
 ");
         }
         DrawOp::Rect { x, y, w, h, fill, stroke, opacity, radius } => {
+            let d = rect_digits(*w, *h);
             let fill_attr = fill.clone().unwrap_or_else(|| "none".into());
             let stroke_attr = stroke.clone().unwrap_or_else(|| "none".into());
             let _ = writeln!(
                 out,
-                "<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"{radius}\" fill=\"{}\" stroke=\"{}\" opacity=\"{opacity}\"/>",
+                "<rect x=\"{x:.d$}\" y=\"{y:.d$}\" width=\"{w:.d$}\" height=\"{h:.d$}\" rx=\"{radius}\" fill=\"{}\" stroke=\"{}\" opacity=\"{opacity}\"/>",
                 xml_escape(&fill_attr), xml_escape(&stroke_attr)
             );
         }
@@ -10225,7 +11955,7 @@ pub(crate) fn write_svg_op(out: &mut String, op: &DrawOp, bold_above: f64) {
             let _ = writeln!(
                 out,
                 "<text x=\"{x:.2}\" y=\"{y:.2}\" font-size=\"{size}\" text-anchor=\"{anchor_attr}\" fill=\"{}\"{weight}{slant}{aria}{transform}>{}</text>",
-                xml_escape(color), render_math_svg(text, *size)
+                xml_escape(color), in_reading_order(text, render_math_svg(text, *size))
             );
         }
         DrawOp::Polygon { width, points, fill, stroke, opacity } => {
@@ -10244,10 +11974,12 @@ pub(crate) fn write_svg_op(out: &mut String, op: &DrawOp, bold_above: f64) {
                 xml_escape(&fill_attr), xml_escape(&stroke_attr)
             );
         }
-        DrawOp::Image { x, y, w, h, href } => {
-            // `href` is a `data:image/bmp;base64,...` URI — base64 output
-            // only ever contains `[A-Za-z0-9+/=]`, none of which need XML
-            // escaping, so it's safe to place directly in the attribute.
+        DrawOp::Image { x, y, w, h, image } => {
+            // A `data:` URI — base64 output only ever contains
+            // `[A-Za-z0-9+/=]`, none of which need XML escaping, so it's
+            // safe to place directly in the attribute.
+            let bmp = crate::image::encode_bmp(image.width, image.height, &image.pixels);
+            let href = format!("data:image/bmp;base64,{}", base64_encode(&bmp));
             let _ = writeln!(
                 out,
                 "<image x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" href=\"{href}\" preserveAspectRatio=\"none\"/>"
@@ -10268,11 +12000,12 @@ pub(crate) fn write_svg_op(out: &mut String, op: &DrawOp, bold_above: f64) {
             );
         }
         DrawOp::TitledRect { x, y, w, h, fill, stroke, opacity, radius, title } => {
+            let d = rect_digits(*w, *h);
             let fill_attr = fill.clone().unwrap_or_else(|| "none".into());
             let stroke_attr = stroke.clone().unwrap_or_else(|| "none".into());
             let _ = writeln!(
                 out,
-                "<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"{radius}\" fill=\"{}\" stroke=\"{}\" opacity=\"{opacity}\"><title>{}</title></rect>",
+                "<rect x=\"{x:.d$}\" y=\"{y:.d$}\" width=\"{w:.d$}\" height=\"{h:.d$}\" rx=\"{radius}\" fill=\"{}\" stroke=\"{}\" opacity=\"{opacity}\"><title>{}</title></rect>",
                 xml_escape(&fill_attr), xml_escape(&stroke_attr), xml_escape(title)
             );
         }
@@ -10348,7 +12081,8 @@ show();setInterval(show,500);setTimeout(function(){{location.reload();}},r);}})(
 pub fn render_tikz(fig: &Figure, width: f64, height: f64) -> String {
     let width = resolved_width(fig, width);
     let height = resolved_height(fig, width, height);
-    let ops = build_draw_ops(fig, width, height);
+    let mut ops = build_draw_ops(fig, width, height);
+    ops.splice(0..0, page_background(fig, width, height));
     let mut out = String::new();
     out.push_str("% Generated by Qu (savefig .tikz) — requires \\usepackage{tikz}\n");
     // `blur_backdrop` is SVG-only (`<feGaussianBlur>` has no TikZ/pgf
@@ -10492,6 +12226,7 @@ fn write_tikz_op(out: &mut String, op: &DrawOp, bold_above: f64) {
             out.push_str(";\n");
         }
         DrawOp::Rect { x, y, w, h, fill, stroke, opacity, .. } => {
+            let d = rect_digits(*w, *h);
             // A rect can carry BOTH a fill and a stroke, and the legend
             // frame is exactly that: a white panel with a #cccccc border,
             // drawn so an inside legend has something holding it off the
@@ -10505,13 +12240,13 @@ fn write_tikz_op(out: &mut String, op: &DrawOp, bold_above: f64) {
                 let _ = writeln!(out, "\\definecolor{{s}}{}", tikz_draw_color(stroke));
                 let _ = writeln!(
                     out,
-                    "\\filldraw[fill=f, draw=s, fill opacity={opacity}] ({x:.2},{y:.2}) rectangle ({:.2},{:.2});",
+                    "\\filldraw[fill=f, draw=s, fill opacity={opacity}] ({x:.d$},{y:.d$}) rectangle ({:.d$},{:.d$});",
                     x + w,
                     y + h
                 );
             } else if let Some(fill) = fill {
                 let _ = writeln!(out, "\\definecolor{{f}}{}", tikz_draw_color(fill));
-                let _ = writeln!(out, "\\fill[color=f, opacity={opacity}] ({x:.2},{y:.2}) rectangle ({:.2},{:.2});", x + w, y + h);
+                let _ = writeln!(out, "\\fill[color=f, opacity={opacity}] ({x:.d$},{y:.d$}) rectangle ({:.d$},{:.d$});", x + w, y + h);
             } else {
                 // was hardcoded to `color=black`, silently ignoring `stroke`
                 // -- invisible for the axis box (its stroke, #333333, is
@@ -10519,7 +12254,7 @@ fn write_tikz_op(out: &mut String, op: &DrawOp, bold_above: f64) {
                 // stroke-only rect like the "square" marker.
                 let color = stroke.clone().unwrap_or_else(|| "#000000".into());
                 let _ = writeln!(out, "\\definecolor{{s}}{}", tikz_draw_color(&color));
-                let _ = writeln!(out, "\\draw[color=s] ({x:.2},{y:.2}) rectangle ({:.2},{:.2});", x + w, y + h);
+                let _ = writeln!(out, "\\draw[color=s] ({x:.d$},{y:.d$}) rectangle ({:.d$},{:.d$});", x + w, y + h);
             }
         }
         DrawOp::Circle { cx, cy, r, fill, stroke } => {
@@ -10624,13 +12359,14 @@ fn write_tikz_op(out: &mut String, op: &DrawOp, bold_above: f64) {
             let _ = writeln!(out, "\\{style}[color=p] ({cx:.2},{cy:.2}) circle ({});", tikz_dim(*r));
         }
         DrawOp::TitledRect { x, y, w, h, fill, stroke, opacity, .. } => {
+            let d = rect_digits(*w, *h);
             if let Some(fill) = fill {
                 let _ = writeln!(out, "\\definecolor{{f}}{}", tikz_draw_color(fill));
-                let _ = writeln!(out, "\\fill[color=f, opacity={opacity}] ({x:.2},{y:.2}) rectangle ({:.2},{:.2});", x + w, y + h);
+                let _ = writeln!(out, "\\fill[color=f, opacity={opacity}] ({x:.d$},{y:.d$}) rectangle ({:.d$},{:.d$});", x + w, y + h);
             } else {
                 let color = stroke.clone().unwrap_or_else(|| "#000000".into());
                 let _ = writeln!(out, "\\definecolor{{s}}{}", tikz_draw_color(&color));
-                let _ = writeln!(out, "\\draw[color=s] ({x:.2},{y:.2}) rectangle ({:.2},{:.2});", x + w, y + h);
+                let _ = writeln!(out, "\\draw[color=s] ({x:.d$},{y:.d$}) rectangle ({:.d$},{:.d$});", x + w, y + h);
             }
         }
     }
@@ -10643,44 +12379,44 @@ fn write_tikz_op(out: &mut String, op: &DrawOp, bold_above: f64) {
 /// typeset math — better fidelity than SVG can offer, for free.
 fn tikz_escape(s: &str) -> String {
     let mut out = String::new();
-    let mut in_math = false;
-    // A run of Unicode superscript characters (`10⁻⁴⁵`, from `sci()` or typed
-    // by hand) becomes `$^{-45}$`. Left as characters it fails under pdfLaTeX
-    // ("Unicode character ⁻ (U+207B) not set up") and silently loses the
-    // exponent under XeLaTeX/LuaLaTeX ("Missing character"), because the
-    // text fonts have no superscript glyphs. Math mode always has them.
-    let mut sup = String::new();
-    for c in s.chars() {
-        if !in_math {
+    for part in label_parts(s) {
+        if part.formula {
+            // `\\hat` would be a line break and the word "hat" in LaTeX
+            let _ = write!(out, "${}$", with_single_backslashes(&part.text));
+            continue;
+        }
+        // A run of Unicode superscript characters (`10⁻⁴⁵`, from `sci()` or typed
+        // by hand) becomes `$^{-45}$`. Left as characters it fails under pdfLaTeX
+        // ("Unicode character ⁻ (U+207B) not set up") and silently loses the
+        // exponent under XeLaTeX/LuaLaTeX ("Missing character"), because the
+        // text fonts have no superscript glyphs. Math mode always has them.
+        let mut sup = String::new();
+        for c in part.text.chars() {
             if let Some(a) = superscript_ascii(c) {
                 sup.push(a);
                 continue;
             }
+            if !sup.is_empty() {
+                let _ = write!(out, "$^{{{sup}}}$");
+                sup.clear();
+            }
+            match c {
+                '\\' => out.push_str("\\textbackslash "),
+                '$' => out.push_str("\\$"),
+                '&' => out.push_str("\\&"),
+                '%' => out.push_str("\\%"),
+                '_' => out.push_str("\\_"),
+                '#' => out.push_str("\\#"),
+                '{' => out.push_str("\\{"),
+                '}' => out.push_str("\\}"),
+                '^' => out.push_str("\\textasciicircum{}"),
+                '~' => out.push_str("\\textasciitilde{}"),
+                other => out.push(other),
+            }
         }
         if !sup.is_empty() {
             let _ = write!(out, "$^{{{sup}}}$");
-            sup.clear();
         }
-        if c == '$' {
-            in_math = !in_math;
-            out.push('$');
-            continue;
-        }
-        if in_math {
-            out.push(c);
-            continue;
-        }
-        match c {
-            '\\' => out.push_str("\\textbackslash "),
-            '&' => out.push_str("\\&"),
-            '%' => out.push_str("\\%"),
-            '_' => out.push_str("\\_"),
-            '#' => out.push_str("\\#"),
-            other => out.push(other),
-        }
-    }
-    if !sup.is_empty() {
-        let _ = write!(out, "$^{{{sup}}}$");
     }
     out
 }
@@ -10737,9 +12473,66 @@ fn superscript_ascii(c: char) -> Option<char> {
 // `build_draw_ops` already computed for SVG/TikZ — every subsequent
 // coordinate is then written exactly as computed, unchanged.
 pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
+    render_pdf_and_missing(fig, width, height).0
+}
+
+/// The file, and the characters no font of Qu has.
+pub fn render_pdf_and_missing(fig: &Figure, width: f64, height: f64) -> (Vec<u8>, BTreeSet<char>) {
+    let page = pdf_page(fig, &fig.font_family, width, height, true);
+    (build_pdf_document(&page), page.missing)
+}
+
+/// The same page as pixels. A font Qu does not carry is drawn with the one of
+/// the screen theme: a PNG looks the same on every computer.
+pub fn render_png(fig: &Figure, width: f64, height: f64, dpi: f64) -> Result<(Vec<u8>, BTreeSet<char>), String> {
+    let family = if embeddable_font_for(&fig.font_family).is_some() { &fig.font_family } else { DEFAULT_FONT_FAMILY };
+    let page = pdf_page(fig, family, width, height, false);
+    let fonts = page.faces.iter().map(|f| qu_raster::Font { data: &f.data, glyph_numbers: matches!(f.encoding, pdf_font::Encoding::Identity(_)) });
+    let images = page.images.iter().map(|im| qu_raster::Picture { width: im.width, height: im.height, rgb: &im.pixels });
+    let drawn = qu_raster::draw(
+        &qu_raster::Page {
+            content: &page.content,
+            width: page.width * PDF_POINTS_PER_UNIT,
+            height: page.height * PDF_POINTS_PER_UNIT,
+            fonts: fonts.collect(),
+            images: images.collect(),
+        },
+        dpi,
+    )?;
+    Ok((crate::image::encode_png_at(drawn.width, drawn.height, &drawn.rgb, Some(dpi)), page.missing))
+}
+
+/// What a PDF page holds, before it is written as a file or drawn as pixels.
+struct PdfPage {
+    content: String,
+    width: f64,
+    height: f64,
+    faces: Vec<pdf_font::Face<'static>>,
+    ext_gstate: String,
+    images: Vec<Image>,
+    /// The characters of its labels that no font of Qu has: `?` is in their
+    /// place.
+    missing: BTreeSet<char>,
+}
+
+/// What `figure_background` asked for, as the first rectangle of the page. The
+/// SVG body has it as an attribute of its own; here a name such as `"black"`
+/// was left white. A white page needs none.
+fn page_background(fig: &Figure, width: f64, height: f64) -> Option<DrawOp> {
+    let color = crate::color::resolve(&fig.background).ok().filter(|c| c != DEFAULT_BACKGROUND)?;
+    // TikZ has no colour with an alpha of its own
+    let opacity = hex_alpha(&color).unwrap_or(1.0);
+    let color = color.get(..7).unwrap_or(&color).to_string();
+    Some(DrawOp::Rect { x: 0.0, y: 0.0, w: width, h: height, fill: Some(color), stroke: None, opacity, radius: 0.0 })
+}
+
+/// With `subset` each font holds only the characters of the page, for a small
+/// file.
+fn pdf_page(fig: &Figure, font_family: &str, width: f64, height: f64, subset: bool) -> PdfPage {
     let width = resolved_width(fig, width);
     let height = resolved_height(fig, width, height);
-    let ops = build_draw_ops(fig, width, height);
+    let mut ops = build_draw_ops(fig, width, height);
+    ops.splice(0..0, page_background(fig, width, height));
     let mut content = String::new();
     // Canvas units are 1/MM_TO_UNITS mm, and PDF user space is points, so
     // the two need a scale between them. Without it a 900x380 canvas became
@@ -10750,27 +12543,6 @@ pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
     // `Tf` sizes scale with it.
     let s = PDF_POINTS_PER_UNIT;
     let _ = writeln!(content, "q {s:.6} 0 0 -{s:.6} 0 {:.2} cm", height * s);
-    // The figure's background, which this backend never painted.
-    //
-    // `figure_background(...)` is written straight into the SVG body
-    // rather than going through a `DrawOp`, so the PDF and TikZ writers
-    // never saw it: the same figure came out gold on screen and white in
-    // the file. Found by the backend-agreement test on its first run, and
-    // it is exactly the class of difference that test exists for.
-    //
-    // Only a hex colour is painted. The field is a pass-through string
-    // that SVG resolves for itself, so it may hold a CSS NAME this
-    // backend has no table for -- and painting `hex_to_rgb("red")`, which
-    // parses to black, would turn an unrepresentable background into a
-    // confidently wrong one. White is left unpainted because the page
-    // already is white.
-    let bg = fig.background.trim();
-    if bg != DEFAULT_BACKGROUND && bg.len() == 7 && bg.starts_with('#')
-        && bg[1..].chars().all(|c| c.is_ascii_hexdigit())
-    {
-        let (r, g, b) = pdf_color(bg);
-        let _ = writeln!(content, "q {r:.3} {g:.3} {b:.3} rg 0 0 {width:.2} {height:.2} re f Q");
-    }
     if fig.blur_backdrop.is_some() {
         // Same documented degrade TikZ uses for its own unsupported effect
         // (`feGaussianBlur` has no PDF content-stream equivalent without a
@@ -10782,9 +12554,9 @@ pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
     // actually be embedded rather than Helvetica's. Without this the text
     // is set in the right face but placed for the wrong one, and every
     // centred or right-aligned label drifts.
-    let regular = embeddable_font_for(&fig.font_family)
+    let regular = embeddable_font_for(font_family)
         .and_then(|(name, data, _)| pdf_font::parse(data).map(|m| (name, data, m)));
-    let bold = embeddable_bold_font_for(&fig.font_family)
+    let bold = embeddable_bold_font_for(font_family)
         .and_then(|(name, data, _)| pdf_font::parse(data).map(|m| (name, data, m)))
         // A family with no separate bold (Inter, Source Serif) reuses the
         // regular face rather than dropping to Helvetica for titles, which
@@ -10795,27 +12567,41 @@ pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
     // part of it. `None` for a family with no italic among the bundled
     // faces, and then an italic label sets upright rather than in a
     // smeared regular.
-    let italic = embeddable_italic_font_for(&fig.font_family)
+    let italic = embeddable_italic_font_for(font_family)
         .and_then(|(name, data, _)| pdf_font::parse(data).map(|m| (name, data, m)));
 
     // The glyphs `WinAnsiEncoding` cannot reach get their own `Identity-H`
     // faces, so `ν₀T` is set rather than spelled "nuT". Built before any
     // text is written, because the writer picks a font per character.
-    let mut glyphs = pdf_glyph_faces(&ops, &fig.font_family);
+    let mut glyphs = pdf_glyph_faces(&ops, font_family, &fig.font_family);
     // How many simple faces will precede the CID ones, worked out from the
     // same three options the resource dictionary is built from below, so
     // the names the writer emits and the slots the dictionary fills are
     // one decision rather than two that happen to agree.
-    glyphs.base = if regular.is_some() && bold.is_some() {
-        2 + usize::from(italic.is_some())
-    } else {
-        // A family with no embeddable program -- the screen default -- has
-        // no simple faces at all, and the CID faces start at /F1.
-        0
+    // A family that Qu does not carry ("Times") is set in the two Helvetica
+    // fonts that every reader has, and they are /F1 and /F2 then.
+    glyphs.base = if regular.is_some() && bold.is_some() { 2 + usize::from(italic.is_some()) } else { 2 };
+    glyphs.bold = match (&regular, &bold) {
+        (Some((_, plain, _)), Some((_, heavy, _))) => !std::ptr::eq(plain.as_ptr(), heavy.as_ptr()),
+        _ => true,
     };
     let math = if glyphs.is_empty() { None } else { Some(&glyphs) };
 
+    let mut images: Vec<Image> = Vec::new();
+    let mut missing = BTreeSet::new();
     for op in &ops {
+        if let (DrawOp::Text { text, size, .. }, Some(m)) = (op, math) {
+            let bold = *size > fig.label_size + 1e-9 && m.bold;
+            let all = parse_math_spans_for_pdf(text).into_iter().flat_map(|r| r.text.chars().collect::<Vec<_>>());
+            missing.extend(all.filter(|c| !m.own(*c) && !m.other.as_ref().is_some_and(|o| o.borrow_mut().knows(*c, bold))));
+        }
+        if let DrawOp::Image { x, y, w, h, image } = op {
+            images.push(image.clone());
+            // an image fills the unit square with its first row on top, and
+            // this page counts downwards
+            let _ = writeln!(content, "q {w:.2} 0 0 -{h:.2} {x:.2} {:.2} cm /Im{} Do Q", y + h, images.len());
+            continue;
+        }
         write_pdf_op(
             &mut content,
             op,
@@ -10843,7 +12629,7 @@ pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
     let (regular_chars, _) = pdf_face_chars(&content, "/F1");
     let (bold_chars, _) = pdf_face_chars(&content, "/F2");
     let program = |data: &'static [u8], chars: &BTreeSet<char>| -> std::borrow::Cow<'static, [u8]> {
-        match font_subset::subset(data, chars) {
+        match subset.then(|| font_subset::subset(data, chars)).flatten() {
             Some(sub) => std::borrow::Cow::Owned(sub),
             None => std::borrow::Cow::Borrowed(data),
         }
@@ -10902,9 +12688,11 @@ pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
     if !glyphs.is_empty() {
         for slot in [&glyphs.text, &glyphs.math] {
             let Some(g) = slot else { continue };
-            let mut widths: Vec<(u16, f64)> =
-                g.gids.iter().map(|(c, gid)| (*gid, g.metrics.width_of(*c))).collect();
-            widths.sort_unstable_by_key(|(gid, _)| *gid);
+            let mut widths: Vec<(u16, f64, String)> =
+                g.gids.iter().map(|(c, gid)| (*gid, g.metrics.width_of(*c), c.to_string())).collect();
+            widths.sort_unstable_by_key(|(gid, ..)| *gid);
+            // two characters may share a glyph
+            widths.dedup_by_key(|(gid, ..)| *gid);
             faces.push(pdf_font::Face {
                 data: std::borrow::Cow::Owned(g.program.clone()),
                 metrics: g.metrics.clone(),
@@ -10912,8 +12700,17 @@ pub fn render_pdf(fig: &Figure, width: f64, height: f64) -> Vec<u8> {
                 encoding: pdf_font::Encoding::Identity(widths),
             });
         }
+        for made in glyphs.other.iter().flat_map(|o| o.borrow().fonts()) {
+            let Some(metrics) = pdf_font::parse(&made.data) else { continue };
+            faces.push(pdf_font::Face {
+                data: std::borrow::Cow::Owned(made.data),
+                metrics,
+                base_name: made.name,
+                encoding: pdf_font::Encoding::Identity(made.glyphs),
+            });
+        }
     }
-    build_pdf_document(&content, width, height, &faces, &pdf_ext_gstate(&ops))
+    PdfPage { content, width, height, faces, ext_gstate: pdf_ext_gstate(&ops), images, missing }
 }
 
 fn pdf_color(hex: &str) -> (f64, f64, f64) {
@@ -11056,39 +12853,66 @@ fn pdf_ext_gstate(ops: &[DrawOp]) -> String {
 /// Helvetica-Bold too (real bold glyphs run a little wider) — an
 /// intentional, minor approximation: it only ever shifts a centered
 /// title/label by a pixel or two, never affects which glyph renders.
-fn helvetica_char_width(c: char) -> f64 {
+fn helvetica_char_width(c: char, bold: bool) -> f64 {
+    let widths = if bold { &HELVETICA_BOLD } else { &HELVETICA };
     match c as u32 {
-        32 => 278.0, 33 => 278.0, 34 => 355.0, 35 => 556.0, 36 => 556.0,
-        37 => 889.0, 38 => 667.0, 39 => 191.0, 40 => 333.0, 41 => 333.0,
-        42 => 389.0, 43 => 584.0, 44 => 278.0, 45 => 333.0, 46 => 278.0,
-        47 => 278.0,
-        48..=57 => 556.0,
-        58 => 278.0, 59 => 278.0, 60 => 584.0, 61 => 584.0, 62 => 584.0,
-        63 => 556.0, 64 => 1015.0,
-        65 => 667.0, 66 => 667.0, 67 => 722.0, 68 => 722.0, 69 => 667.0,
-        70 => 611.0, 71 => 778.0, 72 => 722.0, 73 => 278.0, 74 => 500.0,
-        75 => 667.0, 76 => 556.0, 77 => 833.0, 78 => 722.0, 79 => 778.0,
-        80 => 667.0, 81 => 778.0, 82 => 722.0, 83 => 667.0, 84 => 611.0,
-        85 => 722.0, 86 => 667.0, 87 => 944.0, 88 => 667.0, 89 => 667.0,
-        90 => 611.0,
-        91 => 278.0, 92 => 278.0, 93 => 278.0, 94 => 469.0, 95 => 556.0,
-        96 => 333.0,
-        97 => 556.0, 98 => 556.0, 99 => 500.0, 100 => 556.0, 101 => 556.0,
-        102 => 278.0, 103 => 556.0, 104 => 556.0, 105 => 222.0, 106 => 222.0,
-        107 => 500.0, 108 => 222.0, 109 => 833.0, 110 => 556.0, 111 => 556.0,
-        112 => 556.0, 113 => 556.0, 114 => 333.0, 115 => 500.0, 116 => 278.0,
-        117 => 556.0, 118 => 500.0, 119 => 722.0, 120 => 500.0, 121 => 500.0,
-        122 => 500.0,
-        123 => 334.0, 124 => 260.0, 125 => 334.0, 126 => 584.0,
-        // Non-ASCII fallback: an average-ish width; `pdf_encode_text` below
-        // substitutes '?' for anything outside WinAnsiEncoding's range
-        // anyway, so this only matters for the accented Latin-1 range.
-        _ => 556.0,
+        at @ 32..=126 => widths[at as usize - 32] as f64,
+        at @ 161..=255 => widths[at as usize - 161 + 95] as f64,
+        // a space that does not break is one; the rest becomes `?`
+        160 => 278.0,
+        _ => if bold { 611.0 } else { 556.0 },
     }
 }
 
-fn measure_pdf_text_width(text: &str, size: f64) -> f64 {
-    text.chars().map(helvetica_char_width).sum::<f64>() * size / 1000.0
+/// Widths of the characters 32 to 126 and 161 to 255 in 1000ths of an em, from
+/// Adobe's metrics of its base fonts.
+#[rustfmt::skip]
+const HELVETICA: [u16; 190] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 333,
+    556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584,
+    333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667,
+    667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722,
+    778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556,
+    556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556,
+    556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+];
+#[rustfmt::skip]
+const HELVETICA_BOLD: [u16; 190] = [
+    278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+    975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+    333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+    611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 333,
+    556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584,
+    333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722,
+    722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722,
+    778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556,
+    556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611,
+    611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556,
+];
+
+fn measure_pdf_text_width(text: &str, size: f64, bold: bool) -> f64 {
+    text.chars().map(|c| helvetica_char_width(c, bold)).sum::<f64>() * size / 1000.0
+}
+
+/// An exponent or an index in a plain text: in the small characters of
+/// Unicode, or with a sign in front where there is none. The exponent of
+/// `2^{1/2}` was the text "2½" until v0.4.53.
+fn script_as_text(script: &str, raised: bool) -> String {
+    let script = script.replace('\u{2212}', "-");
+    let table = if raised { SUPER_MAP } else { SUB_MAP };
+    let small = |c: char| c.is_whitespace() || qu_fonts::accent(c) || table.iter().any(|(k, v)| *k == c || *v == c);
+    if script.chars().all(small) {
+        return to_script_chars(&script, raised);
+    }
+    let sign = if raised { '^' } else { '_' };
+    if script.chars().count() == 1 { format!("{sign}{script}") } else { format!("{sign}({script})") }
 }
 
 /// Flattens `$...$` math markup to plain characters for the PDF backend.
@@ -11103,28 +12927,59 @@ fn flatten_math_to_plain(text: &str) -> String {
         return text.to_string();
     }
     let mut out = String::new();
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c != '$' {
-            out.push(c);
+    for part in label_parts(text) {
+        if !part.formula {
+            out.push_str(&part.text);
             continue;
         }
-        let mut math = String::new();
-        for c2 in chars.by_ref() {
-            if c2 == '$' {
-                break;
+        let runs = parse_math_spans(&part.text);
+        // what one sign or one rule is over: brackets say where it ends
+        let (mut long, mut letters) = (false, 0);
+        // the exponent or index that is being read
+        let (mut script, mut raised) = (String::new(), false);
+        for (i, r) in runs.iter().enumerate() {
+            let dy = r.dy;
+            if !r.joined {
+                let end = i + 1 + runs[i + 1..].iter().take_while(|r| r.joined).count();
+                letters = runs[i..end].iter().flat_map(|r| r.text.chars()).filter(|c| !qu_fonts::accent(*c)).count();
+                long = match r.over {
+                    Overline::Root => letters > 1 || runs.get(end).is_some_and(|n| n.dy != 0.0),
+                    Overline::Hat => letters > 1,
+                    _ => false,
+                };
             }
-            math.push(c2);
-        }
-        for MathRun { text: seg_text, dy, .. } in parse_math_spans(&math) {
+            let seg_text = match r.over {
+                // a rule over several letters is a sign on each of them
+                Overline::Bar if letters > 1 => r.text.chars().flat_map(|c| [Some(c), (!qu_fonts::accent(c)).then_some('\u{0305}')]).flatten().collect(),
+                _ if r.joined || long => r.text.clone(),
+                _ => with_sign(&r.text, r.over),
+            };
+            let goes_on = runs.get(i + 1).is_some_and(|n| n.joined);
+            let mut piece = seg_text;
+            if long && !r.joined {
+                piece.insert(0, '(');
+            }
+            if long && !goes_on {
+                piece.push(')');
+                if r.over == Overline::Hat {
+                    piece.push('\u{0302}');
+                }
+            }
             // The offset is about to be discarded, so fold it into the
             // characters themselves while it is still known: `x^2` has to
             // leave here as `x²`, not as `x2`. See `to_script_chars`.
-            out.push_str(&match dy {
-                d if d < 0.0 => to_script_chars(&seg_text, true),
-                d if d > 0.0 => to_script_chars(&seg_text, false),
-                _ => seg_text,
-            });
+            if !script.is_empty() && (dy == 0.0 || raised != (dy < 0.0)) {
+                out.push_str(&script_as_text(&std::mem::take(&mut script), raised));
+            }
+            if dy == 0.0 {
+                out.push_str(&piece);
+            } else {
+                raised = dy < 0.0;
+                script.push_str(&piece);
+            }
+        }
+        if !script.is_empty() {
+            out.push_str(&script_as_text(&script, raised));
         }
     }
     out
@@ -11301,6 +13156,11 @@ pub struct GlyphFace {
     gids: std::collections::BTreeMap<char, u16>,
     /// The `/BaseFont` name this face will carry.
     name: String,
+    /// The middle of every accent among the characters, in 1000ths of an em
+    /// from its origin. Some fonts draw it before that and some behind.
+    accents: std::collections::BTreeMap<char, f64>,
+    /// How high `x` and `H` are: an accent is drawn for a letter like `x`.
+    heights: (f64, f64),
 }
 
 impl GlyphFace {
@@ -11324,6 +13184,13 @@ impl GlyphFace {
 pub struct GlyphFaces {
     text: Option<GlyphFace>,
     math: Option<GlyphFace>,
+    /// Sets what neither of them draws, with fonts of the computer: their
+    /// faces come after these two, in the order they are first needed.
+    other: Option<std::cell::RefCell<qu_fonts::Setter>>,
+    /// Whether a label in bold is bold: Inter and Source Serif are one file
+    /// for all weights, of which the document gets the plain one. A Chinese
+    /// word beside them must not be heavier.
+    bold: bool,
     /// How many simple (WinAnsi) faces are emitted BEFORE these two, so
     /// the names written into the content stream match the positions the
     /// resource dictionary actually gives them.
@@ -11340,8 +13207,8 @@ pub struct GlyphFaces {
 
 /// The font slots a page can name. Indexed by position rather than
 /// formatted, so a slot name stays `&'static str`.
-const PDF_FONT_SLOTS: [&str; 8] =
-    ["/F1", "/F2", "/F3", "/F4", "/F5", "/F6", "/F7", "/F8"];
+#[rustfmt::skip]
+const PDF_FONT_SLOTS: [&str; 5] = ["/F1", "/F2", "/F3", "/F4", "/F5"];
 
 impl GlyphFaces {
     /// `(pdf font name, glyph id, width in 1000ths of an em)` for a
@@ -11358,6 +13225,17 @@ impl GlyphFaces {
             }
         }
         None
+    }
+
+    /// The face that draws an accent, its glyph, its middle, and the heights
+    /// of `x` and `H`.
+    fn accent(&self, c: char) -> Option<(&'static str, u16, f64, (f64, f64))> {
+        let faces = [(&self.text, self.text_name()), (&self.math, self.math_name())];
+        let of = |(face, name): (&Option<GlyphFace>, &'static str)| {
+            let f = face.as_ref()?;
+            Some((name, f.gid(c)?, *f.accents.get(&c)?, f.heights))
+        };
+        faces.into_iter().find_map(of)
     }
 
     /// Which slot the math face actually occupies.
@@ -11382,8 +13260,20 @@ impl GlyphFaces {
         PDF_FONT_SLOTS[self.base.min(PDF_FONT_SLOTS.len() - 1)]
     }
 
+    /// The slot of the n-th font of `other`.
+    fn other_name(&self, n: usize) -> String {
+        let at = self.base + usize::from(self.text.is_some()) + usize::from(self.math.is_some()) + n;
+        format!("/F{}", at + 1)
+    }
+
+    /// Whether the fonts of the figure draw a character, or a word of theirs
+    /// stands for it. Those are the same on every computer.
+    fn own(&self, c: char) -> bool {
+        c as u32 <= 255 || self.pick(c).is_some() || pdf_symbol_fallback(c).is_some()
+    }
+
     fn is_empty(&self) -> bool {
-        self.text.is_none() && self.math.is_none()
+        self.text.is_none() && self.math.is_none() && self.other.is_none()
     }
 
     /// Advance of a run, in 1000ths of an em. A character with no glyph
@@ -11423,13 +13313,17 @@ fn glyph_face_for(
     for c in gids.keys() {
         wanted.remove(c);
     }
-    Some(GlyphFace { program, metrics, gids, name: name.to_string() })
+    let middle = |c: &char| Some((*c, qu_fonts::bounds(bytes, *c).map(|b| (b[0] + b[2]) / 2.0)?));
+    let accents = gids.keys().filter(|c| qu_fonts::accent(**c)).filter_map(middle).collect();
+    let high = |c: char, or: f64| qu_fonts::bounds(bytes, c).map_or(or, |b| b[3]);
+    let heights = (high('x', 500.0), high('H', 700.0));
+    Some(GlyphFace { program, metrics, gids, name: name.to_string(), accents, heights })
 }
 
 /// Which characters of a figure need a glyph-id face, and the faces that
 /// draw them — empty when the figure paints none, which is the common case
 /// and costs the PDF nothing.
-fn pdf_glyph_faces(ops: &[DrawOp], font_family: &str) -> GlyphFaces {
+fn pdf_glyph_faces(ops: &[DrawOp], font_family: &str, asked: &str) -> GlyphFaces {
     let mut wanted: BTreeSet<char> = BTreeSet::new();
     for op in ops {
         let DrawOp::Text { text, .. } = op else { continue };
@@ -11442,13 +13336,29 @@ fn pdf_glyph_faces(ops: &[DrawOp], font_family: &str) -> GlyphFaces {
     if wanted.is_empty() {
         return GlyphFaces::default();
     }
+    // For a family that Qu does not carry they come from Inter: a word of two
+    // sans-serif fonts reads better than one with letters of the formula font.
     let text = embeddable_font_for(font_family)
+        .or_else(|| embeddable_font_for("Inter"))
         .and_then(|(name, bytes, _)| glyph_face_for(bytes, name, &mut wanted));
     // Whatever the text face could not draw. A character neither can keeps
     // its spelled fallback -- better a readable "Ohm" than a missing glyph.
     let (math_name, math_bytes, _) = embeddable_math_font();
     let math = glyph_face_for(math_bytes, math_name, &mut wanted);
-    GlyphFaces { text, math, base: 3 }
+    wanted.retain(|c| pdf_symbol_fallback(*c).is_none());
+    let other = (!wanted.is_empty()).then(|| {
+        let all = ops.iter().filter_map(|op| if let DrawOp::Text { text, .. } = op { Some(text.as_str()) } else { None });
+        let named: Vec<String> = asked.split(',').map(|n| n.trim().trim_matches(['\'', '"']).to_string()).collect();
+        let serif = ["Latin Modern Roman", "Serif", "serif", "Times", "Georgia", "Garamond", "Palatino", "Mincho", "Song"]
+            .iter()
+            .any(|s| asked.replace("sans-serif", "").replace("Sans Serif", "").contains(s));
+        let mut carried = vec![("Inter", INTER_VARIABLE_TTF), ("Source Serif 4", SOURCE_SERIF_VARIABLE_TTF)];
+        if serif {
+            carried.reverse();
+        }
+        qu_fonts::Setter::new(&all.collect::<Vec<_>>().join("\n"), named, carried, serif).into()
+    });
+    GlyphFaces { text, math, other, bold: true, base: 3 }
 }
 
 /// Which of the three text faces a run is set in.
@@ -11559,6 +13469,11 @@ fn pdf_encode_text(s: &str) -> String {
 /// either `f` or `S`. PDF has no native circle primitive — this is the
 /// same "approximate with the primitives PDF actually gives you" spirit as
 /// this whole backend's `cm`-based coordinate flip.
+fn pdf_rect(x: f64, y: f64, w: f64, h: f64) -> String {
+    let d = rect_digits(w, h);
+    format!("{x:.d$} {y:.d$} {w:.d$} {h:.d$}")
+}
+
 fn write_pdf_circle_path(out: &mut String, cx: f64, cy: f64, r: f64) {
     const K: f64 = 0.552_284_75;
     let _ = writeln!(out, "{:.2} {:.2} m", cx + r, cy);
@@ -11583,38 +13498,30 @@ fn write_pdf_circle_path(out: &mut String, cx: f64, cy: f64, r: f64) {
 /// emitting `<tspan>`s, and passing plain text through as a single
 /// unscaled run so the ordinary case costs nothing.
 fn parse_math_spans_for_pdf(text: &str) -> Vec<MathRun> {
+    let text = qu_fonts::composed(text);
     if !text.contains('$') {
-        return vec![MathRun::plain(text.to_string(), false)];
+        return vec![MathRun::plain(text, false)];
     }
+    let keep = text.chars().any(qu_fonts::right_to_left);
     let mut out: Vec<MathRun> = Vec::new();
-    let mut chars = text.chars();
-    let mut plain = String::new();
-    while let Some(c) = chars.next() {
-        if c != '$' {
-            plain.push(c);
+    for part in label_parts(&text) {
+        if !part.formula {
+            out.push(MathRun::plain(part.text, false));
             continue;
-        }
-        if !plain.is_empty() {
-            out.push(MathRun::plain(std::mem::take(&mut plain), false));
-        }
-        let mut math = String::new();
-        for c2 in chars.by_ref() {
-            if c2 == '$' {
-                break;
-            }
-            math.push(c2);
         }
         // `parse_math_spans` no longer maps scripts to precomposed Unicode
         // (see `to_script_chars`), so this is now only about a `⁴` the
         // script author typed literally: WinAnsi cannot encode one, and the
         // run already carries its own offset and size, which is what a
         // superscript actually is.
-        for r in parse_math_spans(&math) {
+        let from = out.len();
+        for r in parse_math_spans(&part.text) {
             out.push(MathRun { text: unmap_script_chars(&r.text), ..r });
         }
-    }
-    if !plain.is_empty() {
-        out.push(MathRun::plain(plain, false));
+        if keep && out.len() > from {
+            out[from].text.insert(0, qu_fonts::KEEP);
+            out.last_mut().unwrap().text.push(qu_fonts::KEEP_END);
+        }
     }
     out
 }
@@ -11695,7 +13602,7 @@ fn write_pdf_text_spans(
         let m = if italic { italic_face.or(face) } else { face };
         match m {
             Some(m) => m.text_width(&drawn) / 1000.0 * sz,
-            None => measure_pdf_text_width(&drawn, sz),
+            None => measure_pdf_text_width(&drawn, sz, slot == PdfFace::Bold && !italic),
         }
     };
     // Italic is only available when an italic face was actually embedded;
@@ -11709,30 +13616,73 @@ fn write_pdf_text_spans(
     // unsplit string would measure a Greek letter in a face that has no
     // glyph for it, and a centred label with one in it would sit off
     // centre by the difference.
+    enum Part<'a> {
+        Letters(Option<&'a str>, String),
+        /// An accent over the letter before it, which is this one.
+        Accent { mark: char, letter: char, italic: bool, scale: f64, nth: usize },
+        /// Glyphs of a font of the computer, each at its place.
+        Set(String, Vec<qu_fonts::Glyph>, f64),
+    }
     struct Laid<'a> {
+        span: usize,
         dy: f64,
         scale: f64,
         italic: bool,
         over: Overline,
-        parts: Vec<(Option<&'a str>, String)>,
+        parts: Vec<Part<'a>>,
     }
-    let runs: Vec<Laid> = spans
-        .iter()
-        .map(|r| Laid {
-            dy: r.dy,
-            scale: r.scale,
-            italic: r.italic,
-            over: r.over,
-            parts: pdf_face_runs(&r.text, math),
-        })
-        .collect();
-    let total: f64 = runs
-        .iter()
-        .flat_map(|l| {
-            let (sc, it) = (l.scale, l.italic);
-            l.parts.iter().map(move |(m, t)| width_of(t, m.is_some(), size * sc, it))
-        })
-        .sum();
+    let letters = |span: usize, t: &str| {
+        // an accent on the last letter of a formula's variable is a span of
+        // its own
+        let end = |i: usize| spans[i].text.chars().last().map(|c| (c, spans[i].italic, spans[i].scale));
+        let mut before = span.checked_sub(1).and_then(end);
+        let (mut parts, mut plain, mut nth) = (Vec::new(), String::new(), 0);
+        let set = |t: &mut String| pdf_face_runs(&std::mem::take(t), math).into_iter().map(|(f, t)| Part::Letters(f, t));
+        for c in t.chars() {
+            let known = qu_fonts::accent(c) && math.is_some_and(|m| m.accent(c).is_some());
+            if let (true, Some((letter, italic, scale))) = (known, before) {
+                parts.extend(set(&mut plain));
+                parts.push(Part::Accent { mark: c, letter, italic, scale, nth });
+                nth += 1;
+            } else {
+                plain.push(c);
+                before = Some((c, spans[span].italic, spans[span].scale));
+                nth = 0;
+            }
+        }
+        parts.extend(set(&mut plain));
+        parts
+    };
+    let laid = |span: usize, parts| {
+        let r = &spans[span];
+        Laid { span, dy: r.dy, scale: r.scale, italic: r.italic, over: r.over, parts }
+    };
+    let other = math.filter(|m| spans.iter().any(|r| r.text.chars().any(|c| !m.own(c))));
+    let runs: Vec<Laid> = match other.and_then(|m| Some((m, m.other.as_ref()?))) {
+        None => spans.iter().enumerate().map(|(i, r)| laid(i, letters(i, &r.text))).collect(),
+        // From left to right, which for Arabic is not the order of reading.
+        Some((m, other)) => {
+            let texts: Vec<&str> = spans.iter().map(|r| r.text.as_str()).collect();
+            let mut runs: Vec<Laid> = Vec::new();
+            for s in other.borrow_mut().line(&texts, slot == PdfFace::Bold && m.bold, &|c| m.own(c)) {
+                let parts = match s.kind {
+                    qu_fonts::Kind::Own(t) => letters(s.span, &t),
+                    qu_fonts::Kind::Set { font, glyphs, advance } => vec![Part::Set(m.other_name(font), glyphs, advance)],
+                };
+                match runs.last_mut() {
+                    Some(l) if l.span == s.span => l.parts.extend(parts),
+                    _ => runs.push(laid(s.span, parts)),
+                }
+            }
+            runs
+        }
+    };
+    let part_width = |p: &Part, sz: f64, italic: bool| match p {
+        Part::Letters(m, t) => width_of(t, m.is_some(), sz, italic),
+        Part::Accent { .. } => 0.0,
+        Part::Set(_, _, advance) => advance / 1000.0 * sz,
+    };
+    let total: f64 = runs.iter().map(|l| l.parts.iter().map(|p| part_width(p, size * l.scale, l.italic)).sum::<f64>()).sum();
     let dx0 = match anchor {
         Anchor::Start => 0.0,
         Anchor::Middle => -total / 2.0,
@@ -11742,18 +13692,59 @@ fn write_pdf_text_spans(
     let rad = rotate.to_radians();
     let (cos_r, sin_r) = (rad.cos(), rad.sin());
 
+    // Glyphs of a face that is reached by glyph number, `along` and `across`
+    // the line.
+    let put = |out: &mut String, name: &str, sz: f64, along: f64, across: f64, hex: &str| {
+        let (tx, ty) = (x + along * cos_r - across * sin_r, y + along * sin_r + across * cos_r);
+        let _ = writeln!(
+            out,
+            "BT\n{name} {sz:.2} Tf\n{r:.3} {g:.3} {b:.3} rg\n{cos_r:.5} {sin_r:.5} {sin_r:.5} {:.5} {tx:.2} {ty:.2} Tm\n<{hex}> Tj\nET",
+            -cos_r
+        );
+    };
+
     let mut advance = 0.0;
-    for Laid { dy, scale, italic, over, parts } in &runs {
+    for (i, Laid { dy, scale, italic, over, parts, .. }) in runs.iter().enumerate() {
         let sz = size * scale;
-        // Where this run starts and how wide it is, for the rule drawn
-        // over it. Measured from the same widths the pen walks, so the
-        // bar ends exactly where the radicand does.
+        // Where the rule drawn over this run starts and how wide it is, and
+        // those that it goes on over. Measured from the same widths the pen
+        // walks, so the bar ends exactly where the radicand does.
         let run_start = dx0 + advance;
-        let run_width: f64 = parts
-            .iter()
-            .map(|(m, t)| width_of(t, m.is_some(), sz, *italic))
-            .sum();
-        for (glyph_font, t) in parts {
+        let under = &runs[i..i + 1 + runs[i + 1..].iter().take_while(|l| spans[l.span].joined).count()];
+        let run_width: f64 = under.iter().flat_map(|l| l.parts.iter().map(|p| part_width(p, size * l.scale, l.italic))).sum();
+        for part in parts {
+            let (glyph_font, t) = match part {
+                Part::Letters(font, t) => (font, t),
+                Part::Accent { mark, letter, italic, scale, nth } => {
+                    let Some((name, glyph, middle, (low, high))) = math.and_then(|m| m.accent(*mark)) else { continue };
+                    let drawn = math.is_some_and(|m| *letter as u32 > 255 && m.pick(*letter).is_some());
+                    let wide = width_of(&letter.to_string(), drawn, size * scale, *italic);
+                    let top = if is_tall(*letter) { high } else { low };
+                    // a slanted letter has its top further to the right
+                    let lean = italic_face.filter(|_| *italic && !drawn).map_or(0.0, |f| -f.italic_angle.to_radians().tan() * top / 2.0);
+                    let lift = if is_above(*mark) { top - low + 200.0 * *nth as f64 } else { -200.0 * *nth as f64 };
+                    let along = dx0 + advance - wide / 2.0 + (lean - middle) / 1000.0 * sz;
+                    put(out, name, sz, along, dy * size - lift / 1000.0 * sz, &format!("{glyph:04X}"));
+                    continue;
+                }
+                Part::Set(name, glyphs, wide) => {
+                    let mut left = glyphs.as_slice();
+                    while let Some(first) = left.first() {
+                        // as many as stand where the one before leaves the pen
+                        let mut pen = first.x;
+                        let here = left.iter().take_while(|g| {
+                            let fits = (g.x - pen).abs() < 0.1;
+                            pen = g.x + g.advance;
+                            fits
+                        });
+                        let hex: String = here.map(|g| format!("{:04X}", g.id)).collect();
+                        left = &left[hex.len() / 4..];
+                        put(out, name, sz, dx0 + advance + first.x / 1000.0 * sz, dy * size, &hex);
+                    }
+                    advance += wide / 1000.0 * sz;
+                    continue;
+                }
+            };
             if t.is_empty() {
                 continue;
             }
@@ -11795,11 +13786,16 @@ fn write_pdf_text_spans(
         // Drawn as a path in the same y-down space the text matrices use
         // -- the page transform flips both together -- so it needs no
         // coordinates of its own beyond the advance already measured.
-        if *over != Overline::None {
+        if *over != Overline::None && !spans[runs[i].span].joined {
             // Above the cap height, at a weight that reads at print size
             // without competing with the glyphs beneath it: a radical's
-            // bar is a rule, not a stroke of the letterform.
-            let lift = 0.80 * sz;
+            // bar is a rule, not a stroke of the letterform. At one height
+            // over everything, exponents and accents too.
+            let over_letters = |l: &Laid| {
+                let accents = l.parts.iter().any(|p| matches!(p, Part::Accent { mark, .. } if is_above(*mark)));
+                (dy - l.dy) * size + (if accents { 1.0 } else { 0.80 }) * size * l.scale
+            };
+            let lift = under.iter().map(over_letters).fold(0.80 * sz, f64::max);
             let thick = (0.05 * sz).max(0.35);
             let base = dy * size;
             let at = |along: f64, acr: f64| -> (f64, f64) {
@@ -11807,7 +13803,12 @@ fn write_pdf_text_spans(
             };
             let _ = write!(out, "q {r:.3} {g:.3} {b:.3} RG {thick:.2} w ");
             match over {
-                Overline::Bar => {
+                Overline::Under => {
+                    let low = under.iter().map(|l| (l.dy - dy) * size + 0.15 * size * l.scale).fold(0.15 * sz, f64::max);
+                    let ((ax, ay), (bx, by)) = (at(run_start, base + low), at(run_start + run_width, base + low));
+                    let _ = write!(out, "{ax:.2} {ay:.2} m {bx:.2} {by:.2} l ");
+                }
+                Overline::Bar | Overline::Root => {
                     let (ax, ay) = at(run_start, base - lift);
                     let (bx, by) = at(run_start + run_width, base - lift);
                     let _ = write!(out, "{ax:.2} {ay:.2} m {bx:.2} {by:.2} l ");
@@ -11829,6 +13830,17 @@ fn write_pdf_text_spans(
 ");
         }
     }
+}
+
+/// A letter that is about as high as `H`.
+fn is_tall(c: char) -> bool {
+    c.is_uppercase() || c.is_ascii_digit() || "bdfhijkltßþðβδζθλξψ".contains(c)
+}
+
+/// An accent over its letter, and not under it or through it.
+fn is_above(c: char) -> bool {
+    !matches!(c as u32, 0x316..=0x319 | 0x31B..=0x33C | 0x347..=0x349 | 0x34D..=0x34E | 0x353..=0x356 | 0x359..=0x35A
+        | 0x35C | 0x35F | 0x362 | 0x20D2..=0x20D3 | 0x20D8..=0x20DA | 0x20DD..=0x20E0 | 0x20E2..=0x20E6 | 0x20E8 | 0x20EA..=0x20EF)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -11853,7 +13865,7 @@ fn write_pdf_text(out: &mut String, x: f64, y: f64, text: &str, size: f64, ancho
     let needs_math = math.is_some_and(|m| {
         spans
             .iter()
-            .any(|r| r.text.chars().any(|c| c as u32 > 255 && m.pick(c).is_some()))
+            .any(|r| r.text.chars().any(|c| c as u32 > 255 && (m.pick(c).is_some() || !m.own(c))))
     });
     if needs_math
         || spans.len() > 1
@@ -11875,7 +13887,7 @@ fn write_pdf_text(out: &mut String, x: f64, y: f64, text: &str, size: f64, ancho
     let drawn = pdf_drawable_text(&plain);
     let text_width = match face {
         Some(m) => m.text_width(&drawn) / 1000.0 * size,
-        None => measure_pdf_text_width(&drawn, size),
+        None => measure_pdf_text_width(&drawn, size, slot == PdfFace::Bold),
     };
     let dx = match anchor {
         Anchor::Start => 0.0,
@@ -11982,12 +13994,12 @@ fn write_pdf_op(out: &mut String, op: &DrawOp, bold_above: f64, regular: Option<
             if let Some(fill) = fill {
                 let (r, g, b) = pdf_color(fill);
                 let alpha = pdf_rect_alpha(*opacity, fill);
-                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} rg {x:.2} {y:.2} {w:.2} {h:.2} re f Q");
+                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} rg {} re f Q", pdf_rect(*x, *y, *w, *h));
             }
             if let Some(stroke) = stroke {
                 let (r, g, b) = pdf_color(stroke);
                 let alpha = pdf_rect_alpha(*opacity, stroke);
-                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} RG {x:.2} {y:.2} {w:.2} {h:.2} re S Q");
+                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} RG {} re S Q", pdf_rect(*x, *y, *w, *h));
             }
         }
         DrawOp::Circle { cx, cy, r: radius, fill, stroke } => {
@@ -12082,27 +14094,8 @@ fn write_pdf_op(out: &mut String, op: &DrawOp, bold_above: f64, regular: Option<
                 (None, None) => {}
             }
         }
-        // Same documented gap as TikZ's own `DrawOp::Image` arm: no data-URI
-        // (or, here, image-XObject/Flate) embedding mechanism in this
-        // minimal writer, so a labeled placeholder box stands in rather
-        // than silently dropping the image.
-        DrawOp::Image { x, y, w, h, .. } => {
-            let _ = writeln!(out, "q 0.6 0.6 0.6 RG [3 2] 0 d {x:.2} {y:.2} {w:.2} {h:.2} re S Q");
-            write_pdf_text(
-                out,
-                x + w / 2.0,
-                y + h / 2.0,
-                "image omitted (PDF export has no raster embedding yet)",
-                10.0,
-                Anchor::Middle,
-                0.0,
-                "#666666",
-                PdfFace::Regular,
-                regular,
-                math,
-                italic_face,
-            );
-        }
+        // `pdf_page` writes images: it gives each its number.
+        DrawOp::Image { .. } => {}
         // PDF has no hover/tooltip concept -- rendered exactly like a plain
         // `Circle`/`Rect`, `title` just dropped (see `TitledCircle`'s doc).
         DrawOp::TitledCircle { cx, cy, r: radius, fill, stroke, .. } => {
@@ -12124,12 +14117,12 @@ fn write_pdf_op(out: &mut String, op: &DrawOp, bold_above: f64, regular: Option<
             if let Some(fill) = fill {
                 let (r, g, b) = pdf_color(fill);
                 let alpha = pdf_rect_alpha(*opacity, fill);
-                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} rg {x:.2} {y:.2} {w:.2} {h:.2} re f Q");
+                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} rg {} re f Q", pdf_rect(*x, *y, *w, *h));
             }
             if let Some(stroke) = stroke {
                 let (r, g, b) = pdf_color(stroke);
                 let alpha = pdf_rect_alpha(*opacity, stroke);
-                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} RG {x:.2} {y:.2} {w:.2} {h:.2} re S Q");
+                let _ = writeln!(out, "q {alpha}{r:.3} {g:.3} {b:.3} RG {} re S Q", pdf_rect(*x, *y, *w, *h));
             }
         }
     }
@@ -12142,7 +14135,8 @@ fn write_pdf_op(out: &mut String, op: &DrawOp, bold_above: f64, regular: Option<
 /// fonts so `pdf_encode_text`'s byte-128-255 octal escapes land on the
 /// codepage they were written for instead of the base-14 default
 /// `StandardEncoding`.
-fn build_pdf_document(content: &str, width: f64, height: f64, faces: &[pdf_font::Face], ext_gstate: &str) -> Vec<u8> {
+fn build_pdf_document(page: &PdfPage) -> Vec<u8> {
+    let PdfPage { content, width, height, faces, ext_gstate, images, .. } = page;
     let mut buf: Vec<u8> = Vec::new();
     let mut offsets: Vec<usize> = Vec::new();
 
@@ -12167,20 +14161,30 @@ fn build_pdf_document(content: &str, width: f64, height: f64, faces: &[pdf_font:
     // Embedded faces start at object 5 and take three objects each; the
     // base-14 fallback keeps the original two-object layout so a font Qu
     // cannot parse still produces a readable PDF rather than no PDF.
-    let (font_resources, font_objects) = if faces.is_empty() {
-        (
-            "<< /F1 5 0 R /F2 6 0 R >>".to_string(),
-            vec![
-                b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n".to_vec(),
-                b"6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".to_vec(),
-            ],
-        )
+    let (font_resources, font_objects) = if faces.iter().any(|f| matches!(f.encoding, pdf_font::Encoding::WinAnsi)) {
+        pdf_font::embed(faces, 5, 1)
     } else {
-        pdf_font::embed(faces, 5)
+        // The faces there may be are for the symbols in a label. They used to
+        // take the names /F1 and /F2, and the letters were gone.
+        let (symbols, more) = pdf_font::embed(faces, 7, 3);
+        let mut objects = vec![
+            b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n".to_vec(),
+            b"6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".to_vec(),
+        ];
+        objects.extend(more);
+        (symbols.replacen("<<", "<< /F1 5 0 R /F2 6 0 R", 1), objects)
+    };
+
+    let first_image = 5 + font_objects.len();
+    let image_resources = if images.is_empty() {
+        String::new()
+    } else {
+        let names: String = (0..images.len()).map(|i| format!("/Im{} {} 0 R ", i + 1, first_image + i)).collect();
+        format!(" /XObject << {names}>>")
     };
 
     let page_obj = format!(
-        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font {font_resources}{ext_gstate} >> /Contents 4 0 R >>\nendobj\n",
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font {font_resources}{ext_gstate}{image_resources} >> /Contents 4 0 R >>\nendobj\n",
         width * PDF_POINTS_PER_UNIT,
         height * PDF_POINTS_PER_UNIT
     );
@@ -12190,6 +14194,19 @@ fn build_pdf_document(content: &str, width: f64, height: f64, faces: &[pdf_font:
     for obj in &font_objects {
         offsets.push(buf.len());
         buf.extend_from_slice(obj);
+    }
+    for (i, im) in images.iter().enumerate() {
+        let data = crate::image::zlib(&im.pixels);
+        push_obj(
+            &mut buf,
+            &mut offsets,
+            &format!(
+                "{} 0 obj\n<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>\nstream\n",
+                first_image + i, im.width, im.height, data.len()
+            ),
+        );
+        buf.extend_from_slice(&data);
+        buf.extend_from_slice(b"\nendstream\nendobj\n");
     }
 
     let xref_offset = buf.len();
@@ -12211,6 +14228,14 @@ fn build_pdf_document(content: &str, width: f64, height: f64, faces: &[pdf_font:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn widths_of_helvetica() {
+        // Adobe's numbers, from the metrics of the two fonts
+        let text = |t: &str, bold| t.chars().map(|c| helvetica_char_width(c, bold)).collect::<Vec<_>>();
+        assert_eq!(text(" iW~í·°²ßøÿ", false), [278.0, 222.0, 944.0, 584.0, 278.0, 278.0, 400.0, 333.0, 611.0, 611.0, 500.0]);
+        assert_eq!(text(" iA~íµöÿ", true), [278.0, 278.0, 722.0, 584.0, 278.0, 611.0, 611.0, 556.0]);
+    }
 
     #[test]
     fn grid_layout_places_panels_at_their_declared_cell() {
@@ -12286,7 +14311,7 @@ mod tests {
     /// The chrome a print panel cannot shrink: title above, tick numbers
     /// and axis label below. Computed the way `build_draw_ops` does.
     fn vertical_chrome(fig: &Figure) -> f64 {
-        MARGIN_TOP * (fig.title_size / DEFAULT_TITLE_SIZE)
+        MARGIN_TOP * (fig.title_size / TITLE_METRIC_BASELINE)
             + MARGIN_BOTTOM * (fig.tick_size / TICK_METRIC_BASELINE)
     }
 
@@ -12636,7 +14661,7 @@ mod tests {
         // And it says what it did, and how to get the key back inside.
         let note = legend_fit_note(&fig, 900.0, 600.0).expect("moving a legend out is worth a line");
         assert!(note.contains("placed outside the axes"), "the note should say what happened: {note}");
-        assert!(note.contains("columns"), "the note should name a way back inside: {note}");
+        assert!(note.contains("legend(fontsize") || note.contains("legend(columns"), "the note should name a way back inside: {note}");
         // Two short entries fit inside and nothing is said.
         assert!(legend_fit_note(&panel_full_of_data(&["A", "B"]), 900.0, 600.0).is_none());
     }
@@ -12695,7 +14720,7 @@ mod tests {
         }
         let face = face_metrics(TIKZ_FONT_FAMILY);
         assert!(face.is_some(), "the print face must parse, or this measures nothing");
-        let (w, _) = legend_box_size(&panel, 1.0, face);
+        let (w, _) = legend_box_size(&panel, 1, 1.0, face);
         // Everything the box must hold, at tick_scale 1: two pads, the
         // swatch gutter, and the longest label at the legend's own size.
         let want = LEGEND_PAD * 2.0 + LEGEND_GUTTER + measure_text("filtered", TICK_METRIC_BASELINE, face);
@@ -12706,6 +14731,183 @@ mod tests {
         // And the estimate really was the looser of the two, so this is a
         // tightening rather than a wash.
         assert!(measure_text("filtered", TICK_METRIC_BASELINE, face) < text_width("filtered", 12.0));
+    }
+
+    /// The legend of a figure: its frame, and how far what is in it is from
+    /// the frame on the left, on the right, above and below.
+    fn legend_margins(fig: &Figure) -> ((f64, f64, f64, f64), [f64; 4]) {
+        let ops = build_draw_ops(fig, 900.0, 600.0);
+        let at = ops.iter().rposition(|op| matches!(op, DrawOp::Rect { fill: Some(f), radius, .. } if f == "#ffffff" && *radius == 6.0)).expect("a legend");
+        let DrawOp::Rect { x, y, w, h, .. } = ops[at] else { unreachable!() };
+        let face = face_metrics(&fig.font_family);
+        let (mut l, mut r, mut t, mut b) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+        let mut reach = |x1: f64, y1: f64, x2: f64, y2: f64| {
+            l = l.min(x1);
+            r = r.max(x2);
+            t = t.min(y1);
+            b = b.max(y2);
+        };
+        for op in &ops[at + 1..] {
+            match op {
+                DrawOp::Text { x, y, text, size, .. } => {
+                    let (rise, fall) = label_rise_and_fall(text);
+                    reach(*x, y - rise * size, x + measure_label(text, *size, face), y + fall * size);
+                }
+                DrawOp::Line { x1, y1, x2, y2, .. } | DrawOp::DottedLine { x1, y1, x2, y2, .. } => reach(x1.min(*x2), y1.min(*y2), x1.max(*x2), y1.max(*y2)),
+                DrawOp::Rect { x, y, w, h, .. } => reach(*x, *y, x + w, y + h),
+                DrawOp::Circle { cx, cy, r, .. } => reach(cx - r - 0.8, cy - r - 0.8, cx + r + 0.8, cy + r + 0.8),
+                _ => {}
+            }
+        }
+        ((x, y, w, h), [l - x, x + w - r, t - y, y + h - b])
+    }
+
+    #[test]
+    fn a_legend_has_the_same_room_on_all_four_sides() {
+        let figure = |labels: &[&str], marker: &str| {
+            let mut fig = Figure::new();
+            let panel = fig.current_panel_mut();
+            for (i, label) in labels.iter().enumerate() {
+                panel.series.push(Series {
+                    x: vec![0.0, 1.0, 2.0], y: vec![0.0, i as f64 + 1.0, 9.0],
+                    label: Some(label.to_string()), marker: marker.into(), ..Default::default()
+                });
+            }
+            panel.legend.visible = true;
+            fig
+        };
+        let five = ["measured", "model", "fit, 95 % confidence", "sensor 5 (x=36 m)", "gypsum"];
+        let check = |what: &str, fig: &Figure, pad: f64| {
+            let (frame, room) = legend_margins(fig);
+            for side in room {
+                assert!((side - pad).abs() < 0.9, "{what}: {room:?} in {frame:?}, and not {pad:.1} on each side");
+            }
+        };
+        let normal = LEGEND_PAD * DEFAULT_TICK_SIZE / TICK_METRIC_BASELINE;
+        check("lines", &figure(&five[..2], "line"), normal);
+        check("bars", &figure(&five[..2], "bar"), normal);
+        check("markers", &figure(&five[..3], "o"), normal);
+        check("an accent and a letter below the line", &figure(&["\u{c4}rger", "gypsum"], "line"), normal);
+        for columns in [2, 3, 4, 9] {
+            let mut fig = figure(&five, "line");
+            fig.panels[0].legend.columns = columns;
+            // nine of them do not fit into the plot: the key is set smaller,
+            // and its padding with it
+            let (_, room) = legend_margins(&fig);
+            assert!(columns == 9 || (room[0] - normal).abs() < 0.9, "{columns} columns: {room:?}");
+            check(&format!("{columns} columns"), &fig, room[0]);
+        }
+        for padding in [0.5, 2.0] {
+            let mut fig = figure(&five[..2], "line");
+            fig.panels[0].legend.padding = Some(padding);
+            check(&format!("padding={padding}"), &fig, normal * padding);
+        }
+        for size in [7.0, 30.0] {
+            let mut fig = figure(&five[..2], "line");
+            fig.panels[0].legend.font_size = Some(size);
+            check(&format!("fontsize={size}"), &fig, LEGEND_PAD * size / TICK_METRIC_BASELINE);
+        }
+        let mut fig = figure(&five[..2], "line");
+        fig.panels[0].legend.title = Some("A title that is longer than the entries".into());
+        check("a long title", &fig, normal);
+    }
+
+    #[test]
+    fn a_legend_in_a_small_panel_takes_more_columns_before_it_leaves() {
+        let mut fig = Figure::new();
+        for cell in 1..=4 {
+            fig.select_grid(2, 2, cell).unwrap();
+            let panel = fig.current_panel_mut();
+            for (label, shift) in [("measured", 0.0), ("model", 1.5)] {
+                let x: Vec<f64> = (0..200).map(|i| i as f64 * 0.1).collect();
+                panel.series.push(Series { y: x.iter().map(|v| (v + shift).sin()).collect(), x, label: Some(label.into()), marker: "line".into(), ..Default::default() });
+            }
+            panel.legend.visible = true;
+        }
+        let (ops, geometry) = build_draw_ops_with_geometry(&fig, 900.0, 600.0);
+        let frames: Vec<(f64, f64, f64)> = ops.iter().filter_map(|op| match op {
+            DrawOp::Rect { x, y, w, fill: Some(f), radius, .. } if f == "#ffffff" && *radius == 6.0 => Some((*x, *y, *w)),
+            _ => None,
+        }).collect();
+        assert_eq!(frames.len(), 4);
+        for (g, (x, y, w)) in geometry.iter().zip(frames) {
+            assert!(x >= g.left && x + w <= g.right && y >= g.top, "beside the panel: {x} {y} {w}, panel {} to {}", g.left, g.right);
+            assert!(g.right - g.left > 250.0, "the curves have {} left", g.right - g.left);
+        }
+        // and the data is clear of it: the note has nothing to say
+        assert!(legend_fit_note(&fig, 900.0, 600.0).is_none());
+    }
+
+    #[test]
+    fn type_is_a_step_smaller_in_a_grid_and_full_again_after_it() {
+        let mut fig = Figure::new();
+        assert_eq!(fig.tick_size, DEFAULT_TICK_SIZE);
+        fig.select_grid(2, 1, 1).unwrap();
+        assert!((fig.tick_size - DEFAULT_TICK_SIZE * 0.85).abs() < 1e-9);
+        fig.select_grid(3, 2, 1).unwrap();
+        assert!((fig.tick_size - DEFAULT_TICK_SIZE * 0.75).abs() < 1e-9);
+        fig.start_next();
+        assert_eq!(fig.tick_size, DEFAULT_TICK_SIZE);
+        // what a script says, it says for every figure
+        fig.font_size_explicit = true;
+        fig.tick_size = 11.0;
+        fig.select_grid(3, 3, 1).unwrap();
+        assert_eq!(fig.tick_size, 11.0);
+    }
+
+    #[test]
+    fn names_below_an_axis_do_not_stand_on_each_other() {
+        let chart = |names: Vec<String>| {
+            let mut fig = Figure::new();
+            let n = names.len();
+            let panel = fig.current_panel_mut();
+            panel.series.push(Series { x: (1..=n).map(|i| i as f64).collect(), y: vec![3.0; n], marker: "bar".into(), ..Default::default() });
+            panel.xtick_labels = Some(names.clone());
+            let ops = build_draw_ops(&fig, 900.0, 600.0);
+            let found: Vec<(f64, f64, f64, f64)> = ops.iter().filter_map(|op| match op {
+                DrawOp::Text { x, y, text, size, rotate, .. } if names.contains(text) => Some((*x, *y, measure_label(text, *size, face_metrics(&fig.font_family)), *rotate)),
+                _ => None,
+            }).collect();
+            (found, ops)
+        };
+        let days = |n: usize| ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][..n].iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // room enough: as they are
+        let (few, _) = chart(days(3));
+        assert!(few.iter().all(|n| n.3 == 0.0));
+        // a little smaller is enough
+        let (six, _) = chart(days(6));
+        assert!(six.iter().all(|n| n.3 == 0.0), "{six:?}");
+        for p in six.windows(2) {
+            assert!(p[1].0 - p[1].2 / 2.0 - (p[0].0 + p[0].2 / 2.0) > 4.0, "{p:?}");
+        }
+        // these are tilted, and stay on the figure
+        let (long, _) = chart((1..=6).map(|i| format!("Impedance sensor number {i}")).collect());
+        assert_eq!(long.len(), 6);
+        for n in &long {
+            assert!(n.3 < -30.0, "{n:?}");
+            let t = n.3.to_radians();
+            assert!(n.0 - n.2 * t.cos() >= 0.0 && n.1 - n.2 * t.sin() <= 600.0, "off the figure: {n:?}");
+        }
+        // and of very many, not all
+        let (many, _) = chart((1..=200).map(|i| format!("node {i}")).collect());
+        assert!(many.len() > 20 && many.len() < 110, "{}", many.len());
+    }
+
+    #[test]
+    fn the_value_on_the_highest_bar_is_inside_the_frame() {
+        for marker in ["bar", "groupbar"] {
+            let mut fig = Figure::new();
+            fig.select_grid(2, 2, 1).unwrap();
+            let panel = fig.current_panel_mut();
+            panel.series.push(Series { x: vec![1.0, 2.0], y: vec![3.0, 8.0], marker: marker.into(), show_values: true, ..Default::default() });
+            let size = fig.tick_size;
+            let (ops, geometry) = build_draw_ops_with_geometry(&fig, 900.0, 600.0);
+            let y = ops.iter().rev().find_map(|op| match op {
+                DrawOp::Text { y, text, .. } if text == "8" => Some(*y),
+                _ => None,
+            }).expect("the value");
+            assert!(y - size * 0.72 > geometry[0].top + 1.0, "{marker}: {y} in a frame that begins at {}", geometry[0].top);
+        }
     }
 
     #[test]
@@ -12880,7 +15082,7 @@ mod tests {
                 DrawOp::Text { text, size, .. } if *text == want => Some(*size),
                 _ => None,
             });
-            assert_eq!(size, Some(DEFAULT_TITLE_SIZE), "panel {i} title should render at the unscaled default title size");
+            assert_eq!(size, Some(fig.title_size), "panel {i} title should render at the title size of the figure");
         }
     }
 
@@ -12946,7 +15148,7 @@ mod tests {
         let mut fig = Figure::new();
         fig.current_panel_mut().heatmap = Some(Heatmap {
             values: vec![1.0, 42.3, 3.0, 4.0], rows: 2, cols: 2, colormap: "viridis".into(),
-            row_labels: vec![], col_labels: vec![], dense: false, square: false,
+            row_labels: vec![], col_labels: vec![], dense: false, numbers: None, square: false,
         });
         let svg = render_svg(&fig, 400.0, 300.0, false);
         assert!(svg.contains("<title>42.3</title>"), "got: {svg}");
@@ -13025,9 +15227,279 @@ mod tests {
         // most points sit in the bottom-left of pixel space (real to_px
         // output, not data space); "best" must place the legend box
         // somewhere that doesn't overlap them.
-        let points = vec![(5.0, 95.0), (15.0, 85.0), (10.0, 90.0), (20.0, 80.0), (90.0, 10.0)];
+        let points = [(5.0, 95.0), (15.0, 85.0), (10.0, 90.0), (20.0, 80.0), (90.0, 10.0)].map(|(x, y)| [x, y, x, y]);
         let position = best_corner(0.0, 0.0, 100.0, 100.0, 20.0, 20.0, &points);
         assert_ne!(position, LegendPosition::BottomLeft);
+    }
+
+    /// The box of the legend, and every piece of a curve in the figure.
+    fn legend_box_and_curves(ops: &[DrawOp]) -> ([f64; 4], Vec<[f64; 4]>) {
+        let at = ops.iter().find_map(|op| match op {
+            DrawOp::Rect { x, y, w, h, fill: Some(_), stroke: Some(s), .. } if s == "#cccccc" => Some([*x, *y, *w, *h]),
+            _ => None,
+        });
+        let curves = ops.iter().filter_map(|op| match op {
+            DrawOp::Polyline { points, .. } => Some(points.windows(2).map(|w| [w[0].0, w[0].1, w[1].0, w[1].1]).collect::<Vec<_>>()),
+            _ => None,
+        });
+        (at.expect("a legend"), curves.flatten().collect())
+    }
+
+    #[test]
+    fn a_legend_keeps_off_lines_that_have_no_point_under_it() {
+        let line = |x: &[f64], y: &[f64], name: &str| Series { x: x.to_vec(), y: y.to_vec(), label: Some(name.into()), marker: "line".into(), ..Default::default() };
+        let long = "A title that is too long for one line above this plot, so that it needs two of them";
+        for (title, lines) in [
+            // a limit from one end to the other, with data at the foot
+            (None, vec![line(&[0.0, 40.0], &[8.0, 8.0], "deadline"), line(&[0.0, 40.0], &[0.0, 0.0], "time")]),
+            // both diagonals, and both edges
+            (None, vec![line(&[0.0, 1.0], &[0.0, 1.0], "up"), line(&[0.0, 1.0], &[1.0, 0.0], "down"), line(&[0.0, 1.0, 1.0], &[1.0, 1.0, 0.0], "round")]),
+            // the second line of a title takes room that the legend had counted on
+            (Some(long), (0..5).map(|k| line(&(0..200).map(|i| i as f64).collect::<Vec<_>>(), &(0..200).map(|i| if (i / 7 + k) % 2 == 0 { 1.0 } else { -1.0 }).collect::<Vec<_>>(), &format!("curve {k}"))).collect()),
+        ] {
+            let mut fig = Figure::new();
+            let panel = fig.current_panel_mut();
+            panel.title = title.map(String::from);
+            panel.series = lines;
+            panel.legend.visible = true;
+            let (b, curves) = legend_box_and_curves(&build_draw_ops(&fig, 900.0, 600.0));
+            assert_eq!(legend_covers(b[0], b[1], b[2], b[3], &curves), 0.0, "{b:?}");
+        }
+    }
+
+    #[test]
+    fn a_legend_keeps_off_bars_and_off_the_second_axis() {
+        // bars that end above the legend: no point of theirs is under it
+        let mut fig = Figure::new();
+        let panel = fig.current_panel_mut();
+        panel.series.push(Series { x: (1..=8).map(f64::from).collect(), y: vec![5.0; 8], label: Some("count".into()), marker: "bar".into(), ..Default::default() });
+        panel.legend.visible = true;
+        let ops = build_draw_ops(&fig, 900.0, 600.0);
+        let (b, _) = legend_box_and_curves(&ops);
+        let head = ops.iter().find_map(|op| match op { DrawOp::TitledRect { y, .. } => Some(*y), _ => None }).unwrap();
+        assert!(b[1] + b[3] <= head, "the legend ends at {}, the bars begin at {head}", b[1] + b[3]);
+        // the right axis has numbers of its own
+        let mut fig = Figure::new();
+        let panel = fig.current_panel_mut();
+        let x: Vec<f64> = (0..50).map(f64::from).collect();
+        panel.series.push(Series { x: x.clone(), y: x.iter().map(|v| v * 0.01).collect(), label: Some("left".into()), marker: "line".into(), ..Default::default() });
+        panel.axis_mode_changes.push((1, true));
+        panel.series.push(Series { x: x.clone(), y: x.iter().map(|v| 5000.0 - 100.0 * v).collect(), label: Some("right".into()), marker: "line".into(), ..Default::default() });
+        panel.legend.visible = true;
+        let (b, curves) = legend_box_and_curves(&build_draw_ops(&fig, 900.0, 600.0));
+        assert_eq!(legend_covers(b[0], b[1], b[2], b[3], &curves), 0.0, "{b:?}");
+    }
+
+    #[test]
+    fn a_series_with_an_empty_name_has_no_entry() {
+        let figure = |names: &[&str]| {
+            let mut fig = Figure::new();
+            let panel = fig.current_panel_mut();
+            for (k, n) in names.iter().enumerate() {
+                panel.series.push(Series { x: vec![0.0, 1.0], y: vec![k as f64, k as f64], label: Some(n.to_string()), marker: "line".into(), ..Default::default() });
+            }
+            panel.legend.visible = true;
+            legend_box_and_curves(&build_draw_ops(&fig, 900.0, 600.0)).0
+        };
+        assert_eq!(figure(&["a", "b", ""])[3], figure(&["a", "b"])[3]);
+    }
+
+    #[test]
+    fn labels_of_the_axes_stay_in_the_figure_and_off_the_numbers() {
+        let face = face_metrics(&Figure::new().font_family);
+        for (y, xlabel, ylabel) in [
+            (vec![12346000.5, 12346001.25, 12346002.0], "x", "counts"),
+            (vec![1.0, 2.0, 3.0], "Cumulative elapsed measurement time since the start of the whole experiment (seconds)", "Accumulated charge transferred through the working electrode of the cell (coulombs)"),
+        ] {
+            let mut fig = Figure::new();
+            let panel = fig.current_panel_mut();
+            panel.series.push(Series { x: vec![1e6, 1.1e6, 1.2e6], y, marker: "line".into(), ..Default::default() });
+            panel.xlabel = Some(xlabel.into());
+            panel.ylabel = Some(ylabel.into());
+            panel.ytick_labels = None;
+            let (ops, geometry) = build_draw_ops_with_geometry(&fig, 900.0, 600.0);
+            let left = geometry[0].left;
+            let mut beside = f64::INFINITY;
+            let mut label = None;
+            for op in &ops {
+                let DrawOp::Text { x, y, text, size, anchor, rotate, .. } = op else { continue };
+                let long = measure_label(text, *size, face);
+                let from = |at: f64| match anchor { Anchor::Start => at, Anchor::Middle => at - long / 2.0, Anchor::End => at - long };
+                if text == ylabel {
+                    assert_eq!(*rotate, -90.0);
+                    let low = -from(-*y);
+                    assert!(low <= 600.5 && low - long >= -0.5, "{text}: from {low}, {long} long");
+                    label = Some(*x);
+                } else {
+                    assert!(from(*x) >= -0.5 && from(*x) + long <= 900.5, "{text}: from {}, {long} long", from(*x));
+                    if *anchor == Anchor::End && *x < left && !text.contains('×') {
+                        beside = beside.min(from(*x));
+                    }
+                }
+            }
+            assert!(label.unwrap() < beside, "the label at {label:?}, the numbers from {beside}");
+        }
+    }
+
+    #[test]
+    fn the_value_of_a_bar_at_the_frame_stands_in_the_bar() {
+        for marker in ["bar", "groupbar"] {
+            let mut fig = Figure::new();
+            let panel = fig.current_panel_mut();
+            panel.series.push(Series { x: vec![1.0, 2.0], y: vec![0.98, 0.5], marker: marker.into(), show_values: true, ..Default::default() });
+            panel.ylim = Some((0.0, 1.0));
+            let (ops, geometry) = build_draw_ops_with_geometry(&fig, 900.0, 600.0);
+            let of = |want: &str| ops.iter().find_map(|op| match op { DrawOp::Text { text, y, size, color, .. } if text == want && ["#444444", "#ffffff", "#111111"].contains(&color.as_str()) => Some((*y, *size, color.clone())), _ => None }).unwrap();
+            let (y, size, ink) = of("0.98");
+            let (top, bottom) = (geometry[0].top, geometry[0].bottom);
+            let head = bottom - 0.98 * (bottom - top);
+            assert!(y - size * 0.7 > head, "{marker}: at {y}, the bar begins at {head}");
+            assert!(ink == "#ffffff" || ink == "#111111", "{ink}");
+            assert!(of("0.5").0 < bottom - 0.5 * (bottom - top), "above the other one");
+        }
+    }
+
+    #[test]
+    fn the_names_of_a_ring_stay_in_it() {
+        let pie = PieChart { values: vec![3.0, 2.0, 5.0], labels: vec!["alpha".into(), "beta".into(), "c".into()], donut: true };
+        let (size, radius) = (21.6, 290.0);
+        for op in pie_ops(&pie, 0.0, 0.0, 900.0, 600.0, PALETTES[0].1, size, "#444") {
+            if let DrawOp::Text { x, y, text, size, .. } = op {
+                let half = measure_label(&text, size, None) / 2.0;
+                let y = y - size * BASELINE_CENTER;
+                for dx in [-half, half] {
+                    let r = (x + dx - 450.0).hypot(y - 300.0);
+                    assert!((radius / 2.0..=radius).contains(&r), "{text}: {r}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn names_of_narrow_slices_stand_beside_the_pie_and_apart() {
+        for donut in [false, true] {
+            let names = ["gamma rays", "alpha", "beta", "delta of a series with a long name and its unit", "eps", "zeta", "eta"];
+            let pie = PieChart { values: vec![50.0, 30.0, 10.0, 1.0, 0.5, 0.5, 0.5], labels: names.map(String::from).to_vec(), donut };
+            let ops = pie_ops(&pie, 0.0, 0.0, 900.0, 600.0, PALETTES[0].1, 24.0, "#444");
+            let radius = ops.iter().filter_map(|op| match op { DrawOp::Polygon { points, .. } => Some(points.iter().map(|p| (p.0 - 450.0).hypot(p.1 - 300.0)).fold(0.0, f64::max)), _ => None }).fold(0.0, f64::max);
+            let mut boxes: Vec<[f64; 4]> = Vec::new();
+            for op in &ops {
+                let DrawOp::Text { x, y, text, size, anchor, color, .. } = op else { continue };
+                let wide = measure_label(text, *size, None);
+                let from = match anchor { Anchor::Start => *x, Anchor::Middle => x - wide / 2.0, Anchor::End => x - wide };
+                let middle = y - size * BASELINE_CENTER;
+                let b = [from, middle - size * 0.4, from + wide, middle + size * 0.4];
+                assert!(b[0] >= 0.0 && b[1] >= 0.0 && b[2] <= 900.0 && b[3] <= 600.0, "{text}: {b:?}");
+                if color == "#444" {
+                    let (dx, dy) = ((450.0 - b[2]).max(b[0] - 450.0).max(0.0), (300.0 - b[3]).max(b[1] - 300.0).max(0.0));
+                    assert!(dx.hypot(dy) >= radius, "{text} lies on the pie");
+                }
+                for other in &boxes {
+                    assert!(b[0] >= other[2] || b[2] <= other[0] || b[1] >= other[3] || b[3] <= other[1], "{text}: {b:?} on {other:?}");
+                }
+                boxes.push(b);
+            }
+            assert_eq!(boxes.len(), names.len());
+            assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { color, .. } if color == "#444")));
+        }
+    }
+
+    #[test]
+    fn long_names_of_a_heat_map_stay_in_the_figure() {
+        let names: Vec<String> = (0..6).map(|i| format!("very_long_column_name_{i}")).collect();
+        for (square, w, h, n) in [(true, 900.0, 600.0, 6), (false, 900.0, 600.0, 6), (true, 300.0, 200.0, 4), (true, 900.0, 300.0, 6)] {
+            let names = names[..n].to_vec();
+            let mut fig = Figure::new();
+            fig.current_panel_mut().heatmap = Some(Heatmap { rows: n, cols: n, values: (0..n * n).map(|i| i as f64).collect(), col_labels: names.clone(), row_labels: names.clone(), dense: false, numbers: None, square, colormap: "blues".into() });
+            let mut seen = 0;
+            for op in build_draw_ops(&fig, w, h) {
+                let DrawOp::Text { x, y, text, size, anchor: Anchor::End, rotate, .. } = op else { continue };
+                seen += 1;
+                let long = measure_label(&text, size, None);
+                let (sin, cos) = (-rotate).to_radians().sin_cos();
+                assert!(x - long * cos >= -1.0 && y + long * sin <= h + 1.0, "{w}x{h} {text}: {x}, {y}, {long} long at {rotate}");
+            }
+            assert!(seen >= n, "{seen}");
+        }
+    }
+
+    #[test]
+    fn a_legend_is_not_larger_than_its_plot() {
+        let long = "the name of a series that goes on and on, with its unit in Ohm";
+        let mut fig = Figure::new();
+        let panel = fig.current_panel_mut();
+        panel.series.push(Series { x: vec![0.0, 1.0], y: vec![0.0, 1.0], label: Some(long.into()), marker: "line".into(), ..Default::default() });
+        panel.legend.visible = true;
+        panel.legend.position = LegendPosition::TopLeft;
+        let (ops, geometry) = build_draw_ops_with_geometry(&fig, 600.0, 400.0);
+        let (b, _) = legend_box_and_curves(&ops);
+        assert!(b[0] >= geometry[0].left && b[0] + b[2] <= geometry[0].right, "{b:?}");
+        // many entries below the plot, in columns
+        let mut fig = Figure::new();
+        let panel = fig.current_panel_mut();
+        for k in 0..12 {
+            panel.series.push(Series { x: vec![0.0, 1.0], y: vec![0.0, k as f64], label: Some(format!("run {k}")), marker: "line".into(), ..Default::default() });
+        }
+        panel.legend.visible = true;
+        panel.legend.position = LegendPosition::Bottom;
+        panel.legend.outside = true;
+        let (b, _) = legend_box_and_curves(&build_draw_ops(&fig, 900.0, 600.0));
+        assert!(b[1] + b[3] <= 600.0 && b[2] > 300.0, "{b:?}");
+    }
+
+    #[test]
+    fn a_short_colour_is_read_like_a_browser_reads_it() {
+        assert_eq!(hex_to_rgb("#444"), (0x44, 0x44, 0x44));
+        assert_eq!(hex_to_rgb("#f80"), (0xff, 0x88, 0x00));
+        assert_eq!(hex_to_rgb("#123456"), (0x12, 0x34, 0x56));
+    }
+
+    #[test]
+    fn cells_of_a_matrix_have_the_decimals_of_their_neighbours() {
+        let all = |values: &[f64]| -> Vec<String> { let most = largest(values.iter().copied()); values.iter().map(|&v| format_cell(v, most)).collect() };
+        assert_eq!(all(&[1.0, -0.0776, 0.00313, 0.0398, 0.0]), ["1", "-0.078", "0.003", "0.04", "0"]);
+        assert_eq!(all(&[1.0, 0.0001]), ["1", "0.000"]);
+        assert_eq!(all(&[1234.0, 7.0, 0.0]), ["1234", "7", "0"]);
+        assert_eq!(all(&[250.0, 41.125]), ["250", "41.125"]);
+        assert_eq!(all(&[0.05, 0.0012344]), ["0.05", "0.00123"]);
+    }
+
+    #[test]
+    fn names_of_a_radar_chart_stand_beside_it() {
+        let mut chart = SpiderChart { categories: ["sensitivity", "cost", "drift", "linearity of it all", "power"].map(String::from).to_vec(), ..Default::default() };
+        chart.series.push(Series { x: vec![], y: vec![3.0, 4.0, 2.0, 5.0, 4.0], label: None, marker: "line".into(), ..Default::default() });
+        let ops = spider_ops(&chart, 0.0, 0.0, 500.0, 400.0, PALETTES[0].1, 24.0, 24.0, "#123456");
+        let radius = ops.iter().filter_map(|op| match op { DrawOp::Polyline { points, .. } => Some(points.iter().map(|p| (p.0 - 250.0).hypot(p.1 - 200.0)).fold(0.0, f64::max)), _ => None }).fold(0.0, f64::max);
+        let mut seen = 0;
+        for op in &ops {
+            let DrawOp::Text { x, y, text, size, anchor, color, .. } = op else { continue };
+            if color != "#123456" { continue; }
+            seen += 1;
+            let wide = measure_label(text, *size, None);
+            let from = match anchor { Anchor::Start => *x, Anchor::Middle => x - wide / 2.0, Anchor::End => x - wide };
+            assert!(from >= -0.5 && from + wide <= 500.5, "{text}: from {from}, {wide} long");
+            if *anchor != Anchor::Middle {
+                let end = if *anchor == Anchor::Start { from - 250.0 } else { 250.0 - from - wide };
+                let level = y - size * BASELINE_CENTER - 200.0;
+                assert!(end.hypot(level) >= radius, "{text} lies on the chart");
+            }
+        }
+        assert_eq!(seen, 5);
+    }
+
+    #[test]
+    fn names_below_a_heat_map_are_level_where_they_fit() {
+        let tilts = |names: &[&str]| -> Vec<f64> {
+            let n = names.len();
+            let hm = Heatmap { rows: n, cols: n, values: (0..n * n).map(|i| i as f64).collect(), col_labels: names.iter().map(|s| s.to_string()).collect(), row_labels: Vec::new(), dense: false, numbers: None, square: true, colormap: "blues".into() };
+            heatmap_ops(&hm, 0.0, 0.0, 800.0, 500.0, 21.6, "#444", (f64::NEG_INFINITY, f64::INFINITY)).into_iter()
+                .filter_map(|op| match op { DrawOp::Text { text, rotate, .. } if names.contains(&text.as_str()) => Some(rotate), _ => None }).collect()
+        };
+        assert_eq!(tilts(&["a", "b", "c"]), vec![0.0; 3]);
+        assert_eq!(tilts(&["temperature", "pressure", "humidity", "voltage", "current", "resistance"]), vec![-30.0; 6]);
+        let many: Vec<String> = (0..20).map(|i| format!("sensor {i}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        assert!(tilts(&many).iter().all(|&t| t == -90.0), "{:?}", tilts(&many));
     }
 
     #[test]
@@ -13090,7 +15562,7 @@ mod tests {
             x: vec![0.0, 1.0], y: vec![0.0, 1.0], label: Some("s".into()), marker: "line".into(), color: None, ..Default::default()
         });
         panel.legend.visible = true;
-        let ops = build_draw_ops(&fig, 400.0, 300.0);
+        let ops = build_draw_ops(&fig, 900.0, 600.0);
         let legend_text_size = ops
             .iter()
             .find_map(|op| match op {
@@ -13721,7 +16193,7 @@ mod tests {
         let mut fig = Figure::new();
         fig.current_panel_mut().heatmap = Some(Heatmap {
             values: vec![3.0, 1.0, 0.0, 2.0], rows: 2, cols: 2,
-            colormap: "blues".into(), row_labels: Vec::new(), col_labels: Vec::new(), dense: false,
+            colormap: "blues".into(), row_labels: Vec::new(), col_labels: Vec::new(), dense: false, numbers: None,
             square: false,
         });
         // The same call shape `hist(...)` makes: reaches the SAME panel
@@ -13873,6 +16345,43 @@ mod tests {
     }
 
     #[test]
+    fn a_word_is_broken_around_a_formula() {
+        assert_eq!(parts_of_a_word("电压$U_0$的"), ["电", "压", "$U_0$", "的"]);
+        assert_eq!(parts_of_a_word("$a$-$b$"), ["$a$-$b$"]);
+        assert_eq!(parts_of_a_word("5\\$电$x"), ["5\\$", "电", "$x"]);
+    }
+
+    #[test]
+    fn a_formula_in_a_hebrew_label_keeps_its_order() {
+        let label = "זמן ($10^{-3}$ s)";
+        let plain: String = parse_math_spans_for_pdf(label).into_iter().map(|r| r.text).collect();
+        assert_eq!(plain, "זמן (\u{202A}10−3\u{202C} s)");
+        let svg = render_math_svg(label, 10.0);
+        assert_eq!((svg.matches('\u{202A}').count(), svg.matches('\u{202C}').count()), (1, 1), "{svg}");
+        assert!(!render_math_svg("Time ($10^{-3}$ s)", 10.0).contains('\u{202A}'));
+        // a letter and its accent, as a file name of macOS has them
+        assert_eq!(parse_math_spans_for_pdf("r\u{30C}")[0].text, "ř");
+    }
+
+    #[test]
+    fn the_line_of_an_inset_is_cut_on_the_page() {
+        // on two log axes the line from (1, 1) to (100, 10000) runs through
+        // (10, 100), which is no point of the straight line between the numbers
+        let mut fig = Figure::new();
+        let panel = fig.current_panel_mut();
+        panel.xscale = Scale::Log;
+        panel.yscale = Scale::Log;
+        panel.series.push(Series { x: vec![1.0, 100.0, f64::NAN, -1.0, 1.0], y: vec![1.0, 1e4, 1.0, 1.0, 1.0], marker: "line".into(), ..Default::default() });
+        panel.inset = Some(InsetZoom { x0: 10.0, x1: 100.0, y0: 1.0, y1: 1e4, position: LegendPosition::Best, outside: false, clip: true });
+        let ops = build_draw_ops(&fig, 400.0, 300.0);
+        let card = ops.iter().find_map(|op| match op { DrawOp::Rect { x, y, w, h, fill: Some(f), .. } if f == "#ffffff" => Some((*x, *y, *w, *h)), _ => None }).unwrap();
+        let lines: Vec<_> = ops.iter().filter_map(|op| match op { DrawOp::Polyline { points, .. } => Some(points.clone()), _ => None }).collect();
+        let inset = lines.last().unwrap();
+        assert_eq!(inset.len(), 2, "{lines:?}");
+        assert!((inset[0].0 - card.0).abs() < 1e-6 && (inset[0].1 - (card.1 + card.3 / 2.0)).abs() < 1e-6, "{inset:?} in {card:?}");
+    }
+
+    #[test]
     fn xbreak_state_sets_panel_x_break() {
         let mut fig = Figure::new();
         fig.current_panel_mut().x_break = Some((10.0, 1000.0));
@@ -13953,8 +16462,8 @@ mod tests {
         assert_eq!(s.total(), 134.0);
         // Nothing reserved, nothing to place against -- the caller keeps
         // its own fallback rather than being handed a plausible zero.
-        assert_eq!(s.inner(Band::Panel), None);
-        assert_eq!(s.center(Band::Panel), None);
+        assert_eq!(s.inner(Band::Legend), None);
+        assert_eq!(s.center(Band::Legend), None);
         // A band that reserves nothing is not a band: an absent right
         // axis label must not leave a slot for something to sit in.
         let mut empty = MarginStack::default();
@@ -14146,11 +16655,11 @@ mod tests {
         // the first faces on the page and belonged at /F1, while every
         // reference to them said /F4. One `$\Omega$` in a default-themed
         // figure was enough to produce a PDF poppler rejects.
-        let with_text = GlyphFaces { text: None, math: None, base: 3 };
+        let with_text = GlyphFaces { base: 3, ..Default::default() };
         assert_eq!(with_text.text_name(), "/F4", "after three simple faces");
         assert_eq!(with_text.math_name(), "/F4", "math is first when there is no text face");
 
-        let no_simple = GlyphFaces { text: None, math: None, base: 0 };
+        let no_simple = GlyphFaces::default();
         assert_eq!(no_simple.text_name(), "/F1", "no simple faces means the CID faces start at /F1");
         assert_eq!(no_simple.math_name(), "/F1");
     }
@@ -14696,14 +17205,14 @@ mod tests {
     fn spider_ops_returns_nothing_for_fewer_than_three_categories() {
         let mut chart = SpiderChart::default();
         chart.series.push(Series { x: vec![], y: vec![1.0, 2.0], label: None, marker: "line".into(), color: None, ..Default::default() });
-        assert!(spider_ops(&chart, 0.0, 0.0, 100.0, 100.0, PALETTES[0].1, 8.5, 10.0).is_empty());
+        assert!(spider_ops(&chart, 0.0, 0.0, 100.0, 100.0, PALETTES[0].1, 8.5, 10.0, "#444").is_empty());
     }
 
     #[test]
     fn spider_ops_draws_rings_spokes_and_one_closed_polygon_per_series() {
         let mut chart = SpiderChart::default();
         chart.series.push(Series { x: vec![], y: vec![1.0, 2.0, 3.0, 4.0], label: None, marker: "line".into(), color: None, ..Default::default() });
-        let ops = spider_ops(&chart, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, 8.5, 10.0);
+        let ops = spider_ops(&chart, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, 8.5, 10.0, "#444");
         let polygons: Vec<_> = ops.iter().filter(|op| matches!(op, DrawOp::Polyline { .. })).collect();
         // 4 grid rings + 1 series polygon
         assert_eq!(polygons.len(), 5);
@@ -14775,7 +17284,7 @@ mod tests {
     fn render_math_svg_renders_superscript_and_subscript_as_tspans() {
         let out = render_math_svg("$x^2$", 12.0);
         assert!(out.contains("<tspan"), "expected tspans, got: {out}");
-        assert!(out.contains("dy=\"-0.350em\""), "expected a superscript offset, got: {out}");
+        assert!(out.contains("dy=\"-4.20\""), "expected a superscript offset, got: {out}");
         // The face's OWN `2`, raised and shrunk -- not the precomposed `²`.
         // See `to_script_chars`: asking for `²` works only for the three
         // exponents that happen to live in Latin-1, and drops `$x^4$` out
@@ -14784,7 +17293,7 @@ mod tests {
         assert!(!out.contains('\u{00B2}'), "the SVG path must not precompose, got: {out}");
 
         let out2 = render_math_svg("$f_0$", 12.0);
-        assert!(out2.contains("dy=\"0.250em\""), "expected a subscript offset, got: {out2}");
+        assert!(out2.contains("dy=\"3.00\""), "expected a subscript offset, got: {out2}");
         assert!(out2.contains(">0</tspan>"), "expected a plain lowered digit, got: {out2}");
     }
 
@@ -14798,7 +17307,7 @@ mod tests {
         // that the reader sees "10-3" and not the stray paren at all.
         let out = render_math_svg("$10^(-3)$", 12.0);
         assert!(
-            out.contains("dy=\"-0.350em\""),
+            out.contains("dy=\"-4.20\""),
             "expected a superscript offset, got: {out}"
         );
         assert!(
@@ -14818,7 +17327,7 @@ mod tests {
         // `V_(pp)` lowered the `(` and left `pp)` upright.
         let sub = render_math_svg("$V_(pp)$", 12.0);
         assert!(
-            sub.contains("dy=\"0.250em\""),
+            sub.contains("dy=\"3.00\""),
             "expected a subscript offset, got: {sub}"
         );
         assert!(sub.contains(">pp</tspan>"), "expected a grouped subscript, got: {sub}");
@@ -14883,7 +17392,7 @@ mod tests {
         for d in '0'..='9' {
             let out = render_math_svg(&format!("$x^{d}$"), 12.0);
             assert!(
-                out.contains(&format!(">{d}</tspan>")) && out.contains("dy=\"-0.350em\""),
+                out.contains(&format!(">{d}</tspan>")) && out.contains("dy=\"-4.20\""),
                 "exponent {d} did not render as a plain raised digit: {out}"
             );
         }
@@ -14900,10 +17409,9 @@ mod tests {
             // contributes nothing but must still consume its group.
             (r"$\mathrm{CF}_{\mathrm{rand}}$", "CF"),
             // The hat is what separates the estimate from the
-            // measurement plotted next to it, and it is drawn as a
-            // rule over the group -- a combining character is not
-            // carried by an embedded subset font and vanished.
-            (r"$\widehat{\mathrm{CF}}$", "text-decoration="),
+            // measurement plotted next to it, and not a bar, which
+            // would say that it is a mean.
+            (r"$\widehat{\mathrm{CF}}$", "\u{02C6}"),
             // The radicand goes UNDER A RULE, not in parentheses:
             // parentheses read as a function applied to the
             // radicand as readily as the root of it.
@@ -14943,7 +17451,7 @@ mod tests {
         let after: Vec<&MathRun> = runs.iter().skip(1).collect();
         assert!(!after.is_empty());
         assert!(
-            after.iter().all(|r| r.over == Overline::Bar),
+            after.iter().all(|r| r.over == Overline::Root),
             "the bar must span the whole radicand: {runs:?}"
         );
         // A binary minus is a real minus sign, spaced.
@@ -14994,7 +17502,7 @@ mod tests {
         // mutually consistent with each other: the mark lands on the
         // letter, not a space that then disappears.
         let hat = render_math_svg(r"$\hat Z$", 12.0);
-        assert!(hat.contains("text-decoration=\"overline\"") && hat.contains(">Z</tspan>"), "{hat}");
+        assert!(hat.contains(">Z\u{0302}</tspan>"), "{hat}");
         let frac = render_math_svg(r"$\frac 1 2$", 12.0);
         assert!(frac.contains('\u{00BD}'), "expected the precomposed one-half glyph: {frac}");
     }
@@ -15005,17 +17513,270 @@ mod tests {
     #[test]
     fn the_paper_figures_own_latex_strings_render_the_marks_they_ask_for() {
         let hat_z = render_math_svg(r"$\hat Z=V_m/I_m$", 12.0);
-        assert!(hat_z.contains("text-decoration=\"overline\""), "{hat_z}");
+        assert!(hat_z.contains(">Z\u{0302}</tspan>"), "{hat_z}");
         assert!(!hat_z.contains("hat"), "the macro name must not leak: {hat_z}");
 
         let hat_x = render_math_svg(r"$\hat x/(2I_1(\hat x))$", 12.0);
-        assert_eq!(hat_x.matches("text-decoration=\"overline\"").count(), 2, "both x's need the hat: {hat_x}");
+        assert_eq!(hat_x.matches(">x\u{0302}</tspan>").count(), 2, "both x's need the hat: {hat_x}");
 
         let drift = render_math_svg(r"$(t_k-\bar t)\dot Z$, sweep time", 12.0);
         assert!(drift.contains("text-decoration=\"overline\""), "the bar over t: {drift}");
         // The combining dot must attach right after the Z it marks, not
-        // land on the space/paren that used to swallow the accent target.
-        assert!(drift.contains(">Z</tspan><tspan font-size=\"12.00\">\u{0307}</tspan>"), "{drift}");
+        // land on the space/paren that used to swallow the accent target,
+        // and in its tspan, or a browser sets it beside the letter.
+        assert!(drift.contains(">Z\u{0307}</tspan>"), "{drift}");
+    }
+
+    /// A formula in one line of plain characters, as a screen reader gets it.
+    fn in_words(src: &str) -> String {
+        flatten_math_to_plain(&format!("${src}$"))
+    }
+
+    #[test]
+    fn a_fraction_keeps_what_is_in_its_halves() {
+        for (src, want) in [
+            (r"\frac{x_1^2}{\alpha_0}", "x\u{2081}\u{00B2}/\u{03B1}\u{2080}"),
+            (r"\frac{\hat Z-Z}{Z}", "(Z\u{0302}\u{2009}\u{2212}\u{2009}Z)/Z"),
+            (r"\frac{-\hat Z}{Z}", "\u{2212}Z\u{0302}/Z"),
+            (r"\binom{n}{k}x", "(\u{207F}\u{2096})x"),
+            (r"\frac{\dot x}{\bar y}", "x\u{0307}/y\u{0304}"),
+            (r"\dfrac{a+b}{c}", "(a\u{2009}+\u{2009}b)/c"),
+            (r"\frac{\frac{a}{b}}{c}", "(a/b)/c"),
+            (r"\frac{1}{(a)(b)}", "1/((a)(b))"),
+            (r"\frac{1}{(2a)}", "1/(2a)"),
+            (r"\frac{0.5}{x}", "0.5/x"),
+            (r"\frac{\partial^2 u}{\partial x^2}", "\u{2202}\u{00B2} u/\u{2202} x\u{00B2}"),
+            (r"\frac{\sqrt{x}}{2}", "\u{221A}x/2"),
+            // what follows is not in the denominator
+            (r"\frac{a}{b}c", "(a/b)c"),
+            (r"\frac{1}{2\pi}\sqrt{x}", "(1/2\u{03C0})\u{221A}x"),
+            (r"\left(\frac{a}{b}\right)^2", "(a/b)\u{00B2}"),
+            (r"\frac{a}{b}+c", "a/b\u{2009}+\u{2009}c"),
+            (r"\frac{1}{2}mv", "\u{00BD}mv"),
+        ] {
+            assert_eq!(in_words(src), want, "{src}");
+        }
+    }
+
+    /// Each of these was another formula in v0.4.53: `sinx/2`, `c/a/b`,
+    /// `1/T|X(f)|`, `101/T`.
+    #[test]
+    fn a_fraction_has_brackets_for_what_is_beside_it() {
+        for (src, want) in [
+            (r"\sin\frac{x}{2}", "sin(x/2)"),
+            (r"\sin^2\frac{x}{2}", "sin\u{00B2}(x/2)"),
+            (r"\log_{10}\frac{a}{b}", "log\u{2081}\u{2080}(a/b)"),
+            (r"\Delta\frac{a}{b}", "\u{0394}(a/b)"),
+            (r"\frac{d}{dt}\frac{a}{b}", "(d/dt)(a/b)"),
+            (r"\operatorname{tr}\frac{a}{b}", "tr(a/b)"),
+            (r"c/\frac{a}{b}", "c/(a/b)"),
+            (r"10\frac{1}{T}", "10(1/T)"),
+            (r"2\frac{a}{b}", "2a/b"),
+            (r"{\frac{a}{b}}^2", "(a/b)\u{00B2}"),
+            (r"\mathrm{\frac{a}{b}}^2", "(a/b)\u{00B2}"),
+            (r"{{\frac{a}{b}}}c", "(a/b)c"),
+            (r"\frac{1}{T}\left|X\right|", "(1/T)|X|"),
+            (r"\left|\frac{a}{b}\right|", "|a/b|"),
+            (r"|\frac{a}{b}|", "|a/b|"),
+            (r"\frac{1}{N}\sum x", "(1/N)\u{2211} x"),
+            (r"\frac{a}{b}\,x", "(a/b)\u{2009}x"),
+            (r"\frac{a}{b}'", "(a/b)'"),
+            (r"\frac{a}{b}_0", "(a/b)\u{2080}"),
+            (r"\left(\frac{a}{b}\right)c", "(a/b)c"),
+            (r"\frac{a}{b}=c", "a/b\u{2009}=\u{2009}c"),
+            (r"\frac{a}{b}, c", "a/b, c"),
+            (r"\sin\frac{1}{2}", "sin\u{2009}\u{00BD}"),
+        ] {
+            assert_eq!(in_words(src), want, "{src}");
+        }
+    }
+
+    #[test]
+    fn a_command_is_read_with_what_belongs_to_it() {
+        for (src, want) in [
+            (r"R_\mathrm{ct}", "R_(ct)"),
+            (r"R_\mathrm{s}C", "R\u{209B}C"),
+            (r"x^\frac{1}{2}", "x^\u{00BD}"),
+            (r"x^{1/2}", "x^(1/2)"),
+            (r"\sqrt\frac{a}{b}", "\u{221A}(a/b)"),
+            (r"\hat\mathbf{x}", "x\u{0302}"),
+            (r"\frac\alpha\beta", "\u{03B1}/\u{03B2}"),
+            (r"\frac\mathrm{d}\mathrm{dt}", "d/dt"),
+            (r"x^\%", "x^%"),
+        ] {
+            let plain = in_words(src);
+            assert_eq!(plain, want, "{src}");
+        }
+        let size = |src: &str| parse_math_spans(src).iter().find(|r| r.text == "ct").map(|r| (r.dy, r.scale));
+        assert_eq!(size(r"R_\mathrm{ct}"), size(r"R_{\mathrm{ct}}"));
+    }
+
+    #[test]
+    fn a_function_stands_apart_from_its_argument() {
+        for (src, want) in [
+            (r"\sin\theta", "sin\u{2009}\u{03B8}"),
+            (r"\sin^2\theta", "sin\u{00B2}\u{2009}\u{03B8}"),
+            (r"\sin(x)", "sin(x)"),
+            (r"x^2\ln y", "x\u{00B2}\u{2009}ln y"),
+            (r"a~b", "a\u{00A0}b"),
+        ] {
+            assert_eq!(in_words(src), want, "{src}");
+        }
+    }
+
+    #[test]
+    fn a_sign_over_several_letters_is_over_all_of_them() {
+        assert_eq!(in_words(r"\overline{AB}"), "A\u{0305}B\u{0305}");
+        assert_eq!(in_words(r"\widehat{CF}"), "(CF)\u{0302}");
+        assert_eq!(in_words(r"\sqrt{x}^2"), "\u{221A}(x)\u{00B2}");
+    }
+
+    #[test]
+    fn a_dollar_sign_is_not_always_a_formula() {
+        for (src, want) in [
+            (r"cost \$5 and \$6", "cost $5 and $6"),
+            (r"\\$7 and \\$8", "$7 and $8"),
+            ("only 5 $", "only 5 $"),
+            ("$5 and $6 or $7", "$5 and $6 or $7"),
+            (r"$\$5$ per kWh", "$5 per kWh"),
+            ("$$x^2$$ m", "x\u{00B2} m"),
+            ("$3$ or $4$", "3 or 4"),
+            ("$x$ and $", "x and $"),
+        ] {
+            assert_eq!(flatten_math_to_plain(src), want, "{src}");
+            let pdf: String = parse_math_spans_for_pdf(src).iter().map(|r| r.text.as_str()).collect();
+            assert_eq!(pdf.replace('2', "\u{00B2}"), want, "{src}");
+        }
+        assert_eq!(tikz_escape(r"5 \$ {a}^2 ~ $x^2$"), r"5 \$ \{a\}\textasciicircum{}2 \textasciitilde{} $x^2$");
+        // a formula stays on one line, also behind a price
+        let lines = wrap_to_width(r"a price of \$5 and the formula $a + b + c$ here", 90.0, 12.0, None);
+        assert!(lines.len() > 1 && lines.iter().any(|l| l.contains("$a + b + c$")), "{lines:?}");
+    }
+
+    /// 0, 0.5, 1 ... keep every third place in a small panel, and the tick at
+    /// 1.5 had the label 2 until v0.4.53.
+    #[test]
+    fn a_tick_says_where_it_is() {
+        let labels = |values: &[f64]| {
+            let (text, lift) = axis_tick_formatter_scaled(values, false);
+            (values.iter().map(|v| text(*v)).collect::<Vec<_>>(), lift.map(|l| (l.exp, l.add)))
+        };
+        assert_eq!(labels(&[0.0, 1.5, 3.0]).0, ["0", "1.5", "3.0"]);
+        assert_eq!(labels(&[0.0, 1.5e9, 3e9]), (vec!["0".into(), "1.5".into(), "3.0".into()], Some((9, 0.0))));
+        assert_eq!(labels(&[-4.5, -3.0, -1.5]).0, ["-4.5", "-3.0", "-1.5"]);
+        // any places: what the label says is where the tick is
+        for start in [0.0, 1.0001, 3.7, 1234.5, 1.7e9, 0.5, -98.6, 1e-6] {
+            for step in [1.5e-9, 3e-7, 2.5e-4, 0.15, 1.5, 45.0, 3e5] {
+                let values: Vec<f64> = (0..5).map(|i| start + step * f64::from(i)).collect();
+                if values[1] == start {
+                    continue;
+                }
+                let (text, lift) = axis_tick_formatter_scaled(&values, false);
+                for v in &values {
+                    let said = says(&text(*v)).expect("a number");
+                    let said = lift.map_or(said, |l| said * 10f64.powi(l.exp) + l.add);
+                    assert!((said - v).abs() < step * 1e-3, "{v} says {said} ({}), from {start} by {step}", text(*v));
+                }
+                let full = full_tick_formatter(&values, false);
+                assert!(says_all(&full, &values, false), "{start} by {step}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_log_axis_has_round_numbers_and_no_zero() {
+        // less than a third of a decade
+        let (ticks, as_log) = axis_ticks(1.0, 1.2, true);
+        let values: Vec<f64> = ticks.iter().map(|t| 10f64.powf(*t)).collect();
+        assert!(!as_log && values.len() >= 3, "{values:?}");
+        assert!(values.iter().all(|v| (2.0 * v - (2.0 * v).round()).abs() < 1e-9), "{values:?}");
+        assert!(axis_ticks(-3.0, 3.0, true).1);
+        // beyond what a number can be
+        assert!(axis_ticks(400.0, 400.1, true).1 && axis_ticks(-400.0, -399.9, true).1);
+        let text = full_tick_formatter(&[1e-12, 1e-6, 1.0], true);
+        assert_eq!([text(1e-12), text(1e-6), text(1.0)], ["$10^{-12}$", "$10^{-6}$", "1"]);
+    }
+
+    #[test]
+    fn a_value_on_a_bar_has_three_digits() {
+        for (v, want) in [(0.0015, "0.0015"), (0.00234, "0.00234"), (0.0101, "0.0101"), (2.34567, "2.346"), (0.1, "0.1")] {
+            assert_eq!(format_tick_among(v, v), want);
+        }
+    }
+
+    #[test]
+    fn two_backslashes_before_a_command_are_one() {
+        for src in [r"\hat\theta", r"\frac{1}{2\pi}\sqrt{x}", r"\{a\,b\}"] {
+            let twice = src.replace('\\', r"\\");
+            assert_eq!(parse_math_spans(&twice), parse_math_spans(src), "{src}");
+            assert_eq!(tikz_escape(&format!("a_b ${twice}$ c_d")), format!("a\\_b ${src}$ c\\_d"));
+        }
+        assert_eq!(in_words(r"\hat\theta"), "\u{03B8}\u{0302}");
+    }
+
+    #[test]
+    fn a_script_of_a_script_has_its_own_height() {
+        let runs = parse_math_spans("10^{x^2}");
+        let (x, two) = (&runs[1], &runs[2]);
+        assert!(two.dy < x.dy && two.scale < x.scale, "{runs:?}");
+        let runs = parse_math_spans(r"e^{-t/\tau_0}");
+        let (tau, zero) = (&runs[runs.len() - 2], &runs[runs.len() - 1]);
+        assert!(zero.text == "0" && zero.dy > tau.dy && zero.dy < 0.0, "{runs:?}");
+    }
+
+    #[test]
+    fn a_root_has_one_rule_and_keeps_the_hats_under_it() {
+        let runs = parse_math_spans(r"\sqrt{x_1^2+\hat y}");
+        assert!(runs[1..].iter().all(|r| r.over == Overline::Root), "{runs:?}");
+        assert_eq!(runs.iter().filter(|r| r.over == Overline::Root && !r.joined).count(), 1, "{runs:?}");
+        assert!(runs.iter().any(|r| r.text == "y\u{0302}"), "{runs:?}");
+        // two bars next to each other are two
+        assert!(parse_math_spans(r"\bar{x}\bar{y}").iter().all(|r| !r.joined));
+        assert_eq!(in_words(r"\sqrt[3]{x}"), "\u{00B3}\u{221A}x");
+        assert_eq!(in_words(r"\sqrt{x+1}y"), "\u{221A}(x\u{2009}+\u{2009}1)y");
+    }
+
+    #[test]
+    fn commands_that_a_line_does_not_need_are_not_words_in_it() {
+        unknown_commands();
+        for (src, want) in [
+            (r"\left[ a \right]", "[ a ]"),
+            (r"\left. x \right|", " x |"),
+            (r"\displaystyle x", " x"),
+            (r"\operatorname{rank}(A)", "rank(A)"),
+            (r"2\operatorname{rank}(A)", "2\u{2009}rank(A)"),
+            (r"\mathbb{R}", "\u{211D}"),
+            (r"\hbar\omega", "\u{210F}\u{03C9}"),
+            (r"\langle x \rangle", "\u{27E8} x \u{27E9}"),
+            (r"{\rm Hz}", "Hz"),
+            (r"a\;b", "a\u{2009}b"),
+            (r"\|x\|", "\u{2016}x\u{2016}"),
+            (r"\{a\}", "{a}"),
+        ] {
+            assert_eq!(in_words(src), want, "{src}");
+        }
+        assert!(unknown_commands().is_empty());
+        assert!(parse_math_spans(r"{\rm Hz}").iter().all(|r| !r.italic));
+        // one that is not known stands there as a word, and that is said
+        assert_eq!(in_words(r"\foo{x}"), "foox");
+        assert_eq!(unknown_commands().into_iter().collect::<Vec<_>>(), ["foo"]);
+    }
+
+    #[test]
+    fn a_hat_in_an_svg_is_no_bar_and_an_exponent_leaves_the_line_where_it_was() {
+        let hat = render_math_svg(r"$\hat{x}\bar{x}$", 10.0);
+        assert!(hat.contains(">x\u{0302}</tspan>"), "{hat}");
+        assert_eq!(hat.matches("text-decoration").count(), 1, "{hat}");
+        // An arrow is a sign of its own, as few fonts have it for an accent,
+        // and what follows it stands where it would without it.
+        let arrow = render_math_svg(r"$\vec F=\dot\theta$", 10.0);
+        assert!(arrow.contains(">F</tspan>") && arrow.contains(">\u{2192}</tspan>") && arrow.contains(">\u{02D9}</tspan>"), "{arrow}");
+        // the way up and the way down are the same
+        let moves = |svg: &str| -> f64 { svg.split(" dy=\"").skip(1).map(|s| s.split('"').next().unwrap().parse::<f64>().unwrap()).sum() };
+        for src in [r"$x^2$ m", r"$e^{-t/\tau_0}$ m", r"$\widehat{CF}_0$ m", r"$\sqrt[3]{x}$ m", r"$\vec F$ m"] {
+            let svg = render_math_svg(src, 10.0);
+            assert!(moves(&svg).abs() < 0.02, "{svg}");
+        }
     }
 
     #[test]
@@ -15064,10 +17825,10 @@ mod tests {
         // visually stuck at the raised position. The delta back to the
         // true baseline must ride on the trailing text's own tspan.
         let out = render_math_svg("$x^2$ near its minimum", 12.0);
-        assert!(out.contains("dy=\"0.350em\"> near its minimum</tspan>"), "got: {out}");
+        assert!(out.contains("dy=\"4.20\"> near its minimum</tspan>"), "got: {out}");
         // and it must NOT be an empty reset tspan followed by an
         // unshifted trailing tspan (the old, broken shape).
-        assert!(!out.contains("<tspan dy=\"0.350em\"></tspan>"), "got: {out}");
+        assert!(!out.contains("<tspan dy=\"4.20\"></tspan>"), "got: {out}");
     }
 
     #[test]
@@ -15240,13 +18001,44 @@ mod tests {
             rows: 2, cols: 3, colormap: "viridis".into(),
             row_labels: vec!["r0".into(), "r1".into()],
             col_labels: vec!["c0".into(), "c1".into(), "c2".into()],
-            dense: false, square: false,
+            dense: false, numbers: None, square: false,
         };
-        let ops = heatmap_ops(&hm, 0.0, 0.0, 300.0, 200.0, DEFAULT_TICK_SIZE, "#444");
+        let ops = heatmap_ops(&hm, 0.0, 0.0, 300.0, 200.0, DEFAULT_TICK_SIZE, "#444", (f64::NEG_INFINITY, f64::INFINITY));
         let cells = ops.iter().filter(|op| matches!(op, DrawOp::TitledRect { .. })).count();
         assert_eq!(cells, 6);
         let texts = ops.iter().filter(|op| matches!(op, DrawOp::Text { .. })).count();
         assert_eq!(texts, 6 + 2 + 3); // one value label per cell + row/col labels
+    }
+
+    /// A matrix of 60 x 60 had its numbers written over each other until no
+    /// colour was left.
+    #[test]
+    fn a_heatmap_writes_its_numbers_only_where_they_fit() {
+        let of = |n: usize, numbers: Option<bool>| {
+            let hm = Heatmap {
+                values: (0..n * n).map(|k| k as f64 / 7.0 - 3.0).collect(),
+                rows: n, cols: n, colormap: "blues".into(),
+                row_labels: (0..n).map(|k| format!("r{k}")).collect(), col_labels: Vec::new(),
+                dense: false, numbers, square: false,
+            };
+            let ops = heatmap_ops(&hm, 0.0, 0.0, 700.0, 350.0, DEFAULT_TICK_SIZE, "#444", (f64::NEG_INFINITY, f64::INFINITY));
+            let names: Vec<f64> = ops.iter().filter_map(|op| match op { DrawOp::Text { text, y, .. } if text.starts_with('r') => Some(*y), _ => None }).collect();
+            let numbers: Vec<(f64, f64)> = ops.iter().filter_map(|op| match op { DrawOp::Text { text, size, .. } if !text.starts_with('r') => Some((measure_label(text, *size, None), *size)), _ => None }).collect();
+            let cell = ops.iter().find_map(|op| match op { DrawOp::TitledRect { w, h, stroke, .. } => Some((*w, *h, stroke.is_some())), _ => None }).unwrap();
+            (names, numbers, cell)
+        };
+        for n in [1, 3, 10, 15, 20, 25, 30, 60, 300] {
+            let (names, numbers, (w, h, lines)) = of(n, None);
+            assert!(numbers.is_empty() || numbers.len() == n * n, "{n}: all or none");
+            assert!(numbers.iter().all(|(tw, size)| *tw <= w && *size <= h), "{n}: wider than {w} x {h}");
+            assert!(names.windows(2).all(|p| p[1] - p[0] >= DEFAULT_TICK_SIZE), "{n}: names on each other");
+            if !(16..60).contains(&n) {
+                assert_eq!(numbers.is_empty(), n >= 60, "{n}");
+            }
+            assert_eq!(lines, n < 60, "{n}");
+        }
+        assert_eq!(of(60, Some(true)).1.len(), 3600);
+        assert!(of(3, Some(false)).1.is_empty() && of(3, Some(false)).2.2, "the lines stay");
     }
 
     /// A correlation matrix is indexed by the same names down and across,
@@ -15260,9 +18052,9 @@ mod tests {
             rows: 2, cols: 2, colormap: "blues".into(),
             row_labels: vec!["a".into(), "b".into()],
             col_labels: vec!["a".into(), "b".into()],
-            dense: false, square: true,
+            dense: false, numbers: None, square: true,
         };
-        let ops = heatmap_ops(&hm, 0.0, 0.0, 600.0, 200.0, DEFAULT_TICK_SIZE, "#444");
+        let ops = heatmap_ops(&hm, 0.0, 0.0, 600.0, 200.0, DEFAULT_TICK_SIZE, "#444", (f64::NEG_INFINITY, f64::INFINITY));
         let (w, h) = ops.iter().find_map(|op| match op {
             DrawOp::TitledRect { w, h, .. } => Some((*w, *h)),
             _ => None,
@@ -15272,7 +18064,7 @@ mod tests {
         // ... and the same grid without the flag still fills the panel,
         // because r unrelated things by c others have no such constraint.
         let wide = Heatmap { square: false, ..hm };
-        let (w2, h2) = heatmap_ops(&wide, 0.0, 0.0, 600.0, 200.0, DEFAULT_TICK_SIZE, "#444")
+        let (w2, h2) = heatmap_ops(&wide, 0.0, 0.0, 600.0, 200.0, DEFAULT_TICK_SIZE, "#444", (f64::NEG_INFINITY, f64::INFINITY))
             .iter().find_map(|op| match op {
                 DrawOp::TitledRect { w, h, .. } => Some((*w, *h)),
                 _ => None,
@@ -15290,10 +18082,10 @@ mod tests {
             rows: 2, cols: 2, colormap: "blues".into(),
             row_labels: vec!["alpha".into(), "beta".into()],
             col_labels: vec!["alpha".into(), "beta".into()],
-            dense: false, square: true,
+            dense: false, numbers: None, square: true,
         };
         let label_size = |tick: f64| {
-            heatmap_ops(&hm, 0.0, 0.0, 400.0, 400.0, tick, "#444")
+            heatmap_ops(&hm, 0.0, 0.0, 400.0, 400.0, tick, "#444", (f64::NEG_INFINITY, f64::INFINITY))
                 .iter()
                 .find_map(|op| match op {
                     DrawOp::Text { text, size, .. } if text == "alpha" => Some(*size),
@@ -15313,9 +18105,9 @@ mod tests {
             rows: 2, cols: 2, colormap: "viridis".into(),
             row_labels: vec!["r0".into(), "r1".into()],
             col_labels: vec!["c0".into(), "c1".into()],
-            dense: false, square: false,
+            dense: false, numbers: None, square: false,
         };
-        let ops = heatmap_ops(&hm, 0.0, 0.0, 200.0, 200.0, DEFAULT_TICK_SIZE, "#444");
+        let ops = heatmap_ops(&hm, 0.0, 0.0, 200.0, 200.0, DEFAULT_TICK_SIZE, "#444", (f64::NEG_INFINITY, f64::INFINITY));
         let titled = ops.iter().find_map(|op| match op {
             DrawOp::TitledRect { title, .. } if title.contains("42.3") => Some(title.clone()),
             _ => None,
@@ -15339,9 +18131,9 @@ mod tests {
         let hm = Heatmap {
             values: vec![1.0],
             rows: 1, cols: 1, colormap: "blues".into(),
-            row_labels: vec![], col_labels: vec![], dense: false, square: false,
+            row_labels: vec![], col_labels: vec![], dense: false, numbers: None, square: false,
         };
-        let ops = heatmap_ops(&hm, 0.0, 0.0, 100.0, 100.0, DEFAULT_TICK_SIZE, "#444");
+        let ops = heatmap_ops(&hm, 0.0, 0.0, 100.0, 100.0, DEFAULT_TICK_SIZE, "#444", (f64::NEG_INFINITY, f64::INFINITY));
         let text_color = ops.iter().find_map(|op| match op {
             DrawOp::Text { color, .. } => Some(color.clone()),
             _ => None,
@@ -15536,7 +18328,7 @@ mod tests {
         let drawn_lines: Vec<(String, f64)> = ops
             .iter()
             .filter_map(|op| match op {
-                DrawOp::Text { text, size, .. } if *size > 20.0 => Some((text.clone(), *size)),
+                DrawOp::Text { text, size, .. } if *size > DEFAULT_TICK_SIZE + 1.0 => Some((text.clone(), *size)),
                 _ => None,
             })
             .collect();
@@ -15791,7 +18583,7 @@ mod tests {
     fn spider_ops_labels_each_radial_ring_with_a_value() {
         let mut chart = SpiderChart::default();
         chart.series.push(Series { x: vec![], y: vec![1.0, 2.0, 3.0, 8.0], label: None, marker: "line".into(), color: None, ..Default::default() });
-        let ops = spider_ops(&chart, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, 8.5, 10.0);
+        let ops = spider_ops(&chart, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, 8.5, 10.0, "#444");
         let texts: Vec<&str> = ops.iter().filter_map(|op| match op {
             DrawOp::Text { text, .. } => Some(text.as_str()),
             _ => None,
@@ -15806,7 +18598,7 @@ mod tests {
         let mut fig = Figure::new();
         fig.current_panel_mut().heatmap = Some(Heatmap {
             values: vec![1.0], rows: 1, cols: 1, colormap: "default".into(),
-            row_labels: vec![], col_labels: vec![], dense: false, square: false,
+            row_labels: vec![], col_labels: vec![], dense: false, numbers: None, square: false,
         });
         assert!(!fig.current_panel().is_pristine());
     }
@@ -15943,7 +18735,7 @@ mod tests {
     #[test]
     fn pie_ops_draws_one_wedge_per_positive_value() {
         let pie = PieChart { values: vec![1.0, 2.0, 0.0, 3.0], labels: vec!["a".into(), "b".into(), "c".into(), "d".into()], donut: false };
-        let ops = pie_ops(&pie, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, DEFAULT_TICK_SIZE);
+        let ops = pie_ops(&pie, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, DEFAULT_TICK_SIZE, "#444");
         let wedges = ops.iter().filter(|op| matches!(op, DrawOp::Polygon { .. })).count();
         assert_eq!(wedges, 3); // the zero-value slice is skipped
     }
@@ -15953,8 +18745,8 @@ mod tests {
         let values = vec![1.0, 1.0, 1.0];
         let pie = PieChart { values: values.clone(), labels: vec![], donut: false };
         let donut = PieChart { values, labels: vec![], donut: true };
-        let pie_ops_result = pie_ops(&pie, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, DEFAULT_TICK_SIZE);
-        let donut_ops_result = pie_ops(&donut, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, DEFAULT_TICK_SIZE);
+        let pie_ops_result = pie_ops(&pie, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, DEFAULT_TICK_SIZE, "#444");
+        let donut_ops_result = pie_ops(&donut, 0.0, 0.0, 200.0, 200.0, PALETTES[0].1, DEFAULT_TICK_SIZE, "#444");
         // a plain pie wedge fans from the center (a point repeated in `points`
         // isn't guaranteed, but its point count is roughly half a donut
         // wedge's, since donut wedges trace both an inner and outer arc).
@@ -16260,12 +19052,138 @@ mod tests {
         assert!(text.matches(" m ").count() >= 1, "expected at least one moveto for the line series");
     }
 
+    /// The pixels of a line plot that shows 0 to 1 on both axes.
+    fn line_in_unit_axes(x: Vec<f64>, y: Vec<f64>, marker: &str) -> Vec<u8> {
+        let mut fig = Figure::new();
+        let p = fig.current_panel_mut();
+        p.xlim = Some((0.0, 1.0));
+        p.ylim = Some((0.0, 1.0));
+        p.series.push(Series { x, y, marker: marker.into(), width: Some(3.0), color: Some("#d62728".into()), ..Default::default() });
+        let (png, _) = render_png(&fig, 600.0, 400.0, 150.0).unwrap();
+        crate::image::decode_png(&png).unwrap().pixels
+    }
+
+    fn differing(a: &[u8], b: &[u8]) -> f64 {
+        assert_eq!(a.len(), b.len());
+        a.iter().zip(b).filter(|(a, b)| a.abs_diff(**b) > 60).count() as f64 / a.len() as f64
+    }
+
     #[test]
-    fn render_pdf_image_op_draws_a_documented_placeholder_not_the_pixels() {
-        let mut out = String::new();
-        write_pdf_op(&mut out, &DrawOp::Image { x: 0.0, y: 0.0, w: 10.0, h: 10.0, href: "data:image/bmp;base64,AA==".into() }, DEFAULT_AXIS_LABEL_SIZE, None, None, None, None);
-        assert!(!out.contains("base64"), "the PDF backend has no image-embedding support and must not leak the data URI into the content stream");
-        assert!(out.contains("re") && out.contains("S"), "expected a placeholder rectangle outline");
-        assert!(out.contains("image omitted"), "expected the same documented-gap wording style TikZ's own image placeholder uses");
+    fn a_line_with_ends_far_outside_the_axes_looks_like_the_part_inside() {
+        let short = line_in_unit_axes(vec![-1.0, 2.0], vec![-1.0, 2.0], "line");
+        for far in [1e3, 1e5, 1e8, 1e10, 1e12] {
+            let long = line_in_unit_axes(vec![-far, far], vec![-far, far], "line");
+            let d = differing(&short, &long);
+            assert!(d < 0.002, "to {far:e}: {d}");
+        }
+        // here a 64-bit number has no digits left for the place of the axes
+        for far in [1e30, 1e200, 1e308] {
+            line_in_unit_axes(vec![-far, far], vec![-far, far], "--");
+        }
+        // leaves the page and comes back
+        let straight = line_in_unit_axes(vec![0.0, 1.0], vec![0.5, 0.5], "line");
+        let detour = line_in_unit_axes(vec![0.0, 1.0, 1e9, 1e9, 1.0], vec![0.5, 0.5, 0.5, 1e9, 1e9], "line");
+        assert!(differing(&straight, &detour) < 0.002);
+        // this needed gigabytes: every dash up to the far end was made
+        let dashed = line_in_unit_axes(vec![0.0, 1e12], vec![0.0, 1e12], "--");
+        let inked = |p: &[u8]| p.chunks(3).filter(|c| c[0] > 180 && c[1] < 120).count() as f64;
+        let share = inked(&dashed) / inked(&line_in_unit_axes(vec![0.0, 1.0], vec![0.0, 1.0], "line"));
+        assert!((0.3..0.95).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn a_line_is_cut_near_the_page_and_its_dashes_go_on() {
+        let dash = Dash::new(1.0, &[6.0, 4.0]);
+        let whole = DrawOp::Polyline { points: vec![(-12005.0, 50.0), (80.0, 50.0), (80.0, 9e9)], color: "#000000".into(), width: 1.0, dash: Some(dash.clone()) };
+        let area = DrawOp::Polygon { points: vec![(-1e9, -1e9), (1e9, -1e9), (1e9, 1e9), (-1e9, 1e9)], fill: None, stroke: None, opacity: 1.0, width: 1.0 };
+        let gone = DrawOp::Line { x1: 5e3, y1: 0.0, x2: 9e9, y2: 10.0, color: "#000000".into(), width: 1.0 };
+        let ops = near_the_page(vec![whole, area, gone], 100.0, 100.0);
+        assert_eq!(ops.len(), 2);
+        let DrawOp::Polyline { points, dash: Some(d), .. } = &ops[0] else { panic!("{:?}", ops[0]) };
+        assert_eq!(points, &[(-2000.0, 50.0), (80.0, 50.0), (80.0, 2100.0)]);
+        // 10005 units of a pattern of 10 were left out
+        assert!((d.offset - 6.0).abs() < 1e-9, "{}", d.offset);
+        let DrawOp::Polygon { points, .. } = &ops[1] else { panic!("{:?}", ops[1]) };
+        assert!(points.len() == 4 && points.iter().all(|p| p.0.abs() <= 2100.0 && p.1.abs() <= 2100.0), "{points:?}");
+        // an odd pattern is twice as long
+        assert!((Dash::new(0.0, &[3.0]).from(7.0).offset - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn names_of_a_heat_map_are_left_out_only_where_they_lie_on_each_other() {
+        let texts = |names: Vec<String>| -> Vec<String> {
+            let hm = Heatmap {
+                rows: names.len(), cols: 2, values: vec![0.5; names.len() * 2], colormap: "blues".into(),
+                row_labels: names, col_labels: vec![], dense: true, numbers: None, square: false,
+            };
+            let ops = heatmap_ops(&hm, 0.0, 0.0, 300.0, 400.0, 10.0, "#000000", (f64::NEG_INFINITY, f64::INFINITY));
+            ops.into_iter().filter_map(|o| match o { DrawOp::Text { text, .. } => Some(text), _ => None }).collect()
+        };
+        // a spectrogram: a number in every 30th row, nothing in between
+        assert_eq!(texts((0..200).map(|i| if i % 30 == 0 { i.to_string() } else { String::new() }).collect()), ["0", "30", "60", "90", "120", "150", "180"]);
+        // 100 names on 400 units: every third one has room
+        let some = texts((0..100).map(|i| i.to_string()).collect());
+        assert_eq!(some[..3], ["0", "3", "6"]);
+        assert_eq!(texts((0..20).map(|i| i.to_string()).collect()).len(), 20);
+    }
+
+    #[test]
+    fn very_small_cells_keep_their_width() {
+        assert_eq!(pdf_rect(1.0, 2.0, 30.0, 40.0), "1.00 2.00 30.00 40.00");
+        assert_eq!(pdf_rect(1.0, 2.0, 0.0254, 40.0), "1.000000 2.000000 0.025400 40.000000");
+        let mut fig = Figure::new();
+        let mut row = vec![1.0; 30_600];
+        row[0] = 0.0;
+        fig.current_panel_mut().heatmap = Some(Heatmap {
+            rows: 1, cols: row.len(), values: row, colormap: "blues".into(),
+            row_labels: vec![], col_labels: vec![], dense: true, numbers: None, square: false,
+        });
+        let (png, _) = render_png(&fig, 600.0, 400.0, 100.0).unwrap();
+        let im = crate::image::decode_png(&png).unwrap();
+        // between two cells no white shows through
+        let y = im.height / 2;
+        let at = |x: usize| &im.pixels[(y * im.width + x) * 3..][..3];
+        let middle = at(im.width / 2).to_vec();
+        assert!(middle != [255, 255, 255]);
+        for x in im.width * 2 / 5..im.width * 3 / 5 {
+            assert!(at(x).iter().zip(&middle).all(|(a, b)| a.abs_diff(*b) < 6), "{:?} and {middle:?}", at(x));
+        }
+    }
+
+    #[test]
+    fn the_background_is_in_every_format_by_name_too() {
+        let mut fig = Figure::new();
+        fig.background = "navy".into();
+        let pdf = String::from_utf8_lossy(&render_pdf(&fig, 300.0, 200.0)).into_owned();
+        assert!(pdf.contains("0.000 0.000 0.502 rg 0.00 0.00 300.00 200.00 re f"), "{pdf}");
+        assert!(render_tikz(&fig, 300.0, 200.0).contains("(0.00,0.00) rectangle (300.00,200.00)"));
+        let (png, _) = render_png(&fig, 300.0, 200.0, 100.0).unwrap();
+        assert_eq!(crate::image::decode_png(&png).unwrap().pixels[..3], [0, 0, 128]);
+        fig.background = "none".into();
+        let (png, _) = render_png(&fig, 300.0, 200.0, 100.0).unwrap();
+        assert_eq!(crate::image::decode_png(&png).unwrap().pixels[..3], [255, 255, 255]);
+    }
+
+    #[test]
+    fn characters_without_a_glyph_are_named() {
+        let mut fig = Figure::new();
+        fig.current_panel_mut().title = Some("Spannung \u{378} $\\Omega$ \u{2264} 5 é".to_string());
+        assert_eq!(render_png(&fig, 300.0, 200.0, 100.0).unwrap().1, BTreeSet::from(['\u{378}']));
+        assert_eq!(render_pdf_and_missing(&fig, 300.0, 200.0).1, BTreeSet::from(['\u{378}']));
+    }
+
+    #[test]
+    fn a_png_has_text_of_every_font_and_a_font_qu_does_not_carry_is_replaced() {
+        for family in [DEFAULT_FONT_FAMILY, TIKZ_FONT_FAMILY, "Latin Modern Sans", "Source Serif 4", "Comic Sans MS, cursive"] {
+            let mut fig = Figure::new();
+            fig.font_family = family.to_string();
+            fig.current_panel_mut().title = Some("Title $\\Omega_1$ (a\\\\b) é".to_string());
+            let (png, missing) = render_png(&fig, 300.0, 200.0, 300.0).unwrap();
+            assert!(missing.is_empty(), "{missing:?}");
+            let im = crate::image::decode_png(&png).unwrap();
+            // the title is the only thing in the upper sixth
+            let dark = im.pixels[..im.width * 3 * (im.height / 6)].iter().filter(|v| **v < 130).count();
+            assert!(dark > 150, "{family}: {dark}");
+        }
     }
 }

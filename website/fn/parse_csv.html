@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>parse_csv — Qu function reference</title>
-<meta name="description" content="parse_csv(str) in the Qu programming language. Converts str (string, CSV text) to a Table — exactly read_csv 's own parsing ( Table::from_csv, the…">
+<meta name="description" content="parse_csv(str, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;], [types=], [comment=]) in the Qu programming language. Converts str (string, CSV text) to a Table, as…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/parse_csv.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="parse_csv — Qu function reference">
-<meta property="og:description" content="parse_csv(str) in the Qu programming language. Converts str (string, CSV text) to a Table — exactly read_csv 's own parsing ( Table::from_csv, the…">
+<meta property="og:description" content="parse_csv(str, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;], [types=], [comment=]) in the Qu programming language. Converts str (string, CSV text) to a Table, as…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/parse_csv.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="parse_csv — Qu function reference">
-<meta name="twitter:description" content="parse_csv(str) in the Qu programming language. Converts str (string, CSV text) to a Table — exactly read_csv 's own parsing ( Table::from_csv, the…">
+<meta name="twitter:description" content="parse_csv(str, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;], [types=], [comment=]) in the Qu programming language. Converts str (string, CSV text) to a Table, as…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"parse_csv","item":"https://qu.kallelay.com/fn/parse_csv.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"parse_csv","description":"parse_csv(str) in the Qu programming language. Converts str (string, CSV text) to a Table — exactly read_csv 's own parsing ( Table::from_csv, the…","url":"https://qu.kallelay.com/fn/parse_csv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"parse_csv","description":"parse_csv(str, [headers=true], [sep=\",\"], [decimal=\".\"], [types=], [comment=]) in the Qu programming language. Converts str (string, CSV text) to a Table, as…","url":"https://qu.kallelay.com/fn/parse_csv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,20 +68,73 @@
 <h1>parse_csv</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>parse_csv(str)</code></pre>
-<p class="fnnote">Input: str &middot; Output: result</p>
+<pre class="fnsig">result = <code>parse_csv(str, [headers=true], [sep=","], [decimal="."], [types=], [comment=])</code></pre>
+<p class="fnnote">Input: str, headers, sep, decimal, types, comment &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Converts <code>str</code> (string, CSV text) to a <code>Table</code> — exactly <code>read_csv</code>'s own parsing (<code>Table::from_csv</code>, the <code>headers=true, sep=",", decimal="."</code> defaults; use <code>read_csv</code> on a real file for the <code>headers=</code>/<code>sep=</code>/<code>decimal=</code> keyword arguments).</p>
+<p>Converts <code>str</code> (string, CSV text) to a <code>Table</code>, as <code>read_csv</code> does with a file and with the same options (<em>since v0.4.54</em>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = parse_csv(str)</code></td><td><div class="ioitem"><code>str</code> <span class="iotype">string or Table</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>result = parse_csv(str, [headers=true], [sep=","], [decimal="."], [types=], [comment=])</code></td><td><div class="ioitem"><code>str</code> <span class="iotype">string or Table</span><span class="iodesc">Converts <code>str</code> (string, CSV text) to a <code>Table</code>, as <code>read_csv</code> does with a file and with the same options (<em>since v0.4.54</em>).</span></div>
+<div class="ioitem"><code>headers</code> <span class="iotype">optional (default <code>true</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>sep</code> <span class="iotype">optional (default <code>","</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>decimal</code> <span class="iotype">optional (default <code>"."</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>types</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>comment</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>result</code> <span class="iotype">Table</span></div>
 </td><td>Returns a <code>Table</code>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>text = <span class="s">"cell,ok,volts\n007,true,3.71\n012,false,\n"</span>
+t = <span class="f">parse_csv</span>(text, <span class="a">types</span>={<span class="a">cell</span> = <span class="s">"text"</span>, <span class="a">ok</span> = <span class="s">"bool"</span>})
+<span class="f">print</span>(t)
+<span class="f">print</span>(t[t.ok].cell)
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>cell     ok  volts
+----  -----  -----
+007    true   3.71
+012   false    NaN
+("007")</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
+<div class="example hasout"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"name,age\nAlice,30\nBob,25\n"</span>)
+<span class="f">print</span>(<span class="f">xmlify</span>(t))
+<span class="c"># &lt;table&gt;</span>
+<span class="c">#   &lt;columns&gt;</span>
+<span class="c">#     &lt;column kind="str"&gt;name&lt;/column&gt;</span>
+<span class="c">#     &lt;column kind="num"&gt;age&lt;/column&gt;</span>
+<span class="c">#   &lt;/columns&gt;</span>
+<span class="c">#   &lt;row&gt;</span>
+<span class="c">#     &lt;name&gt;Alice&lt;/name&gt;</span>
+<span class="c">#     &lt;age&gt;30&lt;/age&gt;</span>
+<span class="c">#   &lt;/row&gt;</span>
+<span class="c">#   &lt;row&gt;</span>
+<span class="c">#     &lt;name&gt;Bob&lt;/name&gt;</span>
+<span class="c">#     &lt;age&gt;25&lt;/age&gt;</span>
+<span class="c">#   &lt;/row&gt;</span>
+<span class="c"># &lt;/table&gt;</span>
+
+back = <span class="f">parse_xml</span>(<span class="f">xmlify</span>(t))
+<span class="f">print</span>(back.name[<span class="n">0</span>])   <span class="c"># Alice</span>
+
+j = <span class="f">csv2json</span>(<span class="s">"product,price\nWidget,9.99\n"</span>)
+<span class="f">print</span>(j)               <span class="c"># [{"product":"Widget","price":9.99}]</span>
+</code></pre>
+<div class="out"><span class="lbl">output</span><pre>&lt;table&gt;
+  &lt;columns&gt;
+    &lt;column kind="str"&gt;name&lt;/column&gt;
+    &lt;column kind="num"&gt;age&lt;/column&gt;
+  &lt;/columns&gt;
+  &lt;row&gt;
+    &lt;name&gt;Alice&lt;/name&gt;
+    &lt;age&gt;30&lt;/age&gt;
+  &lt;/row&gt;
+  &lt;row&gt;
+    &lt;name&gt;Bob&lt;/name&gt;
+    &lt;age&gt;25&lt;/age&gt;
+  &lt;/row&gt;
+&lt;/table&gt;
+    ... 2 more lines</pre></div></div><p class="fnfrom">from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example hasout"><pre class="hl"><code>t = <span class="f">parse_csv</span>(<span class="s">"product,price\nWidget,9.99\nGadget,4.50\n"</span>)
 
 csv_text = <span class="f">csvify</span>(t)
@@ -119,7 +172,7 @@ Gadget,4.5
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

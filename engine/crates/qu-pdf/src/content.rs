@@ -1130,7 +1130,7 @@ pub fn crop_to_content(bytes: &[u8], pages: Option<&[u32]>, padding: f64, method
     for (id, b) in boxes {
         // Box coordinates are written to 4 decimals' worth of f32 anyway.
         let d = doc.get_dictionary_mut(id).map_err(|e| e.to_string())?;
-        d.set("CropBox", b.iter().map(|&v| Object::Real(v as f32)).collect::<Vec<_>>());
+        d.set("CropBox", b.iter().map(|&v| Object::Real(v)).collect::<Vec<_>>());
     }
     save(&mut doc)
 }

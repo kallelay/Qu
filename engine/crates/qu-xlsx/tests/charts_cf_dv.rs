@@ -352,3 +352,35 @@ fn chart_arguments_are_checked() {
     assert!(chart_kind("pie").unwrap_err().contains("scatter, line, bar"));
     assert_eq!(wb.pending_count(), 0, "refused calls leave nothing behind");
 }
+
+#[test]
+fn texts_that_xml_cannot_hold() {
+    let (src, out) = (tmp("ctl_src.xlsx"), tmp("ctl_out.xlsx"));
+    fixture(&src);
+    let mut wb = Workbook::open(&src).unwrap();
+    let chart = |change: fn(&mut ChartOptions)| {
+        let mut o = ChartOptions::new(ChartKind::Line);
+        o.x = vec!["D2:D12".into()];
+        o.y = vec!["C2:C12".into()];
+        change(&mut o);
+        o
+    };
+    for (o, what) in [
+        (chart(|o| o.title = Some("a\u{1}b".into())), "the title contains"),
+        (chart(|o| o.x_title = Some("\u{7}".into())), "the title of the x axis"),
+        (chart(|o| o.y_title = Some("\u{1F}".into())), "the title of the y axis"),
+        (chart(|o| o.names = vec!["n\u{2}".into()]), "the name of a series"),
+    ] {
+        let e = wb.add_chart("Data", &o).unwrap_err();
+        assert!(e.contains(what) && e.contains("control characters"), "{e}");
+    }
+    let list = ValKind::List(vec!["ok".into(), "b\u{3}".into()]);
+    assert!(wb.add_validation("Data", "E2", list, None, None, None, None, None, true).unwrap_err().contains("control characters"));
+    // a cell may hold one, and then the chart over it has it as Excel writes it
+    wb.set_range("Data", "D2", &[vec![CellValue::Str("p\u{1}".into())]]).unwrap();
+    wb.add_chart("Data", &chart(|o| o.title = Some("line\nbreak".into()))).unwrap();
+    wb.save(&out).unwrap();
+    let pkg = Package::open(&out).unwrap();
+    let chart = String::from_utf8(pkg.get("xl/charts/chart1.xml").unwrap().to_vec()).unwrap();
+    assert!(chart.contains("p_x0001_") && !chart.contains('\u{1}'));
+}

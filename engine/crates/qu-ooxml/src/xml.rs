@@ -354,8 +354,15 @@ pub fn unescape(s: &str) -> Result<String, String> {
 
 // ------------------------------------------------------------------ write
 
+/// Whether XML cannot hold a character at all, not even by its number.
+pub fn forbidden(c: char) -> bool {
+    matches!(c, '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}')
+}
+
+/// A character that XML cannot hold is left out: a program that does not ask
+/// [`forbidden`] first loses that one and not the file.
 pub fn escape_text(s: &str, out: &mut String) {
-    for c in s.chars() {
+    for c in s.chars().filter(|c| !forbidden(*c)) {
         match c {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
@@ -366,7 +373,7 @@ pub fn escape_text(s: &str, out: &mut String) {
 }
 
 fn escape_attr(s: &str, out: &mut String) {
-    for c in s.chars() {
+    for c in s.chars().filter(|c| !forbidden(*c)) {
         match c {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),

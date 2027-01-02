@@ -206,6 +206,12 @@ pub fn regions(
                 "regions: `pixel_size={p}` must be a positive, finite length per pixel"
             ));
         }
+        // the columns were called `_px` with lengths that are not in pixels
+        if unit.is_none() {
+            return Err(format!(
+                "regions: `pixel_size={p}` needs the unit that it is in, which the columns are named after: `unit=\"um\"`"
+            ));
+        }
     }
     // A unit name with no scale would label pixel counts as though they had
     // been converted — the spectrogram `fs=1` default is exactly the trap

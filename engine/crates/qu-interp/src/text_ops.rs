@@ -30,7 +30,7 @@
 //! not display columns: East Asian Wide and combining marks make those
 //! differ, and the honest name for what this does is not "columns".
 
-use crate::{e, style_num, style_str, text_arg, Value, R};
+use crate::{display_value, e, style_entry, style_num, style_str, text_arg, Value, R};
 
 pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     match f {
@@ -63,29 +63,23 @@ fn nbytes(args: &[Value]) -> R<Value> {
     Ok(Value::Num(s.len() as f64))
 }
 
-/// Unicode simple case folding — the correct primitive for caseless
-/// comparison, which `lower` is not: `lower("ß")` is `"ß"`, while folding it
-/// gives `"ss"`, so `casefold(a) == casefold(b)` matches "STRASSE" against
-/// "straße" where a lowercase comparison does not.
+/// Case folding, for comparing texts without regard to case. `lower("ß")` is
+/// `"ß"`, while folding gives `"ss"`, so "STRASSE" agrees with "straße".
+///
+/// Lower, upper and lower again: upper case writes `ß` and `ﬁ` as two letters
+/// and has one form for `σ` and `ς`. Each character by itself, because a `Σ`
+/// at the end of a word has a lower form of its own. Two texts agree exactly
+/// when they do under the full folding of Unicode (compared with Python's
+/// `casefold` for every character), and a dotless `ı` counts as `i`.
 fn casefold(args: &[Value]) -> R<Value> {
     let s = text_arg(args, 0)?;
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            'ß' => out.push_str("ss"),
-            'ﬀ' => out.push_str("ff"),
-            'ﬁ' => out.push_str("fi"),
-            'ﬂ' => out.push_str("fl"),
-            'ı' => out.push('i'),
-            'ſ' => out.push('s'),
-            _ => {
-                for l in c.to_lowercase() {
-                    out.push(l);
-                }
-            }
-        }
-    }
-    Ok(Value::Str(out.into()))
+    let folded: String = s
+        .chars()
+        .flat_map(char::to_lowercase)
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect();
+    Ok(Value::Str(folded.into()))
 }
 
 fn lev(a: &str, b: &str) -> usize {
@@ -140,7 +134,7 @@ fn similar(args: &[Value], style: &[(String, Value)]) -> R<Value> {
                 cs.windows(2).map(|w| (w[0], w[1])).collect()
             };
             let (x, mut y) = (bigrams(&a), bigrams(&b));
-            if x.is_empty() && y.is_empty() {
+            if a == b {
                 1.0
             } else if x.is_empty() || y.is_empty() {
                 0.0
@@ -176,7 +170,7 @@ fn wrap(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         _ => style_num(style, "width").unwrap_or(72.0),
     };
     if width < 1.0 || width.fract() != 0.0 {
-        return e(format!("wrap: `width={width}` must be a whole number >= 1"));
+        return e(format!("word_wrap: `width={width}` must be a whole number >= 1"));
     }
     let width = width as usize;
     let mut out = String::new();
@@ -187,19 +181,24 @@ fn wrap(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         let mut col = 0usize;
         let mut first = true;
         for word in para.split_whitespace() {
-            let wlen = word.chars().count();
-            if !first && col + 1 + wlen > width {
-                out.push('\n');
-                col = 0;
-                first = true;
+            // Chinese and Japanese have no spaces: a line may end between two
+            // of their characters, but not before a full stop.
+            for (i, part) in qu_fonts::width::parts(word).into_iter().enumerate() {
+                let wlen = qu_fonts::width::text_columns(part);
+                let space = usize::from(i == 0);
+                if !first && col + space + wlen > width {
+                    out.push('\n');
+                    col = 0;
+                    first = true;
+                }
+                if !first && i == 0 {
+                    out.push(' ');
+                    col += 1;
+                }
+                out.push_str(part);
+                col += wlen;
+                first = false;
             }
-            if !first {
-                out.push(' ');
-                col += 1;
-            }
-            out.push_str(word);
-            col += wlen;
-            first = false;
         }
     }
     Ok(Value::Str(out.into()))
@@ -229,40 +228,35 @@ fn dedent(args: &[Value]) -> R<Value> {
     }
     let strip = common.unwrap_or_default();
     let mut out = String::new();
-    for (i, line) in s.lines().enumerate() {
-        if i > 0 {
-            out.push('\n');
-        }
+    // each line with its own end, so CRLF stays
+    for line in s.split_inclusive('\n') {
         out.push_str(line.strip_prefix(strip.as_str()).unwrap_or(line));
-    }
-    if s.ends_with('\n') {
-        out.push('\n');
     }
     Ok(Value::Str(out.into()))
 }
 
 fn indent(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let s = text_arg(args, 0)?;
-    let pad = match args.get(1) {
-        Some(Value::Str(p)) => p.clone(),
-        Some(Value::Num(n)) => " ".repeat(*n as usize).into(),
-        _ => match style_str(style, "with") {
-            Some(p) => p,
-            None => "    ".to_string(),
-        }.into(),
+    let named = style_entry(style, "with").map(|(_, v)| v);
+    if args.len() > 1 && named.is_some() {
+        return e("indent: the prefix is given twice, by place and as `with=`");
+    }
+    let pad = match args.get(1).or(named) {
+        None => "    ".to_string(),
+        Some(Value::Str(p)) => p.to_string(),
+        Some(Value::Num(n)) if n.fract() == 0.0 && *n > 10_000.0 => return e(format!("indent: at most 10000 spaces, found {n}")),
+        Some(Value::Num(n)) if n.fract() == 0.0 => " ".repeat(*n as usize),
+        Some(other) => {
+            return e(format!("indent: the prefix must be a text or a whole number of spaces, found {}", display_value(other)))
+        }
     };
     let mut out = String::new();
-    for (i, line) in s.lines().enumerate() {
-        if i > 0 {
-            out.push('\n');
-        }
+    // each line with its own end, so CRLF stays
+    for line in s.split_inclusive('\n') {
         if !line.trim().is_empty() {
             out.push_str(&pad);
         }
         out.push_str(line);
-    }
-    if s.ends_with('\n') {
-        out.push('\n');
     }
     Ok(Value::Str(out.into()))
 }
@@ -301,7 +295,13 @@ fn strip_ansi(args: &[Value]) -> R<Value> {
                     continue;
                 }
                 _ => {
-                    i += 2;
+                    // `ESC ( B` picks a character set: what lies between
+                    // ' ' and '/' belongs to it, and one character more
+                    i += 1;
+                    while i < cs.len() && (' '..='/').contains(&cs[i]) {
+                        i += 1;
+                    }
+                    i += 1;
                     continue;
                 }
             }

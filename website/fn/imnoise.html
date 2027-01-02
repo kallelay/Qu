@@ -102,7 +102,7 @@ noisy_sp = <span class="f">imnoise</span>(img, <span class="s">"salt_pepper"</sp
 <div class="out"><span class="lbl">output</span><pre>4 4 4 4</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<image x="244.61" y="48.00" width="480.84" height="480.84" href="data:image/bmp;base64,Qk1mAAAAAAAAADYAAAAoAAAABAAAAAQAAAABABgAAAAAADAAAAATCwAAEwsAAAAAAAAAAAAAWlpaVVVVWFhYXFxcVlZWWVlZXV1dV1dXWFhYXFxcVFRUW1tbUFBQWlpaVVVVX19f" preserveAspectRatio="none"/>
+<image x="271.15" y="54.67" width="456.46" height="456.46" href="data:image/bmp;base64,Qk1mAAAAAAAAADYAAAAoAAAABAAAAAQAAAABABgAAAAAADAAAAATCwAAEwsAAAAAAAAAAAAAWlpaVVVVWFhYXFxcVlZWWVlZXV1dV1dXWFhYXFxcVFRUW1tbUFBQWlpaVVVVX19f" preserveAspectRatio="none"/>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/images.html">images</a></p>
 <h2>How it works</h2>
 <p><code>imnoise(img, type, [params...], [seed=])</code> — synthetic noise for testing other CV algorithms against. <code>type="gaussian"</code>: <code>mean=0.0</code>, <code>sigma=0.05</code> (normalized [0,1] intensity units), additive and independent per channel. <code>type="salt_pepper"</code>: <code>density=0.05</code>, the fraction of PIXELS (not channel samples) flipped to pure black/white. <code>seed=</code> follows this codebase's shared stochastic-builtin convention (<code>randn</code>/<code>uniform</code>/<code>kmeans_model</code>/...) for reproducibility — see <code>image::Image::add_gaussian_noise</code>/<code>add_salt_pepper_noise</code>'s doc comments for why the RNG itself is injected as a closure</p>
@@ -118,7 +118,7 @@ noisy_sp = <span class="f">imnoise</span>(img, <span class="s">"salt_pepper"</sp
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

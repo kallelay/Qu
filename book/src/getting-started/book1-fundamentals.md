@@ -71,7 +71,8 @@ Fs = 5000, dt = 0.05
 Recognized magnitude prefixes with no base unit: `k` (1e3), `M` (1e6), `G`
 (1e9), `m` (1e-3), `u` (1e-6), `p` (1e-12), `a` (1e-18). Recognized physical
 units include `Hz kHz MHz GHz`, `s ms us ns`, `V mV kV`, `A mA uA`, `Ohm mOhm
-kOhm MOhm`, `F uF nF pF`, `H mH uH`, `W mW kW`, `dB dBm`, `degC`, `rad deg`.
+kOhm MOhm`, `F uF nF pF`, `H mH uH`, `W mW kW`, `dB dBm`, `degC`, `rad deg`. The
+signs work too: `0.5 µm`, `4.7 kΩ`, `25 °C`, `90°` (since v0.4.54).
 
 Complex numbers use an imaginary-literal suffix — `i` (math convention) or `j`
 (engineering/Python convention) both work and mean the same thing:

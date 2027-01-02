@@ -257,7 +257,7 @@ choose, no server to stop, no library to load in the page.
 
 | Function | Signature | Description |
 |---|---|---|
-| `open_app` | `open_app(folder, [api=handler], [page="index.html"], [width=1200], [height=800], [hidden=false], [single=false], [browser="auto"], [prefix="/api"], [max_body=n], [max_requests=n])` | Shows a folder's page in a window of its own and answers it with `api=`, until the window is closed; returns `none`. `folder` (string) is looked for beside the script (or the built program), then in the current folder; it may also name one page: `open_app("tool.html")`. `api=`, `prefix=` and `max_requests=` are those of `serve`; `max_body=` (bytes) is 64 MB here. The title and the icon are the page's own (`<title>`, `<link rel="icon">`). `page=` starts with another page or a query, as in `page="index.html?export=a"`. `width=` and `height=` are the size at the first start; later the window comes back as it was left, until the program names another size. `hidden=true` shows no window, for a page that only computes or exports; it ends with `stop_server()`. On Windows the window is the web view that is part of the system (WebView2), and no browser is started. On macOS and Linux, and on a Windows PC without WebView2, it is Edge, Chrome, Chromium or Brave, whichever is found first; without one of them the page opens in the default browser and the program ends 3 seconds after the page is closed. The window has a profile of its own, so tabs, history and sign-ins of the normal browser are not touched. On Windows a link to another site opens in the normal browser. `browser=` is `"auto"`, `"default"` (the normal browser), `"none"` (only prints the address) or the path of a browser program. Only this window can use the program: the address needs a key that is made at every start, and a request from another page or program is answered 403. What the page saves in `localStorage` is there at the next start. A second start of the same program gets a second window with its own storage; with `single=true` it brings the open window to the front instead and returns at once (on Windows; elsewhere it opens a second one). Another `page=`, also one with another query, is another window. `--sandbox` refuses `open_app`. *Added in v0.4.52* |
+| `open_app` <br> *Changed in v0.4.54* | `open_app(folder, [api=handler], [page="index.html"], [width=1200], [height=800], [hidden=false], [single=false], [browser="auto"], [prefix="/api"], [max_body=n], [max_requests=n])` | Shows a folder's page in a window of its own and answers it with `api=`, until the window is closed; returns `none`. `folder` (string) is looked for beside the script (or the built program), then in the current folder; it may also name one page: `open_app("tool.html")`. `api=`, `prefix=` and `max_requests=` are those of `serve`; the function may stand second without a name, `open_app("app", handler)` (v0.4.54); `max_body=` (bytes) is 64 MB here. The title and the icon are the page's own (`<title>`, `<link rel="icon">`). `page=` starts with another page or a query, as in `page="index.html?export=a"`. `width=` and `height=` are the size at the first start; later the window comes back as it was left, until the program names another size. `hidden=true` shows no window, for a page that only computes or exports; it ends with `stop_server()`. On Windows the window is the web view that is part of the system (WebView2), and no browser is started. On macOS and Linux, and on a Windows PC without WebView2, it is Edge, Chrome, Chromium or Brave, whichever is found first; without one of them the page opens in the default browser and the program ends 3 seconds after the page is closed. A PC that has no browser at all is an error (v0.4.54). The window has a profile of its own, so tabs, history and sign-ins of the normal browser are not touched. On Windows a link to another site opens in the normal browser. `browser=` is `"auto"`, `"default"` (the normal browser), `"none"` (only prints the address) or the path of a browser program. Only this window can use the program: the address needs a key that is made at every start, and a request from another page or program is answered 403. What the page saves in `localStorage` is there at the next start. A second start of the same program gets a second window with its own storage; with `single=true` it brings the open window to the front instead and returns at once (on Windows; elsewhere it opens a second one). Another `page=`, also one with another query, is another window. `--sandbox` refuses `open_app`. *Added in v0.4.52* |
 
 The handler is the one of `serve`: see [`serve`, `http_reply`, `http_file`,
 `page_send` and `stop_server`](concurrency.md).
@@ -400,6 +400,9 @@ with a mistake in it is reported, and no program is made.
 - a name that is calculated, like `program_file("day_{n}.csv")` or
   `open_app(page=p)`. Add these files with `--with`.
 - a name that leads to nothing, or out of the script's folder.
+- a file that is read by its plain name, like `read_csv("table.csv")`: the program
+  would look for it where it is started. `read_csv(program_file("table.csv"))`
+  takes it along. *(v0.4.54)*
 - a picture, style or script that a page names in `src`, `href` or `url(...)` and
   that is not there.
 
@@ -420,13 +423,17 @@ folder. A file in that folder that somebody changed is put right at the next sta
 so write into `user_folder("settings")` instead. A program that was copied only in
 part says so when it starts.
 
+Who gives a program away also gives away what is inside it: put the file
+`THIRD-PARTY.txt` beside it, which has the licences of the libraries in Qu. It lies
+in the folder of Qu and in every release. *(v0.4.54)*
+
 `exit(3)` ends the program with the code 3.
 
 | Function | Signature | Description |
 |---|---|---|
 | `program_file` | `program_file(name)` | The full path of a file or folder that belongs to the program: inside the built program, else beside the script. `name` is as seen from the script, like `"data/table.csv"`. An error when there is none. The file is for reading: the next version of the program has its own again. *Added in v0.4.53* |
 | `program_folder` | `program_folder()` | The folder in which the script or the built program lies; at the prompt the current folder. *Added in v0.4.53* |
-| `user_folder` | `user_folder([name="home"])` | A folder of the user, asked from the system: `"home"`, `"documents"`, `"desktop"`, `"downloads"`, `"pictures"`, `"music"`, `"videos"`, `"temp"`, or `"settings"`, a folder for the settings of this program, which is made when it is missing. *Added in v0.4.53* |
+| `user_folder` <br> *Changed in v0.4.54* | `user_folder([name="home"])` | A folder of the user, asked from the system: `"home"`, `"documents"`, `"desktop"`, `"downloads"`, `"pictures"`, `"music"`, `"videos"`, `"temp"`; or a folder that this program has for itself and that is made when it is missing: `"settings"`, and `"cache"` for files that can be made again (v0.4.54). In a path the name is enough: `"documents:/table.csv"`, see [Folders of the user](file-io.md#folders-of-the-user-documentstablecsv). *Added in v0.4.53* |
 
 ```qu,no-run
 table = read_csv(program_file("data/table.csv"))

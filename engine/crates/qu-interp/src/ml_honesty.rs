@@ -31,7 +31,7 @@
 //! and `coverage` measures what an interval actually achieved so the claim
 //! can be checked rather than trusted.
 
-use crate::{e, style_entry, style_num, style_str, to_vec, EvalError, Value, R};
+use crate::{display_value, e, style_entry, style_num, style_str, to_vec, EvalError, Value, R};
 use std::sync::Arc;
 
 /// `seed` arrives as its own parameter, NOT through `style`. Every
@@ -65,6 +65,13 @@ fn vec_arg(args: &[Value], i: usize, who: &str, what: &str) -> R<Vec<f64>> {
             msg: format!("{who}: {what} must be a vector, got {}", v.type_name()),
         }),
         None => e(format!("{who}: missing {what}")),
+    }
+}
+
+fn no_gaps(v: &[f64], who: &str, what: &str) -> R<()> {
+    match v.iter().position(|x| x.is_nan()) {
+        Some(i) => e(format!("{who}: {what} have a missing value (nan) at {i} -- leave these cases out first")),
+        None => Ok(()),
     }
 }
 
@@ -163,9 +170,14 @@ fn kfold(args: &[Value], style: &[(String, Value)], seed: Option<u64>) -> R<Valu
             .len(),
         None => return e("kfold: missing the row count".to_string()),
     };
-    let k = match args.get(1) {
-        Some(Value::Num(x)) => *x as usize,
-        _ => 5usize,
+    let named = style_entry(style, "k").map(|(_, v)| v);
+    if named.is_some() && args.len() > 1 {
+        return e("kfold: `k` is given twice, by place and as `k=`".to_string());
+    }
+    let k = match args.get(1).or(named) {
+        None => 5usize,
+        Some(Value::Num(x)) if x.fract() == 0.0 && *x >= 0.0 => *x as usize,
+        Some(v) => return e(format!("kfold: the number of folds must be a whole number, found {}", display_value(v))),
     };
     if k < 2 {
         return e(format!("kfold: k={k} must be at least 2"));
@@ -191,6 +203,7 @@ fn kfold(args: &[Value], style: &[(String, Value)], seed: Option<u64>) -> R<Valu
                     g.len()
                 ));
             }
+            no_gaps(&g, "kfold", "the group ids")?;
             Some(g)
         }
     };
@@ -310,6 +323,8 @@ fn accuracy(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let y = vec_arg(args, 0, "accuracy", "the true labels")?;
     let p = vec_arg(args, 1, "accuracy", "the predictions")?;
     same_len(&y, &p, "accuracy", "the true labels", "the predictions")?;
+    no_gaps(&y, "accuracy", "the true labels")?;
+    no_gaps(&p, "accuracy", "the predictions")?;
     // Two readings, chosen by the TRUE labels. Binary labels (only 0 and 1):
     // a prediction that is not exactly 0 or 1 is a score, thresholded at
     // `threshold` (0.5). Anything else is a multi-class problem, where a
@@ -337,6 +352,7 @@ fn roc_auc(args: &[Value]) -> R<Value> {
     let y = vec_arg(args, 0, "roc_auc", "the true labels")?;
     let s = vec_arg(args, 1, "roc_auc", "the scores")?;
     same_len(&y, &s, "roc_auc", "the true labels", "the scores")?;
+    no_gaps(&s, "roc_auc", "the scores")?;
     for (i, v) in y.iter().enumerate() {
         if *v != 0.0 && *v != 1.0 {
             return e(format!(
@@ -381,7 +397,7 @@ fn brier(args: &[Value]) -> R<Value> {
     let p = vec_arg(args, 1, "brier", "the predicted probabilities")?;
     same_len(&y, &p, "brier", "the true labels", "the probabilities")?;
     for (i, v) in y.iter().enumerate() {
-        if !(0.0..=1.0).contains(v) {
+        if *v != 0.0 && *v != 1.0 {
             return e(format!(
                 "brier: label {i} is `{v}` -- labels must be 0 or 1, as the probability is that of the label 1"
             ));
@@ -436,6 +452,7 @@ fn conformal(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             .map(|x| x.abs())
             .collect(),
     };
+    no_gaps(&r, "conformal", "the residuals")?;
     if r.is_empty() {
         return e("conformal: no residuals, so no interval can be justified".to_string());
     }
@@ -497,13 +514,18 @@ fn conformal(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let n = r.len();
     let k = ((n as f64 + 1.0) * level).ceil();
     if k > n as f64 {
+        // level / (1 - level), without its rounding
+        let mut enough = ((level / (1.0 - level)).floor() - 1.0).max(1.0);
+        while ((enough + 1.0) * level).ceil() > enough {
+            enough += 1.0;
+        }
         return e(format!(
             "conformal: {n} residuals cannot support a {:.0}% interval -- the \
              finite-sample rank ceil((n+1)*level) = {k} exceeds n. Use at least {} \
              calibration points, or a lower level. Returning the maximum residual \
              here would quietly report a weaker guarantee than the one asked for.",
             level * 100.0,
-            (level / (1.0 - level)).ceil() as usize
+            enough
         ));
     }
     r.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -535,6 +557,13 @@ fn acf_at(x: &[f64], lag: usize) -> f64 {
 /// the residuals carry structure the model did not, and every uncertainty
 /// statement computed from them is optimistic.
 fn residual_acf(args: &[Value], style: &[(String, Value)]) -> R<Value> {
+    let mut lag = style_num(style, "lag");
+    if let Some(Value::Num(l)) = args.get(1) {
+        if lag.is_some() {
+            return e("residual_acf: `lag` is given twice, by place and as `lag=`".to_string());
+        }
+        lag = Some(*l);
+    }
     let r: Vec<f64> = match args.get(1) {
         Some(Value::Num(_)) | None => vec_arg(args, 0, "residual_acf", "the residuals")?,
         Some(_) => {
@@ -544,7 +573,7 @@ fn residual_acf(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             y.iter().zip(&yhat).map(|(a, b)| a - b).collect()
         }
     };
-    let lag = match style_num(style, "lag") {
+    let lag = match lag {
         None => 1usize,
         Some(l) => {
             if l < 1.0 || l.fract() != 0.0 {

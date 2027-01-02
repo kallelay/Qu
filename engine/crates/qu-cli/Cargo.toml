@@ -26,6 +26,16 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # text beside the line. MIT; no system library.
 rustyline = { version = "19", default-features = false, features = ["with-file-history"] }
 
+# The Linux package: the program, and the licences of what is in it.
+[package.metadata.deb]
+assets = [
+    "$auto",
+    ["../../../LICENSE", "usr/share/doc/qu-cli/", "644"],
+    ["../../../LICENSE-APACHE", "usr/share/doc/qu-cli/", "644"],
+    ["../../../NOTICE", "usr/share/doc/qu-cli/", "644"],
+    ["../../../THIRD-PARTY.txt", "usr/share/doc/qu-cli/", "644"],
+]
+
 [build-dependencies]
 # Windows version information, icon and manifest for the executable (see build.rs)
 winresource = "0.1"

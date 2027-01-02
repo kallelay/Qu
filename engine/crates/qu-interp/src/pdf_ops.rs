@@ -126,8 +126,8 @@ impl Interp {
             (Page::Html(src), "the page".to_string())
         } else if src.starts_with("http://") || src.starts_with("https://") {
             (Page::Address(src), src.to_string())
-        } else if std::path::Path::new(&**src).is_file() {
-            (Page::File((&**src).into()), src.to_string())
+        } else if crate::qfs::path(&**src).is_file() {
+            (Page::File(crate::qfs::path(&**src)), src.to_string())
         } else {
             let short: String = src.chars().take(80).collect();
             return e(format!("{WHO}: there is no file `{short}` (HTML text begins with `<`)"));
@@ -154,8 +154,9 @@ impl Interp {
         }
         let browser = match crate::serve_ops::text(WHO, style, "browser")?.as_deref() {
             None | Some("auto") => crate::app_window::Browser::Auto,
-            Some(p) if std::path::Path::new(p).is_file() => {
-                crate::app_window::Browser::Program(std::path::absolute(p).unwrap_or_else(|_| p.into()))
+            Some(p) if crate::qfs::path(p).is_file() => {
+                let real = crate::qfs::path(p);
+                crate::app_window::Browser::Program(std::path::absolute(&real).unwrap_or(real))
             }
             Some(p) => return e(format!("{WHO}: browser= is \"auto\" or the path of Edge, Chrome, Chromium or Brave; there is no file `{p}`")),
         };

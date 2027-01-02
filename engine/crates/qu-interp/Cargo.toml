@@ -223,7 +223,7 @@ serialport = "4"
 # library, no build-time codegen, and no platform restriction (works on
 # wasm32 same as every other always-on dependency here), so there's no
 # "keep the default build free of this" reason to hide it behind a flag.
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 # JPEG read/write for `load_image`/`save_image` (2026-09-23). Before this
 # pass those two builtins handled exactly two formats -- PNG and BMP, both
@@ -282,6 +282,14 @@ qu-codec = { path = "../qu-codec", optional = true }
 # covers (structure: page counts, metadata, merge, page extraction) and
 # which half it deliberately does not (rendering, OCR, forms, redaction).
 qu-pdf = { path = "../qu-pdf", optional = true }
+# The pixels of `savefig("x.png")`. Not optional: a figure as PNG works in
+# every build and on every computer.
+qu-raster = { path = "../qu-raster" }
+# Chinese, Arabic and other letters in a PDF or PNG: fonts of the computer, the
+# order of reading, joined letters. Not optional for the same reason.
+qu-fonts = { path = "../qu-fonts" }
+# Text files that are older than UTF-8: Shift JIS, GBK, Windows-1256, ...
+encoding_rs = "0.8"
 # Optional, default-off, same "a module should be something a script asks
 # for by name (`import image`), not something every build pays for" call as
 # `qu-xlsx` just above. Pure Rust over the plain pixel/label types the
@@ -335,7 +343,7 @@ llm = ["dep:qu-llm"]
 
 [dev-dependencies]
 # Interpreter tests for `import pdf` build tiny PDFs with the same library qu-pdf uses.
-lopdf = "0.47"
+lopdf = "0.48"
 # tests/archives.rs builds encrypted zips and deflate/gzip bombs with the
 # same libraries qu-archive reads them with.
 zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto"] }

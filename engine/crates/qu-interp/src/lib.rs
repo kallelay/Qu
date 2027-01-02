@@ -30,6 +30,8 @@ use std::sync::{Arc, Condvar, Mutex as StdMutex};
 pub mod text;
 mod channel;
 mod clusters;
+mod boost;
+mod boosting;
 mod gp_search;
 mod proba;
 mod logistic;
@@ -7136,6 +7138,7 @@ impl Interp {
     /// file there is no directory but the working one.
     pub fn set_script_path(&mut self, path: &std::path::Path) {
         self.script_name = path.to_string_lossy().replace('\\', "/");
+        program_ops::set_program(&self.script_name);
         if let Some(dir) = path.parent() {
             let dir = if dir.as_os_str().is_empty() {
                 std::path::PathBuf::from(".")
@@ -10532,7 +10535,7 @@ impl Interp {
 
     /// `savefig(path)` -- dispatches by extension. SVG/HTML/TikZ share one
     /// draw-command list (`plotting::build_draw_ops`) so they never visually
-    /// disagree; a PNG (v0.4.52) is the PDF drawn by PDFium, as `pdf.render` does.
+    /// disagree; a PNG is the page of the PDF, drawn by `qu-raster`.
     fn save_figure(&mut self, path: &str, embed_fonts: bool, refresh: Option<f64>, dpi: Option<f64>) -> R<()> {
         let ext = std::path::Path::new(path)
             .extension()
@@ -10545,6 +10548,7 @@ impl Interp {
         // existed.
         let width = self.figure.width;
         let height = self.figure.height;
+        plotting::unknown_commands();
         // PDF is a real third backend now (see `plotting::render_pdf`,
         // BACKLOG.md item [25]), sharing `build_draw_ops` with SVG/TikZ so
         // all three agree on the figure's content.
@@ -10555,16 +10559,25 @@ impl Interp {
         if refresh.is_some() && !is_html {
             return e(format!("savefig: refresh= makes a page that reloads itself, so the file must end in .html, not `{path}`"));
         }
+        let mut missing = std::collections::BTreeSet::new();
         let mut bytes: Vec<u8> = match ext.as_str() {
             "svg" => plotting::render_svg(&self.figure, width, height, embed_fonts).into_bytes(),
             "html" | "htm" => plotting::render_html(&self.figure, width, height, embed_fonts).into_bytes(),
             "tikz" | "tex" => plotting::render_tikz(&self.figure, width, height).into_bytes(),
-            "pdf" => plotting::render_pdf(&self.figure, width, height),
+            "pdf" => {
+                let (bytes, lost) = plotting::render_pdf_and_missing(&self.figure, width, height);
+                missing = lost;
+                bytes
+            }
             // The editable form: the whole figure state, not a picture of it.
             "qufig" => qufig::to_string(&self.figure)
                 .map_err(|err| EvalError { msg: format!("savefig: {err}") })?
                 .into_bytes(),
-            "png" => figure_png(&plotting::render_pdf(&self.figure, width, height), dpi.unwrap_or(200.0))?,
+            "png" => {
+                let (bytes, lost) = plotting::render_png(&self.figure, width, height, dpi.unwrap_or(200.0)).map_err(|msg| EvalError { msg: format!("savefig: {msg}") })?;
+                missing = lost;
+                bytes
+            }
             "" => return e("savefig needs a file extension: .png, .svg, .html, .tikz, .pdf or .qufig"),
             other => {
                 return e(format!(
@@ -10652,6 +10665,18 @@ impl Interp {
             if let Some(note) = plotting::legend_fit_note(&self.figure, self.figure.width, self.figure.height) {
                 self.legend_fit_warned = true;
                 let _ = writeln!(self.out, "  note: {note}");
+            }
+        }
+        if let Some(note) = plotting::formula_note(path).filter(|_| !matches!(ext.as_str(), "tikz" | "tex")) {
+            let what = note.split(" that Qu").next().unwrap_or_default().to_string();
+            self.warn_once(&format!("savefig {what}"), &format!("warning: savefig: {note}"));
+        }
+        if let Some(note) = plotting::inset_note(&self.figure) {
+            self.warn_once("savefig inset", &format!("warning: savefig: {note}"));
+        }
+        if matches!(ext.as_str(), "pdf" | "png") {
+            for (i, note) in plotting::font_notes(&missing, path).into_iter().enumerate() {
+                self.warn_once(&format!("savefig {i} {missing:?}"), &format!("warning: savefig: {note}"));
             }
         }
         let fonts_embedded = embed_fonts && plotting::embeddable_font_for(&self.figure.font_family).is_some();
@@ -10763,7 +10788,7 @@ impl Interp {
             // the affine restrictions — see `unit_family`/`unit_binop`.
             // Everything else (dB, rad, cycles, KiB, bare SI prefixes, ...)
             // is completely unchanged (design doc §5).
-            Expr::Unit(v, u) => match u.as_str() {
+            Expr::Unit(v, u) => match plain_unit(u).as_ref() {
                 "degC" => Ok(Value::Unit(*v, UnitTag::Temp(TempScale::Celsius))),
                 "degF" => Ok(Value::Unit(*v, UnitTag::Temp(TempScale::Fahrenheit))),
                 // Bare `m`: milli unless the script said otherwise. The
@@ -10789,11 +10814,11 @@ impl Interp {
                 // in `mechanical`). Checked after `m` and the temperature
                 // spellings, before the built-in table: no built-in
                 // spelling is in any domain, so nothing existing moves.
-                _ if self.domain_unit(u).is_some() => {
+                u if self.domain_unit(u).is_some() => {
                     let (fam, scale, _) = self.domain_unit(u).expect("checked just above");
                     Ok(Value::Unit(*v * scale, UnitTag::family(fam)))
                 }
-                _ => match unit_family(u) {
+                u => match unit_family(u) {
                     Some(fam) => Ok(Value::Unit(self.unit_scale(*v, u)?, UnitTag::family(fam))),
                     None => Ok(Value::Num(self.unit_scale(*v, u)?)),
                 },
@@ -10989,7 +11014,11 @@ impl Interp {
             }
             Expr::InUnit { value, unit } => {
                 let v = self.eval(value)?;
-                self.eval_in_unit(v, unit)
+                let plain = plain_unit(unit);
+                if custom_unit_scale(unit).is_some() && qu_lexer::unit_of_sign(unit).is_some() {
+                    return e(format!("`in {unit}`: this program has a unit of its own by that name, which `in` does not know -- divide by `1 {unit}`"));
+                }
+                self.eval_in_unit(v, &plain)
             }
             Expr::As { value, contract } => {
                 let v = self.eval(value)?;
@@ -16811,7 +16840,7 @@ impl Interp {
     #[cfg(feature = "xlsx")]
     fn xlsx_call(&mut self, f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         use qu_xlsx::SheetColumn;
-        let path = text_arg(args, 0)?;
+        let path = qfs::path(text_arg(args, 0)?).to_string_lossy().into_owned();
         match f {
             "xlsx::sheets" => {
                 let names = qu_xlsx::sheet_names(&path).map_err(|msg| EvalError { msg })?;
@@ -17803,8 +17832,9 @@ impl Interp {
                     flat[y * w + x] = labels.get(y, x).unwrap_or(0.0);
                 }
             }
-            let pixel_size = style_num(style, "pixel_size");
-            let unit = style_str(style, "unit");
+            let (in_one, _) = self.lengths_in_one_unit("image.regions", style.to_vec(), None)?;
+            let pixel_size = style_num(&in_one, "pixel_size");
+            let unit = style_str(&in_one, "unit");
             // `intensity_image=` is optional and additive: an existing
             // `regions(labeled)` call with no such keyword is unaffected,
             // and `intensity_mean` only appears in the result when this is
@@ -18355,6 +18385,7 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
 
     fn exec_import(&mut self, source: &ImportSource, alias: Option<&str>) -> R<()> {
         let _offline = self.sandboxed.then(qfs::stay_here);
+        let _closed = (self.dry_run || self.sandboxed).then(qfs::write_nothing);
         let _watched = self.watch.clone().map(qfs::watched);
         match source {
             // A module written in Qu and shipped inside the binary
@@ -20386,6 +20417,51 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
         }
     }
 
+    /// `pixel_size=` and `unit=` of the image functions, and the length of a
+    /// scale bar, as plain numbers of one unit. `0.5 um` is kept in metres, so
+    /// `pixel_size=0.5 um, unit="um"` measured in 5e-7. It is half a
+    /// micrometre now. A scale bar without `unit=` is labelled in the unit that
+    /// Qu prints its length in; a table must be told, for its columns would
+    /// have other names for `0.9 um` than for `1.1 um`.
+    fn lengths_in_one_unit(
+        &self,
+        f: &str,
+        mut style: Vec<(String, Value)>,
+        length: Option<&Value>,
+    ) -> R<(Vec<(String, Value)>, Option<f64>)> {
+        let metres = |what: &str, v: Option<&Value>| match v {
+            Some(Value::Unit(si, UnitTag::Dim(d, _))) if Some(*d) == dim_for_name("m") => Ok(Some(*si)),
+            Some(Value::Unit(_, tag)) => e(format!("{f}: {what} is a length, found a value in {}", unit_tag_name(tag))),
+            _ => Ok(None),
+        };
+        let has = |key: &str| style.iter().position(|(k, _)| k == key);
+        let (size, unit) = (has("pixel_size"), has("unit"));
+        let length_si = metres("the length", length)?;
+        let size_si = metres("`pixel_size`", size.map(|i| &style[i].1))?;
+        let Some(si) = length_si.or(size_si) else { return Ok((style, None)) };
+        let unit = match unit.map(|i| &style[i].1) {
+            Some(Value::Str(u)) => u.to_string(),
+            _ if length.is_some() && length_si.is_some() != size_si.is_some() => {
+                return e(format!("{f}: the length and `pixel_size` both need their unit, as in `50 um` and `pixel_size=0.5 um`"))
+            }
+            _ if length.is_none() => {
+                return e(format!("{f}: needs the unit to measure in beside `pixel_size`, such as `unit=\"um\"`"));
+            }
+            _ => best_unit_spelling(si, "m").1.to_string(),
+        };
+        let plain = qu_lexer::unit_of_sign(&unit).unwrap_or_else(|| unit.clone());
+        if !matches!(plain.as_str(), "km" | "m" | "cm" | "mm" | "um" | "nm") {
+            return e(format!("{f}: `unit=\"{unit}\"` is not a unit of length that Qu knows, such as \"um\""));
+        }
+        let one = if plain == "m" { 1.0 } else { self.unit_scale(1.0, &plain)? };
+        if let (Some(i), Some(si)) = (size, size_si) {
+            style[i].1 = Value::Num(si / one);
+        }
+        style.retain(|(k, _)| k != "unit");
+        style.push(("unit".to_string(), Value::Str(unit.as_str().into())));
+        Ok((style, length_si.map(|si| si / one)))
+    }
+
     /// How many samples: `n`, or `duration=` (a time; a plain number is
     /// seconds) rounded to the nearest sample. One of the two, not both.
     fn gen_samples(
@@ -20673,8 +20749,10 @@ pub fn bundle_key(root: &std::path::Path, full: &std::path::Path) -> Option<Stri
     fn call_builtin_placed(&mut self, f: &str, args: Vec<Value>, seed: Option<u64>, style: Vec<(String, Value)>) -> R<Value> {
         // A named option holding true/false (`desc=[true, false]`) is read as
         // a number vector: option readers have no mask arm and would take the
-        // whole mask for one flag. In `table(hot=mask)` it is a column.
-        let style: Vec<(String, Value)> = if f == "table" { style } else { style.into_iter().map(|(k, v)| (k, demask(v))).collect() };
+        // whole mask for one flag. In `table(hot=mask)` it is a column, and in
+        // `categories=` a true or false for each column.
+        let style: Vec<(String, Value)> =
+            if f == "table" { style } else { style.into_iter().map(|(k, v)| if k == "categories" { (k, v) } else { (k, demask(v)) }).collect() };
         // `write_data` stores a mask as a mask, and must not be retried with
         // numbers when it refuses one.
         let of_a_matrix = args.first().is_some_and(is_condition) && Self::KEEPS_MASK.contains(&f);
@@ -24004,6 +24082,25 @@ self.eval_grad(loss, wrt)
             // The only route was guessing or opening `catalog/`.
             //
             // `builtins()` -- every name, sorted.
+            //
+            // `docs=true`: what the handbook says about each, for a program
+            // with a help of its own. It had to start `qu docs --json`.
+            "builtins" if style_entry(&style, "docs").is_some_and(|(_, v)| truthy(v)) => {
+                let mut all: Vec<[&str; 4]> = builtin_docs::BUILTIN_DOCS.iter().map(|d| [d.name, d.signature, d.summary, d.chapter]).collect();
+                // a name that the handbook does not describe is there, too
+                let known: std::collections::HashSet<&str> = all.iter().map(|d| d[0]).collect();
+                all.extend(BUILTIN_NAMES.iter().filter(|n| !known.contains(**n)).map(|n| [*n, "", "", ""]));
+                all.sort_by_key(|d| d[0]);
+                let text = |at: usize| table::Column::Str(all.iter().map(|d| d[at].to_string()).collect());
+                let t = table::Table::from_columns(vec![
+                    ("name".to_string(), text(0)),
+                    ("signature".to_string(), text(1)),
+                    ("summary".to_string(), text(2)),
+                    ("chapter".to_string(), text(3)),
+                ])
+                .map_err(|msg| EvalError { msg: format!("builtins: {msg}") })?;
+                Ok(Value::Table(Arc::new(t)))
+            }
             "builtins" => Ok(Value::List(Arc::new(
                 BUILTIN_NAMES.iter().map(|n| Value::Str((*n).to_string().into())).collect(),
             ))),
@@ -24194,11 +24291,16 @@ self.eval_grad(loss, wrt)
             "setenv" => {
                 let name = text_arg(&args, 0)?;
                 let value = text_arg(&args, 1)?;
+                env_name("setenv", &name)?;
+                if value.contains('\0') {
+                    return e("setenv: a value cannot hold the character 0");
+                }
                 std::env::set_var(&name, &value);
                 Ok(Value::Nothing)
             }
             "unsetenv" => {
                 let name = text_arg(&args, 0)?;
+                env_name("unsetenv", &name)?;
                 std::env::remove_var(&name);
                 Ok(Value::Nothing)
             }
@@ -26583,7 +26685,11 @@ self.eval_grad(loss, wrt)
             // message for the ordinary, successful `exit()` case. See
             // `exit_code`'s own doc comment on the `Interp` struct.
             "exit" => {
-                let code = match arg_get(&args, 0) {
+                // it ends here, before the general check for a misspelt option
+                if let Some((k, _)) = style.iter().find(|(k, _)| k != "code") {
+                    return e(format!("exit: unknown keyword argument `{k}=` -- exit reads code"));
+                }
+                let code = match arg_get(&args, 0).or_else(|| style_entry(&style, "code").map(|(_, v)| v)) {
                     Some(v) => v.as_num().map_err(|msg| EvalError { msg })? as i32,
                     None => 0,
                 };
@@ -27700,6 +27806,11 @@ self.eval_grad(loss, wrt)
                     return e(format!(
                         "time_to_sample: the signal's rate is {fs} Hz, so it has no time axis"
                     ));
+                }
+                if let Some(Value::Unit(_, tag)) = style_entry(&style, "time").map(|(_, v)| v).or_else(|| arg_get(&args, 1)) {
+                    if !matches!(tag, UnitTag::Dim(d, _) if Some(*d) == dim_for_name("s")) {
+                        return e(format!("time_to_sample: needs a time, found a value in {}", unit_tag_name(tag)));
+                    }
                 }
                 let t = positional_or_named_num(&args, 1, &style, "time", f64::NAN, "time_to_sample")?;
                 if t.is_nan() {
@@ -30663,6 +30774,11 @@ self.eval_grad(loss, wrt)
             // training set — no bootstrap, no feature subsampling), so
             // there's no `seed=` parameter to thread through, unlike
             // `random_forest_model` above.
+            "gradient_boosting_model" if style_str(&style, "method").as_deref() != Some("exact") => {
+                boosting::fit(self, &args, &style, seed.unwrap_or(0))
+            }
+            // `method="exact"`: every value is a place to split, one tree
+            // for two classes at most -- the only way until v0.4.51.
             "gradient_boosting_model" => {
                 let x = arg0(&args)?.to_matrix().map_err(|msg| EvalError { msg })?;
                 let y_raw = to_vec(arg_get(&args, 1).ok_or_else(|| EvalError {
@@ -30680,7 +30796,7 @@ self.eval_grad(loss, wrt)
                     return e("gradient_boosting_model: n_trees must be at least 1");
                 }
                 let learning_rate = style_num(&style, "learning_rate").unwrap_or(0.1);
-                if learning_rate <= 0.0 {
+                if !(learning_rate > 0.0 && learning_rate.is_finite()) {
                     return e("gradient_boosting_model: learning_rate must be positive");
                 }
                 let max_depth = style_count(&style, "max_depth").unwrap_or(3);
@@ -31002,7 +31118,10 @@ self.eval_grad(loss, wrt)
                         }
                         Ok(Value::Vec(Arc::new(svm::decide(&m, x)?)))
                     };
-                    let xm = x.to_matrix().map_err(|msg| EvalError { msg })?;
+                    let xm = if boosting::is(&m) { boosting::input(&m, &x)? } else { x.to_matrix().map_err(|msg| EvalError { msg })? };
+                    if boosting::is(&m) {
+                        boosting::note_gaps(self, &m, &xm);
+                    }
                     return match (answer(&xm), &x) {
                         (Err(refused), Value::Vec(p)) if p.len() > 1 && refused.msg.contains("feature") => answer(&xm.transpose()),
                         (out, _) => out,
@@ -36760,7 +36879,7 @@ self.eval_grad(loss, wrt)
                 panel.heatmap = Some(plotting::Heatmap {
                     values, rows: n_bins, cols: n_frames,
                     colormap: style_str(&style, "colormap").unwrap_or_else(|| "blues".to_string()),
-                    row_labels, col_labels, dense: true, square: false,
+                    row_labels, col_labels, dense: true, numbers: None, square: false,
                 });
                 self.figures += 1;
 
@@ -37544,9 +37663,9 @@ self.eval_grad(loss, wrt)
                 let theta = to_vec(arg_get(&args, 2).ok_or_else(|| EvalError {
                     msg: "circuit_impedance(expr, f, theta) needs a parameter vector".into(),
                 })?)?;
-                if let Some(bad) = freqs.iter().position(|hz| *hz <= 0.0) {
+                if let Some(bad) = freqs.iter().position(|hz| !hz.is_finite() || *hz <= 0.0) {
                     return e(format!(
-                        "circuit_impedance: frequency {} at index {bad} is not positive",
+                        "circuit_impedance: frequency {} at index {bad} is not a positive number",
                         freqs[bad]
                     ));
                 }
@@ -37808,9 +37927,9 @@ self.eval_grad(loss, wrt)
                         if freqs.is_empty() {
                             return e("impedance: frequencies= is empty");
                         }
-                        if let Some(bad) = freqs.iter().position(|hz| *hz <= 0.0) {
+                        if let Some(bad) = freqs.iter().position(|hz| !hz.is_finite() || *hz <= 0.0) {
                             return e(format!(
-                                "impedance: frequency {} at index {bad} is not positive -- \
+                                "impedance: frequency {} at index {bad} is not a positive number -- \
                                  impedance is evaluated on a positive frequency sweep",
                                 freqs[bad]
                             ));
@@ -37889,13 +38008,13 @@ self.eval_grad(loss, wrt)
                         return e("impedance(circuit, freqs) needs a frequency vector in Hz".to_string())
                     }
                 };
-                if let Some(bad) = freqs.iter().position(|hz| *hz <= 0.0) {
+                if let Some(bad) = freqs.iter().position(|hz| !hz.is_finite() || *hz <= 0.0) {
                     // A zero or negative frequency is not a sweep point: at
                     // DC a capacitor's impedance is infinite and a Warburg's
                     // is undefined, and returning inf/NaN into a spectrum
                     // hides the mistake rather than reporting it.
                     return e(format!(
-                        "impedance: frequency {} at index {bad} is not positive -- \
+                        "impedance: frequency {} at index {bad} is not a positive number -- \
                          impedance is evaluated on a positive frequency sweep",
                         freqs[bad]
                     ));
@@ -40947,25 +41066,14 @@ self.eval_grad(loss, wrt)
             // comment for the motivating `sep=";"` + `decimal=","` case and
             // why there's no implicit per-field decimal auto-detection.
             "read_csv" => {
-                let path = text_arg(&args, 0)?;
-                let text = crate::qfs::read_to_string_auto(&path).map_err(|err| EvalError {
-                    msg: format!("read_csv: could not read `{path}`: {err}"),
-                })?;
-                let headers = style_entry(&style, "headers")
-                    .map(|(_, v)| truthy(v))
-                    .unwrap_or(true);
-                let sep = style_str(&style, "sep").unwrap_or_else(|| ",".to_string());
-                let decimal = style_str(&style, "decimal").unwrap_or_else(|| ".".to_string());
+                let text = text_file_ops::read(f, &text_arg(&args, 0)?, &style)?;
                 // `comment="#"` -- drop lines that start with the marker
                 // before parsing. Instrument exports routinely carry a
                 // provenance header (the EIS files this was added for have
                 // seven `#` lines naming the run and its SNR), and without
                 // this the first of them is read as the column names and
                 // every number after it fails to parse.
-                let comment = style_str(&style, "comment").unwrap_or_default();
-                Ok(Value::Table(Arc::new(
-                    Table::from_csv_without(&text, headers, &sep, &decimal, &comment).map_err(|msg| EvalError { msg })?,
-                )))
+                table_ops::from_csv(self, "read_csv", &text, &style)
             }
             // `read_mat(path)` -- a MATLAB Level 5 `.mat` file, as a record
             // of its variables. Structs become nested records, cell arrays
@@ -41003,7 +41111,8 @@ self.eval_grad(loss, wrt)
                     return e("write_csv(table, path) needs a table as its first argument");
                 };
                 let path = text_arg(&args, 1)?;
-                crate::qfs::write_replacing(&path, t.to_csv().as_bytes()).map_err(|err| EvalError {
+                let bytes = text_file_ops::payload(f, &t.to_csv(), &text_file_ops::text_opts(f, &style)?, true)?;
+                crate::qfs::write_replacing(&path, &bytes).map_err(|err| EvalError {
                     msg: format!("write_csv: could not write `{path}`: {err}"),
                 })?;
                 Ok(Value::Nothing)
@@ -42024,8 +42133,9 @@ self.eval_grad(loss, wrt)
                     }
                 }
                 let colormap = style_str(&style, "colormap").unwrap_or_else(|| "blues".to_string());
+                let numbers = style_entry(&style, "numbers").map(|(_, v)| truthy(v));
                 let panel = self.figure.panel_for_new_series();
-                panel.heatmap = Some(plotting::Heatmap { values, rows, cols, colormap, row_labels: Vec::new(), col_labels: Vec::new(), dense: false, square: false });
+                panel.heatmap = Some(plotting::Heatmap { values, rows, cols, colormap, row_labels: Vec::new(), col_labels: Vec::new(), dense: false, numbers, square: false });
                 self.figures += 1;
                 Ok(Value::Nothing)
             }
@@ -42093,7 +42203,7 @@ self.eval_grad(loss, wrt)
                 }
                 let colormap = style_str(&style, "colormap").unwrap_or_else(|| "blues".to_string());
                 let panel = self.figure.panel_for_new_series();
-                panel.heatmap = Some(plotting::Heatmap { values, rows, cols, colormap, row_labels: Vec::new(), col_labels: Vec::new(), dense: true, square: false });
+                panel.heatmap = Some(plotting::Heatmap { values, rows, cols, colormap, row_labels: Vec::new(), col_labels: Vec::new(), dense: true, numbers: None, square: false });
                 self.figures += 1;
                 Ok(Value::Nothing)
             }
@@ -42447,7 +42557,14 @@ self.eval_grad(loss, wrt)
                     ));
                 };
                 let img = img.clone();
-                let length_physical = required_num_arg(&args, 1, "draw_scale_bar")?;
+                let (style, length) = self.lengths_in_one_unit("draw_scale_bar", style, args.get(1))?;
+                let length_physical = match length {
+                    Some(x) => {
+                        mark_arg_read(1);
+                        x
+                    }
+                    None => required_num_arg(&args, 1, "draw_scale_bar")?,
+                };
                 if !(length_physical > 0.0) || !length_physical.is_finite() {
                     return e(format!(
                         "draw_scale_bar: length_physical must be a positive, finite number, found {length_physical}"
@@ -42480,6 +42597,12 @@ self.eval_grad(loss, wrt)
                         );
                     }
                 }
+                let label = style_entry(&style, "label").map(|(_, v)| truthy(v)).unwrap_or(true);
+                if let (Some(p), None, true) = (pixel_size, &unit, label) {
+                    return e(format!(
+                        "draw_scale_bar: `pixel_size={p}` needs the unit that it is in, which the bar is labelled with: `unit=\"um\"`"
+                    ));
+                }
                 let unit_label = unit.unwrap_or_else(|| "px".to_string());
                 let bar_len_px = match pixel_size {
                     Some(p) => (length_physical / p).round() as i64,
@@ -42493,9 +42616,11 @@ self.eval_grad(loss, wrt)
                 }
                 let color = required_color_arg(&style, "draw_scale_bar")?;
                 let margin = style_num(&style, "margin").unwrap_or(10.0).max(0.0).round() as i64;
-                let bar_height = style_thickness(&style, "draw_scale_bar")? as i64;
+                let bar_height = match style_entry(&style, "thickness") {
+                    None => 4,
+                    Some(_) => style_thickness(&style, "draw_scale_bar")? as i64,
+                };
                 let position = style_str(&style, "position").unwrap_or_else(|| "bottom-right".to_string());
-                let label = style_entry(&style, "label").map(|(_, v)| truthy(v)).unwrap_or(true);
                 let font_scale = if style_entry(&style, "font_scale").is_some() {
                     let fs = style_num(&style, "font_scale").unwrap_or(1.0);
                     if !fs.is_finite() || fs < 1.0 || fs.fract() != 0.0 {
@@ -42519,12 +42644,12 @@ self.eval_grad(loss, wrt)
                 };
                 let mut out = img.draw_rect(x0, y0, bar_len_px, bar_height, color, 1, true).map_err(|msg| EvalError { msg })?;
                 if label {
-                    let num_str = if length_physical.fract() == 0.0 {
-                        format!("{}", length_physical as i64)
-                    } else {
-                        format!("{length_physical:.1}")
-                    };
-                    let text = format!("{num_str} {unit_label}");
+                    let text = format!("{} {unit_label}", fmt_num(length_physical));
+                    if let Some(c) = text.chars().find(|c| !image::has_glyph(*c)) {
+                        return e(format!(
+                            "draw_scale_bar: the small letters of the label have no `{c}` -- give another `unit=`, or `label=false` and write beside the picture"
+                        ));
+                    }
                     let label_y = if position.starts_with("bottom") {
                         y0 - 2 - (image::GLYPH_H as i64) * (font_scale as i64)
                     } else {
@@ -43781,7 +43906,7 @@ self.eval_grad(loss, wrt)
                 panel.heatmap = Some(plotting::Heatmap {
                     values, rows: n, cols: n,
                     colormap: style_str(&style, "colormap").unwrap_or_else(|| "blues".to_string()),
-                    row_labels: labels.clone(), col_labels: labels, dense: false, square: true,
+                    row_labels: labels.clone(), col_labels: labels, dense: false, numbers: None, square: true,
                 });
                 self.figures += 1;
                 Ok(Value::Nothing)
@@ -44479,10 +44604,26 @@ self.eval_grad(loss, wrt)
                 Ok(Value::Nothing)
             }
             // `pie(values, [labels...])` / `donut(values, [labels...])` —
-            // labels are optional trailing string arguments, one per value.
+            // labels are optional, one per value: a list of them, or the
+            // names one after another. A list was taken for one name until
+            // v0.4.53 and written over the first slice.
             "pie" | "donut" => {
                 let values = to_vec(arg0(&args)?)?;
-                let labels: Vec<String> = arg_all(&args)[1..].iter().map(display_value).collect();
+                // A share of a whole. A negative value made the whole smaller
+                // and a missing one left "NaN%" (until v0.4.53).
+                if let Some(i) = values.iter().position(|v| !(*v >= 0.0 && v.is_finite())) {
+                    return e(format!("{f}: value {i} is {}, and a slice needs a number that is not negative", values[i]));
+                }
+                let mut labels: Vec<String> = Vec::new();
+                for name in &arg_all(&args)[1..] {
+                    match name {
+                        Value::List(names) => labels.extend(names.iter().map(display_value)),
+                        other => labels.push(display_value(other)),
+                    }
+                }
+                if labels.len() > values.len() {
+                    return e(format!("{f}: {} names for {} values", labels.len(), values.len()));
+                }
                 let panel = self.figure.panel_for_new_series();
                 panel.pie = Some(plotting::PieChart { values, labels, donut: f == "donut" });
                 self.figures += 1;
@@ -44536,7 +44677,7 @@ self.eval_grad(loss, wrt)
                     "print" | "serif" => plotting::PRINT_FONT_FAMILY.to_string(),
                     "tikz" | "latex" => plotting::TIKZ_FONT_FAMILY.to_string(),
                     "academic" => plotting::ACADEMIC_SANS_FONT_FAMILY.to_string(),
-                    _ => name,
+                    _ => plotting::carried_family(&name),
                 };
                 Ok(Value::Nothing)
             }
@@ -44682,9 +44823,7 @@ self.eval_grad(loss, wrt)
             // `plotting::render_svg`, ~line 2739 before this change). Takes
             // whatever `color` string every other plotting `color=` kwarg
             // already accepts (`"#000000"` hex, or a CSS named color like
-            // `"black"`) and passes it straight through, unparsed — the
-            // same pass-through convention `vline`/`rectangle`/`xspan` use
-            // for their own `color=`, not a second color-parsing path.
+            // `"black"`).
             // Figure-level (not per-panel), like `fontfamily`/`fontsize`/
             // `blur_backdrop`. Defaults to `"#ffffff"`, so scripts that
             // never call this render byte-identical to before this
@@ -44692,7 +44831,12 @@ self.eval_grad(loss, wrt)
             // gridline/text colors for a dark background — bigger
             // "themeable plot" feature, out of scope here.
             "figure_background" => {
-                self.figure.background = text_arg(&args, 0)?;
+                let color = text_arg(&args, 0)?;
+                // `"none"` leaves the page of an SVG see-through
+                self.figure.background = match color.trim() {
+                    "none" | "transparent" => "none".into(),
+                    c => color::resolve(c).map_err(|err| EvalError { msg: format!("figure_background: {err}") })?,
+                };
                 Ok(Value::Nothing)
             }
             // `figure_size(width, height)` — sets the canvas `savefig`/
@@ -44951,7 +45095,12 @@ self.eval_grad(loss, wrt)
                     let lo = arg0(&args)?.as_num().map_err(|msg| EvalError { msg })?;
                     let hi = arg_get(&args, 1).ok_or_else(|| EvalError { msg: format!("{f}(lo, hi) needs two arguments") })?
                         .as_num().map_err(|msg| EvalError { msg })?;
-                    Some((lo, hi))
+                    // An axis of no length shows nothing at all.
+                    let usable = lo.is_finite() && hi.is_finite() && lo != hi;
+                    if !usable {
+                        self.note(&format!("{f}({}, {}) is not a range, so the axis follows the data", fmt_num(lo), fmt_num(hi)));
+                    }
+                    usable.then_some((lo, hi))
                 };
                 let panel = self.figure.current_panel_mut();
                 // Whichever side is active. `ylim` after `yyaxis right`
@@ -45201,7 +45350,7 @@ self.eval_grad(loss, wrt)
                     .and_then(|s| LegendPosition::parse(&s.split_whitespace().map(String::from).collect::<Vec<_>>()))
                     .unwrap_or_default();
                 let outside = style_entry(&style, "outside").is_some_and(|(_, v)| truthy(v));
-                let clip = style_entry(&style, "clip").is_some_and(|(_, v)| truthy(v));
+                let clip = style_entry(&style, "clip").is_none_or(|(_, v)| truthy(v));
                 self.figure.current_panel_mut().inset = Some(plotting::InsetZoom { x0, x1, y0, y1, position, outside, clip });
                 Ok(Value::Nothing)
             }
@@ -45946,7 +46095,7 @@ self.eval_grad(loss, wrt)
             "jsonify" => do_jsonify(arg0(&args)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "parse_json" => do_parse_json(&text_arg(&args, 0)?),
             "csvify" => do_csvify(arg0(&args)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
-            "parse_csv" => do_parse_csv(&text_arg(&args, 0)?),
+            "parse_csv" => table_ops::from_csv(self, "parse_csv", &text_arg(&args, 0)?, &style),
             "xmlify" => xml_ops::xmlify(arg0(&args)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "parse_xml" => xml_ops::parse_xml(&text_arg(&args, 0)?),
             // Pairwise converters — literally `csvify(parse_json(s))` etc.,
@@ -45954,13 +46103,13 @@ self.eval_grad(loss, wrt)
             // array of bare scalars has no table shape) surfaces whichever
             // clear error `csvify`/`parse_json`/etc. themselves already
             // produce for that case — not a bespoke message here.
-            "json2csv" => do_csvify(&do_parse_json(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "json2csv" => do_csvify(&json_rows("json2csv", &text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             // Row objects, not the save envelope -- see `do_json_rows`.
-            "csv2json" => do_json_rows(&do_parse_csv(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "csv2json" => do_json_rows(&table_ops::from_csv(self, "csv2json", &text_arg(&args, 0)?, &style)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "xml2json" => do_json_rows(&xml_ops::parse_xml(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
-            "json2xml" => xml_ops::xmlify(&do_parse_json(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "json2xml" => xml_ops::xmlify(&json_rows("json2xml", &text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
             "xml2csv" => do_csvify(&xml_ops::parse_xml(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
-            "csv2xml" => xml_ops::xmlify(&do_parse_csv(&text_arg(&args, 0)?)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
+            "csv2xml" => xml_ops::xmlify(&table_ops::from_csv(self, "csv2xml", &text_arg(&args, 0)?, &style)?).map(|arg0: std::string::String| Value::Str(arg0.into())),
 
             // `save_model(net, path)` / `load_model(path)` — the
             // docs/qu-language-spec.md §38.4 API, for `kind="sequential"`
@@ -46393,7 +46542,10 @@ self.eval_grad(loss, wrt)
             // § JSON dotted-path access (2026-09-23, `json_ops.rs`) -- see
             // that module's own doc comment for why it re-parses the raw
             // JSON rather than reusing parse_json's content-shape inference.
-            "json_get" | "json_set" | "json_delete" | "to_json" => json_ops::call(f, arg_all(&args), &style),
+            "json_get" | "json_set" | "json_delete" | "to_json" => {
+                let style = options_by_place(f, &args, style)?;
+                json_ops::call(f, arg_all(&args), &style)
+            }
 
             // § archives and compressed files (v0.4.25, `archive_ops.rs`).
             n if archive_ops::NAMES.contains(&n) => archive_ops::call(self, f, arg_all(&args), &style),
@@ -46407,25 +46559,47 @@ self.eval_grad(loss, wrt)
             // combined-arm reasoning, see `bytes_ops.rs`'s own doc comment.
             | "get_bit" | "set_bit" | "clear_bit" | "toggle_bit" | "swap_endian"
             | "reverse_bytes" | "pad_bytes" | "find_hex" | "replace_bytes" => {
+                let style = options_by_place(f, &args, style)?;
                 bytes_ops::call(f, arg_all(&args), &style)
             }
 
             // § text: codepoints, distance, folding and layout (2026-09-16).
             "codepoints" | "nbytes" | "casefold" | "levenshtein" | "similar"
-            | "word_wrap" | "dedent" | "indent" | "strip_ansi" => text_ops::call(f, arg_all(&args), &style),
+            | "word_wrap" | "dedent" | "indent" | "strip_ansi" => {
+                let style = options_by_place(f, &args, style)?;
+                text_ops::call(f, arg_all(&args), &style)
+            }
 
             // § text surgery: positions, lines, offset-safe batched edits.
             "line_count" | "line_at" | "line_range" | "line_set" | "line_insert"
             | "line_delete" | "pos_of" | "line_col" | "slice_at" | "splice"
-            | "apply_edits" => surgery_ops::call(f, arg_all(&args), &style),
+            | "apply_edits" => {
+                let style = options_by_place(f, &args, style)?;
+                surgery_ops::call(f, arg_all(&args), &style)
+            }
 
             // § the ML honesty layer (2026-09-16): leakage-aware splits,
             // metrics with intervals, conformal bounds and coverage checks.
             "kfold" | "split_time" | "r2" | "accuracy" | "roc_auc" | "brier"
-            | "conformal" | "coverage" | "residual_acf" | "bootstrap_ci" => ml_honesty::call(f, arg_all(&args), &style, seed),
+            | "conformal" | "coverage" | "residual_acf" | "bootstrap_ci" => {
+                let style = options_by_place(f, &args, style)?;
+                // given by place
+                let by_place = if matches!(f, "kfold" | "bootstrap_ci") { style_entry(&style, "seed") } else { None };
+                let seed = match by_place {
+                    None => seed,
+                    Some(_) if seed.is_some() => return e(format!("{f}: `seed` is given twice, by place and as `seed=`")),
+                    Some((_, Value::Num(s))) if *s >= 0.0 && s.fract() == 0.0 && *s < 1e19 => Some(*s as u64),
+                    Some((_, v @ Value::Num(_))) => return e(format!("{f}: `seed` must be a whole number of 0 or more, found {}", display_value(v))),
+                    Some((_, v)) => return e(format!("{f}: `seed` must be a number, found a {}", v.type_name())),
+                };
+                ml_honesty::call(f, arg_all(&args), &style, seed)
+            }
 
             // § image measurement in physical units (2026-09-16).
-            "image_regions" => regions_ops::call(f, arg_all(&args), &style),
+            "image_regions" => {
+                let (style, _) = self.lengths_in_one_unit(f, options_by_place(f, &args, style)?, None)?;
+                regions_ops::call(f, arg_all(&args), &style)
+            }
 
             // § process execution (2026-09-09, `proc_ops.rs`) — see that
             // module's own doc comment for why running a program and
@@ -46705,6 +46879,8 @@ self.eval_grad(loss, wrt)
                 // them it is a separate thing again, so `$\mathrm{SNR} =
                 // {n}$` still substitutes.
                 Some('}') => true,
+                // the number of a root: `\sqrt[3]{x}`
+                Some(']') => out.rfind('[').is_some_and(|at| out[..at].ends_with("\\sqrt")),
                 Some(c) if c.is_ascii_alphabetic() => {
                     let name_start = out.trim_end_matches(|c: char| c.is_ascii_alphabetic());
                     name_start.ends_with('\\')
@@ -47026,20 +47202,6 @@ pub(crate) fn pdf_out_value<'a>(f: &str, style: &'a [(String, Value)]) -> Option
         return None;
     }
     style_entry(style, "out").map(|(_, v)| v)
-}
-
-/// A figure's PDF as a PNG (v0.4.52): the same drawing, so both agree.
-#[cfg(feature = "pdf")]
-fn figure_png(pdf: &[u8], dpi: f64) -> R<Vec<u8>> {
-    let r = qu_pdf::render(pdf, 1, dpi).map_err(|msg| EvalError {
-        msg: format!("savefig: a .png is drawn from the figure's PDF, and that failed: {}", msg.trim_start_matches("pdf.render: ")),
-    })?;
-    Ok(image::encode_png_at(r.width, r.height, &r.rgb, Some(dpi)))
-}
-
-#[cfg(not(feature = "pdf"))]
-fn figure_png(_pdf: &[u8], _dpi: f64) -> R<Vec<u8>> {
-    e("savefig: this build of Qu has no PDF support, which draws .png figures -- use .svg, .html, .tikz, .pdf or .qufig")
 }
 
 /// The file a call writes, and which of its arguments names it.
@@ -49161,6 +49323,7 @@ fn tf_heatmap(
         row_labels,
         col_labels,
         dense: true,
+        numbers: None,
         square: false,
     }
 }
@@ -50828,6 +50991,91 @@ fn describe_arg(v: &Value) -> String {
         Value::Num(n) => n.to_string(),
         other => format!("a {}", other.type_name()),
     }
+}
+
+/// How many arguments a function of the modules below takes by place, and the
+/// options that may follow them by place: `hexdump(bytes, 8)`. They read their
+/// list as a whole, so nobody saw what they left over.
+const BY_PLACE: &[(&str, usize, &[&str])] = &[
+    ("to_json", 1, &[]),
+    ("json_get", 2, &[]),
+    ("json_set", 3, &[]),
+    ("json_delete", 2, &[]),
+    ("bytes_read", 1, &["from", "len"]),
+    ("bytes_write", 2, &[]),
+    ("hexdump", 1, &["width", "from"]),
+    ("hex_encode", 1, &[]),
+    ("hex_decode", 1, &[]),
+    ("base64_encode", 1, &[]),
+    ("base64_decode", 1, &[]),
+    ("crc32", 1, &[]),
+    ("sha256", 1, &[]),
+    ("entropy", 1, &[]),
+    ("get_bit", 2, &[]),
+    ("set_bit", 2, &[]),
+    ("clear_bit", 2, &[]),
+    ("toggle_bit", 2, &[]),
+    ("swap_endian", 2, &[]),
+    ("reverse_bytes", 1, &[]),
+    ("pad_bytes", 2, &["value", "side"]),
+    ("find_hex", 2, &["from"]),
+    ("replace_bytes", 3, &[]),
+    ("codepoints", 1, &[]),
+    ("nbytes", 1, &[]),
+    ("casefold", 1, &[]),
+    ("levenshtein", 2, &[]),
+    ("similar", 2, &["metric"]),
+    ("word_wrap", 2, &[]),
+    ("dedent", 1, &[]),
+    ("indent", 2, &[]),
+    ("strip_ansi", 1, &[]),
+    ("line_count", 1, &[]),
+    ("line_at", 2, &[]),
+    ("line_range", 3, &[]),
+    ("line_set", 3, &[]),
+    ("line_insert", 3, &["where"]),
+    ("line_delete", 3, &[]),
+    ("pos_of", 3, &[]),
+    ("line_col", 2, &[]),
+    ("slice_at", 3, &[]),
+    ("splice", 4, &[]),
+    ("apply_edits", 2, &[]),
+    ("kfold", 2, &["seed", "group"]),
+    ("split_time", 2, &[]),
+    ("r2", 2, &[]),
+    ("accuracy", 2, &["threshold"]),
+    ("roc_auc", 2, &[]),
+    ("brier", 2, &[]),
+    ("conformal", 2, &[]),
+    ("coverage", 3, &[]),
+    ("residual_acf", 2, &["lag"]),
+    ("bootstrap_ci", 2, &["metric", "level", "n", "seed"]),
+    ("image_regions", 1, &["pixel_size", "unit"]),
+];
+
+/// The options with those that were given by place, see `BY_PLACE`.
+fn options_by_place(f: &str, args: &[Value], mut style: Vec<(String, Value)>) -> R<Vec<(String, Value)>> {
+    let Some((_, own, names)) = BY_PLACE.iter().find(|(name, ..)| *name == f) else { return Ok(style) };
+    let most = own + names.len();
+    if args.len() > most {
+        return e(format!("{f}: takes at most {most} argument{}, found {}", if most == 1 { "" } else { "s" }, args.len()));
+    }
+    for (name, v) in names.iter().zip(args.iter().skip(*own)) {
+        if style.iter().any(|(given, _)| given == name) {
+            return e(format!("{f}: `{name}` is given twice, by place and as `{name}=`"));
+        }
+        style.push((name.to_string(), v.clone()));
+    }
+    Ok(style)
+}
+
+/// A name that an environment variable can have; the system library stops the
+/// whole program at any other.
+fn env_name(f: &str, name: &str) -> R<()> {
+    if name.is_empty() || name.contains(['=', '\0']) {
+        return e(format!("{f}: {name:?} cannot be the name of an environment variable"));
+    }
+    Ok(())
 }
 
 /// `args.get(idx)`, recording that position `idx` was looked at.
@@ -52846,6 +53094,7 @@ fn value_row_count(v: &Value) -> R<usize> {
     match v {
         Value::Vec(xs) => Ok(xs.len()),
         Value::Mat(m) => Ok(m.rows()),
+        Value::Table(t) => Ok(t.nrows()),
         other => other.to_matrix().map(|m| m.rows()).map_err(|msg| EvalError { msg }),
     }
 }
@@ -52895,6 +53144,8 @@ fn select_rows_value(v: &Value, indices: &[usize]) -> R<Value> {
                 .collect::<R<_>>()?;
             Ok(mat_value(Matrix::from_rows(&selected).map_err(|se| EvalError { msg: se.to_string() })?))
         }
+        // Text has no place in a matrix; `gradient_boosting_model` learns from it.
+        Value::Table(t) if t.has_text() => Ok(Value::Table(Arc::new(t.rows(indices)))),
         other => {
             let m = other.to_matrix().map_err(|msg| EvalError { msg })?;
             select_rows_value(&Value::Mat(Arc::new(m)), indices)
@@ -59086,6 +59337,7 @@ fn do_json_rows(v: &Value) -> R<String> {
                 let mut obj = serde_json::Map::new();
                 for name in &names {
                     let cell = match t.col(name) {
+                        Some(table::Column::Num(xs)) if xs.is_logical() => serde_json::Value::Bool(xs[r] != 0.0),
                         Some(table::Column::Num(xs)) => xs
                             .get(r)
                             .and_then(|x| serde_json::Number::from_f64(*x))
@@ -59141,6 +59393,17 @@ fn do_parse_json(s: &str) -> R<Value> {
     Ok(general_json_to_value(&j))
 }
 
+/// `parse_json` for the converters. Rows with a true or false in them are a
+/// table here, as `csv2json` writes them; `parse_json` gives a list of records.
+fn json_rows(f: &str, s: &str) -> R<Value> {
+    Ok(match do_parse_json(s)? {
+        Value::List(rows) if !rows.is_empty() && rows.iter().all(|r| matches!(r, Value::Record(_))) => {
+            Value::Table(Arc::new(table_ops::from_records(f, &rows)?))
+        }
+        v => v,
+    })
+}
+
 /// `csvify(table) -> str` — `Table::to_csv` (`table.rs`), already
 /// string-based; this only adds the "must actually be a table" check
 /// `write_csv` already makes at its own call site, worded for a value with
@@ -59150,17 +59413,6 @@ fn do_csvify(v: &Value) -> R<String> {
         Value::Table(t) => Ok(t.to_csv()),
         other => e(format!("csvify: expected a table, found {} (only a table has a CSV shape)", other.type_name())),
     }
-}
-
-/// `parse_csv(str) -> table` — `Table::from_csv` (`table.rs`), the same
-/// default `headers=true, sep=",", decimal="."` convention `read_csv` uses
-/// (see `Table::from_csv_opts`'s own doc comment for the full parsing
-/// rules); unlike `read_csv`, `parse_csv` takes the CSV text directly
-/// rather than a file path, so there's no keyword-argument slot to forward
-/// `headers=`/`sep=`/`decimal=` through — use `read_csv` on a real file for
-/// those.
-fn do_parse_csv(s: &str) -> R<Value> {
-    Table::from_csv(s).map(|t| Value::Table(Arc::new(t))).map_err(|msg| EvalError { msg: format!("parse_csv: {msg}") })
 }
 
 /// Shared by `ols_model`/`ridge_model`: mean-center `X`/`y`, solve the
@@ -64645,11 +64897,20 @@ impl Interp {
                 Err(gone) => return Err(no_such_column(f, &m, t, &gone)),
             }
         }
+        // These work with numbers: a text is its place in the list of the model.
+        let explains = takes && !matches!(f, "predict" | "score" | "transform" | "fit") && boosting::is(&m);
+        let coded = |v: &Value| match v {
+            Value::Table(t) if explains && t.has_text() => boosting::input(&m, v).map(|x| Value::Mat(Arc::new(x))),
+            v => Ok(v.clone()),
+        };
+        if let Some(x) = args.get_mut(1) {
+            *x = coded(x)?;
+        }
         if takes {
             for (_, v) in style.iter_mut().filter(|(k, _)| k == "background") {
                 if let Value::Table(t) = v {
                     let known = known_columns(&m, t).map_err(|gone| no_such_column(&format!("{f}: background="), &m, t, &gone))?;
-                    *v = Value::Table(known);
+                    *v = coded(&Value::Table(known))?;
                 }
             }
         }
@@ -64753,6 +65014,8 @@ fn without_gaps(m: &ModelHandle, x: &Value, out: Value) -> Value {
     let chooses = m.field("classes").is_some()
         || matches!(m.kind.as_str(), "knn" | "kmeans" | "kmedians" | "kmedoids" | "gmm" | "isolation_forest")
         || ["svm", "tree_", "random_forest_", "gradient_boosting_"].iter().any(|k| m.kind.starts_with(k));
+    // Boosted trees have learned where a missing value goes.
+    let chooses = chooses && !boosting::is(m);
     let (true, Value::Vec(v), Ok(x)) = (chooses, &out, x.to_matrix()) else { return out };
     let gaps = proba::gaps(&x);
     if v.len() != x.rows() || !gaps.contains(&true) {
@@ -65046,6 +65309,7 @@ fn predict_rows(interp: &mut Interp, m: &ModelHandle, xnew_val: &Value) -> R<Val
         // sum(tree.predict(row))` across the sequentially-fit trees; see
         // this builtin's own doc comment (in `call_builtin`) for why this
         // doesn't reuse `forest_predict_row`'s bagging aggregation.
+        "gradient_boosting_regression" | "gradient_boosting_classification" if boosting::is(m) => boosting::predict(interp, m, xnew_val),
         "gradient_boosting_regression" => {
             let xnew = xnew_val.to_matrix().map_err(|msg| EvalError { msg })?;
             let n_features = m.field("n_features").expect("gbm model always has n_features").as_num().unwrap_or(0.0) as usize;
@@ -66173,7 +66437,7 @@ fn build_corr_heatmap(t: &Table) -> R<plotting::Heatmap> {
     }
     Ok(plotting::Heatmap {
         values, rows: n, cols: n, colormap: "blues".to_string(),
-        row_labels: names.clone(), col_labels: names, dense: false, square: true,
+        row_labels: names.clone(), col_labels: names, dense: false, numbers: None, square: true,
     })
 }
 
@@ -66203,7 +66467,7 @@ fn corrmat_heatmap(m: &ModelHandle) -> R<plotting::Heatmap> {
     };
     Ok(plotting::Heatmap {
         values, rows, cols, colormap: "blues".to_string(),
-        row_labels: labels.clone(), col_labels: labels, dense: false, square: true,
+        row_labels: labels.clone(), col_labels: labels, dense: false, numbers: None, square: true,
     })
 }
 
@@ -67854,6 +68118,16 @@ fn custom_unit_scale(name: &str) -> Option<f64> {
     CUSTOM_UNITS.with(|u| u.borrow().get(name).copied())
 }
 
+/// `µm` as `um`, unless the program has declared a unit by that name. Asked
+/// when the value is made and not when the text is read: the declaration may
+/// stand in another file, or in an earlier line of the prompt.
+fn plain_unit(u: &str) -> Cow<'_, str> {
+    if u.is_ascii() || custom_unit_scale(u).is_some() {
+        return Cow::Borrowed(u);
+    }
+    qu_lexer::unit_of_sign(u).map_or(Cow::Borrowed(u), Cow::Owned)
+}
+
 /// Scale a literal's value to its SI base, or `None` if `u` is not a unit.
 ///
 /// Fallible since 2026-09-09: the parser now accepts any identifier after
@@ -69345,12 +69619,12 @@ savefig(\"{}\")",
         let screen = run("plot([1,2,3])");
         let pubf = run("theme(\"publication\")
 plot([1,2,3])");
-        assert!(
-            pubf.figure.tick_size > screen.figure.tick_size,
-            "publication {} should exceed screen {}",
-            pubf.figure.tick_size,
-            screen.figure.tick_size
-        );
+        // The numbers of an axis are 6 pt there and 6.1 pt on the screen since
+        // v0.4.54, where the type of the screen became larger; the labels and
+        // the title are still larger in print.
+        assert!(pubf.figure.tick_size > 0.95 * screen.figure.tick_size);
+        assert!(pubf.figure.label_size > screen.figure.label_size);
+        assert!(pubf.figure.title_size > screen.figure.title_size);
         // The print size is now an absolute one -- 7 pt -- rather than a
         // multiple of the screen size, because that is how a journal
         // states it and the only way it can hold at more than one figure
@@ -76821,11 +77095,10 @@ c = rgba(255, 0, 0, 128)");
 
     #[test]
     fn figure_background_accepts_a_named_css_color_same_as_plot_color_kwargs() {
-        // Same pass-through, no-parsing convention as `vline`/`rectangle`/
-        // `xspan`'s own `color=` kwarg -- a named CSS color goes straight
-        // to the SVG `fill` attribute unchanged.
         let it = run("figure_background(\"black\")");
-        assert_eq!(it.figure.background, "black");
+        assert_eq!(it.figure.background, "#000000");
+        let it = run("figure_background(\"none\")");
+        assert_eq!(it.figure.background, "none");
     }
 
     #[test]
@@ -77004,9 +77277,9 @@ c = rgba(255, 0, 0, 128)");
 
     #[test]
     fn zoom_inset_clip_kwarg_sets_the_clip_flag() {
-        let it = run("x = 0 to 19\nplot(x, x)\nzoom_inset(5, 8, 2, 6, clip=true)");
+        let it = run("x = 0 to 19\nplot(x, x)\nzoom_inset(5, 8, 2, 6)");
         assert!(it.figure.panels[0].inset.as_ref().unwrap().clip);
-        let it2 = run("x = 0 to 19\nplot(x, x)\nzoom_inset(5, 8, 2, 6)");
+        let it2 = run("x = 0 to 19\nplot(x, x)\nzoom_inset(5, 8, 2, 6, clip=false)");
         assert!(!it2.figure.panels[0].inset.as_ref().unwrap().clip);
     }
 
@@ -77447,9 +77720,7 @@ c = rgba(255, 0, 0, 128)");
         }
     }
 
-    /// PDFium is loaded when it is there; without it the error says so.
     #[test]
-    #[cfg(feature = "pdf")]
     fn savefig_writes_a_png_of_the_whole_figure() {
         let dir = std::env::temp_dir();
         let name = format!("{}/qu_savefig_{}.png", dir.display(), std::process::id()).replace('\\', "/");
@@ -77457,23 +77728,42 @@ c = rgba(255, 0, 0, 128)");
         it.run("figure_size(100, 50)\nplot(0 to 3, 0 to 3)\ntitle(\"T\")").unwrap();
         assert!(it.run("savefig(\"a.svg\", dpi=100)").unwrap_err().msg.contains("dpi= is for .png"));
         assert!(it.run("savefig(\"a.png\", dpi=1)").unwrap_err().msg.contains("10 to 2400"));
-        match it.run(&format!("savefig(\"{name}\", dpi=254)\nim = load_image(\"{name}\")\n")) {
-            Err(err) => assert!(err.msg.contains("PDFium") || err.msg.contains("pdfium"), "{}", err.msg),
-            Ok(_) => {
-                let bytes = std::fs::read(&name).unwrap();
-                let Some(Value::Image(im)) = it.get("im") else { panic!("no image") };
-                // 254 dots per inch are 10 per mm; 10,000 per metre in the file
-                let pdf = plotting::render_pdf(&it.figure, it.figure.width, it.figure.height);
-                let text = String::from_utf8_lossy(&pdf);
-                let page = text.split("/MediaBox [0 0 ").nth(1).unwrap().split(']').next().unwrap().to_string();
-                let size: Vec<f64> = page.split(' ').map(|v| v.parse::<f64>().unwrap() / 72.0 * 254.0).collect();
-                assert!((im.width as f64 - size[0]).abs() <= 1.0 && (im.height as f64 - size[1]).abs() <= 1.0, "{}x{} {size:?}", im.width, im.height);
-                let at = bytes.windows(4).position(|w| w == b"pHYs").unwrap() + 4;
-                assert_eq!(&bytes[at..at + 9], &[0, 0, 39, 16, 0, 0, 39, 16, 1]);
-                assert!(im.pixels.chunks_exact(3).any(|p| p != [255, 255, 255]));
-                assert!(bytes.len() * 5 < im.pixels.len(), "{} bytes for {} pixels", bytes.len(), im.pixels.len() / 3);
-                let _ = std::fs::remove_file(&name);
-            }
+        it.run(&format!("savefig(\"{name}\", dpi=254)\nim = load_image(\"{name}\")\n")).unwrap();
+        let bytes = std::fs::read(&name).unwrap();
+        let Some(Value::Image(im)) = it.get("im") else { panic!("no image") };
+        // 254 dots per inch are 10 per mm; 10,000 per metre in the file
+        let pdf = plotting::render_pdf(&it.figure, it.figure.width, it.figure.height);
+        let text = String::from_utf8_lossy(&pdf);
+        let page = text.split("/MediaBox [0 0 ").nth(1).unwrap().split(']').next().unwrap().to_string();
+        let size: Vec<f64> = page.split(' ').map(|v| v.parse::<f64>().unwrap() / 72.0 * 254.0).collect();
+        assert!((im.width as f64 - size[0]).abs() <= 1.0 && (im.height as f64 - size[1]).abs() <= 1.0, "{}x{} {size:?}", im.width, im.height);
+        let at = bytes.windows(4).position(|w| w == b"pHYs").unwrap() + 4;
+        assert_eq!(&bytes[at..at + 9], &[0, 0, 39, 16, 0, 0, 39, 16, 1]);
+        assert!(bytes.len() * 5 < im.pixels.len(), "{} bytes for {} pixels", bytes.len(), im.pixels.len() / 3);
+        // dark letters and the blue line
+        assert!(im.pixels.chunks_exact(3).any(|p| p.iter().all(|v| *v < 90)));
+        assert!(im.pixels.chunks_exact(3).any(|p| p[2] > p[0].saturating_add(60)));
+        let _ = std::fs::remove_file(&name);
+    }
+
+    /// An image in a figure is there in the file that goes to the journal,
+    /// upright and with its own colours.
+    #[test]
+    fn an_image_in_a_figure_is_in_the_pdf_and_in_the_png() {
+        let name = format!("{}/qu_imshow_{}", std::env::temp_dir().display(), std::process::id()).replace('\\', "/");
+        let mut it = Interp::new();
+        it.run(&format!(
+            "im = image_new(40, 20, r=255)\nfigure_size(300, 200)\nimshow(im)\nsavefig(\"{name}.pdf\")\nsavefig(\"{name}.png\", dpi=100)\nback = load_image(\"{name}.png\")\n"
+        ))
+        .unwrap();
+        let pdf = std::fs::read(format!("{name}.pdf")).unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(text.contains("/Subtype /Image /Width 40 /Height 20") && text.contains("/Im1 Do") && !text.contains("image omitted"));
+        let Some(Value::Image(im)) = it.get("back") else { panic!("no image") };
+        let red = im.pixels.chunks_exact(3).filter(|p| p == &[255, 0, 0]).count();
+        assert!(red * 5 > im.width * im.height, "{red} red pixels of {}", im.width * im.height);
+        for end in ["pdf", "png"] {
+            let _ = std::fs::remove_file(format!("{name}.{end}"));
         }
     }
 
@@ -79748,7 +80038,7 @@ c = rgba(255, 0, 0, 128)");
         // final number.
         let it = run(
             "v = 0:1:19\nX = v as matrix(20, 1)\ny = (v - 10) ** 2\n\
-             m = gradient_boosting_model(X, y, 30, learning_rate=0.3, max_depth=3)",
+             m = gradient_boosting_model(X, y, 30, learning_rate=0.3, max_depth=3, min_samples_leaf=1)",
         );
         let m = model_of(&it, "m");
         let history = to_vec(m.field("train_mse_history").unwrap()).unwrap();
@@ -83432,7 +83722,7 @@ end for");
         let dc = it3
             .run("c = resistor(1)\nz = impedance(c, [0, 1])")
             .unwrap_err();
-        assert!(dc.msg.contains("not positive"), "{}", dc.msg);
+        assert!(dc.msg.contains("not a positive number"), "{}", dc.msg);
 
         let mut it4 = Interp::new();
         let bad = it4.run("c = series(resistor(1), 5)").unwrap_err();
@@ -101153,6 +101443,25 @@ s = jsonify(Z)");
                 "{name} must not read as a working feature: {}",
                 it.out
             );
+        }
+    }
+
+    #[test]
+    fn a_program_can_have_the_descriptions_of_all_functions() {
+        let it = run(
+            r#"
+t = builtins(docs=true)
+s = t[t.name == "savefig", "signature"]
+n = length(builtins())
+m = length(t.name)
+j = starts_with(to_json(t), "[{{\"name\":")
+same = builtins(docs=false)[0] == builtins()[0]
+"#,
+        );
+        assert!(display_value(it.get("s").unwrap()).contains("savefig(path"));
+        assert!(it.get("m").unwrap().as_num().unwrap() > 1500.0);
+        for name in ["j", "same"] {
+            assert_eq!(display_value(it.get(name).unwrap()), "true", "{name}");
         }
     }
 

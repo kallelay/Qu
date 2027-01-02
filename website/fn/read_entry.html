@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>read_entry — Qu function reference</title>
-<meta name="description" content="read_entry(archive, [member], [as=&quot;bytes&quot;], [text_encoding=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one member without…">
+<meta name="description" content="read_entry(archive, [member], [as=&quot;bytes&quot;], [text_encoding=], [errors=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/read_entry.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="read_entry — Qu function reference">
-<meta property="og:description" content="read_entry(archive, [member], [as=&quot;bytes&quot;], [text_encoding=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one member without…">
+<meta property="og:description" content="read_entry(archive, [member], [as=&quot;bytes&quot;], [text_encoding=], [errors=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/read_entry.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="read_entry — Qu function reference">
-<meta name="twitter:description" content="read_entry(archive, [member], [as=&quot;bytes&quot;], [text_encoding=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one member without…">
+<meta name="twitter:description" content="read_entry(archive, [member], [as=&quot;bytes&quot;], [text_encoding=], [errors=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"read_entry","item":"https://qu.kallelay.com/fn/read_entry.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_entry","description":"read_entry(archive, [member], [as=\"bytes\"], [text_encoding=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one member without…","url":"https://qu.kallelay.com/fn/read_entry.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_entry","description":"read_entry(archive, [member], [as=\"bytes\"], [text_encoding=], [errors=], [password=], [encoding=], [format=]) in the Qu programming language. Reads one…","url":"https://qu.kallelay.com/fn/read_entry.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,18 +68,19 @@
 <h1>read_entry</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig"><code>read_entry(archive, [member], [as="bytes"], [text_encoding=], [password=], [encoding=], [format=])</code></pre>
-<p class="fnnote">Input: archive, member, as, text_encoding, password, encoding, format &middot; Output: no output</p>
+<pre class="fnsig"><code>read_entry(archive, [member], [as="bytes"], [text_encoding=], [errors=], [password=], [encoding=], [format=])</code></pre>
+<p class="fnnote">Input: archive, member, as, text_encoding, errors, password, encoding, format &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Reads one member without unpacking anything. Easy: <code>read_entry("data.zip", "notes.txt", as="text")</code>. Hard: <code>read_entry("run.tar.gz", "raw/trace.bin", as="float32")</code>. <code>as=</code> is <code>"bytes"</code> (a byte vector, the default), <code>"text"</code> (UTF-8 with the usual byte-order-mark handling, or <code>text_encoding=</code>) or a little-endian raw array type: <code>uint8</code>, <code>int8</code>, <code>uint16</code>, <code>int16</code>, <code>uint32</code>, <code>int32</code>, <code>float32</code>, <code>float64</code> (no header; a byte count that is not a whole number of values is an error). On a single-file wrapper (<code>x.csv.gz</code>) the member is left out. The name is matched exactly with <code>/</code> separators; a name that is absent lists the first names, and a name that occurs twice is an error. The checksum is verified and the size is capped by <code>max_uncompressed_bytes</code>.</p>
+<p>Reads one member without unpacking anything. Easy: <code>read_entry("data.zip", "notes.txt", as="text")</code>. Hard: <code>read_entry("run.tar.gz", "raw/trace.bin", as="float32")</code>. <code>as=</code> is <code>"bytes"</code> (a byte vector, the default), <code>"text"</code> (UTF-8 with the usual byte-order-mark handling, or <code>text_encoding=</code>, with the names of <code>read_all_text</code>; <code>errors="replace"</code>, <em>since v0.4.54</em>, puts U+FFFD for bytes that are no text) or a little-endian raw array type: <code>uint8</code>, <code>int8</code>, <code>uint16</code>, <code>int16</code>, <code>uint32</code>, <code>int32</code>, <code>float32</code>, <code>float64</code> (no header; a byte count that is not a whole number of values is an error). On a single-file wrapper (<code>x.csv.gz</code>) the member is left out. The name is matched exactly with <code>/</code> separators; a name that is absent lists the first names, and a name that occurs twice is an error. The checksum is verified and the size is capped by <code>max_uncompressed_bytes</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>read_entry(archive, [member], [as="bytes"], [text_encoding=], [password=], [encoding=], [format=])</code></td><td><div class="ioitem"><code>archive</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<tr><td class="iocode"><code>read_entry(archive, [member], [as="bytes"], [text_encoding=], [errors=], [password=], [encoding=], [format=])</code></td><td><div class="ioitem"><code>archive</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>member</code> <span class="iotype">optional</span><span class="iodesc">Reads one member without unpacking anything.</span></div>
-<div class="ioitem"><code>as</code> <span class="iotype">vector, optional (default <code>"bytes"</code>)</span><span class="iodesc"><code>as=</code> is <code>"bytes"</code> (a byte vector, the default), <code>"text"</code> (UTF-8 with the usual byte-order-mark handling, or <code>text_encoding=</code>) or a little-endian raw array type: <code>uint8</code>, <code>int8</code>, <code>uint16</code>, <code>int16</code>, <code>uint32</code>, <code>int32</code>, <code>float32</code>, <code>float64</code> (no header.</span></div>
+<div class="ioitem"><code>as</code> <span class="iotype">vector, optional (default <code>"bytes"</code>)</span><span class="iodesc"><code>as=</code> is <code>"bytes"</code> (a byte vector, the default), <code>"text"</code> (UTF-8 with the usual byte-order-mark handling, or <code>text_encoding=</code>, with the names of <code>read_all_text</code>.</span></div>
 <div class="ioitem"><code>text_encoding</code> <span class="iotype">vector, optional</span><span class="iodesc">as for <code>as</code> above</span></div>
+<div class="ioitem"><code>errors</code> <span class="iotype">optional</span><span class="iodesc"><code>errors="replace"</code>, <em>since v0.4.54</em>, puts U+FFFD for bytes that are no text) or a little-endian raw array type: <code>uint8</code>, <code>int8</code>, <code>uint16</code>, <code>int16</code>, <code>uint32</code>, <code>int32</code>, <code>float32</code>, <code>float64</code> (no header.</span></div>
 <div class="ioitem"><code>password</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>encoding</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>format</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
@@ -98,7 +99,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

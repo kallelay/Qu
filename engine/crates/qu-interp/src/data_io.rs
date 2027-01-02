@@ -824,7 +824,8 @@ pub(crate) fn read_data(path: &str) -> Result<(Value, Option<String>), String> {
             if t.starts_with(CSV_MARK) {
                 value_of(csv_read_marked(t)?)
             } else {
-                Value::Table(Arc::new(Table::from_csv(t)?))
+                let (table, lost) = Table::from_csv_with(t, &Default::default())?;
+                return Ok((Value::Table(Arc::new(table)), crate::table_ops::lost_digits("read_csv", &lost)));
             }
         }
         "json" => do_parse_json(&text(bytes)?).map_err(|e| e.msg.replacen("parse_json: ", "", 1))?,

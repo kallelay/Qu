@@ -94,8 +94,12 @@ fn load(bytes: &[u8]) -> Result<Document, String> {
     Ok(doc)
 }
 
+/// A page tree of millions of pages has less than ten levels.
+const MAX_PAGE_TREE_DEPTH: usize = 1000;
+const PARENT_CYCLE: &str = "the page names itself as its own parent (a cycle of /Parent entries) -- this PDF is malformed";
+
 fn load_any(bytes: &[u8]) -> Result<Document, String> {
-    Document::load_mem(bytes).map_err(|err| format!("not a readable PDF: {err}"))
+    Document::load_mem(&with_encrypt_object(bytes)).map_err(|err| format!("not a readable PDF: {err}"))
 }
 
 /// Largest total size one page's content streams may inflate to when a
@@ -758,7 +762,7 @@ fn box_from_object(doc: &Document, obj: &Object) -> Result<PageBox, String> {
 /// value as absent. `None` means truly absent: not on the page, not on
 /// any ancestor.
 fn resolve_box(doc: &Document, mut id: ObjectId, key: &[u8]) -> Result<Option<PageBox>, String> {
-    loop {
+    for _ in 0..MAX_PAGE_TREE_DEPTH {
         let dict = doc.get_dictionary(id).map_err(|err| err.to_string())?;
         if let Ok(obj) = dict.get(key) {
             return Ok(Some(box_from_object(doc, obj)?));
@@ -768,6 +772,7 @@ fn resolve_box(doc: &Document, mut id: ObjectId, key: &[u8]) -> Result<Option<Pa
             None => return Ok(None),
         }
     }
+    Err(PARENT_CYCLE.to_string())
 }
 
 /// The same inheritance walk as `resolve_box`, for `/Rotate` (a plain
@@ -775,7 +780,7 @@ fn resolve_box(doc: &Document, mut id: ObjectId, key: &[u8]) -> Result<Option<Pa
 /// (unrotated), which is what the spec says `/Rotate`'s own absence
 /// means.
 fn resolve_rotate(doc: &Document, mut id: ObjectId) -> Result<i64, String> {
-    loop {
+    for _ in 0..MAX_PAGE_TREE_DEPTH {
         let dict = doc.get_dictionary(id).map_err(|err| err.to_string())?;
         if let Ok(obj) = dict.get(b"Rotate") {
             let (_, obj) = doc.dereference(obj).map_err(|err| err.to_string())?;
@@ -789,6 +794,7 @@ fn resolve_rotate(doc: &Document, mut id: ObjectId) -> Result<i64, String> {
             None => return Ok(0),
         }
     }
+    Err(PARENT_CYCLE.to_string())
 }
 
 /// The `/MediaBox` a page prints on, resolving inheritance from an
@@ -963,8 +969,8 @@ fn bake_inherited_attrs(doc: &mut Document, page_id: ObjectId) {
             return;
         }
         let mut parent = page_dict.get(b"Parent").ok().and_then(|o| o.as_reference().ok());
-        while let Some(pid) = parent {
-            let Ok(pdict) = doc.get_dictionary(pid) else { break };
+        for _ in 0..MAX_PAGE_TREE_DEPTH {
+            let Some(pdict) = parent.and_then(|pid| doc.get_dictionary(pid).ok()) else { break };
             missing.retain(|k| match pdict.get(k) {
                 Ok(v) => {
                     resolved.push((k, v.clone()));

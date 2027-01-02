@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>spiderplot — Qu function reference</title>
-<meta name="description" content="spiderplot(values) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of numbers, one value per spoke/category)…">
+<meta name="description" content="spiderplot(values, [labels=], [max=], [label=], [color=]) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/spiderplot.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="spiderplot — Qu function reference">
-<meta property="og:description" content="spiderplot(values) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of numbers, one value per spoke/category)…">
+<meta property="og:description" content="spiderplot(values, [labels=], [max=], [label=], [color=]) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/spiderplot.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="spiderplot — Qu function reference">
-<meta name="twitter:description" content="spiderplot(values) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of numbers, one value per spoke/category)…">
+<meta name="twitter:description" content="spiderplot(values, [labels=], [max=], [label=], [color=]) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"spiderplot","item":"https://qu.kallelay.com/fn/spiderplot.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"spiderplot","description":"spiderplot(values) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of numbers, one value per spoke/category)…","url":"https://qu.kallelay.com/fn/spiderplot.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"spiderplot","description":"spiderplot(values, [labels=], [max=], [label=], [color=]) / spiderplot(v1, v2,...) in the Qu programming language. Radar chart; each argument (a Vec of…","url":"https://qu.kallelay.com/fn/spiderplot.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,20 @@
 <h1>spiderplot</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/plotting.html">Plotting</a></p>
-<pre class="fnsig"><code>spiderplot(values)</code> / <code>spiderplot(v1, v2, ...)</code></pre>
-<p class="fnnote">Input: values &middot; Output: no output</p>
+<pre class="fnsig"><code>spiderplot(values, [labels=], [max=], [label=], [color=])</code> / <code>spiderplot(v1, v2, ...)</code></pre>
+<p class="fnnote">Input: values, labels, max, label, color &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Radar chart; each argument (a Vec of numbers, one value per spoke/category) becomes its own series, layered onto the current panel's spider chart (repeated calls add more series). Category axis labels aren't wired up yet — spokes are unlabeled.</p>
+<p>Radar chart; each argument (a Vec of numbers, one value per spoke/category) becomes its own series, layered onto the current panel's spider chart (repeated calls add more series). <code>labels=</code> (a list of strings, also <code>categories=</code>) names the spokes, <code>max=</code> (number) is the value of the outermost ring, <code>label=</code> and <code>color=</code> belong to the series.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>spiderplot(values) / spiderplot(v1, v2, ...)</code></td><td><div class="ioitem"><code>values</code> <span class="iotype">Vec or number</span><span class="iogap">not documented yet</span></div>
-</td><td><span class="ionone">no output</span></td><td>Radar chart; each argument (a Vec of numbers, one value per spoke/category) becomes its own series, layered onto the current panel's spider chart (repeated calls add more series). Category axis labels aren't wired up yet — spokes are unlabeled.</td></tr>
+<tr><td class="iocode"><code>spiderplot(values, [labels=], [max=], [label=], [color=]) / spiderplot(v1, v2, ...)</code></td><td><div class="ioitem"><code>values</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>labels</code> <span class="iotype">string or number, optional</span><span class="iodesc"><code>labels=</code> (a list of strings, also <code>categories=</code>) names the spokes, <code>max=</code> (number) is the value of the outermost ring, <code>label=</code> and <code>color=</code> belong to the series.</span></div>
+<div class="ioitem"><code>max</code> <span class="iotype">string or number, optional</span><span class="iodesc">as for <code>labels</code> above</span></div>
+<div class="ioitem"><code>label</code> <span class="iotype">string or number, optional</span><span class="iodesc">as for <code>labels</code> above</span></div>
+<div class="ioitem"><code>color</code> <span class="iotype">string or number, optional</span><span class="iodesc">as for <code>labels</code> above</span></div>
+</td><td><span class="ionone">no output</span></td><td>Radar chart; each argument (a Vec of numbers, one value per spoke/category) becomes its own series, layered onto the current panel's spider chart (repeated calls add more series).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -313,7 +317,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

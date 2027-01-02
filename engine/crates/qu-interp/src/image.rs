@@ -1505,11 +1505,8 @@ impl Image {
     /// onto a raw pixel buffer -- the plotting system's text draws onto an
     /// SVG/PDF vector canvas, not an `Image` (see `docs/design/
     /// toolkit-image.md` §6's own note on this gap) -- and `draw_scale_bar`
-    /// needs a label. Deliberately minimal: digits, `.`, `-`, `%`, and the
-    /// handful of unit letters (`u`, `n`, `m`, `c`, `p`, `x`, `k`, `i`)
-    /// `draw_scale_bar` actually needs, not a general-purpose font. An
-    /// unsupported character renders as blank space rather than an error --
-    /// a label is not worth failing a whole drawing call over one glyph.
+    /// needs a label: digits, the letters a to z, `µ` and a few signs. Any
+    /// other character renders as blank space; ask [`has_glyph`] first.
     /// Returns a new `Image`, same dimensions as `self`.
     pub fn draw_text(
         &self,
@@ -1548,10 +1545,14 @@ impl Image {
     }
 }
 
+/// Whether [`Image::draw_text`] can write a character.
+pub(crate) fn has_glyph(c: char) -> bool {
+    c == ' ' || glyph_rows(c) != [0; GLYPH_H]
+}
+
 /// A minimal 3-column x 5-row bitmap font -- see [`Image::draw_text`]'s own
 /// doc comment for scope and why it exists at all. Each row is 3 bits,
-/// MSB = leftmost column. Only what `draw_scale_bar` labels actually need;
-/// anything else renders blank. `'m'`/`'n'` are visually close at 3 columns
+/// MSB = leftmost column. Anything that is not here renders blank. `'m'`/`'n'` are visually close at 3 columns
 /// wide -- a known, documented limitation of a font this narrow, not a bug.
 fn glyph_rows(c: char) -> [u8; GLYPH_H] {
     match c.to_ascii_lowercase() {
@@ -1568,7 +1569,27 @@ fn glyph_rows(c: char) -> [u8; GLYPH_H] {
         '.' => [0b000, 0b000, 0b000, 0b000, 0b010],
         '-' => [0b000, 0b000, 0b111, 0b000, 0b000],
         '%' => [0b101, 0b001, 0b010, 0b100, 0b101],
-        'u' => [0b101, 0b101, 0b101, 0b101, 0b111],
+        '+' => [0b000, 0b010, 0b111, 0b010, 0b000],
+        '/' => [0b001, 0b001, 0b010, 0b100, 0b100],
+        'a' => [0b010, 0b101, 0b111, 0b101, 0b101],
+        'b' => [0b110, 0b101, 0b110, 0b101, 0b110],
+        'd' => [0b110, 0b101, 0b101, 0b101, 0b110],
+        'e' => [0b111, 0b100, 0b110, 0b100, 0b111],
+        'f' => [0b111, 0b100, 0b110, 0b100, 0b100],
+        'g' => [0b011, 0b100, 0b101, 0b101, 0b011],
+        'h' => [0b101, 0b101, 0b111, 0b101, 0b101],
+        'j' => [0b001, 0b001, 0b001, 0b101, 0b010],
+        'l' => [0b100, 0b100, 0b100, 0b100, 0b111],
+        'o' => [0b010, 0b101, 0b101, 0b101, 0b010],
+        'q' => [0b010, 0b101, 0b101, 0b110, 0b011],
+        'r' => [0b110, 0b101, 0b110, 0b101, 0b101],
+        's' => [0b011, 0b100, 0b010, 0b001, 0b110],
+        't' => [0b111, 0b010, 0b010, 0b010, 0b010],
+        'v' => [0b101, 0b101, 0b101, 0b101, 0b010],
+        'w' => [0b101, 0b101, 0b111, 0b111, 0b101],
+        'y' => [0b101, 0b101, 0b010, 0b010, 0b010],
+        'z' => [0b111, 0b001, 0b010, 0b100, 0b111],
+        'u' | 'µ' | 'μ' => [0b101, 0b101, 0b101, 0b101, 0b111],
         'n' => [0b000, 0b110, 0b101, 0b101, 0b101],
         'm' => [0b000, 0b111, 0b111, 0b101, 0b101],
         'c' => [0b011, 0b100, 0b100, 0b100, 0b011],
@@ -2063,7 +2084,7 @@ fn crc32(data: &[u8]) -> u32 {
 /// Compresses `data` as a zlib stream (RFC 1950), a PNG's `IDAT` payload.
 /// Written uncompressed until v0.4.52, when `savefig` learned PNG: a figure is
 /// mostly empty paper, and 7 MB of it.
-fn zlib(data: &[u8]) -> Vec<u8> {
+pub(crate) fn zlib(data: &[u8]) -> Vec<u8> {
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     // writing to a `Vec` cannot fail
     let _ = std::io::Write::write_all(&mut z, data);

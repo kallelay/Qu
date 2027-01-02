@@ -91,6 +91,52 @@
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
+<div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">4</span>, <span class="n">50</span>)
+<span class="f">loglog</span>(f, <span class="n">1</span> / <span class="f">sqrt</span>(<span class="n">1</span> + (f/<span class="n">100</span>)^<span class="n">2</span>), <span class="a">label</span>=<span class="s">"$|\hat H| = \frac{1}{\sqrt{1 + (f/f_0)^2}}$"</span>)
+<span class="f">title</span>(<span class="s">"$\hat{Z} = \frac{V_m}{I_m}$ at $10^{-3}$ A"</span>)
+<span class="f">xlabel</span>(<span class="s">"$f$ (Hz)"</span>)
+<span class="f">legend</span>()
+</code></pre>
+<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" width="560" height="560" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+
+<rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
+<line x1="71.12" y1="487.74" x2="526.00" y2="487.74" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="487.74" x2="71.12" y2="487.74" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="491.24" font-size="10" text-anchor="end" fill="#4d4d4d">0.01</text>
+<line x1="71.12" y1="273.31" x2="526.00" y2="273.31" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="273.31" x2="71.12" y2="273.31" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="276.81" font-size="10" text-anchor="end" fill="#4d4d4d">0.10</text>
+<line x1="71.12" y1="58.88" x2="526.00" y2="58.88" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="68.35" y1="58.88" x2="71.12" y2="58.88" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="64.18" y="62.38" font-size="10" text-anchor="end" fill="#4d4d4d">1.00</text>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="509.19" x2="71.12" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="71.12" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1</text>
+<line x1="179.43" y1="37.44" x2="179.43" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="179.43" y1="509.19" x2="179.43" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="179.43" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">10</text>
+<line x1="287.73" y1="37.44" x2="287.73" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="287.73" y1="509.19" x2="287.73" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="287.73" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">100</text>
+<line x1="396.04" y1="37.44" x2="396.04" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="396.04" y1="509.19" x2="396.04" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="396.04" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">1000</text>
+<line x1="504.34" y1="37.44" x2="504.34" y2="509.19" stroke="#e6e6e6" stroke-width="0.5050505050505051"/>
+<line x1="504.34" y1="509.19" x2="504.34" y2="511.97" stroke="#333333" stroke-width="0.5050505050505051"/>
+<text x="504.34" y="521.69" font-size="10" text-anchor="middle" fill="#4d4d4d">10000</text>
+<line x1="71.12" y1="509.19" x2="526.00" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="71.12" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="71.12" y1="37.44" x2="526.00" y2="37.44" stroke="#333333" stroke-width="0.5050505050505051"/>
+<line x1="526.00" y1="37.44" x2="526.00" y2="509.19" stroke="#333333" stroke-width="0.5050505050505051"/>
+<clipPath id="qu-clip-7113-3744-45488-47174"><rect x="71.12" y="37.44" width="454.88" height="471.74"/></clipPath><g clip-path="url(#qu-clip-7113-3744-45488-47174)">
+<polyline points="71.12,58.89 79.97,58.89 88.81,58.89 97.65,58.90 106.49,58.90 115.33,58.91 124.17,58.93 133.01,58.95 141.85,58.98 150.69,59.02 159.54,59.08 168.38,59.17 177.22,59.30 186.06,59.50 194.90,59.77 203.74,60.17 212.58,60.75 221.42,61.58 230.26,62.76 239.11,64.43 247.95,66.76 256.79,69.95 265.63,74.24 274.47,79.86 283.31,86.99 292.15,95.74 300.99,106.11 309.83,118.00 318.68,131.21 327.52,145.52 336.36,160.70 345.20,176.54 354.04,192.86 362.88,209.54 371.72,226.47 380.56,243.57 389.40,260.80 398.25,278.11 407.09,295.48 415.93,312.90 424.77,330.34 433.61,347.80 442.45,365.27 451.29,382.76 460.13,400.25 468.97,417.74 477.82,435.24 486.66,452.74 495.50,470.24 504.34,487.74" fill="none" stroke="#5B7CFA" stroke-width="1.5"/>
+</g>
+<text x="71.12" y="26.33" font-size="14" text-anchor="start" fill="#444444" font-weight="700" aria-label="Ẑ = Vₘ/Iₘ at 10⁻³ A"><tspan font-size="14.00" font-style="italic">Ẑ</tspan><tspan font-size="14.00"> = </tspan><tspan font-size="14.00" font-style="italic">V</tspan><tspan dy="3.50" font-size="10.08" font-style="italic">m</tspan><tspan dy="-3.50" font-size="14.00">/</tspan><tspan font-size="14.00" font-style="italic">I</tspan><tspan dy="3.50" font-size="10.08" font-style="italic">m</tspan><tspan dy="-3.50"> at </tspan><tspan font-size="14.00">10</tspan><tspan dy="-4.90" font-size="10.08">−3</tspan><tspan dy="4.90"> A</tspan></text>
+<text x="298.56" y="539.22" font-size="12" text-anchor="middle" fill="#444444" aria-label="f (Hz)"><tspan font-size="12.00" font-style="italic">f</tspan><tspan> (Hz)</tspan></text>
+<rect x="402.92" y="45.44" width="115.08" height="23.71" rx="6" fill="#ffffff" stroke="#cccccc" opacity="0.85"/>
+<line x1="408.39" y1="57.68" x2="424.01" y2="57.68" stroke="#5B7CFA" stroke-width="2.2"/>
+<text x="428.70" y="61.18" font-size="10" text-anchor="start" fill="#222" aria-label="|Ĥ| = 1/√(1 + (f/f₀)²⁾"><tspan font-size="10.00">|</tspan><tspan font-size="10.00" font-style="italic">Ĥ</tspan><tspan font-size="10.00">| = 1/√</tspan><tspan font-size="10.00" text-decoration="overline">1 + (</tspan><tspan font-size="10.00" font-style="italic" text-decoration="overline">f</tspan><tspan font-size="10.00" text-decoration="overline">/</tspan><tspan font-size="10.00" font-style="italic" text-decoration="overline">f</tspan><tspan dy="2.50" font-size="7.20" text-decoration="overline">0</tspan><tspan dy="-2.50" font-size="10.00" text-decoration="overline">)</tspan><tspan dy="-3.50" font-size="7.20" text-decoration="overline">2</tspan></text>
+</svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <div class="example hasout"><pre class="hl"><code>f = <span class="f">logspace</span>(<span class="n">0</span>, <span class="n">3</span>, <span class="n">200</span>)
 mag = <span class="n">1</span> ./ <span class="f">sqrt</span>(<span class="n">1</span> + (f / <span class="n">100</span>) .^ <span class="n">2</span>)
 <span class="f">semilogx</span>(f, mag)
@@ -119,17 +165,17 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <rect x="0" y="0" width="560" height="560" fill="#f7f7f7"/>
 <rect x="125.81" y="57.60" width="133.40" height="133.40" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>a, a: 1</title></rect>
 <text x="192.51" y="128.15" font-size="11" text-anchor="middle" fill="#ffffff">1</text>
-<rect x="259.21" y="57.60" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>a, b: 0.048</title></rect>
+<rect x="259.21" y="57.60" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>a, b: 0.0479</title></rect>
 <text x="325.91" y="128.15" font-size="11" text-anchor="middle" fill="#111111">0.048</text>
-<rect x="392.60" y="57.60" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>a, c: 0.051</title></rect>
+<rect x="392.60" y="57.60" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>a, c: 0.0513</title></rect>
 <text x="459.30" y="128.15" font-size="11" text-anchor="middle" fill="#111111">0.051</text>
-<rect x="125.81" y="190.99" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>b, a: 0.048</title></rect>
+<rect x="125.81" y="190.99" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>b, a: 0.0479</title></rect>
 <text x="192.51" y="261.54" font-size="11" text-anchor="middle" fill="#111111">0.048</text>
 <rect x="259.21" y="190.99" width="133.40" height="133.40" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>b, b: 1</title></rect>
 <text x="325.91" y="261.54" font-size="11" text-anchor="middle" fill="#ffffff">1</text>
 <rect x="392.60" y="190.99" width="133.40" height="133.40" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>b, c: -0.117</title></rect>
 <text x="459.30" y="261.54" font-size="11" text-anchor="middle" fill="#111111">-0.117</text>
-<rect x="125.81" y="324.39" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>c, a: 0.051</title></rect>
+<rect x="125.81" y="324.39" width="133.40" height="133.40" rx="0" fill="#ddeaf7" stroke="#ffffff" opacity="1"><title>c, a: 0.0513</title></rect>
 <text x="192.51" y="394.94" font-size="11" text-anchor="middle" fill="#111111">0.051</text>
 <rect x="259.21" y="324.39" width="133.40" height="133.40" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>c, b: -0.117</title></rect>
 <text x="325.91" y="394.94" font-size="11" text-anchor="middle" fill="#111111">-0.117</text>
@@ -138,9 +184,9 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <text x="119.81" y="127.80" font-size="10" text-anchor="end" fill="#444444">a</text>
 <text x="119.81" y="261.19" font-size="10" text-anchor="end" fill="#444444">b</text>
 <text x="119.81" y="394.59" font-size="10" text-anchor="end" fill="#444444">c</text>
-<text x="192.51" y="473.78" font-size="10" text-anchor="middle" fill="#444444" transform="rotate(-30 192.51 473.78)">a</text>
-<text x="325.91" y="473.78" font-size="10" text-anchor="middle" fill="#444444" transform="rotate(-30 325.91 473.78)">b</text>
-<text x="459.30" y="473.78" font-size="10" text-anchor="middle" fill="#444444" transform="rotate(-30 459.30 473.78)">c</text>
+<text x="192.51" y="471.28" font-size="10" text-anchor="middle" fill="#444444">a</text>
+<text x="325.91" y="471.28" font-size="10" text-anchor="middle" fill="#444444">b</text>
+<text x="459.30" y="471.28" font-size="10" text-anchor="middle" fill="#444444">c</text>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
 <p><code>stair</code> is the only callable spelling: <code>step</code> is already a reserved keyword (<code>to ... step ...</code> ranges), so <code>step(...)</code> can't be a function call — it lexes as a keyword, not an identifier. The rendered marker is internally still "step". The log plots are <code>plot</code> with one or both axes set to log, so they take every option <code>plot</code> takes.</p>
@@ -156,7 +202,7 @@ tbl = <span class="f">table</span>(<span class="a">a</span> = <span class="f">ra
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

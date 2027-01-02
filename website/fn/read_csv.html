@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>read_csv — Qu function reference</title>
-<meta name="description" content="read_csv(path, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;]) in the Qu programming language. Reads a CSV file into a Table. path (string) is the file to read.…">
+<meta name="description" content="read_csv(path, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;], [types=], [comment=], [encoding=], [errors=]) in the Qu programming language. Reads a CSV file into…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/read_csv.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="read_csv — Qu function reference">
-<meta property="og:description" content="read_csv(path, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;]) in the Qu programming language. Reads a CSV file into a Table. path (string) is the file to read.…">
+<meta property="og:description" content="read_csv(path, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;], [types=], [comment=], [encoding=], [errors=]) in the Qu programming language. Reads a CSV file into…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/read_csv.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="read_csv — Qu function reference">
-<meta name="twitter:description" content="read_csv(path, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;]) in the Qu programming language. Reads a CSV file into a Table. path (string) is the file to read.…">
+<meta name="twitter:description" content="read_csv(path, [headers=true], [sep=&quot;,&quot;], [decimal=&quot;.&quot;], [types=], [comment=], [encoding=], [errors=]) in the Qu programming language. Reads a CSV file into…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"read_csv","item":"https://qu.kallelay.com/fn/read_csv.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_csv","description":"read_csv(path, [headers=true], [sep=\",\"], [decimal=\".\"]) in the Qu programming language. Reads a CSV file into a Table. path (string) is the file to read.…","url":"https://qu.kallelay.com/fn/read_csv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"read_csv","description":"read_csv(path, [headers=true], [sep=\",\"], [decimal=\".\"], [types=], [comment=], [encoding=], [errors=]) in the Qu programming language. Reads a CSV file into…","url":"https://qu.kallelay.com/fn/read_csv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,20 +68,24 @@
 <h1>read_csv</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig">result = <code>read_csv(path, [headers=true], [sep=","], [decimal="."])</code></pre>
-<p class="fnnote">Input: path, headers, sep, decimal &middot; Output: result</p>
+<pre class="fnsig">result = <code>read_csv(path, [headers=true], [sep=","], [decimal="."], [types=], [comment=], [encoding=], [errors=])</code></pre>
+<p class="fnnote">Input: path, headers, sep, decimal, types, comment, encoding, errors &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Reads a CSV file into a <code>Table</code>. <code>path</code> (string) is the file to read. <code>headers</code> (boolean, optional, default <code>true</code>) — <code>false</code> treats the first line as data instead of column names (columns are then auto-named <code>col1</code>, <code>col2</code>, ...). <code>sep</code> (string, optional, default <code>","</code>) is the field delimiter. <code>decimal</code> (string, optional, default <code>"."</code>) is the decimal-point marker (e.g. <code>sep=";", decimal=","</code> for the European convention). Fields in quotes, as spreadsheets write them, may hold the delimiter, line breaks and <code>""</code> for a quote (<em>since v0.4.53</em>; <code>"Smith, J"</code> was an error before).</p>
+<p>Reads a CSV file into a <code>Table</code>. <code>path</code> (string) is the file to read. <code>encoding=</code> and <code>errors=</code> are those of <code>read_all_text</code>, for a file that is not UTF-8, such as <code>encoding="windows-1252"</code> from an older Excel (<em>since v0.4.54</em>). <code>headers</code> (boolean, optional, default <code>true</code>) — <code>false</code> treats the first line as data instead of column names (columns are then auto-named <code>col1</code>, <code>col2</code>, ...). <code>sep</code> (string, optional, default <code>","</code>) is the field delimiter. <code>decimal</code> (string, optional, default <code>"."</code>) is the decimal-point marker (e.g. <code>sep=";", decimal=","</code> for the European convention). <code>comment="#"</code> leaves out the lines that begin with <code>#</code>. <code>types</code> (<em>added in v0.4.54</em>) says what a column is to be, <code>types={id = "text", hot = "bool"}</code>, or <code>types="text"</code> for all of them: <code>"text"</code> keeps the cells as they are written (only spaces around a cell without quotes go), <code>"number"</code> makes a cell that is no number an error with the line in which its row begins, <code>"bool"</code> takes <code>true</code>, <code>false</code>, <code>1</code> and <code>0</code>, and <code>"auto"</code> is what happens without it. Fields in quotes, as spreadsheets write them, may hold the delimiter, line breaks and <code>""</code> for a quote (<em>since v0.4.53</em>; <code>"Smith, J"</code> was an error before).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>result = read_csv(path, [headers=true], [sep=","], [decimal="."])</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">string</span><span class="iodesc"><code>path</code> (string) is the file to read.</span></div>
+<tr><td class="iocode"><code>result = read_csv(path, [headers=true], [sep=","], [decimal="."], [types=], [comment=], [encoding=], [errors=])</code></td><td><div class="ioitem"><code>path</code> <span class="iotype">string</span><span class="iodesc"><code>path</code> (string) is the file to read.</span></div>
 <div class="ioitem"><code>headers</code> <span class="iotype">boolean, optional (default <code>true</code>)</span><span class="iodesc"><code>headers</code> (boolean, optional, default <code>true</code>) — <code>false</code> treats the first line as data instead of column names (columns are then auto-named <code>col1</code>, <code>col2</code>, ...).</span></div>
 <div class="ioitem"><code>sep</code> <span class="iotype">string, optional (default <code>","</code>)</span><span class="iodesc"><code>sep</code> (string, optional, default <code>","</code>) is the field delimiter.</span></div>
 <div class="ioitem"><code>decimal</code> <span class="iotype">string, optional (default <code>"."</code>)</span><span class="iodesc"><code>decimal</code> (string, optional, default <code>"."</code>) is the decimal-point marker (e.g.</span></div>
+<div class="ioitem"><code>types</code> <span class="iotype">bool or number, optional</span><span class="iodesc"><code>types</code> (<em>added in v0.4.54</em>) says what a column is to be, <code>types={id = "text", hot = "bool"}</code>, or <code>types="text"</code> for all of them: <code>"text"</code> keeps the cells as they are written (only spaces around a cell without quotes go), <code>"number"</code> makes a cell that is no number an error with the line in which its row begins, <code>"bool"</code> takes <code>true</code>, <code>false</code>, <code>1</code> and <code>0</code>, and <code>"auto"</code> is what happens without it.</span></div>
+<div class="ioitem"><code>comment</code> <span class="iotype">optional</span><span class="iodesc"><code>comment="#"</code> leaves out the lines that begin with <code>#</code>.</span></div>
+<div class="ioitem"><code>encoding</code> <span class="iotype">optional</span><span class="iodesc"><code>encoding=</code> and <code>errors=</code> are those of <code>read_all_text</code>, for a file that is not UTF-8, such as <code>encoding="windows-1252"</code> from an older Excel (<em>since v0.4.54</em>).</span></div>
+<div class="ioitem"><code>errors</code> <span class="iotype">optional</span><span class="iodesc">as for <code>encoding</code> above</span></div>
 </td><td><div class="ioitem"><code>nan</code> <span class="iotype">&mdash;</span><span class="iodesc">changed in v0.4.41; such a column used to be text</span></div>
-</td><td>Returns a <code>Table</code> with one row per data line and one column per field. A column is numeric when it holds numbers and, at most, gaps: an empty cell, <code>NA</code>, <code>N/A</code> or <code>#N/A</code> reads as <code>nan</code> (changed in v0.4.41; such a column used to be text). <code>mean</code> and <code>sum</code> of it are then <code>nan</code> until you <code>fillna</code> or drop the gaps. A column with any other text, or with nothing but gaps, stays text exactly as written. <code>table.load(path)</code> is sugar for this (no keyword-argument forwarding — use <code>read_csv</code> directly for <code>headers=</code>/<code>sep=</code>/<code>decimal=</code>).</td></tr>
+</td><td>Returns a <code>Table</code> with one row per data line and one column per field. A column is numeric when it holds numbers and, at most, gaps: an empty cell, <code>NA</code>, <code>N/A</code> or <code>#N/A</code> reads as <code>nan</code> (changed in v0.4.41; such a column used to be text). <code>mean</code> and <code>sum</code> of it are then <code>nan</code> until you <code>fillna</code> or drop the gaps. A column with any other text, or with nothing but gaps, stays text exactly as written. Where a number is not what the file says, as <code>7</code> for <code>007</code>, or a serial number with more than 15 digits, a note names the column and what to write instead (<em>since v0.4.54</em>; for the first three files, if it is in many). <code>table.load(path)</code> is sugar for this (no keyword-argument forwarding — use <code>read_csv</code> directly for <code>headers=</code>/<code>sep=</code>/<code>decimal=</code>).</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -100,29 +104,16 @@ name  score
 ----  -----
 a         1
 b         4</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide.html">agent-guide</a></p>
+<div class="example norun"><pre class="hl"><code>t = <span class="f">read_csv</span>(<span class="s">"documents:/table.csv"</span>)
+<span class="f">savefig</span>(<span class="s">"desktop:/result.svg"</span>)
+<span class="f">write_text</span>(<span class="s">"temp:/notes.txt"</span>, <span class="s">"gone one day"</span>)
+x = <span class="f">read_text</span>(<span class="s">"~/notes.txt"</span>)
+</code></pre>
+</div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/file-io.html">file-io</a></p>
 <div class="example norun"><pre class="hl"><code>table = <span class="f">read_csv</span>(<span class="f">program_file</span>(<span class="s">"data/table.csv"</span>))
 <span class="f">write_text</span>(<span class="f">path_join</span>(<span class="f">user_folder</span>(<span class="s">"settings"</span>), <span class="s">"last.txt"</span>), <span class="s">"table.csv"</span>)
 </code></pre>
 </div><p class="fnfrom">not run by the build &mdash; this one needs something the repository cannot supply &middot; from <a href="../docs/windows-forms.html">windows-forms</a></p>
-<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">load_and_process</span>(path)
-    <span class="f">profiling_mode</span>(<span class="k">true</span>)
-    data = <span class="f">read_csv</span>(path, <span class="a">headers</span>=<span class="k">true</span>)
-    result = data.<span class="f">sort_by</span>(<span class="s">"value"</span>)
-    <span class="f">profiling_mode</span>(<span class="k">false</span>)
-    <span class="f">print</span>(<span class="f">profile_stats</span>())     <span class="c"># a real Table: function / calls / seconds</span>
-
-    <span class="f">sandbox_mode</span>(<span class="k">true</span>)
-    <span class="k">try</span>
-        <span class="f">touch</span>(<span class="s">"audit.log"</span>)     <span class="c"># denied -- sandboxed for this section only</span>
-    <span class="k">catch</span> err
-        <span class="f">print</span>(<span class="s">"blocked: {err.message}"</span>)
-    <span class="k">end</span>
-    <span class="f">sandbox_mode</span>(<span class="k">false</span>)
-
-    <span class="k">return</span> result
-<span class="k">end</span> <span class="k">function</span>
-</code></pre>
-</div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
 <h2>How it works</h2>
 <p><code>read_csv(path, [headers=], [sep=], [decimal=])</code> — <code>headers</code> (default <code>true</code>) treats the first line as data instead of column names when <code>false</code> (columns auto-named <code>col1</code>, <code>col2</code>, ...); <code>sep</code> (default <code>","</code>) is the field delimiter; <code>decimal</code> (default <code>"."</code>) is the decimal-point marker (<code>","</code> for the European convention). See <code>Table::from_csv_opts</code>'s own doc comment for the motivating <code>sep=";"</code> + <code>decimal=","</code> case and why there's no implicit per-field decimal auto-detection.</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -137,7 +128,7 @@ b         4</pre></div></div><p class="fnfrom">from <a href="../docs/agent-guide
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

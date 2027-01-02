@@ -185,7 +185,7 @@ impl Workbook {
                 cell.set_value_number(*x);
             }
             CellValue::Str(s) => {
-                cell.set_value_string(s.as_str());
+                cell.set_value_string(escaped(s));
             }
             CellValue::Bool(b) => {
                 cell.set_value_bool(*b);
@@ -1077,7 +1077,8 @@ impl surgical::Cells for Workbook {
     fn text(&self, sheet: &str, col: u32, row: u32) -> String {
         match self.book.sheet_by_name(sheet).ok().map(|ws| cell_value(ws.cell((col, row)))) {
             Some(CellValue::Num(x)) => format!("{x}"),
-            Some(CellValue::Str(s)) => s,
+            // it goes into another part of the file, which has the same escapes
+            Some(CellValue::Str(s)) => escaped(&s).to_string(),
             Some(CellValue::Bool(b)) => (if b { "TRUE" } else { "FALSE" }).to_string(),
             _ => String::new(),
         }
@@ -1312,6 +1313,11 @@ impl Workbook {
         if range.sheet != sheet {
             return Err("the range must be on the sheet being validated (give it without a sheet name)".into());
         }
+        let items = if let ValKind::List(items) = &kind { items.as_slice() } else { &[] };
+        let texts = [&prompt, &prompt_title, &error, &error_title].into_iter().flatten().chain(items);
+        if let Some(bad) = texts.into_iter().find(|t| t.chars().any(qu_ooxml::xml::forbidden)) {
+            return Err(format!("the text {bad:?} contains control characters"));
+        }
         match &kind {
             ValKind::List(items) => {
                 if items.is_empty() {
@@ -1392,10 +1398,51 @@ fn cell_value(cell: Option<&umya::Cell>) -> CellValue {
             if v.is_empty() {
                 CellValue::Empty
             } else {
-                CellValue::Str(v.to_string())
+                CellValue::Str(unescaped(&v))
             }
         }
     }
+}
+
+/// Is there `_x0041_` at the beginning of `s`? The number in it.
+fn escape_at(s: &str) -> Option<u32> {
+    let b = s.as_bytes();
+    (b.len() >= 7 && b.starts_with(b"_x") && b[6] == b'_' && b[2..6].iter().all(u8::is_ascii_hexdigit))
+        .then(|| u32::from_str_radix(&s[2..6], 16).ok())
+        .flatten()
+}
+
+/// A text as a workbook keeps it: what XML has no character for is written
+/// `_x0001_`, and a text that looks like that gets `_x005F` in front.
+pub(crate) fn escaped(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for (i, c) in s.char_indices() {
+        match c {
+            '\t' | '\n' => out.push(c),
+            '\0'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}' => out.push_str(&format!("_x{:04X}_", c as u32)),
+            '_' if escape_at(&s[i..]).is_some() => out.push_str("_x005F_"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn unescaped(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while let Some(c) = s[i..].chars().next() {
+        match escape_at(&s[i..]).and_then(char::from_u32) {
+            Some(named) => {
+                out.push(named);
+                i += 7;
+            }
+            None => {
+                out.push(c);
+                i += c.len_utf8();
+            }
+        }
+    }
+    out
 }
 
 /// Shift every relative A1 reference in a formula by (`dc`, `dr`),
@@ -1490,6 +1537,28 @@ mod tests {
         assert_eq!(shift_refs("SUM(A1:A10)+$A2+B$2", 1, 1), "SUM(B2:B11)+$A3+C$2");
         assert_eq!(shift_refs("LOG10(A2)&\"B2\"", 0, 1), "LOG10(A3)&\"B2\"", "function names and strings stay");
         assert_eq!(shift_refs("'Données B1'!A1*2+Ω1", 0, 1), "'Données B1'!A2*2+Ω1", "quoted sheet names and non-ASCII pass through");
+    }
+
+    #[test]
+    fn a_text_with_control_characters_comes_back_as_it_was() {
+        let p = std::env::temp_dir().join(format!("qu_xlsx_ctl_{}.xlsx", std::process::id()));
+        let texts = ["a\u{1}b", "_x0041_ plain", "_x005F_x0041_", "\u{FFFF}", "tab\tline\nend", "_x00G1_ _x004", "é_x0001", "\u{1F}_x0001_", "1\r\n2"];
+        let mut wb = Workbook::new();
+        for (i, t) in texts.iter().enumerate() {
+            let cell = format!("A{}", i + 1);
+            wb.set("Sheet1", &cell, &CellValue::Str(t.to_string())).unwrap();
+            assert_eq!(wb.get("Sheet1", &cell).unwrap(), CellValue::Str(t.to_string()), "before saving");
+        }
+        wb.save(p.to_str().unwrap()).unwrap();
+        let back = Workbook::open(p.to_str().unwrap()).unwrap();
+        for (i, t) in texts.iter().enumerate() {
+            assert_eq!(back.get("Sheet1", &format!("A{}", i + 1)).unwrap(), CellValue::Str(t.to_string()));
+        }
+        // the other reader of this crate sees the same
+        let sheet = crate::read_sheet(p.to_str().unwrap(), None, false).unwrap();
+        let crate::SheetColumn::Str(read) = &sheet.columns[0].1 else { panic!("a column of texts") };
+        assert_eq!(read, &texts);
+        std::fs::remove_file(&p).unwrap();
     }
 
     #[test]

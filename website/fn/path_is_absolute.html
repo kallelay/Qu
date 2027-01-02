@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>path_is_absolute(path)</code></pre>
 <p class="fnnote">Input: path &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Whether <code>path</code> (a <code>Str</code>, anything else is an error) names a location from its root: <code>/x</code>, <code>\x</code>, <code>\server\share</code> and <code>C:/x</code> are, while <code>x/y</code>, <code>C:</code> and <code>C:x</code> (the current directory of drive C) are not. Pure string test, no disk access.</p>
+<p>Whether <code>path</code> (a <code>Str</code>, anything else is an error) names a location from its root: <code>/x</code>, <code>\x</code>, <code>\server\share</code> and <code>C:/x</code> are, and so are <code>~/x</code> and <code>documents:/x</code> (v0.4.54), while <code>x/y</code>, <code>C:</code> and <code>C:x</code> (the current directory of drive C) are not. Pure string test, no disk access.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -93,7 +93,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -77,7 +77,7 @@ fn normalize_seps(p: &str) -> String {
 /// to behave sensibly on a checkout that moves between Windows and POSIX
 /// machines (this project's own working practice — see `board2.txt`).
 fn is_absolute(p: &str) -> bool {
-    if p.starts_with('/') {
+    if p.starts_with('/') || crate::qfs::is_in_user_folder(p) {
         return true;
     }
     let b = p.as_bytes();
@@ -165,7 +165,22 @@ fn path_join(args: &[Value]) -> R<Value> {
 /// callers usually want out of a *lexical* normalize (this is not that —
 /// it never touches the disk, so symlinks are not resolved).
 fn path_normalize(args: &[Value]) -> R<Value> {
-    let p = normalize_seps(&text_arg(args, 0)?);
+    let mut p = normalize_seps(&text_arg(args, 0)?);
+    if crate::qfs::is_in_user_folder(&p) {
+        // `temp:/../x` lies beside that folder, which has a name only in full
+        let mut depth = 0i32;
+        let above = p.split('/').skip(1).any(|part| {
+            depth += match part {
+                "" | "." => 0,
+                ".." => -1,
+                _ => 1,
+            };
+            depth < 0
+        });
+        if above {
+            p = normalize_seps(&crate::qfs::normalize_os_path(&p));
+        }
+    }
     let abs = is_absolute(&p);
     let (prefix, rest) = if abs && p.starts_with('/') {
         ("/", p.as_str().trim_start_matches('/'))
@@ -207,6 +222,10 @@ fn path_normalize(args: &[Value]) -> R<Value> {
 /// function in this module that touches the OS, for that reason alone.
 fn path_absolute(args: &[Value]) -> R<Value> {
     let p = text_arg(args, 0)?;
+    if crate::qfs::is_in_user_folder(&p) {
+        // `documents:/a` is asked for here, so the answer says where that is
+        return path_normalize(&[Value::Str(crate::qfs::normalize_os_path(&p).into_owned().into())]);
+    }
     if is_absolute(&normalize_seps(&p)) {
         return path_normalize(args);
     }
@@ -222,11 +241,12 @@ fn path_absolute(args: &[Value]) -> R<Value> {
 /// or with a drive and a separator (`C:/x`, `c:\x`). A bare drive (`C:`) or a
 /// drive-relative path (`C:x`) is NOT absolute -- it depends on the current
 /// directory of that drive. Pure string test, no disk access. Strict about its
-/// argument: a number or a list is an error, not the text "5".
+/// argument: a number or a list is an error, not the text "5". `~/x` and
+/// `documents:/x` are (v0.4.54): they lead to the same place from everywhere.
 fn path_is_absolute(args: &[Value]) -> R<Value> {
     let p = normalize_seps(&crate::str_arg(args, 0)?);
     let b = p.as_bytes();
-    let abs = p.starts_with('/') || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/');
+    let abs = p.starts_with('/') || crate::qfs::is_in_user_folder(&p) || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/');
     Ok(Value::Bool(abs))
 }
 

@@ -364,6 +364,13 @@ pub fn chart_part(spec: &ChartSpec) -> Result<String, String> {
     if spec.series.is_empty() {
         return Err("a chart needs at least one series".into());
     }
+    // XML cannot hold them, and the whole file would not open.
+    let names = spec.series.iter().map(|s| ("the name of a series", &s.name));
+    for (what, text) in [("the title", &spec.title), ("the title of the x axis", &spec.x_axis.title), ("the title of the y axis", &spec.y_axis.title)].into_iter().chain(names) {
+        if text.as_ref().is_some_and(|t| t.chars().any(crate::xml::forbidden)) {
+            return Err(format!("{what} contains control characters"));
+        }
+    }
     for (name, a) in [("x", &spec.x_axis), ("y", &spec.y_axis)] {
         if let (Some(lo), Some(hi)) = (a.min, a.max) {
             if !(lo < hi) {

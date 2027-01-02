@@ -4,7 +4,9 @@ StreamFile	*	path mode	endian signed
 StreamURL	*	url
 ablation_study	2	X y	cv_folds kind max_depth	seed
 abs	1	x
+accessed_at	?	path
 accumarray	3	index values f	fill size
+accuracy	*	actual predicted	threshold
 acf	1	x	max_lag
 acos	1	x
 acosh	1	x
@@ -48,6 +50,7 @@ append_text	2	path s	encoding errors
 apply	*	x f
 apply_calibration	3	s slope	offset slope unit
 apply_calibration_curve	3	s raw_points physical_points	extrapolate unit
+apply_edits	*	s edits
 apply_gain	2	s g	gain
 apply_offset	2	s b	offset
 apropos	1	_
@@ -87,6 +90,8 @@ band_power	3	X f0 f1
 band_zero	3	X f0 f1
 bandwidth	1	A
 bar	*	x y	alpha color dash dash_offset dashes dot edge every fill hatch label linestyle linewidth lw markersize markevery mec mfc ms opacity shadow size style values width
+base64_decode	*	s
+base64_encode	*	data
 basin_hopping	2	f x0	grad n_iter seed step_size temperature
 batchnorm_layer	*
 beamform	5	signals positions angle_degrees	c method
@@ -138,10 +143,12 @@ bode	2	Z freqs	color dash dot label linestyle marker style	n
 bode_magnitude	2	Z freqs	color dash dot label linestyle marker style
 bode_phase	2	Z freqs	color dash dot label linestyle marker style
 bootstrap	*	x f	alpha method n paired	seed
+bootstrap_ci	*	actual predicted	level metric n seed
 box	0
 boxplot	*	data / data1 data2	color colors
+brier	*	actual probabilities
 bubble	3	x y sizes	color
-builtins	0
+builtins	0		docs
 butter	4	order kind cutoff fs
 buttord	5	wp ws rp rs fs	fs
 bvp	6	f bc x y0	max_nodes tol	p
@@ -149,6 +156,8 @@ bvp_eval	2	sol xq
 bwareaopen	2	binary_img min_area
 bwlabel	1	binary_img	connectivity
 byte_stream	1	data
+bytes_read	*	path	from len
+bytes_write	*	path bytes
 cache_clear	1	g
 cache_info	1	g
 calculate	1	text	default
@@ -160,6 +169,7 @@ capitalize	1	s
 capture	*	_
 care	4	A B Q R
 cartesian	4	a b	first max
+casefold	*	s
 cast	2	x type
 cat	*	dim a b
 cbrt	1	x
@@ -194,9 +204,11 @@ circle	3	cx cy r	alpha color dash fill rotate segments width
 circshift	*	x k dim		axis
 circuit	2	spec params
 circuit_fit	3	freqs z model	bounds initial_guess level lower max_iter n_starts seed sigma tol upper weight
+circuit_impedance	3	spec freqs params
 clahe	1	image	clip_limit tile_size
 clamp	3	x lo hi
 classification_report	2	y_true y_pred
+clear_bit	?	bytes i
 clip	3	x lo hi
 close	1	f
 cm	1	v
@@ -207,6 +219,7 @@ codec::decode_wav	1	src		channel
 codec::encode_wav	?	x		depth dither
 codec::flac_info	1	src
 codec::write_wav	?	path x		depth dither fs
+codepoints	*	s
 coherence	1	A
 colnames	*	t		a b
 colorbar	1	_	extend ticks
@@ -221,6 +234,7 @@ complex	2	re im
 compose	3	f g
 compress_bytes	*	x format	as file format level max_uncompressed_bytes out overwrite
 cond	2	A p
+conformal	*	residuals / actual predicted	assume_exchangeable level
 confusion_matrix	3	actual predicted n_classes	colormap
 conj	1	x
 contains	*	collection value	case pattern	contains
@@ -243,6 +257,7 @@ cosh	1	x
 coth	1	x
 count	2	s sub
 cov	2	x y
+coverage	*	actual lower upper
 cpe	2	Q n
 cqt	2	x fs	bins_per_octave colormap fmax fmin hop
 crc	2	bits polynomial
@@ -250,6 +265,7 @@ crc32	*	data
 crc_check	2	bits polynomial
 crc_value	2	bytes kind		crc
 create_file	*	path	on_exists
+created_at	?	path
 crest_factor	1	x
 crop	5	img x0 y0 width height
 cross	2	a b
@@ -259,8 +275,8 @@ cs_guarantee	1	A
 cs_recover	2	A y	debias iters lambda method rho sparsity step tol
 csch	1	x
 csd	3	x y fs	noverlap nperseg window
-csv2json	1	str
-csv2xml	1	str
+csv2json	1	str	comment decimal headers sep types
+csv2xml	1	str	comment decimal headers sep types
 csvify	1	table
 ctranspose	1	A
 cubic_hermite	3	x y dydx	extrapolate	deriv
@@ -292,6 +308,7 @@ decode_spi	3	clk mosi miso	bit_order bits cpha cpol cs cs_active miso mode mosi	
 decode_uart	1	d	bits parity samples_per_bit stop	baud bit_order
 decompress_bytes	*	x format	as file format level max_uncompressed_bytes out overwrite
 deconv	2	b a
+dedent	*	s
 deg2rad	*	x
 delay	2	x n	samples
 delta_e	2	a b
@@ -365,7 +382,7 @@ docx::to_pdf	*	doc path	timeout
 docx::track_delete	*	doc i	all author date on
 docx::track_insert	*	doc i text	after author before date
 dominant_frequency	2	x fs
-donut	*	values
+donut	*	values names / values _ _
 dot	2	a b
 double_buffer	*	initial
 downsample	2	x M	fir fs order window
@@ -380,6 +397,7 @@ drop_row	2	t i
 dropna	*	df columns
 dropout	*	x rate	rate
 dropout_layer	*	rate	rate
+duration	?	s
 duty_cycle	1	x	hysteresis level threshold
 dwt	1	x
 ecdf	*	data / data1	color label lw width
@@ -405,6 +423,7 @@ ends_with	2	s suffix
 energy	1	x
 enob	1	x	bins freqs fs leak tones	rate
 enob_estimate	2	bits crest_factor
+entropy	*	data
 enum_values	1	EnumType
 envelope	1	x
 eof	1	f
@@ -421,6 +440,7 @@ estimate_frequency	2	x fs
 evaluate	2	y_true y_pred	kind
 exec	*	program args	cwd env shell stdin timeout
 exists	*	path
+exit	?			code
 exp	1	x
 exp2	1	x
 expcdf	2	x mu
@@ -455,6 +475,7 @@ figure_data	*	path	all svg
 figure_size	2	w h / _	unit
 file_exists	*	path
 file_history	*	path
+file_info	*	path
 file_size	*	path
 file_versioning	*	on
 fill_between	3	x y_lo y_hi	alpha color label
@@ -472,6 +493,7 @@ filtfilt	*	filt x / b a x		axis
 find	*	mask / collection fnName
 find_clipping	1	x	full_scale min_run threshold tol
 find_edges	1	x	hysteresis level threshold
+find_hex	*	bytes pattern	from
 find_missing	1	x
 find_outliers	2	x	method n_sigma threshold window
 find_peaks	1	x	distance height min_distance min_height min_prominence prominence rel_height width
@@ -532,6 +554,7 @@ geornd	3	p rows cols		seed
 geostat	1	p
 gerischer	2	Zg k
 get	*	d key default
+get_bit	?	bytes i
 getenv	1	name
 glob	*	dir pattern	contains filter recursive size
 global_avg_pool_layer	*
@@ -542,7 +565,7 @@ gpu_matmul	0
 gpu_probe_info	0
 grad	*	loss / loss X Y	wrt
 gradient	2	v h
-gradient_boosting_model	3	X y n_trees	kind learning_rate max_depth	proba
+gradient_boosting_model	3	X y n_trees	categories colsample early_stopping kind l1 l2 learning_rate loss max_bins max_depth max_leaves max_step method min_gain min_samples_leaf quantile subsample validation	proba seed
 graph	*		directed
 grayscale	1	img		G R
 grep	2	s pattern	invert
@@ -572,11 +595,14 @@ has_edge	*	_ a b
 has_key	*	d key
 havriliak_negami	4	Rh tau a g
 head	2	s n
-heatmap	1	matrix	colormap
+heatmap	1	matrix	colormap	numbers
 help	1	_
 hessian	2	f x	step
 hex2dec	1	s
+hex_decode	*	s
+hex_encode	*	data
 hexbin	2	x y	bins colormap mincount
+hexdump	*	bytes	from width
 high_time	1	d	hysteresis
 hilb	1	n
 hilbert	1	x
@@ -617,6 +643,7 @@ ifftshift	1	x		axis
 im	1	x
 imadjust	1	img	gamma in_high in_low out_high out_low
 imag	1	x
+image	?	_ path		caption label markers width
 image::gradient_magnitude	1	img		direction
 image::hsv2rgb	1	hsv
 image::lab2rgb	?	lab
@@ -630,6 +657,7 @@ image::watershed	1	surface	markers
 image_folder_dataset	*	dir		classes flip limit mean scale shift size
 image_from_matrix	1	matrix		G R
 image_new	2	width height	b g r
+image_regions	*	labeled	pixel_size unit
 imagesc	1	matrix	colormap
 imbothat	2	img radius / img	se
 imclose	2	img radius / img	se
@@ -653,6 +681,7 @@ imtranslate	3	img dx dy	bbox fill method
 imwarp	2	img M	bbox fill method
 inch	1	v
 ind2sub	2	size k
+indent	*	s pad	with
 index	2	t _
 index_of	2	s sub
 indexof	2	collection value
@@ -672,12 +701,14 @@ interpolate_nan	1	x		method
 intersect	*	a b
 inv	1	A
 inverse_transform	2	_ newX
+invert	?	x
 invhilb	1	n
 iqr	1	x
 irfft	2	half_spectrum n
 is_clipped	1	x	full_scale min_run threshold tol
 is_empty	*	q
 is_full	*	q
+is_readonly	?	path
 is_stable	1	filt
 isbanded	3	A lower upper
 isdiag	1	A
@@ -698,6 +729,9 @@ join	4	w / list delimiter / a b key	how left_on on right_on suffix
 js_exec	*	code	vars
 json2csv	1	str
 json2xml	1	str
+json_delete	*	json path
+json_get	?	json path
+json_set	*	json path value
 jsonify	1	value
 k_fold	3	X y folds	shuffle	seed
 kaiser	2	n beta
@@ -705,6 +739,8 @@ kaiserord	4	freqs amps dev	fs	beta kind window
 kalman_init	2	x0 P0		kind
 kapur_threshold	1	x
 keys	*	d
+kfold	*	n	group k seed
+kill	?	pid
 kmeans	2	X k	init max_iter n_init	seed
 kmeans_centers	2	X k	init max_iter n_init	seed
 kmeans_model	2	X k	init max_iter n_init	seed
@@ -731,16 +767,24 @@ lda_model	2	X y
 learning_curve	*	fit X y	folds metric shuffle sizes	seed
 least_squares	2	_ x0	bootstrap level lower max_iter method seed tol upper
 left	2	s n
-legend	*		alpha columns fontsize frame framealpha ncol pad padding size title
+legend	*	labels	alpha columns fontsize frame framealpha ncol pad padding size title	label
 legendre	2	n x
 len	1	f
 length	1	x
 levene	*	a b	alpha center group
+levenshtein	*	a b
 lfilter	*	b a x
 lgamma	1	x
 like	2	s pattern
 lime_explain	*	model X row	alpha kernel_width n_features output samples	seed
 line	2	length angle_degrees
+line_at	*	s n
+line_col	*	s pos
+line_count	*	s
+line_delete	*	s n count
+line_insert	*	s n text	where
+line_range	*	s first last
+line_set	*	s n text
 linearize	*	f x0	step u0
 lines	1	s		lines normalize page
 linkage	2	X	method
@@ -839,7 +883,7 @@ medfilt2	2	x window
 median	1	x	on_invalid	axis
 median_filter	2	x window
 mel_spectrogram	2	x fs	colormap fmax fmin hop n_mels nfft
-melt	3	df keep	columns name value
+melt	3	df keep columns	columns name value
 mem_usage	0
 memoize	1	f
 meshgrid	2	x y
@@ -859,6 +903,7 @@ mmap_open	*	path
 mmap_read	*	m start len
 mod	?
 mode	1	x		mode
+modified_at	?	path
 monte_carlo	*	f n	seed
 monthly_profile	2	x fs	stat
 move	*	_ dt		kind
@@ -891,6 +936,7 @@ nbininv	3	q r p
 nbinpdf	3	k r p
 nbinrnd	4	r p rows cols		seed
 nbinstat	2	r p
+nbytes	*	s
 nchoosek	2	n k
 ncol	1	df
 neighbors	*	_ id
@@ -935,6 +981,7 @@ otsu_threshold	1	x
 outer	2	u v
 overshoot	1	x	initial_level settle_frac settle_level
 pack	*	values spec	endian
+pad_bytes	*	bytes length	side value
 pad_left	3	s width fill
 pad_right	3	s width fill
 page_send	*	event value
@@ -943,7 +990,7 @@ panel	3	rows cols k
 parallel	*	a b
 param	1	v
 parse_as	2	s template	must_match
-parse_csv	1	str		decimal headers sep
+parse_csv	1	str	comment decimal headers sep types
 parse_json	1	str
 parse_xml	1	str
 partial	2	f a
@@ -1033,7 +1080,7 @@ phase_delay	2	filt n
 pick_file	*		folder many name save title types
 pick_folder	*		folder title
 pid_init	4	Kp Ki Kd dt	integral_clamp
-pie	*	values		donut
+pie	*	values names / values _ _
 pinv	2	A tol
 pipeline	*	stage1
 pivot	5	df rows columns values agg	agg fill on_invalid
@@ -1073,6 +1120,7 @@ pop	*	_
 pop_back	*	_
 pop_front	*	_
 porous	3	Rp Q n
+pos_of	*	s line col
 positional_layer	*
 pow	*	a b
 pow2db	1	x
@@ -1109,10 +1157,12 @@ pptx::theme_colors	*	p
 pptx::to_markdown	*	p
 pptx::to_pdf	*	p path	timeout
 pr_curve	2	actual score
+preciseTimer	?	interval
 precision	2	actual predicted	average pos_label
 predict	*	_ Xnew	alpha beta decision jac kappa method proba variance	kind
 primes	1	n
 print	*	x
+printf	?	fmt
 printtex	1	x
 process	2	p x
 process_is_running	*	p
@@ -1164,6 +1214,7 @@ quantile_normalize	1	X
 queue	0
 quick_mlp	2	X y	epochs kind lr n_classes	proba seed
 qwen_layer	*		ff heads kv_heads rope_base
+r2	*	actual predicted
 rad2deg	*	x
 radam	*		beta1 beta2 eps lr	alpha beta3 momentum nesterov ns_steps optimizer weight_decay
 raincloud	*	data / data1	color rain
@@ -1192,10 +1243,10 @@ read_byte	1	f	timeout
 read_bytes	2	src n	timeout
 read_char	1	f	timeout
 read_chars	2	f n	timeout
-read_csv	1	path	comment decimal headers sep
+read_csv	1	path	comment decimal encoding errors headers sep types
 read_data	1	path
 read_double	1	f	endian timeout
-read_entry	*	archive member	as encoding format max_members max_uncompressed_bytes password text_encoding
+read_entry	*	archive member	as encoding format max_members max_uncompressed_bytes password text_encoding	errors
 read_float	1	f	endian timeout
 read_frame	2	src layout	count crc crc_len crc_over endian max_len on_bad sync timeout
 read_input	0
@@ -1249,12 +1300,14 @@ rename	3	df _ _
 rename_file	*	old new	on_exists
 repeat_str	2	s n
 replace	4	s old new count	case count keep pattern skip
+replace_bytes	?	bytes pattern replacement
 replace_outliers	2	x	fill_method method n_sigma threshold value window	fill
 repmat	3	A m n
 resample_int	3	x L M	fir fs order window
 resample_to	2	signal new_fs	fir order window	Fs t
 reset	1	env / _
 reshape	*	x r c
+residual_acf	*	residuals / actual predicted	lag
 residual_layer	*	layers	activation alpha
 resistor	1	R
 resize	3	img width height	fill method
@@ -1264,6 +1317,7 @@ restore	1	path	strict
 restore_version	*	path version
 return_loss	1	g	z0
 reverse	1	x
+reverse_bytes	?	bytes
 rewind	*	f
 rfe	3	X y n_features	cv_folds kind max_depth	seed
 rfft	1	x	scaling
@@ -1288,6 +1342,7 @@ rmsnorm_layer	*
 rmsprop	*	params	decay eps lr	rho
 rnn_layer	*	hidden	hidden sequences
 robust_scale	1	X
+roc_auc	*	actual scores
 roc_curve	2	actual score
 roll	*	x k dim		axis
 rolling_max	2	x window
@@ -1305,6 +1360,7 @@ rtrim	2	s chars
 run_for	2	duration	count crc crc_len crc_over drain endian max_len on_bad overrun pace realtime sync timeout tolerance
 run_for_stats	0			overrun tolerance
 run_script	*	path	args code cwd echo timeout
+sample_to_time	?	s index
 sandbox_mode	1	on
 sarsa	2	env episodes	alpha epsilon gamma max_steps	seed
 sauvola_threshold	1	image	k r window_size
@@ -1351,11 +1407,14 @@ serial_ports	*
 series	*	a b
 serve	*	port folder	api max_body max_requests open prefix	worker
 set	*	d key value
+set_bit	?	bytes i
 set_metadata	3	s key value
 set_start_time	2	s t	t
 setdiff	*	a b
+setenv	?	name value
 sfdr	1	x	bins freqs fs leak tones	rate
 sgd	*	params	lr	momentum optimizer
+sha256	*	data
 shap_values	*	model X	background max_background method output samples	seed
 shape	1	A
 shapiro	*	x	alpha
@@ -1373,6 +1432,7 @@ signal_unit	2	s unit
 signrank	*	x y	alpha method mu tail
 silhouette	2	X labels
 silhouette_score	2	X labels
+similar	*	a b	metric
 simple_cnn	2	height n_classes	device engine	epochs kind lr seed
 simple_rnn_classifier	3	input_size hidden_size n_classes	device engine	epochs kind lr seed
 simpson	2	y / x y
@@ -1387,6 +1447,7 @@ size	1	A		size
 sizeof	1	x
 skewness	1	x
 sleep	1	duration
+slice_at	*	s pos length
 smc_init	1	K	dt lambda phi
 smith	1	Z	color grid label lw marker markersize ms width z0
 smooth	2	x window	method order
@@ -1412,8 +1473,10 @@ spectrum_normalize	1	X	scaling
 spectrum_unnormalize	1	X		scaling
 spiderplot	*	values / v1 v2	categories color label labels max
 spl	1	s
+splice	*	s pos length text
 splineplot	*	x y	color label
 split	3	s delim limit
+split_time	*	n horizon
 splitlines	1	s	keepends
 sprintf	*	fmt
 sqrt	1	x
@@ -1440,6 +1503,7 @@ stop_grad	1	v
 stop_server	0
 str	1	x
 stratified_split	2	X y	test_size	seed
+strip_ansi	*	s
 sub2ind	3	size r c
 subplot	3	rows cols k
 substr	3	s start length
@@ -1484,6 +1548,8 @@ thd_n	1	x
 theme	1	name
 threshold	2	x level
 tic	0
+time_to_sample	2	s time	time
+timer	?	interval
 timestamps	1	s
 tinv	2	p nu
 title	1	text	align
@@ -1503,6 +1569,7 @@ to_unit	1	s
 to_vec	*	_
 toc	0
 toeplitz	2	c r
+toggle_bit	?	bytes i
 tolower	1	s
 touch	*	path
 toupper	1	s
@@ -1558,12 +1625,13 @@ unique	2	x
 unit_scale	1	name
 units	*	domain
 unpack	*	bytes spec	at endian
+unsetenv	?	name
 unwrap	*	phase period
 update	*	_	alpha beta error_dot jac kappa method resample_threshold seed	i kind
 update_plot	*	x	color decimate label series
 upper	1	s
 upsample	2	x L	fir fs order window
-user_folder	?			name
+user_folder	*			name
 val	1	x
 value_and_grad	2	f x
 value_counts	1	x	missing normalize sort
@@ -1599,6 +1667,7 @@ where	*	mask / cond a b
 wigner_ville	2	x fs	colormap
 window	3	name n	alpha beta std sym	window
 windows	*	x size	hop pad starts tail
+word_wrap	*	s		width
 worker_done	1	w
 wrap	1	x	hi lo
 write	*	_ value
@@ -1608,7 +1677,7 @@ write_bin	2	f bytes
 write_bit	2	f b
 write_byte	2	f b
 write_char	2	f s
-write_csv	2	df path
+write_csv	2	df path	encoding errors
 write_data	2	path x	append strict_time
 write_double	2	f n	endian
 write_float	2	f n	endian

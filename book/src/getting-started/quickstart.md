@@ -589,9 +589,8 @@ saved quickstart_plot.svg
 `.pdf` are both real, implemented vector backends today (`.html` embeds the
 same SVG in a minimal page, `.tikz`/`.tex` emits LaTeX source) — they share
 one draw-command list, so they never visually disagree with each other.
-Full-figure `.png` is the one format **not** implemented yet (it needs a
-real rasterizer); raster `.png` export for actual image data
-(`save_image`) is a separate, already-working feature. See
+`.png` is the same drawing as pixels, `savefig("plot.png", dpi=300)`; the PNG
+of an image instead of a figure comes from `save_image`. See
 [Plotting](../stdlib/plotting.md) for the full chart-type list
 (`stem`/`scatter`/`bar`/`hist`/`heatmap`/`spectrogram`/... ) and subplot
 layout.

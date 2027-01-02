@@ -9,6 +9,8 @@ members = [
     "crates/qu-xlsx",
     "crates/qu-codec",
     "crates/qu-pdf",
+    "crates/qu-raster",
+    "crates/qu-fonts",
     "crates/qu-ooxml",
     "crates/qu-docx",
     "crates/qu-pptx",
@@ -18,7 +20,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.4.53"
+version = "0.4.54"
 edition = "2021"
 license = "Apache-2.0"
 description = "Qu — a scientific scripting language (reference engine)"

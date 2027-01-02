@@ -220,6 +220,9 @@ fn run() -> ExitCode {
     });
 
     let result = match cmd {
+        // the ones with a help of their own answer it themselves
+        command if COMMANDS.contains(&command) && !matches!(command, "editors" | "lsp" | "help")
+            && matches!(args.get(1).map(String::as_str), Some("--help" | "-h")) => cmd_help(&args[..1]),
         "run" => cmd_run(&args[1..]),
         "build" => build_cmd::cmd_build(&args[1..]),
         "gui" => {
@@ -247,10 +250,8 @@ fn run() -> ExitCode {
         }
         // Printing the banner is the right answer to "no arguments" and
         // to an explicit request, and both must keep exiting 0.
-        "help" | "--help" | "-h" => {
-            print_help();
-            Ok(())
-        }
+        "help" | "--help" | "-h" => cmd_help(args.get(1..).unwrap_or(&[])),
+
         // `qu 0.93*43`: a sum needs no command.
         first if starts_a_sum(first) && !std::path::Path::new(first).is_file() => cmd_eval(eval_source(&args).as_deref()),
         // Anything else is a MISTAKE, and used to be answered with the
@@ -302,7 +303,7 @@ fn warn_unrun_timers(it: &qu_interp::Interp, result: &Result<(), String>) {
 /// the end of the run push it out. Unbuffered, 300k `print`s into a pipe
 /// took 1.26s against 0.19s.
 const COMMANDS: &[&str] = &[
-    "run", "build", "gui", "parse", "check", "tokens", "ast", "eval", "diary", "docs", "repl", "kernel", "mcp", "lsp", "test", "fmt", "editors",
+    "run", "build", "gui", "parse", "check", "compare", "tokens", "ast", "eval", "diary", "docs", "repl", "kernel", "mcp", "lsp", "test", "fmt", "editors",
     "version", "help",
 ];
 
@@ -420,16 +421,31 @@ fn render_emitted_figure(fig: &qu_interp::plotting::Figure, path: &str) -> Resul
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    Ok(match ext.as_str() {
+    p::unknown_commands();
+    let bytes = match ext.as_str() {
         "html" | "htm" => p::render_html(fig, fig.width, fig.height, fig.publication).into_bytes(),
         "tikz" | "tex" => p::render_tikz(fig, fig.width, fig.height).into_bytes(),
-        "pdf" => p::render_pdf(fig, fig.width, fig.height),
+        "pdf" | "png" => {
+            let (bytes, missing) = if ext == "pdf" {
+                p::render_pdf_and_missing(fig, fig.width, fig.height)
+            } else {
+                p::render_png(fig, fig.width, fig.height, 200.0)?
+            };
+            for note in p::font_notes(&missing, path) {
+                eprintln!("qu: warning: {note}");
+            }
+            bytes
+        }
         // The editable form (`load_figure` reopens it): the whole figure
         // state rather than a picture of it.
         "qufig" => qu_interp::qufig::to_string(fig)?.into_bytes(),
         // `.svg` and anything else: the long-standing behaviour.
         _ => p::render_svg(fig, fig.width, fig.height, fig.publication).into_bytes(),
-    })
+    };
+    if let Some(note) = p::formula_note(path).filter(|_| !matches!(ext.as_str(), "tikz" | "tex")) {
+        eprintln!("qu: warning: {note}");
+    }
+    Ok(bytes)
 }
 
 /// `fig.svg` + 2 -> `fig_2.svg`. Keeps the extension where it belongs
@@ -2207,55 +2223,123 @@ fn kernel_run_response(
     })
 }
 
+const COMMANDS_TEXT: &str = r#"commands:
+  run <file.qu>     parse + execute a script
+  <file.qu> [args]  the same as `run <file.qu>` (options may come first: `qu --live x.qu`)
+  run <file.qu> [--max-time <s>] [--max-memory <MB>]   hard resource caps; kills the
+                    process with a clear message identifying which limit was hit
+  run <file.qu> --sandbox   deny network/process/file-write builtins at call time
+  run <file.qu> --dry-run   run, but skip (and report) calls that write or delete files
+  run <file.qu> --watch   run again every time the script file is saved
+  run <file.qu> --profile [--profile-output <path>]   time per line and function, and peak RSS
+  run <file.qu> --folder <folder>   look for imports there, not beside the file
+  run <file.qu> --report <path.html>   additive: also write a self-contained HTML report
+                    (source + captured output + any figure, retro window-chrome styled)
+  build <file.qu> [-o <output>] [--with <file or folder>] [--icon <file.ico>] [--name <text>]
+                    [--version <1.2.3>] [--target linux|linux-arm64|linux-static|windows|windows-arm64]
+                    [--qu <file>] [--console | --no-console]   make a program of its own that runs
+                    the script on a PC without Qu; the pages of open_app(...) and the files of
+                    program_file(...) go in by themselves, others with --with
+  gui <file.qu>     for a programmatic host (Qu Studio): the windows of a script as JSON on
+                    stdin/stdout -- `qu run` shows them to you
+  check <file.qu ...> [--json]   syntax, and unknown functions, names and options; runs nothing
+  compare <old.qu> <new.qu> [--runs <n>] [--rtol <x>] [--ignore <a,b>] [--json]   run both in turn:
+                    are printed text, figures and variables the same, and which one is faster?
+  parse <file.qu> [--json]   parse only (corpus acceptance); --json for structured diagnostics
+  tokens <file.qu>  dump the token stream
+  ast <file.qu>     dump the parsed AST
+  eval "<src>"      run a one-liner; a last expression prints its value
+  <sum>             work it out: `qu 0.93*43`, `qu "sqrt(2)*3 V"`
+  diary <file.qu> [-o out.html]   run + export a Jupyter-style HTML transcript
+  docs --json       dump the builtin reference table (name/signature/summary/chapter) as JSON
+  repl [<file.qu>]  the prompt, also with `qu` alone: answers appear while you type,
+                    Tab completes; with a file, run it first and keep its variables
+  kernel            persistent-interpreter JSON protocol on stdin/stdout, for a
+                    programmatic host (e.g. QuStudio's Run button) -- not for humans
+  mcp [--allow-write] [--timeout <s>] [--memory <MB>] [--root <dir>]
+                    Model Context Protocol server on stdin/stdout, so an
+                    assistant can run Qu instead of guessing at it
+  lsp [--stdio]     Language Server Protocol server on stdin/stdout: diagnostics, hover,
+                    completion, signature help, outline and go-to-definition for any
+                    editor with an LSP client (see editors/README.md)
+  test [paths] [--filter <s>] [--fail-fast] [--json]   run every top-level test_*() function
+                    (fresh interpreter per file; a file with none runs as a script);
+                    exit 1 on any failure, 2 if no tests were found
+  fmt [paths] [--check] [--stdin]   conservative lexer-driven formatter (indentation, spacing,
+                    trailing whitespace); --check exits 1 listing files that would change
+  editors detect|status|install|uninstall|check   editor plugins (VS Code, VSCodium, Cursor, Windsurf,
+                    Notepad++, Sublime, Vim, Neovim) and the Jupyter kernel; `qu editors --help`
+  version           print version
+"#;
+
 fn print_help() {
     println!("qu {} — reference engine (specification-first)\n", env!("CARGO_PKG_VERSION"));
-    print!(
-        "commands:\n  \
-         run <file.qu>     parse + execute a script\n  \
-         <file.qu> [args]  the same as `run <file.qu>` (options may come first: `qu --live x.qu`)\n  \
-         run <file.qu> [--max-time <s>] [--max-memory <MB>]   hard resource caps; kills the\n  \
-                           process with a clear message identifying which limit was hit\n  \
-         run <file.qu> --sandbox   deny network/process/file-write builtins at call time\n  \
-         run <file.qu> --dry-run   run, but skip (and report) calls that write or delete files\n  \
-         run <file.qu> --watch   run again every time the script file is saved\n  \
-         run <file.qu> --profile [--profile-output <path>]   time per line and function, and peak RSS\n  \
-         run <file.qu> --folder <folder>   look for imports there, not beside the file\n  \
-         run <file.qu> --report <path.html>   additive: also write a self-contained HTML report\n  \
-                           (source + captured output + any figure, retro window-chrome styled)\n  \
-         build <file.qu> [-o <output>] [--with <file or folder>] [--icon <file.ico>] [--name <text>]\n  \
-                           [--version <1.2.3>] [--target linux|linux-arm64|linux-static|windows|windows-arm64]\n  \
-                           [--qu <file>] [--console | --no-console]   make a program of its own that runs\n  \
-                           the script on a PC without Qu; the pages of open_app(...) and the files of\n  \
-                           program_file(...) go in by themselves, others with --with\n  \
-         check <file.qu ...> [--json]   syntax, and unknown functions, names and options; runs nothing\n  \
-         compare <old.qu> <new.qu> [--runs <n>] [--rtol <x>] [--ignore <a,b>] [--json]   run both in turn:\n  \
-         are printed text, figures and variables the same, and which one is faster?\n  \
-         parse <file.qu> [--json]   parse only (corpus acceptance); --json for structured diagnostics\n  \
-         tokens <file.qu>  dump the token stream\n  \
-         ast <file.qu>     dump the parsed AST\n  \
-         eval \"<src>\"      run a one-liner; a last expression prints its value\n  \
-         <sum>             work it out: `qu 0.93*43`, `qu \"sqrt(2)*3 V\"`\n  \
-         diary <file.qu> [-o out.html]   run + export a Jupyter-style HTML transcript\n  \
-         docs --json       dump the builtin reference table (name/signature/summary/chapter) as JSON\n  \
-         repl [<file.qu>]  the prompt, also with `qu` alone: answers appear while you type,\n  \
-                           Tab completes; with a file, run it first and keep its variables\n  \
-         kernel            persistent-interpreter JSON protocol on stdin/stdout, for a\n  \
-                           programmatic host (e.g. QuStudio's Run button) -- not for humans\n  \
-         mcp [--allow-write] [--timeout <s>] [--memory <MB>] [--root <dir>]\n  \
-                           Model Context Protocol server on stdin/stdout, so an\n  \
-                           assistant can run Qu instead of guessing at it\n  \
-         lsp [--stdio]     Language Server Protocol server on stdin/stdout: diagnostics, hover,\n  \
-                           completion, signature help, outline and go-to-definition for any\n  \
-                           editor with an LSP client (see editors/README.md)\n  \
-         test [paths] [--filter <s>] [--fail-fast] [--json]   run every top-level test_*() function\n  \
-                           (fresh interpreter per file; a file with none runs as a script);\n  \
-                           exit 1 on any failure, 2 if no tests were found\n  \
-         fmt [paths] [--check] [--stdin]   conservative lexer-driven formatter (indentation, spacing,\n  \
-                           trailing whitespace); --check exits 1 listing files that would change\n  \
-         editors detect|status|install|uninstall|check   editor plugins (VS Code, VSCodium, Cursor, Windsurf,\n  \
-                           Notepad++, Sublime, Vim, Neovim) and the Jupyter kernel; `qu editors --help`\n  \
-         version           print version\n"
-    );
+    print!("{COMMANDS_TEXT}");
+    println!("\n`qu help <command>` shows one of them, `qu help <function>` a function of the language.");
+}
+
+/// The lines of one command: each one that begins with its name, and what
+/// belongs to it below.
+fn help_of(command: &str) -> Option<String> {
+    let mut found = String::new();
+    let mut mine = false;
+    for line in COMMANDS_TEXT.lines().skip(1) {
+        if !line.starts_with("    ") {
+            mine = line.split_whitespace().next() == Some(command);
+        }
+        if mine {
+            found.push_str(line);
+            found.push('\n');
+        }
+    }
+    (!found.is_empty()).then_some(found)
+}
+
+/// `qu help build`, `qu build --help`, `qu help plot`.
+fn cmd_help(asked: &[String]) -> Result<(), String> {
+    let Some(what) = asked.first() else {
+        print_help();
+        return Ok(());
+    };
+    if let Some(text) = help_of(what) {
+        print!("{text}");
+        return Ok(());
+    }
+    let what = asked.join(" ");
+    let documented = qu_interp::builtin_docs::BUILTIN_DOCS.iter().any(|d| d.name == what);
+    if documented || qu_interp::BUILTIN_NAMES.contains(&what.as_str()) || qu_syntax::COMMAND_VERBS.contains(&what.as_str()) {
+        return cmd_eval(Some(&format!("help(\"{what}\")")));
+    }
+    let found = functions_about(&what);
+    if found.is_empty() {
+        return Err(format!("there is no command and no function about `{what}` -- `qu help` lists the commands, and the handbook is at https://kallelay.github.io/Qu"));
+    }
+    let most = 25;
+    for d in found.iter().take(most) {
+        let line: String = d.summary.chars().take(90).collect();
+        let more = if line.len() < d.summary.len() { "..." } else { "" };
+        println!("  {:<22} {line}{more}", d.name);
+    }
+    if found.len() > most {
+        println!("  ... and {} more; `qu help {what} <another word>` finds fewer", found.len() - most);
+    }
+    println!("\n`qu help <function>` shows one of them.");
+    Ok(())
+}
+
+/// The functions with all these words in their name, then those with them in
+/// their description.
+fn functions_about(what: &str) -> Vec<&'static qu_interp::builtin_docs::BuiltinDoc> {
+    let words: Vec<String> = what.to_lowercase().split_whitespace().map(str::to_string).collect();
+    let docs = qu_interp::builtin_docs::BUILTIN_DOCS;
+    let named = |d: &&qu_interp::builtin_docs::BuiltinDoc| words.iter().all(|w| d.name.to_lowercase().contains(w.as_str()));
+    // "if" and "to" are in every second description
+    let tells = words.iter().any(|w| w.chars().count() > 2);
+    let about = |d: &&qu_interp::builtin_docs::BuiltinDoc| {
+        let text = format!("{} {}", d.name, d.summary).to_lowercase();
+        tells && words.iter().all(|w| text.contains(w.as_str()))
+    };
+    docs.iter().filter(named).chain(docs.iter().filter(|d| !named(d) && about(d))).collect()
 }
 
 #[cfg(test)]

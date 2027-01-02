@@ -357,7 +357,8 @@ impl Names {
                     if let Some(a) = alias {
                         self.modules.insert(a.clone(), String::new());
                     }
-                    let asked = Path::new(path);
+                    let real = crate::qfs::normalize_os_path(path);
+                    let asked = Path::new(&*real);
                     let full = match dir {
                         _ if asked.is_absolute() => asked.to_path_buf(),
                         Some(d) => d.join(asked),
@@ -372,13 +373,6 @@ impl Names {
                     match std::fs::read_to_string(&full).ok().and_then(|src| qu_syntax::parse(&src).ok()) {
                         Some(p) => self.bind_block(&p.stmts, full.parent(), read),
                         None => self.complete = false,
-                    }
-                }
-                // `with image` ... `.sobel()`: the members of the module, as
-                // after `import image`.
-                Stmt::With { module, .. } => {
-                    if MODULE_EXPORTS.iter().any(|(m, _)| m == module) {
-                        self.modules.insert(module.clone(), module.clone());
                     }
                 }
                 Stmt::Function { name, params, body, .. } => {

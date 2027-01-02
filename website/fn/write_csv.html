@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>write_csv — Qu function reference</title>
-<meta name="description" content="write_csv(df, path) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is the destination file. A…">
+<meta name="description" content="write_csv(df, path, [encoding=], [errors=]) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/write_csv.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="write_csv — Qu function reference">
-<meta property="og:description" content="write_csv(df, path) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is the destination file. A…">
+<meta property="og:description" content="write_csv(df, path, [encoding=], [errors=]) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/write_csv.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="write_csv — Qu function reference">
-<meta name="twitter:description" content="write_csv(df, path) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is the destination file. A…">
+<meta name="twitter:description" content="write_csv(df, path, [encoding=], [errors=]) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"write_csv","item":"https://qu.kallelay.com/fn/write_csv.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"write_csv","description":"write_csv(df, path) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is the destination file. A…","url":"https://qu.kallelay.com/fn/write_csv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"write_csv","description":"write_csv(df, path, [encoding=], [errors=]) in the Qu programming language. Writes a Table to a CSV file. df (Table) is the data to write. path (string) is…","url":"https://qu.kallelay.com/fn/write_csv.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,18 @@
 <h1>write_csv</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/file-io.html">File I/O</a></p>
-<pre class="fnsig"><code>write_csv(df, path)</code></pre>
-<p class="fnnote">Input: df, path &middot; Output: no output</p>
+<pre class="fnsig"><code>write_csv(df, path, [encoding=], [errors=])</code></pre>
+<p class="fnnote">Input: df, path, encoding, errors &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Writes a <code>Table</code> to a CSV file. <code>df</code> (Table) is the data to write. <code>path</code> (string) is the destination file. A text or a name with a comma, a quote, a line break or a space at an end is put in quotes (<em>since v0.4.53</em>).</p>
+<p>Writes a <code>Table</code> to a CSV file. <code>df</code> (Table) is the data to write. <code>path</code> (string) is the destination file. <code>encoding=</code> and <code>errors=</code> are those of <code>write_text</code> (<em>since v0.4.54</em>); <code>encoding="utf-8-sig"</code> puts the mark before the text by which Excel knows that <code>ä</code> or <code>电</code> is in it. A text or a name with a comma, a quote, a line break or a space at an end is put in quotes (<em>since v0.4.53</em>).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>write_csv(df, path)</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table</span><span class="iodesc"><code>df</code> (Table) is the data to write.</span></div>
+<tr><td class="iocode"><code>write_csv(df, path, [encoding=], [errors=])</code></td><td><div class="ioitem"><code>df</code> <span class="iotype">Table</span><span class="iodesc"><code>df</code> (Table) is the data to write.</span></div>
 <div class="ioitem"><code>path</code> <span class="iotype">string</span><span class="iodesc"><code>path</code> (string) is the destination file.</span></div>
+<div class="ioitem"><code>encoding</code> <span class="iotype">optional</span><span class="iodesc"><code>encoding=</code> and <code>errors=</code> are those of <code>write_text</code> (<em>since v0.4.54</em>).</span></div>
+<div class="ioitem"><code>errors</code> <span class="iotype">optional</span><span class="iodesc">as for <code>encoding</code> above</span></div>
 </td><td><span class="ionone">no output</span></td><td>Writes a <code>Table</code> to a CSV file. A text or a name with a comma, a quote, a line break or a space at an end is put in quotes (<em>since v0.4.53</em>).</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -143,30 +145,30 @@ standardized temp[0] = -0.8275
 mean(standardized) = -0.0000, std(standardized) = 1.0000</pre></div><figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="'Inter', 'Latin Modern Math', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 
 <rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
-<rect x="314.22" y="48.00" width="143.41" height="143.41" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>temp, temp: 1</title></rect>
-<text x="385.92" y="125.94" font-size="17.82" text-anchor="middle" fill="#ffffff">1</text>
-<rect x="457.62" y="48.00" width="143.41" height="143.41" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>temp, humidity: -0.997</title></rect>
-<text x="529.33" y="125.94" font-size="17.82" text-anchor="middle" fill="#111111">-0.997</text>
-<rect x="601.03" y="48.00" width="143.41" height="143.41" rx="0" fill="#f6fbff" stroke="#ffffff" opacity="1"><title>temp, pressure: -0.991</title></rect>
-<text x="672.73" y="125.94" font-size="17.82" text-anchor="middle" fill="#111111">-0.991</text>
-<rect x="314.22" y="191.41" width="143.41" height="143.41" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>humidity, temp: -0.997</title></rect>
-<text x="385.92" y="269.35" font-size="17.82" text-anchor="middle" fill="#111111">-0.997</text>
-<rect x="457.62" y="191.41" width="143.41" height="143.41" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>humidity, humidity: 1</title></rect>
-<text x="529.33" y="269.35" font-size="17.82" text-anchor="middle" fill="#ffffff">1</text>
-<rect x="601.03" y="191.41" width="143.41" height="143.41" rx="0" fill="#094896" stroke="#ffffff" opacity="1"><title>humidity, pressure: 0.984</title></rect>
-<text x="672.73" y="269.35" font-size="17.82" text-anchor="middle" fill="#ffffff">0.984</text>
-<rect x="314.22" y="334.81" width="143.41" height="143.41" rx="0" fill="#f6fbff" stroke="#ffffff" opacity="1"><title>pressure, temp: -0.991</title></rect>
-<text x="385.92" y="412.75" font-size="17.82" text-anchor="middle" fill="#111111">-0.991</text>
-<rect x="457.62" y="334.81" width="143.41" height="143.41" rx="0" fill="#094896" stroke="#ffffff" opacity="1"><title>pressure, humidity: 0.984</title></rect>
-<text x="529.33" y="412.75" font-size="17.82" text-anchor="middle" fill="#ffffff">0.984</text>
-<rect x="601.03" y="334.81" width="143.41" height="143.41" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>pressure, pressure: 1</title></rect>
-<text x="672.73" y="412.75" font-size="17.82" text-anchor="middle" fill="#ffffff">1</text>
-<text x="304.50" y="125.37" font-size="16.2" text-anchor="end" fill="#444444">temp</text>
-<text x="304.50" y="268.78" font-size="16.2" text-anchor="end" fill="#444444">humidity</text>
-<text x="304.50" y="412.19" font-size="16.2" text-anchor="end" fill="#444444">pressure</text>
-<text x="385.92" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 385.92 504.14)">temp</text>
-<text x="529.33" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 529.33 504.14)">humidity</text>
-<text x="672.73" y="504.14" font-size="16.2" text-anchor="middle" fill="#444444" transform="rotate(-30 672.73 504.14)">pressure</text>
+<rect x="363.96" y="54.67" width="129.65" height="129.65" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>temp, temp: 1</title></rect>
+<text x="428.78" y="127.81" font-size="23.760000000000005" text-anchor="middle" fill="#ffffff">1</text>
+<rect x="493.61" y="54.67" width="129.65" height="129.65" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>temp, humidity: -0.997</title></rect>
+<text x="558.44" y="127.81" font-size="23.760000000000005" text-anchor="middle" fill="#111111">-0.997</text>
+<rect x="623.26" y="54.67" width="129.65" height="129.65" rx="0" fill="#f6fbff" stroke="#ffffff" opacity="1"><title>temp, pressure: -0.991</title></rect>
+<text x="688.09" y="127.81" font-size="23.760000000000005" text-anchor="middle" fill="#111111">-0.991</text>
+<rect x="363.96" y="184.32" width="129.65" height="129.65" rx="0" fill="#f7fbff" stroke="#ffffff" opacity="1"><title>humidity, temp: -0.997</title></rect>
+<text x="428.78" y="257.46" font-size="23.760000000000005" text-anchor="middle" fill="#111111">-0.997</text>
+<rect x="493.61" y="184.32" width="129.65" height="129.65" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>humidity, humidity: 1</title></rect>
+<text x="558.44" y="257.46" font-size="23.760000000000005" text-anchor="middle" fill="#ffffff">1</text>
+<rect x="623.26" y="184.32" width="129.65" height="129.65" rx="0" fill="#094896" stroke="#ffffff" opacity="1"><title>humidity, pressure: 0.984</title></rect>
+<text x="688.09" y="257.46" font-size="23.760000000000005" text-anchor="middle" fill="#ffffff">0.984</text>
+<rect x="363.96" y="313.97" width="129.65" height="129.65" rx="0" fill="#f6fbff" stroke="#ffffff" opacity="1"><title>pressure, temp: -0.991</title></rect>
+<text x="428.78" y="387.11" font-size="23.760000000000005" text-anchor="middle" fill="#111111">-0.991</text>
+<rect x="493.61" y="313.97" width="129.65" height="129.65" rx="0" fill="#094896" stroke="#ffffff" opacity="1"><title>pressure, humidity: 0.984</title></rect>
+<text x="558.44" y="387.11" font-size="23.760000000000005" text-anchor="middle" fill="#ffffff">0.984</text>
+<rect x="623.26" y="313.97" width="129.65" height="129.65" rx="0" fill="#084594" stroke="#ffffff" opacity="1"><title>pressure, pressure: 1</title></rect>
+<text x="688.09" y="387.11" font-size="23.760000000000005" text-anchor="middle" fill="#ffffff">1</text>
+<text x="351.00" y="127.05" font-size="21.6" text-anchor="end" fill="#444444">temp</text>
+<text x="351.00" y="256.71" font-size="21.6" text-anchor="end" fill="#444444">humidity</text>
+<text x="351.00" y="386.36" font-size="21.6" text-anchor="end" fill="#444444">pressure</text>
+<text x="428.78" y="472.78" font-size="21.6" text-anchor="middle" fill="#444444">temp</text>
+<text x="558.44" y="472.78" font-size="21.6" text-anchor="middle" fill="#444444">humidity</text>
+<text x="688.09" y="472.78" font-size="21.6" text-anchor="middle" fill="#444444">pressure</text>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/quickstart.html">quickstart</a></p>
 </main>
 </div>
@@ -179,7 +181,7 @@ mean(standardized) = -0.0000, std(standardized) = 1.0000</pre></div><figure clas
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

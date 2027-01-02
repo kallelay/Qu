@@ -29,6 +29,9 @@
 //! `C:/..`, `C:\..`, `\\server\share` and `\\?\C:\..` are returned as they
 //! came.
 //!
+//! On every system a path may begin with a folder of the user (v0.4.54):
+//! `~/x`, `documents:/x`, `temp:/x`, with the names of `user_folder`.
+//!
 //! WHAT IS DELIBERATELY NOT TRANSLATED:
 //!
 //! * `/tmp` (and `/usr`, `/home`, ...). In Git-Bash `/tmp` is a folder inside
@@ -36,7 +39,7 @@
 //!   to Windows itself it is `\tmp` on the current drive. Four tools, four
 //!   answers: there is no "right" one to pick, and guessing would silently
 //!   write a file to a place the user is not looking at. Scripts that want a
-//!   scratch folder should use `getenv("TEMP")` or a relative path.
+//!   scratch folder should use `temp:/` or a relative path.
 //! * `/mnt/c/...`. That is WSL's mount point, and a Qu running inside WSL is
 //!   the Linux build, where `/mnt/c` is already real. A Windows build that is
 //!   handed `/mnt/c/x` was not given a path from any shell it can see.
@@ -81,9 +84,38 @@ pub fn normalize_os_path_for(p: &str, windows: bool) -> Cow<'_, str> {
     Cow::Owned(format!("{}:{}", letter.to_ascii_uppercase(), tail))
 }
 
-/// [`normalize_os_path_for`] for the OS this build runs on.
+/// [`normalize_os_path_for`] for the OS this build runs on, and the folders of
+/// the user (v0.4.54): `~/x`, `documents:/x`.
 pub fn normalize_os_path(p: &str) -> Cow<'_, str> {
-    normalize_os_path_for(p, cfg!(windows))
+    match in_user_folder(p) {
+        Some(full) => Cow::Owned(full),
+        None => normalize_os_path_for(p, cfg!(windows)),
+    }
+}
+
+/// The name of a folder that `user_folder` knows, and what follows it. `~` is
+/// the one of the user, as in every shell. `C:` is a drive, `http:` no folder.
+fn named_folder(p: &str) -> Option<(&str, &str)> {
+    let (name, rest) = match p.strip_prefix('~') {
+        Some(rest) => ("home", rest),
+        None => p.split_once(':').filter(|(name, _)| name.len() > 1)?,
+    };
+    (rest.is_empty() || rest.starts_with(['/', '\\'])).then(|| (name, rest.trim_start_matches(['/', '\\'])))
+}
+
+fn in_user_folder(p: &str) -> Option<String> {
+    let (name, rest) = named_folder(p)?;
+    let mut full = crate::program_ops::folder_in_path(name)?;
+    if !rest.is_empty() {
+        full.push(rest);
+    }
+    Some(full.to_string_lossy().into_owned())
+}
+
+/// Does the path begin in a folder of the user, so that it leads to the same
+/// place from everywhere?
+pub fn is_in_user_folder(p: &str) -> bool {
+    named_folder(p).is_some_and(|(name, _)| crate::program_ops::is_folder(name))
 }
 
 /// A `Path` view of the same thing; a path that is not valid UTF-8 cannot
@@ -111,17 +143,34 @@ pub fn path(p: impl AsRef<Path>) -> PathBuf {
     }
 }
 
+/// Say what a path that leads nowhere may have meant: a file inside the
+/// program (see `qu build`), or a folder of the user.
+fn explained<T>(p: &Path, got: io::Result<T>) -> io::Result<T> {
+    got.map_err(|err| {
+        if let Some(name) = (err.kind() == io::ErrorKind::NotFound).then(|| crate::program_ops::carried(p)).flatten() {
+            return io::Error::new(err.kind(), format!("{err} -- it is inside this program, where program_file(\"{name}\") finds it"));
+        }
+        // "document:/x"; not "http://x"
+        match p.to_str().and_then(named_folder) {
+            Some((name, rest)) if !crate::program_ops::is_folder(name) && !p.to_string_lossy().contains("://") && name.chars().all(char::is_alphabetic) && !rest.is_empty() => {
+                io::Error::new(err.kind(), format!("{err} -- the folders that a path can begin with are ~/, {}", crate::program_ops::folder_starts()))
+            }
+            _ => err,
+        }
+    })
+}
+
 pub fn read(p: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     may_open(p.as_ref())?;
-    std::fs::read(norm(p.as_ref()))
+    explained(p.as_ref(), std::fs::read(norm(p.as_ref())))
 }
 pub fn read_to_string(p: impl AsRef<Path>) -> io::Result<String> {
     may_open(p.as_ref())?;
-    std::fs::read_to_string(norm(p.as_ref()))
+    explained(p.as_ref(), std::fs::read_to_string(norm(p.as_ref())))
 }
 pub fn write(p: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
     may_write()?;
-    std::fs::write(norm(p.as_ref()), contents)
+    explained(p.as_ref(), std::fs::write(norm(p.as_ref()), contents))
 }
 /// For a file of our own that is gone after the call, such as the script a
 /// second program is started with: it is not the script that writes it.
@@ -229,7 +278,7 @@ pub(crate) fn may_open(p: &Path) -> io::Result<()> {
     }
 }
 
-fn may_write() -> io::Result<()> {
+pub(crate) fn may_write() -> io::Result<()> {
     if CLOSED.get() {
         return Err(io::Error::new(io::ErrorKind::PermissionDenied, "with --sandbox or --dry-run no file is written"));
     }
@@ -303,6 +352,11 @@ pub fn metadata(p: impl AsRef<Path>) -> io::Result<Metadata> {
     elsewhere(p.as_ref())?;
     std::fs::metadata(norm(p.as_ref()))
 }
+/// `metadata` of a link itself, not of what it leads to.
+pub fn symlink_metadata(p: impl AsRef<Path>) -> io::Result<Metadata> {
+    elsewhere(p.as_ref())?;
+    std::fs::symlink_metadata(norm(p.as_ref()))
+}
 pub fn read_dir(p: impl AsRef<Path>) -> io::Result<ReadDir> {
     may_open(p.as_ref())?;
     std::fs::read_dir(norm(p.as_ref()))
@@ -322,12 +376,12 @@ pub fn copy(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<u64> {
 /// `File::open`.
 pub fn file_open(p: impl AsRef<Path>) -> io::Result<File> {
     may_open(p.as_ref())?;
-    File::open(norm(p.as_ref()))
+    explained(p.as_ref(), File::open(norm(p.as_ref())))
 }
 /// `File::create`.
 pub fn file_create(p: impl AsRef<Path>) -> io::Result<File> {
     may_write()?;
-    File::create(norm(p.as_ref()))
+    explained(p.as_ref(), File::create(norm(p.as_ref())))
 }
 pub fn exists(p: impl AsRef<Path>) -> bool {
     norm(p.as_ref()).exists()

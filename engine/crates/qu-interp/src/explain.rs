@@ -74,6 +74,15 @@ impl Predictor {
         Ok(Predictor { model, output })
     }
 
+    /// For each column its categories, when the model has them: a number between
+    /// two of those means nothing.
+    fn categories(&self, d: usize) -> Vec<Option<Vec<f64>>> {
+        match &self.model {
+            Value::Model(m) if boosting::is(m) => boosting::categories_of(m, d),
+            _ => vec![None; d],
+        }
+    }
+
     /// The names of the `d` columns, if the model learned from a table. The
     /// answers have the order of these, whatever order X has.
     fn names(&self, d: usize) -> Option<Value> {
@@ -369,27 +378,66 @@ fn lime_explain(interp: &mut Interp, args: &[Value], style: &[(String, Value)], 
     }
     let n_features = (style_num(style, "n_features").unwrap_or(d.min(10) as f64) as usize).clamp(1, d);
 
-    let mean: Vec<f64> = (0..d).map(|j| matrix_col(&x, j).iter().sum::<f64>() / n as f64).collect();
-    let sd: Vec<f64> = (0..d)
+    // A category is the one of the row (1) or another one (0), taken from the
+    // data; a number varies around its mean.
+    let kinds: Vec<bool> = p.categories(d).iter().map(Option::is_some).collect();
+    // Missing values say nothing about where the others lie.
+    let (mean, sd): (Vec<f64>, Vec<f64>) = (0..d)
         .map(|j| {
-            let c = matrix_col(&x, j);
-            let v = c.iter().map(|v| (v - mean[j]).powi(2)).sum::<f64>() / n.max(2).saturating_sub(1).max(1) as f64;
-            if v > 0.0 { v.sqrt() } else { 1.0 }
+            if kinds[j] {
+                return (0.0, 1.0);
+            }
+            let c: Vec<f64> = matrix_col(&x, j).into_iter().filter(|v| !v.is_nan()).collect();
+            let mean = c.iter().sum::<f64>() / c.len().max(1) as f64;
+            let var = c.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / c.len().saturating_sub(1).max(1) as f64;
+            (mean, if var > 0.0 { var.sqrt() } else { 1.0 })
+        })
+        .unzip();
+    // A value that the row lacks counts as the mean.
+    let xs: Vec<f64> = (0..d)
+        .map(|j| match instance[j] {
+            _ if kinds[j] => 1.0,
+            v if v.is_nan() => 0.0,
+            v => (v - mean[j]) / sd[j],
         })
         .collect();
-    let xs: Vec<f64> = (0..d).map(|j| (instance[j] - mean[j]) / sd[j]).collect();
 
     let mut rng = Rng::new(seed.unwrap_or(0));
     let mut z: Vec<Vec<f64>> = Vec::with_capacity(samples);
+    let mut batch: Vec<Vec<f64>> = Vec::with_capacity(samples + 1);
     z.push(xs.clone());
+    batch.push((0..d).map(|j| if kinds[j] { instance[j] } else { xs[j] * sd[j] + mean[j] }).collect());
     for _ in 1..samples {
-        z.push((0..d).map(|_| rng.normal()).collect());
+        let (mut near, mut point) = (Vec::with_capacity(d), Vec::with_capacity(d));
+        for j in 0..d {
+            if kinds[j] {
+                let v = x.get((rng.next_u64() % n as u64) as usize, j).unwrap_or(f64::NAN);
+                near.push(f64::from(u8::from(v == instance[j] || v.is_nan() && instance[j].is_nan())));
+                point.push(v);
+            } else {
+                let v = rng.normal();
+                near.push(v);
+                point.push(v * sd[j] + mean[j]);
+            }
+        }
+        z.push(near);
+        batch.push(point);
     }
-    let points: Vec<Vec<f64>> = z.iter().map(|r| (0..d).map(|j| r[j] * sd[j] + mean[j]).collect()).collect();
-    let mut batch = points;
-    batch.push(instance.clone());
+    // Many models give no answer for a row with a gap. Its prediction is then
+    // the one of the first sample, which has the means in the gaps.
+    let gap = instance.iter().any(|v| v.is_nan());
+    if !gap {
+        batch.push(instance.clone());
+    }
     let preds = p.call(interp, "lime_explain", rows_to_matrix(batch)?)?;
-    let prediction = preds[samples];
+    let prediction = match gap {
+        false => preds[samples],
+        true => match p.call(interp, "lime_explain", rows_to_matrix(vec![instance.clone()])?) {
+            // the end of the program, and not the model's answer to a gap
+            Err(err) if interp.exit_code.is_some() || err.msg.ends_with("interrupted") => return Err(err),
+            answer => answer.ok().and_then(|v| v.first().copied()).filter(|v| v.is_finite()).unwrap_or(preds[0]),
+        },
+    };
     let y = &preds[..samples];
     let w: Vec<f64> = z
         .iter()
@@ -467,12 +515,24 @@ fn partial_dependence(interp: &mut Interp, args: &[Value], style: &[(String, Val
         return e("partial_dependence: grid must be at least 2");
     }
     let col = matrix_col(&x, feature);
-    let lo = col.iter().cloned().fold(f64::INFINITY, f64::min);
-    let hi = col.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    if lo == hi {
-        return e(format!("partial_dependence: column {feature} is constant"));
-    }
-    let grid: Vec<f64> = (0..grid_n).map(|i| lo + (hi - lo) * i as f64 / (grid_n - 1) as f64).collect();
+    let categories = p.categories(d).swap_remove(feature);
+    let grid: Vec<f64> = if let Some(known) = &categories {
+        // Every category, or with `grid=` so many of the most frequent ones.
+        let mut often: Vec<(usize, f64)> = known.iter().map(|k| (col.iter().filter(|v| *v == k).count(), *k)).collect();
+        if style_num(style, "grid").is_some() {
+            often.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)));
+            often.truncate(grid_n);
+        }
+        often.into_iter().map(|c| c.1).collect()
+    } else {
+        let lo = col.iter().cloned().fold(f64::INFINITY, f64::min);
+        let hi = col.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        if lo == hi {
+            return e(format!("partial_dependence: column {feature} is constant"));
+        }
+        (0..grid_n).map(|i| lo + (hi - lo) * i as f64 / (grid_n - 1) as f64).collect()
+    };
+    let grid_n = grid.len();
     let rows_n = n.min(300);
     let base: Vec<Vec<f64>> = (0..rows_n).map(|i| matrix_row(&x, i * n / rows_n)).collect();
     let mut all = Vec::with_capacity(rows_n * grid_n);
@@ -486,12 +546,18 @@ fn partial_dependence(interp: &mut Interp, args: &[Value], style: &[(String, Val
     let preds = p.call(interp, "partial_dependence", rows_to_matrix(all)?)?;
     let average: Vec<f64> = (0..grid_n).map(|g| preds[g * rows_n..(g + 1) * rows_n].iter().sum::<f64>() / rows_n as f64).collect();
     let ice: Vec<Vec<f64>> = (0..rows_n).map(|r| (0..grid_n).map(|g| preds[g * rows_n + r]).collect()).collect();
-    let mut out = vec![
-        ("feature", Value::Num(feature as f64)),
-        ("grid", nums(grid)),
-        ("average", nums(average)),
-        ("ice", Value::Mat(Arc::new(rows_to_matrix(ice)?))),
-    ];
+    let mut out = vec![("feature", Value::Num(feature as f64))];
+    if categories.is_some() {
+        let words = match field(&p.model, "category_names") {
+            Some(Value::List(l)) => if let Some(Value::List(l)) = l.get(feature) { Some(l.clone()) } else { None },
+            _ => None,
+        };
+        let name = |v: &f64| words.as_ref().and_then(|w| w.get(*v as usize)).map_or_else(|| text(&fmt_num(*v)), Value::clone);
+        out.push(("names", Value::List(Arc::new(grid.iter().map(name).collect()))));
+    }
+    out.push(("grid", nums(grid)));
+    out.push(("average", nums(average)));
+    out.push(("ice", Value::Mat(Arc::new(rows_to_matrix(ice)?))));
     if let Some(Value::List(names)) = p.names(d) {
         out.push(("name", names[feature].clone()));
     }

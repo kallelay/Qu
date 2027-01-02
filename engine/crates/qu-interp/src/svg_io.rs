@@ -836,7 +836,7 @@ pub fn parse(src: &str) -> R<Value> {
                 if pending_text.is_some() {
                     let resolved = if r.is_char_ref() {
                         r.resolve_char_ref()
-                            .map_err(|err| EvalError { msg: format!("malformed character reference: {err}") })?
+                            .map_err(|err| EvalError { msg: format!("malformed character reference: {}", crate::xml_ops::reason(&err)) })?
                             .ok_or_else(|| EvalError { msg: "malformed character reference".to_string() })?
                             .to_string()
                     } else {
@@ -859,7 +859,7 @@ pub fn parse(src: &str) -> R<Value> {
             }
             Ok(Event::Eof) => break,
             Ok(_) => {}
-            Err(err) => return e(format!("not valid XML: {err}")),
+            Err(err) => return e(format!("not valid XML: {}", crate::xml_ops::reason(&err))),
         }
     }
     if !seen_root {
@@ -894,13 +894,13 @@ fn local_name(name: QName) -> String {
 fn attrs_of(el: &BytesStart) -> R<Vec<(String, String)>> {
     let mut out = Vec::new();
     for a in el.attributes() {
-        let a = a.map_err(|err| EvalError { msg: format!("malformed attribute: {err}") })?;
+        let a = a.map_err(|err| EvalError { msg: format!("malformed attribute: {}", crate::xml_ops::reason(&err)) })?;
         let key = local_name(a.key);
         // `normalized_value` is what `xml_ops::read_attrs` uses in this
         // version: it resolves the entity references inside the value.
         let val = a
             .normalized_value(XmlVersion::Implicit1_0)
-            .map_err(|err| EvalError { msg: format!("malformed attribute value: {err}") })?
+            .map_err(|err| EvalError { msg: format!("malformed attribute value: {}", crate::xml_ops::reason(&err)) })?
             .into_owned();
         out.push((key, val));
     }

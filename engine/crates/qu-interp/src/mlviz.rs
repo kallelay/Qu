@@ -180,7 +180,7 @@ fn plot_confusion(interp: &mut Interp, args: &[Value], style: &[(String, Value)]
     let labels = names.unwrap_or_else(|| (0..n).map(|i| i.to_string()).collect());
     let colormap = style_str(style, "colormap").unwrap_or_else(|| "blues".to_string());
     let panel = interp.figure.panel_for_new_series();
-    panel.heatmap = Some(plotting::Heatmap { values: counts, rows: n, cols: n, colormap, row_labels: labels.clone(), col_labels: labels, dense: false, square: true });
+    panel.heatmap = Some(plotting::Heatmap { values: counts, rows: n, cols: n, colormap, row_labels: labels.clone(), col_labels: labels, dense: false, numbers: None, square: true });
     interp.figures += 1;
     // A heatmap panel draws no axis labels, so the title says which way round it is.
     label(interp, "Predicted", "Actual", Some(&title_or(style, format!("Confusion matrix: rows actual, columns predicted (accuracy {accuracy:.3})"))))

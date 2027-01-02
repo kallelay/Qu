@@ -182,7 +182,7 @@ jobs:
           if [ -f "$JUP.exe" ]; then cp "$JUP.exe" "$DIR/"; else cp "$JUP" "$DIR/"; fi
           cp -r website "$DIR/docs"
           cp -r editors "$DIR/editors"
-          cp README.md LICENSE NOTICE CHANGELOG.md "$DIR/"
+          cp README.md LICENSE LICENSE-APACHE NOTICE THIRD-PARTY.txt CHANGELOG.md "$DIR/"
           if [ "${{ matrix.archive }}" = "zip" ]; then
             7z a "$DIR.zip" "$DIR"
           else
@@ -308,7 +308,7 @@ jobs:
       #     --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
       - name: Install cosign
         continue-on-error: true
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums (keyless)
         continue-on-error: true
         run: |
@@ -334,7 +334,7 @@ jobs:
           if [ ! -s RELEASE_NOTES.md ]; then cp CHANGELOG.md RELEASE_NOTES.md; fi
           cat RELEASE_NOTES.md
 
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
@@ -387,7 +387,7 @@ jobs:
         with:
           key: studio-${{ matrix.name }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "npm"

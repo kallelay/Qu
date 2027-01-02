@@ -335,6 +335,87 @@ fn csv_files_of_other_programs() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `007` is the name of a cell and not the number 7.
+#[test]
+fn csv_columns_get_the_type_that_is_asked_for() {
+    let show = |src: &str| run(src).unwrap_or_else(|err| panic!("{src}\n{err}"));
+    let csv = |text: &str, rest: &str| show(&format!("t = parse_csv(\"{}\"{rest}", text.replace('\n', "\\n").replace('"', "\\\"")));
+    assert_eq!(csv("id,n\n007,1\n012,2", ", types={id = \"text\"})\nprint(t.id, t.n)"), "(\"007\", \"012\") [1, 2]");
+    assert_eq!(csv("id,n\n007,1", ", types=dict(id=\"text\"))\nprint(t.id, t.n)"), "(\"007\") [1]");
+    assert_eq!(csv("id,n\n007,1", ", types=\"text\")\nprint(t.id, t.n)"), "(\"007\") (\"1\")");
+    assert_eq!(csv("a,b\n,\n,", ", types={a = \"number\"})\nprint(t.a, t.b)"), "[NaN, NaN] (\"\", \"\")");
+    assert_eq!(csv("a;hot\n1,5;true\n2;False\n3;1", ", sep=\";\", decimal=\",\", types={hot = \"bool\"})\nprint(t[t.hot].a)"), "[1.5, 3]");
+
+    // Without a word about it nothing is lost: a note, and none once it is said.
+    let note = csv("id,n,zip\n7,1,01\n007,2,02", ")\nprint(t.id)");
+    assert!(note.contains("`007` became 7 (and 1 more column)") && note.contains("types={id = \"text\"}") && note.ends_with("[7, 7]"), "{note}");
+    let odd = csv("cell id\n007", ")");
+    assert!(odd.contains("types=dict([\"cell id\"], [\"text\"])"), "{odd}");
+    assert_eq!(csv("cell id\n007", ", types=dict([\"cell id\"], [\"text\"]))\nprint(t[\"cell id\"])"), "(\"007\")");
+    let long = csv("sn\n9007199254740993", ")");
+    assert!(long.contains("`9007199254740993` became 9007199254740992"), "{long}");
+    for (cell, now) in [("-007", "-7"), ("+012", "12"), ("-9007199254740993", "-9007199254740992")] {
+        assert!(csv(&format!("v\n{cell}"), ")").contains(&format!("`{cell}` became {now};")), "{cell}");
+    }
+    // What the note proposes can be copied, whatever the name is.
+    for name in ["cell id", "end", "a\u{a0}b", "{{x}}", "a = 1", "50% \\ x", "2nd", "größe", "e\u{301}"] {
+        let note = csv(&format!("{name}\n007").replace('\\', "\\\\"), ")");
+        let types = note.split("types=").nth(1).and_then(|s| s.split(") keeps it").next()).unwrap_or_else(|| panic!("{name}: {note}"));
+        let again = csv(&format!("{name}\n007").replace('\\', "\\\\"), &format!(", types={types})\nprint(csvify(t))"));
+        assert!(again.ends_with("\n007") && !again.contains("became"), "{name}: {types}: {again}");
+    }
+    // Other files have other numbers, but a hundred files are no hundred notes.
+    let many = show("for k in 1:5\n  t = parse_csv(\"id\\n007\")\nend");
+    assert_eq!((many.matches("became 7").count(), many.matches("no more notes").count()), (3, 1), "{many}");
+    for quiet in ["0\n10\n0.5\n00.5", "9007199254740992", "007\nabc", "1e5\n-7"] {
+        assert_eq!(csv(&format!("v\n{quiet}"), ")"), "", "{quiet}");
+    }
+    assert_eq!(csv("id\n007", ", types={id = \"number\"})\nprint(t.id)"), "[7]");
+
+    for (text, types, parts) in [
+        ("a,b\n1,2\n\n3,x", "{b = \"number\"}", ["line 4, column `b`", "`x` is not a number"]),
+        ("a,b\n1,", "{b = \"bool\"}", ["line 2, column `b`", "no empty cells"]),
+        ("a,b\n'x',", "{b = \"bool\"}", ["line 2, column `b`", "no empty cells"]),
+        ("a,b\n1,2\n\n1,'x\ny'\n2,3", "{b = \"number\"}", ["line 4, column `b`", "is not a number"]),
+        ("a,b\n1,2", "{b = \"bool\"}", ["line 2, column `b`", "`2` is not true"]),
+        ("a,b\n1,2", "{c = \"text\"}", ["column `c`", "a, b"]),
+        ("a,b\n1,2", "{b = \"int\"}", ["`int`", "\"number\""]),
+        ("a,b\n1,2", "5", ["types= takes", "{id = \"text\"}"]),
+    ] {
+        let err = run(&format!("parse_csv(\"{}\", types={types})", text.replace('\n', "\\n").replace('\'', "\\\""))).unwrap_err();
+        assert!(err.contains("parse_csv: ") && parts.iter().all(|p| err.contains(p)), "{types}: {err}");
+    }
+}
+
+/// A tab that separates is no blank in front of a comment, nor an empty line.
+#[test]
+fn csv_rows_with_empty_cells_between_tabs() {
+    let show = |src: &str| run(src).unwrap_or_else(|err| panic!("{src}\n{err}"));
+    let tabs = "t = parse_csv(\"a\\tb\\n1\\t2\\n\\t#N/A\\n\\t\\n  # note\\n3\\t4\", sep=\"\\t\", comment=\"#\")\nprint(t.a, t.b)";
+    assert_eq!(show(tabs), "[1, NaN, NaN, 3] [2, NaN, NaN, 4]");
+    assert_eq!(show("t = parse_csv(\"a b\\n1 2\\n   \\n3 4\", sep=\" \")\nprint(t.a, t.b)"), "[1, 3] [2, 4]");
+}
+
+/// The converters take the options of `read_csv`, and true stays true.
+#[test]
+fn csv_to_json_and_xml_with_options() {
+    let show = |src: &str| run(src).unwrap_or_else(|err| panic!("{src}\n{err}"));
+    assert_eq!(show("print(csv2json(\"id\\n007\", types={id = \"text\"}))"), "[{\"id\":\"007\"}]");
+    let json = "j = csv2json(\"ok;v\\ntrue;1,5\\n0;2\", sep=\";\", decimal=\",\", types={ok = \"bool\"})\n";
+    assert_eq!(show(&format!("{json}print(j)")), "[{\"ok\":true,\"v\":1.5},{\"ok\":false,\"v\":2.0}]");
+    assert_eq!(show(&format!("{json}print(json2csv(j))")), "ok,v\n1,1.5\n0,2");
+    assert!(show(&format!("{json}print(json2xml(j))")).contains("<v>1.5</v>"));
+    let xml = show("print(csv2xml(\"# x\\n007;1,5\", headers=false, sep=\";\", decimal=\",\", comment=\"#\", types={col1 = \"text\"}))");
+    assert!(xml.contains("<col1>007</col1>") && xml.contains("<col2>1.5</col2>"), "{xml}");
+}
+
+/// What the handbook says about a function, for a program with its own help.
+#[test]
+fn the_functions_of_qu_as_a_table() {
+    let out = run("t = builtins(docs=true)\nr = t[t.name == \"pivot\", [\"name\", \"chapter\"]]\nprint(csvify(r), length(t.name) > 1500)").unwrap();
+    assert!(out.starts_with("name,chapter\npivot,") && out.ends_with("true"), "{out}");
+}
+
 #[test]
 fn a_table_from_records_or_a_matrix() {
     table("table([{a = 1, b = \"x\"}, {b = \"y\", a = 2}, {a = 3}])", "a,b|1,x|2,y|3,");

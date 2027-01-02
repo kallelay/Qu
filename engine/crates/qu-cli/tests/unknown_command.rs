@@ -147,6 +147,34 @@ fn asking_for_help_still_succeeds() {
 }
 
 #[test]
+fn a_command_and_a_function_explain_themselves() {
+    for (args, has, not) in [
+        (vec!["build", "--help"], "--target linux", "fmt [paths]"),
+        (vec!["help", "build"], "make a program of its own", "fmt [paths]"),
+        (vec!["run", "-h"], "--watch", "build <file.qu>"),
+        (vec!["help", "fmt"], "--check exits 1", "editors detect"),
+        (vec!["help", "linspace"], "linspace(", "commands:"),
+        (vec!["help", "folder"], "user_folder", "commands:"),
+        (vec!["help", "gui"], "gui <file.qu>", "commands:"),
+        (vec!["gui", "--help"], "gui <file.qu>", "commands:"),
+        (vec!["help", "pdf.from_html"], "from_html(", "commands:"),
+    ] {
+        let (code, text) = run(&args);
+        assert_eq!(code, 0, "`qu {args:?}`:\n{text}");
+        assert!(text.contains(has) && !text.contains(not), "`qu {args:?}`:\n{text}");
+    }
+}
+
+#[test]
+fn help_about_nothing_says_so_and_runs_nothing() {
+    for word in ["xyzzy", "{1+1}", "{print(5)}"] {
+        let (code, text) = run(&["help", word]);
+        assert_ne!(code, 0, "{text}");
+        assert!(text.contains(&format!("there is no command and no function about `{word}`")), "{text}");
+    }
+}
+
+#[test]
 fn emit_vars_marks_untouched_builtin_constants_as_system() {
     // Qu Studio hides these in its Variables panel; a reassigned one is the
     // user's own variable again.

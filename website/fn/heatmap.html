@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>heatmap — Qu function reference</title>
-<meta name="description" content="heatmap(matrix, [colormap=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled to the…">
+<meta name="description" content="heatmap(matrix, [colormap=], [numbers=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/heatmap.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="heatmap — Qu function reference">
-<meta property="og:description" content="heatmap(matrix, [colormap=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled to the…">
+<meta property="og:description" content="heatmap(matrix, [colormap=], [numbers=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/heatmap.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="heatmap — Qu function reference">
-<meta name="twitter:description" content="heatmap(matrix, [colormap=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled to the…">
+<meta name="twitter:description" content="heatmap(matrix, [colormap=], [numbers=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"heatmap","item":"https://qu.kallelay.com/fn/heatmap.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"heatmap","description":"heatmap(matrix, [colormap=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled to the…","url":"https://qu.kallelay.com/fn/heatmap.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"heatmap","description":"heatmap(matrix, [colormap=], [numbers=]) in the Qu programming language. Grid of colored cells: matrix is a Mat, each cell coloured by its own value scaled…","url":"https://qu.kallelay.com/fn/heatmap.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,16 +68,17 @@
 <h1>heatmap</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/plotting.html">Plotting</a></p>
-<pre class="fnsig"><code>heatmap(matrix, [colormap=])</code></pre>
-<p class="fnnote">Input: matrix, colormap &middot; Output: no output</p>
+<pre class="fnsig"><code>heatmap(matrix, [colormap=], [numbers=])</code></pre>
+<p class="fnnote">Input: matrix, colormap, numbers &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Grid of colored cells: <code>matrix</code> is a Mat, each cell coloured by its own value scaled to the matrix's own min/max. <code>colormap=</code> (string, default <code>"blues"</code>) picks the palette.</p>
+<p>Grid of colored cells: <code>matrix</code> is a Mat, each cell coloured by its own value scaled to the matrix's own min/max. <code>colormap=</code> (string, default <code>"blues"</code>) picks the palette. Each cell shows its value when all the numbers fit into their cells, as they do up to about 20 columns; a larger matrix shows its colours only. <code>numbers=true</code> writes them in any case and <code>numbers=false</code> leaves them out <em>(v0.4.54; before, the numbers of a large matrix covered its colours)</em>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>heatmap(matrix, [colormap=])</code></td><td><div class="ioitem"><code>matrix</code> <span class="iotype">matrix or Mat</span><span class="iodesc">Grid of colored cells: <code>matrix</code> is a Mat, each cell coloured by its own value scaled to the matrix's own min/max.</span></div>
+<tr><td class="iocode"><code>heatmap(matrix, [colormap=], [numbers=])</code></td><td><div class="ioitem"><code>matrix</code> <span class="iotype">matrix or Mat</span><span class="iodesc">Grid of colored cells: <code>matrix</code> is a Mat, each cell coloured by its own value scaled to the matrix's own min/max.</span></div>
 <div class="ioitem"><code>colormap</code> <span class="iotype">string, optional</span><span class="iodesc"><code>colormap=</code> (string, default <code>"blues"</code>) picks the palette.</span></div>
+<div class="ioitem"><code>numbers</code> <span class="iotype">number, optional</span><span class="iodesc"><code>numbers=true</code> writes them in any case and <code>numbers=false</code> leaves them out *(v0.4.54.</span></div>
 </td><td><span class="ionone">no output</span></td><td>&mdash;</td></tr>
 </table></div>
 <h3>Examples</h3>
@@ -153,8 +154,8 @@ colorbar
 <text x="503.26" y="159.23" font-size="11" text-anchor="middle" fill="#111111">1.542</text>
 <rect x="71.12" y="178.97" width="45.49" height="47.17" rx="0" fill="#249e86" stroke="#ffffff" opacity="1"><title>0.526</title></rect>
 <text x="93.87" y="206.40" font-size="11" text-anchor="middle" fill="#ffffff">0.526</text>
-<rect x="116.61" y="178.97" width="45.49" height="47.17" rx="0" fill="#28848b" stroke="#ffffff" opacity="1"><title>$9\times10^{-4}$</title></rect>
-<text x="139.36" y="206.40" font-size="11" text-anchor="middle" fill="#ffffff" aria-label="9×10−⁴"><tspan font-size="11.00">9×10</tspan><tspan dy="-0.350em" font-size="7.92">−4</tspan></text>
+<rect x="116.61" y="178.97" width="45.49" height="47.17" rx="0" fill="#28848b" stroke="#ffffff" opacity="1"><title>$8.97\times10^{-4}$</title></rect>
+<text x="139.36" y="206.40" font-size="11" text-anchor="middle" fill="#ffffff">0.001</text>
 <rect x="162.10" y="178.97" width="45.49" height="47.17" rx="0" fill="#42b771" stroke="#ffffff" opacity="1"><title>1.113</title></rect>
 <text x="184.84" y="206.40" font-size="11" text-anchor="middle" fill="#111111">1.113</text>
 <rect x="207.59" y="178.97" width="45.49" height="47.17" rx="0" fill="#297e8d" stroke="#ffffff" opacity="1"><title>-0.142</title></rect>
@@ -181,7 +182,7 @@ colorbar
 <text x="230.33" y="253.58" font-size="11" text-anchor="middle" fill="#ffffff">-0.664</text>
 <rect x="253.07" y="226.14" width="45.49" height="47.17" rx="0" fill="#2d718d" stroke="#ffffff" opacity="1"><title>-0.404</title></rect>
 <text x="275.82" y="253.58" font-size="11" text-anchor="middle" fill="#ffffff">-0.404</text>
-<rect x="298.56" y="226.14" width="45.49" height="47.17" rx="0" fill="#27898b" stroke="#ffffff" opacity="1"><title>0.091</title></rect>
+<rect x="298.56" y="226.14" width="45.49" height="47.17" rx="0" fill="#27898b" stroke="#ffffff" opacity="1"><title>0.0909</title></rect>
 <text x="321.31" y="253.58" font-size="11" text-anchor="middle" fill="#ffffff">0.091</text>
 <rect x="344.05" y="226.14" width="45.49" height="47.17" rx="0" fill="#23a884" stroke="#ffffff" opacity="1"><title>0.751</title></rect>
 <text x="366.79" y="253.58" font-size="11" text-anchor="middle" fill="#ffffff">0.751</text>
@@ -189,7 +190,7 @@ colorbar
 <text x="412.28" y="253.58" font-size="11" text-anchor="middle" fill="#111111">1.335</text>
 <rect x="435.02" y="226.14" width="45.49" height="47.17" rx="0" fill="#23a485" stroke="#ffffff" opacity="1"><title>0.67</title></rect>
 <text x="457.77" y="253.58" font-size="11" text-anchor="middle" fill="#ffffff">0.67</text>
-<rect x="480.51" y="226.14" width="45.49" height="47.17" rx="0" fill="#28848b" stroke="#ffffff" opacity="1"><title>-0.005</title></rect>
+<rect x="480.51" y="226.14" width="45.49" height="47.17" rx="0" fill="#28848b" stroke="#ffffff" opacity="1"><title>-0.00479</title></rect>
 <text x="503.26" y="253.58" font-size="11" text-anchor="middle" fill="#ffffff">-0.005</text>
 <rect x="71.12" y="273.32" width="45.49" height="47.17" rx="0" fill="#375b8a" stroke="#ffffff" opacity="1"><title>-0.819</title></rect>
 <text x="93.87" y="300.75" font-size="11" text-anchor="middle" fill="#ffffff">-0.819</text>
@@ -253,7 +254,7 @@ colorbar
 <text x="503.26" y="395.10" font-size="11" text-anchor="middle" fill="#ffffff">-2.034</text>
 <rect x="71.12" y="414.84" width="45.49" height="47.17" rx="0" fill="#278b8a" stroke="#ffffff" opacity="1"><title>0.136</title></rect>
 <text x="93.87" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">0.136</text>
-<rect x="116.61" y="414.84" width="45.49" height="47.17" rx="0" fill="#27898b" stroke="#ffffff" opacity="1"><title>0.091</title></rect>
+<rect x="116.61" y="414.84" width="45.49" height="47.17" rx="0" fill="#27898b" stroke="#ffffff" opacity="1"><title>0.0914</title></rect>
 <text x="139.36" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">0.091</text>
 <rect x="162.10" y="414.84" width="45.49" height="47.17" rx="0" fill="#239f86" stroke="#ffffff" opacity="1"><title>0.565</title></rect>
 <text x="184.84" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">0.565</text>
@@ -267,13 +268,13 @@ colorbar
 <text x="366.79" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">-0.159</text>
 <rect x="389.54" y="414.84" width="45.49" height="47.17" rx="0" fill="#2aac7f" stroke="#ffffff" opacity="1"><title>0.838</title></rect>
 <text x="412.28" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">0.838</text>
-<rect x="435.02" y="414.84" width="45.49" height="47.17" rx="0" fill="#27888b" stroke="#ffffff" opacity="1"><title>0.081</title></rect>
+<rect x="435.02" y="414.84" width="45.49" height="47.17" rx="0" fill="#27888b" stroke="#ffffff" opacity="1"><title>0.0805</title></rect>
 <text x="457.77" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">0.081</text>
 <rect x="480.51" y="414.84" width="45.49" height="47.17" rx="0" fill="#249e86" stroke="#ffffff" opacity="1"><title>0.532</title></rect>
 <text x="503.26" y="442.28" font-size="11" text-anchor="middle" fill="#ffffff">0.532</text>
 <rect x="71.12" y="462.01" width="45.49" height="47.17" rx="0" fill="#413f83" stroke="#ffffff" opacity="1"><title>-1.335</title></rect>
 <text x="93.87" y="489.45" font-size="11" text-anchor="middle" fill="#ffffff">-1.335</text>
-<rect x="116.61" y="462.01" width="45.49" height="47.17" rx="0" fill="#28828c" stroke="#ffffff" opacity="1"><title>-0.046</title></rect>
+<rect x="116.61" y="462.01" width="45.49" height="47.17" rx="0" fill="#28828c" stroke="#ffffff" opacity="1"><title>-0.0463</title></rect>
 <text x="139.36" y="489.45" font-size="11" text-anchor="middle" fill="#ffffff">-0.046</text>
 <rect x="162.10" y="462.01" width="45.49" height="47.17" rx="0" fill="#431f6b" stroke="#ffffff" opacity="1"><title>-1.818</title></rect>
 <text x="184.84" y="489.45" font-size="11" text-anchor="middle" fill="#ffffff">-1.818</text>
@@ -291,7 +292,7 @@ colorbar
 <text x="457.77" y="489.45" font-size="11" text-anchor="middle" fill="#ffffff">-0.146</text>
 <rect x="480.51" y="462.01" width="45.49" height="47.17" rx="0" fill="#28ab81" stroke="#ffffff" opacity="1"><title>0.809</title></rect>
 <text x="503.26" y="489.45" font-size="11" text-anchor="middle" fill="#ffffff">0.809</text>
-<text x="298.56" y="30.00" font-size="14" text-anchor="middle" fill="#444" font-weight="700">Random field</text>
+<text x="298.56" y="30.00" font-size="14" text-anchor="middle" fill="#f2f2f5" font-weight="700">Random field</text>
 </svg></figure></div><p class="fnfrom">from <a href="../docs/plotting.html">plotting</a></p>
 <h2>How it works</h2>
 <p><code>heatmap(matrix, [colormap=])</code> — a grid of colored cells, scaled to the matrix's own min/max.</p>
@@ -307,7 +308,7 @@ colorbar
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -186,7 +186,7 @@ fn exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let mut cmd = if use_shell {
         shell_command(&program)
     } else {
-        let mut c = Command::new(&program);
+        let mut c = Command::new(&*crate::qfs::normalize_os_path(&program));
         if let Some(list) = args.get(1) {
             for a in as_arg_list(list)? {
                 c.arg(a);
@@ -201,7 +201,7 @@ fn exec(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         if !crate::qfs::is_dir(&dir) {
             return e(format!("exec: cwd=`{dir}` does not exist or is not a directory"));
         }
-        cmd.current_dir(dir);
+        cmd.current_dir(crate::qfs::path(dir));
     }
     // `env=` (§ bash/shell toolkit audit, 2026-09-23): a Dict/Record of
     // extra/overriding variables for the CHILD only -- the caller's own
@@ -802,7 +802,7 @@ fn exit_record(stdout: String, stderr: String, exit_code: Value, success: bool, 
 fn process_spawn(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let program = text_arg(args, 0)?;
 
-    let mut cmd = Command::new(&program);
+    let mut cmd = Command::new(&*crate::qfs::normalize_os_path(&program));
     if let Some(list) = args.get(1) {
         for a in as_arg_list(list)? {
             cmd.arg(a);
@@ -815,7 +815,7 @@ fn process_spawn(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         if !crate::qfs::is_dir(&dir) {
             return e(format!("process_spawn: cwd=`{dir}` does not exist or is not a directory"));
         }
-        cmd.current_dir(dir);
+        cmd.current_dir(crate::qfs::path(dir));
     }
     if let Some((_, v)) = style_entry(style, "env") {
         for (k, val) in env_pairs(v, "process_spawn")? {

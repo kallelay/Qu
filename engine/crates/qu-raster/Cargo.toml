@@ -1,0 +1,13 @@
+[package]
+name = "qu-raster"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Draws the page of a Qu figure as pixels, so savefig(\"x.png\") needs no library beside Qu."
+
+[dependencies]
+# Pure Rust, no system library. `text` (a glyph cache and hinting for
+# interactive use) and `png` stay off: glyphs are filled as outlines and Qu
+# writes its own PNG.
+vello_cpu = { version = "0.4", default-features = false, features = ["std", "u8_pipeline"] }
+skrifa = { version = "0.49", default-features = false, features = ["std"] }

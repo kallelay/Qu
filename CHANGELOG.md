@@ -10,6 +10,107 @@ changes are called out.
 
 ## [Unreleased]
 
+## [0.4.54]
+
+### Added
+
+- **Every script in PDF and PNG figures**: Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Thai and others, in titles, labels and texts. The letters come from the fonts of the computer, and the PDF carries those it needs. Arabic letters join, Arabic and Hebrew run from right to left. `fontfamily("SimSun")` names the font to ask first; the environment variable `QU_FONTS` names a folder of fonts.
+- **More commands in formulas**: `\sqrt[3]{x}`, `\binom`, `\dfrac`, `\operatorname`, `\underline`, `\mathbb`, `\hbar`, `\langle`, `\parallel`, `\subset`, `\quad`, `\left(` and some eighty others, which stood in the figure as words. `savefig` names a command that it does not know.
+- **Text files of older programs**: `encoding="windows-1252"`, `"gbk"`, `"big5"`, `"shift_jis"`, `"euc-kr"`, `"windows-1256"` (Arabic), `"windows-1255"` (Hebrew), `"koi8-r"` and others, for reading and writing text. `read_csv` and `write_csv` take `encoding=` and `errors=` too; `write_csv(t, path, encoding="utf-8-sig")` is for Excel.
+- **A path may begin with a folder of the user**: `read_csv("documents:/table.csv")`, `savefig("desktop:/plot.svg")`, `"~/notes.txt"`, `"temp:/x.txt"`, in every function that takes a path, on every system. `user_folder("cache")` is new, and names from elsewhere (`tempdir`, `homedir`, `expanduser`) say how it is done here.
+- `qu help build`, `qu build --help` and `qu help plot` explain one command or one function; `qu help csv` lists the functions about a word.
+- `builtins(docs=true)` gives a table of all functions with signature, description and chapter, for a program with a help of its own.
+- **Every function has a description**: 69 had none, in the handbook and in `qu help`.
+- **Units with their signs**: `0.5 µm`, `4.7 kΩ`, `20 µs`, `25 °C` and `90°` are numbers with a unit, as `0.5 um` or `90 deg`, and `3 µm^2` needs its brackets like `3 um^2`.
+- `xlim(4, 0)` and `ylim(5, 0)` turn an axis round. Limits that are no range, such as `xlim(3, 3)`, are told.
+- `open_app("app", handler)` and `serve(8080, handler)` take the function without `api=`. It was passed over without a word.
+- Every package of Qu and Qu Studio has the file `THIRD-PARTY.txt`, with every library and font that is inside and its licence, and the text of Qu's own licence (`LICENSE-APACHE`). Who gives away a program made with `qu build` puts the file beside it.
+- **Text columns also in the checks and explanations**: `cross_val`, `grid_search`, `learning_curve`, `train_test_split`, `permutation_importance`, `shap_values`, `partial_dependence` and `lime_explain` take a table with text for `gradient_boosting_model`. `partial_dependence(m, t, "town")` takes the name of a column.
+- **`read_csv(path, types={id = "text"})` says what a column is to be**: `"text"`, `"number"`, `"bool"` or `"auto"`, for the columns that need it or, as `types="text"`, for all. `parse_csv`, `csv2json` and `csv2xml` take all options of `read_csv`.
+
+### Changed
+
+- **Larger type in figures**: the numbers on the axes and the legend have 6.1 pt and not 4.6 pt in a figure of the normal size, the labels of the axes 6.8 pt and not 5.1 pt, the title 7.5 pt. In a grid of panels they are a little smaller. `fontsize(...)` sets sizes of your own, the themes for print keep theirs, and a figure saved as `.qufig` keeps the sizes it was saved with.
+- **Windows of Qu programs open faster**: a small page in half the time, larger programs with many files about 0.5 to 0.8 s earlier. On a PC with Windows, most of the start was a search for a proxy server that happened before the first page, about 0.9 s at every start; the window now leaves that to Windows itself. The files of a page come over connections that stay open, also while the program computes, and a file that has not changed is not sent again. One that a function is writing is sent when the function is done. The window is on the screen before its page is ready.
+- **`gradient_boosting_model` is new inside**, in the way of LightGBM: values sorted into bins, and trees that grow leaf by leaf. It takes more than two classes, missing values, text columns of a table and `categories=`, stops by itself with `early_stopping=true`, and has `loss="absolute"`, `"quantile"` and `"poisson"`. `max_depth` has no limit by default; `max_leaves=31` limits a tree. `method="exact"` keeps the way of v0.4.53.
+- **`savefig("plot.png")` needs nothing else any more.** Qu draws the picture itself, on every system; until now it asked for the PDFium library, which had to be fetched by hand.
+- `image_regions(lab, pixel_size=0.5)` and `image.regions(lab, pixel_size=0.5)` need `unit=` too: the values were scaled, but the columns were still called `_px`. So does `draw_scale_bar`, whose label said pixels.
+- A pixel size and a scale bar may carry their unit: `image_regions(lab, pixel_size=0.5 um, unit="um")`, `draw_scale_bar(img, 10 um, pixel_size=0.5 um, color="white")`. Such a size was taken in metres before.
+- `casefold` agrees with Unicode for every letter: `ẞ` is `ss`, and the Greek `ς` is `σ`.
+
+### Fixed
+
+- **The room around the entries of a legend is the same on all four sides**, in every size of type; above and below it was up to three times as wide as at the sides. `legend(padding=2)` widens it on all sides, a long title of the legend no longer runs over its frame, and a legend with `columns=` is only as wide as its entries.
+- **A legend covered curves that have no point under it**, such as a limit from one end of the plot to the other, or bars that are higher. It now looks for the place that covers no line and no bar, takes more columns where that helps, and stands outside of the plot if nothing is free.
+- In `theme("dark")` the legend was a white box, and the numbers on bars and the title of a pie could not be read.
+- The words of a legend, the numbers on bars and some titles were dark red in the PNG and the PDF, and not grey.
+- A long label of an axis ran over the edge of the figure, and the label of the left axis stood on wide numbers.
+- Long names below an axis lay on each other. They become a little smaller, stand at an angle, or every second one is left out.
+- `bar(..., values=true)`: the number on the highest bar was cut off by the frame. With `ylim(0, 1)` and a bar near 1 the number stands in the bar.
+- `pie` and `donut` with a list of names, `pie([30, 20, 50], ["a", "b", "c"])`, wrote the whole list on the first slice. More names than values are an error.
+- `pie` and `donut` with a negative value drew shares that do not add up to 100 %, and with a missing value "NaN%". It is an error that names the value.
+- Long names of rows and columns in `corr_heatmap` ran out of the figure. The names get the room they need.
+- A legend larger than its panel is set smaller, and one below the plot with many entries takes more columns.
+- Names in a `pie` or `donut` ran over the edge or lay on the next slice. One that does not fit into its slice now stands beside the pie.
+- The names of a `spiderplot` stood half in the chart.
+- A curve with an empty name, `label=""`, had a line without words in the legend.
+- **A formula inside a fraction or a root lost its indices and accents**: `\frac{\hat Z - Z}{Z}` was drawn as (Z − Z)/Z, `\frac{x_1^2}{\alpha_0}` as x12/α0, and `10^{x^2}` as 10 to the power of x2, in every format but `.tikz`. Figures with such labels are worth saving again.
+- Formulas: a dot, a tilde or an arrow stood behind its letter and not over it. In an SVG a hat was a bar, and the text after an exponent stood below the line. `\frac{a}{b}c` is (a/b)c and not a/bc, `\sin\frac{x}{2}` is sin(x/2) and not sinx/2, `c/\frac{a}{b}` is c/(a/b), and the bar of a root is one line.
+- Formulas: a command without braces around it lost what belongs to it: `R_\mathrm{ct}` was R{ct} on one line, `x^\frac{1}{2}` was x/{1}{2}, and `\sqrt\frac{a}{b}` was √/{a}{b}.
+- A dollar sign in a label: `\$5` showed the backslash, a single `$` was left out, and "$5 and $6" became a formula.
+- `"$\\hat Z$"`, with two backslashes, became a line break in the `.tikz`, and `\\hat\\theta` lost its hat in the other formats. Two count as one.
+- An axis far from zero with small steps, such as seconds since 1970, had the same number at every tick. The part that all have in common now stands once at the end of the axis, as `+1.7×10⁹`. Values below 1e-9 were "0" on the right axis, at bars, and in heat maps and contours.
+- **A tick could have the number of another place**: in a small panel the ticks at 0, 1.5 and 3 were labelled 0, 2 and 3, and those at 9.5, 8.5, 7.5 were 10, 8, 8. Every number now says where its tick is. The same on a log axis that covers less than a third of a decade: it has round numbers, and not 11.2 with the label 11.
+- A log axis at the top or at the right had its ticks at odd places, such as 3.16, and the label 0 for a value that is small beside the others.
+- The number on a bar, a contour line or a cell of a heat map has three digits: 0.0015 was 0.002.
+- The numbers of an axis at the top lay on each other when they were long, and "×10⁶" of the left axis on the first of them. The label of a right axis stood on its numbers in larger type.
+- A legend outside of the plot covered the title at the top, and the numbers and the label of a second axis at the right.
+- A legend outside of a small panel of `subplot` covered the plot or the `zoom_inset` beside it.
+- `zoom_inset` with a region far outside of the axes wrote a file of many megabytes. With a heat map, a pie or a spider chart it left a white space; `savefig` now says that they have no inset.
+- A long title in `theme("publication")` ran over the edge of the page: its bold letters are wider than the ones that were measured. So did every long title of a heat map, an image, a pie and a spider chart.
+- A page with more than five frames that use `qu.call` waited for ever: each frame held one of the six connections that a browser opens. They now share one.
+- On a PC without any browser, `open_app` and `Frame` waited for ever on Linux and macOS. It is an error now.
+- A file that is inside a program of `qu build` but is read by its plain name: the message, and a note of `qu build`, now say that `program_file` finds it.
+- The list of `qu help` showed the second lines of a command as if they were commands.
+- `read_csv` made the number 7 of `007`, and a rounded number of a serial number with more than 15 digits, without a word. A note now names the column and says how to keep the texts.
+- `qu build` right after a run of the same program could stop with "access denied", because Windows still held the old file. It waits up to 5 s for it.
+- A row of a tab-separated file whose first cells are empty was taken for a comment or an empty line, and left out.
+- `json2csv` and `json2xml` refused rows with `true`, `false` or `null` in them.
+- `remove_dir` and `rename_file` refuse the folders of the user themselves (home, documents, ...).
+- `serve`: a request with two different lengths, or with a space before the colon of a header, is refused; servers that read such a request in different ways can be made to miss one.
+- An image in a figure (`imshow`) was missing in the PDF and the PNG, with the words "image omitted" in its place.
+- `heatmap` of a large matrix: the numbers in the cells lay on each other and covered the colours. They are written when all of them fit, up to about 20 columns; `numbers=true` and `numbers=false` decide it. Names of rows and columns no longer lie on each other either.
+- A line that goes far beyond the axes, such as `plot([0, 1e8], [0, 1e8])` with `xlim(0, 1)`, had a wrong slope in the PDF and the PNG, or was not there at all.
+- `figure_background("black")`, a name or a short `#123`, was left white in the PDF and the PNG, and every colour in the `.tikz`. A name that is no colour is an error with the nearest one.
+- A character that the fonts of Qu do not have, such as `電`, became `?` in the PDF and the PNG without a word. It is drawn now, and one that no font of the computer has is named in a warning.
+- `qu run x.qu --emit-figure plot.png` wrote an SVG into the file.
+- A PDF with `fontfamily("times")` or another font that Qu does not carry, and a Greek letter or a formula in it, had unreadable labels.
+- `figure_background` with transparency was not transparent in the PDF and the `.tikz`. A PNG has no transparency; the colour is mixed with white there.
+- **Options given by place were ignored**: `hexdump(b, 8)`, `pad_bytes(b, 4, 255, "left")`, `find_hex(b, "ff", 10)`, `bytes_read(p, 100, 20)`, `accuracy(y, p, 0.9)`, `bootstrap_ci(y, p, "mae")`, `residual_acf(r, 2)`. They count now, and one argument too many is an error, for 54 functions about bytes, text, JSON and scores. The same arguments work by name, `kfold(10, k=3)` too.
+- **Missing values in scores**: `accuracy` counted `nan` as class 0, and `roc_auc` and `conformal` gave a number that meant nothing. It is an error that names the place. So is a label other than 0 and 1 in `brier`, and a frequency `nan` in `impedance` and `circuit_impedance`.
+- `similar("a", "b", metric="dice")` was 1.
+- `glob(folder, pattern)` passed over the pattern, and `glob` over `contains=`, `size=`, `filter=` and `recursive=`.
+- `time_to_sample(s, 20 mV)` took millivolts for milliseconds.
+- `lime_explain` with a missing value in the data or in the row gave `nan` for every weight, or an error for models that take no gaps.
+- Texts with the line ends of Windows: `indent` and `dedent` changed `\r\n` to `\n`, `line_set` and `line_insert` mixed the two, and `line_at` gave the `\r` with the line.
+- `json_delete` changed the order of the keys that stay; `json_set` wrote 0 for a missing value inside a vector, now `null`.
+- `apply_edits(s, [[0, 6]])`, only deletions, was an error.
+- `exit(code=4)` ended with 0, and so did a misspelt option of `exit`. `setenv` and `unsetenv` with an impossible name stopped Qu past every `try`.
+- `file_info(path).is_symlink` was never true.
+- `indent(s, with=2)` put the digit 2 before the lines; `strip_ansi` left the letter of a character set.
+- A `.7z` with a password could not be opened, and of a `.zst` with several parts only the first was read. Encrypted PDF files of MuPDF are read.
+- Excel: a text such as `_x0041_`, or one with control characters, comes back as it was written.
+- `zoom_inset` on an axis that runs the other way was mirrored.
+- `draw_scale_bar` drew a bar of one pixel; it is 4 pixels high, as the handbook says, unless `thickness=` is given.
+- `kfold(10, "a")` and `kfold(10, 2.5)` chose a number of folds on their own. It is an error.
+- Greek letters and symbols in a PDF can be searched and copied.
+- `word_wrap` and the long title of a figure break a Chinese or Japanese text into lines; it has no spaces. A table with such text is printed in straight columns.
+- `zoom_inset(..., outside=true)` drew no inset.
+- The line in a `zoom_inset` ends at the border of the box. It stopped at the last point inside, and ran straight across where the curve leaves the box for a while. `clip=false` is the old way; `clip=true` was wrong on log axes and lost lines of very small values.
+- Labels with accents in a PDF in Helvetica (`fontfamily("Arial")`) stood a little beside their place.
+- A control character in a text for an Excel, Word or PowerPoint file, such as a page break from a PDF, made a file that does not open, or was left out without a word. It is an error that names the character and the cure, in every function that writes a text.
+- `glob` spoke of `list_files` in its errors.
+
 ## [0.4.53]
 
 ### Added

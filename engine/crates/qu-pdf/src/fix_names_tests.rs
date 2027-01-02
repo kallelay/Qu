@@ -7,7 +7,7 @@ use super::*;
 use lopdf::{dictionary, Document, Object, ObjectId, Stream};
 
 fn rect(r: [f64; 4]) -> Vec<Object> {
-    r.iter().map(|&v| Object::Real(v as f32)).collect()
+    r.iter().map(|&v| Object::Real(v)).collect()
 }
 
 fn t(s: &str) -> Object {

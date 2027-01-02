@@ -94,6 +94,8 @@ fn is_readonly(args: &[Value]) -> R<Value> {
 fn file_info(args: &[Value]) -> R<Value> {
     let path = text_arg(args, 0)?;
     let md = metadata_of(&path)?;
+    // everything else is about what a link leads to
+    let is_link = crate::qfs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
     let created = md.created().ok().map(epoch_secs).map(Value::Num).unwrap_or(Value::Nothing);
     let accessed = md.accessed().ok().map(epoch_secs).map(Value::Num).unwrap_or(Value::Nothing);
     let modified = md.modified().ok().map(epoch_secs).map(Value::Num).unwrap_or(Value::Nothing);
@@ -102,7 +104,7 @@ fn file_info(args: &[Value]) -> R<Value> {
         ("size".to_string(), Value::Num(md.len() as f64)),
         ("is_file".to_string(), Value::Bool(md.is_file())),
         ("is_dir".to_string(), Value::Bool(md.is_dir())),
-        ("is_symlink".to_string(), Value::Bool(md.is_symlink())),
+        ("is_symlink".to_string(), Value::Bool(is_link)),
         ("readonly".to_string(), Value::Bool(md.permissions().readonly())),
         ("created_at".to_string(), created),
         ("accessed_at".to_string(), accessed),

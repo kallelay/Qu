@@ -72,7 +72,7 @@ jobs:
           $version = (& "engine\target\${{ matrix.target }}\release\qu.exe" --version) -replace '^qu ', ''
           $src = Join-Path $env:RUNNER_TEMP 'qu-src'
           New-Item -ItemType Directory -Force $src | Out-Null
-          Copy-Item "engine\target\${{ matrix.target }}\release\qu.exe", README.md, LICENSE, NOTICE $src
+          Copy-Item "engine\target\${{ matrix.target }}\release\qu.exe", README.md, LICENSE, LICENSE-APACHE, NOTICE, THIRD-PARTY.txt $src
           # the optional components' payloads, as release.yml stages them
           Copy-Item "engine\target\${{ matrix.target }}\release\qu-jupyter.exe" $src
           Copy-Item -Recurse website (Join-Path $src 'docs')

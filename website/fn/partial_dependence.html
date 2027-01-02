@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>partial_dependence(model, X, feature, [grid=20], [output=])</code></pre>
 <p class="fnnote">Input: model, X, feature, grid, output &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Average prediction as one column is moved over its range with the others left as they are. <code>feature</code> is the number of the column, or its name if the model learned from a table.</p>
+<p>Average prediction as one column is moved over its range with the others left as they are. <code>feature</code> is the number of the column, or its name if the model learned from a table. For a category (of <code>gradient_boosting_model</code>) there is one value for each, <code>names</code> says which, and <code>grid=5</code> takes the five most frequent.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>result = partial_dependence(model, X, feature, [grid=20], [output=])</code></td><td><div class="ioitem"><code>model</code> <span class="iotype">number</span><span class="iodesc"><code>feature</code> is the number of the column, or its name if the model learned from a table.</span></div>
 <div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>feature</code> <span class="iotype">number</span><span class="iodesc">as for <code>model</code> above</span></div>
-<div class="ioitem"><code>grid</code> <span class="iotype">optional (default <code>20</code>)</span><span class="iodesc">Returns <code>grid</code>, <code>average</code>, <code>ice</code> (one curve per row, up to 300 rows), <code>feature</code> and, with names, <code>name</code>.</span></div>
+<div class="ioitem"><code>grid</code> <span class="iotype">optional (default <code>20</code>)</span><span class="iodesc">For a category (of <code>gradient_boosting_model</code>) there is one value for each, <code>names</code> says which, and <code>grid=5</code> takes the five most frequent.</span></div>
 <div class="ioitem"><code>output</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>ice</code> <span class="iotype">&mdash;</span><span class="iodesc">one curve per row, up to 300 rows</span></div>
 </td><td>Returns <code>grid</code>, <code>average</code>, <code>ice</code> (one curve per row, up to 300 rows), <code>feature</code> and, with names, <code>name</code>. <em>(Added in v0.4.35)</em></td></tr>
@@ -97,7 +97,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

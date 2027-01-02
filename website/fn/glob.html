@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>list_files([dir], [pattern], [filter=], [contains=], [size=], [recursive=])</code></pre>
 <p class="fnnote">Input: dir, pattern, filter, contains, size, recursive &middot; Output: result</p>
 <h2>What it is</h2>
-<p>Every <strong>file</strong> matching a whole-path wildcard, as full paths, sorted — never a directory, which is what makes the content and size filters mean something on every entry. <code>dir</code> is a directory to search and <code>pattern</code> a wildcard to match (<code>*</code> and <code>?</code> stay inside one path segment, <code>**</code> crosses them); a single argument is read as a pattern when it holds a wildcard and as a directory when it does not. <code>filter=</code> is the keyword spelling of the pattern; <code>contains=</code> keeps only files whose bytes hold that text; <code>size=</code> compares against the byte size (<code>"&gt;2MB"</code>, <code>"&lt;=100KB"</code>, <code>"=0"</code>, with 1024-based units); <code>recursive=</code> searches subdirectories without writing <code>**</code> yourself. <code>glob</code> is the same search with no filters, under the name most other languages give it.</p>
+<p>Every <strong>file</strong> matching a whole-path wildcard, as full paths, sorted — never a directory, which is what makes the content and size filters mean something on every entry. <code>dir</code> is a directory to search and <code>pattern</code> a wildcard to match (<code>*</code> and <code>?</code> stay inside one path segment, <code>**</code> crosses them); a single argument is read as a pattern when it holds a wildcard and as a directory when it does not. <code>filter=</code> is the keyword spelling of the pattern; <code>contains=</code> keeps only files whose bytes hold that text; <code>size=</code> compares against the byte size (<code>"&gt;2MB"</code>, <code>"&lt;=100KB"</code>, <code>"=0"</code>, with 1024-based units); <code>recursive=</code> searches subdirectories without writing <code>**</code> yourself. <code>glob(pattern)</code> and <code>glob(dir, pattern)</code> are the same function under the name most other languages give it; <em>since v0.4.54</em> it takes the pattern after a folder and the same options, which it passed over before.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -100,7 +100,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

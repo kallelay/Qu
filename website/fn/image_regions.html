@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>image_regions — Qu function reference</title>
-<meta name="description" content="Qu builtin image_regions. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…">
+<meta name="description" content="image_regions(labeled, [pixel_size=], [unit=]) in the Qu programming language. The spelling of image.regions that needs no import image, with fewer columns…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/image_regions.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="image_regions — Qu function reference">
-<meta property="og:description" content="Qu builtin image_regions. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…">
+<meta property="og:description" content="image_regions(labeled, [pixel_size=], [unit=]) in the Qu programming language. The spelling of image.regions that needs no import image, with fewer columns…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/image_regions.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="image_regions — Qu function reference">
-<meta name="twitter:description" content="Qu builtin image_regions. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…">
+<meta name="twitter:description" content="image_regions(labeled, [pixel_size=], [unit=]) in the Qu programming language. The spelling of image.regions that needs no import image, with fewer columns…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"image_regions","item":"https://qu.kallelay.com/fn/image_regions.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"image_regions","description":"Qu builtin image_regions. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…","url":"https://qu.kallelay.com/fn/image_regions.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"image_regions","description":"image_regions(labeled, [pixel_size=], [unit=]) in the Qu programming language. The spelling of image.regions that needs no import image, with fewer columns…","url":"https://qu.kallelay.com/fn/image_regions.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -67,17 +67,22 @@
 <main class="docmain">
 <h1>image_regions</h1>
 <nav class="onthispage"></nav>
-<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a></p>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/images.html">Images</a></p>
+<pre class="fnsig"><code>image_regions(labeled, [pixel_size=], [unit=])</code></pre>
+<p class="fnnote">Input: labeled, pixel_size, unit &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been written. That is a gap in the documentation, not in the engine.</p>
+<p>The spelling of <code>image.regions</code> that needs no <code>import image</code>, with fewer columns: a table with <code>label</code>, <code>area</code>, <code>centroid_x</code>, <code>centroid_y</code>, <code>bbox_width</code>, <code>bbox_height</code> and <code>extent</code>. <code>pixel_size=</code> and <code>unit=</code> belong together: the unit is the end of the column names, and one without the other is an error. Since v0.4.54 the size may carry its own unit: <code>pixel_size=0.5 um, unit="um"</code>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code></code></td><td><span class="ionone">no input</span></td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
+<tr><td class="iocode"><code>image_regions(labeled, [pixel_size=], [unit=])</code></td><td><div class="ioitem"><code>labeled</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>pixel_size</code> <span class="iotype">optional</span><span class="iodesc"><code>pixel_size=</code> and <code>unit=</code> belong together: the unit is the end of the column names, and one without the other is an error.</span></div>
+<div class="ioitem"><code>unit</code> <span class="iotype">optional</span><span class="iodesc">as for <code>pixel_size</code> above</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>The spelling of <code>image.regions</code> that needs no <code>import image</code>, with fewer columns: a table with <code>label</code>, <code>area</code>, <code>centroid_x</code>, <code>centroid_y</code>, <code>bbox_width</code>, <code>bbox_height</code> and <code>extent</code>.</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet.</p>
+<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/images.html">Images</a> chapter is where one belongs.</p>
 <h2>How it works</h2>
 <p>§ image measurement in physical units (2026-09-16).</p>
 <p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
@@ -92,7 +97,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

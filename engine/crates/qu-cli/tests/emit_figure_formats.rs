@@ -6,6 +6,10 @@
 use std::process::Command;
 
 fn emit(ext: &str, script: &str) -> (std::path::PathBuf, String) {
+    emit_with("none", ext, script)
+}
+
+fn emit_with(fonts: &str, ext: &str, script: &str) -> (std::path::PathBuf, String) {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let dir = std::env::temp_dir().join(format!("qu_emit_fmt_{}_{}_{}", std::process::id(), n, ext));
@@ -16,6 +20,7 @@ fn emit(ext: &str, script: &str) -> (std::path::PathBuf, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_qu"))
         .arg("run")
         .arg(&src)
+        .env("QU_FONTS", fonts)
         .arg("--emit-figure")
         .arg(dir.join(format!("fig.{ext}")))
         .output()
@@ -34,6 +39,41 @@ fn pdf_is_a_real_pdf() {
     let b = std::fs::read(dir.join("fig.pdf")).unwrap();
     assert!(b.starts_with(b"%PDF-"), "{:?}", &b[..8.min(b.len())]);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_character_no_font_has_is_told() {
+    for ext in ["pdf", "png"] {
+        let (dir, text) = emit(ext, "plot([1,2],[1,4])\ntitle(\"電 x\")\n");
+        assert!(text.contains("Qu has no font with `電`"), "{ext}: {text}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let (dir, text) = emit("svg", "plot([1,2],[1,4])\ntitle(\"電 x\")\n");
+    assert!(!text.contains("no font with"), "{text}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_folder_of_fonts_is_asked_before_those_of_the_computer() {
+    let title = "plot([1,2],[1,4])\ntitle(\"电池 x\")\n";
+    let fonts = std::env::temp_dir().join(format!("qu_fonts_{}", std::process::id()));
+    std::fs::create_dir_all(&fonts).unwrap();
+    let (dir, text) = emit_with(fonts.to_str().unwrap(), "pdf", title);
+    assert!(text.contains("there is no font in it"), "{text}");
+    let _ = std::fs::remove_dir_all(dir);
+    // a font that would not be the first choice
+    let simsun = std::path::Path::new("C:/Windows/Fonts/simsun.ttc");
+    if simsun.exists() {
+        let fonts = fonts.join("with_one");
+        std::fs::create_dir_all(&fonts).unwrap();
+        std::fs::copy(simsun, fonts.join("simsun.ttc")).unwrap();
+        let (dir, text) = emit_with(fonts.to_str().unwrap(), "pdf", title);
+        assert!(!text.contains("warning"), "{text}");
+        let pdf = String::from_utf8_lossy(&std::fs::read(dir.join("fig.pdf")).unwrap()).into_owned();
+        assert!(pdf.contains("SimSun") && !pdf.contains("YaHei"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    std::fs::remove_dir_all(fonts).unwrap();
 }
 
 #[test]

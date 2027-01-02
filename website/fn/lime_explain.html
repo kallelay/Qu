@@ -71,7 +71,7 @@
 <pre class="fnsig">result = <code>lime_explain(model, X, row, [output=], [samples=2000], [kernel_width=], [n_features=], [alpha=1], [seed=])</code></pre>
 <p class="fnnote">Input: model, X, row, output, samples, kernel_width, n_features, alpha, seed &middot; Output: result</p>
 <h2>What it is</h2>
-<p>LIME for tabular data. <code>row</code> is a row number of <code>X</code> or a vector. Draws <code>samples</code> points around the training distribution of <code>X</code>, weights them by closeness to the row, and fits a ridge regression to the model's predictions.</p>
+<p>LIME for tabular data. <code>row</code> is a row number of <code>X</code> or a vector. A category (of <code>gradient_boosting_model</code>) counts as the one of the row or another one, and a value that the row lacks as the mean of its column. Draws <code>samples</code> points around the training distribution of <code>X</code>, weights them by closeness to the row, and fits a ridge regression to the model's predictions.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -87,10 +87,10 @@
 <div class="ioitem"><code>seed</code> <span class="iotype">optional</span><span class="iogap">not documented yet</span></div>
 </td><td><div class="ioitem"><code>weights</code> <span class="iotype">&mdash;</span><span class="iodesc">per standard deviation of each column, so columns compare</span></div>
 <div class="ioitem"><code>slopes</code> <span class="iotype">&mdash;</span><span class="iodesc">per original unit</span></div>
-<div class="ioitem"><code>prediction</code> <span class="iotype">&mdash;</span><span class="iodesc">the model on the row</span></div>
+<div class="ioitem"><code>prediction</code> <span class="iotype">&mdash;</span><span class="iodesc">the model on the row; where the model has no answer for a row with a gap, on the row with the mean in its place</span></div>
 <div class="ioitem"><code>r2</code> <span class="iotype">&mdash;</span><span class="iodesc">weighted fit quality: read it, a low value means a straight line does not describe the model near this row</span></div>
 <div class="ioitem"><code>order</code> <span class="iotype">&mdash;</span><span class="iodesc">columns by weight size</span></div>
-</td><td>Returns <code>weights</code> (per standard deviation of each column, so columns compare), <code>slopes</code> (per original unit), <code>intercept</code>, <code>prediction</code> (the model on the row), <code>local_prediction</code>, <code>r2</code> (weighted fit quality: read it, a low value means a straight line does not describe the model near this row), <code>order</code> (columns by weight size), <code>row</code> and, for a model that learned from a table, <code>features</code>. <code>n_features=</code> keeps only that many columns. <em>(Added in v0.4.35)</em></td></tr>
+</td><td>Returns <code>weights</code> (per standard deviation of each column, so columns compare), <code>slopes</code> (per original unit), <code>intercept</code>, <code>prediction</code> (the model on the row; where the model has no answer for a row with a gap, on the row with the mean in its place), <code>local_prediction</code>, <code>r2</code> (weighted fit quality: read it, a low value means a straight line does not describe the model near this row), <code>order</code> (columns by weight size), <code>row</code> and, for a model that learned from a table, <code>features</code>. <code>n_features=</code> keeps only that many columns. <em>(Added in v0.4.35)</em></td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -112,7 +112,7 @@ l = <span class="f">lime_explain</span>(forest, X, <span class="n">0</span>)    
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

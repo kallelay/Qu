@@ -103,7 +103,8 @@ fn types(v: &Value) -> R<Vec<String>> {
 
 fn folder(who: &str, style: &[(String, Value)]) -> R<Option<PathBuf>> {
     let Some(name) = text(who, style, "folder")? else { return Ok(None) };
-    let full = std::path::absolute(&name).unwrap_or_else(|_| PathBuf::from(&name));
+    let name = crate::qfs::normalize_os_path(&name);
+    let full = std::path::absolute(&*name).unwrap_or_else(|_| PathBuf::from(&*name));
     if !full.is_dir() {
         return e(format!("{who}: folder=\"{name}\" is not a folder"));
     }

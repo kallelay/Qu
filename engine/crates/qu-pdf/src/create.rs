@@ -220,7 +220,7 @@ pub fn from_images(images: &[PageImage], dpi: f64) -> Result<Vec<u8>, String> {
         let page = doc.add_object(dictionary! {
             "Type" => "Page",
             "Parent" => pages_id,
-            "MediaBox" => vec![0.into(), 0.into(), Object::Real(pw as f32), Object::Real(ph as f32)],
+            "MediaBox" => vec![0.into(), 0.into(), Object::Real(pw), Object::Real(ph)],
             "Resources" => dictionary! { "XObject" => dictionary! { "Im0" => image_id } },
             "Contents" => content_id,
         });
@@ -326,7 +326,7 @@ pub fn watermark(bytes: &[u8], pages: Option<&[u32]>, mark: &Watermark) -> Resul
     let font = doc.add_object(dictionary! {
         "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => "WinAnsiEncoding",
     });
-    let alpha = Object::Real(mark.opacity as f32);
+    let alpha = Object::Real(mark.opacity);
     let state = doc.add_object(dictionary! { "Type" => "ExtGState", "ca" => alpha.clone(), "CA" => alpha });
     for (id, (shown, rotate)) in targets {
         bake_inherited_attrs(&mut doc, id);

@@ -14,10 +14,10 @@ use qu_syntax::{Expr, Idx};
 use rayon::prelude::*;
 
 use crate::assign_ops::value_to_column;
-use crate::table::{Cell, Column, Nums, Table};
+use crate::table::{Cell, Column, CsvOptions, CsvType, Nums, Table};
 use crate::{
     arg_get, collections, display_value, e, fmt_num, mark_all_args_read, mark_arg_read, parse_on_invalid, room_for, sort_descending, style_entry,
-    style_str, table_row_record, table_rows_value, EvalError, EvaluatedIdx, Interp, OnInvalid, Sel, Value, BUILTIN_NAMES, R,
+    style_str, table_row_record, table_rows_value, truthy, EvalError, EvaluatedIdx, Interp, OnInvalid, Sel, Value, BUILTIN_NAMES, R,
 };
 
 /// These are for tables first; `dropna` takes a vector or a list as well.
@@ -335,6 +335,70 @@ fn fillna(interp: &mut Interp, t: &Table, args: &[Value]) -> R<Table> {
         }
     };
     Ok(with_index_of(made(F, columns)?, t))
+}
+
+/// The table in a CSV text, with the options of `read_csv`.
+pub(crate) fn from_csv(interp: &mut Interp, f: &str, text: &str, style: &[(String, Value)]) -> R<Value> {
+    let mut options = CsvOptions::default();
+    if let Some((_, v)) = style_entry(style, "headers") {
+        options.headers = truthy(v);
+    }
+    for (key, slot) in [("sep", &mut options.sep), ("decimal", &mut options.decimal), ("comment", &mut options.comment)] {
+        if let Some(text) = style_str(style, key) {
+            *slot = text;
+        }
+    }
+    let kind = |v: &Value| match v {
+        Value::Str(name) => CsvType::named(name).map_err(|m| EvalError { msg: format!("{f}: {m}") }),
+        _ => e(format!("{f}: types= takes \"text\", or a record with a type for each column that needs one: {{id = \"text\"}}")),
+    };
+    if let Some((_, v)) = style_entry(style, "types") {
+        match pairs_of(v) {
+            Some(pairs) => options.types = pairs.iter().map(|(name, v)| Ok((name.clone(), kind(v)?))).collect::<R<_>>()?,
+            None => options.every = kind(v)?,
+        }
+    }
+    let (table, lost) = Table::from_csv_with(text, &options).map_err(|m| EvalError { msg: format!("{f}: {}", m.trim_start_matches("read_csv: ")) })?;
+    if let Some(note) = lost_digits(f, &lost) {
+        // One file is not the other, but a hundred files are one note too many.
+        let key = |n: usize| format!("{f} digits {} {n}", lost[0].0);
+        if let Some(n) = (1..=3).find(|n| !interp.warned_deprecated.contains(&key(*n))) {
+            let last = if n == 3 { " (no more notes about this column)" } else { "" };
+            interp.warn_once(&key(n), &format!("{f}: {note}{last}"));
+        }
+    }
+    Ok(Value::Table(Arc::new(table)))
+}
+
+/// A text as it is written in a program.
+fn in_code(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '\\' | '"' => out.extend(['\\', c]),
+            '{' | '}' => out.extend([c, c]),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// What to say when `007` has become 7.
+pub(crate) fn lost_digits(f: &str, lost: &[(String, String)]) -> Option<String> {
+    let (name, cell) = lost.first()?;
+    let others = match lost.len() {
+        1 => String::new(),
+        n => format!(" (and {} more column{})", n - 1, if n == 2 { "" } else { "s" }),
+    };
+    let now = fmt_num(cell.parse().unwrap_or(f64::NAN));
+    // A name that cannot stand in a record, as `cell id`, goes into a dict.
+    let word = name.chars().all(|c| c.is_alphanumeric() || c == '_') && qu_syntax::parse(&format!("{{{name} = 1}}")).is_ok();
+    let types = if word { format!("{{{name} = \"text\"}}") } else { format!("dict([{}], [\"text\"])", in_code(name)) };
+    Some(format!("the column `{name}` holds numbers, so `{cell}` became {now}{others}; {f}(..., types={types}) keeps it as it is written"))
 }
 
 /// The entries of a record or dict.

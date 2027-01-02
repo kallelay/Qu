@@ -102,7 +102,7 @@ q = <span class="f">queue</span>()
 results = run q on workers    <span class="c"># some local, some "remote" — one ordered List</span>
 <span class="f">print</span>(results)                <span class="c"># (0, 1, 4, 9, 16)</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 0.0.0.0:9321 (allow: [square])
+<div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 127.0.0.1:9321 (allow: [square])
 (0, 1, 4, 9, 16)</pre></div></div><p class="fnfrom">from <a href="../docs/concurrency.html">concurrency</a></p>
 <h2>How it works</h2>
 <p><code>listen_pool(port, allow=("fnA", "fnB", ...))</code> (§ distributed job dispatch, 2026-08-31) — the remote-worker half of <code>pool ... with cpu=N, remote=("host:port", ...)</code>: blocks forever, accepting job requests over TCP and running only functions named in <code>allow</code> (a hard security requirement — never an arbitrary requested name; see <code>remote_pool</code>'s own doc comment for the wire protocol, the allowlist check, and the isolation model). <code>allow</code> is required and must be non-empty — an empty allowlist could never run anything.</p>
@@ -118,7 +118,7 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -227,7 +227,7 @@ fn a_gap_in_a_row_gives_no_label() {
         "knn_model(X, y, 3, kind=\"classification\")",
         "tree_model(X, y, kind=\"classification\")",
         "random_forest_model(X, y, 9, kind=\"classification\")",
-        "gradient_boosting_model(X, y, 9, kind=\"classification\")",
+        "gradient_boosting_model(X, y, 9, kind=\"classification\", method=\"exact\")",
         "kmeans_model(X, 2)",
     ] {
         let r = ok(&format!("{TWO}{q}p = ({m}).predict(q)\nprint(isnan(p))"));
@@ -268,7 +268,7 @@ fn a_gaussian_process_follows_many_periods() {
 #[test]
 fn boosting_learns_a_rare_class() {
     let r = ok("seed(1)\nX = randn(1000, 2)\ny = 0 * X[:, 0]\nfor i in 0 to 9\n  X[i, 0] = 8 + i / 10\n  y[i] = 1\nend\n\
-                m = gradient_boosting_model(X, y, 50, kind=\"classification\")\nprint(m.predict([8.5, 0.0]), m.predict([8.5, 0.0], proba=true) > 0.9)");
+                m = gradient_boosting_model(X, y, 50, kind=\"classification\", min_samples_leaf=5)\nprint(m.predict([8.5, 0.0]), m.predict([8.5, 0.0], proba=true) > 0.9)");
     assert_eq!(r, "[1] [T]");
 }
 

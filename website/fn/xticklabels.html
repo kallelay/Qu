@@ -71,7 +71,7 @@
 <pre class="fnsig"><code>xticklabels("a", "b", ...)</code></pre>
 <p class="fnnote">Input: "a", "b", ... &middot; Output: no output</p>
 <h2>What it is</h2>
-<p>Sets categorical x tick labels from the given strings (variadic positional arguments); without an <code>xticks(...)</code> call, spread evenly across the current x-extent.</p>
+<p>Sets categorical x tick labels from the given strings (variadic positional arguments); without an <code>xticks(...)</code> call, spread evenly across the current x-extent. Names that would lie on each other become a little smaller, stand at an angle, or every second one is left out <em>(v0.4.54)</em>.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
@@ -79,7 +79,7 @@
 <tr><td class="iocode"><code>xticklabels("a", "b", ...)</code></td><td><div class="ioitem"><code>"a"</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>"b"</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
 <div class="ioitem"><code>...</code> <span class="iotype">repeatable</span><span class="iodesc">without an <code>xticks(...)</code> call, spread evenly across the current x-extent.</span></div>
-</td><td><span class="ionone">no output</span></td><td>&mdash;</td></tr>
+</td><td><span class="ionone">no output</span></td><td>Names that would lie on each other become a little smaller, stand at an angle, or every second one is left out <em>(v0.4.54)</em>.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -193,7 +193,7 @@ t = <span class="f">linspace</span>(<span class="n">0</span>, <span class="n">1<
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

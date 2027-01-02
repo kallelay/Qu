@@ -265,61 +265,89 @@ fn unpack(exe: &Path, carried: &Carried, base: &Path) -> Result<(PathBuf, std::f
     // A disk without locks: the folder is only less protected then.
     let _ = lock.lock_shared();
 
-    let there = |f: &File| std::fs::metadata(folder.join(&f.name)).is_ok_and(|m| m.is_file() && m.len() == f.len && m.modified().is_ok_and(|t| t == f.time()));
-    if carried.files.iter().all(there) {
+    let found = listing(&folder, &carried.files);
+    let there = |f: &File| found.get(&f.name).is_some_and(|(len, time)| *len == f.len && *time == f.time());
+    let mut at = carried.at;
+    let mut missing = Vec::new();
+    for (n, file) in carried.files.iter().enumerate() {
+        if !there(file) {
+            missing.push((n, file, at));
+        }
+        at = at.saturating_add(file.len);
+    }
+    if missing.is_empty() {
         return Ok((folder, lock));
     }
     forget_others(base, &folder, &own);
     let mut program = std::fs::File::open(exe).map_err(|e| format!("cannot read {}: {e}", exe.display()))?;
-    let mut at = carried.at;
-    for (n, file) in carried.files.iter().enumerate() {
-        let from = at;
-        at = at.saturating_add(file.len);
-        if there(file) {
-            continue;
-        }
-        if plain_name(&file.name).as_ref() != Some(&file.name) || file.name.is_empty() {
-            return Err(format!("this program is damaged: it has a file called `{}`", file.name));
-        }
-        let mut bytes = Vec::new();
-        let read = program.seek(SeekFrom::Start(from)).and_then(|_| (&mut program).take(file.len).read_to_end(&mut bytes));
-        if read.is_err() || sha256_bytes(&bytes) != file.sum {
-            return Err(format!("this program is damaged: `{}` in it is not what it was", file.name));
-        }
-        let path = folder.join(&file.name);
-        std::fs::create_dir_all(folder_of(&path)).map_err(|e| failed(&path, e))?;
-        // Under another name first: a second start at the same moment must not
-        // see half a file.
-        let half = folder.join(format!(".half-{}-{n}", std::process::id()));
-        let put = || {
-            let mut f = std::fs::File::create(&half)?;
-            f.write_all(&bytes)?;
-            // A disk that keeps no times: the file is written at every start.
-            let _ = f.set_modified(file.time());
-            Ok(())
-        };
-        let written = put().and_then(|_| {
-            std::fs::rename(&half, &path).or_else(|e| {
-                // somebody made it read-only
-                let mut may = std::fs::metadata(&path)?.permissions();
-                if !may.readonly() {
-                    return Err(e);
-                }
-                #[allow(clippy::permissions_set_readonly_false)]
-                may.set_readonly(false);
-                std::fs::set_permissions(&path, may)?;
-                std::fs::rename(&half, &path)
-            })
-        });
-        if let Err(e) = written {
-            let _ = std::fs::remove_file(&half);
-            // the other start may have been faster and be using it
-            if !std::fs::read(&path).is_ok_and(|b| sha256_bytes(&b) == file.sum) {
-                return Err(failed(&path, e));
+    // One after another: with eight threads it took five times as long on
+    // Windows.
+    for (n, file, at) in missing {
+        write_file(&mut program, at, file, n, &folder)?;
+    }
+    Ok((folder, lock))
+}
+
+/// The files that lie in the folders of `files`, with one question per
+/// folder: one per file takes 0.3 ms on Windows, at every start.
+fn listing(folder: &Path, files: &[File]) -> std::collections::HashMap<String, (u64, std::time::SystemTime)> {
+    let parents: std::collections::BTreeSet<&str> = files.iter().map(|f| f.name.rsplit_once('/').map_or("", |(d, _)| d)).collect();
+    let mut found = std::collections::HashMap::new();
+    for parent in parents {
+        for entry in std::fs::read_dir(folder.join(parent)).into_iter().flatten().flatten() {
+            let (Ok(m), Ok(name)) = (entry.metadata(), entry.file_name().into_string()) else { continue };
+            if let (true, Ok(time)) = (m.is_file(), m.modified()) {
+                found.insert(if parent.is_empty() { name } else { format!("{parent}/{name}") }, (m.len(), time));
             }
         }
     }
-    Ok((folder, lock))
+    found
+}
+
+/// Write file number `n`, which lies at `at` in the program, into `folder`.
+fn write_file(program: &mut std::fs::File, at: u64, file: &File, n: usize, folder: &Path) -> Result<(), String> {
+    let failed = |what: &Path, e: std::io::Error| format!("the files of this program cannot be written to {}: {e}", what.display());
+    if plain_name(&file.name).as_ref() != Some(&file.name) || file.name.is_empty() {
+        return Err(format!("this program is damaged: it has a file called `{}`", file.name));
+    }
+    let mut bytes = Vec::new();
+    let read = program.seek(SeekFrom::Start(at)).and_then(|_| program.take(file.len).read_to_end(&mut bytes));
+    if read.is_err() || sha256_bytes(&bytes) != file.sum {
+        return Err(format!("this program is damaged: `{}` in it is not what it was", file.name));
+    }
+    let path = folder.join(&file.name);
+    std::fs::create_dir_all(folder_of(&path)).map_err(|e| failed(&path, e))?;
+    // Under another name first: a second start at the same moment must not
+    // see half a file.
+    let half = folder.join(format!(".half-{}-{n}", std::process::id()));
+    let put = || {
+        let mut f = std::fs::File::create(&half)?;
+        f.write_all(&bytes)?;
+        // A disk that keeps no times: the file is written at every start.
+        let _ = f.set_modified(file.time());
+        Ok(())
+    };
+    let written = put().and_then(|_| {
+        std::fs::rename(&half, &path).or_else(|e| {
+            // somebody made it read-only
+            let mut may = std::fs::metadata(&path)?.permissions();
+            if !may.readonly() {
+                return Err(e);
+            }
+            #[allow(clippy::permissions_set_readonly_false)]
+            may.set_readonly(false);
+            std::fs::set_permissions(&path, may)?;
+            std::fs::rename(&half, &path)
+        })
+    });
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&half);
+        // the other start may have been faster and be using it
+        if !std::fs::read(&path).is_ok_and(|b| sha256_bytes(&b) == file.sum) {
+            return Err(failed(&path, e));
+        }
+    }
+    Ok(())
 }
 
 /// Clear away what older versions of this program left, and what belongs to
@@ -648,7 +676,17 @@ impl Collected {
                 }
             }
         }
+        self.note_reads(scripts);
         Ok(())
+    }
+
+    /// `read_csv("data.csv")` reads beside the program, wherever it lies then.
+    fn note_reads(&mut self, scripts: &[(String, String)]) {
+        for (call, name) in scripts.iter().flat_map(|(_, src)| reads_in(src)) {
+            if Path::new(&name).is_relative() && self.root.join(&name).is_file() {
+                self.note(format!("{call}(\"{name}\") reads in the folder that the program is started in; {call}(program_file(\"{name}\")) takes the file along"));
+            }
+        }
     }
 
     /// `open_app(page=...)`: a page in the folder of the script.
@@ -733,6 +771,22 @@ fn calls_in(src: &str) -> Vec<Call> {
         });
     }
     out
+}
+
+/// The files that a script reads by a name written out: `read_csv("a.csv")`.
+fn reads_in(src: &str) -> Vec<(String, String)> {
+    let words: Vec<Tok> = qu_lexer::lex(src).into_iter().map(|w| w.tok).collect();
+    let reads = |n: &str| n.starts_with("read") || n.starts_with("load") || n == "imread";
+    words
+        .windows(3)
+        .filter_map(|w| match w {
+            [Tok::Ident(call), Tok::Op("("), name @ (Tok::Str(_) | Tok::RawStr(_))] if reads(call) => match given(std::slice::from_ref(name)) {
+                Given::Text(name) => Some((call.clone(), name)),
+                Given::Calculated => None,
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 /// An argument as it stands in the script.
@@ -1090,6 +1144,24 @@ fn may_replace(output: &Path, begin: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
+/// How long a program that has just ended may still be held; up to 0.6 s was
+/// measured with sixteen builds at once.
+const WAIT_FOR_PROGRAM: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Puts `new` in the place of `old`. Windows holds a program for a moment
+/// after its end, so build, run, build again was refused now and then.
+fn replace_soon(new: &Path, old: &Path) -> std::io::Result<()> {
+    let start = std::time::Instant::now();
+    loop {
+        match std::fs::rename(new, old) {
+            Err(e) if cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied && old.is_file() && start.elapsed() < WAIT_FOR_PROGRAM => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// Under another name first, so that a failed build leaves the old program.
 fn write_program<'a>(output: &Path, parts: impl Iterator<Item = &'a [u8]>) -> Result<(), String> {
     let half = output.with_file_name(format!(".half-{}", std::process::id()));
@@ -1105,7 +1177,7 @@ fn write_program<'a>(output: &Path, parts: impl Iterator<Item = &'a [u8]>) -> Re
             let mode = std::fs::metadata(&half)?.permissions().mode();
             std::fs::set_permissions(&half, std::fs::Permissions::from_mode(mode | 0o755))?;
         }
-        std::fs::rename(&half, output)
+        replace_soon(&half, output)
     })();
     done.map_err(|e: std::io::Error| {
         let _ = std::fs::remove_file(&half);
@@ -1161,6 +1233,34 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// Windows holds a program for a moment after its end.
+    #[cfg(windows)]
+    #[test]
+    fn a_program_that_is_still_held_is_waited_for() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = temp("held");
+        let old = dir.join("tool.exe");
+        put(old.clone(), "old");
+        let hold = || std::fs::OpenOptions::new().read(true).share_mode(1).open(&old).unwrap();
+        let held = hold();
+        let wait = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            drop(held);
+        });
+        write_program(&old, [b"new".as_slice()].into_iter()).unwrap();
+        wait.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "new");
+
+        // One that does not let go is an error, and stays as it was.
+        let held = hold();
+        let why = write_program(&old, [b"third".as_slice()].into_iter()).unwrap_err();
+        drop(held);
+        assert!(why.contains("is it still running?"), "{why}");
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "new");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing half-written stays");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn put(path: PathBuf, text: &str) {

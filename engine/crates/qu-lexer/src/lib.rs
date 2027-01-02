@@ -221,6 +221,17 @@ pub fn is_unit(s: &str) -> bool {
     UNITS.contains(&s)
 }
 
+/// The unit that `s` spells with its sign: `µm` is `um`, `kΩ` is `kOhm`.
+/// The micro sign and the Greek letter look the same, and so do the ohm sign
+/// and omega. `None` for a name without such a sign, or for no unit.
+pub fn unit_of_sign(s: &str) -> Option<String> {
+    if s.is_ascii() {
+        return None;
+    }
+    let plain = s.replace(['\u{b5}', '\u{3bc}'], "u").replace(['\u{3a9}', '\u{2126}'], "Ohm");
+    (is_unit(&plain) || is_domain_unit(&plain)).then_some(plain)
+}
+
 /// Unit spellings that exist only while a `units("...")` domain is active
 /// (v0.4.19; the interpreter's `UNIT_DOMAINS` owns what they mean, and a
 /// test there keeps this list in step with it). They are NOT in `UNITS`: a
@@ -641,6 +652,22 @@ pub fn lex_checked(src: &str) -> (Vec<Token>, Vec<LexError>) {
 
         // unknown
         lx.bump();
+        // `25 °C` and `90°`, behind a number or the `in` of a conversion
+        if c == '\u{b0}' && matches!(last_significant, Some(Tok::Int(_) | Tok::Float(_) | Tok::Keyword("in"))) {
+            let scale = lx.peek().filter(|c| matches!(c, 'C' | 'F') && !lx.peek2().is_some_and(is_ident_continue));
+            if scale.is_some() {
+                lx.bump();
+            }
+            let tok = Tok::Ident(match scale {
+                Some('C') => "degC",
+                Some(_) => "degF",
+                None => "deg",
+            }.to_string());
+            let span = lx.span(sb, sl, sc);
+            last_significant = Some(tok.clone());
+            out.push(Token { tok, span });
+            continue;
+        }
         let tok = Tok::Unknown(c);
         let span = lx.span(sb, sl, sc);
         last_significant = Some(tok.clone());
@@ -854,6 +881,21 @@ mod tests {
 
     fn kinds(src: &str) -> Vec<Tok> {
         lex(src).into_iter().map(|t| t.tok).collect()
+    }
+
+    #[test]
+    fn a_sign_spells_its_unit() {
+        for (sign, plain) in [("µm", "um"), ("μs", "us"), ("µ", "u"), ("kΩ", "kOhm"), ("\u{2126}", "Ohm"), ("µT", "uT")] {
+            assert_eq!(unit_of_sign(sign).as_deref(), Some(plain), "{sign}");
+        }
+        for other in ["um", "µx", "λ", "x"] {
+            assert_eq!(unit_of_sign(other), None, "{other}");
+        }
+        let words = |src: &str| -> Vec<String> {
+            lex(src).iter().filter_map(|t| if let Tok::Ident(w) = &t.tok { Some(w.clone()) } else { None }).collect()
+        };
+        assert_eq!(words("25 °C + 77°F + 90° + 3 °Cx + t in °C"), ["degC", "degF", "deg", "deg", "Cx", "t", "degC"]);
+        assert!(lex("x°").iter().any(|t| t.tok == Tok::Unknown('°')));
     }
 
     #[test]

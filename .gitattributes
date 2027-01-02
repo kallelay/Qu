@@ -11,3 +11,6 @@
 # Windows batch files misparse labels with LF-only line endings.
 *.cmd text eol=crlf
 *.bat text eol=crlf
+# Written by tools/third_party.qu with plain line ends; keep the licence texts
+# as their authors wrote them.
+THIRD-PARTY.txt text eol=lf whitespace=-trailing-space,-blank-at-eol,-space-before-tab

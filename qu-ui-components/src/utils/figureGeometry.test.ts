@@ -37,6 +37,14 @@ describe('dataAt / pixelAt', () => {
     expect(mid.y).toBeCloseTo(0, 9);
   });
 
+  it('follows an axis that runs backwards', () => {
+    const back = { ...p, xmin: p.xmax, xmax: p.xmin };
+    expect(dataAt(back, 86, 540).x).toBe(10);
+    expect(dataAt(back, 866, 540).x).toBe(0);
+    expect(pixelAt(back, 10, 0).x).toBeCloseTo(86, 9);
+    expect(dataAt({ ...back, xBreak: [4, 7] }, 86, 540).x).toBeCloseTo(10, 9);
+  });
+
   it('round-trips data -> pixel -> data', () => {
     for (const [x, y] of [[0, -1], [2.5, 0.3], [7.75, -0.62], [10, 1]]) {
       const px = pixelAt(p, x, y);

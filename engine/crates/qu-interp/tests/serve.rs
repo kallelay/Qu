@@ -9,7 +9,7 @@
 //! not counted in `max_requests`.
 
 use qu_interp::{Interp, Value};
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -372,6 +372,168 @@ serve({port}, "{}", api=h, prefix="/rpc", max_requests=6)
     // the default prefix is no longer special
     assert_eq!(get(port, "/api/x").status, 404);
     finish(h);
+    let _ = std::fs::remove_dir_all(base);
+}
+
+// ------------------------------------------------- one connection, many files
+
+fn ask(s: &mut BufReader<TcpStream>, target: &str, more: &str) {
+    s.get_mut().write_all(format!("GET {target} HTTP/1.1\r\nHost: localhost\r\n{more}\r\n").as_bytes()).unwrap();
+}
+
+/// The next reply of a connection that stays open.
+fn next_reply(s: &mut BufReader<TcpStream>) -> Reply {
+    s.get_ref().set_read_timeout(Some(Duration::from_secs(15))).unwrap();
+    let mut head = String::new();
+    while !head.ends_with("\r\n\r\n") {
+        assert_ne!(s.read_line(&mut head).unwrap(), 0, "closed after {head:?}");
+    }
+    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+    let mut r = Reply { status, head, body: Vec::new() };
+    r.body = vec![0; r.header("Content-Length").map_or(0, |n| n.parse().unwrap())];
+    s.read_exact(&mut r.body).unwrap();
+    r
+}
+
+const KEEP: &str = "Connection: keep-alive\r\n";
+
+#[test]
+fn a_kept_connection_gives_file_after_file_and_what_is_unchanged_is_not_sent_again() {
+    let (base, site) = fixture();
+    let port = free_port();
+    // without max_requests it runs until this process ends
+    let _ = start(format!("serve({port}, \"{}\")", q(&site)));
+    let mut s = BufReader::new(connect(port));
+    for _ in 0..3 {
+        for (file, text) in [("/t.txt", "plain"), ("/a.css", "body{}"), ("/", "<h1>home</h1>")] {
+            ask(&mut s, file, KEEP);
+            let r = next_reply(&mut s);
+            assert_eq!((r.status, r.text().as_str(), r.header("Connection").as_deref()), (200, text, Some("keep-alive")), "{file}");
+        }
+    }
+    // two at once are answered in their order
+    s.get_mut()
+        .write_all(format!("GET /a.css HTTP/1.1\r\nHost: x\r\n{KEEP}\r\nGET /t.txt HTTP/1.1\r\nHost: x\r\n{KEEP}\r\n").as_bytes())
+        .unwrap();
+    assert_eq!((next_reply(&mut s).text(), next_reply(&mut s).text()), ("body{}".into(), "plain".into()));
+    // a file that is not there does not end it
+    ask(&mut s, "/none.txt", KEEP);
+    assert_eq!(next_reply(&mut s).status, 404);
+
+    ask(&mut s, "/t.txt", KEEP);
+    let first = next_reply(&mut s);
+    let tag = first.header("ETag").expect(&first.head);
+    assert_eq!(first.header("Cache-Control").as_deref(), Some("no-cache"), "the browser has to ask, every time");
+    let unchanged = format!("{KEEP}If-None-Match: {tag}\r\n");
+    ask(&mut s, "/t.txt", &unchanged);
+    let r = next_reply(&mut s);
+    assert_eq!((r.status, r.body.len(), r.header("ETag")), (304, 0, Some(tag.clone())));
+    // the same size at the same moment is still another file
+    std::fs::write(site.join("t.txt"), "plait").unwrap();
+    ask(&mut s, "/t.txt", &unchanged);
+    let r = next_reply(&mut s);
+    assert_eq!((r.status, r.text()), (200, "plait".into()));
+    assert_ne!(r.header("ETag"), Some(tag));
+
+    // who does not ask for more is told where the reply ends, as before
+    ask(&mut s, "/t.txt", "");
+    let mut rest = Vec::new();
+    s.read_to_end(&mut rest).unwrap();
+    let rest = String::from_utf8_lossy(&rest);
+    assert!(rest.contains("Connection: close") && rest.ends_with("plait"), "{rest}");
+    let _ = std::fs::remove_dir_all(base);
+}
+
+#[test]
+fn files_are_served_while_the_function_works() {
+    let (base, site) = fixture();
+    let port = free_port();
+    let _ = start(format!("function slow(req)\n    sleep(3000)\n    return \"done\"\nend\nserve({port}, \"{}\", slow)", q(&site)));
+    assert_eq!(get(port, "/t.txt").text(), "plain");
+    // not written a moment before the function began
+    std::thread::sleep(Duration::from_millis(200));
+    let long = std::thread::spawn(move || get(port, "/api/x").text());
+    std::thread::sleep(Duration::from_millis(300));
+    for _ in 0..50 {
+        assert_eq!(get(port, "/a.css").text(), "body{}");
+    }
+    assert!(!long.is_finished(), "the files waited for the function");
+    assert_eq!(long.join().unwrap(), "\"done\"");
+    let _ = std::fs::remove_dir_all(base);
+}
+
+#[test]
+fn a_file_that_the_function_is_writing_is_sent_when_it_is_done() {
+    let (base, site) = fixture();
+    let port = free_port();
+    std::fs::write(site.join("old.csv"), "old").unwrap();
+    let _ = start(format!(
+        r#"function slow(req)
+    write_text("{0}/new.csv", "first")
+    sleep(1200)
+    append_text("{0}/new.csv", ",second")
+    write_text("{0}/old.csv", "changed")
+    sleep(600)
+    write_text("{0}/old.csv", "changed again")
+    return "done"
+end
+serve({port}, "{0}", slow)"#,
+        q(&site)
+    ));
+    assert_eq!(get(port, "/old.csv").text(), "old");
+    std::thread::sleep(Duration::from_millis(200));
+    let work = std::thread::spawn(move || get(port, "/api/x").text());
+    std::thread::sleep(Duration::from_millis(400));
+    // not touched yet: it comes at once
+    assert_eq!(get(port, "/old.csv").text(), "old");
+    let new = std::thread::spawn(move || get(port, "/new.csv").text());
+    std::thread::sleep(Duration::from_millis(1100));
+    assert_eq!(get(port, "/old.csv").text(), "changed again");
+    assert_eq!(new.join().unwrap(), "first,second");
+    assert_eq!(work.join().unwrap(), "\"done\"");
+    let _ = std::fs::remove_dir_all(base);
+}
+
+#[test]
+fn the_last_answer_arrives_and_then_the_kept_connections_end() {
+    let (base, site) = fixture();
+    let port = free_port();
+    let big = "x".repeat(20_000_000);
+    std::fs::write(site.join("big.txt"), &big).unwrap();
+    let h = start(format!("function f(req)\n    stop_server()\n    return \"bye\"\nend\nserve({port}, \"{}\", f)", q(&site)));
+    let mut idle = BufReader::new(connect(port));
+    ask(&mut idle, "/t.txt", KEEP);
+    assert_eq!(next_reply(&mut idle).text(), "plain");
+    // one that is slow to take a large file
+    std::thread::sleep(Duration::from_millis(200));
+    let mut slow = BufReader::new(connect(port));
+    ask(&mut slow, "/big.txt", KEEP);
+    std::thread::sleep(Duration::from_millis(300));
+    let mut last = BufReader::new(connect(port));
+    ask(&mut last, "/api/x", KEEP);
+    assert_eq!(next_reply(&mut last).text(), "\"bye\"");
+    let asked = std::time::Instant::now();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(next_reply(&mut slow).text() == big, "the file is not whole");
+    for s in [&mut idle, &mut last, &mut slow] {
+        assert_eq!(s.read(&mut [0u8; 9]).unwrap(), 0, "ended, and not broken off");
+    }
+    finish(h);
+    assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+    let _ = std::fs::remove_dir_all(base);
+}
+
+#[test]
+fn a_request_has_one_reading_only() {
+    let (base, site) = fixture();
+    let port = free_port();
+    let _ = start(format!("serve({port}, \"{}\", r => r.body)", q(&site)));
+    let post = |headers: &str| raw(port, format!("POST /api/x HTTP/1.1\r\nHost: x\r\n{headers}\r\nhello").as_bytes());
+    assert_eq!(post("Content-Length: 5\r\n").text(), "\"hello\"");
+    assert_eq!(post("Content-Length: 5\r\ncontent-length: 5\r\n").status, 200);
+    for bad in ["Content-Length: +5\r\n", "Content-Length: 5\r\nContent-Length: 0\r\n", "Content-Length: 0\r\nContent-Length: 5\r\n", "Content-Length : 5\r\n", "Content-Length: 5\r\n X: 1\r\n", "Content-Length:\r\n", "X: a\nContent-Length: 5\r\n", ": 1\r\n"] {
+        assert_eq!(post(bad).status, 400, "{bad:?}");
+    }
     let _ = std::fs::remove_dir_all(base);
 }
 

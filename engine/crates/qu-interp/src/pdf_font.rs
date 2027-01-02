@@ -55,9 +55,12 @@ pub struct FontMetrics {
 }
 
 impl FontMetrics {
-    /// Advance width of `ch` in 1000ths of an em.
+    /// Advance width of `ch` in 1000ths of an em. A character that the font
+    /// lacks is drawn by another one, so the width is that of its script: a
+    /// Chinese one is as wide as it is high.
     pub fn width_of(&self, ch: char) -> f64 {
-        self.widths.get(&(ch as u32)).copied().unwrap_or(self.missing_width)
+        let known = self.widths.get(&(ch as u32)).copied();
+        known.or_else(|| qu_fonts::width::of_an_em(ch).map(|w| w * 1000.0)).unwrap_or(if ch as u32 > 0xFF { 600.0 } else { self.missing_width })
     }
 
     /// Total advance of a run, in 1000ths of an em. The PDF writer needs
@@ -321,10 +324,37 @@ pub enum Encoding {
     /// is a guess about a font rather than a fact about it. A glyph id is
     /// neither named nor encoded; it is the glyph.
     ///
-    /// Carries `(glyph id, width in 1000ths of an em)` for every glyph the
-    /// figure draws, since a CID font has no `/Widths` array to fall back
-    /// on and would otherwise set every one of them on the default width.
-    Identity(Vec<(u16, f64)>),
+    /// Carries `(glyph id, width in 1000ths of an em, text)` for every glyph
+    /// the figure draws: a CID font has no `/Widths` array to fall back on and
+    /// would otherwise set every one of them on the default width, and a glyph
+    /// id alone is no text that a reader could search or copy. The text is two
+    /// letters for a ligature, and empty for the second glyph of a letter.
+    Identity(Vec<(u16, f64, String)>),
+}
+
+/// The `/ToUnicode` table of an `Identity` face: which text a glyph is.
+fn to_unicode(glyphs: &[(u16, f64, String)]) -> String {
+    let mut t = String::from(
+        "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n\
+         /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n\
+         /CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n\
+         1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n",
+    );
+    // a block may hold 100 of them
+    let told: Vec<_> = glyphs.iter().filter(|g| !g.2.is_empty()).collect();
+    for block in told.chunks(100) {
+        let _ = writeln!(t, "{} beginbfchar", block.len());
+        for (gid, _, text) in block {
+            let _ = write!(t, "<{gid:04X}> <");
+            for unit in text.encode_utf16() {
+                let _ = write!(t, "{unit:04X}");
+            }
+            t.push_str(">\n");
+        }
+        t.push_str("endbfchar\n");
+    }
+    t.push_str("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend");
+    t
 }
 
 /// One face to embed, with the name it will carry in the PDF.
@@ -388,8 +418,9 @@ const LAST_CHAR: u8 = 255;
 /// an `Identity` face costs four, the extra one being the CID font the
 /// `Type0` dictionary descends into. Returns the resource-dict text (to drop
 /// into the page's `/Resources`) and the object bodies, where `objects[i]`
-/// belongs to object id `first_id + i`.
-pub fn embed(faces: &[Face], first_id: u32) -> (String, Vec<Vec<u8>>) {
+/// belongs to object id `first_id + i`. The faces are called `/F1`, `/F2`, ...,
+/// counted from `first_name`.
+pub fn embed(faces: &[Face], first_id: u32, first_name: usize) -> (String, Vec<Vec<u8>>) {
     let mut resources = String::from("<< ");
     let mut objects: Vec<Vec<u8>> = Vec::new();
     // Ids are handed out as the objects are built, because a face's cost
@@ -413,9 +444,10 @@ pub fn embed(faces: &[Face], first_id: u32) -> (String, Vec<Vec<u8>>) {
         };
         let desc_id = next_id;
         let file_id = next_id + 1;
-        next_id += 2;
+        let chars_id = next_id + 2;
+        next_id += if cid_id.is_some() { 3 } else { 2 };
 
-        resources.push_str(&format!("/F{} {font_id} 0 R ", i + 1));
+        resources.push_str(&format!("/F{} {font_id} 0 R ", i + first_name));
 
         // CFF outlines (an .otf) go in a /FontFile3; TrueType outlines in a
         // /FontFile2. Getting this backwards produces a file that opens and
@@ -455,8 +487,9 @@ pub fn embed(faces: &[Face], first_id: u32) -> (String, Vec<Vec<u8>>) {
                 // the glyphs drawn keeps this proportional to the figure
                 // rather than to the font.
                 let mut w = String::new();
-                for (gid, width) in widths {
-                    let _ = write!(w, "{gid} [{width:.0}] ");
+                for (gid, width, _) in widths {
+                    // whole numbers add up to a visible error in a long word
+                    let _ = write!(w, "{gid} [{}] ", (width * 100.0).round() / 100.0);
                 }
                 // CIDFontType0 descends from CFF outlines, CIDFontType2
                 // from TrueType. `/CIDToGIDMap /Identity` says CID == glyph
@@ -470,7 +503,7 @@ pub fn embed(faces: &[Face], first_id: u32) -> (String, Vec<Vec<u8>>) {
                 objects.push(
                     format!(
                         "{font_id} 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /{name} \
-                         /Encoding /Identity-H /DescendantFonts [{cid_id} 0 R] >>\nendobj\n"
+                         /Encoding /Identity-H /DescendantFonts [{cid_id} 0 R] /ToUnicode {chars_id} 0 R >>\nendobj\n"
                     )
                     .into_bytes(),
                 );
@@ -529,6 +562,12 @@ pub fn embed(faces: &[Face], first_id: u32) -> (String, Vec<Vec<u8>>) {
         stream.extend_from_slice(&face.data);
         stream.extend_from_slice(b"\nendstream\nendobj\n");
         objects.push(stream);
+        if let Encoding::Identity(glyphs) = &face.encoding {
+            let table = to_unicode(glyphs);
+            objects.push(
+                format!("{chars_id} 0 obj\n<< /Length {} >>\nstream\n{table}\nendstream\nendobj\n", table.len()).into_bytes(),
+            );
+        }
     }
 
     resources.push_str(">>");

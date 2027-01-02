@@ -15,9 +15,12 @@
 //! string: `encoding="latin-1"`, `errors="replace"`.
 //!
 //! Encodings: `utf-8`, `utf-8-sig`, `utf-16le`, `utf-16be`, `utf-16`
-//! (BOM decides on read, little-endian with a BOM on write), `latin-1`.
+//! (BOM decides on read, little-endian with a BOM on write), `latin-1`, and
+//! since v0.4.54 the older ones of each language: `windows-1250` to
+//! `windows-1258`, `iso-8859-2` to `iso-8859-16`, `koi8-r`, `gbk`,
+//! `gb18030`, `big5`, `shift_jis`, `euc-jp`, `iso-2022-jp`, `euc-kr`, ...
 //! Spelling is case-insensitive and `_` equals `-` (`utf8`, `latin1`,
-//! `iso-8859-1` are accepted).
+//! `iso-8859-1`, `cp1252`, `cp932` are accepted).
 
 use crate::{e, str_arg, style_entry, EvalError, Value, R};
 use std::sync::Arc;
@@ -30,9 +33,87 @@ pub enum Encoding {
     Utf16Le,
     Utf16Be,
     Latin1,
+    /// One that is older than Unicode: `windows-1252`, `gbk`, `shift_jis`...
+    Old(&'static encoding_rs::Encoding),
 }
 
-pub const ENCODING_NAMES: &str = "utf-8, utf-8-sig, utf-16le, utf-16be, utf-16, latin-1";
+pub const ENCODING_NAMES: &str = "utf-8, utf-8-sig, utf-16le, utf-16be, utf-16, latin-1, \
+     or an older one: windows-1252 (Western Europe), windows-1250 (Central Europe), windows-1251 or koi8-r (Cyrillic), \
+     windows-1256 (Arabic), windows-1255 (Hebrew), gbk or gb18030 or big5 (Chinese), shift_jis or euc-jp (Japanese), euc-kr (Korean)";
+
+/// The encodings that browsers know, by the names they have there and in
+/// Python.
+fn old_encoding(name: &str) -> Option<&'static encoding_rs::Encoding> {
+    let name = match name {
+        "cp932" | "ms932" => "shift_jis",
+        "cp936" => "gbk",
+        "cp949" | "uhc" => "euc-kr",
+        "cp950" => "big5",
+        "cp874" => "windows-874",
+        "mac-roman" => "macintosh",
+        // A browser reads these as windows-1252, which is not what they are.
+        "ascii" | "us-ascii" => return None,
+        other => other,
+    };
+    let found = encoding_rs::Encoding::for_label(name.as_bytes())?;
+    let wrong = [encoding_rs::REPLACEMENT, encoding_rs::X_USER_DEFINED, encoding_rs::UTF_8, encoding_rs::UTF_16LE, encoding_rs::UTF_16BE];
+    (!wrong.contains(&found)).then_some(found)
+}
+
+/// The text, or the place of the first byte that is no part of one.
+fn decode_old(enc: &'static encoding_rs::Encoding, body: &[u8]) -> Result<String, usize> {
+    let mut decoder = enc.new_decoder_without_bom_handling();
+    let mut out = String::with_capacity(decoder.max_utf8_buffer_length_without_replacement(body.len()).unwrap_or(0));
+    match decoder.decode_to_string_without_replacement(body, &mut out, true) {
+        (encoding_rs::DecoderResult::Malformed(bad, after), read) => Err(read.saturating_sub(bad as usize + after as usize)),
+        _ => Ok(out),
+    }
+}
+
+fn encode_old(enc: &'static encoding_rs::Encoding, s: &str, replace: bool) -> Result<Vec<u8>, String> {
+    let refused = |c: char| {
+        let at = s.chars().position(|x| x == c).unwrap_or(0);
+        let name = enc.name().to_ascii_lowercase();
+        format!("character U+{:04X} ({c}) at position {at} cannot be written as {name} -- use encoding=\"utf-8\", or errors=\"replace\" to write `?` instead", c as u32)
+    };
+    let mut encoder = enc.new_encoder();
+    let mut out = Vec::with_capacity(s.len());
+    let mut buffer = [0u8; 4096];
+    let mut put = |mut left: &str, last: bool| loop {
+        let (result, read, written) = encoder.encode_from_utf8_without_replacement(left, &mut buffer, last);
+        out.extend_from_slice(&buffer[..written]);
+        left = &left[read..];
+        match result {
+            encoding_rs::EncoderResult::InputEmpty => return Ok(()),
+            encoding_rs::EncoderResult::OutputFull => {}
+            encoding_rs::EncoderResult::Unmappable(c) if !replace => return Err(c),
+            encoding_rs::EncoderResult::Unmappable(_) => out.push(b'?'),
+        }
+    };
+    let mut left = s;
+    while let Some(at) = left.find(|c| becomes_another(enc, c)) {
+        let c = left[at..].chars().next().unwrap_or_default();
+        put(&left[..at], false).and_then(|()| if replace { put("?", false) } else { Err(c) }).map_err(refused)?;
+        left = &left[at + c.len_utf8()..];
+    }
+    put(left, true).map_err(refused)?;
+    Ok(out)
+}
+
+/// A few characters get the place of one that looks alike, the yen sign that
+/// of the backslash. That is another character when it is read again.
+fn becomes_another(enc: &'static encoding_rs::Encoding, c: char) -> bool {
+    if enc == encoding_rs::SHIFT_JIS || enc == encoding_rs::EUC_JP {
+        matches!(c, '¥' | '‾' | '−')
+    } else if enc == encoding_rs::ISO_2022_JP {
+        matches!(c, '−' | '\u{FF61}'..='\u{FF9F}')
+    } else if enc == encoding_rs::GBK || enc == encoding_rs::GB18030 {
+        // they had these places until Unicode had the characters
+        matches!(c, '\u{E78D}'..='\u{E796}' | '\u{E81E}' | '\u{E826}' | '\u{E82B}' | '\u{E82C}' | '\u{E832}' | '\u{E843}' | '\u{E854}' | '\u{E864}')
+    } else {
+        false
+    }
+}
 
 /// Spelling of an encoding name; `Err` carries the message, without a
 /// function-name prefix.
@@ -45,11 +126,14 @@ pub fn parse_encoding(name: &str) -> Result<Encoding, String> {
         "utf-16le" | "utf16le" | "utf-16-le" => Encoding::Utf16Le,
         "utf-16be" | "utf16be" | "utf-16-be" => Encoding::Utf16Be,
         "latin-1" | "latin1" | "iso-8859-1" | "iso8859-1" => Encoding::Latin1,
-        _ => {
-            return Err(format!(
-                "encoding=\"{name}\" is not one I know -- use one of: {ENCODING_NAMES}"
-            ))
-        }
+        _ => match old_encoding(&name.trim().to_ascii_lowercase()).or_else(|| old_encoding(&n)) {
+            Some(old) => Encoding::Old(old),
+            None => {
+                return Err(format!(
+                    "encoding=\"{name}\" is not one I know -- use one of: {ENCODING_NAMES}"
+                ))
+            }
+        },
     })
 }
 
@@ -103,12 +187,21 @@ pub fn decode(bytes: &[u8], enc: Option<Encoding>, replace: bool) -> Result<Stri
                 let at = skip + err.valid_up_to();
                 Err(format!(
                     "the file is not valid UTF-8 (byte 0x{:02X} at offset {at}). If it is Latin-1 / Windows text read it with encoding=\"latin-1\"; \
+                     an older file in another language needs its own, such as \"windows-1256\" (Arabic), \"gbk\" (Chinese) or \"shift_jis\" (Japanese); \
                      to substitute U+FFFD for bad bytes and carry on, pass errors=\"replace\"",
                     bytes[at]
                 ))
             }
         },
         Encoding::Latin1 => Ok(body.iter().map(|&b| b as char).collect()),
+        Encoding::Old(old) if replace => Ok(old.decode_without_bom_handling(body).0.into_owned()),
+        Encoding::Old(old) => decode_old(old, body).map_err(|at| {
+            format!(
+                "the file is not {} text (byte 0x{:02X} at offset {at}) -- check the encoding, or pass errors=\"replace\" to put U+FFFD for bad bytes",
+                old.name().to_ascii_lowercase(),
+                body.get(at).copied().unwrap_or(0)
+            )
+        }),
         Encoding::Utf16 | Encoding::Utf16Le | Encoding::Utf16Be => {
             let be = enc == Encoding::Utf16Be;
             let mut units: Vec<u16> = body
@@ -145,6 +238,7 @@ pub fn encode_payload(s: &str, enc: Encoding, replace: bool) -> Result<Vec<u8>, 
         Encoding::Utf8 | Encoding::Utf8Sig => Ok(s.as_bytes().to_vec()),
         Encoding::Utf16 | Encoding::Utf16Le => Ok(s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()),
         Encoding::Utf16Be => Ok(s.encode_utf16().flat_map(|u| u.to_be_bytes()).collect()),
+        Encoding::Old(old) => encode_old(old, s, replace),
         Encoding::Latin1 => {
             let mut out = Vec::with_capacity(s.len());
             for (i, c) in s.chars().enumerate() {
@@ -182,39 +276,45 @@ pub fn text_opts(f: &str, style: &[(String, Value)]) -> R<TextOpts> {
             ))
         }
     };
-    let replace = match style_entry(style, "errors") {
-        None => false,
+    Ok(TextOpts { encoding, replace: replaces(f, style)? })
+}
+
+/// `errors=`: whether what cannot be read or written becomes a sign for it.
+pub fn replaces(f: &str, style: &[(String, Value)]) -> R<bool> {
+    match style_entry(style, "errors") {
+        None => Ok(false),
         Some((_, Value::Str(s))) => match s.as_str() {
-            "strict" => false,
-            "replace" => true,
-            other => return e(format!("{f}: errors=\"{other}\" is not one I know -- use \"strict\" (the default) or \"replace\"")),
+            "strict" => Ok(false),
+            "replace" => Ok(true),
+            other => e(format!("{f}: errors=\"{other}\" is not one I know -- use \"strict\" (the default) or \"replace\"")),
         },
         Some((_, other)) => {
-            return e(format!(
+            e(format!(
                 "{f}: errors= must be the string \"strict\" or \"replace\", found {}",
                 other.type_name()
             ))
         }
-    };
-    Ok(TextOpts { encoding, replace })
+    }
 }
 
 /// `read_all_text(path, [encoding=], [errors=])`, also `read_text`.
 pub fn read_text(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
-    let path = str_arg(args, 0)?;
+    read(f, &str_arg(args, 0)?, style).map(|s| Value::Str(s.into()))
+}
+
+/// A whole text file with the `encoding=` and `errors=` of a call.
+pub(crate) fn read(f: &str, path: &str, style: &[(String, Value)]) -> R<String> {
     let o = text_opts(f, style)?;
-    let bytes = crate::qfs::read_auto(path.as_str()).map_err(|err| EvalError {
+    let bytes = crate::qfs::read_auto(path).map_err(|err| EvalError {
         msg: format!("{f}: could not read `{path}`: {err}"),
     })?;
-    decode(&bytes, o.encoding, o.replace)
-        .map(|s| Value::Str(s.into()))
-        .map_err(|m| EvalError { msg: format!("{f}: `{path}`: {m}") })
+    decode(&bytes, o.encoding, o.replace).map_err(|m| EvalError { msg: format!("{f}: `{path}`: {m}") })
 }
 
 /// The bytes `write_text`/`append_*`/`write_atomic` put on disk. `new_file`
 /// says whether a BOM-carrying encoding should start with its BOM (a file
 /// being created or replaced) or not (continuing an existing file).
-fn payload(f: &str, body: &str, o: &TextOpts, new_file: bool) -> R<Vec<u8>> {
+pub(crate) fn payload(f: &str, body: &str, o: &TextOpts, new_file: bool) -> R<Vec<u8>> {
     let enc = o.encoding.unwrap_or(Encoding::Utf8);
     let mut out = Vec::new();
     if new_file {
@@ -339,4 +439,40 @@ pub fn splitlines(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     Ok(Value::List(Arc::new(
         splitlines_str(&s, keepends).into_iter().map(|l| Value::Str(l.to_string().into())).collect(),
     )))
+}
+
+#[cfg(test)]
+mod old_encodings {
+    use super::*;
+
+    /// What is written is what is read, in every encoding, or it is refused.
+    #[test]
+    fn every_character_comes_back_or_is_refused() {
+        for name in [
+            "shift_jis", "euc-jp", "iso-2022-jp", "gbk", "gb18030", "big5", "euc-kr", "windows-874", "windows-1250", "windows-1251",
+            "windows-1252", "windows-1253", "windows-1254", "windows-1255", "windows-1256", "windows-1257", "windows-1258", "koi8-r",
+            "koi8-u", "ibm866", "macintosh", "iso-8859-2", "iso-8859-5", "iso-8859-6", "iso-8859-7", "iso-8859-8", "iso-8859-15",
+        ] {
+            let Some(enc) = old_encoding(name) else { panic!("{name}") };
+            let mut held = 0;
+            for c in (0u32..0x3_0000).filter_map(char::from_u32) {
+                let text = c.to_string();
+                let Ok(bytes) = encode_old(enc, &text, false) else { continue };
+                held += 1;
+                assert_eq!(decode_old(enc, &bytes).as_deref(), Ok(text.as_str()), "{name}: {c:?}");
+            }
+            assert!(held >= 128, "{name}: {held}");
+        }
+    }
+
+    /// The buffer grew with every character that had no place, and a text of
+    /// 39 MB in the wrong encoding did not finish.
+    #[test]
+    fn a_long_text_without_a_place_in_the_encoding_is_written_at_once() {
+        let text = "ж".repeat(2_000_000);
+        let begun = std::time::Instant::now();
+        let bytes = encode_old(old_encoding("windows-1252").unwrap(), &text, true).unwrap();
+        assert!(bytes.len() == 2_000_000 && bytes.iter().all(|b| *b == b'?'));
+        assert!(begun.elapsed().as_secs() < 10, "{:?}", begun.elapsed());
+    }
 }

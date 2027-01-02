@@ -45,7 +45,7 @@ foreign names is an error that says what to write instead (for example
 | `LinearRegression`, `Ridge`, `LogisticRegression` | `ols_model(X, y)`, `ridge_model(X, y, alpha)`, `logistic_model(X, y)` | |
 | `SVC`, `SVR` | `svm_model(X, y, kernel="rbf")`, `svr_model(X, y)` | both scale the columns themselves; `scale=false` switches it off |
 | `KNeighborsClassifier`, `KNeighborsRegressor` | `knn_model(X, y, k, kind=)` | |
-| decision tree, random forest, gradient boosting | `tree_model`, `random_forest_model(X, y, n_trees)`, `gradient_boosting_model(X, y, n_trees)` | |
+| decision tree, random forest, gradient boosting | `tree_model`, `random_forest_model(X, y)`, `gradient_boosting_model(X, y)` | |
 | `GaussianNB`, `MLPClassifier` | `naive_bayes_model`, `quick_mlp(X, y)` or `mlp_classifier` | |
 | `KMeans`, `DBSCAN`, `GaussianMixture` | `kmeans(X, k)`, `dbscan(X, eps, min_samples)`, `gmm_model(X, k)` | |
 | `Lasso`, `ElasticNet` | `lasso_model(X, y, alpha)`, `elastic_net_model(X, y, alpha, l1_ratio=0.5)` | |

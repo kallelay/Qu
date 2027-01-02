@@ -125,14 +125,36 @@ pub fn page_script(prefix: &str, close_with_program: bool) -> String {
   const prefix = @PREFIX@, closeWithProgram = @CLOSE@;
   let source = null, lostAt = 0, over = false, connected = null;
   const wanted = [];
+  // A frame listens through the page around it. A browser allows six
+  // connections to one server: with one for each frame, everything after the
+  // sixth would wait for ever.
+  let above = null;
+  try { if (parent !== window && parent.qu && parent.qu._listen) above = parent.qu; } catch (e) { /* a page of another site */ }
   // A call waits until this page can be sent something: the function may
   // answer with page_send, and that would be lost.
   let listening = new Promise(done => { connected = () => { listening = null; done(); }; });
   setTimeout(() => connected(), 3000);
   function listen(event, handler) {
-    source.addEventListener(event, e => handler(JSON.parse(e.data)));
+    // One function with a mistake must not keep the event from the others.
+    if (above) above._listen(window, event, data => {
+      try { handler(JSON.parse(data)); } catch (err) { window.reportError ? window.reportError(err) : setTimeout(() => { throw err; }); }
+    });
+    else source.addEventListener(event, e => handler(JSON.parse(e.data)));
+  }
+  // what frames want to hear: frame -> event -> functions
+  const heard = new Map(), relayed = new Set();
+  function pass(event) {
+    source.addEventListener(event, e => heard.forEach(names => (names.get(event) || []).forEach(take => take(e.data))));
   }
   function connect() {
+    if (above) {
+      above._ready().then(connected);
+      const stop = parent, ended = () => end();
+      stop.addEventListener("qu-end", ended);
+      addEventListener("pagehide", () => { stop.removeEventListener("qu-end", ended); above._leave(window); });
+      addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+      return;
+    }
     source = new EventSource("/_qu/events");
     source.onopen = () => { lostAt = 0; connected(); };
     source.onerror = () => {
@@ -143,13 +165,13 @@ pub fn page_script(prefix: &str, close_with_program: bool) -> String {
       if (source.readyState === 2) { source.close(); setTimeout(connect, 500); }
     };
     source.addEventListener("_close", end);
-    wanted.forEach(([event, handler]) => listen(event, handler));
+    wanted.forEach(([event, handler]) => handler ? listen(event, handler) : pass(event));
   }
   function end() {
     over = true;
-    source.close();
+    if (source) source.close();
     dispatchEvent(new Event("qu-end"));
-    if (!closeWithProgram) return;
+    if (!closeWithProgram || above) return;
     window.close();
     setTimeout(() => { document.title = "Ended"; document.body.textContent = "This program has ended. You can close this window."; }, 400);
   }
@@ -176,6 +198,19 @@ pub fn page_script(prefix: &str, close_with_program: bool) -> String {
     },
     // qu.on("name", value => ...): what page_send("name", value) sends
     on(event, handler) { wanted.push([event, handler]); listen(event, handler); },
+    // for the frames in this page
+    _ready: () => listening || Promise.resolve(),
+    _listen(frame, event, take) {
+      if (above) return above._listen(frame, event, take);
+      const names = heard.get(frame) || heard.set(frame, new Map()).get(frame);
+      names.set(event, [...(names.get(event) || []), take]);
+      if (relayed.has(event)) return;
+      relayed.add(event);
+      const relay = [event, null];
+      wanted.push(relay);
+      pass(event);
+    },
+    _leave(frame) { if (above) above._leave(frame); else heard.delete(frame); },
   };
   connect();
 })();
@@ -248,6 +283,9 @@ pub enum Browser {
 
 pub struct Window {
     child: Option<Child>,
+    /// The program that was asked to open the default browser, where it says
+    /// whether it could (`rundll32` does not).
+    opener: Option<Child>,
     #[cfg(windows)]
     view: Option<crate::web_view::View>,
     opened: Instant,
@@ -265,10 +303,18 @@ pub struct Look<'a> {
     pub profile: PathBuf,
 }
 
+/// "Automatically detect settings" is on in every Windows, and a browser then
+/// looks for a proxy in the network before its first request of all, also one to
+/// this PC: 0.9 s at every start where there is none. Windows itself can be
+/// asked instead. It knows that this PC needs no proxy, and still finds the one
+/// of a company for other addresses.
+pub const PROXY_BY_WINDOWS: &str = "--winhttp-proxy-resolver";
+
 impl Window {
     fn new(child: Option<Child>) -> Window {
         Window {
             child,
+            opener: None,
             #[cfg(windows)]
             view: None,
             opened: Instant::now(),
@@ -301,10 +347,10 @@ impl Window {
             if look.hidden {
                 return Err("hidden=true needs Edge, Chrome, Chromium or Brave, and none was found -- name its program with browser=\"path\"".into());
             }
-            open_default(look.url)?;
+            let opener = open_default(look.url)?;
             let note = matches!(browser, Browser::Auto)
                 .then(|| "no Edge, Chrome, Chromium or Brave was found, so the page opens in the default browser".to_string());
-            return Ok((Window::new(None), failed.or(note)));
+            return Ok((Window { opener: (!cfg!(windows)).then_some(opener), ..Window::new(None) }, failed.or(note)));
         };
         std::fs::create_dir_all(&look.profile).map_err(|err| format!("could not create {}: {err}", look.profile.display()))?;
         // An own window does not offer to translate itself. The browser reads
@@ -324,6 +370,7 @@ impl Window {
             .arg(format!("--window-size={},{}", look.width, look.height))
             .args(["--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disable-sync"])
             .arg("--disable-features=Translate,msEdgeSidebarV2")
+            .args(cfg!(windows).then_some(PROXY_BY_WINDOWS))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -386,6 +433,9 @@ impl Window {
             // Closed before the page had loaded.
             None if self.visible() == Some(false) => {
                 Ok(self.gone.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(1))
+            }
+            None if self.opener.as_mut().is_some_and(|o| matches!(o.try_wait(), Ok(Some(end)) if !end.success())) => {
+                Err("no browser could be started to show the page -- install one, for example chromium, or use browser=\"none\", which prints the address".into())
             }
             None if own && self.opened.elapsed() > Duration::from_secs(60) => {
                 Err("the browser did not show the page within 60 s".into())
@@ -637,7 +687,9 @@ pub fn find_browser() -> Option<PathBuf> {
     places.into_iter().find(|p| p.is_file())
 }
 
-pub(crate) fn open_default(url: &str) -> Result<(), String> {
+/// The program that was asked to do it; it ends with an error when there is no
+/// browser.
+pub(crate) fn open_default(url: &str) -> Result<Child, String> {
     let mut cmd = if cfg!(windows) {
         let mut c = Command::new("rundll32");
         c.arg("url.dll,FileProtocolHandler");
@@ -650,13 +702,24 @@ pub(crate) fn open_default(url: &str) -> Result<(), String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map(|_| ())
         .map_err(|err| format!("could not open the default browser: {err}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pc_without_a_browser_is_told_at_once() {
+        let ends = |with: &str| {
+            let (sh, c) = if cfg!(windows) { ("cmd", "/c") } else { ("sh", "-c") };
+            let mut opener = Command::new(sh).args([c, &format!("exit {with}")]).spawn().unwrap();
+            opener.wait().unwrap();
+            Window { opener: Some(opener), ..Window::new(None) }.closed(&Pages::default())
+        };
+        assert!(ends("3").unwrap_err().contains("no browser could be started"));
+        assert_eq!(ends("0"), Ok(false), "it is on its way");
+    }
 
     #[test]
     fn each_program_of_a_folder_has_its_own_running_window() {

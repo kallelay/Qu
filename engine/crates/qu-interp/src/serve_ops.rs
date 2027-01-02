@@ -43,8 +43,8 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::app_window::{self, Browser, Look, Pages, Window};
 use crate::{arg_get, e, int_arg, style_entry, text_arg, EvalError, Interp, Value, R};
@@ -64,6 +64,20 @@ pub(crate) struct Request {
     pub(crate) query: Vec<(String, String)>,
     headers: Vec<(String, String)>,
     pub(crate) body: Vec<u8>,
+    /// HTTP/1.0
+    old: bool,
+}
+
+impl Request {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    }
+
+    /// Does the client use the connection again? Browsers say so. A program
+    /// that reads until the end of the connection does not, and gets one.
+    fn keeps(&self) -> bool {
+        !self.old && self.header("connection").is_some_and(|c| c.split(',').any(|w| w.trim().eq_ignore_ascii_case("keep-alive")))
+    }
 }
 
 /// What a running server shares with the functions its handlers call.
@@ -88,8 +102,11 @@ struct Site {
     pages: Arc<Pages>,
     /// `open_app`: the address requests must be meant for, and the key.
     guard: Option<Guard>,
+    /// Since when the program has been at work on something: a function, a timer.
+    busy: Arc<Mutex<Option<SystemTime>>>,
 }
 
+#[derive(Clone)]
 pub(crate) struct Guard {
     pub(crate) port: u16,
     pub(crate) key: String,
@@ -132,6 +149,23 @@ pub(crate) fn text(who: &str, style: &[(String, Value)], name: &str) -> R<Option
     }
 }
 
+/// `open_app("site", answer)`, `serve(8080, answer)`: the function may stand
+/// last without `api=` (v0.4.54). What nobody reads is refused.
+fn take_function(who: &str, args: &[Value], style: &[(String, Value)], most: usize) -> R<(Vec<Value>, Vec<(String, Value)>)> {
+    let (mut args, mut style) = (args.to_vec(), style.to_vec());
+    if matches!(args.last(), Some(Value::Func(_))) {
+        if style.iter().any(|(k, _)| k == "api") {
+            return e(format!("{who}: the function that answers is given twice, once with api="));
+        }
+        style.extend(args.pop().map(|f| ("api".to_string(), f)));
+    }
+    if args.len() > most {
+        let what = if most == 1 { "the folder" } else { "the port and the folder" };
+        return e(format!("{who}: takes {what} and the function that answers, but got {} there", args[most].type_name()));
+    }
+    Ok((args, style))
+}
+
 fn site(who: &'static str, dir: &str, style: &[(String, Value)], max_body: usize) -> R<Site> {
     let api = match style_entry(style, "api") {
         None => None,
@@ -158,17 +192,18 @@ fn site(who: &'static str, dir: &str, style: &[(String, Value)], max_body: usize
     }
     let max_requests = whole(who, style, "max_requests", 1.0, f64::INFINITY)?;
     let max_body = whole(who, style, "max_body", 1.0, 2e9)?.unwrap_or(max_body);
-    let root = std::fs::canonicalize(dir).map_err(|err| EvalError {
+    let root = std::fs::canonicalize(crate::qfs::path(dir)).map_err(|err| EvalError {
         msg: format!("{who}: cannot serve folder `{dir}`: {err}"),
     })?;
     if !root.is_dir() {
         return e(format!("{who}: `{dir}` is not a folder"));
     }
-    Ok(Site { who, root, api, prefix, max_body, max_requests, pages: Arc::new(Pages::default()), guard: None })
+    Ok(Site { who, root, api, prefix, max_body, max_requests, pages: Arc::new(Pages::default()), guard: None, busy: Arc::default() })
 }
 
 pub fn call(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     check_options("serve", style, &["api", "prefix", "open", "max_requests", "max_body"])?;
+    let (args, style) = &take_function("serve", args, style, 2)?;
     let port = int_arg(args, 0)?;
     if !(0..=65535).contains(&port) {
         return e(format!("serve: port must be 0..=65535, got {port}"));
@@ -203,11 +238,13 @@ pub fn call(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R
 pub fn open_app(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     const WHO: &str = "open_app";
     check_options(WHO, style, &["api", "page", "width", "height", "hidden", "single", "browser", "prefix", "max_body", "max_requests"])?;
+    let (args, style) = &take_function(WHO, args, style, 1)?;
     let mut dir = match arg_get(args, 0) {
         Some(_) => text_arg(args, 0)?,
         None => ".".to_string(),
     };
     let mut page = text(WHO, style, "page")?;
+    dir = crate::qfs::normalize_os_path(&dir).into_owned();
     let (found, mut home) = crate::program_ops::surface(interp, WHO, &dir, page.as_deref().unwrap_or_default())?;
     dir = found.to_string_lossy().into_owned();
     // `open_app("tool.html")`: that page of its folder
@@ -281,7 +318,10 @@ pub(crate) fn browser_named(who: &str, name: &str) -> R<Browser> {
         "auto" => Browser::Auto,
         "default" => Browser::Default,
         "none" => Browser::None,
-        p if Path::new(p).is_file() => Browser::Program(std::path::absolute(p).unwrap_or_else(|_| p.into())),
+        p if crate::qfs::path(p).is_file() => {
+            let real = crate::qfs::path(p);
+            Browser::Program(std::path::absolute(&real).unwrap_or(real))
+        }
         p => return e(format!("{who}: browser= is \"auto\", \"default\", \"none\" or the path of a browser program; there is no file `{p}`")),
     })
 }
@@ -365,7 +405,8 @@ pub fn http_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     const WHO: &str = "http_file";
     check_options(WHO, style, &["type", "download", "status", "headers"])?;
     let path = text_arg(args, 0)?;
-    let full = std::path::absolute(&path).unwrap_or_else(|_| PathBuf::from(&path));
+    let real = crate::qfs::path(&path);
+    let full = std::path::absolute(&real).unwrap_or(real);
     if !full.is_file() {
         return e(format!("{WHO}: there is no file `{path}`"));
     }
@@ -419,86 +460,281 @@ fn answer(who: &str, style: &[(String, Value)], kind: String, body: Value, what:
     ])))
 }
 
+/// Connections that are kept for the next request. A browser opens six to one
+/// server; more come from several computers.
+const MAX_KEPT: usize = 32;
+const KEPT_FOR: Duration = Duration::from_secs(60);
+
+/// What can be answered without the program: gives back what cannot.
+pub(crate) type Front = Arc<dyn Fn(Request, Line) -> Option<(Request, Line)> + Send + Sync>;
+
+/// A connection that waits for its answer. Afterwards it goes back to its
+/// thread, which reads the next request, or it is closed.
+pub(crate) struct Line {
+    stream: Option<TcpStream>,
+    back: Option<mpsc::Sender<TcpStream>>,
+    answered: bool,
+}
+
+impl Line {
+    /// The connection itself, for good.
+    pub(crate) fn take(mut self) -> Option<TcpStream> {
+        self.back = None;
+        self.stream.take()
+    }
+
+    fn write(&mut self, code: u16, kind: &str, body: &[u8], head_only: bool, extra: &[&str]) {
+        let Some(stream) = &mut self.stream else { return };
+        let keep = self.back.is_some();
+        self.answered = write_response(stream, code, reason(code), kind, body, head_only, keep, extra);
+    }
+}
+
+impl Drop for Line {
+    fn drop(&mut self) {
+        // One without its whole answer is closed: the browser would wait.
+        if let (true, Some(back), Some(stream)) = (self.answered, self.back.take(), self.stream.take()) {
+            let _ = back.send(stream);
+        }
+    }
+}
+
+#[derive(Default)]
+struct Counts {
+    /// It is over: nothing is answered any more.
+    stop: AtomicBool,
+    /// Connections whose first request is being read.
+    reading: AtomicUsize,
+    refusing: AtomicUsize,
+    kept: AtomicUsize,
+    /// Answers that are being written without the program.
+    writing: AtomicUsize,
+}
+
 /// Takes the connections and reads the requests, on threads of its own; what
-/// they ask for is answered one after another by the program.
+/// they ask for is answered one after another by the program, unless `front`
+/// has done it already.
 pub(crate) struct Desk {
-    pub(crate) requests: mpsc::Receiver<(Request, TcpStream)>,
-    stop: Arc<AtomicBool>,
+    pub(crate) requests: mpsc::Receiver<(Request, Line)>,
+    counts: Arc<Counts>,
+    port: u16,
     accept: std::thread::JoinHandle<()>,
 }
 
 impl Desk {
-    pub(crate) fn open(listener: TcpListener, max_body: usize, who: &str) -> R<Desk> {
-        listener.set_nonblocking(true).map_err(|err| EvalError {
-            msg: format!("{who}: could not configure the listener: {err}"),
-        })?;
-        let stop = Arc::new(AtomicBool::new(false));
-        let active = Arc::new(AtomicUsize::new(0));
-        let (tx, rx) = mpsc::channel::<(Request, TcpStream)>();
-        let accept_stop = stop.clone();
-        let refusing = Arc::new(AtomicUsize::new(0));
+    pub(crate) fn open(listener: TcpListener, max_body: usize, who: &str, front: Option<Front>) -> R<Desk> {
+        let port = listener.local_addr().map(|a| a.port()).map_err(|err| EvalError { msg: format!("{who}: {err}") })?;
+        let counts = Arc::new(Counts::default());
+        let (tx, rx) = mpsc::channel::<(Request, Line)>();
+        let shared = counts.clone();
         let accept = std::thread::spawn(move || {
-            while !accept_stop.load(Ordering::Relaxed) {
-                match listener.accept() {
-                    Ok((stream, _)) => {
-                        let mut stream = stream;
-                        let _ = stream.set_nonblocking(false);
-                        if active.load(Ordering::Relaxed) >= MAX_READERS {
-                            let busy = |s: &mut TcpStream| {
-                                respond_simple(s, 503, "Service Unavailable", "too many connections\n")
-                            };
-                            if refusing.load(Ordering::Relaxed) >= MAX_REFUSERS {
-                                // Never hold up the accept loop: past the cap the
-                                // reply is sent and the connection closed.
-                                busy(&mut stream);
-                                continue;
-                            }
-                            refusing.fetch_add(1, Ordering::Relaxed);
-                            let refusing = refusing.clone();
-                            std::thread::spawn(move || {
-                                busy(&mut stream);
-                                discard_rest(&mut stream);
-                                refusing.fetch_sub(1, Ordering::Relaxed);
-                            });
-                            continue;
-                        }
-                        active.fetch_add(1, Ordering::Relaxed);
-                        let tx = tx.clone();
-                        let active = active.clone();
-                        std::thread::spawn(move || {
-                            match read_request(&mut stream, max_body) {
-                                Ok(req) => {
-                                    let _ = tx.send((req, stream));
-                                }
-                                Err((code, reason, msg)) => {
-                                    respond_simple(&mut stream, code, reason, &msg);
-                                    discard_rest(&mut stream);
-                                }
-                            }
-                            active.fetch_sub(1, Ordering::Relaxed);
-                        });
-                    }
-                    Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(5)),
-                    Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            while !shared.stop.load(Ordering::SeqCst) {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    std::thread::sleep(Duration::from_millis(20));
+                    continue;
+                };
+                if shared.stop.load(Ordering::SeqCst) {
+                    break;
                 }
+                // an answer goes out at once, not when the next one fills a packet
+                stream.set_nodelay(true).ok();
+                if shared.reading.load(Ordering::Relaxed) >= MAX_READERS {
+                    let busy = |s: &mut TcpStream| respond_simple(s, 503, "too many connections\n");
+                    if shared.refusing.load(Ordering::Relaxed) >= MAX_REFUSERS {
+                        // Never hold up the accept loop: past the cap the
+                        // reply is sent and the connection closed.
+                        busy(&mut stream);
+                        continue;
+                    }
+                    shared.refusing.fetch_add(1, Ordering::Relaxed);
+                    let shared = shared.clone();
+                    std::thread::spawn(move || {
+                        busy(&mut stream);
+                        discard_rest(&mut stream);
+                        shared.refusing.fetch_sub(1, Ordering::Relaxed);
+                    });
+                    continue;
+                }
+                shared.reading.fetch_add(1, Ordering::Relaxed);
+                let (tx, shared, front) = (tx.clone(), shared.clone(), front.clone());
+                std::thread::spawn(move || one_line(stream, &tx, &shared, front.as_ref(), max_body));
             }
             // `listener` drops here, freeing the port.
         });
-        Ok(Desk { requests: rx, stop, accept })
+        Ok(Desk { requests: rx, counts, port, accept })
     }
 
-    /// Frees the port.
-    pub(crate) fn close(self) {
-        self.stop.store(true, Ordering::Relaxed);
-        let _ = self.accept.join();
+    /// Frees the port and ends the connections. What is on its way arrives
+    /// whole, unless the user stops the program: it may end right after this,
+    /// and Windows throws away what a connection that is still open had to send.
+    pub(crate) fn close(self, interp: &Interp) {
+        let Desk { requests, counts, port, accept } = self;
+        counts.stop.store(true, Ordering::SeqCst);
+        // whoever waits for the program gets no answer
+        drop(requests);
+        let wait = |limit: Duration, busy: &dyn Fn() -> bool| {
+            let asked = Instant::now();
+            while busy() && asked.elapsed() < limit {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        // The thread waits for a connection, so it gets one.
+        let own = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        let woken = TcpStream::connect_timeout(&own, Duration::from_secs(1)).is_ok();
+        wait(Duration::from_secs(3), &|| !accept.is_finished());
+        if woken && accept.is_finished() {
+            let _ = accept.join();
+        }
+        let stopped = || interp.interrupt.as_ref().is_some_and(|f| f.load(Ordering::Relaxed));
+        // A client that takes nothing for 10 s is given up by its own thread.
+        wait(Duration::from_secs(600), &|| counts.writing.load(Ordering::SeqCst) > 0 && !stopped());
+        // The rest hangs up by itself; one may be in the middle of a question.
+        wait(Duration::from_secs(2), &|| counts.kept.load(Ordering::SeqCst) > 0);
     }
+}
+
+/// Everything that was sent still arrives.
+fn hang_up(stream: TcpStream) {
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+}
+
+/// The life of a connection: request, answer, and the next request.
+fn one_line(mut stream: TcpStream, tx: &mpsc::Sender<(Request, Line)>, counts: &Arc<Counts>, front: Option<&Front>, max_body: usize) {
+    struct One<'a>(&'a AtomicUsize);
+    impl Drop for One<'_> {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    let count = |n: &'static str| {
+        let n = match n {
+            "kept" => &counts.kept,
+            _ => &counts.writing,
+        };
+        n.fetch_add(1, Ordering::SeqCst);
+        One(n)
+    };
+    // the accept loop has counted this one
+    let mut reading = Some(One(&counts.reading));
+    let mut kept = None;
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        let limit = if kept.is_some() { KEPT_FOR } else { READ_DEADLINE };
+        if !wait_for_more(&mut stream, &mut buf, limit, &counts.stop) {
+            return hang_up(stream);
+        }
+        let req = match read_request(&mut stream, &mut buf, max_body) {
+            Ok(req) => req,
+            Err((code, msg)) => {
+                respond_simple(&mut stream, code, &msg);
+                discard_rest(&mut stream);
+                return;
+            }
+        };
+        reading = None;
+        // Counted before `stop` is asked: either this is not answered, or
+        // `close` waits for it.
+        let writing = count("writing");
+        if counts.stop.load(Ordering::SeqCst) {
+            return hang_up(stream);
+        }
+        if !req.keeps() {
+            kept = None;
+        } else if kept.is_none() && counts.kept.load(Ordering::SeqCst) < MAX_KEPT {
+            kept = Some(count("kept"));
+        }
+        let (back, again) = mpsc::channel();
+        let line = Line { stream: Some(stream), back: kept.is_some().then_some(back), answered: false };
+        let left = match front {
+            Some(front) => front(req, line),
+            None => Some((req, line)),
+        };
+        drop(writing);
+        if left.is_some_and(|job| tx.send(job).is_err()) {
+            return;
+        }
+        match again.recv() {
+            Ok(s) => stream = s,
+            Err(_) => return,
+        }
+    }
+}
+
+/// Wait for the first bytes of a request. `false`: none came, so that there is
+/// nothing to answer. A browser opens connections before it needs them.
+fn wait_for_more(stream: &mut TcpStream, buf: &mut Vec<u8>, limit: Duration, stop: &AtomicBool) -> bool {
+    let started = Instant::now();
+    let mut chunk = [0u8; 4096];
+    // so soon a connection ends that has nothing to do when it is over
+    stream.set_read_timeout(Some(Duration::from_millis(100))).ok();
+    while buf.is_empty() {
+        if stop.load(Ordering::SeqCst) || started.elapsed() > limit {
+            return false;
+        }
+        match stream.read(&mut chunk) {
+            Ok(0) => return false,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(err) if matches!(err.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// What needs nothing of the program: its files, the connections of its pages,
+/// and everybody who is not let in. So a page is there while a function computes.
+fn front(site: &Site) -> Front {
+    let (root, prefix, has_api, pages) = (site.root.clone(), site.prefix.clone(), site.api.is_some(), site.pages.clone());
+    let (guard, busy) = (site.guard.clone(), site.busy.clone());
+    // counted one by one: that is left to the program
+    let counted = site.max_requests.is_some();
+    Arc::new(move |req, line| {
+        let to_handler = has_api && is_call(&prefix, &req.path);
+        let (req, mut line) = admit(req, line, guard.as_ref(), to_handler)?;
+        match req.path.as_str() {
+            "/_qu/events" if req.method == "GET" => {
+                let stream = line.take()?;
+                if let Ok(mut spare) = stream.try_clone() {
+                    if !pages.add(stream) {
+                        respond_simple(&mut spare, 503, "too many open pages\n");
+                    }
+                }
+                return None;
+            }
+            "/_qu/app.js" if req.method == "GET" => {
+                let js = app_window::page_script(&prefix, guard.is_some());
+                send_kept(&req, &mut line, "text/javascript; charset=utf-8", js.as_bytes());
+                return None;
+            }
+            _ => {}
+        }
+        if to_handler || counted {
+            return Some((req, line));
+        }
+        let since = busy.lock().unwrap_or_else(|p| p.into_inner()).unwrap_or_else(SystemTime::now);
+        let found = find_file(&req, &root, guard.is_some());
+        // The function may be writing this file, or has yet to make it: then
+        // the program answers, when the function is done.
+        if found.changed_since(since) {
+            return Some((req, line));
+        }
+        found.send(&req, &mut line);
+        None
+    })
+}
+
+fn is_call(prefix: &str, path: &str) -> bool {
+    path.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// Serve until `stop_server()`, `exit()`, `max_requests`, an interrupt, or
 /// (with a window) until the window is closed.
 fn run(interp: &mut Interp, listener: TcpListener, site: Site, mut window: Option<Window>) -> R<Value> {
     let mut timers = interp.serve_timers(site.who)?;
-    let desk = Desk::open(listener, site.max_body, site.who)?;
+    let busy = site.busy.clone();
+    let at_work = |now: bool| *busy.lock().unwrap_or_else(|p| p.into_inner()) = now.then(SystemTime::now);
+    at_work(true);
+    let desk = Desk::open(listener, site.max_body, site.who, Some(front(&site)))?;
     interp.server = Some(Live { stop: false, pages: site.pages.clone(), browser: None, figures: interp.figure_history.len() });
     let mut answered = 0usize;
     let result = loop {
@@ -518,11 +754,12 @@ fn run(interp: &mut Interp, listener: TcpListener, site: Site, mut window: Optio
         if interp.server.as_ref().is_some_and(|l| l.stop) {
             break Ok(Value::Nothing);
         }
-        match desk.requests.recv_timeout(wait) {
-            Ok((req, stream)) => {
-                if !handle(interp, req, stream, &site) {
-                    continue;
-                }
+        at_work(false);
+        let next = desk.requests.recv_timeout(wait);
+        at_work(true);
+        match next {
+            Ok((req, line)) => {
+                handle(interp, req, line, &site);
                 interp.drain_out(true);
                 if let Some(code) = interp.exit_code {
                     break e(format!("exit({code})"));
@@ -545,71 +782,82 @@ fn run(interp: &mut Interp, listener: TcpListener, site: Site, mut window: Optio
         w.close(&site.pages);
     }
     site.pages.close_all();
-    desk.close();
+    desk.close(interp);
+    // and a page that came in meanwhile
+    site.pages.close_all();
     result
 }
 
 // ------------------------------------------------------------ request reading
 
-type ReadErr = (u16, &'static str, std::borrow::Cow<'static, str>);
+type ReadErr = (u16, std::borrow::Cow<'static, str>);
 
-fn read_request(stream: &mut TcpStream, max_body: usize) -> Result<Request, ReadErr> {
+/// Read one request. `buf` has its first bytes, and afterwards those that
+/// belong to the next one.
+fn read_request(stream: &mut TcpStream, buf: &mut Vec<u8>, max_body: usize) -> Result<Request, ReadErr> {
     let started = Instant::now();
     stream.set_read_timeout(Some(Duration::from_secs(2))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(10))).ok();
-    let mut buf: Vec<u8> = Vec::with_capacity(1024);
     let mut chunk = [0u8; 4096];
     let head_end = loop {
-        if let Some(i) = find(&buf, b"\r\n\r\n") {
+        if let Some(i) = find(buf, b"\r\n\r\n") {
             break i;
         }
         if buf.len() > MAX_HEAD {
-            return Err((431, "Request Header Fields Too Large", "request headers too large\n".into()));
+            return Err((431, "request headers too large\n".into()));
         }
         if started.elapsed() > READ_DEADLINE {
-            return Err((408, "Request Timeout", "request timed out\n".into()));
+            return Err((408, "request timed out\n".into()));
         }
         match stream.read(&mut chunk) {
-            Ok(0) => return Err((400, "Bad Request", "connection closed before the request was complete\n".into())),
+            Ok(0) => return Err((400, "connection closed before the request was complete\n".into())),
             Ok(n) => buf.extend_from_slice(&chunk[..n]),
             Err(err) if matches!(err.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
                 // per-read timeout hit; the overall deadline above decides
                 continue;
             }
-            Err(_) => return Err((400, "Bad Request", "could not read the request\n".into())),
+            Err(_) => return Err((400, "could not read the request\n".into())),
         }
     };
     if head_end > MAX_HEAD {
-        return Err((431, "Request Header Fields Too Large", "request headers too large\n".into()));
+        return Err((431, "request headers too large\n".into()));
     }
     let head = String::from_utf8_lossy(&buf[..head_end]).into_owned();
-    let mut body: Vec<u8> = buf[head_end + 4..].to_vec();
+    let mut body: Vec<u8> = buf.split_off(head_end + 4);
+    buf.clear();
     let mut lines = head.split("\r\n");
     let request_line = lines.next().unwrap_or("");
     let mut parts = request_line.split(' ');
     let (method, target, version) = match (parts.next(), parts.next(), parts.next(), parts.next()) {
         (Some(m), Some(t), Some(v), None) if !m.is_empty() && t.starts_with('/') && v.starts_with("HTTP/1.") => (m, t, v),
-        _ => return Err((400, "Bad Request", "malformed request line\n".into())),
+        _ => return Err((400, "malformed request line\n".into())),
     };
-    let _ = version;
     let mut headers: Vec<(String, String)> = Vec::new();
     for l in lines {
+        // What is read here in one way and in another by a server in front
+        // of this one could hide a request in the body of the one before it.
         match l.split_once(':') {
-            Some((k, v)) => headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string())),
-            None => return Err((400, "Bad Request", "malformed header\n".into())),
+            Some((k, v)) if !k.is_empty() && !k.contains(char::is_whitespace) && !l.contains(['\r', '\n', '\0']) => {
+                headers.push((k.to_ascii_lowercase(), v.trim().to_string()));
+            }
+            _ => return Err((400, "malformed header\n".into())),
         }
     }
     let header = |name: &str| headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
     if header("transfer-encoding").is_some() {
-        return Err((501, "Not Implemented", "chunked request bodies are not supported; send a Content-Length\n".into()));
+        return Err((501, "chunked request bodies are not supported; send a Content-Length\n".into()));
     }
-    let want: usize = match header("content-length") {
-        None => 0,
-        Some(v) => v.parse().map_err(|_| (400u16, "Bad Request", "bad Content-Length\n".into()))?,
-    };
+    let mut want = 0usize;
+    for (i, (_, v)) in headers.iter().filter(|(k, _)| k == "content-length").enumerate() {
+        let n = v.bytes().all(|b| b.is_ascii_digit()).then(|| v.parse().ok()).flatten();
+        match n {
+            Some(n) if i == 0 || n == want => want = n,
+            _ => return Err((400, "bad Content-Length\n".into())),
+        }
+    }
     if want > max_body {
         let limit = if max_body % MAX_BODY == 0 { format!("{} MB", max_body / MAX_BODY) } else { format!("{max_body} bytes") };
-        return Err((413, "Payload Too Large", format!("request body larger than {limit}\n").into()));
+        return Err((413, format!("request body larger than {limit}\n").into()));
     }
     // 10 s for a normal request, and a second more for each MB announced
     let deadline = READ_DEADLINE + Duration::from_secs((want / MAX_BODY) as u64);
@@ -620,34 +868,34 @@ fn read_request(stream: &mut TcpStream, max_body: usize) -> Result<Request, Read
     }
     while body.len() < want {
         if started.elapsed() > deadline {
-            return Err((408, "Request Timeout", "request timed out\n".into()));
+            return Err((408, "request timed out\n".into()));
         }
         match stream.read(&mut chunk) {
-            Ok(0) => return Err((400, "Bad Request", "connection closed before the body was complete\n".into())),
+            Ok(0) => return Err((400, "connection closed before the body was complete\n".into())),
             Ok(n) => body.extend_from_slice(&chunk[..n]),
             Err(err) if matches!(err.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
-            Err(_) => return Err((400, "Bad Request", "could not read the request body\n".into())),
+            Err(_) => return Err((400, "could not read the request body\n".into())),
         }
     }
-    body.truncate(want);
+    *buf = body.split_off(want);
 
     let (raw_path, raw_query) = match target.split_once('?') {
         Some((p, q)) => (p, q),
         None => (target, ""),
     };
-    let path = percent_decode(raw_path, false).ok_or((400u16, "Bad Request", "bad percent-encoding in the path\n".into()))?;
+    let path = percent_decode(raw_path, false).ok_or((400u16, "bad percent-encoding in the path\n".into()))?;
     let mut query: Vec<(String, String)> = Vec::new();
     for pair in raw_query.split('&').filter(|p| !p.is_empty()) {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
         let (Some(k), Some(v)) = (percent_decode(k, true), percent_decode(v, true)) else {
-            return Err((400, "Bad Request", "bad percent-encoding in the query\n".into()));
+            return Err((400, "bad percent-encoding in the query\n".into()));
         };
         match query.iter_mut().find(|(ek, _)| *ek == k) {
             Some(slot) => slot.1 = v,
             None => query.push((k, v)),
         }
     }
-    Ok(Request { method: method.to_ascii_uppercase(), path, query, headers, body })
+    Ok(Request { method: method.to_ascii_uppercase(), path, query, headers, body, old: version == "HTTP/1.0" })
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -685,7 +933,7 @@ pub fn percent_decode(s: &str, plus_is_space: bool) -> Option<String> {
 /// browser can send requests to 127.0.0.1 too, so a request that names another
 /// origin never reaches a handler; `open_app` also wants its key and its name.
 fn refused(req: &Request, guard: Option<&Guard>, to_handler: bool) -> bool {
-    let header = |name: &str| req.headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
+    let header = |name: &str| req.header(name);
     let host = header("host").unwrap_or("");
     let foreign = header("origin").is_some_and(|o| o.split_once("://").map_or(true, |(_, h)| !h.eq_ignore_ascii_case(host)));
     let Some(guard) = guard else { return to_handler && foreign };
@@ -698,7 +946,7 @@ const TEXT: &str = "text/plain; charset=utf-8";
 
 /// Let a request in, or answer it here: the window's first one, which brings
 /// the key, and those that do not belong to this program.
-pub(crate) fn admit(req: Request, mut stream: TcpStream, guard: Option<&Guard>, to_handler: bool) -> Option<(Request, TcpStream)> {
+pub(crate) fn admit(req: Request, mut line: Line, guard: Option<&Guard>, to_handler: bool) -> Option<(Request, Line)> {
     if let Some(guard) = guard {
         // The key is kept in a cookie that no script can read, and the
         // address is asked for again without it.
@@ -706,77 +954,112 @@ pub(crate) fn admit(req: Request, mut stream: TcpStream, guard: Option<&Guard>, 
             let rest: Vec<(String, String)> = req.query.iter().filter(|(k, _)| k != "_qu_key").cloned().collect();
             let to = format!("Location: {}", address(&req.path, &rest));
             let cookie = format!("Set-Cookie: qu_{}={}; Path=/; HttpOnly; SameSite=Strict", guard.port, guard.key);
-            write_response(&mut stream, 302, "Found", TEXT, b"", 0, false, &[&to, &cookie, "Cache-Control: no-store"]);
+            line.write(302, TEXT, b"", false, &[&to, &cookie, "Cache-Control: no-store"]);
             return None;
         }
     }
     if refused(&req, guard, to_handler) {
         let msg = b"403 Forbidden: this address belongs to a program on this computer and answers its own page only\n";
-        write_response(&mut stream, 403, "Forbidden", TEXT, msg, msg.len(), req.method == "HEAD", &[]);
+        line.write(403, TEXT, msg, req.method == "HEAD", &[]);
         return None;
     }
-    Some((req, stream))
+    Some((req, line))
 }
 
-/// Answer one request; `false` when it was the server's own business (the
-/// connection of a page, the first request with the key).
-fn handle(interp: &mut Interp, req: Request, stream: TcpStream, site: &Site) -> bool {
-    let head_only = req.method == "HEAD";
-    let prefix = &site.prefix;
-    let api = site.api.as_deref().filter(|_| req.path == *prefix || req.path.starts_with(&format!("{prefix}/")));
-    let Some((req, mut stream)) = admit(req, stream, site.guard.as_ref(), api.is_some()) else { return false };
-    match req.path.as_str() {
-        "/_qu/events" if req.method == "GET" => {
-            if let Ok(mut spare) = stream.try_clone() {
-                if !site.pages.add(stream) {
-                    respond_simple(&mut spare, 503, "Service Unavailable", "too many open pages\n");
-                }
-            }
-            return false;
+/// Answer a request that `front` has left to the program.
+fn handle(interp: &mut Interp, req: Request, mut line: Line, site: &Site) {
+    match site.api.as_deref().filter(|_| is_call(&site.prefix, &req.path)) {
+        Some(f) => {
+            let reply = run_handler(interp, f, &req, &site.prefix);
+            let extra: Vec<&str> = reply.headers.iter().map(String::as_str).collect();
+            line.write(reply.code, &reply.kind, &reply.body, req.method == "HEAD", &extra);
         }
-        "/_qu/app.js" if req.method == "GET" => {
-            let js = app_window::page_script(prefix, site.guard.is_some());
-            write_response(&mut stream, 200, "OK", "text/javascript; charset=utf-8", js.as_bytes(), js.len(), false, &["Cache-Control: no-cache"]);
-            return false;
-        }
-        _ => {}
+        None => send_file(&req, &mut line, &site.root, site.guard.is_some()),
     }
-    if let Some(f) = api {
-        let reply = run_handler(interp, f, &req, prefix);
-        let extra: Vec<&str> = reply.headers.iter().map(String::as_str).collect();
-        write_response(&mut stream, reply.code, reason(reply.code), &reply.kind, &reply.body, reply.body.len(), head_only, &extra);
-        return true;
-    }
+}
+
+/// A file of the folder, or why there is none.
+fn send_file(req: &Request, line: &mut Line, root: &Path, own_page: bool) {
+    find_file(req, root, own_page).send(req, line);
+}
+
+enum Found {
+    NotAsked,
+    Nothing,
+    Elsewhere(String),
+    File { kind: &'static str, bytes: Vec<u8>, changed: Option<SystemTime> },
+}
+
+fn find_file(req: &Request, root: &Path, own_page: bool) -> Found {
     if req.method != "GET" && req.method != "HEAD" {
-        write_response(&mut stream, 405, "Method Not Allowed", TEXT, b"405 Method Not Allowed\n", 23, false, &["Allow: GET, HEAD"]);
-        return true;
+        return Found::NotAsked;
     }
-    match resolve(&site.root, &req.path) {
-        Resolved::NotFound => {
-            write_response(&mut stream, 404, "Not Found", TEXT, b"404 Not Found\n", 14, head_only, &[]);
-        }
-        Resolved::Redirect => {
-            let h = format!("Location: {}", address(&format!("{}/", req.path), &req.query).replace(['\r', '\n'], ""));
-            write_response(&mut stream, 301, "Moved Permanently", TEXT, b"", 0, head_only, &[h.as_str()]);
-        }
+    match resolve(root, &req.path) {
+        Resolved::NotFound => Found::Nothing,
+        Resolved::Redirect => Found::Elsewhere(address(&format!("{}/", req.path), &req.query).replace(['\r', '\n'], "")),
         Resolved::File(path) => match std::fs::read(&path) {
             Ok(mut bytes) => {
                 let kind = content_type(&path);
-                let mut extra: Vec<&str> = Vec::new();
-                if site.guard.is_some() {
-                    // a program's page is changed and started again: never an old copy
-                    extra.push("Cache-Control: no-cache");
-                    if kind.starts_with("text/html") {
-                        bytes = app_window::with_script(&bytes);
-                    }
+                if own_page && kind.starts_with("text/html") {
+                    bytes = app_window::with_script(&bytes);
                 }
-                let n = bytes.len();
-                write_response(&mut stream, 200, "OK", kind, &bytes, n, head_only, &extra);
+                // asked after reading: it may have been changed meanwhile
+                let changed = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+                Found::File { kind, bytes, changed }
             }
-            Err(_) => write_response(&mut stream, 404, "Not Found", TEXT, b"404 Not Found\n", 14, head_only, &[]),
+            Err(_) => Found::Nothing,
         },
     }
-    true
+}
+
+impl Found {
+    fn changed_since(&self, then: SystemTime) -> bool {
+        match self {
+            Found::NotAsked | Found::Elsewhere(_) => false,
+            Found::Nothing => true,
+            // The clock of files is a little behind, and some disks count in
+            // steps of two seconds.
+            Found::File { changed: Some(at), .. } => {
+                let whole = at.duration_since(SystemTime::UNIX_EPOCH).is_ok_and(|d| d.subsec_nanos() == 0);
+                *at + Duration::from_millis(if whole { 2000 } else { 50 }) >= then
+            }
+            Found::File { changed: None, .. } => true,
+        }
+    }
+
+    fn send(self, req: &Request, line: &mut Line) {
+        let head_only = req.method == "HEAD";
+        match self {
+            Found::NotAsked => line.write(405, TEXT, b"405 Method Not Allowed\n", false, &["Allow: GET, HEAD"]),
+            Found::Nothing => line.write(404, TEXT, b"404 Not Found\n", head_only, &[]),
+            Found::Elsewhere(to) => line.write(301, TEXT, b"", head_only, &[&format!("Location: {to}")]),
+            Found::File { kind, bytes, .. } => send_kept(req, line, kind, &bytes),
+        }
+    }
+}
+
+/// Something the browser may keep, and asks about before it uses it again: the
+/// page of a program is changed and started again, and is never an old copy.
+/// What is the same is not sent again, and the browser does not translate the
+/// same script at every start.
+fn send_kept(req: &Request, line: &mut Line, kind: &str, bytes: &[u8]) {
+    let tag = format!("\"{:x}-{:016x}\"", bytes.len(), content_number(bytes));
+    let same = req.header("if-none-match").is_some_and(|all| all.split(',').any(|t| matches!(t.trim(), "*") || t.trim().trim_start_matches("W/") == tag));
+    let head = ["Cache-Control: no-cache", &format!("ETag: {tag}")];
+    if same {
+        line.write(304, "", b"", true, &head);
+    } else {
+        line.write(200, kind, bytes, req.method == "HEAD", &head);
+    }
+}
+
+/// A number for these bytes. One other word of eight bytes always gives
+/// another number, as every step can be undone.
+fn content_number(bytes: &[u8]) -> u64 {
+    let step = |h: u64, w: u64| (h ^ w).wrapping_mul(0x0100_0000_01b3).rotate_left(29);
+    let mut words = bytes.chunks_exact(8);
+    let h = words.by_ref().fold(0xcbf2_9ce4_8422_2325, |h, w| step(h, u64::from_le_bytes(w.try_into().expect("eight bytes"))));
+    words.remainder().iter().fold(h, |h, b| step(h, u64::from(*b)))
 }
 
 /// A path and its query, encoded again for a `Location` header.
@@ -801,9 +1084,9 @@ impl Reply {
     pub(crate) fn html(text: &str) -> Self {
         Reply { code: 200, kind: "text/html; charset=utf-8".into(), body: text.as_bytes().to_vec(), headers: vec!["Cache-Control: no-store".into()] }
     }
-    pub(crate) fn send(&self, stream: &mut TcpStream) {
+    pub(crate) fn send(&self, line: &mut Line) {
         let extra: Vec<&str> = self.headers.iter().map(String::as_str).collect();
-        write_response(stream, self.code, reason(self.code), &self.kind, &self.body, self.body.len(), false, &extra);
+        line.write(self.code, &self.kind, &self.body, false, &extra);
     }
     pub(crate) fn json(code: u16, text: String) -> Self {
         Reply { code, kind: "application/json; charset=utf-8".into(), body: text.into_bytes(), headers: Vec::new() }
@@ -830,11 +1113,14 @@ fn reason(code: u16) -> &'static str {
         405 => "Method Not Allowed",
         409 => "Conflict",
         410 => "Gone",
+        408 => "Request Timeout",
         413 => "Payload Too Large",
         415 => "Unsupported Media Type",
         422 => "Unprocessable Content",
         429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
+        501 => "Not Implemented",
         503 => "Service Unavailable",
         c if c < 300 => "OK",
         c if c < 400 => "Redirect",
@@ -853,7 +1139,7 @@ fn is_text(kind: &str) -> bool {
 }
 
 fn run_handler(interp: &mut Interp, f: &crate::FuncValue, req: &Request, prefix: &str) -> Reply {
-    let kind = req.headers.iter().find(|(k, _)| k == "content-type").map(|(_, v)| v.as_str()).unwrap_or("");
+    let kind = req.header("content-type").unwrap_or("");
     // An empty file is a file with 0 bytes.
     let body = if req.body.is_empty() && is_text(kind) {
         Value::Nothing
@@ -1022,37 +1308,45 @@ fn discard_rest(stream: &mut TcpStream) {
     }
 }
 
-fn respond_simple(stream: &mut TcpStream, code: u16, reason: &str, msg: &str) {
+fn respond_simple(stream: &mut TcpStream, code: u16, msg: &str) {
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
-    write_response(stream, code, reason, "text/plain; charset=utf-8", msg.as_bytes(), msg.len(), false, &[]);
+    write_response(stream, code, reason(code), TEXT, msg.as_bytes(), false, false, &[]);
 }
 
+/// Did it arrive whole? Otherwise the connection is of no more use.
 #[allow(clippy::too_many_arguments)]
-fn write_response(
-    stream: &mut TcpStream,
-    code: u16,
-    reason: &str,
-    content_type: &str,
-    body: &[u8],
-    content_length: usize,
-    head_only: bool,
-    extra: &[&str],
-) {
-    let mut head = format!("HTTP/1.1 {code} {reason}\r\n");
+fn write_response(stream: &mut TcpStream, code: u16, reason: &str, content_type: &str, body: &[u8], head_only: bool, keep: bool, extra: &[&str]) -> bool {
+    let mut out = format!("HTTP/1.1 {code} {reason}\r\n");
     if !content_type.is_empty() {
-        head.push_str(&format!("Content-Type: {content_type}\r\n"));
+        out.push_str(&format!("Content-Type: {content_type}\r\n"));
     }
-    head.push_str(&format!("Content-Length: {content_length}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n"));
+    // These two have no body: the client would take it for the next answer.
+    let bare = matches!(code, 204 | 304);
+    if !bare {
+        out.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    }
+    out.push_str(if keep { "Connection: keep-alive\r\n" } else { "Connection: close\r\n" });
+    out.push_str("X-Content-Type-Options: nosniff\r\n");
     for h in extra {
-        head.push_str(h);
-        head.push_str("\r\n");
+        out.push_str(h);
+        out.push_str("\r\n");
     }
-    head.push_str("\r\n");
-    let _ = stream.write_all(head.as_bytes());
-    if !head_only {
-        let _ = stream.write_all(body);
+    out.push_str("\r\n");
+    let mut out = out.into_bytes();
+    let body = if head_only || bare { &[][..] } else { body };
+    // a small answer is one packet
+    let together = body.len() <= 64 * 1024;
+    if together {
+        out.extend_from_slice(body);
     }
-    let _ = stream.flush();
-    // only our side: a refused request may still have bytes to read off
-    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let mut sent = stream.write_all(&out).is_ok();
+    if !together {
+        sent = sent && stream.write_all(body).is_ok();
+    }
+    sent = sent && stream.flush().is_ok();
+    if !keep {
+        // only our side: a refused request may still have bytes to read off
+        let _ = stream.shutdown(std::net::Shutdown::Write);
+    }
+    sent
 }

@@ -233,6 +233,24 @@ fn a_page_calls_qu_and_closing_the_window_goes_on_with_the_script() {
 }
 
 #[test]
+fn the_function_needs_no_name_and_nothing_is_passed_over() {
+    let mut app = start(HANDLER, "app\", handler, page=\"", "", "");
+    app.enter();
+    let events = app.events();
+    assert_eq!(app.call("add", "{\"a\": 2, \"b\": 3.5}").text(), "5.5");
+    drop(events);
+    app.finish().0.unwrap();
+    for (call, said) in [
+        ("open_app(\"x\", 3)", "takes the folder and the function that answers, but got number there"),
+        ("open_app(\"x\", r => r, api=r => r)", "given twice"),
+        ("serve(0, \"x\", \"y\")", "takes the port and the folder and the function that answers, but got string there"),
+    ] {
+        let err = Interp::new().run(call).unwrap_err().to_string();
+        assert!(err.contains(said), "{call}: {err}");
+    }
+}
+
+#[test]
 fn a_reload_does_not_end_the_program() {
     let mut app = start("", "app", "", "");
     app.enter();

@@ -1,0 +1,296 @@
+# Writes THIRD-PARTY.txt: the libraries and fonts inside the released programs,
+# each with its licence, as those licences ask for. The releases carry it.
+#
+#   qu run tools/third_party.qu              writes the file
+#   qu run tools/third_party.qu -- check     fails when a library is missing in it
+#
+# It reads what cargo and npm have on this computer: run `cargo fetch` and
+# `npm ci` in qu-studio-tauri before, when it says that a folder is missing.
+
+target_file = getenv("QU_THIRD_PARTY") ?? "THIRD-PARTY.txt"
+engine_systems = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-apple-darwin"]
+studio_systems = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-apple-darwin"]
+
+# every library that `roots` need when they run, on one system
+function crates(manifest, roots, system)
+    a = exec("cargo", ["metadata", "--offline", "--locked", "--format-version", "1", "--filter-platform", system, "--manifest-path", manifest], timeout=120)
+    if not a.success
+        error("cargo metadata for {system}: {a.stderr}")
+    end
+    m = parse_json(a.stdout)
+    packages = dict()
+    for p in m.packages
+        packages[p.id] = p
+    end
+    needs = dict()
+    for n in m.resolve.nodes
+        needs[n.id] = n.deps
+    end
+    waiting = [p.id for p in m.packages if contains(roots, p.name) and p.source == none]
+    if length(waiting) != length(roots)
+        error("{manifest} has no {roots}")
+    end
+    seen = dict()
+    i = 0
+    while i < length(waiting)
+        id = waiting[i]
+        i += 1
+        if has_key(seen, id)
+            continue
+        end
+        seen[id] = packages[id]
+        for d in needs[id]
+            # `kind` is none for what runs, "build" and "dev" for the rest
+            if any([k.kind == none for k in d.dep_kinds])
+                waiting = append(waiting, d.pkg)
+            end
+        end
+    end
+    found = []
+    for p in values(seen)
+        # a library with a change of ours lies in engine/vendor
+        if p.source != none or contains(replace(p.manifest_path, "\\", "/"), "/vendor/")
+            owner = length(p.authors) > 0 ? regex_replace(join(p.authors, ", "), " *<[^>]*>", "") : "the authors of {p.name}"
+            found = append(found, {name = p.name, version = p.version, license = p.license ?? "see its text", folder = path_parent(p.manifest_path), where = "https://crates.io/crates/{p.name}/{p.version}", owner = owner, project = p.repository ?? ""})
+        end
+    end
+    return found
+end
+
+# the JavaScript libraries of a folder with a package-lock.json
+function scripts(folder)
+    lock = parse_json(read_all_text("{folder}/package-lock.json"))
+    found = []
+    for k in keys(lock.packages)
+        p = lock.packages[k]
+        if not contains(k, "node_modules/") or has_key(p, "dev") or has_key(p, "devOptional") or has_key(p, "link")
+            continue
+        end
+        place = "{folder}/{k}"
+        if not file_exists("{place}/package.json")
+            error("{place} is not there: run `npm ci` in {folder}")
+        end
+        about = parse_json(read_all_text("{place}/package.json"))
+        parts = split(k, "node_modules/")
+        found = append(found, {name = parts[end], version = p.version, license = has_key(p, "license") ? p.license : "see its text", folder = place, where = "https://www.npmjs.com/package/{parts[end]}/v/{p.version}", owner = owner_of(about), project = ""})
+    end
+    return found
+end
+
+function owner_of(about)
+    a = has_key(about, "author") ? about.author : none
+    if a == none and has_key(about, "contributors") and length(about.contributors) > 0
+        a = about.contributors[0]
+    end
+    if type(a) == "record"
+        a = a.name
+    end
+    return a == none ? "the authors of {about.name}" : trim(regex_replace(a, " *[<(][^>)]*[>)]", ""))
+end
+
+# ---- the text of a licence ---------------------------------------------------
+# a licence, and not only a line that names one
+function whole(t)
+    return regex_match(t, "(?si)permission is hereby granted|permission to use, copy|redistribution and use|terms and conditions for use, reproduction|mozilla public license.*definitions|boost software license|free and unencumbered|altered source versions|creative commons .*public license|cc0 1.0|blue oak|data files|data license agreement")
+end
+
+function texts_of(p)
+    files = []
+    for f in extend(glob("{p.folder}/*"), glob("{p.folder}/licenses/*"))
+        if file_exists(f) and regex_match(lower(path_name(f)), "^(licen[sc]e|copying|unlicense|copyright|notice|ofl|thirdpartynotices)") and not regex_match(lower(path_extension(f)), "(js|ts|rs|html|spdx)$")
+            files = append(files, f)
+        end
+    end
+    also = [f for f in files if regex_match(lower(path_name(f)), "^(notice|thirdparty)")]
+    main = [f for f in files if not contains(also, f)]
+    # "MIT OR Apache-2.0" leaves the choice, and MIT is the shorter one
+    if length(main) > 1 and regex_match(p.license, "OR|/") and not contains(p.license, " AND ")
+        for kind in ["mit", "apache"]
+            one = [f for f in main if contains(lower(path_name(f)), kind)]
+            if length(one) > 0
+                main = one
+                break
+            end
+        end
+    end
+    return [trim(replace(read_all_text(f), "\r\n", "\n")) for f in extend(main, also)]
+end
+
+MIT = r"""Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE."""
+
+ISC = r"""Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE."""
+
+# A library without a licence file: the text in its README or its source, the
+# file of another library of the same project, or the general text of the
+# licence it names.
+function text_elsewhere(p, all)
+    for f in glob("{p.folder}/*")
+        if file_exists(f) and regex_match(lower(path_name(f)), "^readme|[.]js$")
+            t = regex_find(read_all_text(f), "(?s)(Copyright|[(]c[)])[^\n]*\n.{0,300}?(Permission is hereby granted|Redistribution and use).*?(IN THE\\s+SOFTWARE|SUCH DAMAGE)[.]")
+            if t != none
+                return [regex_replace(replace(t, "\r\n", "\n"), "(?m)^ *[*] ?", "")]
+            end
+        end
+    end
+    for q in all
+        if p.project != "" and q.project == p.project and q.whole
+            return q.texts
+        end
+    end
+    if contains(p.license, "MIT")
+        return ["Copyright (c) {p.owner}\n\n{MIT}"]
+    end
+    if p.license == "ISC"
+        return ["Copyright (c) {p.owner}\n\n{ISC}"]
+    end
+    # these do not name the owner
+    general = {Apache = "Apache License", BSL = "Boost Software License", MPL = "Mozilla Public License"}
+    words = [general[k] for k in keys(general) if starts_with(p.license, k)]
+    for q in all
+        if length(words) > 0 and length(q.texts) == 1 and q.whole and q.license == p.license and contains(q.texts[0], words[0])
+            return q.texts
+        end
+    end
+    error("{p.name} {p.version} ({p.license}): no licence text found, look at {p.where}")
+end
+
+# each library once
+function once(libraries)
+    d = dict()
+    for p in libraries
+        d["{lower(p.name)} {p.version}"] = p
+    end
+    return [d[k] for k in sort(keys(d))]
+end
+
+engine = []
+for s in engine_systems
+    engine = extend(engine, crates("engine/Cargo.toml", ["qu-cli", "qu-jupyter"], s))
+end
+engine = once(engine)
+studio = extend(scripts("qu-studio-tauri"), scripts("qu-ui-components"))
+for s in studio_systems
+    studio = extend(studio, crates("qu-studio-tauri/src-tauri/Cargo.toml", ["qu-studio"], s))
+end
+known = ["{p.name} {p.version}" for p in engine]
+studio = [p for p in once(studio) if not contains(known, "{p.name} {p.version}")]
+
+function entry(p)
+    return "{p.name} {p.version}  ({p.license})"
+end
+
+if length(argv()) > 0 and argv()[0] == "check"
+    have = split(replace(read_all_text(target_file), "\r\n", "\n"), "\n")
+    missing = [entry(p) for p in extend(engine, studio) if not any([starts_with(h, entry(p)) for h in have])]
+    if length(missing) > 0
+        print("{target_file} does not name:")
+        for m in missing
+            print("  {m}")
+        end
+        print("write it again with `qu run tools/third_party.qu`")
+        exit(1)
+    end
+    print("{target_file} names all {length(engine) + length(studio)} libraries")
+    exit(0)
+end
+
+all = []
+for p in extend(engine, studio)
+    t = texts_of(p)
+    all = append(all, {name = p.name, version = p.version, license = p.license, folder = p.folder, where = p.where, owner = p.owner, project = p.project, texts = t, whole = any([whole(x) for x in t])})
+end
+numbers = dict()      # a text without its spaces -> its number
+texts = []
+users = []
+lines = []
+for p in all
+    found = p.whole ? p.texts : extend(p.texts, text_elsewhere(p, all))
+    mine = []
+    for t in found
+        key = lower(regex_replace(t, "\\s+", ""))
+        if not has_key(numbers, key)
+            texts = append(texts, t)
+            users = append(users, 0)
+            numbers[key] = length(texts)
+        end
+        users[numbers[key] - 1] += 1
+        mine = append(mine, "[{numbers[key]}]")
+    end
+    mine = join(unique(mine), " ")
+    lines = append(lines, "{entry(p)}  {mine}  {p.where}")
+end
+
+fonts = [("Inter", "Inter-OFL.txt"), ("Source Serif 4", "SourceSerif4-OFL.txt"), ("Latin Modern (Roman, Sans, Math)", "LatinModern-GUST-LICENSE.txt")]
+font_lines = []
+for f in fonts
+    texts = append(texts, trim(replace(read_all_text("engine/crates/qu-interp/assets/fonts/{f[1]}"), "\r\n", "\n")))
+    font_lines = append(font_lines, "{f[0]}  [{length(texts)}]")
+end
+
+# what no list of cargo or npm names: the library of Rust itself, in every
+# program, and musl, in the one that is called linux-x86_64-static
+function own_entry(name, license, where, text)
+    global texts
+    if contains(texts, text)
+        number = [i + 1 for i in 0 to length(texts) - 1 if texts[i] == text][0]
+    else
+        texts = append(texts, text)
+        number = length(texts)
+    end
+    return "{name}  ({license})  [{number}]  {where}"
+end
+unicode = [t for t in texts if contains(t, "UNICODE LICENSE V3")]
+if length(unicode) == 0
+    error("no library has the text of the Unicode licence any more: give it here")
+end
+rust = "https://github.com/rust-lang/rust"
+system_lines = [
+    own_entry("Rust standard library", "MIT OR Apache-2.0", rust, "Copyright (c) The Rust Project Developers (see https://thanks.rust-lang.org)\n\n{MIT}"),
+    own_entry("its tables of letters", "Unicode-3.0", rust, unicode[0]),
+    own_entry("gimli, in it", "MIT OR Apache-2.0", "https://github.com/gimli-rs/gimli", "Copyright (c) 2015 The Rust Project Developers\n\n{MIT}"),
+    own_entry("rustc-demangle, in it", "MIT OR Apache-2.0", "https://github.com/rust-lang/rustc-demangle", "Copyright (c) 2014 Alex Crichton\n\n{MIT}"),
+    own_entry("musl, in linux-x86_64-static only", "MIT", "https://musl.libc.org", "Copyright © 2005-2020 Rich Felker, et al.\n\n{MIT}")]
+
+bar = "=============================================================================="
+thin = "------------------------------------------------------------------------------"
+n = length(engine)
+parts = ["Libraries and fonts inside Qu", bar, "",
+    "Qu is under the Apache License 2.0 (see LICENSE and NOTICE). It contains the\nlibraries and fonts below, each under its own licence. The number behind a\nname is the number of its licence text further down; where a library leaves\nthe choice between licences, the text of the chosen one is given. The address\nbehind it has the source code of the library.\n\nThis file is written by tools/third_party.qu.", "",
+    "In `qu`, `qu-jupyter`, Qu Studio and every program made with `qu build`", thin, "", join(lines[0:n - 1], "\n"), "",
+    "Fonts in the same programs", thin, "", join(font_lines, "\n"), "",
+    "Standard libraries in the same programs", thin, "", join(system_lines, "\n"), "",
+    "In the AppImage of Qu Studio", thin, "",
+    "The AppImage also holds the libraries of Ubuntu 22.04 that its window needs:\nWebKitGTK, GTK 3 and what these need in turn. They are unchanged, most of them\nare under the GNU Lesser General Public License, version 2 or 2.1, and each is\na file of its own that can be replaced: `qu-studio.AppImage --appimage-extract`\nunpacks them. Their source code and their licences are at\nhttps://packages.ubuntu.com/jammy. All other packages use the libraries of the\nsystem they are installed on.", "",
+    "In Qu Studio only", thin, "", join(lines[n:end], "\n"), ""]
+for i in 1 to length(texts)
+    parts = extend(parts, [bar, "[{i}]", bar, "", texts[i - 1], ""])
+end
+# a copy of this script may have the line ends of Windows, and MIT with it
+write_text(target_file, replace(join(parts, "\n"), "\r\n", "\n"))
+print("{target_file}: {length(lines)} libraries, {length(fonts)} fonts, {length(texts)} texts, {round(file_size(target_file) / 1000)} kB")

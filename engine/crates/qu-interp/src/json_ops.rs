@@ -101,7 +101,7 @@ fn value_to_json(v: &Value) -> R<serde_json::Value> {
         Value::Bool(b) => J::Bool(*b),
         Value::Num(n) => serde_json::Number::from_f64(*n).map(J::Number).unwrap_or(J::Null),
         Value::Str(s) => J::String(s.to_string()),
-        Value::Vec(xs) => J::Array(xs.iter().map(|x| J::Number(serde_json::Number::from_f64(*x).unwrap_or(0.into()))).collect()),
+        Value::Vec(xs) => J::Array(xs.iter().map(|x| serde_json::Number::from_f64(*x).map_or(J::Null, J::Number)).collect()),
         Value::List(items) => {
             let mut out = Vec::with_capacity(items.len());
             for it in items.iter() {
@@ -263,7 +263,7 @@ fn delete_at(cur: &mut serde_json::Value, segs: &[Seg], whole_path: &str) -> R<(
         match &segs[0] {
             Seg::Key(k) => {
                 if let Some(obj) = cur.as_object_mut() {
-                    obj.remove(k);
+                    obj.shift_remove(k);
                 } else {
                     return e(format!(
                         "json_delete: `{whole_path}` -- can't delete key `{k}` from {}",

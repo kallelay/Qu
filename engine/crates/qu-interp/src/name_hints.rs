@@ -80,6 +80,50 @@ pub const HINTS: &[Hint] = hints! {
     "analyze" => ["signal_summary"] "use `signal_summary(x, fs)` for a one-call description of a signal";
     "clean" => ["denoise"] "use `denoise(x, [method=\"savgol\"])` to remove noise";
 
+    // ---- folders of the user ----
+    "expanduser" => ["path_absolute"] "a path may begin with `~/` as it is; `path_absolute(\"~/x\")` writes it out";
+    "home" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "homedir" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "home_dir" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "userhome" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "user_home" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "home_folder" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "path_home" => ["user_folder"] "use `user_folder(\"home\")`, or begin a path with `~/`";
+    "documents" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "documents_dir" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "documents_folder" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "my_documents" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "desktop_dir" => ["user_folder"] "use `user_folder(\"desktop\")`, or begin a path with `desktop:/`";
+    "desktop_folder" => ["user_folder"] "use `user_folder(\"desktop\")`, or begin a path with `desktop:/`";
+    "downloads_dir" => ["user_folder"] "use `user_folder(\"downloads\")`, or begin a path with `downloads:/`";
+    "downloads_folder" => ["user_folder"] "use `user_folder(\"downloads\")`, or begin a path with `downloads:/`";
+    "pictures_folder" => ["user_folder"] "use `user_folder(\"pictures\")`, or begin a path with `pictures:/`";
+    "temp_dir" => ["user_folder"] "use `user_folder(\"temp\")`, or begin a path with `temp:/`";
+    "tempdir" => ["user_folder"] "use `user_folder(\"temp\")`, or begin a path with `temp:/`";
+    "tmpdir" => ["user_folder"] "use `user_folder(\"temp\")`, or begin a path with `temp:/`";
+    "tmp_dir" => ["user_folder"] "use `user_folder(\"temp\")`, or begin a path with `temp:/`";
+    "temp_folder" => ["user_folder"] "use `user_folder(\"temp\")`, or begin a path with `temp:/`";
+    "gettempdir" => ["user_folder"] "use `user_folder(\"temp\")`, or begin a path with `temp:/`";
+    "app_data" => ["user_folder"] "use `user_folder(\"settings\")`, or begin a path with `settings:/`";
+    "appdata" => ["user_folder"] "use `user_folder(\"settings\")`, or begin a path with `settings:/`";
+    "config_dir" => ["user_folder"] "use `user_folder(\"settings\")`, or begin a path with `settings:/`";
+    "settings_folder" => ["user_folder"] "use `user_folder(\"settings\")`, or begin a path with `settings:/`";
+    "cache_dir" => ["user_folder"] "use `user_folder(\"cache\")`, or begin a path with `cache:/`";
+    "cache_folder" => ["user_folder"] "use `user_folder(\"cache\")`, or begin a path with `cache:/`";
+    "make_dir" => ["mkdir"] "use `mkdir(path)`";
+    "makedirs" => ["mkdir"] "use `mkdir(path)`";
+    "create_dir" => ["mkdir"] "use `mkdir(path)`";
+    "create_folder" => ["mkdir"] "use `mkdir(path)`";
+    "make_folder" => ["mkdir"] "use `mkdir(path)`";
+    "new_folder" => ["mkdir"] "use `mkdir(path)`";
+    "special_folder" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "known_folder" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "get_folder_path" => ["user_folder"] "use `user_folder(\"documents\")`, or begin a path with `documents:/`";
+    "tempname" => ["tmp_file"] "use `tmp_file()`, a new empty file, or a path that begins with `temp:/`";
+    "tempfile" => ["tmp_file"] "use `tmp_file()`, a new empty file, or a path that begins with `temp:/`";
+    "temp_file" => ["tmp_file"] "use `tmp_file()`, a new empty file, or a path that begins with `temp:/`";
+    "mktemp" => ["tmp_file"] "use `tmp_file()`, a new empty file, or a path that begins with `temp:/`";
+    "mkstemp" => ["tmp_file"] "use `tmp_file()`, a new empty file, or a path that begins with `temp:/`";
     // ---- models (scikit-learn style names) ----
     "linear_regression" => ["ols_model"] "use `ols_model(X, y)`, then `model.predict(Xnew)`";
     "LinearRegression" => ["ols_model"] "use `ols_model(X, y)`, then `model.predict(Xnew)`";
@@ -114,8 +158,8 @@ pub const HINTS: &[Hint] = hints! {
     "random_forest" => ["random_forest_model"] "use `random_forest_model(X, y, n_trees, kind=\"classification\")` (or `kind=\"regression\"`)";
     "RandomForestClassifier" => ["random_forest_model"] "use `random_forest_model(X, y, n_trees, kind=\"classification\")`";
     "RandomForestRegressor" => ["random_forest_model"] "use `random_forest_model(X, y, n_trees, kind=\"regression\")`";
-    "gradient_boosting" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, n_trees)`";
-    "GradientBoostingRegressor" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, n_trees)`";
+    "gradient_boosting" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y)`";
+    "GradientBoostingRegressor" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"regression\")`";
     "naive_bayes" => ["naive_bayes_model"] "use `naive_bayes_model(X, y)`";
     "GaussianNB" => ["naive_bayes_model"] "use `naive_bayes_model(X, y)`";
     "perceptron" => ["logistic_model"] "Qu has no perceptron; the nearest linear classifier is `logistic_model(X, y)`";
@@ -285,7 +329,7 @@ pub const HINTS: &[Hint] = hints! {
     "arrange" => ["sort_by"] "use `sort_by(t, \"v\", descending=true)`";
     "drop_duplicates" => ["distinct"] "use `distinct(t)`, or `distinct(t, \"id\")` to look at one column";
     "sortrows" => ["sort_by", "argsort"] "use `sort_by(t, \"v\")` for a table and `M[argsort(M[:, 0]), :]` for a matrix";
-    "concat" => ["vstack", "hstack"] "use `vstack(a, b)` or `[a; b]` for rows below rows, `hstack(a, b)` for columns beside columns";
+    "concat" => ["vstack", "hstack", "extend"] "use `extend(a, b)` for two lists, `vstack(a, b)` or `[a; b]` for rows below rows, `hstack(a, b)` for columns beside columns";
     "isna" => ["isnan"] "use `isnan(x)`; an empty cell of a text column is `x == \"\"`";
     "isnull" => ["isnan"] "use `isnan(x)`; an empty cell of a text column is `x == \"\"`";
     "bind_rows" => ["vstack"] "use `vstack(a, b)`";
@@ -367,7 +411,20 @@ pub const HINTS: &[Hint] = hints! {
     "bootstrp" => ["bootstrap"] "use `bootstrap(x, median)`";
     "linregress" => ["polyfit"] "use `p = polyfit(x, y, 1)`: `p[0]` is the slope, `p[1]` the intercept";
     "zscore" => ["standardize"] "use `standardize(x)`";
-    "GradientBoostingClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, n_trees)`";
+    "GradientBoostingClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"classification\")`";
+    "HistGradientBoostingClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"classification\")`";
+    "XGBClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"classification\")`";
+    "LGBMClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"classification\")`";
+    "CatBoostClassifier" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"classification\")`";
+    "fitcensemble" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"classification\")`";
+    "HistGradientBoostingRegressor" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"regression\")`";
+    "XGBRegressor" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"regression\")`";
+    "LGBMRegressor" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"regression\")`";
+    "CatBoostRegressor" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"regression\")`";
+    "fitrensemble" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y, kind=\"regression\")`";
+    "xgboost" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y)`";
+    "lightgbm" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y)`";
+    "catboost" => ["gradient_boosting_model"] "use `gradient_boosting_model(X, y)`";
     "perf_counter" => ["tic", "toc"] "use `tic()` before and `toc()` after";
     "axhline" => ["hline"] "use `hline(y)`";
     "axvline" => ["vline"] "use `vline(x)`";
@@ -455,7 +512,7 @@ pub fn word_hint(name: &str) -> Option<&'static str> {
         "False" | "FALSE" => "in Qu this is `false`",
         "NaN" | "NAN" => "in Qu this is `nan`",
         "Inf" | "INF" | "Infinity" | "infinity" => "in Qu this is `inf`",
-        "np" | "numpy" | "math" | "scipy" | "sp" | "plt" | "pd" | "pandas" | "torch" | "sklearn" | "matplotlib" | "pyplot" => {
+        "np" | "numpy" | "math" | "scipy" | "sp" | "plt" | "pd" | "pandas" | "torch" | "sklearn" | "xgb" | "lgb" | "matplotlib" | "pyplot" => {
             "Qu's functions are called without a prefix: `zeros(3)`, `sin(x)`, `plot(x, y)`"
         }
         "pass" => "an empty block needs no word for it: leave it empty",

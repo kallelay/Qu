@@ -23,6 +23,56 @@ fn is_gap(field: &str) -> bool {
     matches!(field, "" | "NA" | "N/A" | "#N/A")
 }
 
+/// A whole number that is not the same any more once it is a number: `007`, or
+/// one with more digits than a number holds.
+fn loses_digits(field: &str) -> bool {
+    let digits = field.strip_prefix(['-', '+']).unwrap_or(field);
+    let b = digits.as_bytes();
+    (b.len() > 15 || (b.len() > 1 && b[0] == b'0'))
+        && b.iter().all(u8::is_ascii_digit)
+        && (b[0] == b'0' || digits.parse::<f64>().is_ok_and(|v| format!("{v:.0}") != digits))
+}
+
+/// What a CSV text looks like, and what its columns are to be.
+#[derive(Clone, Debug)]
+pub struct CsvOptions {
+    pub headers: bool,
+    pub sep: String,
+    pub decimal: String,
+    /// Lines that begin with this are left out, unless it is empty.
+    pub comment: String,
+    /// For every column that `types` does not name.
+    pub every: CsvType,
+    pub types: Vec<(String, CsvType)>,
+}
+
+impl Default for CsvOptions {
+    fn default() -> Self {
+        CsvOptions { headers: true, sep: ",".into(), decimal: ".".into(), comment: String::new(), every: CsvType::Auto, types: Vec::new() }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CsvType {
+    /// Numbers if every cell is one, else text.
+    Auto,
+    Text,
+    Number,
+    Bool,
+}
+
+impl CsvType {
+    pub fn named(name: &str) -> Result<CsvType, String> {
+        Ok(match name {
+            "auto" => CsvType::Auto,
+            "text" | "string" => CsvType::Text,
+            "number" => CsvType::Number,
+            "bool" => CsvType::Bool,
+            _ => return Err(format!("types=: `{name}` is not a type of a column; there are \"text\", \"number\", \"bool\" and \"auto\"")),
+        })
+    }
+}
+
 /// A text as one CSV field: in quotes where a comma, a line break, a quote or
 /// a space at an end would be read as something else (RFC 4180).
 fn push_csv_text(out: &mut String, s: &str) {
@@ -46,6 +96,8 @@ struct CsvRows<'a> {
     /// There is a `"` somewhere.
     quotes: bool,
     line: usize,
+    /// The line in which the last row began.
+    began: usize,
 }
 
 /// One row: a line without quotes, or its fields.
@@ -79,10 +131,13 @@ impl<'a> CsvRow<'a> {
 impl<'a> CsvRows<'a> {
     /// The next row that is not empty.
     fn next(&mut self) -> Result<Option<CsvRow<'a>>, String> {
+        // A tab that separates is no blank: two of them are three empty cells.
+        let blank = |c: char| c.is_whitespace() && !(c == '\t' && self.sep.starts_with(c));
         while !self.rest.is_empty() {
             let end = self.rest.find('\n').unwrap_or(self.rest.len());
             let line = &self.rest[..end];
-            if !self.comment.is_empty() && line.trim_start().starts_with(self.comment) {
+            self.began = self.line;
+            if !self.comment.is_empty() && line.trim_start_matches(blank).starts_with(self.comment) {
                 self.rest = self.rest.get(end + 1..).unwrap_or("");
                 self.line += 1;
                 continue;
@@ -92,7 +147,7 @@ impl<'a> CsvRows<'a> {
             }
             self.rest = self.rest.get(end + 1..).unwrap_or("");
             self.line += 1;
-            if !line.trim().is_empty() {
+            if !line.trim_matches(blank).is_empty() {
                 return Ok(Some(CsvRow::Plain(line)));
             }
         }
@@ -142,6 +197,7 @@ impl<'a> CsvRows<'a> {
                 self.rest = &after[stop + self.sep.len()..];
                 if self.rest.is_empty() {
                     row.push(Cow::Borrowed(""));
+                    self.line += 1;
                     return Ok(row);
                 }
                 continue;
@@ -430,6 +486,16 @@ impl Table {
                 .collect(),
             index_col: self.index_col.clone(),
         })
+    }
+
+    /// These rows, in this order.
+    pub fn rows(&self, at: &[usize]) -> Table {
+        Table { columns: self.columns.iter().map(|(n, c)| (n.clone(), c.take(at))).collect(), index_col: self.index_col.clone() }
+    }
+
+    /// Whether a column holds text, other than the names of the rows.
+    pub fn has_text(&self) -> bool {
+        self.columns.iter().any(|(n, c)| matches!(c, Column::Str(_)) && self.index_col_name() != Some(n.as_str()))
     }
 
     pub fn filter_mask(&self, mask: &[bool]) -> Result<Table, String> {
@@ -756,11 +822,15 @@ impl Table {
     }
 
     pub fn from_csv_opts(text: &str, headers: bool, sep: &str, decimal: &str) -> Result<Table, String> {
-        Table::from_csv_without(text, headers, sep, decimal, "")
+        let options = CsvOptions { headers, sep: sep.into(), decimal: decimal.into(), ..Default::default() };
+        Table::from_csv_with(text, &options).map(|(table, _)| table)
     }
 
-    /// `from_csv_opts` without the lines that begin with `comment`.
-    pub fn from_csv_without(text: &str, headers: bool, sep: &str, decimal: &str, comment: &str) -> Result<Table, String> {
+    /// The table, and each column of numbers that had a cell which is not the
+    /// same as a number (`007`), with that cell.
+    pub fn from_csv_with(text: &str, options: &CsvOptions) -> Result<(Table, Vec<(String, String)>), String> {
+        let CsvOptions { headers, sep, decimal, comment, every, types } = options;
+        let (headers, sep, decimal, comment) = (*headers, sep.as_str(), decimal.as_str(), comment.as_str());
         if sep.is_empty() {
             return Err("read_csv: sep can't be empty".to_string());
         }
@@ -769,7 +839,7 @@ impl Table {
         // Old files end their lines with a carriage return alone.
         let text = if text.contains('\r') && !text.contains('\n') { Cow::Owned(text.replace('\r', "\n")) } else { Cow::Borrowed(text) };
         let text = text.as_ref();
-        let start = CsvRows { rest: text, sep, comment, quotes: text.contains('"'), line: 1 };
+        let start = CsvRows { rest: text, sep, comment, quotes: text.contains('"'), line: 1, began: 1 };
         // The first `rows` cells of column `i`, as they are written.
         let written = |i: usize, rows: usize| -> Result<Vec<String>, String> {
             let (mut lines, mut cells) = (start.clone(), Vec::with_capacity(rows + 1));
@@ -803,13 +873,24 @@ impl Table {
             (0..n).map(Table::auto_column_name).collect()
         };
 
+        if let Some((name, _)) = types.iter().find(|(name, _)| !names.contains(name)) {
+            return Err(format!("read_csv: types= names the column `{name}`, and the file has {}", names.join(", ")));
+        }
+        let kinds: Vec<CsvType> =
+            names.iter().map(|name| types.iter().find(|(n, _)| n == name).map_or(*every, |(_, kind)| *kind)).collect();
+
         // Cheap upper-bound row estimate (count remaining newlines) so the
         // per-column `Vec`s are sized once instead of repeatedly doubling.
         let row_estimate = text.as_bytes().iter().filter(|&&b| b == b'\n').count();
-        let mut columns: Vec<Column> = names
+        let mut columns: Vec<Column> = kinds
             .iter()
-            .map(|_| Column::Num(Vec::with_capacity(row_estimate).into()))
+            .map(|kind| match kind {
+                CsvType::Text => Column::Str(Vec::with_capacity(row_estimate)),
+                _ => Column::Num(Vec::with_capacity(row_estimate).into()),
+            })
             .collect();
+        // Per column, the first cell that loses digits as a number.
+        let mut lost: Vec<Option<String>> = vec![None; names.len()];
         // Per column, the gap cells (row, original text) read as NaN so far.
         // Kept so a column that turns out to be text gets them back verbatim.
         let mut gaps: Vec<Vec<(usize, Cow<str>)>> = vec![Vec::new(); names.len()];
@@ -829,13 +910,26 @@ impl Table {
                         names.len()
                     ));
                 };
+                let wrong = |what: &str| Err(format!("read_csv: line {}, column `{}`: {what}", lines.began, names[i]));
                 match col {
+                    Column::Num(nums) if kinds[i] == CsvType::Bool => match field.to_ascii_lowercase().as_str() {
+                        "true" | "1" => nums.push(1.0),
+                        "false" | "0" => nums.push(0.0),
+                        "" => return wrong("a \"bool\" column has no empty cells"),
+                        _ => return wrong(&format!("`{field}` is not true, false, 1 or 0")),
+                    },
                     Column::Num(nums) => match normalize_decimal(&field, decimal).parse::<f64>() {
-                        Ok(v) => nums.push(v),
+                        Ok(v) => {
+                            nums.push(v);
+                            if lost[i].is_none() && loses_digits(&field) {
+                                lost[i] = Some(field.into_owned());
+                            }
+                        }
                         Err(_) if is_gap(&field) => {
                             gaps[i].push((nums.len(), field));
                             nums.push(f64::NAN);
                         }
+                        Err(_) if kinds[i] == CsvType::Number => return wrong(&format!("`{field}` is not a number")),
                         Err(_) => {
                             // First non-numeric cell in this column: it is
                             // text for the whole file, and the cells so far
@@ -858,12 +952,22 @@ impl Table {
             }
         }
         // A column with no number at all is not a numeric column with gaps.
-        for (col, gaps) in columns.iter_mut().zip(&gaps) {
-            if matches!(col, Column::Num(nums) if !gaps.is_empty() && gaps.len() == nums.len()) {
+        for ((col, gaps), kind) in columns.iter_mut().zip(&gaps).zip(&kinds) {
+            let Column::Num(nums) = col else { continue };
+            if *kind == CsvType::Bool {
+                nums.mark_logical(true);
+            } else if *kind == CsvType::Auto && !gaps.is_empty() && gaps.len() == nums.len() {
                 *col = Column::Str(gaps.iter().map(|(_, s)| s.to_string()).collect());
             }
         }
-        Table::from_columns(names.into_iter().zip(columns).collect())
+        let lost = names
+            .iter()
+            .zip(lost)
+            .zip(columns.iter().zip(&kinds))
+            .filter(|(_, (col, kind))| matches!(col, Column::Num(_)) && **kind == CsvType::Auto)
+            .filter_map(|((name, cell), _)| Some((name.clone(), cell?)))
+            .collect();
+        Ok((Table::from_columns(names.into_iter().zip(columns).collect())?, lost))
     }
 
     /// Writes straight into one growing buffer rather than the previous
@@ -923,6 +1027,7 @@ impl Table {
     /// `CVec`/`Signal` truncation already uses for oversized values, just
     /// sized to a table's natural unit (rows, not elements).
     pub fn render_terminal(&self) -> String {
+        use qu_fonts::width::text_columns;
         const MAX_DISPLAY_ROWS: usize = 20;
 
         if self.ncols() == 0 {
@@ -946,14 +1051,16 @@ impl Table {
 
         let headers = self.column_names();
         let widths: Vec<usize> = (0..self.ncols())
-            .map(|i| headers[i].len().max(cells[i].iter().map(|s| s.len()).max().unwrap_or(0)))
+            .map(|i| cells[i].iter().map(|s| text_columns(s)).max().unwrap_or(0).max(text_columns(headers[i])))
             .collect();
 
+        // A Chinese character takes two columns, the mark over a letter none.
         fn pad(s: &str, width: usize, right: bool) -> String {
+            let gap = " ".repeat(width.saturating_sub(text_columns(s)));
             if right {
-                format!("{s:>width$}")
+                gap + s
             } else {
-                format!("{s:<width$}")
+                s.to_string() + &gap
             }
         }
 

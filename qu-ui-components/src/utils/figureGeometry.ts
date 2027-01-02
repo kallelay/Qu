@@ -83,6 +83,8 @@ export function panelAt(geo: FigureGeometry, x: number, y: number): PanelGeometr
  * number the figure cannot actually support.
  */
 function invertAxis(frac: number, lo: number, hi: number, brk: [number, number] | null): number {
+  // an axis that runs backwards, `xlim(4000, 400)`
+  if (hi < lo) return invertAxis(1 - frac, hi, lo, brk);
   if (brk) {
     const [blo, bhi] = brk;
     const shown = hi - lo - (bhi - blo);
@@ -117,8 +119,8 @@ export function dataAt(p: PanelGeometry, x: number, y: number): { x: number; y: 
 export function pixelAt(p: PanelGeometry, x: number, y: number): { x: number; y: number } {
   const tx = p.logX ? Math.log10(Math.max(x, 1e-300)) : x;
   const ty = p.logY ? Math.log10(Math.max(y, 1e-300)) : y;
-  const fx = (tx - p.xmin) / Math.max(p.xmax - p.xmin, 1e-12);
-  const fy = (ty - p.ymin) / Math.max(p.ymax - p.ymin, 1e-12);
+  const fx = (tx - p.xmin) / (p.xmax - p.xmin || 1e-12);
+  const fy = (ty - p.ymin) / (p.ymax - p.ymin || 1e-12);
   return { x: p.left + fx * (p.right - p.left), y: p.bottom - fy * (p.bottom - p.top) };
 }
 

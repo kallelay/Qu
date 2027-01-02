@@ -44,6 +44,19 @@ lab = bwlabel(image_from_matrix(m))
 "#;
 
 #[test]
+fn a_pixel_size_may_carry_its_unit() {
+    let it = run(&format!(
+        "{BLOB}\na = image.regions(lab, pixel_size=0.5, unit=\"um\").area_um2[0]\n\
+         b = image.regions(lab, pixel_size=0.5 um, unit=\"um\").area_um2[0]\nc = image.regions(lab, pixel_size=500 nm, unit=\"um\").area_um2[0]"
+    ));
+    for name in ["a", "b", "c"] {
+        assert!((num_of(&it, name) - 1.0).abs() < 1e-12, "{name}");
+    }
+    let err = Interp::new().run(&format!("{BLOB}\nimage.regions(lab, pixel_size=0.5 um)")).unwrap_err().to_string();
+    assert!(err.contains("needs the unit to measure in"), "{err}");
+}
+
+#[test]
 fn image_regions_returns_the_new_shape_columns_for_a_2x2_square() {
     // A solid 2x2 square is its own known-answer fixture: it is fully
     // convex, isotropic (its second moments in x and y are equal, and the

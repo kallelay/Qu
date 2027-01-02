@@ -74,13 +74,14 @@ clip_grad
 clip_limit
 closed
 cmap
+code
 coef0
 color
 colormap
 colors
 cols
+colsample
 columns
-comment
 conformal
 connectivity
 contains
@@ -115,7 +116,6 @@ db
 ddof
 debias
 decay
-decimal
 decimate
 decision
 decrease_factor
@@ -134,6 +134,7 @@ directed
 direction
 distance
 dither
+docs
 dot
 download
 downsample
@@ -148,6 +149,7 @@ dry_run
 dt
 duration
 duty
+early_stopping
 edge
 elinewidth
 embed_fonts
@@ -256,6 +258,7 @@ kernel_width
 keywords
 kind
 kv_heads
+l1
 l1_ratio
 l2
 label
@@ -293,17 +296,20 @@ mask
 mathjax
 max
 max_background
+max_bins
 max_body
 max_bytes
 max_depth
 max_imfs
 max_iter
 max_lag
+max_leaves
 max_len
 max_members
 max_ratio
 max_requests
 max_samples
+max_step
 max_steps
 max_uncompressed_bytes
 maxiter
@@ -316,6 +322,7 @@ mfc
 mi_k
 mid
 min_distance
+min_gain
 min_height
 min_lr
 min_peak_distance
@@ -323,6 +330,7 @@ min_peak_height
 min_prominence
 min_rel
 min_run
+min_samples_leaf
 min_samples_split
 mincount
 minor
@@ -361,6 +369,7 @@ notes
 noverlap
 nperseg
 number_format
+numbers
 numeric
 obs_noise
 offset
@@ -423,6 +432,7 @@ prompt
 prompt_title
 q
 quality
+quantile
 r
 radius
 rain
@@ -522,6 +532,7 @@ stroke
 stroke_width
 style
 subject
+subsample
 suffix
 sym
 sync

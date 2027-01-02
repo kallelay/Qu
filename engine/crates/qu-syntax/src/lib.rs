@@ -1556,7 +1556,11 @@ impl Parser {
             return Some(COMMENT.into());
         }
         if self.i > start && matches!(t, Tok::Str(_)) && matches!(prev, Tok::Str(s) if s.is_empty()) {
-            return Some(COMMENT.into());
+            return Some(if self.i == start + 1 {
+                COMMENT.into()
+            } else {
+                "an ordinary text may go over several lines; one with quotes in it is `r\"\"\"...\"\"\"`".into()
+            });
         }
         if matches!(t, Tok::Unknown('%')) {
             return Some("the remainder is the infix `mod`: write `7 mod 3`".into());
@@ -4277,7 +4281,10 @@ impl Parser {
         if self.at_kw("in") {
             // only treat as unit-conversion if followed by a unit name ident
             if let Tok::Ident(u) = self.peek_at(1).clone() {
-                if qu_lexer::is_unit(&u) || qu_lexer::is_domain_unit(&u) {
+                // `µm` stays as it is written: only the running program knows
+                // whether it has a unit of its own by that name.
+                let plain = qu_lexer::unit_of_sign(&u);
+                if plain.is_some() || qu_lexer::is_unit(&u) || qu_lexer::is_domain_unit(&u) {
                     self.bump(); // in
                     self.bump(); // unit
                     return Ok(Expr::InUnit {
@@ -4486,11 +4493,14 @@ impl Parser {
         if *end != self.i {
             return Ok(());
         }
-        let dimensioned = (qu_lexer::is_unit(u) && !PLAIN_NUMBER_UNITS.contains(&u.as_str()))
-            || qu_lexer::is_domain_unit(u);
+        // `µm` is `um`
+        let plain = qu_lexer::unit_of_sign(u).unwrap_or_else(|| u.to_string());
+        let plain = plain.as_str();
+        let dimensioned = (qu_lexer::is_unit(plain) && !PLAIN_NUMBER_UNITS.contains(&plain))
+            || qu_lexer::is_domain_unit(plain);
         // A temperature has no powers at all, so neither spelling below would
         // work; the operator itself says why.
-        if !dimensioned || matches!(u.as_str(), "degC" | "degF") {
+        if !dimensioned || matches!(plain, "degC" | "degF") {
             return Ok(());
         }
         let n = match (self.peek_at(1), self.peek_at(2)) {
@@ -5283,6 +5293,7 @@ mod tests {
             ("// text", "#"),
             ("/* text */", "#"),
             ("\"\"\"text\"\"\"\nx = 1", "#"),
+            ("x = \"\"\"say \"hi\" now\"\"\"", "r\"\"\"...\"\"\""),
             ("x = 7 // 2", "floor(a / b)"),
             ("x = 7 % 2", "7 mod 3"),
             ("raise \"bad\"", "error("),

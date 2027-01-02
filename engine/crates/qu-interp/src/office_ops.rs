@@ -202,6 +202,22 @@ fn text_rows(v: &Value, f: &str) -> R<(Vec<Vec<String>>, bool)> {
     }
 }
 
+/// A text in a value that no Office file can hold, and the character: XML has
+/// no way to write it, and a file with it does not open.
+fn control_in(v: &Value) -> Option<(&str, char)> {
+    let of = |s: &str| s.chars().find(|c| matches!(c, '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}'));
+    match v {
+        Value::Str(s) => of(s).map(|c| (s.as_str(), c)),
+        Value::List(l) => l.iter().find_map(control_in),
+        Value::Record(r) => r.iter().find_map(|(k, v)| of(k).map(|c| (k.as_str(), c)).or_else(|| control_in(v))),
+        Value::Table(t) => t.column_names().into_iter().find_map(|name| {
+            let texts = if let Some(crate::table::Column::Str(s)) = t.col(name) { s.as_slice() } else { &[] };
+            std::iter::once(name).chain(texts.iter().map(String::as_str)).find_map(|s| of(s).map(|c| (s, c)))
+        }),
+        _ => None,
+    }
+}
+
 fn cell_text(v: &Value) -> String {
     match v {
         Value::Str(s) => s.to_string(),
@@ -269,6 +285,19 @@ impl Interp {
             let i = self.office_slot(args.first(), module_kind(module), fq)?;
             self.office_handles[i] = None;
             return Ok(Value::Nothing);
+        }
+        // A path may have them, a text to look for may, and Excel has a way of
+        // its own to write one in a cell.
+        let goes_in = match (module, name) {
+            (_, "open" | "save_as" | "to_pdf" | "find_text") | ("xlsx", "set_cell" | "set_range") => &[],
+            (_, "replace_text") => args.get(2..).unwrap_or_default(),
+            _ => args,
+        };
+        let options = style.iter().filter(|_| !goes_in.is_empty()).map(|(_, v)| v);
+        if let Some((text, c)) = goes_in.iter().chain(options).find_map(control_in) {
+            let short: String = text.chars().take(40).collect();
+            let code = c as u32;
+            return e(format!("{fq}: the text {short:?} has a control character (U+{code:04X}), which a .{module} file cannot hold -- take it out first, as in replace(text, chr({code}), \" \")"));
         }
         match module {
             #[cfg(feature = "docx")]

@@ -528,7 +528,7 @@ fn appearance(doc: &Document, widget: &Dictionary, f: &Field, lines: &[String], 
         dictionary! {
             "Type" => "XObject",
             "Subtype" => "Form",
-            "BBox" => vec![0.into(), 0.into(), Object::Real(w as f32), Object::Real(h as f32)],
+            "BBox" => vec![0.into(), 0.into(), Object::Real(w), Object::Real(h)],
             "Resources" => dictionary! { "Font" => dictionary! { "Helv" => font } },
         },
         body,

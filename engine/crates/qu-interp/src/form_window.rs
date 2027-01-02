@@ -18,7 +18,7 @@ use serde_json::{json, Value as Json};
 
 use crate::app_window::{self, Browser, Look, Pages, Window};
 use crate::gui::Node;
-use crate::serve_ops::{self, Desk, Guard, Live, Reply, Request};
+use crate::serve_ops::{self, Desk, Guard, Line, Live, Reply, Request};
 use crate::{e, plotting, EvalError, Interp, R};
 
 const WHO: &str = "Frame";
@@ -47,7 +47,7 @@ pub fn show(interp: &mut Interp) -> R<()> {
     let port = listener.local_addr().map_err(|err| EvalError { msg: format!("{WHO}: {err}") })?.port();
     let guard = Guard { port, key: app_window::secret() };
     let mut timers = interp.serve_timers(WHO)?;
-    let desk = Desk::open(listener, serve_ops::MAX_BODY, WHO)?;
+    let desk = Desk::open(listener, serve_ops::MAX_BODY, WHO, None)?;
     interp.server = Some(Live { stop: false, pages: Arc::default(), browser: None, figures: interp.figure_history.len() });
     let mut shown: Vec<Shown> = Vec::new();
     interp.gui.watch(true);
@@ -70,8 +70,8 @@ pub fn show(interp: &mut Interp) -> R<()> {
         tell(interp, &mut shown);
         interp.drain_out(true);
         match desk.requests.recv_timeout(wait) {
-            Ok((req, stream)) => {
-                answer(interp, req, stream, &guard, &mut shown);
+            Ok((req, line)) => {
+                answer(interp, req, line, &guard, &mut shown);
                 interp.drain_out(true);
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -86,7 +86,7 @@ pub fn show(interp: &mut Interp) -> R<()> {
     for s in &mut shown {
         s.window.close(&s.pages);
     }
-    desk.close();
+    desk.close(interp);
     interp.drain_out(true);
     result
 }
@@ -243,31 +243,31 @@ fn figure_of(node: &Node) -> (std::borrow::Cow<'_, plotting::Figure>, f64, f64) 
     (std::borrow::Cow::Owned(figure), 820.0, 430.0)
 }
 
-fn answer(interp: &mut Interp, req: Request, stream: std::net::TcpStream, guard: &Guard, shown: &mut [Shown]) {
-    let Some((req, mut stream)) = serve_ops::admit(req, stream, Some(guard), true) else { return };
+fn answer(interp: &mut Interp, req: Request, line: Line, guard: &Guard, shown: &mut [Shown]) {
+    let Some((req, mut line)) = serve_ops::admit(req, line, Some(guard), true) else { return };
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/_qu/events") => {
             let frame = req.query.iter().find(|(k, _)| k == "frame").map(|(_, v)| v.as_str());
             if let Some(s) = shown.iter().find(|s| Some(s.frame.as_str()) == frame) {
-                s.pages.add(stream);
+                line.take().map(|stream| s.pages.add(stream));
             }
         }
         ("GET", "/_qu/picture") => {
             let id = req.query.iter().find(|(k, _)| k == "of").map(|(_, v)| v.as_str()).unwrap_or_default();
             let src = interp.gui.node(id).filter(|n| n.kind == "canvas-image").and_then(|n| n.props.get("src")).and_then(Json::as_str);
             match src {
-                Some(path) => serve_ops::picture_reply(path).send(&mut stream),
-                None => Reply::error(404, "not found").send(&mut stream),
+                Some(path) => serve_ops::picture_reply(path).send(&mut line),
+                None => Reply::error(404, "not found").send(&mut line),
             }
         }
-        ("GET", "/") => Reply::html(PAGE).send(&mut stream),
+        ("GET", "/") => Reply::html(PAGE).send(&mut line),
         ("POST", "/_qu/form") => {
             let reply = message(interp, &req.body, shown);
             // The window shows what came of it before it hears that it is done.
             tell(interp, shown);
-            reply.send(&mut stream);
+            reply.send(&mut line);
         }
-        _ => Reply::error(404, "not found").send(&mut stream),
+        _ => Reply::error(404, "not found").send(&mut line),
     }
 }
 

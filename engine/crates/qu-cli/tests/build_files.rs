@@ -305,6 +305,36 @@ fn more_files_go_in_with_an_option() {
 /// Another `qu` can be the first part. The one of another system cannot run
 /// here; that it is chosen and refused rightly can be tested.
 #[test]
+fn a_file_read_by_its_plain_name_is_told_twice() {
+    let p = Project::new("plain");
+    p.put("tool.qu", "print(read_text(\"data.txt\"))\n").put("data.txt", "inside");
+    let said = p.build(&["--with", "data.txt"]).unwrap();
+    assert!(said.contains("read_text(program_file(\"data.txt\")) takes the file along"), "{said}");
+    let out = p.command().output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && said.contains("it is inside this program, where program_file(\"data.txt\") finds it"), "{said}");
+}
+
+#[test]
+fn many_files_are_there_after_the_first_start_and_after_every_other() {
+    let p = Project::new("many");
+    for i in 0..60 {
+        p.put(&format!("data/{}/{i}.txt", i % 7), format!("{i}").repeat(i * 50));
+    }
+    p.put("tool.qu", "n = 0\nfor i in 0:59\n    n = n + length(read_text(program_file(\"data/{i mod 7}/{i}.txt\")))\nend\nprint(n)\n");
+    p.build(&["--with", "data"]).unwrap();
+    let all: usize = (0..60).map(|i| format!("{i}").repeat(i * 50).len()).sum();
+    // two first starts at the same moment write the same files
+    let both: Vec<_> = (0..2).map(|_| p.command().stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap()).collect();
+    for start in both {
+        let out = start.wait_with_output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), all.to_string(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    assert_eq!(p.run().trim(), all.to_string());
+    assert_eq!(p.unpacked().len(), 1);
+}
+
+#[test]
 fn a_program_can_begin_with_another_qu() {
     let p = Project::new("target");
     p.put("tool.qu", "print(\"ok\")\n");

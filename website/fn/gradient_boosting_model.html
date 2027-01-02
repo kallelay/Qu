@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>gradient_boosting_model — Qu function reference</title>
-<meta name="description" content="gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_depth=3], [kind=]) in the Qu programming language. n_trees shallow trees one after the…">
+<meta name="description" content="gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_leaves=31], [max_depth=], [min_samples_leaf=], [l1=0], [l2=0], [min_gain=0]…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/gradient_boosting_model.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="gradient_boosting_model — Qu function reference">
-<meta property="og:description" content="gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_depth=3], [kind=]) in the Qu programming language. n_trees shallow trees one after the…">
+<meta property="og:description" content="gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_leaves=31], [max_depth=], [min_samples_leaf=], [l1=0], [l2=0], [min_gain=0]…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/gradient_boosting_model.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="gradient_boosting_model — Qu function reference">
-<meta name="twitter:description" content="gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_depth=3], [kind=]) in the Qu programming language. n_trees shallow trees one after the…">
+<meta name="twitter:description" content="gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_leaves=31], [max_depth=], [min_samples_leaf=], [l1=0], [l2=0], [min_gain=0]…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"gradient_boosting_model","item":"https://qu.kallelay.com/fn/gradient_boosting_model.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"gradient_boosting_model","description":"gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_depth=3], [kind=]) in the Qu programming language. n_trees shallow trees one after the…","url":"https://qu.kallelay.com/fn/gradient_boosting_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"gradient_boosting_model","description":"gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_leaves=31], [max_depth=], [min_samples_leaf=], [l1=0], [l2=0], [min_gain=0]…","url":"https://qu.kallelay.com/fn/gradient_boosting_model.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -68,21 +68,37 @@
 <h1>gradient_boosting_model</h1>
 <nav class="onthispage"></nav>
 <p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
-<pre class="fnsig"><code>gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_depth=3], [kind=])</code></pre>
-<p class="fnnote">Input: X, y, n_trees, learning_rate, max_depth, kind &middot; Output: no output</p>
+<pre class="fnsig"><code>gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_leaves=31], [max_depth=], [min_samples_leaf=], [l1=0], [l2=0], [min_gain=0], [max_step=], [max_bins=255], [subsample=1], [colsample=1], [loss="squared"], [quantile=], [categories=], [early_stopping=false], [validation=0.1], [kind=], [seed=0], [method="hist"])</code></pre>
+<p class="fnnote">Input: X, y, n_trees, learning_rate, max_leaves, max_depth, min_samples_leaf, l1, l2, min_gain, max_step, max_bins, subsample, colsample, loss, quantile, categories, early_stopping, validation, kind, seed, method &middot; Output: no output</p>
 <h2>What it is</h2>
-<p><code>n_trees</code> shallow trees one after the other, each fitted to what the ones before leave over, on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> <code>y</code>. <code>learning_rate</code> is the share of each tree that counts; <code>max_depth</code> is 3 because each tree should be weak. <code>kind</code> is <code>"regression"</code> or <code>"classification"</code> (two classes) as in <code>tree_model</code>. <code>.predict</code> and <code>.score</code>; for classes also <code>.predict(X, proba=true)</code> (since v0.4.53).</p>
+<p>Small trees one after the other, each fitted to what the ones before leave over: often the best model for a table. It works for numbers, for two classes and for many. <code>X</code> is an <code>N</code>-row, <code>D</code>-column matrix or a table, <code>y</code> has <code>N</code> values; <code>kind</code> as in <code>tree_model</code>. <strong>Missing values</strong> (<code>nan</code>) may stay in <code>X</code>: each split learns to which side they go. <strong>Text columns</strong> of a table are taken as categories; <code>categories</code> names number columns that are categories, too (<code>[0, 3]</code>, <code>["town"]</code>, or true and false for each column). A category with fewer rows than half of the smallest leaf is not asked about by itself; it goes with the missing ones. So does a category that <code>predict</code> meets for the first time, and a missing value in a column that had none: a note says so. <code>early_stopping=true</code> watches a share <code>validation</code> of the rows and stops after 10 rounds without a gain (a number sets the rounds), up to <code>n_trees</code>, then 1000. <code>loss</code> for numbers is <code>"squared"</code> (the mean), <code>"absolute"</code> (the median), <code>"quantile"</code> with <code>quantile=0.9</code> (a curve with that share of the values below it) or <code>"poisson"</code> (counts and rates). <code>max_leaves</code> and <code>max_depth</code> limit each tree, <code>min_samples_leaf</code> is the smallest leaf (default: an eighth of the rows, for classes a fifth, from 1 to 20), <code>l1</code>, <code>l2</code> and <code>min_gain</code> hold back weak splits, <code>max_step</code> is the largest value of a leaf (for classes in units of the logarithm of the odds; by default 2, so that a rare class does not make the model too sure, and more when <code>n_trees</code> times <code>learning_rate</code> is small; no limit for numbers), <code>subsample</code> and <code>colsample</code> give each tree a random share of rows and columns. Numbers are sorted into at most <code>max_bins</code> groups, as in LightGBM and XGBoost, so many rows are quick; categories are all kept apart. <code>.predict</code>, <code>.score</code>, for classes <code>.predict(X, proba=true)</code>. Fields: <code>importance</code> (the share of each column in the gain), <code>n_trees</code>, <code>train_loss_history</code>, <code>validation_loss_history</code>, <code>feature_names</code>, <code>missing_in</code> (the columns that had missing values), <code>categories</code> and <code>category_names</code>. <code>cross_val</code>, <code>grid_search</code>, <code>learning_curve</code>, <code>permutation_importance</code>, <code>shap_values</code>, <code>partial_dependence</code> and <code>lime_explain</code> take a table with text for this model, too. <code>method="exact"</code> is the way until v0.4.53: every value is a possible split, <code>max_depth</code> is 3, and the options are <code>learning_rate</code>, <code>max_depth</code> and <code>kind</code>; for classes the leaves are computed as in Friedman (2001) now, so those numbers differ from v0.4.52.</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code>gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_depth=3], [kind=])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">&mdash;</span><span class="iodesc"><code>n_trees</code> shallow trees one after the other, each fitted to what the ones before leave over, on an <code>N</code>-row, <code>D</code>-column <code>X</code> and a length-<code>N</code> <code>y</code>.</span></div>
-<div class="ioitem"><code>y</code> <span class="iotype">&mdash;</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>n_trees</code> <span class="iotype">optional (default <code>100</code>)</span><span class="iodesc">as for <code>X</code> above</span></div>
-<div class="ioitem"><code>learning_rate</code> <span class="iotype">optional (default <code>0.1</code>)</span><span class="iodesc"><code>learning_rate</code> is the share of each tree that counts.</span></div>
-<div class="ioitem"><code>max_depth</code> <span class="iotype">optional (default <code>3</code>)</span><span class="iodesc"><code>max_depth</code> is 3 because each tree should be weak.</span></div>
-<div class="ioitem"><code>kind</code> <span class="iotype">optional</span><span class="iodesc"><code>kind</code> is <code>"regression"</code> or <code>"classification"</code> (two classes) as in <code>tree_model</code>.</span></div>
-</td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
+<tr><td class="iocode"><code>gradient_boosting_model(X, y, [n_trees=100], [learning_rate=0.1], [max_leaves=31], [max_depth=], [min_samples_leaf=], [l1=0], [l2=0], [min_gain=0], [max_step=], [max_bins=255], [subsample=1], [colsample=1], [loss="squared"], [quantile=], [categories=], [early_stopping=false], [validation=0.1], [kind=], [seed=0], [method="hist"])</code></td><td><div class="ioitem"><code>X</code> <span class="iotype">matrix</span><span class="iodesc"><code>X</code> is an <code>N</code>-row, <code>D</code>-column matrix or a table, <code>y</code> has <code>N</code> values.</span></div>
+<div class="ioitem"><code>y</code> <span class="iotype">matrix</span><span class="iodesc">as for <code>X</code> above</span></div>
+<div class="ioitem"><code>n_trees</code> <span class="iotype">number, optional (default <code>100</code>)</span><span class="iodesc"><code>early_stopping=true</code> watches a share <code>validation</code> of the rows and stops after 10 rounds without a gain (a number sets the rounds), up to <code>n_trees</code>, then 1000.</span></div>
+<div class="ioitem"><code>learning_rate</code> <span class="iotype">optional (default <code>0.1</code>)</span><span class="iodesc">by default 2, so that a rare class does not make the model too sure, and more when <code>n_trees</code> times <code>learning_rate</code> is small.</span></div>
+<div class="ioitem"><code>max_leaves</code> <span class="iotype">optional (default <code>31</code>)</span><span class="iodesc"><code>max_leaves</code> and <code>max_depth</code> limit each tree, <code>min_samples_leaf</code> is the smallest leaf (default: an eighth of the rows, for classes a fifth, from 1 to 20), <code>l1</code>, <code>l2</code> and <code>min_gain</code> hold back weak splits, <code>max_step</code> is the largest value of a leaf (for classes in units of the logarithm of the odds.</span></div>
+<div class="ioitem"><code>max_depth</code> <span class="iotype">optional</span><span class="iodesc">as for <code>max_leaves</code> above</span></div>
+<div class="ioitem"><code>min_samples_leaf</code> <span class="iotype">optional</span><span class="iodesc">as for <code>max_leaves</code> above</span></div>
+<div class="ioitem"><code>l1</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">as for <code>max_leaves</code> above</span></div>
+<div class="ioitem"><code>l2</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">as for <code>max_leaves</code> above</span></div>
+<div class="ioitem"><code>min_gain</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">as for <code>max_leaves</code> above</span></div>
+<div class="ioitem"><code>max_step</code> <span class="iotype">optional</span><span class="iodesc">as for <code>max_leaves</code> above</span></div>
+<div class="ioitem"><code>max_bins</code> <span class="iotype">optional (default <code>255</code>)</span><span class="iodesc">Numbers are sorted into at most <code>max_bins</code> groups, as in LightGBM and XGBoost, so many rows are quick.</span></div>
+<div class="ioitem"><code>subsample</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">no limit for numbers), <code>subsample</code> and <code>colsample</code> give each tree a random share of rows and columns.</span></div>
+<div class="ioitem"><code>colsample</code> <span class="iotype">number, optional (default <code>1</code>)</span><span class="iodesc">as for <code>subsample</code> above</span></div>
+<div class="ioitem"><code>loss</code> <span class="iotype">number, optional (default <code>"squared"</code>)</span><span class="iodesc"><code>loss</code> for numbers is <code>"squared"</code> (the mean), <code>"absolute"</code> (the median), <code>"quantile"</code> with <code>quantile=0.9</code> (a curve with that share of the values below it) or <code>"poisson"</code> (counts and rates).</span></div>
+<div class="ioitem"><code>quantile</code> <span class="iotype">number, optional</span><span class="iodesc">as for <code>loss</code> above</span></div>
+<div class="ioitem"><code>categories</code> <span class="iotype">number, optional</span><span class="iodesc"><code>categories</code> names number columns that are categories, too (<code>[0, 3]</code>, <code>["town"]</code>, or true and false for each column).</span></div>
+<div class="ioitem"><code>early_stopping</code> <span class="iotype">number, optional (default <code>false</code>)</span><span class="iodesc">as for <code>n_trees</code> above</span></div>
+<div class="ioitem"><code>validation</code> <span class="iotype">number, optional (default <code>0.1</code>)</span><span class="iodesc">as for <code>n_trees</code> above</span></div>
+<div class="ioitem"><code>kind</code> <span class="iotype">optional</span><span class="iodesc"><code>kind</code> as in <code>tree_model</code>.</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>method</code> <span class="iotype">optional (default <code>"hist"</code>)</span><span class="iodesc"><code>method="exact"</code> is the way until v0.4.53: every value is a possible split, <code>max_depth</code> is 3, and the options are <code>learning_rate</code>, <code>max_depth</code> and <code>kind</code>.</span></div>
+</td><td><span class="ionone">not documented yet</span></td><td>Small trees one after the other, each fitted to what the ones before leave over: often the best model for a table. It works for numbers, for two classes and for many. A category with fewer rows than half of the smallest leaf is not asked about by itself; it goes with the missing ones. So does a category that <code>predict</code> meets for the first time, and a missing value in a column that had none: a note says so. <code>cross_val</code>, <code>grid_search</code>, <code>learning_curve</code>, <code>permutation_importance</code>, <code>shap_values</code>, <code>partial_dependence</code> and <code>lime_explain</code> take a table with text for this model, too.</td></tr>
 </table></div>
 <h3>Examples</h3>
 <p class="fnnote">From the documentation, and run by the build -- the output and the figure below are what the engine actually produced. Simplest first.</p>
@@ -93,7 +109,7 @@ gm = <span class="f">gmm_model</span>(G, <span class="n">3</span>, <span class="
 <span class="f">print</span>(<span class="s">"kmedoids label for row 0: {kd.predict(G)[0]}"</span>)
 <span class="f">print</span>(<span class="s">"gmm log-likelihood: {round(gm.log_likelihood, 1)}"</span>)
 
-gb = <span class="f">gradient_boosting_model</span>(X, y, <span class="n">20</span>, <span class="a">learning_rate</span> = <span class="n">0.1</span>, <span class="a">max_depth</span> = <span class="n">3</span>)
+gb = <span class="f">gradient_boosting_model</span>(X, y, <span class="n">20</span>)
 <span class="f">print</span>(<span class="s">"gradient boosting r2: {round(gb.score(X, y), 3)}"</span>)
 
 sv = <span class="f">svm_model</span>(Xc, yc, <span class="a">kernel</span> = <span class="s">"linear"</span>, <span class="a">C</span> = <span class="n">1.0</span>)
@@ -107,13 +123,10 @@ svr = <span class="f">svr_model</span>(X, y)
 <div class="out"><span class="lbl">output</span><pre>kmedians label for row 0: 0
 kmedoids label for row 0: 0
 gmm log-likelihood: -448.7
-gradient boosting r2: 0.953
+gradient boosting r2: 0.914
 svm accuracy:      0.995
 logistic accuracy: 0.995
 svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
-<h2>How it works</h2>
-<p><code>gradient_boosting_model(X, y, n_trees, [learning_rate=], [max_depth=], [kind=])</code> — sequential boosting, <code>kind= "regression"</code> (default) or <code>kind="classification"</code> (binary, added 2026-08-25 — the "stretch goal" earlier passes deferred). Regression: starts from the constant baseline <code>mean(y)</code>, then repeatedly fits a shallow regression tree (default <code>max_depth=3</code>, deliberately shallower than <code>tree_model</code>'s own default — a boosting "weak learner" is supposed to be weak) to the <em>current</em> residual and adds <code>learning_rate * tree.predict(X)</code> to the running prediction, which becomes the next round's residual target. Classification: the same algorithm in log-odds space (the standard Friedman gradient-boosting-for-logistic-deviance construction) — <code>y</code> mapped to canonical 0/1 (<code>svm_fit_model</code>'s own smaller-value-&gt; lower-canonical-label convention), running score starts at the log-odds of the base rate (<code>ln(p/(1-p))</code>), each tree is fit to the <em>negative gradient of log-loss</em> (<code>y01 - sigmoid(running)</code> — algebraically identical in shape to the regression residual, just in probability space instead of the target's own units), and <code>.predict</code> thresholds <code>sigmoid(running)</code> at 0.5 the same way <code>logistic_model</code> does. Both kinds are fully deterministic (every tree sees the whole training set — no bootstrap, no feature subsampling), so there's no <code>seed=</code> parameter to thread through, unlike <code>random_forest_model</code> above.</p>
-<p class="fnnote">From the note above this builtin in the interpreter, where the reasoning was written down as it was built.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -125,7 +138,7 @@ svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistic
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

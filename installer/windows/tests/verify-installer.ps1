@@ -135,7 +135,7 @@ function Uninstall([string]$Dir, [string]$Scope) {
         Start-Sleep -Milliseconds 500
     }
     Assert (-not (Test-Path $un)) 'uninstall.exe removed'
-    foreach ($f in 'qu.exe', 'LICENSE', 'NOTICE', 'README.md', 'path-helper.ps1', 'install.ini') {
+    foreach ($f in 'qu.exe', 'LICENSE', 'LICENSE-APACHE', 'NOTICE', 'THIRD-PARTY.txt', 'README.md', 'path-helper.ps1', 'install.ini') {
         Assert (-not (Test-Path (Join-Path $Dir $f))) "$f removed"
     }
     Assert ($null -eq (Get-Arp $Scope)) "Add/Remove Programs entry removed ($Scope)"

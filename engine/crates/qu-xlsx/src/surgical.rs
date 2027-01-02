@@ -435,6 +435,7 @@ fn ensure_r_namespace(root: &mut Element) {
 /// Cell values for chart caches and axis extents.
 pub trait Cells {
     fn number(&self, sheet: &str, col: u32, row: u32) -> Option<f64>;
+    /// The text of a cell as the parts of the file write it.
     fn text(&self, sheet: &str, col: u32, row: u32) -> String;
     /// Column width in Excel's character units.
     fn col_width(&self, sheet: &str, col: u32) -> f64;

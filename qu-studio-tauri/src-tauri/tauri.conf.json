@@ -9,7 +9,7 @@
   },
   "package": {
     "productName": "Qu Studio",
-    "version": "0.4.53"
+    "version": "0.4.54"
   },
   "tauri": {
     "allowlist": {
@@ -91,7 +91,7 @@
         "providerShortName": null,
         "signingIdentity": null
       },
-      "resources": ["../../catalog/**/*", "../../editors/**/*"],
+      "resources": ["../../catalog/**/*", "../../editors/**/*", "../../LICENSE", "../../LICENSE-APACHE", "../../NOTICE", "../../THIRD-PARTY.txt"],
       "shortDescription": "Qu Studio IDE",
       "targets": "all",
       "windows": {

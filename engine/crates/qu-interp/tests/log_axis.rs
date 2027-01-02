@@ -118,9 +118,10 @@ fn a_box_whose_whisker_ends_at_zero_stays_on_the_axis() {
 }
 
 #[test]
-fn a_limit_past_all_the_data_does_not_turn_a_log_axis_round() {
+fn a_limit_past_all_the_data_keeps_the_axis() {
     // The y labels come first; x runs from 1 to 3.
-    for (lim, lo, hi) in [("ylim(0, 0.01)", 0.001, 0.01), ("ylim(1000, 0)", 1000.0, 10000.0)] {
+    // A limit at zero stands for where the data ends, or for a decade.
+    for (lim, lo, hi) in [("ylim(0, 0.01)", 0.001, 0.01), ("ylim(1000, 0)", 10.0, 1000.0), ("ylim(0.1, 0)", 0.01, 0.1)] {
         let (svg, _) = run(&format!("semilogy([1,2,3], [1,10,100])\n{lim}")).unwrap();
         assert_no_huge_range(&svg);
         let y: Vec<f64> = texts(&svg).iter().map(|t| t.parse().unwrap()).filter(|v| !(1.0..=3.0).contains(v)).collect();

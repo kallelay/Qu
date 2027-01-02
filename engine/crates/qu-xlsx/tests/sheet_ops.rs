@@ -260,6 +260,32 @@ fn a_copied_sheet_carries_the_pending_edits_and_gets_its_own_table_name() {
 }
 
 #[test]
+fn a_header_with_a_control_character_makes_a_table_and_a_chart_that_open() {
+    let mut wb = Workbook::new();
+    wb.rename_sheet("Sheet1", "T").unwrap();
+    wb.set_range("T", "A1", &[vec![s("k\u{b}1"), s("a_x000B_b")], vec![s("x\u{1}"), n(1.0)], vec![s("y"), n(2.0)]]).unwrap();
+    wb.create_table("T", "A1:B3", "Readings", true, None, true, None).unwrap();
+    let mut o = ChartOptions::new(ChartKind::Column);
+    o.y = vec!["B2:B3".into()];
+    o.x = vec!["A2:A3".into()];
+    wb.add_chart("T", &o).unwrap();
+    let out = tmp("control.xlsx");
+    wb.save(&out).unwrap();
+    let pkg = Package::open(&out).unwrap();
+    for name in pkg.names() {
+        let bytes = pkg.get(&name).unwrap();
+        if name.ends_with(".xml") {
+            assert!(bytes.iter().all(|b| *b >= 32 || matches!(b, 9 | 10 | 13)), "{name}");
+        }
+    }
+    let table = pkg.names().into_iter().find(|p| p.starts_with("xl/tables/table")).unwrap();
+    let columns: Vec<String> = part(&pkg, &table).find_all("tableColumn").iter().map(|c| c.attr("name").unwrap().to_string()).collect();
+    assert_eq!(columns, ["k_x000B_1", "a_x005F_x000B_b"], "as in the cells");
+    let back = Workbook::open(&out).unwrap();
+    assert!(matches!(back.get("T", "A1").unwrap(), CellValue::Str(t) if t == "k\u{b}1"));
+}
+
+#[test]
 fn table_known_answers() {
     let out = tmp("table.xlsx");
     let mut wb = Workbook::new();

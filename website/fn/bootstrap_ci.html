@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--qu:head-->
 <title>bootstrap_ci — Qu function reference</title>
-<meta name="description" content="Qu builtin bootstrap_ci. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…">
+<meta name="description" content="bootstrap_ci(actual, predicted, [metric=&quot;r2&quot;], [level=0.95], [n=2000], [seed=0]) in the Qu programming language. Percentile bootstrap interval of &quot;r2&quot;…">
 <link rel="canonical" href="https://qu.kallelay.com/fn/bootstrap_ci.html">
 <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1016" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Qu programming language">
 <meta property="og:type" content="article">
 <meta property="og:title" content="bootstrap_ci — Qu function reference">
-<meta property="og:description" content="Qu builtin bootstrap_ci. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…">
+<meta property="og:description" content="bootstrap_ci(actual, predicted, [metric=&quot;r2&quot;], [level=0.95], [n=2000], [seed=0]) in the Qu programming language. Percentile bootstrap interval of &quot;r2&quot;…">
 <meta property="og:url" content="https://qu.kallelay.com/fn/bootstrap_ci.html">
 <meta property="og:image" content="https://qu.kallelay.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Qu: code, its printed output and the spectrum figure it drew">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="bootstrap_ci — Qu function reference">
-<meta name="twitter:description" content="Qu builtin bootstrap_ci. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…">
+<meta name="twitter:description" content="bootstrap_ci(actual, predicted, [metric=&quot;r2&quot;], [level=0.95], [n=2000], [seed=0]) in the Qu programming language. Percentile bootstrap interval of &quot;r2&quot;…">
 <meta name="twitter:image" content="https://qu.kallelay.com/assets/og-card.png">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/logo.png">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>try{var t=localStorage.getItem("qu-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Qu","item":"https://qu.kallelay.com/"},{"@type":"ListItem","position":2,"name":"Function reference","item":"https://qu.kallelay.com/refs.html"},{"@type":"ListItem","position":3,"name":"bootstrap_ci","item":"https://qu.kallelay.com/fn/bootstrap_ci.html"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"bootstrap_ci","description":"Qu builtin bootstrap_ci. No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been…","url":"https://qu.kallelay.com/fn/bootstrap_ci.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"bootstrap_ci","description":"bootstrap_ci(actual, predicted, [metric=\"r2\"], [level=0.95], [n=2000], [seed=0]) in the Qu programming language. Percentile bootstrap interval of \"r2\"…","url":"https://qu.kallelay.com/fn/bootstrap_ci.html","inLanguage":"en","image":"https://qu.kallelay.com/assets/og-card.png","author":{"@type":"Person","name":"Ahmed Yahia Kallel"},"isPartOf":{"@type":"WebSite","name":"Qu programming language","url":"https://qu.kallelay.com/"}}</script>
 <!--/qu:head-->
 
 
@@ -67,17 +67,26 @@
 <main class="docmain">
 <h1>bootstrap_ci</h1>
 <nav class="onthispage"></nav>
-<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a></p>
+<p class="fnback"><a href="../docs/builtin-index.html">Builtin index</a> &middot; <a href="../docs/statistics-ml.html">Statistics & ML</a></p>
+<pre class="fnsig">result = <code>bootstrap_ci(actual, predicted, [metric="r2"], [level=0.95], [n=2000], [seed=0])</code></pre>
+<p class="fnnote">Input: actual, predicted, metric, level, n, seed &middot; Output: result</p>
 <h2>What it is</h2>
-<p>No chapter describes this one yet. It exists -- the name comes from the interpreter's own table -- but the prose has not been written. That is a gap in the documentation, not in the engine.</p>
+<p>Percentile bootstrap interval of <code>"r2"</code>, <code>"rmse"</code> or <code>"mae"</code>, resampling the pairs <code>n</code> times (at least 100).</p>
 <h2>Overloads</h2>
 <p class="fnnote">One call shape &mdash; this function is not overloaded.</p>
 <div class="tablewrap"><table class="iotable">
 <tr><td>Code</td><td>Input</td><td>Output</td><td>Description</td></tr>
-<tr><td class="iocode"><code></code></td><td><span class="ionone">no input</span></td><td><span class="ionone">not documented yet</span></td><td>&mdash;</td></tr>
+<tr><td class="iocode"><code>result = bootstrap_ci(actual, predicted, [metric="r2"], [level=0.95], [n=2000], [seed=0])</code></td><td><div class="ioitem"><code>actual</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>predicted</code> <span class="iotype">&mdash;</span><span class="iogap">not documented yet</span></div>
+<div class="ioitem"><code>metric</code> <span class="iotype">number, optional (default <code>"r2"</code>)</span><span class="iodesc">Returns <code>{value, lo, hi, level, n}</code>: <code>value</code> is the metric on the data, and the returned <code>n</code> is the number of pairs, not of resamples.</span></div>
+<div class="ioitem"><code>level</code> <span class="iotype">number, optional (default <code>0.95</code>)</span><span class="iodesc">as for <code>metric</code> above</span></div>
+<div class="ioitem"><code>n</code> <span class="iotype">optional (default <code>2000</code>)</span><span class="iodesc">Percentile bootstrap interval of <code>"r2"</code>, <code>"rmse"</code> or <code>"mae"</code>, resampling the pairs <code>n</code> times (at least 100).</span></div>
+<div class="ioitem"><code>seed</code> <span class="iotype">optional (default <code>0</code>)</span><span class="iodesc">The same <code>seed</code> gives the same interval.</span></div>
+</td><td><div class="ioitem"><code>result</code> <span class="iotype">number</span></div>
+</td><td>Returns <code>{value, lo, hi, level, n}</code>: <code>value</code> is the metric on the data, and the returned <code>n</code> is the number of pairs, not of resamples. The same <code>seed</code> gives the same interval.</td></tr>
 </table></div>
 <h3>Examples</h3>
-<p class="fnnote">No documentation example calls this form yet.</p>
+<p class="fnnote">No documentation example calls this form yet. The <a href="../docs/statistics-ml.html">Statistics & ML</a> chapter is where one belongs.</p>
 </main>
 </div>
 <!--qu:foot--><footer class="sitefoot"><div class="wrap">
@@ -89,7 +98,7 @@
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

@@ -481,7 +481,8 @@ impl Archive {
     fn walk_7z(&mut self, mode: Mode, select: Option<&HashSet<usize>>, f: &mut dyn FnMut(&Entry, &mut dyn Read) -> Res<()>) -> Res<()> {
         use sevenz_rust2::{ArchiveReader, Password};
         let pw = match &self.opts.password {
-            Some(p) => Password::from_raw(p),
+            // the key is made from the letters as UTF-16
+            Some(p) => Password::new(&String::from_utf8_lossy(p)),
             None => Password::empty(),
         };
         let shown = self.shown.clone();
@@ -740,5 +741,29 @@ impl Archive {
             return Err(format!("member \"{}\" of `{}` could not be read", ent.name, self.shown));
         }
         Ok((ent, out))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_7z_password_is_the_text_and_not_its_bytes() {
+        use sevenz_rust2::{encoder_options::AesEncoderOptions, ArchiveEntry, ArchiveWriter, EncoderMethod, Password};
+        let p = std::env::temp_dir().join(format!("qu_7z_{}.7z", std::process::id()));
+        for pw in ["open sesame", "Grüße ✓"] {
+            let mut w = ArchiveWriter::create(&p).unwrap();
+            w.set_content_methods(vec![AesEncoderOptions::new(Password::new(pw)).into(), EncoderMethod::LZMA2.into()]);
+            w.push_archive_entry(ArchiveEntry::new_file("a.txt"), Some(&b"hidden"[..])).unwrap();
+            w.finish().unwrap();
+            let read = |given: &str| {
+                let opts = ReadOpts { password: Some(given.as_bytes().to_vec()), ..Default::default() };
+                Archive::open(&p, "x.7z", opts).and_then(|mut a| a.read_member(Some("a.txt"))).map(|(_, data)| data)
+            };
+            assert_eq!(read(pw).unwrap(), b"hidden", "{pw}");
+            assert!(read("wrong").is_err());
+        }
+        std::fs::remove_file(&p).unwrap();
     }
 }

@@ -132,9 +132,10 @@ impl Kernel {
 pub fn run_script(interp: &mut Interp, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     check_options(WHO, style, &["code", "cwd", "args", "timeout", "echo"])?;
     let echo = flag(WHO, style, "echo")?;
-    let cwd = text(WHO, style, "cwd")?.map(PathBuf::from);
-    if let Some(dir) = cwd.as_ref().filter(|d| !d.is_dir()) {
-        return e(format!("{WHO}: cwd= `{}` is not a folder", dir.display()));
+    let asked = text(WHO, style, "cwd")?;
+    let cwd = asked.as_deref().map(crate::qfs::path);
+    if let (Some(name), Some(false)) = (&asked, cwd.as_ref().map(|d| d.is_dir())) {
+        return e(format!("{WHO}: cwd= `{name}` is not a folder"));
     }
     let here = std::env::current_dir().unwrap_or_default();
     let (code, file, folder) = match (arg_get(args, 0), text(WHO, style, "code")?) {
@@ -144,9 +145,10 @@ pub fn run_script(interp: &mut Interp, args: &[Value], style: &[(String, Value)]
         (Some(_), None) => {
             let name = text_arg(args, 0)?;
             // like `open_app`: a part of this program lies beside it
-            let near = interp.script_folder().map(|d| d.join(&name)).filter(|p| p.is_file());
-            let path = near.unwrap_or_else(|| PathBuf::from(&name));
-            let code = std::fs::read(&path).map_err(|err| EvalError { msg: format!("{WHO}: `{name}`: {err}") })?;
+            let real = crate::qfs::path(&name);
+            let near = interp.script_folder().map(|d| d.join(&real)).filter(|p| p.is_file());
+            let path = near.unwrap_or(real);
+            let code = crate::qfs::read(&path).map_err(|err| EvalError { msg: format!("{WHO}: `{name}`: {err}") })?;
             let code = String::from_utf8(code).map_err(|_| EvalError { msg: format!("{WHO}: `{name}` is not UTF-8 text") })?;
             let path = std::path::absolute(&path).unwrap_or(path);
             let folder = path.parent().map(Path::to_path_buf).unwrap_or(here);

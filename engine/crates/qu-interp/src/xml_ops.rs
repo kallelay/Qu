@@ -204,7 +204,7 @@ impl XmlNode {
 fn xml_node_to_string(node: &XmlNode) -> R<String> {
     let mut buf = Vec::new();
     {
-        let mut writer = Writer::new_with_indent(&mut buf, b' ', 2);
+        let mut writer = Writer::new_with_indent(&mut buf, ' ', 2);
         write_node(&mut writer, node).map_err(|err| EvalError { msg: format!("xmlify: internal XML write error: {err}") })?;
     }
     String::from_utf8(buf).map_err(|err| EvalError { msg: format!("xmlify: produced non-UTF-8 XML: {err}") })
@@ -242,6 +242,18 @@ fn write_node<W: std::io::Write>(writer: &mut Writer<W>, node: &XmlNode) -> Resu
 // ---------------------------------------------------------------------
 // String -> XmlNode (parsing)
 // ---------------------------------------------------------------------
+
+/// An error with what is behind it: `quick-xml` says "ill-formed XML" and keeps
+/// the tag that is missing to itself.
+pub(crate) fn reason(err: &dyn std::error::Error) -> String {
+    let mut text = err.to_string();
+    let mut next = err.source();
+    while let Some(inner) = next {
+        text = format!("{text}: {inner}");
+        next = inner.source();
+    }
+    text
+}
 
 fn parse_root(xml: &str) -> R<XmlNode> {
     let mut reader = Reader::from_str(xml);
@@ -293,7 +305,7 @@ fn parse_root(xml: &str) -> R<XmlNode> {
             Ok(Event::GeneralRef(r)) => {
                 let resolved = if r.is_char_ref() {
                     r.resolve_char_ref()
-                        .map_err(|err| EvalError { msg: format!("parse_xml: malformed character reference: {err}") })?
+                        .map_err(|err| EvalError { msg: format!("parse_xml: malformed character reference: {}", reason(&err)) })?
                         .ok_or_else(|| EvalError { msg: "parse_xml: malformed character reference".to_string() })?
                         .to_string()
                 } else {
@@ -321,7 +333,7 @@ fn parse_root(xml: &str) -> R<XmlNode> {
             // hand-written `<?xml version="1.0"?>` prolog should not make
             // `parse_xml` fail).
             Ok(_) => {}
-            Err(err) => return e(format!("parse_xml: malformed XML: {err}")),
+            Err(err) => return e(format!("parse_xml: malformed XML: {}", reason(&err))),
         }
     }
     root.ok_or_else(|| EvalError { msg: "parse_xml: empty document (no root element found)".to_string() })
@@ -352,11 +364,11 @@ fn qname_to_string(name: QName) -> String {
 fn read_attrs(start: &BytesStart) -> R<Vec<(String, String)>> {
     let mut out = Vec::new();
     for attr in start.attributes() {
-        let attr = attr.map_err(|err| EvalError { msg: format!("parse_xml: malformed attribute: {err}") })?;
+        let attr = attr.map_err(|err| EvalError { msg: format!("parse_xml: malformed attribute: {}", reason(&err)) })?;
         let key = qname_to_string(attr.key);
         let value = attr
             .normalized_value(XmlVersion::Implicit1_0)
-            .map_err(|err| EvalError { msg: format!("parse_xml: malformed attribute value: {err}") })?
+            .map_err(|err| EvalError { msg: format!("parse_xml: malformed attribute value: {}", reason(&err)) })?
             .into_owned();
         out.push((key, value));
     }

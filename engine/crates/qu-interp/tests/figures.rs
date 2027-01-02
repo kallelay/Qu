@@ -584,7 +584,7 @@ fn math_text_carries_an_unambiguous_label_for_readers_that_do_not_render() {
         );
     }
     // The visible rendering is untouched -- still a real raised tspan.
-    assert!(svg.contains("dy=\"-0.350em\""), "the drawn exponent must stay a raised tspan");
+    assert!(svg.contains("<tspan dy=\"-"), "the drawn exponent must stay a raised tspan");
 }
 
 /// A Tukey box is an outlined shape with a light interior. Drawn as one rect,

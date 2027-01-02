@@ -96,7 +96,7 @@ gm = <span class="f">gmm_model</span>(G, <span class="n">3</span>, <span class="
 <span class="f">print</span>(<span class="s">"kmedoids label for row 0: {kd.predict(G)[0]}"</span>)
 <span class="f">print</span>(<span class="s">"gmm log-likelihood: {round(gm.log_likelihood, 1)}"</span>)
 
-gb = <span class="f">gradient_boosting_model</span>(X, y, <span class="n">20</span>, <span class="a">learning_rate</span> = <span class="n">0.1</span>, <span class="a">max_depth</span> = <span class="n">3</span>)
+gb = <span class="f">gradient_boosting_model</span>(X, y, <span class="n">20</span>)
 <span class="f">print</span>(<span class="s">"gradient boosting r2: {round(gb.score(X, y), 3)}"</span>)
 
 sv = <span class="f">svm_model</span>(Xc, yc, <span class="a">kernel</span> = <span class="s">"linear"</span>, <span class="a">C</span> = <span class="n">1.0</span>)
@@ -110,7 +110,7 @@ svr = <span class="f">svr_model</span>(X, y)
 <div class="out"><span class="lbl">output</span><pre>kmedians label for row 0: 0
 kmedoids label for row 0: 0
 gmm log-likelihood: -448.7
-gradient boosting r2: 0.953
+gradient boosting r2: 0.914
 svm accuracy:      0.995
 logistic accuracy: 0.995
 svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistics-ml.html">statistics-ml</a></p>
@@ -125,7 +125,7 @@ svr r2: 0.998</pre></div></div><p class="fnfrom">from <a href="../docs/statistic
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

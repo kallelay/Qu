@@ -244,6 +244,7 @@ fn rows(m: &ModelHandle, x: &Matrix) -> R<Vec<Vec<f64>>> {
             let trees = (0..numbers(m, "n_trees")?[0] as usize).map(|t| forest_tree_at(m, t)).collect::<R<Vec<_>>>()?;
             Ok(each(&|row| share(&classes, trees.iter().map(|t| tree_predict_row(t, row)))))
         }
+        "gradient_boosting_classification" if boosting::is(m) => boosting::probabilities(m, x),
         "gradient_boosting_classification" => {
             same_columns(m, numbers(m, "n_features")?[0] as usize, x)?;
             let (rate, start) = (numbers(m, "learning_rate")?[0], numbers(m, "baseline")?[0]);
@@ -293,7 +294,9 @@ pub(super) fn score(interp: &mut Interp, m: &Arc<ModelHandle>, x: &Value, metric
 pub(super) fn predict(m: &ModelHandle, x: &Matrix) -> R<Value> {
     let mut p = rows(m, x)?;
     // Nothing is known about a row with a missing value.
-    p.iter_mut().zip(gaps(x)).filter(|(_, gap)| *gap).for_each(|(p, _)| p.fill(f64::NAN));
+    if !boosting::is(m) {
+        p.iter_mut().zip(gaps(x)).filter(|(_, gap)| *gap).for_each(|(p, _)| p.fill(f64::NAN));
+    }
     let k = p.first().map_or(0, Vec::len);
     // Groups of a mixture have no "larger label": always a matrix.
     if k <= 2 && m.kind != "gmm" {

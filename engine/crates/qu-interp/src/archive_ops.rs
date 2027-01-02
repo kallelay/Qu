@@ -420,9 +420,10 @@ fn do_read_entry(it: &mut Interp, args: &[Value], style: &[(String, Value)]) -> 
                 Some(n) => Some(crate::text_file_ops::parse_encoding(&n).map_err(|m| pre(f, m))?),
                 None => None,
             };
-            crate::text_file_ops::decode(&bytes, enc, false)
+            crate::text_file_ops::decode(&bytes, enc, crate::text_file_ops::replaces(f, style)?)
                 .map(|s| Value::Str(s.into()))
-                .map_err(|m| pre(f, format!("member \"{}\" is not text in that encoding ({m}); use as=\"bytes\" or text_encoding=\"latin-1\"", ent.name)))
+                // here `encoding=` is that of the names in the archive
+                .map_err(|m| pre(f, format!("member \"{}\": {}; or take as=\"bytes\"", ent.name, m.replace("the file", "it").replace(" encoding=", " text_encoding="))))
         }
         other => {
             let (w, kind) = match other {

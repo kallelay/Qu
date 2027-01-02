@@ -54,7 +54,7 @@ SetCompressor /SOLID lzma
 !endif
 !endif
 !ifndef SRCDIR
-  !error "pass /DSRCDIR=<directory holding qu.exe, LICENSE, NOTICE, README.md>"
+  !error "pass /DSRCDIR=<directory holding qu.exe, LICENSE, LICENSE-APACHE, NOTICE, THIRD-PARTY.txt, README.md>"
 !endif
 !ifndef OUTDIR
   !define OUTDIR "."
@@ -357,7 +357,9 @@ Section "Qu command line (required)" SecMain
   SetOutPath "$INSTDIR"
   File "${SRCDIR}\qu.exe"
   File "${SRCDIR}\LICENSE"
+  File "${SRCDIR}\LICENSE-APACHE"
   File "${SRCDIR}\NOTICE"
+  File "${SRCDIR}\THIRD-PARTY.txt"
   File "${SRCDIR}\README.md"
   File "path-helper.ps1"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -809,7 +811,9 @@ Section "Uninstall"
   ; a directory the user chose, which could hold their own files.
   Delete "$INSTDIR\qu.exe"
   Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\LICENSE-APACHE"
   Delete "$INSTDIR\NOTICE"
+  Delete "$INSTDIR\THIRD-PARTY.txt"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\path-helper.ps1"
   Delete "$INSTDIR\${STATE_FILE}"

@@ -49,6 +49,7 @@
 //! task's final report since it's a real, unusual repo-safety incident
 //! worth the user knowing about, not something to quietly paper over.
 
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -95,11 +96,8 @@ pub fn call(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
         "copy_file" => copy_file(args, style),
         "create_file" => create_file(args, style),
         "list_dir" | "listdir" | "dir" => list_dir(args),
-        "list_files" => list_files(args, style),
-        // `glob(pattern)` is `list_files(pattern)` with no filters -- the
-        // name every other language uses for exactly this, kept so a
-        // reader looking for it finds it.
-        "glob" => list_files(&args[..args.len().min(1)], &[]),
+        // `glob` is the name that other languages have for it
+        "list_files" | "glob" => list_files(f, args, style),
         "read_array" => read_array(args, style),
         "write_array" => write_array(args, style),
         "file_size" => file_size(args),
@@ -515,6 +513,14 @@ fn remove_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     Ok(Value::Nothing)
 }
 
+/// `~` is the home folder. A folder that really has the name `~`, left by an
+/// older script, must not take everything with it when it is cleaned up.
+fn keeps_user_folders(who: &str, path: &str) -> R<()> {
+    let Some(name) = crate::program_ops::user_folder_at(&crate::qfs::path(path)) else { return Ok(()) };
+    let beside = if Path::new(path).is_dir() && !path.contains(['/', '\\']) { format!("; the folder with the name `{path}` in this place is \"./{path}\"") } else { String::new() };
+    e(format!("{who}: `{path}` is or holds the user's folder \"{name}\", which is left alone{beside}"))
+}
+
 /// `remove_dir(path, [recursive=false], [permanent=false])` — deletes a
 /// directory. `recursive` gates whether a NON-EMPTY directory may be
 /// removed at all: default `false` means this only succeeds on an already-
@@ -529,6 +535,7 @@ fn remove_dir(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     if !crate::qfs::is_dir(&path) {
         return e(format!("remove_dir: `{path}` does not exist or is not a directory"));
     }
+    keeps_user_folders("remove_dir", &path)?;
     let recursive = style_entry(style, "recursive")
         .map(|(_, v)| truthy(v))
         .unwrap_or(false);
@@ -565,6 +572,31 @@ fn remove_dir(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     Ok(Value::Nothing)
 }
 
+#[cfg(test)]
+mod keeps_tests {
+    use super::*;
+
+    /// Only the question is asked here. Nothing is deleted or moved, so that a
+    /// mistake in the guard stays a failed test.
+    #[test]
+    fn folders_of_the_user_are_known_however_they_are_written() {
+        let temp = std::env::temp_dir();
+        let inside = temp.join(format!("qu_keeps_guard_{}", std::process::id()));
+        std::fs::create_dir_all(inside.join("~")).unwrap();
+        let home = crate::qfs::normalize_os_path("~").into_owned();
+        let above = Path::new(&home).parent().unwrap().to_string_lossy().into_owned();
+        for path in ["~", "~/", "~/.", "home:/", "temp:/", home.as_str(), above.as_str()] {
+            let said = keeps_user_folders("remove_dir", path).unwrap_err().msg;
+            assert!(said.starts_with("remove_dir: ") && said.contains("which is left alone"), "{path}: {said}");
+        }
+        for path in [inside.join("~"), inside.clone(), temp.join("there_is_none")] {
+            assert!(keeps_user_folders("remove_dir", &path.to_string_lossy()).is_ok(), "{}", path.display());
+        }
+        std::fs::remove_dir(inside.join("~")).unwrap();
+        std::fs::remove_dir(inside).unwrap();
+    }
+}
+
 /// `rename_file(old, new, [on_exists="error"])` — a plain filesystem
 /// rename (`std::fs::rename`, generally a same-filesystem operation).
 /// Distinct from `move_file` below on purpose, matching how the two read
@@ -579,6 +611,7 @@ fn rename_file(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     if !crate::qfs::exists(&old) {
         return e(format!("rename_file: `{old}` does not exist"));
     }
+    keeps_user_folders("rename_file", &old)?;
     let policy = on_exists_policy(style, "rename_file")?;
     if !check_collision(&new, &policy, "rename_file")? {
         return Ok(Value::Bool(false));
@@ -760,7 +793,7 @@ fn tmp_file() -> R<Value> {
 /// Hidden files are included: `read_dir` reports them like any other name,
 /// and dropping them here would be this library inventing a convention the
 /// OS does not have.
-fn list_files(args: &[Value], style: &[(String, Value)]) -> R<Value> {
+fn list_files(f: &str, args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let pat_arg = style_str(style, "filter");
     let recursive = style_entry(style, "recursive")
         .map(|(_, v)| truthy(v))
@@ -786,16 +819,16 @@ fn list_files(args: &[Value], style: &[(String, Value)]) -> R<Value> {
         }
         (Some(a), Some(b)) => (display_value(a), display_value(b)),
     };
-    if let Some(f) = pat_arg {
+    if let Some(wanted) = pat_arg {
         // A positional pattern AND `filter=` have two honest readings and
         // this picks neither.
         if name_pat != "*" {
             return e(format!(
-                "list_files: given both a positional pattern (`{name_pat}`) and \
-                 filter=`{f}` -- pass one or the other"
+                "{f}: given both a positional pattern (`{name_pat}`) and \
+                 filter=`{wanted}` -- pass one or the other"
             ));
         }
-        name_pat = f;
+        name_pat = wanted;
     }
     if recursive {
         // `**/` goes in front of the NAME, not the whole pattern, so

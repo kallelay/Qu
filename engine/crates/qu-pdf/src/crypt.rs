@@ -2,11 +2,12 @@
 //! security handler. Encryption is always the strongest the format has:
 //! AES-256, revision 6 (PDF 2.0, also read by PDF 1.7 readers).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use lopdf::encryption::crypt_filters::{Aes256CryptFilter, CryptFilter};
-use lopdf::{EncryptionState, EncryptionVersion, Permissions, StringFormat};
+use lopdf::{Dictionary, EncryptionState, EncryptionVersion, Permissions, StringFormat};
 
 use super::*;
 
@@ -73,10 +74,94 @@ pub fn encrypt(bytes: &[u8], password: &str, owner: Option<&str>) -> Result<Vec<
     save(&mut doc)
 }
 
+/// MuPDF writes what belongs to the encryption into the trailer itself, and
+/// `lopdf` looks for it in an object only: such a file was read as an empty one
+/// that is not encrypted. Here it gets an object, in an addition to the file
+/// (ISO 32000-1, 7.5.6); every other file stays as it is.
+pub(crate) fn with_encrypt_object(bytes: &[u8]) -> Cow<'_, [u8]> {
+    let find = |what: &[u8]| bytes.windows(what.len()).rposition(|w| w == what);
+    if find(b"/Encrypt").is_none() {
+        return Cow::Borrowed(bytes);
+    }
+    let Ok(doc) = Document::load_mem(bytes) else { return Cow::Borrowed(bytes) };
+    let Ok(Object::Dictionary(how)) = doc.trailer.get(b"Encrypt") else { return Cow::Borrowed(bytes) };
+    let before = find(b"startxref").and_then(|at| {
+        let digits: String = bytes[at + 9..].iter().map(|b| *b as char).skip_while(|c| c.is_ascii_whitespace()).take_while(char::is_ascii_digit).collect();
+        digits.parse::<usize>().ok()
+    });
+    let Some(before) = before else { return Cow::Borrowed(bytes) };
+    let id = doc.max_id + 1;
+    let mut out = bytes.to_vec();
+    out.push(b'\n');
+    let at = out.len();
+    out.extend_from_slice(format!("{id} 0 obj\n").as_bytes());
+    write_plain(&mut out, &Object::Dictionary(how.clone()));
+    out.extend_from_slice(b"\nendobj\n");
+    let xref = out.len();
+    let mut trailer = Dictionary::new();
+    for key in [&b"Root"[..], b"Info", b"ID"] {
+        if let Ok(v) = doc.trailer.get(key) {
+            trailer.set(key, v.clone());
+        }
+    }
+    trailer.set("Size", i64::from(id) + 1);
+    trailer.set("Prev", before as i64);
+    trailer.set("Encrypt", Object::Reference((id, 0)));
+    out.extend_from_slice(format!("xref\n{id} 1\n{at:010} 00000 n \ntrailer\n").as_bytes());
+    write_plain(&mut out, &Object::Dictionary(trailer));
+    out.extend_from_slice(format!("\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    Cow::Owned(out)
+}
+
+/// An object as text, with its strings as hexadecimal numbers.
+pub(crate) fn write_plain(out: &mut Vec<u8>, o: &Object) {
+    match o {
+        Object::Null | Object::Stream(_) => out.extend_from_slice(b"null"),
+        Object::Boolean(v) => out.extend_from_slice(v.to_string().as_bytes()),
+        Object::Integer(v) => out.extend_from_slice(v.to_string().as_bytes()),
+        Object::Real(v) => out.extend_from_slice(format!("{v}").as_bytes()),
+        Object::Name(n) => {
+            out.push(b'/');
+            for b in n {
+                if b.is_ascii_alphanumeric() {
+                    out.push(*b);
+                } else {
+                    out.extend_from_slice(format!("#{b:02X}").as_bytes());
+                }
+            }
+        }
+        Object::String(s, _) => {
+            out.push(b'<');
+            out.extend(s.iter().flat_map(|b| format!("{b:02X}").into_bytes()));
+            out.push(b'>');
+        }
+        Object::Array(items) => {
+            out.push(b'[');
+            for item in items {
+                write_plain(out, item);
+                out.push(b' ');
+            }
+            out.push(b']');
+        }
+        Object::Dictionary(d) => {
+            out.extend_from_slice(b"<<");
+            for (key, v) in d.iter() {
+                write_plain(out, &Object::Name(key.clone()));
+                out.push(b' ');
+                write_plain(out, v);
+                out.push(b' ');
+            }
+            out.extend_from_slice(b">>");
+        }
+        Object::Reference((id, generation)) => out.extend_from_slice(format!("{id} {generation} R").as_bytes()),
+    }
+}
+
 /// The document with its encryption removed. `password` is the user or the
 /// owner password; a file that opens without one (permissions only) needs
 /// none to be unlocked.
 pub fn decrypt(bytes: &[u8], password: &str) -> Result<Vec<u8>, String> {
+    let bytes = &*with_encrypt_object(bytes);
     // Loading without a password tells encrypted files from plain ones: a
     // protected file keeps its /Encrypt entry, one with an empty user
     // password is opened on the spot.

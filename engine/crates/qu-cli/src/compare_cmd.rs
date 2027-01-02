@@ -363,7 +363,13 @@ mod tests {
     fn report(old: &str, new: &str) -> Report {
         let o = Options { runs: 1, rtol: 1e-9, ignore: vec!["left_out".into()], folder: None, sandbox: true, dry_run: false };
         let go = |s: &str| run("x.qu", s, &o, &Arc::default()).unwrap();
-        judge(&go(old), &go(old), &go(new), &o)
+        let first = go(old);
+        // two short times can be the same to the last digit, and then nobody sees that they change
+        let other = |s: &str| {
+            let mut all = (0..1000).map(|_| go(s));
+            if s.contains("toc()") { all.find(|r| r.out != first.out).unwrap() } else { go(s) }
+        };
+        judge(&first, &other(old), &other(new), &o)
     }
 
     #[test]

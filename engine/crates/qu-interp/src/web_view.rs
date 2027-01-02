@@ -73,6 +73,7 @@ struct Shared {
     ended: AtomicBool,
 }
 
+#[derive(Clone)]
 struct Job {
     url: String,
     /// `http://127.0.0.1:port`: what belongs to the program.
@@ -157,6 +158,8 @@ struct State {
     before_full: Cell<Option<(isize, WINDOWPLACEMENT)>>,
     place: PathBuf,
     hidden: bool,
+    /// It has been put on the screen, or has its size when it is hidden.
+    shown: Cell<bool>,
 }
 
 fn with_com<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
@@ -197,12 +200,13 @@ fn unless_closed<T>(result: Result<T, Error>) -> Result<Option<T>, String> {
 
 fn environment(folder: &Path, unseen: bool) -> Result<ICoreWebView2Environment, Error> {
     let options: ICoreWebView2EnvironmentOptions = CoreWebView2EnvironmentOptions::default().into();
+    let mut arguments = crate::app_window::PROXY_BY_WINDOWS.to_string();
     if unseen {
         // A page nobody sees is slowed down otherwise.
-        let arguments = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
-        // SAFETY: an object made here; the text lives for the call.
-        unsafe { options.SetAdditionalBrowserArguments(&HSTRING::from(arguments)) }?;
+        arguments.push_str(" --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");
     }
+    // SAFETY: an object made here; the text lives for the call.
+    unsafe { options.SetAdditionalBrowserArguments(&HSTRING::from(arguments.as_str())) }?;
     let folder = HSTRING::from(folder.to_string_lossy().as_ref());
     let (tx, rx) = mpsc::channel();
     CreateCoreWebView2EnvironmentCompletedHandler::wait_for_async_operation(
@@ -219,13 +223,17 @@ fn environment(folder: &Path, unseen: bool) -> Result<ICoreWebView2Environment, 
     rx.recv().ok().flatten().ok_or(Error::SendError)
 }
 
-fn controller(environment: &ICoreWebView2Environment, parent: HWND) -> Result<ICoreWebView2Controller, Error> {
+/// `meanwhile` runs while the processes of the web view start, which takes
+/// most of the time until the page is there.
+fn controller(environment: &ICoreWebView2Environment, parent: HWND, meanwhile: impl FnOnce() + 'static) -> Result<ICoreWebView2Controller, Error> {
     let environment = environment.clone();
     let (tx, rx) = mpsc::channel();
     CreateCoreWebView2ControllerCompletedHandler::wait_for_async_operation(
         // SAFETY: `parent` is a window of this thread, or HWND_MESSAGE.
         Box::new(move |handler| unsafe {
-            environment.CreateCoreWebView2Controller(parent, &handler).map_err(Error::WindowsError)
+            environment.CreateCoreWebView2Controller(parent, &handler).map_err(Error::WindowsError)?;
+            meanwhile();
+            Ok(())
         }),
         Box::new(move |result, made| {
             result?;
@@ -252,8 +260,9 @@ fn show(job: &Job, shared: &Shared, ready: &mpsc::Sender<Result<(), String>>) ->
         // Another size in the program is a new window, not the old one.
         place: job.profile.join(format!("window-{}x{}.txt", job.width, job.height)),
         hidden: job.hidden,
+        shown: Cell::new(false),
     });
-    let window = make_window(job, &state)?;
+    let window = make_window(&state)?;
     shared.window.store(window.0, Ordering::SeqCst);
     let result = fill(job, &state);
     let opened = match result {
@@ -286,7 +295,7 @@ fn show(job: &Job, shared: &Shared, ready: &mpsc::Sender<Result<(), String>>) ->
     Ok(())
 }
 
-fn make_window(job: &Job, state: &Rc<State>) -> Result<HWND, String> {
+fn make_window(state: &Rc<State>) -> Result<HWND, String> {
     // SAFETY: plain window calls on this thread. `state` lives in `show` until
     // the window is destroyed, so the pointer to it stays good.
     unsafe {
@@ -324,6 +333,18 @@ fn make_window(job: &Job, state: &Rc<State>) -> Result<HWND, String> {
         }
         state.window.set(window);
         SetWindowLongPtrW(window, GWLP_USERDATA, Rc::as_ptr(state) as isize);
+        Ok(window)
+    }
+}
+
+/// Put the window on the screen, where it was the last time.
+fn appear(job: &Job, state: &Rc<State>) {
+    let window = state.window.get();
+    if window.0 == 0 || state.shown.replace(true) {
+        return;
+    }
+    // SAFETY: our own window, on its thread.
+    unsafe {
         state.placing.set(true);
         let back = !job.hidden && put_back(window, &state.place);
         state.placing.set(false);
@@ -341,7 +362,6 @@ fn make_window(job: &Job, state: &Rc<State>) -> Result<HWND, String> {
             }
             SetForegroundWindow(window);
         }
-        Ok(window)
     }
 }
 
@@ -407,13 +427,17 @@ fn fill(job: &Job, state: &Rc<State>) -> Result<bool, String> {
     let window = state.window.get();
     let start = Instant::now();
     let made = loop {
-        let made = environment(&job.profile, job.hidden).and_then(|e| controller(&e, window));
+        let made = environment(&job.profile, job.hidden).and_then(|e| {
+            let (job, state) = (job.clone(), state.clone());
+            controller(&e, window, move || appear(&job, &state))
+        });
         // The last start of the program is still ending: "wrong state" when it
         // had other settings, "in use" when it was stopped from outside.
         let busy = matches!(&made, Err(Error::WindowsError(err)) if matches!(err.code().0 as u32, 0x8007_139F | 0x8007_00AA));
         if !busy || start.elapsed() > Duration::from_secs(10) {
             break made;
         }
+        appear(job, state);
         std::thread::sleep(Duration::from_millis(200));
     };
     let Some(made) = unless_closed(made)? else { return Ok(false) };
@@ -780,7 +804,8 @@ extern "system" fn procedure(window: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 DestroyWindow(window);
             }
             WM_DESTROY => {
-                if !state.hidden && state.before_full.get().is_none() {
+                // one that never came to the screen has no place yet
+                if !state.hidden && state.shown.get() && state.before_full.get().is_none() {
                     remember(window, &state.place);
                 }
                 if let Some(c) = state.controller.get() {
@@ -865,7 +890,7 @@ fn work(
 ) -> Result<(), String> {
     let failed = |err: Error| format!("the web view did not start: {}", why(err));
     let environment = environment(folder, true).map_err(failed)?;
-    let controller = controller(&environment, HWND_MESSAGE).map_err(failed)?;
+    let controller = controller(&environment, HWND_MESSAGE, || ()).map_err(failed)?;
     // SAFETY: COM calls and a message loop on the thread that made the objects.
     unsafe {
         controller.SetBounds(RECT { left: 0, top: 0, right: 1280, bottom: 800 }).map_err(said)?;

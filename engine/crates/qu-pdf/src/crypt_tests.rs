@@ -2,6 +2,7 @@
 //! is there) an independent reader opening the result.
 
 use super::*;
+use std::borrow::Cow;
 use lopdf::{dictionary, Document, Object, Stream};
 
 const BODY: &str = "BT /F1 24 Tf 20 100 Td (SECRET-TEXT) Tj ET";
@@ -104,4 +105,44 @@ fn pdfium_opens_the_encrypted_file_with_the_password_only() {
     let a = render(&decrypt(&locked, "right").unwrap(), 1, 72.0).unwrap();
     let b = render(&plain(), 1, 72.0).unwrap();
     assert!(a.rgb == b.rgb && a.rgb.iter().any(|&c| c < 128));
+}
+
+/// What MuPDF does: the entries of the encryption stand in the trailer itself.
+fn with_encryption_in_the_trailer(locked: &[u8]) -> Vec<u8> {
+    let locked_doc = Document::load_mem(locked).unwrap();
+    let id = locked_doc.trailer.get(b"Encrypt").unwrap().as_reference().unwrap();
+    let mut how = Vec::new();
+    write_plain(&mut how, locked_doc.get_object(id).unwrap());
+    let text = format!("/Encrypt {} {} R", id.0, id.1).into_bytes();
+    let at = locked.windows(text.len()).rposition(|w| w == text).expect("the trailer names the encryption");
+    [&locked[..at], b"/Encrypt ", &how, &locked[at + text.len()..]].concat()
+}
+
+#[test]
+fn encryption_written_into_the_trailer_is_seen() {
+    let locked = encrypt(&plain(), "open sesame", None).unwrap();
+    let direct = with_encryption_in_the_trailer(&locked);
+    assert!(matches!(Document::load_mem(&direct).unwrap().trailer.get(b"Encrypt"), Ok(Object::Dictionary(_))));
+    assert!(info(&direct).unwrap().encrypted);
+    assert!(extract_text(&direct, None).is_err(), "it must not read as a document without pages");
+    assert!(decrypt(&direct, "wrong").is_err());
+    let open = decrypt(&direct, "open sesame").unwrap();
+    assert!(extract_text(&open, None).unwrap().contains("SECRET-TEXT"));
+    // a file that is not encrypted stays as it is, also when it speaks of it
+    assert!(matches!(with_encrypt_object(&plain()), Cow::Borrowed(_)));
+    assert!(matches!(with_encrypt_object(&locked), Cow::Borrowed(_)));
+}
+
+#[test]
+fn a_page_that_is_its_own_ancestor_is_an_error() {
+    let mut doc = Document::load_mem(&plain()).unwrap();
+    let page = *doc.get_pages().get(&1).unwrap();
+    let parent = doc.get_dictionary(page).unwrap().get(b"Parent").unwrap().as_reference().unwrap();
+    let d = doc.get_object_mut(page).unwrap().as_dict_mut().unwrap();
+    d.remove(b"MediaBox");
+    doc.get_object_mut(parent).unwrap().as_dict_mut().unwrap().set("Parent", page);
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    assert!(media_box(&bytes, 1).unwrap_err().contains("its own parent"));
+    assert!(rotate_page(&bytes, 1, 90).unwrap_err().contains("its own parent"));
 }

@@ -764,7 +764,7 @@ fn a_pdf_face_whose_subset_is_declined_still_embeds_whole() {
         base_name: "LatinModernRoman".to_string(),
         encoding: qu_interp::pdf_font::Encoding::WinAnsi,
     };
-    let (resources, objects) = qu_interp::pdf_font::embed(&[face], 5);
+    let (resources, objects) = qu_interp::pdf_font::embed(&[face], 5, 1);
     assert!(resources.contains("/F1 5 0 R"));
     let program = objects.last().unwrap();
     assert!(

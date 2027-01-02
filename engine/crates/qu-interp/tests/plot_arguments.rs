@@ -72,3 +72,10 @@ fn a_single_name_is_not_called_a_marker() {
     let err = svg("bar(\"a\", 3)").unwrap_err();
     assert!(!err.contains("marker") && err.contains("found string"), "{err}");
 }
+
+/// The numbers in the cells can be asked for, or left out.
+#[test]
+fn a_heatmap_can_have_its_numbers_or_not() {
+    let with = |options: &str| count(&svg(&format!("heatmap([10.25, 20.5; 30.75, 41.125]{options})")).unwrap(), ">41.125</text>");
+    assert_eq!((with(""), with(", numbers=true"), with(", numbers=false")), (1, 1, 0));
+}

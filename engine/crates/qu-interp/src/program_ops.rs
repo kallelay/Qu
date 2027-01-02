@@ -57,6 +57,14 @@ fn inside(built: &Built, name: &str) -> Option<PathBuf> {
     Some(built.files.as_ref()?.join(name)).filter(|p| p.exists())
 }
 
+/// The name of a file that this program carries, when `p` means it: it is not
+/// where the program was started.
+pub(crate) fn carried(p: &Path) -> Option<String> {
+    let name = p.to_str().filter(|_| p.is_relative())?;
+    inside(BUILT.get()?, name)?;
+    plain_name(name)
+}
+
 /// What `open_app(name, page=)` shows, and the place that the data of its
 /// window belongs to when that is another one.
 pub(crate) fn surface(interp: &Interp, who: &str, name: &str, page: &str) -> R<(PathBuf, Option<PathBuf>)> {
@@ -135,7 +143,7 @@ pub fn program_file(interp: &Interp, args: &[Value]) -> R<Value> {
     if name.is_empty() {
         return e(format!("{WHO}: give the name of a file, e.g. {WHO}(\"data/table.csv\")"));
     }
-    if Path::new(&name).is_absolute() {
+    if Path::new(&name).is_absolute() || crate::qfs::is_in_user_folder(&name) {
         return e(format!("{WHO}: `{name}` is a full path already -- give the name as seen from the script, like \"data/table.csv\""));
     }
     if let Some(built) = BUILT.get() {
@@ -155,7 +163,32 @@ pub fn program_file(interp: &Interp, args: &[Value]) -> R<Value> {
     Ok(text_value(&std::path::absolute(&full).unwrap_or(full)))
 }
 
-const FOLDERS: &[&str] = &["home", "documents", "desktop", "downloads", "pictures", "music", "videos", "settings", "temp"];
+const FOLDERS: &[&str] = &["home", "documents", "desktop", "downloads", "pictures", "music", "videos", "settings", "cache", "temp"];
+
+/// Whose `settings:/` and `cache:/` a path means. A path is a text and comes
+/// without its program; a process runs one.
+static PROGRAM: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+pub(crate) fn set_program(script: &str) {
+    let name = Path::new(script).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    *PROGRAM.write().unwrap_or_else(|p| p.into_inner()) = name;
+}
+
+pub(crate) fn is_folder(name: &str) -> bool {
+    FOLDERS.iter().any(|f| f.eq_ignore_ascii_case(name))
+}
+
+/// "documents:/, desktop:/, ..." for a message.
+pub(crate) fn folder_starts() -> String {
+    FOLDERS.iter().filter(|f| **f != "home").map(|f| format!("{f}:/")).collect::<Vec<_>>().join(", ")
+}
+
+/// The folder at the beginning of `documents:/x`, if `name` is one.
+pub(crate) fn folder_in_path(name: &str) -> Option<PathBuf> {
+    let name = FOLDERS.iter().find(|f| f.eq_ignore_ascii_case(name))?;
+    let program = PROGRAM.read().unwrap_or_else(|p| p.into_inner()).clone();
+    user_folder_of(name, &program).ok()
+}
 
 pub fn user_folder(interp: &Interp, args: &[Value]) -> R<Value> {
     const WHO: &str = "user_folder";
@@ -166,21 +199,49 @@ pub fn user_folder(interp: &Interp, args: &[Value]) -> R<Value> {
     if !FOLDERS.contains(&name.as_str()) {
         return e(format!("{WHO}: there is no folder \"{name}\" -- it knows \"{}\"", FOLDERS.join("\", \"")));
     }
+    // a spawned function belongs to the program that started it
+    let script = Path::new(&interp.script_name).file_stem().map(|s| s.to_string_lossy().into_owned());
+    let script = script.unwrap_or_else(|| PROGRAM.read().unwrap_or_else(|p| p.into_inner()).clone());
+    match user_folder_of(&name, &script) {
+        Ok(found) => Ok(text_value(&found)),
+        Err(why) => e(format!("{WHO}: {why}")),
+    }
+}
+
+/// One of `FOLDERS`; `program` is the script's name, for the two that every
+/// program has for itself. Those are made when they are asked for.
+fn user_folder_of(name: &str, program: &str) -> Result<PathBuf, String> {
     if name == "temp" {
         // without the separator that Windows puts at its end
-        return Ok(text_value(&std::env::temp_dir().components().collect::<PathBuf>()));
+        return Ok(std::env::temp_dir().components().collect());
     }
-    let Some(mut found) = place(&name) else {
-        return e(format!("{WHO}: this system does not say where the folder \"{name}\" is"));
-    };
-    if name == "settings" {
-        // one folder for every program, made when it is asked for
-        let script = Path::new(&interp.script_name).file_stem().map(|s| s.to_string_lossy().into_owned());
-        let program = BUILT.get().map(|b| b.name.clone()).or(script).filter(|s| !s.is_empty());
-        found.push(program.unwrap_or_else(|| "qu".into()));
-        std::fs::create_dir_all(&found).map_err(|err| EvalError { msg: format!("{WHO}: {}: {err}", found.display()) })?;
+    let mut found = place(name).ok_or_else(|| format!("this system does not say where the folder \"{name}\" is"))?;
+    if matches!(name, "settings" | "cache") {
+        found.push(BUILT.get().map(|b| b.name.as_str()).unwrap_or(if program.is_empty() { "qu" } else { program }));
+        if name == "cache" && cfg!(windows) {
+            // the place has other files of programs too
+            found.push("cache");
+        }
+        // `--sandbox` and `--dry-run` leave nothing behind
+        if crate::qfs::may_write().is_ok() {
+            std::fs::create_dir_all(&found).map_err(|err| format!("{}: {err}", found.display()))?;
+        }
     }
-    Ok(text_value(&found))
+    Ok(found)
+}
+
+/// The folder of the user that `p` is, or that lies in it: no function deletes
+/// or moves one of them as a whole. `settings` and `cache` belong to the program.
+pub(crate) fn user_folder_at(p: &Path) -> Option<&'static str> {
+    let real = std::fs::canonicalize(p).ok()?;
+    FOLDERS
+        .iter()
+        .filter(|name| !matches!(**name, "settings" | "cache"))
+        .find(|name| {
+            let place = user_folder_of(name, "").ok().and_then(|f| std::fs::canonicalize(f).ok());
+            place.is_some_and(|f| f.starts_with(&real))
+        })
+        .copied()
 }
 
 /// Windows is asked: the documents may lie in OneDrive or on another drive.
@@ -206,6 +267,8 @@ fn place(name: &str) -> Option<PathBuf> {
         "music" => Guid(0x4BD8D571, 0x6D19, 0x48D3, [0xBE, 0x97, 0x42, 0x22, 0x20, 0x08, 0x0E, 0x43]),
         "videos" => Guid(0x18989B1D, 0x99B5, 0x455B, [0x84, 0x1C, 0xAB, 0x7C, 0x74, 0xE4, 0xDD, 0xFC]),
         "settings" => Guid(0x3EB685DB, 0x65F9, 0x4CF6, [0xA0, 0x3A, 0xE3, 0xEF, 0x65, 0x72, 0x9F, 0x3D]),
+        // of this PC only, not carried to others with the user
+        "cache" => Guid(0xF1B32785, 0x6FBA, 0x4FCF, [0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91]),
         _ => return None,
     };
     let mut text: *mut u16 = std::ptr::null_mut();
@@ -238,12 +301,16 @@ fn place(name: &str) -> Option<PathBuf> {
             "music" => "Music",
             "videos" => "Movies",
             "settings" => "Library/Application Support",
+            "cache" => "Library/Caches",
             _ => return None,
         }));
     }
     let config = var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
     if name == "settings" {
         return Some(config);
+    }
+    if name == "cache" {
+        return Some(var("XDG_CACHE_HOME").unwrap_or_else(|| home.join(".cache")));
     }
     let list = std::fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
     Some(named_in(&list, name, &home).unwrap_or_else(|| {

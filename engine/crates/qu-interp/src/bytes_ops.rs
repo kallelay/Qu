@@ -990,19 +990,15 @@ fn pad_bytes(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     }
     let value = value as u8;
     let side = style_str(style, "side").unwrap_or_else(|| "right".to_string());
+    if !matches!(side.as_str(), "left" | "right") {
+        return e(format!("pad_bytes: `side=\"{side}\"` is not a side -- use \"left\" or \"right\""));
+    }
     if b.len() >= length {
         return Ok(bytes_value(&b));
     }
+    crate::room_for("pad_bytes", length, 1)?;
     let fill = vec![value; length - b.len()];
-    let out = match side.as_str() {
-        "right" => [b.as_slice(), fill.as_slice()].concat(),
-        "left" => [fill.as_slice(), b.as_slice()].concat(),
-        other => {
-            return e(format!(
-                "pad_bytes: `side=\"{other}\"` is not a side -- use \"left\" or \"right\""
-            ))
-        }
-    };
+    let out = if side == "left" { [fill.as_slice(), b.as_slice()].concat() } else { [b.as_slice(), fill.as_slice()].concat() };
     Ok(bytes_value(&out))
 }
 

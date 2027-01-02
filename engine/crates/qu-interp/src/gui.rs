@@ -256,14 +256,20 @@ fn check_shape(kind: &str, props: &serde_json::Map<String, Json>) -> R<()> {
     Ok(())
 }
 /// A picture that is not there would be an empty place and no word about it.
-fn picture_is_there(props: &serde_json::Map<String, Json>) -> R<()> {
-    match props.get("src").and_then(Json::as_str) {
-        Some(src) if !src.is_empty() && !std::path::Path::new(src).is_file() => {
-            let place = std::env::current_dir().ok().filter(|_| std::path::Path::new(src).is_relative());
+/// The window gets the full path: `documents:/` is a word of Qu.
+fn picture_is_there(props: &mut serde_json::Map<String, Json>) -> R<()> {
+    let real = props.get("src").and_then(Json::as_str).map(|src| crate::qfs::normalize_os_path(src).into_owned());
+    match props.get("src").and_then(Json::as_str).zip(real) {
+        Some((src, real)) if !src.is_empty() && !std::path::Path::new(&real).is_file() => {
+            let place = std::env::current_dir().ok().filter(|_| std::path::Path::new(&real).is_relative());
             let place = place.map(|d| format!(" in {}", d.display())).unwrap_or_default();
             e(format!("image: there is no file `{src}`{place}"))
         }
-        _ => Ok(()),
+        Some((_, real)) => {
+            props.insert("src".into(), json!(real));
+            Ok(())
+        }
+        None => Ok(()),
     }
 }
 /// `"crimson"` as every plot command reads it; an unknown one is an error.
@@ -404,7 +410,7 @@ impl Interp {
                 }
                 if create { updates.insert("title".into(), json!(text_arg(&args, 0)?)); updates.insert("visible".into(), json!(false)); }
                 validate(&kind, &updates)?;
-                if kind == "canvas-image" { picture_is_there(&updates)?; }
+                if kind == "canvas-image" { picture_is_there(&mut updates)?; }
                 let id = format!("gui-{}", self.gui.next_id); self.gui.next_id += 1;
                 self.gui.rev += 1;
                 self.gui.nodes.push(Node { id: id.clone(), parent, kind, props: updates, handlers: HashMap::new(), rev: self.gui.rev, figure: None });
@@ -424,7 +430,7 @@ impl Interp {
                 }
                 // The same path again: the file may be another one by now.
                 let picture = node.kind == "canvas-image" && updates.contains_key("src");
-                if picture { picture_is_there(&updates)?; }
+                if picture { picture_is_there(&mut updates)?; }
                 let mut next = node.props.clone(); next.extend(updates); validate(&node.kind, &next)?;
                 let changed = node.props != next || plain || picture;
                 if plain { node.figure = None; }

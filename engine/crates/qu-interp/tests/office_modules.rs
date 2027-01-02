@@ -767,3 +767,27 @@ n = docx.to_pdf(doc, "{out}")
 fn qu_ooxml_present() -> bool {
     qu_ooxml::find_office().is_some()
 }
+
+/// XML has no way to write most control characters, and a file with one does
+/// not open. Some of these calls left them out without a word, and some wrote
+/// them (until v0.4.53).
+#[test]
+fn a_control_character_is_refused_wherever_a_text_goes_in() {
+    for (module, start, call) in [
+        ("xlsx", "w = xlsx.new()", "xlsx.add_sheet(w, \"a{c}b\")"),
+        ("xlsx", "w = xlsx.new()", "xlsx.rename_sheet(w, \"Sheet1\", \"a{c}b\")"),
+        ("xlsx", "w = xlsx.new()", "xlsx.copy_sheet(w, \"Sheet1\", \"a{c}b\")"),
+        ("xlsx", "w = xlsx.new()", "xlsx.set_formula(w, \"Sheet1\", \"A1\", \"a{c}b\")"),
+        ("xlsx", "w = xlsx.new()", "xlsx.format_cells(w, \"Sheet1\", \"A1\", number_format=\"0{c}\")"),
+        ("docx", "w = docx.new()", "docx.add_paragraph(w, \"a{c}b\")"),
+        ("docx", "w = docx.new()", "docx.add_table(w, [[\"a\", \"a{c}b\"]])"),
+        ("pptx", "w = pptx.new()", "pptx.add_slide(w, title=\"a{c}b\")"),
+    ] {
+        let src = format!("import {module}\nc = chr(12)\n{start}\n{call}");
+        let msg = Interp::new().run(&src).expect_err(&src).msg;
+        assert!(msg.contains("control character (U+000C)") && msg.contains("replace(text, chr(12), \" \")"), "{call}: {msg}");
+        // the cure that it names works, and a tab and a new line are texts
+        let src = format!("import {module}\nc = replace(chr(12), chr(12), \" \")\n{start}\n{call}");
+        Interp::new().run(&src).unwrap_or_else(|e| panic!("{src}: {e}"));
+    }
+}

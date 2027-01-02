@@ -8,6 +8,19 @@ updates:
     groups:
       rust-dependencies:
         patterns: ["*"]
+    ignore:
+      # From 1.2 on, `flate2` compresses with `sirocco`, which was ten weeks
+      # old in January 2027. Look at it again later.
+      - dependency-name: "flate2"
+        versions: ["1.2.x"]
+      # From 3.6 on, `ureq` brings `aws-lc`, C code that every one of our six
+      # systems would have to compile. Taking it needs its features chosen
+      # by hand (`ring` stays).
+      - dependency-name: "ureq"
+        versions: ["3.6.x"]
+      # The same versions as in Qu Studio (Tauri 1), see qu-interp/Cargo.toml.
+      - dependency-name: "webview2-com"
+      - dependency-name: "windows"
 
   - package-ecosystem: "npm"
     directory: "/qu-studio-tauri"
@@ -15,8 +28,11 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
     groups:
+      # New generations (React 19, Tailwind 4, TypeScript 7) come one by one:
+      # in one proposal with the small updates, none of them could be taken.
       studio-dependencies:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
     ignore:
       # Studio is on Tauri 1.x. Tauri 2 is a rewrite (the `tauri`, `dialog`
       # and `fs` JS modules moved or went away, plugins replace them), so the
@@ -34,3 +50,7 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    ignore:
+      # 1.0 builds Tauri 2 only, and Qu Studio is on Tauri 1.
+      - dependency-name: "tauri-apps/tauri-action"
+        update-types: ["version-update:semver-major"]

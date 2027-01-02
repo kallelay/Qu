@@ -1,0 +1,19 @@
+[package]
+name = "qu-fonts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Letters that no font of Qu has, from the fonts of the computer: found, joined, put in order and cut out for a PDF or PNG."
+
+[dependencies]
+# Pure Rust. Both read a font with the same `read-fonts`, so keep them in step.
+skrifa = { version = "0.49", default-features = false, features = ["std"] }
+harfrust = { version = "0.15", default-features = false, features = ["std"] }
+# Which letters of a line run from right to left.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std", "hardcoded-data"] }
+unicode-width = "0.2"
+# `e` and a separate accent, as a file name of macOS has them, are one letter.
+unicode-normalization = "0.1.25"
+# Which Chinese characters are the simplified, the traditional or the Japanese
+# form: an old encoding of each holds its own.
+encoding_rs = "0.8"

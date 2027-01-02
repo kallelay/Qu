@@ -374,7 +374,7 @@ q = <span class="f">queue</span>()
 results = run q on workers    <span class="c"># some local, some "remote" — one ordered List</span>
 <span class="f">print</span>(results)                <span class="c"># (0, 1, 4, 9, 16)</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 0.0.0.0:9321 (allow: [square])
+<div class="out"><span class="lbl">output</span><pre>listen_pool: listening on 127.0.0.1:9321 (allow: [square])
 (0, 1, 4, 9, 16)</pre></div></div>
 <p>Jobs round-robin by submission order across "lanes" (one lane for the whole local <code>cpu</code> pool, one lane per <code>remote</code> address) — the pool's own <code>round_robin</code> policy, now spanning local and remote workers together. Wire format is newline-delimited JSON reusing <code>Value</code>'s existing JSON encoding (the same one <code>save</code>/<code>load</code> use). An unreachable, timed-out (bounded connect/IO timeouts, never an indefinite hang), or allowlist-rejecting remote worker fails <strong>that one job</strong> exactly like a local job's own runtime error — the first failure in submission order propagates out of <code>run</code>, with no silent fallback to running it locally instead.</p>
 <p>A listener accepts connections on every network interface, with no password and no encryption: the <code>allow=</code> list is its only protection. Run it only on a network where every machine that can reach the port may call those functions.</p>
@@ -399,7 +399,7 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 <p>Then open <code>http://127.0.0.1:8080/</code>. The call blocks the script (like a <code>tcp_accept</code> loop) and serves until you press Ctrl+C.</p>
 <div class="tablewrap"><table>
 <tr><td>Function</td><td>Signature</td><td>Description</td></tr>
-<tr><td><code>serve</code></td><td><code>serve(port, [folder], [api=handler], [prefix="/api"], [open=false], [max_requests=n], [max_body=n])</code></td><td>Serves a folder over HTTP, optionally with a JSON API handler written in Qu, and blocks until interrupted. <code>port</code> (integer, 0-65535; 0 asks the OS for a free one, and the banner <code>serve</code> prints says which) is the TCP port. <code>folder</code> (string, default <code>"."</code>) is the folder to serve, e.g. <code>serve(8080, "site/")</code>. Static files: GET and HEAD only, <code>index.html</code> for a folder, correct <code>Content-Type</code> for html/css/js/json/png/jpg/gif/svg/txt/csv/wasm/pdf and a few more (anything else <code>application/octet-stream</code>), 404 for a missing file, for a folder without <code>index.html</code> (there is no listing) and for any dot-file, and a 301 from <code>/sub</code> to <code>/sub/</code>. Nothing outside the folder is ever served: <code>..</code>, <code>%2e%2e</code>, backslashes, drive letters and absolute paths all end as 404. <code>api=</code> is a function of one argument, <code>req</code>, a record with <code>method</code> (<code>"GET"</code>, <code>"POST"</code>, ...), <code>path</code> (decoded, prefix included), <code>name</code> (the path without the prefix: <code>"items"</code> for <code>/api/items</code>; <em>new in v0.4.52</em>), <code>query</code> (a record of strings), <code>headers</code> (a dict, lower-case names) and <code>body</code> (the parsed JSON when the request's <code>Content-Type</code> says JSON, otherwise the raw text, or <code>none</code> when empty; since v0.4.52 a body that is not text, by its <code>Content-Type</code> or because it is not valid UTF-8, is a vector of bytes 0-255, where it used to arrive as damaged text). <strong>The rule: a request whose path is </strong><code>prefix</code> or starts with <code>prefix/</code> goes to the handler, every other request is a static-file request.<strong> Whatever the handler returns is sent as plain JSON (see </strong><code>to_json</code>) with status 200, unless it is an <code>http_reply</code> or <code>http_file</code>; if it raises (or returns something with no JSON form), the reply is a 500 with <code>{"error": "..."}</code> and the server keeps going; a malformed JSON body is answered 400 without calling the handler. <code>prefix</code> (string starting with <code>/</code>) changes the handler's prefix. <code>open=true</code> binds every network interface; the default binds <code>127.0.0.1</code> only, so other machines cannot connect. A request that a browser sends for another web site (its <code>Origin</code> is not this server) is answered 403 and never reaches the handler (v0.4.52). <code>stop_server()</code> in the handler or in a timer makes <code>serve</code> return <code>none</code> after that answer, <code>max_requests=n</code> after <code>n</code> answers, and <code>exit()</code> ends the program. <code>every</code> and <code>after</code> timers registered before the call run while the server waits (v0.4.52); <code>worker=true</code> timers are refused. Requests are answered one at a time; a request must arrive within 10 seconds, headers are capped at 16 KB and a body at 1 MB (<code>max_body=n</code> bytes changes that, v0.4.52), and a slow client delays nobody else. Unknown options are an error, and <code>--sandbox</code> refuses <code>serve</code>. <em>Added in v0.4.47</em></td></tr>
+<tr><td><code>serve</code> <br> <em>Changed in v0.4.54</em></td><td><code>serve(port, [folder], [api=handler], [prefix="/api"], [open=false], [max_requests=n], [max_body=n])</code></td><td>Serves a folder over HTTP, optionally with a JSON API handler written in Qu, and blocks until interrupted. <code>port</code> (integer, 0-65535; 0 asks the OS for a free one, and the banner <code>serve</code> prints says which) is the TCP port. <code>folder</code> (string, default <code>"."</code>) is the folder to serve, e.g. <code>serve(8080, "site/")</code>. Static files: GET and HEAD only, <code>index.html</code> for a folder, correct <code>Content-Type</code> for html/css/js/json/png/jpg/gif/svg/txt/csv/wasm/pdf and a few more (anything else <code>application/octet-stream</code>), 404 for a missing file, for a folder without <code>index.html</code> (there is no listing) and for any dot-file, and a 301 from <code>/sub</code> to <code>/sub/</code>. Nothing outside the folder is ever served: <code>..</code>, <code>%2e%2e</code>, backslashes, drive letters and absolute paths all end as 404. <code>api=</code> is a function of one argument, which may also stand last without its name, <code>serve(8080, "site/", handler)</code> (v0.4.54). It gets <code>req</code>, a record with <code>method</code> (<code>"GET"</code>, <code>"POST"</code>, ...), <code>path</code> (decoded, prefix included), <code>name</code> (the path without the prefix: <code>"items"</code> for <code>/api/items</code>; <em>new in v0.4.52</em>), <code>query</code> (a record of strings), <code>headers</code> (a dict, lower-case names) and <code>body</code> (the parsed JSON when the request's <code>Content-Type</code> says JSON, otherwise the raw text, or <code>none</code> when empty; since v0.4.52 a body that is not text, by its <code>Content-Type</code> or because it is not valid UTF-8, is a vector of bytes 0-255, where it used to arrive as damaged text). <strong>The rule: a request whose path is </strong><code>prefix</code> or starts with <code>prefix/</code> goes to the handler, every other request is a static-file request.<strong> Whatever the handler returns is sent as plain JSON (see </strong><code>to_json</code>) with status 200, unless it is an <code>http_reply</code> or <code>http_file</code>; if it raises (or returns something with no JSON form), the reply is a 500 with <code>{"error": "..."}</code> and the server keeps going; a malformed JSON body is answered 400 without calling the handler. <code>prefix</code> (string starting with <code>/</code>) changes the handler's prefix. <code>open=true</code> binds every network interface; the default binds <code>127.0.0.1</code> only, so other machines cannot connect. A request that a browser sends for another web site (its <code>Origin</code> is not this server) is answered 403 and never reaches the handler (v0.4.52). <code>stop_server()</code> in the handler or in a timer makes <code>serve</code> return <code>none</code> after that answer, <code>max_requests=n</code> after <code>n</code> answers, and <code>exit()</code> ends the program. <code>every</code> and <code>after</code> timers registered before the call run while the server waits (v0.4.52); <code>worker=true</code> timers are refused. The handler answers one request at a time; files are sent meanwhile, also while it computes, and one that it is changing when it is done (v0.4.54; with <code>max_requests=</code> one after another). The answers on their way arrive before <code>serve</code> returns. A browser keeps its connections and asks whether a file has changed (<code>ETag</code>), so an unchanged file is not sent again (v0.4.54). A request must arrive within 10 seconds, headers are capped at 16 KB and a body at 1 MB (<code>max_body=n</code> bytes changes that, v0.4.52), and a slow client delays nobody else. Unknown options are an error, and <code>--sandbox</code> refuses <code>serve</code>. <em>Added in v0.4.47</em></td></tr>
 <tr><td><code>http_reply</code></td><td><code>http_reply(body, [type=], [status=200], [headers=])</code></td><td>What a handler returns to answer something other than plain JSON. A string is sent as <code>text/plain</code>, other values as JSON; with <code>type=</code> (a content type such as <code>"image/png"</code>) a vector of 0-255 is sent as bytes. <code>status=</code> is a whole number from 200 to 599, <code>headers=</code> a record or dict of further header lines. <em>Added in v0.4.52</em></td></tr>
 <tr><td><code>http_file</code></td><td><code>http_file(path, [type=], [download=], [status=200], [headers=])</code></td><td>What a handler returns to answer with a file, which may lie outside the served folder. The content type follows the file extension unless <code>type=</code> is given; <code>download="name.pdf"</code> makes the browser save it under that name. A missing file is an error. <em>Added in v0.4.52</em></td></tr>
 <tr><td><code>page_send</code></td><td><code>page_send(event, [value])</code></td><td>Sends <code>value</code> (anything <code>to_json</code> can write) to every open page, which gets it with <code>qu.on(event, function)</code>. <code>event</code> (string) is one word that does not start with <code>_</code>. Returns how many pages it went to. Works in the handler and in timers of a running <code>open_app</code> or <code>serve</code>, and is an error elsewhere. <em>Added in v0.4.52</em></td></tr>
@@ -421,7 +421,7 @@ results = run q on workers    <span class="c"># some local, some "remote" — on
 </code></pre>
 </div>
 <p><code>curl "http://127.0.0.1:8080/api/items?limit=2"</code> answers with the record as JSON (<code>{"items":["pi","e","phi"],"query":{"limit":"2"}}</code>: query values are always strings); <code>curl -X POST -H "Content-Type: application/json" -d '{"name":"tau"}' http://127.0.0.1:8080/api/items</code> reaches the handler with <code>req.body.name</code> already parsed. The handler runs on the script's own interpreter, one request at a time.</p>
-<p><strong>Not delivered</strong> (not in <code>serve</code>, by design or not yet): a config file, virtual hosts, a reverse proxy, TLS/HTTPS, WebSockets, directory listings, CGI, templates. Also absent: cookies and sessions, authentication, chunked request bodies, range requests, keep-alive and concurrent handler calls (each connection answers one request, then closes), and access logs.</p>
+<p><strong>Not delivered</strong> (not in <code>serve</code>, by design or not yet): a config file, virtual hosts, a reverse proxy, TLS/HTTPS, WebSockets, directory listings, CGI, templates. Also absent: cookies and sessions, authentication, chunked request bodies, range requests, concurrent handler calls, and access logs.</p>
 <h3>A program with its own window</h3>
 <p><code>open_app(folder, api=handler)</code> shows a page in a window and answers it with the same handler as <code>serve</code>; <code>Frame(...)</code> makes a window from sliders, buttons and plots. Both are in <a href="windows-forms.html">Windows &amp; Forms</a>.</p>
 <h3>TCP sockets</h3>
@@ -454,7 +454,7 @@ client = <span class="f">tcp_connect</span>(<span class="s">"127.0.0.1"</span>, 
 stats = <span class="f">run_for_stats</span>()      <span class="c"># mean/max lateness, missed, skipped</span>
 </code></pre>
 <div class="out"><span class="lbl">output</span><pre>· run_for(1s): 100 timer firing(s) across 1 registered timer(s)
-· real time (soft): start lateness mean 0.061 ms, max 5.019 ms; 2 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
+· real time (soft): start lateness mean 0.000 ms, max 0.000 ms; 0 of 100 firing(s) late by more than 1.000 ms; 0 skipped (overrun="run")</pre></div></div>
 <p><code>overrun=</code> says what happens when the body cannot keep up:</p>
 <div class="tablewrap"><table>
 <tr><td><code>overrun=</code></td><td>Effect</td></tr>
@@ -495,7 +495,7 @@ temperature = <span class="n">80</span>        <span class="c"># prints "now 80"
 <tr><td><code>x = 9</code> (condition false)</td><td>no</td><td>fires</td><td>no</td><td>fires</td></tr>
 <tr><td><code>x = 9</code> (same value, false)</td><td>no</td><td>no</td><td>no</td><td>fires</td></tr>
 </table></div>
-<div class="example hasout"><pre class="hl"><code>x = <span class="n">5</span>
+<div class="example"><pre class="hl"><code>x = <span class="n">5</span>
 on every x &lt; <span class="n">3</span> <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"low: {x}"</span>)
 <span class="k">end</span>
@@ -509,10 +509,7 @@ on <span class="f">every</span>(x) <span class="k">do</span> v
 <span class="k">end</span>
 x = <span class="n">8</span>                   <span class="c"># prints "wrote 8", although it did not change</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>low: 2
-low: 1
-low: 1
-wrote 8</pre></div></div>
+</div>
 <p>What counts as a write: a plain, compound (<code>x += 1</code>), element (<code>v[2] = 5</code>), handle field (<code>h.color = "red"</code>) or <code>@</code> assignment, a <code>for</code> loop variable, and a <code>global</code> assignment inside a function. A function's own local of the same name is not the watched variable. Assigning a whole vector, matrix or record is a write to each of its elements and fields, so <code>on every(v[2])</code> also runs on <code>v = [0, 0, 0]</code>. An element write through a slice or a mask (<code>v[1:3] = 0</code>) cannot say whether it hit the one watched element; there <code>on every(v[2])</code> runs only if that element's value changed. A condition on a whole-array write is always one write.</p>
 <p><code>on every &lt;condition&gt;</code> has to know which variables to look at, so the condition may use variables, operators, indexing and the plain functions <code>abs</code>, <code>all</code>, <code>any</code>, <code>ceil</code>, <code>floor</code>, <code>isempty</code>, <code>isnan</code>, <code>length</code>, <code>max</code>, <code>mean</code>, <code>median</code>, <code>min</code>, <code>norm</code>, <code>numel</code>, <code>rms</code>, <code>round</code>, <code>sqrt</code>, <code>std</code> and <code>sum</code>. A condition that calls a function of your own, or reads a handle (a queue, a channel, a file), is an error at the <code>on</code> line; write <code>on every(x)</code> for the variable that matters, and test the rest in the body. It does not run at registration unless <code>now=true</code> (and then only if the condition is true).</p>
 <p><code>every</code> is also the timer word (<code>every 0.1 do ... end</code>). <code>on</code> followed directly by <code>every</code> and then something <code>every</code> can modify (a name, a number, <code>not</code>, a parenthesis) is the new form; a variable called <code>every</code> used as the whole condition (<code>on every == 1</code>, <code>on every do</code>, <code>on every once</code>, <code>on every as h</code>) is still a plain condition.</p>
@@ -539,7 +536,7 @@ duty = <span class="n">1.7</span>              <span class="c"># duty is 1 after
 </div>
 <h3>Counting firings: <code>once</code>, <code>repeat=</code>, <code>rearm</code></h3>
 <p><em>Added in v0.4.28.</em> Without <code>once</code> or <code>repeat=</code> a handler fires every time.</p>
-<div class="example hasout"><pre class="hl"><code>level = <span class="n">0</span>
+<div class="example"><pre class="hl"><code>level = <span class="n">0</span>
 on level &gt; <span class="n">5</span> once <span class="k">as</span> alarm <span class="k">do</span>
     <span class="f">print</span>(<span class="s">"alarm at {level}"</span>)
 <span class="k">end</span>
@@ -553,9 +550,7 @@ level = <span class="n">8</span>               <span class="c"># nothing: it was
 level = <span class="n">0</span>
 level = <span class="n">9</span>               <span class="c"># prints "alarm at 9"</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>alarm at 6
-handler(on level &gt; 5, used up)
-alarm at 9</pre></div></div>
+</div>
 <p><code>rearm(h)</code> gives a used-up handler one more firing, from outside or from its own body:</p>
 <div class="tablewrap"><table>
 <tr><td><code>rearm(h)</code> on</td><td>Result</td></tr>
@@ -678,7 +673,7 @@ line = <span class="f">read_line</span>(conn)                              <span
 </code></pre>
 </div>
 <p>For a binary protocol instead of line-oriented text, <code>.read_bytes(n)</code> is the one to reach for: it collects raw bytes rather than splitting on newlines, which matters when a device sends fixed-size frames or non-text payloads. <code>.available()</code> is the non-blocking companion check — how much has already arrived in the OS's input buffer right now, useful for deciding whether a read is even worth attempting before committing to <code>timeout_ms</code>'s wait. The example below checks availability, then attempts to read up to 4 bytes (an honest short read if <code>timeout_ms</code> elapses first), and prints both numbers so the non-blocking check and the actual read result are both visible — this one already guards the no-hardware case explicitly:</p>
-<div class="example"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
+<div class="example hasout"><pre class="hl"><code>ports = <span class="f">serial_ports</span>()
 <span class="k">if</span> <span class="f">length</span>(ports) &gt; <span class="n">0</span>
     conn = <span class="f">serial_open</span>(ports[<span class="n">0</span>], <span class="n">9600</span>, <span class="a">timeout_ms</span>=<span class="n">200</span>)
     n = <span class="f">available</span>(conn)                        <span class="c"># bytes waiting, non-blocking</span>
@@ -689,7 +684,7 @@ line = <span class="f">read_line</span>(conn)                              <span
     <span class="f">print</span>(<span class="s">"no serial hardware attached"</span>)
 <span class="k">end</span> <span class="k">if</span>
 </code></pre>
-</div>
+<div class="out"><span class="lbl">output</span><pre>available=0, got 0 byte(s)</pre></div></div>
 <p><strong>A genuine real-time capture-and-process demo</strong> — <code>catalog/qu_serial_realtime.qu</code> — opens a serial port, reads incoming lines in a bounded loop as they arrive, converts each to a number, and prints a running moving average/min/max after every reading, catching an open failure (no matching device attached) as a clean, expected error rather than a crash. There is no live GUI window to push points into mid-script; since v0.4.42 a script can instead rewrite a page that reloads itself (see <em>Following an acquisition</em> in the <a href="plotting.html">Plotting</a> chapter).</p>
 <h2 id="s398">Serial cookbook</h2>
 <p>Every example here runs on virtual ports (<code>serial_pair</code>, <code>serial_mock</code>), and its output below is what Qu printed. Nothing was run against a real OS port, because the machine had none: the <code>serial_open</code> behaviour is described from its documentation, not measured. A real instrument adds latency and noise a virtual wire does not have. (<em>Added in v0.4.33.</em>)</p>
@@ -919,7 +914,7 @@ TUC,EIS-Mini,0001,1.0
 </code></pre>
 <h3>Instrument queries with <code>scpi</code></h3>
 <p>The <code>query</code> function above is one call since v0.4.42, and a reading comes back as a number or as an error:</p>
-<div class="example hasout"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
+<div class="example"><pre class="hl"><code><span class="k">function</span> <span class="f">device</span>(cmd)
     <span class="k">if</span> cmd == <span class="s">"*IDN?"</span>
         <span class="k">return</span> <span class="s">"TUC,EIS-Mini,0001,1.0"</span>
     <span class="k">end</span> <span class="k">if</span>
@@ -945,10 +940,7 @@ port = <span class="f">serial_mock</span>(device, <span class="a">timeout_ms</sp
     <span class="f">print</span>(err.message)
 <span class="k">end</span> <span class="k">try</span>
 </code></pre>
-<div class="out"><span class="lbl">output</span><pre>TUC,EIS-Mini,0001,1.0
-4.987
-[1.5, 2.5, 3.5]
-scpi: bad reply: "MEAS:CURR?" failed: "ERR" is not a number</pre></div></div>
+</div>
 <pre><code>TUC,EIS-Mini,0001,1.0
 4.987
 [1.5, 2.5, 3.5]
@@ -1106,7 +1098,7 @@ info = <span class="f">sysinfo</span>()
 <div><h2>Explore</h2><ul><li><a href="../demos.html">Demos</a></li><li><a href="../showcase.html">Hall of Fame</a></li><li><a href="../benchmarks.html">Benchmarks</a></li><li><a href="../editors.html">Editors</a></li><li><a href="../agents.html">For AI agents</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="../download.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="https://github.com/kallelay/Qu">Source on GitHub</a></li><li><a href="https://github.com/kallelay/Qu/releases">All releases</a></li></ul></div>
 </div>
-<div class="legal"><div>Qu 0.4.53 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
+<div class="legal"><div>Qu 0.4.54 &middot; Apache-2.0 for the code &middot; CC BY-SA 4.0 for the documentation &middot; &copy; 2026 Ahmed Yahia Kallel</div><div><a href="https://github.com/kallelay/Qu">github.com/kallelay/Qu</a></div></div>
 </div></footer>
 <script src="../assets/site.js"></script><!--/qu:foot-->
 </body>

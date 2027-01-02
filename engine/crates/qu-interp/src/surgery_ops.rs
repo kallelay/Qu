@@ -69,12 +69,32 @@ fn split_lines(s: &str) -> (Vec<String>, bool) {
     (body.split('\n').map(|l| l.to_string()).collect(), trailing)
 }
 
-fn join_lines(lines: &[String], trailing: bool) -> String {
-    let mut s = lines.join("\n");
+/// `split_lines` with the line end of the text, "\r\n" when every line has it.
+/// The lines are without it then. In a text with both kinds it is "\n", and
+/// the lines that had "\r" keep it.
+fn split_ends(s: &str) -> (Vec<String>, bool, &'static str) {
+    let (mut lines, trailing) = split_lines(s);
+    let ended = lines.len() - usize::from(!trailing && !lines.is_empty());
+    if ended == 0 || !lines[..ended].iter().all(|l| l.ends_with('\r')) {
+        return (lines, trailing, "\n");
+    }
+    for l in &mut lines[..ended] {
+        l.pop();
+    }
+    (lines, trailing, "\r\n")
+}
+
+fn join_lines(lines: &[String], trailing: bool, end: &str) -> String {
+    let mut s = lines.join(end);
     if trailing && !lines.is_empty() {
-        s.push('\n');
+        s.push_str(end);
     }
     s
+}
+
+/// A text of the caller, with the line ends of the text it goes into.
+fn with_ends(new: &str, end: &str) -> String {
+    if end == "\n" { new.to_string() } else { new.replace("\r\n", "\n").replace('\n', end) }
 }
 
 fn int_of(args: &[Value], i: usize, who: &str, what: &str) -> R<i64> {
@@ -126,9 +146,13 @@ fn line_count(args: &[Value]) -> R<Value> {
 fn line_at(args: &[Value]) -> R<Value> {
     let s = text_arg(args, 0)?;
     let n = int_of(args, 1, "line_at", "the line number")?;
-    let (lines, _) = split_lines(&s);
+    let (lines, trailing) = split_lines(&s);
     let i = line_index(n, lines.len(), "line_at")?;
-    Ok(Value::Str(lines[i].clone().into()))
+    let mut line = lines[i].as_str();
+    if trailing || i + 1 < lines.len() {
+        line = line.strip_suffix('\r').unwrap_or(line);
+    }
+    Ok(Value::Str(line.into()))
 }
 
 /// Lines `a` through `b`, **inclusive** at both ends — `line_range(s, 3, 5)`
@@ -138,7 +162,7 @@ fn line_range(args: &[Value]) -> R<Value> {
     let s = text_arg(args, 0)?;
     let a = int_of(args, 1, "line_range", "the first line number")?;
     let b = int_of(args, 2, "line_range", "the last line number")?;
-    let (lines, trailing) = split_lines(&s);
+    let (lines, trailing, end) = split_ends(&s);
     let i = line_index(a, lines.len(), "line_range")?;
     let j = line_index(b, lines.len(), "line_range")?;
     if i > j {
@@ -148,17 +172,22 @@ fn line_range(args: &[Value]) -> R<Value> {
              swapped argument than an intent"
         ));
     }
-    Ok(Value::Str(join_lines(&lines[i..=j], trailing && j + 1 == lines.len()).into()))
+    Ok(Value::Str(join_lines(&lines[i..=j], trailing && j + 1 == lines.len(), end).into()))
 }
 
 fn line_set(args: &[Value]) -> R<Value> {
     let s = text_arg(args, 0)?;
     let n = int_of(args, 1, "line_set", "the line number")?;
     let new = text_arg(args, 2)?;
-    let (mut lines, trailing) = split_lines(&s);
+    let (mut lines, trailing, end) = split_ends(&s);
     let i = line_index(n, lines.len(), "line_set")?;
-    lines[i] = new;
-    Ok(Value::Str(join_lines(&lines, trailing).into()))
+    // in a text with both kinds of line ends the line keeps its own
+    let own = end == "\n" && (trailing || i + 1 < lines.len()) && lines[i].ends_with('\r') && !new.ends_with('\r');
+    lines[i] = with_ends(&new, end);
+    if own {
+        lines[i].push('\r');
+    }
+    Ok(Value::Str(join_lines(&lines, trailing, end).into()))
 }
 
 /// Insert before line `n`. `where="after"` inserts after it instead, and
@@ -168,7 +197,7 @@ fn line_insert(args: &[Value], style: &[(String, Value)]) -> R<Value> {
     let s = text_arg(args, 0)?;
     let n = int_of(args, 1, "line_insert", "the line number")?;
     let new = text_arg(args, 2)?;
-    let (mut lines, trailing) = split_lines(&s);
+    let (mut lines, trailing, end) = split_ends(&s);
     let after = match style_str(style, "where") {
         None => false,
         Some(w) => match w.as_str() {
@@ -193,10 +222,8 @@ fn line_insert(args: &[Value], style: &[(String, Value)]) -> R<Value> {
             lines.len() + 1
         ));
     }
-    for (k, part) in new.split('\n').enumerate() {
-        lines.insert(at + k, part.to_string());
-    }
-    Ok(Value::Str(join_lines(&lines, trailing).into()))
+    lines.insert(at, with_ends(&new, end));
+    Ok(Value::Str(join_lines(&lines, trailing, end).into()))
 }
 
 fn line_delete(args: &[Value]) -> R<Value> {
@@ -209,11 +236,11 @@ fn line_delete(args: &[Value]) -> R<Value> {
     if count < 0 {
         return e(format!("line_delete: count {count} must be >= 0"));
     }
-    let (mut lines, trailing) = split_lines(&s);
+    let (mut lines, trailing, line_end) = split_ends(&s);
     let i = line_index(n, lines.len(), "line_delete")?;
     let end = (i + count as usize).min(lines.len());
     lines.drain(i..end);
-    Ok(Value::Str(join_lines(&lines, trailing && !lines.is_empty()).into()))
+    Ok(Value::Str(join_lines(&lines, trailing, line_end).into()))
 }
 
 // ----------------------------------------------------------- positions
@@ -347,6 +374,12 @@ fn apply_edits(args: &[Value]) -> R<Value> {
         // than a type error. A NON-empty vector is still refused below,
         // since a flat list of numbers is not a list of [pos, len, text].
         Some(Value::Vec(v)) if v.is_empty() => Vec::new(),
+        // `[[0, 6], [9, 1]]`, edits that only delete, is one vector of four
+        // numbers to Qu, and `[0, 6; 9, 1]` a matrix
+        Some(Value::Vec(v)) if v.len() % 2 == 0 => v.chunks(2).map(|p| Value::Vec(p.to_vec().into())).collect(),
+        Some(Value::Mat(m)) if m.cols() == 2 => (0..m.rows())
+            .map(|r| Value::Vec((0..2).map(|c| m.get(r, c).unwrap_or(f64::NAN)).collect::<Vec<f64>>().into()))
+            .collect(),
         Some(other) => {
             return e(format!(
                 "apply_edits: expected a list of [pos, len, text] edits, got {}",
