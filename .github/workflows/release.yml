@@ -297,7 +297,7 @@ jobs:
       # read it) but it is free, automatic and independently checkable.
       - name: Build provenance attestation
         continue-on-error: true
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
 
@@ -549,7 +549,7 @@ jobs:
       - name: Provenance for the Studio bundles
         if: steps.bundles.outputs.list != ''
         continue-on-error: true
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.bundles.outputs.list }}
       - name: Checksums for the Studio bundles
